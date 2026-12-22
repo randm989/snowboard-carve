@@ -36,7 +36,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
 	float turned = dot(lean, float2(0.62, -0.78));
 	float cut = saturate(-here.x / 0.08); // a firm edge cuts about 6 cm
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
-	value -= here.y * (0.04 + 0.08 * grain) + cut * cut * (0.20 + 0.60 * drag * (0.5 + 0.5 * blot));
+	value -= here.y * (0.04 + 0.08 * grain) + 0.13 * smoothstep(0.08, 0.35, cut) + cut * cut * (0.05 + 0.62 * drag * (0.5 + 0.5 * blot));
 	value -= 0.65 * saturate(turned * 0.7);
 	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
 	return clamp(value, 0.06, 1.0);
