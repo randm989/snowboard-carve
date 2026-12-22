@@ -22,9 +22,11 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
 	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
 	value -= 0.22 * smoothstep(0.68, 0.88, stroke);
 	// Steep banks take a wash, and so does ground that rises toward the rider, so that a
-	// jump or a roller shows up from far away.
-	value -= 0.17 * smoothstep(0.02, 0.16, 1.0 - up.z) * (0.55 + 0.45 * blot);
-	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * (0.55 + 0.45 * blot);
+	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
+	float sunlit = saturate(dot(up, float3(0.544, -0.696, 0.469)) / 0.469);
+	float wash = (0.55 + 0.45 * blot) * lerp(0.1, 1.0, sunlit);
+	value -= 0.17 * smoothstep(0.02, 0.16, 1.0 - up.z) * wash;
+	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.16 + 0.34 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
@@ -32,9 +34,9 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
 	// The track: ink settles in the cut and on slopes turned from the light, and turned-up
 	// snow facing the light is white.
 	float turned = dot(lean, float2(0.62, -0.78));
-	float cut = saturate(-here.x / 0.05);
+	float cut = saturate(-here.x / 0.08); // a firm edge cuts about 6 cm
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
-	value -= here.y * (0.04 + 0.08 * grain) + cut * (0.05 + 0.34 * drag * (0.5 + 0.5 * blot));
+	value -= here.y * (0.04 + 0.08 * grain) + cut * cut * (0.20 + 0.60 * drag * (0.5 + 0.5 * blot));
 	value -= 0.65 * saturate(turned * 0.7);
 	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
 	return clamp(value, 0.06, 1.0);
