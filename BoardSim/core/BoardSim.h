@@ -45,15 +45,17 @@ struct Surface {
     double glide = 0.04;   // friction along the board
     double scrape = 0.10;  // friction sideways, before any help from an edge
     double hold = 1.0;
+    double loose = 1.0;    // how much of it a sideways board can plough up into a pile
 };
 inline Surface mix(const Surface& a, const Surface& b, double t) {
-    return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t};
+    return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t,
+            a.loose + (b.loose - a.loose) * t};
 }
 namespace surfaces {
 inline constexpr Surface groomed{};
-inline constexpr Surface powder{0.06, 0.14, 0.8};
-inline constexpr Surface metal{0.05, 0.06, 0.0};
-inline constexpr Surface rock{0.35, 0.45, 0.0};
+inline constexpr Surface powder{0.06, 0.14, 0.8, 1.4};
+inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
+inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
 inline Surface ice() { return mix(groomed, metal, 0.8); }
 }  // namespace surfaces
 
@@ -87,6 +89,9 @@ struct Tuning {
     double skidAngle = 0.61;      // slip angle where it is fully skidding, rad
     double twistRate = 3.5;       // how fast the rider can pivot a flat board, rad/s
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
+    double pileLength = 4.0;      // sideways slide that builds most of a pile, m
+    double pileShed = 1.5;        // run along the board's length that clears it past the raised tip, m
+    double pileGrip = 2.5;        // how hard a full pile of groomed snow stops the board, in g
     double slipScale = 0.30;      // m/s of slip at which grip saturates
     double yawTime = 0.12;        // s
     double alignRate = 2.5;       // flat board swinging to point where it is going, 1/s
@@ -123,6 +128,7 @@ struct State {
     double strain = 0;        // 0 balanced, 1 at the limit of what the rider can absorb
     double slip = 0;          // sideways board speed, m/s
     double slipAngle = 0;     // between where the board points and where it goes, 0..pi/2
+    double pile = 0;          // snow heaped against the side that leads, positive on the right; 1 is full
     double skid = 0;          // 0 the edge is cutting along its length, 1 it is scraping across
     bool catching = false;    // the leading edge is digging in
     double push = 0;          // sideForce averaged over the last moments, in g
@@ -209,11 +215,22 @@ private:
         // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
         const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) : tune.edgeGrip * std::sin(tilt) * (1 - s.skid * (1 - tune.skidGrip));
-        const double grip = under.scrape + under.hold * bite;
+        // Snow heaps up against the side that leads. The raised tips ride over it, so running
+        // along the board's length clears it, but the flat sides do not. Tilting that side up
+        // lifts it clear, and the bigger the heap, the more tilt it takes.
+        const double lift = std::max(0.0, -sign(vLat) * s.edge);
+        const double facing = 1 - smooth(lift / (0.06 + 0.12 * std::fabs(s.pile)));
+        const double across = std::fabs(vLat) * dt, along = std::fabs(vLong) * dt;
+        const double fresh = s.pile * vLat < 0 ? 0.0 : facing;  // a heap on the trailing side just falls away
+        s.pile += (sign(vLat) * under.loose - s.pile) * std::min(1.0, across * facing / tune.pileLength);
+        s.pile -= s.pile * std::min(1.0, along / tune.pileShed + across * (1 - fresh) / 1.0);
+        const double heap = tune.pileGrip * s.pile * s.pile * fresh;
+
+        const double grip = under.scrape + under.hold * bite + heap;
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double alongAcc = -(under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load * std::tanh(vLong / 0.1)
                                 - tune.airDrag * speed * vLong;
-        s.catching = leading && grip > 0.6 && std::fabs(vLat) > 0.25;
+        s.catching = ((leading && grip > 0.6) || heap > 0.25) && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
 
@@ -287,7 +304,7 @@ private:
         s.airborne = true;
         s.airTime = 0;
         s.load = 0;
-        s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = 0;
+        s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = 0;
         s.catching = false;
     }
 

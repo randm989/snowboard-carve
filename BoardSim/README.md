@@ -21,9 +21,13 @@ The matching lean depends on speed as well as edge, because the same edge pulls 
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
 
+## Snow pile
+
+A board sliding sideways heaps snow against the side that leads, and the heap pushes back harder as it grows until it trips the rider. Running along the board's length clears it, because the raised tips ride over it. Tilting the leading side up lifts it clear, so a sideways slide needs the trailing edge set. `State::pile` reports it, signed by side.
+
 ## Surfaces
 
-Snow, ice, metal and rock share one set of equations. A `Surface` is three numbers: `glide` (friction along the board), `scrape` (friction sideways) and `hold` (how well an edge can sink in and push). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.
+Snow, ice, metal and rock share one set of equations. A `Surface` is four numbers: `glide` (friction along the board), `scrape` (friction sideways), `hold` (how well an edge can sink in and push) and `loose` (how much of it a sideways board can plough up). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.
 
 ## Courses
 

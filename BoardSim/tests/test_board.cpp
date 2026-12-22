@@ -106,7 +106,22 @@ int main() {
       CHECK(h.drift < 0.35 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
     { auto a = stop(1, 8, 1, 0.35, 0.3), b = stop(1, 8, 1, 0.6, 0.45); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
     { auto r = stop(1, 8, 1, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
-    { auto r = stop(1, 8, 1, -0.0, 0.0); std::printf("info  board thrown sideways and left flat: %s, %.1f m/s\n", name(r.s.fall), length(r.s.vel)); }
+    // Board turned across the hill with only twist, then held flat.
+    auto flatSide = [](Surface what, double speed, double degrees, double heel = 0, double after = 0) {
+        BoardSim b; Ground g = slope(degrees, what); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
+        struct R { State s; double t, slid; } r{}; double lean = 0;
+        for (; r.t < 8 && b.s.fall == Fall::None; r.t += 1.0 / 120) {
+            double angle = std::atan2(-b.s.heading.y, b.s.heading.x);
+            bool set = r.t > after && heel > 0; lean = set ? std::min(0.3, lean + 0.02) : 0;
+            b.step({-lean, set ? heel : 0, 0, std::max(-1.0, std::min(1.0, (angle - 1.5) * 4))}, g, 1.0 / 120);
+            r.slid += std::fabs(b.s.slip) / 120;
+        }
+        r.s = b.s; return r; };
+    for (double v : {3.0, 5.0, 8.0}) { auto r = flatSide(surfaces::groomed, v, 8); CHECK(r.s.fall == Fall::CaughtEdge && r.slid > 1.5, "snow, flat and sideways from %.0f m/s: %s after %.1f s and %.1f m of slide", v, name(r.s.fall), r.t, r.slid); }
+    { auto r = flatSide(surfaces::powder, 5, 8), s = flatSide(surfaces::groomed, 5, 8); CHECK(r.s.fall == Fall::CaughtEdge && r.t < s.t, "powder piles up faster: %s after %.1f s", name(r.s.fall), r.t); }
+    { auto r = flatSide(surfaces::ice(), 5, 8); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
+    { auto r = flatSide(surfaces::metal, 5, 8); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
+    { auto r = flatSide(surfaces::groomed, 5, 8, 0.3, 0.5); CHECK(r.s.fall == Fall::None, "snow, heels set after half a second: %s, pile %.2f", name(r.s.fall), r.s.pile); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 8);
       for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, i > 40 ? 0.5 : 0, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
       CHECK(b.s.fall == Fall::CaughtEdge, "same stop on the wrong edge: %s", name(b.s.fall)); }

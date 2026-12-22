@@ -10,7 +10,7 @@ sim._initialize?.();
 const $ = id => document.getElementById(id);
 const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
 const WHY = ['', 'You leaned further than your edge could hold you up.',
-  'Your edge dug in harder than your lean could match.', 'The leading edge dug in while you were sliding sideways.',
+  'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
   'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
 const NOTES = ['An even, gentle slope.',
   'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
@@ -20,10 +20,10 @@ const NOTES = ['An even, gentle slope.',
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
-  const v = new Float64Array(sim.memory.buffer, sim.state(), 25);
+  const v = new Float64Array(sim.memory.buffer, sim.state(), 26);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
-    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24] };
+    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25] };
 }
 
 // ---------- scene ----------
@@ -131,6 +131,7 @@ const part = (geo, m, y, parent) => { const p = new THREE.Mesh(geo, m); p.positi
 const deck = new THREE.Group(); rider.add(deck);
 const deckMesh = part(new THREE.CapsuleGeometry(0.14, 1.28, 6, 16), mat(0xe4572e, 0.35), 0.03, deck);
 deckMesh.rotation.x = Math.PI / 2; deckMesh.scale.set(1, 1, 0.14);
+const heap = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), mat(0xffffff, 0.95)); heap.castShadow = heap.receiveShadow = true; rider.add(heap); // snow against the leading side
 const body = new THREE.Group(); body.rotation.order = 'ZYX'; rider.add(body); // hips turn inside the lean
 const pants = mat(0x2b3a55), jacket = mat(0xf2b134);
 const legs = [-0.25, 0.25].map(z => { const l = part(new THREE.CapsuleGeometry(0.08, 0.62, 4, 10), pants, 0.42, body); l.position.z = z; l.rotation.x = z * 0.7; return l; });
@@ -233,6 +234,8 @@ function draw(s, input, dt) {
   rider.position.copy(s.pos);
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   deck.rotation.z = -s.edge; deck.position.y = Math.abs(Math.sin(s.edge)) * 0.14;
+  const pile = Math.min(1.2, Math.abs(s.pile)); heap.visible = pile > 0.04 && !s.airborne;
+  heap.scale.set(0.05 + pile * 0.16, 0.02 + pile * 0.2, 0.62); heap.position.set(Math.sign(s.pile) * (0.15 + pile * 0.08), 0, 0);
   if (s.fall) tumble = Math.min(1, tumble + dt * 4);
   const wobble = s.fall ? 0 : Math.max(0, s.strain - 0.5) * 0.05 * Math.sin(performance.now() * 0.035);
   body.rotation.y += (-(input.twist ?? 0) * 0.5 - body.rotation.y) * (1 - Math.exp(-dt / 0.08)); // hips lead the board
@@ -273,7 +276,7 @@ function draw(s, input, dt) {
   $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
   $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
   $('twist').style.left = at(input.twist ?? 0) + '%';
-  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '');
+  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '') + (Math.abs(s.pile) > 0.2 ? ', snow piling up' : '');
   $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
   $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
   $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');

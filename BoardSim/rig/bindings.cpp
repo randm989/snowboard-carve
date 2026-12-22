@@ -39,7 +39,7 @@ EXPORT(state) double* state() {
     const double v[] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.up.x, s.up.y, s.up.z,
                         s.edge, s.lean, length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
                         double(s.catching), sim.tune.maxLean, double(s.airborne), s.airTime, s.load / sim.tune.gravity,
-                        g.surface.hold, s.slipAngle, s.skid};
+                        g.surface.hold, s.slipAngle, s.skid, s.pile};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
