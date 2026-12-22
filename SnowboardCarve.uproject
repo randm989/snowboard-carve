@@ -1,0 +1,9 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.9",
+	"Category": "",
+	"Description": "Snowboarding about edge control and balance",
+	"Modules": [
+		{ "Name": "SnowboardCarve", "Type": "Runtime", "LoadingPhase": "Default" }
+	]
+}
