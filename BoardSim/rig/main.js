@@ -90,25 +90,43 @@ spray.frustumCulled = false; scene.add(spray); let spNext = 0;
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const soft = { lean: 0, heel: 0, toe: 0 };
+// Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
+// and it eases back to 0 once released. It eases faster the higher it is, so a steady
+// tapping rhythm settles at a steady partial amount, and faster tapping holds more.
+const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
+const axis = (neg, pos) => ({ neg, pos, value: 0, held: 0 });
+const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL');
+const limit = v => Math.max(-1, Math.min(1, v));
+function press(code) {
+  for (const a of [keyLean, keyFeet]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+}
+function updateKeys(a, dt) {
+  const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
+  if (dir) {
+    a.held += dt;
+    if (a.held > HOLD_AFTER) a.value = limit(a.value + dir * (a.value * dir < 0 ? CROSS : RAMP) * dt); // changing sides is quick
+  } else {
+    a.value *= Math.exp(-$('ease').value * dt);
+    if (Math.abs(a.value) < 0.01) a.value = 0;
+  }
+  return a.value;
+}
 let padWasDown = false, pad = null;
 function readInput(dt) {
   pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
-  const ease = (k, target, rate) => { soft[k] += Math.max(-rate * dt, Math.min(rate * dt, target - soft[k])); };
-  ease('lean', (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), 1.2);
-  ease('heel', keys.has('KeyJ') ? 1 : 0, 1.2);
-  ease('toe', keys.has('KeyL') ? 1 : 0, 1.2);
-  let { lean, heel, toe } = soft;
+  let lean = updateKeys(keyLean, dt);
+  const feet = updateKeys(keyFeet, dt);
+  let heel = Math.max(0, -feet), toe = Math.max(0, feet);
   if (pad) {
     const x = pad.axes[0] ?? 0, dead = 0.08;
     if (Math.abs(x) > dead) lean = Math.sign(x) * (Math.abs(x) - dead) / (1 - dead);
     heel = Math.max(heel, pad.buttons[6]?.value ?? 0); toe = Math.max(toe, pad.buttons[7]?.value ?? 0);
     const down = !!pad.buttons[0]?.pressed; if (down && !padWasDown) reset(); padWasDown = down;
   }
-  $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad yet: press any button on it';
+  $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
   return { lean, heel, toe };
 }
 let rumbleAt = 0;
@@ -122,14 +140,14 @@ function reset() {
   sim.reset(slope, 2, $('goofy').checked ? 1 : 0);
   hill.rotation.x = -slope; up.set(0, Math.cos(slope), -Math.sin(slope));
   camDir.set(0, -Math.sin(slope), -Math.cos(slope)); trailCount = 0; lastTrail.set(1e9, 0, 0);
-  soft.lean = soft.heel = soft.toe = 0; lastFall = 0; tumble = 0; rideTime = 0; goggles.position.x = $('goofy').checked ? -0.12 : 0.12;
+  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; goggles.position.x = $('goofy').checked ? -0.12 : 0.12;
   $('msg').hidden = true;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
-  for (const id of ['slope', 'balance', 'bite', 'sidecut']) $(id + 'V').textContent = $(id).value;
+  for (const id of ['slope', 'balance', 'bite', 'sidecut', 'tap', 'ease']) $(id + 'V').textContent = $(id).value;
 }
-for (const id of ['balance', 'bite', 'sidecut']) $(id).oninput = tune;
+for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').oninput = $('goofy').onchange = () => { tune(); reset(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
 
