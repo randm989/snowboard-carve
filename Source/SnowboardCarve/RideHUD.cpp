@@ -70,7 +70,7 @@ void ARideHUD::DrawHUD()
 	Label(FString::Printf(TEXT("%s   %s%.1f s"), Courses[Rider->GetCourseNumber()], bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), 20.0f * S, 44.0f * S);
 
 	Label(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), X, Y - 28.0f * S);
-	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   H balance marker"), 20.0f * S, 20.0f * S);
+	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   T on twos   H balance marker"), 20.0f * S, 20.0f * S);
 
 	const TCHAR* Reason = nullptr;
 	switch (State.fall)

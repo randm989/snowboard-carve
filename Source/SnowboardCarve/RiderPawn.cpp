@@ -1,7 +1,9 @@
 #include "RiderPawn.h"
 
+#include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -10,6 +12,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "RideLook.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
 
@@ -21,21 +24,16 @@ namespace
 	constexpr double KeyRelease = 1.2, TwistRelease = 10.0;
 
 	FVector ToUnreal(const board::Vec3& V) { return FVector(V.x, V.y, V.z); }
-	double EaseOut(double T) { return 1.0 - FMath::Square(1.0 - FMath::Clamp(T, 0.0, 1.0)); }
 }
 
 ARiderPawn::ARiderPawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	Rider = CreateDefaultSubobject<USceneComponent>(TEXT("Rider"));
-	Rider->SetupAttachment(RootComponent);
-	Deck = CreateDefaultSubobject<USceneComponent>(TEXT("Deck"));
-	Deck->SetupAttachment(Rider);
-	Body = CreateDefaultSubobject<USceneComponent>(TEXT("Body"));
-	Body->SetupAttachment(Rider);
-	Facing = CreateDefaultSubobject<USceneComponent>(TEXT("Facing"));
-	Facing->SetupAttachment(Body);
+	Figure = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("Figure"));
+	Figure->SetupAttachment(RootComponent);
+	Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Figure->SetBoundsScale(3.0f); // a fall carries the rider well outside the standing pose
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
@@ -49,37 +47,24 @@ ARiderPawn::ARiderPawn()
 	Camera->PostProcessSettings.AutoExposureBias = 0.0f;
 }
 
-UStaticMeshComponent* ARiderPawn::AddShape(const TCHAR* Shape, USceneComponent* Parent, const FVector& Location, const FRotator& Rotation, const FVector& Size, ELook Look)
-{
-	UStaticMeshComponent* Mesh = NewObject<UStaticMeshComponent>(this);
-	Mesh->SetStaticMesh(URideLook::Shape(Shape));
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetupAttachment(Parent);
-	Mesh->SetRelativeLocationAndRotation(Location, Rotation);
-	Mesh->SetRelativeScale3D(Size / 100.0);
-	URideLook::Paint(Mesh, Look);
-	Mesh->RegisterComponent();
-	return Mesh;
-}
-
 void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 
-	const FRotator Straight = FRotator::ZeroRotator;
-	AddShape(TEXT("Cube"), Deck, FVector(0, 0, 1.5), Straight, FVector(124, 28, 1.6), ELook::Board);
-	AddShape(TEXT("Cylinder"), Deck, FVector(62, 0, 1.5), Straight, FVector(28, 28, 1.6), ELook::Board);
-	AddShape(TEXT("Cylinder"), Deck, FVector(-62, 0, 1.5), Straight, FVector(28, 28, 1.6), ELook::Board);
-	// A regular rider's toes, chest and eyes point to the board's right (+Y).
-	AddShape(TEXT("Cylinder"), Facing, FVector(20, 0, 43), FRotator(12, 0, 0), FVector(17, 17, 80), ELook::Clothes);
-	AddShape(TEXT("Cylinder"), Facing, FVector(-20, 0, 43), FRotator(-12, 0, 0), FVector(17, 17, 80), ELook::Clothes);
-	AddShape(TEXT("Cylinder"), Facing, FVector(0, 0, 108), Straight, FVector(38, 30, 58), ELook::Jacket);
-	AddShape(TEXT("Cylinder"), Facing, FVector(36, 0, 118), FRotator(65, 0, 0), FVector(11, 11, 58), ELook::Jacket);
-	AddShape(TEXT("Cylinder"), Facing, FVector(-36, 0, 118), FRotator(-65, 0, 0), FVector(11, 11, 58), ELook::Jacket);
-	AddShape(TEXT("Sphere"), Facing, FVector(0, 0, 154), Straight, FVector(27, 27, 29), ELook::Helmet);
-	AddShape(TEXT("Cube"), Facing, FVector(3, 11, 155), Straight, FVector(19, 6, 9), ELook::Lens);
-	AddShape(TEXT("Cylinder"), Facing, FVector(0, 0, 139), Straight, FVector(29, 29, 10), ELook::Scarf);
-
+	if (USkeletalMesh* Model = GetDefault<URideLook>()->Rider.LoadSynchronous())
+	{
+		Figure->SetSkinnedAssetAndUpdate(Model);
+		const FReferenceSkeleton& Skeleton = Model->GetRefSkeleton();
+		for (const rider::BoneInfo& Bone : rider::bones)
+		{
+			const int32 Index = Skeleton.FindBoneIndex(Bone.name);
+			Rest.Add(Index == INDEX_NONE ? FQuat::Identity : FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Index).GetRotation());
+		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Error, TEXT("No rider model. Run Look/make_look.py with the models in SourceArt."));
+	}
 	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
 	{
 		UMaterialInstanceDynamic* Ink = UMaterialInstanceDynamic::Create(PostProcess, this);
@@ -105,6 +90,7 @@ void ARiderPawn::ResetRide()
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
+	Animator.reset();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 
@@ -130,6 +116,10 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top))
 	{
 		bGoofy = !bGoofy;
+	}
+	if (Player->WasInputKeyJustPressed(EKeys::T))
+	{
+		bOnTwos = !bOnTwos;
 	}
 	if (Player->WasInputKeyJustPressed(EKeys::H))
 	{
@@ -214,21 +204,21 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();
 	SetActorLocationAndRotation(Position, FRotationMatrix::MakeFromXZ(ToUnreal(State.heading), Up).ToQuat());
 
-	// Hips lead the board in a twist.
-	Hips += (RideInput.Twist * 0.5 - Hips) * (1.0 - FMath::Exp(-DeltaSeconds / 0.08));
-	Facing->SetRelativeRotation(FRotator(0.0, (bGoofy ? 180.0 : 0.0) + FMath::RadiansToDegrees(Hips), 0.0));
-
-	// Positive roll tips toward the board's right, matching the simulation.
-	Rider->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
-	Deck->SetRelativeLocationAndRotation(FVector(0.0, 0.0, FMath::Abs(FMath::Sin(State.edge)) * 14.0 - Course->GetSnow()->GetSink() * ToCentimetres), FRotator(0.0, 0.0, FMath::RadiansToDegrees(State.edge)));
-	const double Wobble = FMath::Max(0.0, FMath::Min(2.0, State.strain) - 0.5) * 3.0 * FMath::Sin(GetWorld()->GetTimeSeconds() * 35.0);
-	const double Crouch = FMath::Clamp((State.load / Sim.tune.gravity - 1.0) * 8.0, -5.0, 22.0); // knees soak up load
-	Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -Crouch), FRotator(0.0, 0.0, FMath::RadiansToDegrees(State.lean) + (State.fall == board::Fall::None ? Wobble : 0.0)));
+	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
+	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
+	Animator.goofy = bGoofy;
+	Animator.posesPerSecond = bOnTwos ? 12.0 : 0.0;
+	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds);
+	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
+	{
+		const rider::BonePose& Bone = Animator.pose[Index];
+		const FQuat Turn(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w);
+		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres), EBoneSpaces::ComponentSpace);
+	}
 
 	if (State.fall != board::Fall::None)
 	{
 		FallTime += DeltaSeconds;
-		PoseFall(State.lean < 0.0 ? -1.0 : 1.0);
 	}
 	else
 	{
@@ -236,51 +226,6 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	MoveCamera(Position, DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
-}
-
-/** Each fall moves the way that balance was lost. Side is the direction the body went. */
-void ARiderPawn::PoseFall(double Side)
-{
-	const double LeanDegrees = FMath::RadiansToDegrees(FMath::Abs(Sim.s.lean));
-	switch (Sim.s.fall)
-	{
-	case board::Fall::WashedOut:
-	{
-		// The board slides out from under a rider who settles onto their hip.
-		const double T = EaseOut(FallTime / 0.5);
-		Body->SetRelativeRotation(FRotator(0.0, 0.0, Side * FMath::Lerp(LeanDegrees, 86.0, T)));
-		Deck->AddRelativeLocation(FVector(0.0, -Side * 35.0 * T, 0.0));
-		Body->SetRelativeLocation(FVector(0.0, -Side * 25.0 * T, 8.0 * T));
-		return;
-	}
-	case board::Fall::OverEdged:
-	{
-		// The edge holds, so board and body go over it together in one full roll.
-		const double T = FMath::Clamp(FallTime / 0.9, 0.0, 1.0);
-		Rider->SetRelativeLocationAndRotation(FVector(0.0, Side * 120.0 * T, 110.0 * FMath::Sin(UE_DOUBLE_PI * T)), FRotator(0.0, 0.0, Side * 360.0 * T));
-		Body->SetRelativeRotation(FRotator(0.0, 0.0, Side * FMath::Lerp(LeanDegrees, 88.0, T)));
-		return;
-	}
-	case board::Fall::CaughtEdge:
-	{
-		// The board stops dead and the body is slapped flat, kicking the tail up.
-		const double Slam = FMath::Clamp(FallTime / 0.08, 0.0, 1.0);
-		const double Kick = FMath::Exp(-FallTime * 5.0) * FMath::Abs(FMath::Sin(FallTime * 14.0));
-		Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, 6.0 + 18.0 * Kick), FRotator(0.0, 0.0, Side * FMath::Lerp(LeanDegrees, 90.0, Slam)));
-		Deck->AddLocalRotation(FRotator(0.0, 0.0, Side * 55.0 * Kick));
-		return;
-	}
-	case board::Fall::Crumpled:
-		// The legs fold and the rider drops onto the board.
-		Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -45.0 * EaseOut(FallTime / 0.2)), FRotator(0.0, 0.0, Side * FMath::Lerp(LeanDegrees, 70.0, EaseOut((FallTime - 0.15) / 0.5))));
-		return;
-	case board::Fall::Collided:
-		// The board stops and the body carries on over the front of it.
-		Body->SetRelativeRotation(FRotator(-85.0 * Sim.s.travel * EaseOut(FallTime / 0.3), 0.0, Side * LeanDegrees));
-		return;
-	default:
-		return;
-	}
 }
 
 /** Follows where the rider is going, not where the board points, so a stop keeps the hill in view. */

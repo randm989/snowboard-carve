@@ -1,9 +1,11 @@
 // Test page for BoardSim: input, drawing and feedback only. All physics is in core/BoardSim.h.
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
+import models from 'models';
 import { Look } from './look.js';
 
-const bytes = Uint8Array.from(atob(wasmBase64), c => c.charCodeAt(0));
+const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
+const bytes = unpack(wasmBase64, Uint8Array);
 const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: { fd_close: () => 0, fd_seek: () => 0, fd_write: () => 0 } });
 const sim = instance.exports;
 sim._initialize?.();
@@ -36,6 +38,7 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the ink pass works in
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
 scene.add(new THREE.AmbientLight(0xffffff, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 3.2);
@@ -54,6 +57,27 @@ const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRG
 const snowMat = look.snow;
 const metalMat = grey(0.12), rockMat = grey(0.2);
 const world = new THREE.Group(); scene.add(world);
+
+// A packed model: whole numbers, `scale` to the metre, on the simulation's axes.
+function geometry(m, scale) {
+  const g = new THREE.BufferGeometry(), p = unpack(m.position, Int16Array), n = unpack(m.normal, Int8Array), pos = new Float32Array(p.length), nor = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i += 3) {
+    pos[i] = p[i + 1] / scale; pos[i + 1] = p[i + 2] / scale; pos[i + 2] = -p[i] / scale;
+    nor[i] = n[i + 1] / 127; nor[i + 1] = n[i + 2] / 127; nor[i + 2] = -n[i] / 127;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setIndex(new THREE.BufferAttribute(unpack(m.index, Uint32Array), 1));
+  return g;
+}
+
+// Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
+const treeInk = new THREE.MeshLambertMaterial({ vertexColors: true });
+const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
+  const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
+  for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
+  g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  return g;
+});
 let courseId = 0;
 
 // A grid over a rectangle of the course, following `heightAt`.
@@ -83,21 +107,18 @@ function pole(x, y, color) {
 }
 
 function forest(places) {
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 2.4, 8), grey(0.04), places.length);
-  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 5.5, 9), grey(0.09), places.length);
-  const m = new THREE.Matrix4();
-  places.forEach(([x, y], i) => {
-    const k = 0.85 + rand(i) * 0.5, z = sim.hill(x, y);
-    trunk.setMatrixAt(i, m.makeTranslation(conv(x, y, z + 0.9)));
-    leaves.setMatrixAt(i, m.makeScale(k, k, k).setPosition(conv(x, y, z + 1.5 + 2.75 * k)));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), kinds = places.map((_, i) => { const r = rand(i * 3 + 7); return r > 0.955 ? 4 : r > 0.8 ? 3 : Math.floor(rand(i + 31) * 3); });
+  treeShapes.forEach((shape, kind) => {
+    const mine = places.map((p, i) => [...p, i]).filter(([, , i]) => kinds[i] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
+    mine.forEach(([x, y, i], n) => { const k = 0.85 + rand(i) * 0.35; mesh.setMatrixAt(n, m.compose(conv(x, y, sim.hill(x, y)), q.setFromAxisAngle(WORLD_UP, rand(i + 90) * 6.3), new THREE.Vector3(k, k, k))); });
+    mesh.castShadow = true; mesh.frustumCulled = false; world.add(mesh);
   });
-  for (const t of [trunk, leaves]) { t.castShadow = true; t.frustumCulled = false; world.add(t); }
 }
 const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 
 function buildCourse(id) {
   courseId = id;
-  world.traverse(o => { o.geometry?.dispose(); }); world.clear();
+  world.traverse(o => { if (!o.isInstancedMesh) o.geometry?.dispose(); }); world.clear();
   const count = sim.load(id, +$('slope').value), length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
     snowMat, false);
@@ -116,38 +137,24 @@ function buildCourse(id) {
   $('note').textContent = NOTES[id];
 }
 
-// Rider: board plus body that rolls about the board edge.
+// The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
-const part = (geo, m, y, parent) => { const p = new THREE.Mesh(geo, m); p.position.y = y; p.castShadow = true; parent.add(p); return p; };
-const deck = new THREE.Group(); rider.add(deck);
-const deckMesh = part(new THREE.CapsuleGeometry(0.14, 1.28, 6, 16), grey(0.03), 0.03, deck);
-deckMesh.rotation.x = Math.PI / 2; deckMesh.scale.set(1, 1, 0.14);
-const body = new THREE.Group(); body.rotation.order = 'ZYX'; rider.add(body); // hips turn inside the lean
-const pants = grey(0.05), jacket = grey(0.08);
-const legs = [-0.25, 0.25].map(z => { const l = part(new THREE.CapsuleGeometry(0.08, 0.62, 4, 10), pants, 0.42, body); l.position.z = z; l.rotation.x = z * 0.7; return l; });
-part(new THREE.CapsuleGeometry(0.18, 0.42, 6, 14), jacket, 1.1, body);
-const arms = [-1, 1].map(k => { const a = part(new THREE.CapsuleGeometry(0.06, 0.5, 4, 8), jacket, 1.2, body); a.position.z = k * 0.4; a.rotation.x = k * 1.1; return a; });
-part(new THREE.SphereGeometry(0.14, 18, 14), grey(0.04), 1.58, body);
-const goggles = part(new THREE.BoxGeometry(0.06, 0.09, 0.2), grey(0.5), 1.58, body);
-
-// The scarf, the one thing in colour. It streams behind on the wind of the ride.
-const rust = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.75, 0.16, 0.07, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
-const knot = part(new THREE.TorusGeometry(0.115, 0.06, 8, 16), rust, 1.42, body); knot.rotation.x = Math.PI / 2;
-const TAIL = 9, tailPos = new Float32Array(TAIL * 6), tailGeo = new THREE.BufferGeometry(), tail = Array.from({ length: TAIL }, () => new THREE.Vector3());
-tailGeo.setAttribute('position', new THREE.BufferAttribute(tailPos, 3));
-const index = []; for (let i = 0; i < TAIL - 1; i++) { const a = i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-tailGeo.setIndex(index);
-const scarf = new THREE.Mesh(tailGeo, rust); scarf.frustumCulled = false; scarf.castShadow = true; scene.add(scarf);
-function flyScarf(s, dt) {
-  const root = knot.getWorldPosition(new THREE.Vector3()), gap = 0.09, t = performance.now() / 1000;
-  if (tail[0].distanceTo(root) > 3) tail.forEach((p, i) => p.copy(root).addScaledVector(s.heading, -gap * i));
-  tail[0].copy(root);
-  for (let i = 1; i < TAIL; i++) {
-    tail[i].y -= 0.6 * dt; tail[i].addScaledVector(WORLD_UP, Math.sin(t * 9 - i * 0.9) * Math.min(1, s.speed / 6) * 0.35 * dt);
-    tail[i].sub(tail[i - 1]).setLength(gap).add(tail[i - 1]);
-  }
-  tail.forEach((p, i) => { const w = 0.05 + 0.045 * i / TAIL; p.toArray(tailPos, i * 6); tailPos[i * 6 + 1] += w; p.toArray(tailPos, i * 6 + 3); tailPos[i * 6 + 4] -= w; });
-  tailGeo.attributes.position.needsUpdate = true; tailGeo.computeVertexNormals();
+const BONES = sim.boneCount(), rest = new Float64Array(sim.memory.buffer, sim.restBones(), BONES * 3).slice();
+const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
+{
+  const g = geometry(models.rider, 10000), weight = Float32Array.from(unpack(models.rider.weight, Uint8Array));
+  for (let i = 0; i < weight.length; i += 4) { const all = weight[i] + weight[i + 1] + weight[i + 2] + weight[i + 3]; for (let k = 0; k < 4; k++) weight[i + k] /= all; }
+  g.setAttribute('uv', new THREE.BufferAttribute(unpack(models.rider.uv, Uint16Array), 2, true));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(unpack(models.rider.joint, Uint8Array), 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
+  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ map: paint }));
+  mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
+  mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
+}
+function pose(input, dt) {
+  const v = new Float64Array(sim.memory.buffer, sim.pose(input.lean, input.left, input.right, input.twist ?? 0, dt), BONES * 7);
+  bones.forEach((b, i) => { const k = i * 7; b.position.set(v[k + 1], v[k + 2], -v[k]); b.quaternion.set(-v[k + 4], -v[k + 5], v[k + 3], v[k + 6]); });
 }
 
 // ---------- input ----------
@@ -196,12 +203,12 @@ let rumbleAt = 0;
 function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
 
 // ---------- run ----------
-let lastFall = 0, tumble = 0, rideTime = 0, finished = 0, jump = 0;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), WORLD_UP = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
+let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
+const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function reset() {
   sim.reset(2);
   const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; tumble = 0; rideTime = 0; finished = 0; jump = 0; stance();
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; stance();
   $('msg').hidden = true;
 }
 function choose(id) { buildCourse(id); reset(); }
@@ -209,7 +216,7 @@ document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () 
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {
   const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
-  goggles.position.x = goofy ? -0.12 : 0.12;
+  sim.rider(goofy ? 1 : 0, $('twos').checked ? 12 : 0);
   document.querySelectorAll('.leftName').forEach(e => { e.textContent = names[0]; });
   document.querySelectorAll('.rightName').forEach(e => { e.textContent = names[1]; });
 }
@@ -219,6 +226,7 @@ function tune() {
 }
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); choose(courseId); };
+$('twos').onchange = e => { stance(); e.target.blur(); };
 $('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
 
@@ -227,15 +235,8 @@ function draw(s, input, dt) {
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
   rider.position.copy(s.pos);
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
-  deck.rotation.z = -s.edge; deck.position.y = Math.abs(Math.sin(s.edge)) * 0.14 - sim.snowSink();
-  if (s.fall) tumble = Math.min(1, tumble + dt * 4);
-  const wobble = s.fall ? 0 : Math.max(0, s.strain - 0.5) * 0.05 * Math.sin(performance.now() * 0.035);
-  body.rotation.y += (-(input.twist ?? 0) * 0.5 - body.rotation.y) * (1 - Math.exp(-dt / 0.08)); // hips lead the board
-  body.rotation.z = -(s.lean + wobble) - Math.sign(s.lean) * tumble * 0.3;
-  arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (1.1 + Math.min(0.5, s.strain * 0.3)); });
-  body.position.y = -Math.max(-0.05, Math.min(0.22, (s.load - 1) * 0.08)); // knees soak up load
-
-  flyScarf(s, dt);
+  pose(input, dt);
+  rider.position.addScaledVector(up, -sim.snowSink());
   look.update(s, camera);
 
   sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
