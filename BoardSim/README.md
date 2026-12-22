@@ -41,13 +41,26 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 `core/Courses.h` describes four test courses as height and surface functions: bunny hill, park, tree run and boarder cross. The host samples the ground under the board and passes it to `step`.
 
+## Rider pose
+
+`core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
+
+- **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
+- **Falling:** each `Fall` has its own sequence for each side, and starts from the pose the rider was in. Washed out slides down onto a hip or forearms. Over-edged throws the rider right over. A caught edge slaps them flat and whips the board up behind. Crumpled folds them straight down onto the board. Collided carries them over the end of it.
+- **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
+
+`posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
+
+The model itself is not in this repository.
+
 ## Not modelled yet
 
 Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
 
 ## Tests
 
-    g++ -std=c++20 -O2 BoardSim/tests/test_board.cpp -o test_board && ./test_board
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_board.cpp -o test_board && ./test_board
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_pose.cpp -o test_pose && ./test_pose
 
 ## Browser test page
 
