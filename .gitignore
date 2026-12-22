@@ -74,3 +74,10 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# BoardSim test page
+node_modules/
+package-lock.json
+board.wasm
+board-feel.html
+test_board

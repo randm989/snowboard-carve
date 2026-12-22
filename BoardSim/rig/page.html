@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Board feel test</title>
+<style>
+body{margin:0;overflow:hidden;font:14px/1.4 system-ui,sans-serif;color:#1b2738}canvas{display:block}
+[hidden]{display:none!important}
+.p{position:fixed;background:#f7fafdeb;border-radius:8px;padding:12px 14px}
+#hud{left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,calc(100vw - 60px))}
+.row{display:flex;justify-content:space-between;gap:12px}.bar{position:relative;height:12px;background:#cfdae8;border-radius:6px;margin:3px 0 9px}
+.bar i{position:absolute;top:-3px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#1b2738}.bar #want{background:#7d92ad}.bar #ideal{background:#1f9d5b}
+.feet{display:grid;grid-template-columns:1fr 1fr;gap:4px}.feet .bar{overflow:hidden}.feet b,.st b{position:absolute;top:0;bottom:0;background:#e4572e}#heel{right:0}#toe{left:0}.st{overflow:hidden;height:7px;margin-bottom:0}.st b{left:0}
+#set{right:16px;top:16px;width:220px}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
+#msg{left:50%;top:22%;transform:translateX(-50%);text-align:center;padding:16px 24px}#msg h1{margin:0 0 4px;font-size:24px}#msg p{margin:0}
+#help{left:16px;top:16px;max-width:250px}#help p{margin:6px 0 0}button{font:inherit;padding:6px 12px;margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+</style></head><body>
+<details class="p" id="help" open><summary>Controls</summary>
+<p>Left stick leans your upper body. Left trigger weights your heels, right trigger your toes. A restarts.</p>
+<p>Keyboard: A and D lean, J heels, L toes, R restarts. Keys ramp up while held, so a gamepad is much better.</p><p id="pad"></p></details>
+<details class="p" id="set" open><summary>Tuning</summary>
+<label>Slope <span id="slopeV"></span>° (restarts)<input type="range" id="slope" min="4" max="25" step="1" value="8"></label>
+<label>Forgiveness <span id="balanceV"></span><input type="range" id="balance" min="0.15" max="0.8" step="0.05" value="0.35"></label>
+<label>Edge catch bite <span id="biteV"></span><input type="range" id="bite" min="0.5" max="4" step="0.1" value="2.5"></label>
+<label>Turn radius <span id="sidecutV"></span> m<input type="range" id="sidecut" min="5" max="16" step="0.5" value="9"></label>
+<label><input type="checkbox" id="hint" checked> Show balanced lean (green)</label>
+<label><input type="checkbox" id="goofy"> Goofy stance</label><button id="reset">Restart</button></details>
+<div class="p" id="msg" hidden><h1 id="why"></h1><p id="detail"></p><p>Press A or R to go again.</p></div>
+<div class="p" id="hud"><div class="row"><span id="speed"></span><span id="time"></span></div>
+Lean<div class="bar"><i id="want"></i><i id="ideal"></i><i id="lean"></i></div>
+<div class="feet"><div>Heels<div class="bar"><b id="heel"></b></div></div><div>Toes<div class="bar"><b id="toe"></b></div></div></div>
+Balance strain<div class="bar st"><b id="strain"></b></div></div>
+<script type="module">/*SCRIPT*/</script></body></html>
