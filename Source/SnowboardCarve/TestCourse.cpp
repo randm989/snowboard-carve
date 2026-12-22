@@ -119,6 +119,19 @@ void ATestCourse::BuildHill()
 		constexpr double E = 0.05;
 		return FVector((Course->hill(X - E, Y) - Course->hill(X + E, Y)) / (2 * E), (Course->hill(X, Y - E) - Course->hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal();
 	};
+	// Height of the drawn snow, which is flat between points a metre apart. The hill itself curves between them.
+	const auto Drawn = [this](double X, double Y)
+	{
+		const double X0 = FMath::FloorToDouble(X), Y0 = FMath::FloorToDouble(Y), U = X - X0, V = Y - Y0;
+		const double AlongY = Course->hill(X0, Y0 + 1.0), AlongX = Course->hill(X0 + 1.0, Y0);
+		if (U + V <= 1.0)
+		{
+			const double Near = Course->hill(X0, Y0);
+			return Near + U * (AlongX - Near) + V * (AlongY - Near);
+		}
+		const double Far = Course->hill(X0 + 1.0, Y0 + 1.0);
+		return Far + (1.0 - U) * (AlongY - Far) + (1.0 - V) * (AlongX - Far);
+	};
 	constexpr int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
 	UMaterialInterface* Snow = URideLook::Material(ELook::Snow, this);
 	UMaterialInterface* Lines = URideLook::Material(ELook::GroomLine, this);
@@ -152,21 +165,21 @@ void ATestCourse::BuildHill()
 		const double Edge = board::Course::halfWidth;
 		for (double Y = -Edge; Y <= Edge; Y += 0.5)
 		{
-			for (int32 I = 0; I <= Along; ++I)
+			for (int32 I = 0; I <= 2 * Along; ++I) // half a metre at a time, to follow the creases in the snow
 			{
-				const double X = Start + I;
+				const double X = Start + I / 2.0;
 				for (const double At : {Y, Y + 0.1})
 				{
-					Ribbons.Add(ToWorld(X, At, Course->hill(X, At) + 0.008), Slope(X, At));
+					Ribbons.Add(ToWorld(X, At, Drawn(X, At) + 0.008), Slope(X, At));
 				}
-				if (I < Along)
+				if (I < 2 * Along)
 				{
 					const int32 A = Ribbons.Points.Num() - 2;
 					Ribbons.Quad(A, A + 1, A + 2, A + 3);
 				}
 			}
 		}
-		Ribbons.Commit(Mesh, Lines);
+		Ribbons.Commit(AddSurface(false), Lines); // no shadow, or each line gets a dark rim
 	}
 }
 
