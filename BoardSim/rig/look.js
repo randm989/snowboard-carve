@@ -1,0 +1,149 @@
+// Draws the page in ink. The look itself is in Look/ink.hlsl and Look/snow.hlsl, which Unreal
+// compiles too; this gives them their textures and turns the few HLSL words into GLSL.
+import * as THREE from 'three';
+import inkSource from '../../Look/ink.hlsl';
+import snowSource from '../../Look/snow.hlsl';
+import spraySource from '../../Look/spray.hlsl';
+import noiseUrl from '../../Look/noise.png';
+import splatUrl from '../../Look/splats.png';
+
+const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 700;
+const HLSL = `
+#define float2 vec2
+#define float3 vec3
+#define float4 vec4
+#define fmod mod
+#define lerp mix
+#define saturate(x) clamp(x, 0.0, 1.0)
+#define TEX float unused
+#define TEXARGS 0.0
+`;
+const texture = async (url, repeat) => {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.flipY = false; t.premultiplyAlpha = false; t.anisotropy = 8;
+  return t;
+};
+
+export class Look {
+  static async load(renderer, sim) { return new Look(renderer, sim, await texture(noiseUrl, true), await texture(splatUrl, false)); }
+
+  constructor(renderer, sim, noise, splats) {
+    this.renderer = renderer; this.sim = sim;
+    const gl = renderer.getContext(); gl.getExtension('OES_texture_float_linear');
+    this.cells = new Float32Array(SIZE * SIZE * 2);
+    this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
+    this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
+    this.from = SIZE; this.to = -1; // rows waiting to be sent
+    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) } };
+
+    this.snow = this.snowMaterial(false);
+    const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
+    geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    for (let i = 0; i < side - 1; i++) for (let j = 0; j < side - 1; j++) { const a = i * side + j; index.push(a, a + 1, a + side, a + 1, a + side + 1, a + side); }
+    geo.setIndex(index); this.side = side;
+    this.patch = new THREE.Mesh(geo, this.snowMaterial(true)); this.patch.frustumCulled = false; this.patch.receiveShadow = true;
+
+    const flying = new THREE.BufferGeometry();
+    flying.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3));
+    flying.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3)); // volume, age, id
+    this.spray = new THREE.Points(flying, new THREE.ShaderMaterial({ depthWrite: false, transparent: true, // paint has no outline
+      uniforms: { splats: { value: splats }, tall: { value: 1 } },
+      vertexShader: `attribute vec3 kind; uniform float tall; varying vec2 sheet, turn; varying vec2 paint;
+        ${HLSL} ${spraySource}
+        void main() {
+          float a = kind.z * 2.4; turn = vec2(cos(a), sin(a)); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.z), look.y);
+          vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
+          gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, 200.0);
+        }`,
+      fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint;
+        void main() {
+          vec2 q = gl_PointCoord - 0.5; q = vec2(q.x * turn.x - q.y * turn.y, q.x * turn.y + q.y * turn.x) + 0.5;
+          if (min(q.x, q.y) < 0.02 || max(q.x, q.y) > 0.98) discard;
+          gl_FragColor = vec4(vec3(paint.x), paint.y * texture2D(splats, sheet + q * 0.25).r);
+        }` }));
+    this.spray.frustumCulled = false; this.spray.renderOrder = 1;
+
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
+    this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
+      uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() } },
+      vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds; ${HLSL}
+        #define NOISE(u) textureLod(noise, u, 0.0)
+        #define SCENE(u) texture2D(picture, u).rgb
+        #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
+        ${inkSource}
+        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds), 1.0); }` });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
+    this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
+  }
+
+  // Lit by the scene for shadows, then toned by SnowValue. The fine one bends to the track, and the
+  // broad one leaves a hole for it.
+  snowMaterial(fine) {
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, this.shared);
+      s.vertexShader = `attribute float ice; varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
+        ${fine ? `transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r;` : ''}`);
+      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise; uniform vec2 centre, hole; ${HLSL}
+        #define WASH(u) texture2D(noise, u)
+        #define TRACK(u) texture2D(track, u).rg
+        ${snowSource}\n` + s.fragmentShader
+        .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
+        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r) / 0.98;
+          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce)) * min(1.0, lit));
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'snow' + fine;
+    return m;
+  }
+
+  resize() {
+    const s = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.target.setSize(s.x, s.y); this.ink.uniforms.pixel.value.set(1 / s.x, 1 / s.y); this.spray.material.uniforms.tall.value = s.y;
+  }
+
+  // Copies the rows of snow that changed, and keeps the fine patch under the rider.
+  update(s) {
+    const { sim } = this, x = -s.pos.z, y = s.pos.x;
+    this.shared.centre.value.set(x, y);
+    const from = sim.snowDirtyFrom(), to = sim.snowDirtyTo();
+    if (to >= from) {
+      this.cells.set(new Float32Array(sim.memory.buffer, sim.snowCells() + from * SIZE * 8, (to - from + 1) * SIZE * 2), from * SIZE * 2);
+      this.from = Math.min(this.from, from); this.to = Math.max(this.to, to); sim.snowClean();
+    }
+    const mx = Math.round(x), my = Math.round(y), hole = this.shared.hole.value;
+    if (hole.x !== mx || hole.y !== my || this.course !== s.course) this.lay(mx, my);
+    hole.set(mx, my); this.course = s.course;
+
+    const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 6), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind;
+    for (let i = 0; i < n; i++) { p.setXYZ(i, g[i * 6 + 1], g[i * 6 + 2], -g[i * 6]); k.setXYZ(i, g[i * 6 + 3], g[i * 6 + 4], g[i * 6 + 5]); }
+    p.needsUpdate = k.needsUpdate = true; geo.setDrawRange(0, n);
+  }
+
+  lay(mx, my) {
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, e = 0.05, v = new THREE.Vector3();
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
+      const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
+      p.setXYZ(k, y, sim.hill(x, y), -x);
+      v.set(-(sim.hill(x, y + e) - sim.hill(x, y - e)) / (2 * e), 1, (sim.hill(x + e, y) - sim.hill(x - e, y)) / (2 * e)).normalize();
+      n.setXYZ(k, v.x, v.y, v.z); ice.setX(k, sim.ice(x, y));
+    }
+    p.needsUpdate = n.needsUpdate = ice.needsUpdate = true;
+  }
+
+  render(scene, camera) {
+    if (this.to >= this.from) {
+      for (let row = this.from; row <= this.to; row++) this.track.addUpdateRange(row * SIZE * 4, SIZE * 4); // three.js counts four numbers a texel here, whatever the format
+      this.track.needsUpdate = true; this.from = SIZE; this.to = -1;
+    }
+    const u = this.ink.uniforms; u.seconds.value = performance.now() / 1000; u.ends.value.set(camera.near, camera.far);
+    this.renderer.setRenderTarget(this.target); this.renderer.render(scene, camera);
+    this.renderer.setRenderTarget(null); this.renderer.render(this.flat, this.eye);
+  }
+}

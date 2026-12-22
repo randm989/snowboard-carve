@@ -1,0 +1,68 @@
+// Turns the finished picture into ink on warm paper. The browser page and Unreal compile this same
+// text; each defines TEX, NOISE(uv), SCENE(uv) (display colour) and DEPTH(uv) (metres) first.
+// Anything dark becomes ink, pale snow becomes bare paper, white becomes white paint, and a strong
+// red is the one colour that survives.
+
+float Lum(float3 c) { return dot(c, float3(0.30, 0.59, 0.11)); }
+
+float3 Paper(TEX, float2 at)
+{
+	// at runs 0..1 up the screen. Fibre and stains belong to the sheet, so they stay still.
+	float fibre = NOISE(at * 1.7).a + 0.5 * NOISE(at * 4.1).b - 0.75;
+	float stain = NOISE(at * 0.31).r - 0.5;
+	return float3(0.862, 0.814, 0.735) * (1.0 + 0.055 * fibre) + stain * float3(0.030, 0.012, -0.030);
+}
+
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds)
+{
+	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
+	float scale = pixel.y * 720.0; // sizes below are for a picture 720 high
+	float frame = floor(seconds * 8.0); // the hand redraws the lines eight times a second
+	float2 hand = NOISE(at * 1.3 + frame * float2(0.37, 0.61)).rb - 0.5;
+	float2 fine = NOISE(at * 6.0 + frame * float2(0.13, 0.29)).rb - 0.5;
+	float2 step1 = pixel / scale;
+	float2 p = uv + (hand * 3.0 + fine * 1.6) * step1;
+
+	float3 c = SCENE(p);
+	float depth = DEPTH(p);
+	float grain = NOISE(at * 3.1).b;
+	float blot = NOISE(at * 2.3).r;
+	float brush = NOISE(at * float2(2.0, 2.6) + 0.21).g;
+
+	// Outlines where the depth bends sharply, pressed harder in some places than others.
+	float w = 0.8 + 0.9 * NOISE(at * 1.9 + 0.5).r;
+	float2 dx = float2(step1.x * w, 0.0), dy = float2(0.0, step1.y * w);
+	float bend = max(abs(DEPTH(p + dx) + DEPTH(p - dx) - 2.0 * depth), abs(DEPTH(p + dy) + DEPTH(p - dy) - 2.0 * depth)) / max(depth, 0.5);
+	float outline = smoothstep(0.02, 0.07, bend / (1.0 + depth * 0.03));
+
+	// Tone: solid ink, then a wash whose edge creeps into the paper.
+	float light = Lum(c);
+	float wet = light + (blot - 0.5) * 0.16 + (grain - 0.5) * 0.10;
+	float ink = 0.93 * smoothstep(0.40, 0.06, wet) + 0.42 * smoothstep(0.74, 0.42, wet);
+	ink *= 1.0 - 0.18 * smoothstep(0.62, 0.9, brush) * smoothstep(0.02, 0.2, light); // dry bristles
+
+	// Bleeding: paper near something dark takes up a little of its ink.
+	float r1 = 7.0 + 9.0 * blot;
+	float nearby = 0.0;
+	nearby += smoothstep(0.55, 0.1, Lum(SCENE(p + float2(r1, r1 * 0.4) * step1)));
+	nearby += smoothstep(0.55, 0.1, Lum(SCENE(p + float2(-r1, r1 * 0.6) * step1)));
+	nearby += smoothstep(0.55, 0.1, Lum(SCENE(p + float2(r1 * 0.3, -r1) * step1)));
+	nearby += smoothstep(0.55, 0.1, Lum(SCENE(p + float2(-r1 * 0.5, -r1) * step1)));
+	ink = max(ink, 0.075 * nearby * smoothstep(0.35, 0.75, blot));
+
+	// Distance thins the ink until the far hill is hardly there.
+	float haze = exp(-max(depth - 14.0, 0.0) / 60.0);
+	ink = saturate(max(ink, outline * 0.85) * lerp(0.16, 1.0, haze)) * smoothstep(900.0, 500.0, depth);
+
+	float3 paper = Paper(TEXARGS, at);
+	float2 middle = uv - 0.5;
+	paper *= 1.0 - 0.22 * dot(middle, middle);
+	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
+	float3 black = float3(0.105, 0.098, 0.094);
+	float3 result = lerp(paper, black, ink);
+
+	// The scarf keeps its colour, with ink in its folds.
+	float red = saturate((c.r - max(c.g, c.b) * 1.35) * 5.0);
+	float3 rust = lerp(float3(0.42, 0.13, 0.07), float3(0.80, 0.30, 0.17), saturate(light * 2.6 + (blot - 0.5) * 0.35));
+	return lerp(result, lerp(rust, black, outline * 0.6), red);
+}

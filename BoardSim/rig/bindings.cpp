@@ -1,9 +1,11 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
+#include "../core/Snow.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
+static Snow snow;
 static std::unique_ptr<Course> course;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -15,12 +17,27 @@ EXPORT(reset) void reset(double speed) {
     const Ground g = course->sample(0, 0);
     const Vec3 down = onPlane({1, 0, 0}, g.normal);
     sim.reset(g.point, down * (1 / length(down)), speed);
+    snow.reset(g.point);
 }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
 EXPORT(step) void step(double lean, double left, double right, double twist) {
-    sim.step({lean, left, right, twist}, course->sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+    const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
+    sim.step({lean, left, right, twist}, g, 1.0 / 120);
+    snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+}
+EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
+EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
+EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
+EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
+EXPORT(snowSink) double snowSink() { return snow.sink; }
+EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
+EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id
+    static float list[Snow::maxGrains * 6];
+    float* p = list;
+    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4096)}) *p++ = float(v);
+    return list;
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
