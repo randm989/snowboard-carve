@@ -36,6 +36,7 @@ struct Input {
     // Regular riders have heels on the left and toes on the right; goofy is the reverse.
     double left = 0;   // left trigger
     double right = 0;  // right trigger
+    double twist = 0;  // right stick, -1..1: hips and shoulders turning the board under the rider
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -81,6 +82,11 @@ struct Tuning {
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
     double catchGrip = 2.5;       // grip of an edge that leads the slide, in g
     double catchAngle = 0.10;     // tilt at which a leading edge fully bites, rad
+    double skidGrip = 0.45;       // share of edgeGrip left once the edge skids instead of cutting
+    double gripAngle = 0.26;      // slip angle where a cutting edge starts to break loose, rad
+    double skidAngle = 0.61;      // slip angle where it is fully skidding, rad
+    double twistRate = 3.5;       // how fast the rider can pivot a flat board, rad/s
+    double edgeLock = 0.85;       // how much of that a cutting edge takes away
     double slipScale = 0.30;      // m/s of slip at which grip saturates
     double yawTime = 0.12;        // s
     double alignRate = 2.5;       // flat board swinging to point where it is going, 1/s
@@ -116,6 +122,8 @@ struct State {
     double balancedLean = 0;  // lean that would need no balancing effort, rad
     double strain = 0;        // 0 balanced, 1 at the limit of what the rider can absorb
     double slip = 0;          // sideways board speed, m/s
+    double slipAngle = 0;     // between where the board points and where it goes, 0..pi/2
+    double skid = 0;          // 0 the edge is cutting along its length, 1 it is scraping across
     bool catching = false;    // the leading edge is digging in
     double push = 0;          // sideForce averaged over the last moments, in g
     double catchImpulse = 0;  // recent speed lost to a leading edge, m/s, signed
@@ -181,18 +189,26 @@ private:
         const double vLong = dot(s.vel, s.heading);
         const double vLat = dot(s.vel, right);
         const double speed = length(s.vel);
-        if (vLong > 0.4) s.travel = 1;
-        if (vLong < -0.4) s.travel = -1;
+        // The end of the board that leads decides which way left and right are for the rider.
+        // It changes only once the board is clearly running that way, not while it is sideways
+        // in a stop, and waits for a neutral lean so a held stick never reverses its meaning.
+        const int leadingEnd = vLong > 0 ? 1 : -1;
+        if (std::fabs(vLong) > std::max(1.5, 0.7 * speed) && std::fabs(in.lean) < 0.15) s.travel = leadingEnd;
 
         // Feet.
         moveFeet(in, dt);
         const double tilt = std::fabs(s.edge);
         const double engaged = smooth(tilt / 0.35);
 
+        // Slip angle. An edge cuts while the board runs along its own length. Turned further
+        // across its path it scrapes over the surface instead: less grip, and all of it brakes.
+        s.slipAngle = std::atan2(std::fabs(vLat), std::fabs(vLong));
+        s.skid = smooth((s.slipAngle - tune.gripAngle) / (tune.skidAngle - tune.gripAngle)) * smooth(speed / 0.6);
+
         // Sideways force. A tilted board is supported when it slides away from its buried
         // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
-        const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) : tune.edgeGrip * std::sin(tilt);
+        const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) : tune.edgeGrip * std::sin(tilt) * (1 - s.skid * (1 - tune.skidGrip));
         const double grip = under.scrape + under.hold * bite;
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double alongAcc = -(under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load * std::tanh(vLong / 0.1)
@@ -201,13 +217,17 @@ private:
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
 
-        // Steering: sidecut on edge, drifting toward travel and the fall line when flat.
-        // All of it needs a surface that the board can press into.
+        // Steering: sidecut on a cutting edge, drifting toward travel and the fall line when
+        // flat. All of it needs a surface that the board can press into.
         const double cut = std::min(1.0, under.hold);
-        double yawTarget = vLong * std::tan(s.edge) / tune.sidecut;
-        if (speed > 0.05) yawTarget += (1 - engaged) * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
-        yawTarget += (1 - engaged) * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
-        s.yawRate += cut * (yawTarget - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
+        double steer = vLong * std::tan(s.edge) / tune.sidecut * (1 - s.skid);
+        const double drift = (1 - engaged) * (1 - s.skid * smooth(tilt / 0.15));  // even a light edge steadies a skid
+        if (speed > 0.05) steer += drift * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
+        steer += drift * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
+        // Twist pivots the board freely when it is flat or skidding, and fights a cutting edge.
+        const double twist = clamp(in.twist, -1, 1);
+        const double pivot = twist * tune.twistRate * (1 - tune.edgeLock * cut * engaged * (1 - s.skid));
+        s.yawRate += std::max(cut, std::fabs(twist)) * (cut * steer + pivot - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
 
         // Balance. Where the edge cannot sink in, the board stands on that edge alone, which
         // is off to one side of the rider. Balancing means pushing on the ground, through the
@@ -267,7 +287,7 @@ private:
         s.airborne = true;
         s.airTime = 0;
         s.load = 0;
-        s.strain = s.sideForce = s.slip = 0;
+        s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = 0;
         s.catching = false;
     }
 

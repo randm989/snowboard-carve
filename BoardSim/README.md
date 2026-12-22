@@ -15,6 +15,12 @@ The rider is an inverted pendulum on the board. Gravity, the sideways force from
 
 The matching lean depends on speed as well as edge, because the same edge pulls harder when you go faster. `State` reports `balancedLean` and `strain` for animation, camera and rumble. The values in `Tuning` were chosen for feel, not measured.
 
+## Twist and slip angle
+
+`Input::twist` pivots the board under the rider: freely when it is flat or skidding, and hardly at all while an edge is cutting. The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
+
+`State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
+
 ## Surfaces
 
 Snow, ice, metal and rock share one set of equations. A `Surface` is three numbers: `glide` (friction along the board), `scrape` (friction sideways) and `hold` (how well an edge can sink in and push). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.

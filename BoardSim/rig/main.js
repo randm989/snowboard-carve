@@ -20,10 +20,10 @@ const NOTES = ['An even, gentle slope.',
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
-  const v = new Float64Array(sim.memory.buffer, sim.state(), 23);
+  const v = new Float64Array(sim.memory.buffer, sim.state(), 25);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
-    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22] };
+    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24] };
 }
 
 // ---------- scene ----------
@@ -131,7 +131,7 @@ const part = (geo, m, y, parent) => { const p = new THREE.Mesh(geo, m); p.positi
 const deck = new THREE.Group(); rider.add(deck);
 const deckMesh = part(new THREE.CapsuleGeometry(0.14, 1.28, 6, 16), mat(0xe4572e, 0.35), 0.03, deck);
 deckMesh.rotation.x = Math.PI / 2; deckMesh.scale.set(1, 1, 0.14);
-const body = new THREE.Group(); rider.add(body);
+const body = new THREE.Group(); body.rotation.order = 'ZYX'; rider.add(body); // hips turn inside the lean
 const pants = mat(0x2b3a55), jacket = mat(0xf2b134);
 const legs = [-0.25, 0.25].map(z => { const l = part(new THREE.CapsuleGeometry(0.08, 0.62, 4, 10), pants, 0.42, body); l.position.z = z; l.rotation.x = z * 0.7; return l; });
 part(new THREE.CapsuleGeometry(0.18, 0.42, 6, 14), jacket, 1.1, body);
@@ -164,18 +164,18 @@ addEventListener('blur', () => keys.clear());
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
 const axis = (neg, pos) => ({ neg, pos, value: 0, held: 0 });
-const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL');
+const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL'), keyTwist = axis('KeyQ', 'KeyE');
 const limit = v => Math.max(-1, Math.min(1, v));
 function press(code) {
-  for (const a of [keyLean, keyFeet]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+  for (const a of [keyLean, keyFeet, keyTwist]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
-function updateKeys(a, dt) {
+function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
   if (dir) {
     a.held += dt;
     if (a.held > HOLD_AFTER) a.value = limit(a.value + dir * (a.value * dir < 0 ? CROSS : RAMP) * dt); // changing sides is quick
   } else {
-    a.value *= Math.exp(-$('ease').value * dt);
+    a.value *= Math.exp(-release * dt);
     if (Math.abs(a.value) < 0.01) a.value = 0;
   }
   return a.value;
@@ -185,27 +185,28 @@ function readInput(dt) {
   pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
+  let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
-    const x = pad.axes[0] ?? 0, dead = 0.08;
-    if (Math.abs(x) > dead) lean = Math.sign(x) * (Math.abs(x) - dead) / (1 - dead);
+    const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
+    lean = stick(pad.axes[0], lean); twist = stick(pad.axes[2], twist);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     const down = !!pad.buttons[0]?.pressed; if (down && !padWasDown) reset(); padWasDown = down;
   }
   $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
-  return { lean, left, right };
+  return { lean, left, right, twist };
 }
 let rumbleAt = 0;
 function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
 
 // ---------- run ----------
 let lastFall = 0, tumble = 0, rideTime = 0, finished = 0, jump = 0;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), WORLD_UP = new THREE.Vector3(0, 1, 0);
+const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), WORLD_UP = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function reset() {
   sim.reset(2);
-  const s = read(); up.copy(s.up); camDir.copy(s.heading);
+  const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
   trailCount = 0; lastTrail.set(1e9, 0, 0);
-  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; finished = 0; jump = 0; stance();
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; tumble = 0; rideTime = 0; finished = 0; jump = 0; stance();
   $('msg').hidden = true;
 }
 function choose(id) { buildCourse(id); reset(); }
@@ -234,6 +235,7 @@ function draw(s, input, dt) {
   deck.rotation.z = -s.edge; deck.position.y = Math.abs(Math.sin(s.edge)) * 0.14;
   if (s.fall) tumble = Math.min(1, tumble + dt * 4);
   const wobble = s.fall ? 0 : Math.max(0, s.strain - 0.5) * 0.05 * Math.sin(performance.now() * 0.035);
+  body.rotation.y += (-(input.twist ?? 0) * 0.5 - body.rotation.y) * (1 - Math.exp(-dt / 0.08)); // hips lead the board
   body.rotation.z = -(s.lean + wobble) - Math.sign(s.lean) * tumble * 0.3;
   arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (1.1 + Math.min(0.5, s.strain * 0.3)); });
   body.position.y = -Math.max(-0.05, Math.min(0.22, (s.load - 1) * 0.08)); // knees soak up load
@@ -258,7 +260,9 @@ function draw(s, input, dt) {
   spGeo.attributes.position.needsUpdate = true;
 
   sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
-  if (!s.fall) camDir.lerp(fwd.multiplyScalar(s.travel), 1 - Math.exp(-dt / 0.45)).normalize();
+  // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
+  const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
+  if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
   camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
   camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
@@ -268,6 +272,8 @@ function draw(s, input, dt) {
   $('lean').style.left = at(s.lean * s.travel / s.maxLean) + '%'; $('want').style.left = at(input.lean) + '%';
   $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
   $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
+  $('twist').style.left = at(input.twist ?? 0) + '%';
+  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '');
   $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
   $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
   $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
@@ -276,7 +282,7 @@ function draw(s, input, dt) {
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.left, input.right); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist ?? 0); acc -= DT; }
   const s = read();
   if (!s.fall) rideTime += dt;
   if (s.airborne) jump = s.airTime;

@@ -19,8 +19,8 @@ EXPORT(reset) void reset(double speed) {
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
-EXPORT(step) void step(double lean, double left, double right) {
-    sim.step({lean, left, right}, course->sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+EXPORT(step) void step(double lean, double left, double right, double twist) {
+    sim.step({lean, left, right, twist}, course->sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
@@ -39,7 +39,7 @@ EXPORT(state) double* state() {
     const double v[] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.up.x, s.up.y, s.up.z,
                         s.edge, s.lean, length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
                         double(s.catching), sim.tune.maxLean, double(s.airborne), s.airTime, s.load / sim.tune.gravity,
-                        g.surface.hold};
+                        g.surface.hold, s.slipAngle, s.skid};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

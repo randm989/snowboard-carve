@@ -87,6 +87,34 @@ int main() {
     { auto b = run(0, {1, 0, 0}, 8, 5, [](const State& s, double) { return carve(s, 1, 0.5); });
       CHECK(length(b.s.vel) < 8, "no free energy on flat ground (8.0 to %.1f m/s)", length(b.s.vel)); }
 
+    std::printf("\nTwist and skidding\n");
+    struct Stop { State s; double t, turned, drift; };
+    // Pivot the board across the hill, then put it on the uphill edge and lean that way.
+    auto stop = [](double side, double speed, double twist, double edge, double lean, Surface what = {}) {
+        BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
+        double t = 0;
+        for (; t < 12 && b.s.fall == Fall::None && length(b.s.vel) > 0.4; t += 1.0 / 120) {
+            double angle = std::atan2(-side * b.s.heading.y, b.s.heading.x);  // how far it has turned
+            double tw = angle < 1.2 ? -side * twist : 0, k = std::max(0.0, std::min(1.0, (t - 0.15) / 0.4));
+            Input in{-side * lean * k, side > 0 ? edge * k : 0, side > 0 ? 0 : edge * k, tw};
+            b.step(in, g, 1.0 / 120);
+        }
+        Stop r{b.s, t, std::atan2(std::fabs(b.s.heading.y), b.s.heading.x) * DEG, std::fabs(b.s.pos.y)}; return r; };
+    { auto h = stop(1, 8, 1, 0.45, 0.35), t = stop(-1, 8, 1, 0.45, 0.35);
+      CHECK(h.s.fall == Fall::None && h.t < 6 && h.turned > 60, "stop on the left edge: %s, %.1f s and %.0f m from 8 m/s, board %.0f degrees across", name(h.s.fall), h.t, h.s.pos.x, h.turned);
+      CHECK(std::fabs(h.t - t.t) < 0.02 && t.s.fall == Fall::None, "stop on the right edge is its mirror");
+      CHECK(h.drift < 0.35 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
+    { auto a = stop(1, 8, 1, 0.35, 0.3), b = stop(1, 8, 1, 0.6, 0.45); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
+    { auto r = stop(1, 8, 1, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto r = stop(1, 8, 1, -0.0, 0.0); std::printf("info  board thrown sideways and left flat: %s, %.1f m/s\n", name(r.s.fall), length(r.s.vel)); }
+    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 8);
+      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, i > 40 ? 0.5 : 0, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
+      CHECK(b.s.fall == Fall::CaughtEdge, "same stop on the wrong edge: %s", name(b.s.fall)); }
+    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7); double most = 0;
+      for (int i = 0; i < 240; ++i) { b.step({0.35, 0, 0.45}, g, 1.0 / 120); if (i > 60) most = std::max(most, b.s.skid); }
+      CHECK(b.s.fall == Fall::None && most < 0.05, "a balanced carve never breaks loose (skid %.2f)", most); }
+    { auto r = stop(1, 5, 1, 0.45, 0.35, surfaces::metal); CHECK(r.s.fall != Fall::None, "that stop on metal: %s after %.1f s", name(r.s.fall), r.t); }
+
     std::printf("\nSurfaces: the same inputs through the same equations\n");
     auto on = [](Surface what, double lean, double right, double secs, double speed = 6) {
         BoardSim b; Ground g = slope(12, what); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
