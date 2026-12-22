@@ -4,8 +4,10 @@
 // radians, seconds. Convert to centimetres at the Unreal boundary.
 //
 // The rider is an inverted pendulum standing on the board. The only things that act
-// on that pendulum are gravity, the sideways force from the snow, and a limited amount
-// of balancing effort. Every fall comes out of that sum; no rule compares the inputs.
+// on that pendulum are gravity, the sideways force from the ground, and a limited amount
+// of balancing effort. Losing balance comes out of that sum; no rule compares the inputs.
+//
+// Snow, ice, metal and rock all go through the same equations. A Surface is only numbers.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -25,7 +27,7 @@ inline Vec3 cross(const Vec3& a, const Vec3& b) {
 inline double length(const Vec3& a) { return std::sqrt(dot(a, a)); }
 inline Vec3 onPlane(const Vec3& v, const Vec3& n) { return v - n * dot(v, n); }
 
-enum class Fall { None, WashedOut, OverEdged, CaughtEdge };
+enum class Fall { None, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided };
 
 struct Input {
     double lean = 0;  // left stick, -1..1, left/right as seen in the direction of travel
@@ -36,9 +38,30 @@ struct Input {
     double right = 0;  // right trigger
 };
 
+// What the board is touching. `hold` is how well an edge can sink in and push against it:
+// 1 is groomed snow and 0 is anything an edge cannot cut.
+struct Surface {
+    double glide = 0.04;   // friction along the board
+    double scrape = 0.10;  // friction sideways, before any help from an edge
+    double hold = 1.0;
+};
+inline Surface mix(const Surface& a, const Surface& b, double t) {
+    return {a.glide + (b.glide - a.glide) * t, a.scrape + (b.scrape - a.scrape) * t, a.hold + (b.hold - a.hold) * t};
+}
+namespace surfaces {
+inline constexpr Surface groomed{};
+inline constexpr Surface powder{0.06, 0.14, 0.8};
+inline constexpr Surface metal{0.05, 0.06, 0.0};
+inline constexpr Surface rock{0.35, 0.45, 0.0};
+inline Surface ice() { return mix(groomed, metal, 0.8); }
+}  // namespace surfaces
+
+// The ground directly under the board. A drop is a sudden fall in `point`; anything that
+// rises by more than Tuning::stepHeight at once is a wall, whether box side, rock or tree.
 struct Ground {
     Vec3 normal{0, 0, 1};
-    Vec3 point{0, 0, 0};  // any point on the surface under the board
+    Vec3 point{0, 0, 0};
+    Surface surface;
 };
 
 // Starting values chosen for feel, not measured from a real board.
@@ -54,10 +77,8 @@ struct Tuning {
     double balanceP = 40, balanceD = 13;
     double fallAngle = 1.2;       // past this the rider is down, rad
     double sidecut = 9.0;         // m; smaller turns tighter
-    double glide = 0.04;          // base friction
     double edgeDrag = 0.05;       // extra friction along a buried edge
-    double flatGrip = 0.10;       // sideways friction with the base flat
-    double edgeGrip = 1.7;        // sideways grip of a buried edge, in g
+    double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
     double catchGrip = 2.5;       // grip of an edge that leads the slide, in g
     double catchAngle = 0.10;     // tilt at which a leading edge fully bites, rad
     double slipScale = 0.30;      // m/s of slip at which grip saturates
@@ -66,24 +87,37 @@ struct Tuning {
     double fallLineRate = 4.0;    // flat board swinging downhill, 1/s
     double airDrag = 0.0045;      // 1/m
     double slideFriction = 0.45;  // after a fall
+    double halfWidth = 0.13;      // board centre to edge, m
+    double hardTilt = 0.03;       // tilt at which the base leaves a hard surface, rad
+    double softTilt = 0.17;       // extra tilt before it leaves snow that the edge sinks into, rad
+    double bodyInertia = 0.10;    // roll inertia about the rider's middle, relative to about their feet
+    double absorbTime = 0.10;     // how long the legs take to soak up a bump, s
+    double legLimit = 6.5;        // load at which the legs give way, in g
+    double stepHeight = 0.20;     // tallest sudden rise the board can ride over, m
+    double airControl = 2.0;      // how fast the rider can shift their lean in the air, rad/s^2
 };
 
 struct State {
     Vec3 pos, vel;
     Vec3 heading{1, 0, 0};    // tail to nose
+    Vec3 up{0, 0, 1};         // out of the board's base; the ground normal while touching
+    bool airborne = false;
+    double airTime = 0;       // length of the current or last jump, s
+    double load = -1;         // force through the legs per unit mass, m/s^2; negative until first contact
     double yawRate = 0;       // positive turns the nose right
     double edge = 0;          // positive buries the board's right-hand edge
-    double lean = 0;          // rider roll from the slope normal, positive right
+    double lean = 0;          // rider roll from `up`, positive right
     double leanRate = 0;
     double leanTarget = 0;
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
     // Telemetry for camera, animation, rumble and tuning.
-    double sideForce = 0;     // snow force toward the board's right, in g
-    double balancedLean = 0;  // lean that would exactly balance sideForce, rad
+    double sideForce = 0;     // ground force toward the board's right, in g
+    double balancedLean = 0;  // lean that would need no balancing effort, rad
     double strain = 0;        // 0 balanced, 1 at the limit of what the rider can absorb
     double slip = 0;          // sideways board speed, m/s
     bool catching = false;    // the leading edge is digging in
+    double push = 0;          // sideForce averaged over the last moments, in g
     double catchImpulse = 0;  // recent speed lost to a leading edge, m/s, signed
 };
 
@@ -116,15 +150,33 @@ private:
 
     void advance(const Input& in, const Ground& ground, double dt) {
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
-        s.vel = onPlane(s.vel, n);
-        s.heading = onPlane(s.heading, n);
-        s.heading = s.heading * (1.0 / length(s.heading));
         const Vec3 gravity{0, 0, -tune.gravity};
+        const double height = dot(s.pos - ground.point, n);
+        if (height < -tune.stepHeight) { collide(dt); return; }
+
+        // Contact. The ground can push but not pull, so it is left behind when it drops away.
+        if (s.airborne) {
+            if (height <= 0) s.airborne = false;
+        } else if (height > 0.10) {
+            leaveGround();
+        }
+        if (!s.airborne) {
+            const double closing = -dot(s.vel, n);  // positive into the ground
+            const double raw = -dot(gravity, n) + closing / dt;
+            if (s.load < 0) s.load = -dot(gravity, n);
+            s.load += (raw - s.load) * (1 - std::exp(-dt / tune.absorbTime));
+            if (s.load <= 0) leaveGround();
+        }
+        if (s.airborne) { fly(in, gravity, dt); return; }
+
+        standOn(n);
+        s.vel = onPlane(s.vel, n);
         const Vec3 downhill = onPlane(gravity, n);
-        const double load = tune.gravity * n.z;  // normal force per unit mass
-
+        const double load = s.load;
         if (s.fall != Fall::None) { slide(downhill, load, ground, n, dt); return; }
+        if (load > tune.legLimit * tune.gravity) { s.fall = Fall::Crumpled; return; }
 
+        const Surface& under = ground.surface;
         const Vec3 right = cross(n, s.heading);
         const double vLong = dot(s.vel, s.heading);
         const double vLat = dot(s.vel, right);
@@ -133,60 +185,117 @@ private:
         if (vLong < -0.4) s.travel = -1;
 
         // Feet.
-        const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
-        const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
-        const double edgeTarget = (weightRight - weightLeft) * tune.maxEdge;
-        s.edge += (edgeTarget - s.edge) * (1 - std::exp(-dt / tune.edgeTime));
+        moveFeet(in, dt);
         const double tilt = std::fabs(s.edge);
-        const double hold = smooth(tilt / 0.35);
+        const double engaged = smooth(tilt / 0.35);
 
-        // Snow. A tilted board is supported when it slides away from its buried edge,
-        // and trips when it slides toward it.
+        // Sideways force. A tilted board is supported when it slides away from its buried
+        // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
-        const double grip = tune.flatGrip + (leading ? tune.catchGrip * smooth(tilt / tune.catchAngle)
-                                                     : tune.edgeGrip * std::sin(tilt));
+        const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) : tune.edgeGrip * std::sin(tilt);
+        const double grip = under.scrape + under.hold * bite;
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
-        const double alongAcc = -(tune.glide + tune.edgeDrag * std::sin(tilt)) * load * std::tanh(vLong / 0.1)
+        const double alongAcc = -(under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load * std::tanh(vLong / 0.1)
                                 - tune.airDrag * speed * vLong;
         s.catching = leading && grip > 0.6 && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
 
         // Steering: sidecut on edge, drifting toward travel and the fall line when flat.
+        // All of it needs a surface that the board can press into.
+        const double cut = std::min(1.0, under.hold);
         double yawTarget = vLong * std::tan(s.edge) / tune.sidecut;
-        if (speed > 0.05) yawTarget += (1 - hold) * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
-        yawTarget += (1 - hold) * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
-        s.yawRate += (yawTarget - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
+        if (speed > 0.05) yawTarget += (1 - engaged) * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
+        yawTarget += (1 - engaged) * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
+        s.yawRate += cut * (yawTarget - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
 
-        // Balance.
-        const double wanted = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
-        s.leanTarget += clamp(wanted - s.leanTarget, -tune.leanSpeed * dt, tune.leanSpeed * dt);
-        const double tipping = (load * std::sin(s.lean) - sideAcc * std::cos(s.lean)) / tune.comHeight;
-        const double limit = tune.balance * tune.gravity / tune.comHeight;
+        // Balance. Where the edge cannot sink in, the board stands on that edge alone, which
+        // is off to one side of the rider. Balancing means pushing on the ground, through the
+        // flat base or through grip, so with neither there is little effort to be had.
+        moveBody(in, dt);
+        const double perch = tune.halfWidth * clamp(s.edge / 0.06, -1, 1) * (1 - cut);
+        const double tipping = (load * (std::sin(s.lean) - perch) - sideAcc * std::cos(s.lean)) / tune.comHeight;
+        const double footing = std::min(1.0, std::max(0.0, 1 - tilt / (tune.hardTilt + tune.softTilt * cut)) + grip / tune.balance);
+        const double limit = footing * tune.balance * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
                                     -limit, limit);
-        s.leanRate += (tipping + effort) * dt;
+        // With footing the body swings about planted feet. Without it the feet shoot out and
+        // the body spins about its own middle, which has far less inertia.
+        const double inertia = tune.bodyInertia + (1 - tune.bodyInertia) * footing;
+        s.leanRate += (tipping + effort) / inertia * dt;
         s.lean += s.leanRate * dt;
 
         s.sideForce = sideAcc / tune.gravity;
-        s.balancedLean = std::atan2(sideAcc, load);
+        s.push += (s.sideForce - s.push) * (1 - std::exp(-dt / 0.25));
+        s.balancedLean = std::atan2(sideAcc, load) + perch;
         s.strain = std::fabs(tipping) / limit;
         s.slip = vLat;
 
         // Motion.
         s.vel = s.vel + (downhill + right * sideAcc + s.heading * alongAcc) * dt;
-        const double turn = s.yawRate * dt;
-        s.heading = s.heading * std::cos(turn) + right * std::sin(turn);
+        turn(dt);
         move(ground, n, dt);
 
         if (std::fabs(s.lean) > tune.fallAngle) s.fall = cause();
+    }
+
+    void moveFeet(const Input& in, double dt) {
+        const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
+        const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
+        s.edge += ((weightRight - weightLeft) * tune.maxEdge - s.edge) * (1 - std::exp(-dt / tune.edgeTime));
+    }
+
+    void moveBody(const Input& in, double dt) {
+        const double wanted = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
+        s.leanTarget += clamp(wanted - s.leanTarget, -tune.leanSpeed * dt, tune.leanSpeed * dt);
+    }
+
+    void turn(double dt) {
+        const double angle = s.yawRate * dt;
+        s.heading = s.heading * std::cos(angle) + cross(s.up, s.heading) * std::sin(angle);
+    }
+
+    // The body keeps its own angle in the world when the ground under it tilts.
+    void standOn(const Vec3& n) {
+        s.lean -= std::asin(clamp(dot(n, cross(s.up, s.heading)), -1, 1));
+        s.up = n;
+        s.heading = onPlane(s.heading, n);
+        s.heading = s.heading * (1.0 / length(s.heading));
+    }
+
+    void leaveGround() {
+        s.airborne = true;
+        s.airTime = 0;
+        s.load = 0;
+        s.strain = s.sideForce = s.slip = 0;
+        s.catching = false;
+    }
+
+    // Nothing to push against: spin and tipping carry on from takeoff.
+    void fly(const Input& in, const Vec3& gravity, double dt) {
+        s.airTime += dt;
+        s.vel = s.vel + (gravity - s.vel * (tune.airDrag * length(s.vel))) * dt;
+        s.pos = s.pos + s.vel * dt;
+        if (s.fall != Fall::None) return;
+        moveFeet(in, dt);
+        moveBody(in, dt);
+        s.leanRate += clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate, -tune.airControl, tune.airControl) * dt;
+        s.lean += s.leanRate * dt;
+        turn(dt);
+        if (std::fabs(s.lean) > tune.fallAngle) s.fall = cause();
+    }
+
+    void collide(double dt) {
+        if (s.fall == Fall::None) s.fall = Fall::Collided;
+        s.pos = s.pos - s.vel * (4 * dt);  // back out the way it came
+        s.vel = s.vel * -0.15;
     }
 
     // Names the fall after the fact, for feedback only.
     Fall cause() const {
         const double side = sign(s.lean);
         if (s.catchImpulse * side > 0.8) return Fall::CaughtEdge;
-        if (std::fabs(s.edge) > 0.05 && side != sign(s.edge)) return Fall::OverEdged;
+        if (s.push * side < -0.12) return Fall::OverEdged;  // the ground pushed the board out from under them
         return Fall::WashedOut;
     }
 

@@ -1,23 +1,45 @@
-// Exposes BoardSim to the browser test page. Not needed in Unreal.
+// Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
+#include "../core/Courses.h"
+#include <memory>
 using namespace board;
 static BoardSim sim;
-static Ground ground;
-static double out[16];
+static std::unique_ptr<Course> course;
+static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
-EXPORT(reset) void reset(double slopeRad, double speed) {
-    ground.normal = {std::sin(slopeRad), 0, std::cos(slopeRad)};
-    sim.reset({}, onPlane({1, 0, 0}, ground.normal), speed);
+EXPORT(load) int load(int id, double steepness) {
+    course = std::make_unique<Course>(CourseId(id), steepness);
+    return int(course->features.size());
+}
+EXPORT(reset) void reset(double speed) {
+    const Ground g = course->sample(0, 0);
+    const Vec3 down = onPlane({1, 0, 0}, g.normal);
+    sim.reset(g.point, down * (1 / length(down)), speed);
 }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
-EXPORT(step) void step(double lean, double left, double right) { sim.step({lean, left, right}, ground, 1.0 / 120); }
+EXPORT(step) void step(double lean, double left, double right) {
+    sim.step({lean, left, right}, course->sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+}
+EXPORT(height) double height(double x, double y) { return course->height(x, y); }
+EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
+EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
+EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
+EXPORT(courseLength) double courseLength() { return course->length; }
+EXPORT(feature) double* feature(int i) {
+    const Feature& f = course->features[size_t(i)];
+    const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(state) double* state() {
     const State& s = sim.s;
-    const double v[16] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.edge, s.lean,
-                          length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
-                          double(s.catching), sim.tune.maxLean};
-    for (int i = 0; i < 16; ++i) out[i] = v[i];
+    const Ground g = course->sample(s.pos.x, s.pos.y);
+    const double v[] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.up.x, s.up.y, s.up.z,
+                        s.edge, s.lean, length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
+                        double(s.catching), sim.tune.maxLean, double(s.airborne), s.airTime, s.load / sim.tune.gravity,
+                        g.surface.hold};
+    std::copy(std::begin(v), std::end(v), out);
     return out;
 }

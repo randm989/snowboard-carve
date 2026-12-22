@@ -3,21 +3,27 @@ import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 
 const bytes = Uint8Array.from(atob(wasmBase64), c => c.charCodeAt(0));
-const { instance } = await WebAssembly.instantiate(bytes, {});
+const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: { fd_close: () => 0, fd_seek: () => 0, fd_write: () => 0 } });
 const sim = instance.exports;
 sim._initialize?.();
 
 const $ = id => document.getElementById(id);
-const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge'];
-const WHY = ['', 'You leaned further than your edge could hold.',
-  'Your edge dug in harder than your lean could match.', 'The leading edge dug in while you were sliding sideways.'];
+const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
+const WHY = ['', 'You leaned further than your edge could hold you up.',
+  'Your edge dug in harder than your lean could match.', 'The leading edge dug in while you were sliding sideways.',
+  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
+const NOTES = ['An even, gentle slope.',
+  'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
+  'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
+  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
-  const v = new Float64Array(sim.memory.buffer, sim.state(), 16);
-  return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), edge: v[6], lean: v[7], speed: v[8],
-    balanced: v[9], strain: v[10], slip: v[11], travel: v[12], fall: v[13], catching: v[14] > 0, maxLean: v[15] };
+  const v = new Float64Array(sim.memory.buffer, sim.state(), 23);
+  return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
+    balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
+    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22] };
 }
 
 // ---------- scene ----------
@@ -44,19 +50,79 @@ function groomedSnow() {
   const g = c.getContext('2d'); g.fillStyle = '#eef3fa'; g.fillRect(0, 0, 256, 256);
   for (let x = 0; x < 256; x += 8) { g.fillStyle = 'rgba(120,150,195,.28)'; g.fillRect(x, 0, 3, 256); }
   for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(110,140,190,${Math.random() * 0.16})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 3); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; 
   t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const snowMap = groomedSnow();
-const hill = new THREE.Group(); scene.add(hill); // tilted to the slope; children use its flat local axes
-const SIZE = 600;
-const snow = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE), new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.85 }));
-snow.rotation.x = -Math.PI / 2; snow.receiveShadow = true; hill.add(snow);
 
-const trees = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, 6, 8), new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: 1 }), 240);
-trees.castShadow = true; trees.frustumCulled = false; hill.add(trees);
-const rand = i => { const s = Math.sin(i * 127.1) * 43758.5453; return s - Math.floor(s); };
-const treeAt = Array.from({ length: 240 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (22 + rand(i) * 45), z: rand(i + 500) * 400, k: 0.7 + rand(i + 900) * 0.8 }));
+// ---------- courses ----------
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
+const TINT = { snow: [1, 1, 1], ice: [0.5, 0.74, 1], shaped: [0.86, 0.92, 1], rock: [0.4, 0.4, 0.43] };
+const snowMat = new THREE.MeshStandardMaterial({ map: snowMap, roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+const metalMat = new THREE.MeshStandardMaterial({ color: 0x8794a6, roughness: 0.3, metalness: 0.55, side: THREE.DoubleSide });
+const world = new THREE.Group(); scene.add(world);
+let courseId = 0;
+
+// A grid over a rectangle of the course, following `heightAt`.
+function sheet(x0, x1, y0, y1, step, heightAt, tint, material, skirt) {
+  const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
+  const pos = [], uv = [], col = [], idx = [], rim = skirt ? 1 : 0;
+  for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
+    const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
+    const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
+    pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
+    uv.push(y / 3, x / 3); col.push(...tint(x, y));
+  }
+  const row = ny + 1 + 2 * rim;
+  for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
+  let geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  if (skirt) geo = geo.toNonIndexed(); // crisp edges
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
+}
+
+function pole(x, y, color) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), new THREE.MeshStandardMaterial({ color }));
+  m.position.copy(conv(x, y, sim.hill(x, y) + 0.9)); m.castShadow = true; world.add(m);
+}
+
+function forest(places) {
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x4b382c, roughness: 1 }), places.length);
+  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 5.5, 9), new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: 1 }), places.length);
+  const m = new THREE.Matrix4();
+  places.forEach(([x, y], i) => {
+    const k = 0.85 + rand(i) * 0.5, z = sim.hill(x, y);
+    trunk.setMatrixAt(i, m.makeTranslation(conv(x, y, z + 0.9)));
+    leaves.setMatrixAt(i, m.makeScale(k, k, k).setPosition(conv(x, y, z + 1.5 + 2.75 * k)));
+  });
+  for (const t of [trunk, leaves]) { t.castShadow = true; t.frustumCulled = false; world.add(t); }
+}
+const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
+
+function buildCourse(id) {
+  courseId = id;
+  world.traverse(o => { o.geometry?.dispose(); }); world.clear();
+  const count = sim.load(id, +$('slope').value), length = sim.courseLength();
+  sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
+    (x, y) => { const k = sim.ice(x, y); return TINT.snow.map((c, i) => c + (TINT.ice[i] - c) * k); }, snowMat, false);
+  const trees = [];
+  for (let i = 0; i < count; i++) {
+    const [kind, x0, x1, y0, y1] = new Float64Array(sim.memory.buffer, sim.feature(i), 6);
+    if (kind === KIND.trunk) { trees.push([(x0 + x1) / 2, (y0 + y1) / 2]); continue; }
+    const e = 0.001, tint = () => kind === KIND.rock ? TINT.rock : TINT.shaped;
+    sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, tint, kind === KIND.box ? metalMat : snowMat, true);
+  }
+  for (let i = 0; i < 160; i++) trees.push([rand(i + 500) * (length + 110) - 10, (i % 2 ? 1 : -1) * (47 + rand(i) * 13)]); // lining the sides
+  forest(trees);
+  if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, k < 0 ? 0xd43d2a : 0x2a62d4);
+  for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, y % 4 ? 0x20242c : 0xe4572e);
+  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
+  $('note').textContent = NOTES[id];
+}
 
 // Rider: board plus body that rolls about the board edge.
 const rider = new THREE.Group(); scene.add(rider);
@@ -90,7 +156,7 @@ spray.frustumCulled = false; scene.add(spray); let spNext = 0;
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
@@ -133,16 +199,17 @@ let rumbleAt = 0;
 function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
 
 // ---------- run ----------
-let slope = 0.14, fallTime = 0, lastFall = 0, tumble = 0, rideTime = 0, best = 0;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3();
+let lastFall = 0, tumble = 0, rideTime = 0, finished = 0, jump = 0;
+const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), WORLD_UP = new THREE.Vector3(0, 1, 0);
 function reset() {
-  slope = +$('slope').value * Math.PI / 180;
-  sim.reset(slope, 2);
-  hill.rotation.x = -slope; up.set(0, Math.cos(slope), -Math.sin(slope));
-  camDir.set(0, -Math.sin(slope), -Math.cos(slope)); trailCount = 0; lastTrail.set(1e9, 0, 0);
-  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; stance();
+  sim.reset(2);
+  const s = read(); up.copy(s.up); camDir.copy(s.heading);
+  trailCount = 0; lastTrail.set(1e9, 0, 0);
+  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; finished = 0; jump = 0; stance();
   $('msg').hidden = true;
 }
+function choose(id) { buildCourse(id); reset(); }
+document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {
   const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
@@ -155,10 +222,12 @@ function tune() {
   for (const id of ['slope', 'balance', 'bite', 'sidecut', 'tap', 'ease']) $(id + 'V').textContent = $(id).value;
 }
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
-$('slope').oninput = $('goofy').onchange = () => { tune(); reset(); };
+$('slope').onchange = () => { tune(); choose(courseId); };
+$('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
 
 function draw(s, input, dt) {
+  up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
   rider.position.copy(s.pos);
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
@@ -167,16 +236,16 @@ function draw(s, input, dt) {
   const wobble = s.fall ? 0 : Math.max(0, s.strain - 0.5) * 0.05 * Math.sin(performance.now() * 0.035);
   body.rotation.z = -(s.lean + wobble) - Math.sign(s.lean) * tumble * 0.3;
   arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (1.1 + Math.min(0.5, s.strain * 0.3)); });
-  legs.forEach(l => { l.scale.y = 1 - Math.min(0.15, Math.abs(s.edge) * 0.15); });
+  body.position.y = -Math.max(-0.05, Math.min(0.22, (s.load - 1) * 0.08)); // knees soak up load
 
   if (s.pos.distanceTo(lastTrail) > 0.18 && !s.fall) {
     if (trailCount === TRAIL) { trailPos.copyWithin(0, 6); trailCount--; }
-    const w = 0.05 + Math.min(0.6, Math.abs(s.slip) * 0.25), p = s.pos.clone().addScaledVector(up, 0.012);
+    const w = s.airborne || s.hold === 0 ? 0 : 0.05 + Math.min(0.6, Math.abs(s.slip) * 0.25), p = s.pos.clone().addScaledVector(up, 0.012);
     const move = lastTrail.x > 1e8 ? fwd : s.pos.clone().sub(lastTrail).normalize(), side = new THREE.Vector3().crossVectors(move, up);
     p.clone().addScaledVector(side, -w).toArray(trailPos, trailCount * 6); p.clone().addScaledVector(side, w).toArray(trailPos, trailCount * 6 + 3);
     trailCount++; lastTrail.copy(s.pos); trailGeo.setDrawRange(0, Math.max(0, trailCount - 1) * 6); trailGeo.attributes.position.needsUpdate = true;
   }
-  const rate = s.fall ? s.speed * 1.5 : Math.min(8, s.speed * Math.abs(Math.sin(s.edge)) * 0.8 + Math.abs(s.slip) * 2);
+  const rate = s.airborne || s.hold === 0 ? 0 : s.fall ? s.speed * 1.5 : Math.min(8, s.speed * Math.abs(Math.sin(s.edge)) * 0.8 + Math.abs(s.slip) * 2);
   for (let n = rate * dt * 60 + Math.random(); n > 1; n--) {
     const i = spNext = (spNext + 1) % SPRAY;
     s.pos.clone().addScaledVector(fwd, (Math.random() - 0.5) * 1.2).addScaledVector(right, Math.sign(s.edge) * 0.12).toArray(spPos, i * 3);
@@ -188,17 +257,11 @@ function draw(s, input, dt) {
   }
   spGeo.attributes.position.needsUpdate = true;
 
-  // The hill follows the rider; the texture and trees stay put in the world.
-  const along = -s.pos.z / Math.cos(slope);
-  snow.position.set(s.pos.x, 0, -along); snowMap.offset.set((s.pos.x / SIZE * 200) % 1, (along / SIZE * 200) % 1);
-  const m = new THREE.Matrix4();
-  treeAt.forEach((t, i) => { const ahead = ((t.z - along) % 400 + 400) % 400 - 40; m.makeScale(t.k, t.k, t.k).setPosition(t.x, 3 * t.k, -(along + ahead)); trees.setMatrixAt(i, m); });
-  trees.instanceMatrix.needsUpdate = true;
-
   sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
   if (!s.fall) camDir.lerp(fwd.multiplyScalar(s.travel), 1 - Math.exp(-dt / 0.45)).normalize();
-  camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(up, 2.1);
-  camera.up.copy(up); camera.lookAt(s.pos.clone().addScaledVector(up, 0.1).addScaledVector(camDir, 1));
+  camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
+  camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
+  camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
 
   // Gauges, in the direction of travel like the stick.
   const at = v => 50 + 50 * Math.max(-1, Math.min(1, v));
@@ -207,7 +270,7 @@ function draw(s, input, dt) {
   $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
   $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
   $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
-  $('time').textContent = rideTime.toFixed(1) + ' s up, best ' + best.toFixed(1) + ' s';
+  $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
 }
 
 const DT = 1 / 120; let acc = 0, last = performance.now();
@@ -215,14 +278,16 @@ function tick(dt, input) {
   acc += dt;
   while (acc >= DT) { sim.step(input.lean, input.left, input.right); acc -= DT; }
   const s = read();
-  if (!s.fall) { rideTime += dt; best = Math.max(best, rideTime); }
+  if (!s.fall) rideTime += dt;
+  if (s.airborne) jump = s.airTime;
+  if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
   if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); reset();
+addEventListener('resize', resize); resize(); tune(); choose(0);
 const manual = location.hash === '#manual'; // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); renderer.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { tick, reset, read, readInput, render: () => renderer.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { choose, sim, tick, reset, read, readInput, render: () => renderer.render(scene, camera) }; else requestAnimationFrame(frame);
