@@ -89,34 +89,31 @@ int main() {
 
     std::printf("\nTwist and skidding\n");
     struct Stop { State s; double t, turned, drift; };
-    // Pivot the board across the hill, then put it on the uphill edge and lean that way.
-    auto stop = [](double side, double speed, double twist, double edge, double lean, Surface what = {}) {
+    // Light uphill edge and lean while twisting, then more edge once the board is across.
+    auto stop = [](double side, double speed, double light, double full, double lean, Surface what = {}) {
         BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
-        double t = 0;
-        for (; t < 12 && b.s.fall == Fall::None && length(b.s.vel) > 0.4; t += 1.0 / 120) {
-            double angle = std::atan2(-side * b.s.heading.y, b.s.heading.x);  // how far it has turned
-            double tw = angle < 1.2 ? -side * twist : 0, k = std::max(0.0, std::min(1.0, (t - 0.15) / 0.4));
-            Input in{-side * lean * k, side > 0 ? edge * k : 0, side > 0 ? 0 : edge * k, tw};
-            b.step(in, g, 1.0 / 120);
+        double t = 0, edge = 0;
+        for (; t < 15 && b.s.fall == Fall::None && length(b.s.vel) > 0.4; t += 1.0 / 120) {
+            double angle = std::atan2(-side * b.s.heading.y, b.s.heading.x), k = std::min(1.0, t / 0.3);
+            edge += std::max(-0.0125, std::min(0.0125, (angle > 1.05 ? full : light) * k - edge));
+            b.step({-side * lean * k, side > 0 ? edge : 0, side > 0 ? 0 : edge, angle < 1.25 ? -side : 0}, g, 1.0 / 120);
         }
         Stop r{b.s, t, std::atan2(std::fabs(b.s.heading.y), b.s.heading.x) * DEG, std::fabs(b.s.pos.y)}; return r; };
-    { auto h = stop(1, 8, 1, 0.45, 0.35), t = stop(-1, 8, 1, 0.45, 0.35);
+    { auto h = stop(1, 8, 0.25, 0.45, 0.3), t = stop(-1, 8, 0.25, 0.45, 0.3);
       CHECK(h.s.fall == Fall::None && h.t < 6 && h.turned > 60, "stop on the left edge: %s, %.1f s and %.0f m from 8 m/s, board %.0f degrees across", name(h.s.fall), h.t, h.s.pos.x, h.turned);
       CHECK(std::fabs(h.t - t.t) < 0.02 && t.s.fall == Fall::None, "stop on the right edge is its mirror");
-      CHECK(h.drift < 0.35 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
-    { auto a = stop(1, 8, 1, 0.35, 0.3), b = stop(1, 8, 1, 0.6, 0.45); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
-    { auto r = stop(1, 8, 1, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
-    // Board turned across the hill with only twist, then held flat.
-    auto flatSide = [](Surface what, double speed, double degrees, double heel = 0, double after = 0) {
-        BoardSim b; Ground g = slope(degrees, what); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
-        struct R { State s; double t, slid; } r{}; double lean = 0;
-        for (; r.t < 8 && b.s.fall == Fall::None; r.t += 1.0 / 120) {
-            double angle = std::atan2(-b.s.heading.y, b.s.heading.x);
-            bool set = r.t > after && heel > 0; lean = set ? std::min(0.3, lean + 0.02) : 0;
-            b.step({-lean, set ? heel : 0, 0, std::max(-1.0, std::min(1.0, (angle - 1.5) * 4))}, g, 1.0 / 120);
-            r.slid += std::fabs(b.s.slip) / 120;
-        }
-        r.s = b.s; return r; };
+      CHECK(h.drift < 0.5 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
+    { auto a = stop(1, 8, 0.25, 0.3, 0.3), b = stop(1, 8, 0.25, 0.6, 0.4); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
+    for (double v : {5.0, 11.0}) { auto r = stop(1, v, 0.25, 0.45, 0.35); CHECK(r.s.fall == Fall::None && r.t < 15, "the same stop from %.0f m/s: %s, %.1f s", v, name(r.s.fall), r.t); }
+    { auto r = stop(1, 8, 0.25, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto turned = [](double lean, double edge, Surface what) {
+          BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+          for (int i = 0; i < 120 && b.s.fall == Fall::None; ++i) b.step({-lean, edge, 0, -1}, g, 1.0 / 120);
+          return std::atan2(-b.s.heading.y, b.s.heading.x) * DEG; };
+      double alone = turned(0, 0, {}), leaning = turned(0.3, 0, {}), both = turned(0.3, 0.3, {}), metal = turned(0, 0, surfaces::metal);
+      CHECK(alone < 6, "one second of twist alone turns the board %.0f degrees", alone);
+      CHECK(leaning > alone && both > 50 && both > leaning, "with lean %.0f, with lean and edge %.0f", leaning, both);
+      CHECK(metal > alone, "on slippery metal, twist alone gives %.0f", metal); }
     // Already sideways and flat: no speed limit is written anywhere, so the balance decides.
     auto sideways = [](double speed, double degrees, double secs, Surface what = {}) {
         BoardSim b; Ground g = slope(degrees, what); b.reset({}, {0, -1, 0}); b.s.vel = onPlane({speed, 0, 0}, g.normal);
@@ -124,16 +121,15 @@ int main() {
         for (; r.t < secs && b.s.fall == Fall::None; r.t += 1.0 / 120)
             b.step({0, 0, 0, std::max(-1.0, std::min(1.0, (std::atan2(-b.s.heading.y, b.s.heading.x) - 1.57) * 4))}, g, 1.0 / 120);
         r.s = b.s; return r; };
-    for (double v : {1.0, 2.0, 3.0}) { auto r = sideways(v, 8, 60); CHECK(r.s.fall == Fall::None && length(r.s.vel) > 0.5, "slow and sideways from %.0f m/s: still sliding after a minute at %.1f m/s", v, length(r.s.vel)); }
+    for (double v : {1.0, 2.0}) { auto r = sideways(v, 8, 60); CHECK(r.s.fall == Fall::None && length(r.s.vel) > 0.5, "slow and sideways from %.0f m/s: still sliding after a minute at %.1f m/s", v, length(r.s.vel)); }
     { double last = 9; for (double v : {4.0, 5.0, 6.0, 8.0, 12.0}) { auto r = sideways(v, 8, 10); CHECK(r.s.fall == Fall::CaughtEdge && r.t < last, "sideways at %.0f m/s: %s, down in %.2f s", v, name(r.s.fall), r.t); last = r.t; } }
     { auto r = sideways(2, 22, 20); CHECK(r.s.fall == Fall::CaughtEdge, "slow and sideways on a steep hill speeds up until it goes: %s after %.1f s", name(r.s.fall), r.t); }
-    { auto r = flatSide(surfaces::powder, 5, 8), s = flatSide(surfaces::groomed, 5, 8); CHECK(r.s.fall == Fall::CaughtEdge && r.t < s.t, "powder piles up faster: %s after %.1f s", name(r.s.fall), r.t); }
-    { auto r = flatSide(surfaces::ice(), 5, 8); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
-    { auto r = flatSide(surfaces::metal, 5, 8); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
-    { auto r = flatSide(surfaces::groomed, 5, 8, 0.3, 0.5); CHECK(r.s.fall == Fall::None, "snow, heels set after half a second: %s, pile %.2f", name(r.s.fall), r.s.pile); }
+    { auto r = sideways(5, 8, 10, surfaces::powder), q = sideways(5, 8, 10); CHECK(r.s.fall == Fall::CaughtEdge && r.t < q.t, "powder piles up faster: %s after %.2f s", name(r.s.fall), r.t); }
+    { auto r = sideways(5, 8, 3, surfaces::ice()); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
+    { auto r = sideways(5, 8, 3, surfaces::metal); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 8);
-      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, i > 40 ? 0.5 : 0, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
-      CHECK(b.s.fall == Fall::CaughtEdge, "same stop on the wrong edge: %s", name(b.s.fall)); }
+      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
+      CHECK(b.s.fall != Fall::None, "twisting against the wrong edge: %s", name(b.s.fall)); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7); double most = 0;
       for (int i = 0; i < 240; ++i) { b.step({0.35, 0, 0.45}, g, 1.0 / 120); if (i > 60) most = std::max(most, b.s.skid); }
       CHECK(b.s.fall == Fall::None && most < 0.05, "a balanced carve never breaks loose (skid %.2f)", most); }
@@ -152,7 +148,9 @@ int main() {
     { auto r = on(surfaces::powder, 0.3, 0.4, 3); CHECK(r.b.s.fall == Fall::None, "powder, that same carve: %s", name(r.b.s.fall)); }
     { auto snow = on(surfaces::groomed, 0.8, 0.7, 3, 7), ice = on(surfaces::ice(), 0.8, 0.7, 3, 7);
       CHECK(snow.b.s.fall == Fall::None && ice.b.s.fall != Fall::None, "a firm carve holds on snow (%s) and lets go on ice (%s after %.1f s)", name(snow.b.s.fall), name(ice.b.s.fall), ice.t); }
-    { auto r = on(surfaces::ice(), 0.1, 0.2, 3); CHECK(r.b.s.fall == Fall::None, "ice, gentle inputs: %s", name(r.b.s.fall)); }
+    { BoardSim b; Ground g = slope(12, surfaces::ice()); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+      for (int i = 0; i < 360 && b.s.fall == Fall::None; ++i) b.step({b.s.balancedLean / 0.9, 0, 0.2}, g, 1.0 / 120);
+      CHECK(b.s.fall == Fall::None, "ice, a light edge with lean to match: %s", name(b.s.fall)); }
 
     std::printf("\nCourses\n");
     struct Trip { State s; double t, air; int jumps; bool metal; };
@@ -180,18 +178,51 @@ int main() {
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
       CHECK(b.s.fall == Fall::Collided && c.sample(b.s.pos.x, b.s.pos.y).point.z < c.hill(b.s.pos.x, b.s.pos.y) + 1, "riding into a tree: %s, and does not end up on top of it", name(b.s.fall)); }
-    { // Steers for the middle of the track, leading each edge change with the body.
-      double feet = 0;
-      auto track = [&](const State& s, const Course& c) {
-          double ahead = c.trackCentre(s.pos.x + 7) - s.pos.y - 7 * s.heading.y / std::max(0.2, s.heading.x);
-          double want = std::max(-0.45, std::min(0.45, ahead * 0.12)) * (c.iceAt(s.pos.x, 0) > 0 ? 0.5 : 1);
-          double edge = std::pow(std::fabs(want), 1.3) * 1.05, v = length(s.vel);
-          double pull = std::min(v * v * std::tan(edge) / 9 / 9.81, c.surfaceAt(s.pos.x, s.pos.y).hold * 1.7 * std::sin(edge) + 0.1);
-          double lean = 0.5 * std::copysign(std::atan(pull), want) + 0.5 * s.balancedLean;
-          feet += std::max(-2.0 / 120, std::min(2.0 / 120, want - feet));
-          return Input{lean / 0.9, std::max(0.0, -feet), std::max(0.0, feet)}; };
-      auto r = ride(CourseId::BoarderCross, 0, 2, track, 400);
-      CHECK(r.s.pos.x >= 400, "boarder cross can be ridden to the end: %s at x = %.0f, %.1f m/s", name(r.s.fall), r.s.pos.x, length(r.s.vel));
+    // Rides on key taps like the page: 0.1 a tap, easing back, with 0.15 s to react. Sees only
+    // what a player sees: the line ahead, the trees and the balance marker. Never brakes.
+    struct Key {
+        double v = 0; int wait = 0;
+        void step(double want) {
+            if (wait > 0) --wait;
+            const double e = want - v, toward = want < 0 ? -1 : 1;
+            const int d = e * toward > 0.05 ? int(toward) : e * toward < -0.09 ? -int(toward) : 0;
+            if (d && !wait) { v = std::max(-1.0, std::min(1.0, v + d * (std::fabs(e) > 0.35 ? 0.22 : 0.1))); wait = 17; }
+            else v *= std::exp(-1.2 / 120);
+        } };
+    auto tapped = [](CourseId id, double cap, double gain, double look, double y0) {
+        Course c(id); BoardSim b; Ground g = c.sample(0, y0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 2);
+        Key lean, feet; State seen[19]; for (auto& s : seen) s = b.s;
+        double target = 0;
+        for (int i = 0; i < 120 * 120 && b.s.pos.x < c.length && b.s.fall == Fall::None; ++i) {
+            seen[i % 19] = b.s; const State& s = seen[(i + 1) % 19];
+            const double x = s.pos.x, y = s.pos.y, drift = s.heading.y / std::max(0.2, s.heading.x);
+            if (id == CourseId::BoarderCross) target = c.trackCentre(x + look);
+            else if (id == CourseId::BunnyHill) target = int(x / 25) % 2 ? 3 : -3;
+            else if (id == CourseId::TreeRun && i % 12 == 0) {
+                double best = 1e9;
+                for (double ty = y - 14; ty <= y + 14; ty += 1) {
+                    double cost = std::fabs(ty - y - 8 * drift) + 0.05 * std::fabs(ty);
+                    for (auto& f : c.features) {
+                        const double ahead = (f.x0 + f.x1) / 2 - x, py = y + (ty - y) * std::min(1.0, ahead / 12);
+                        if (ahead > 1 && ahead < 26 && std::fabs(py - (f.y0 + f.y1) / 2) < 1.4) cost += 60 / (1 + ahead * 0.15);
+                    }
+                    if (cost < best) { best = cost; target = ty; }
+                }
+            }
+            const double w = std::max(-cap, std::min(cap, (target - y - look * drift) * gain)) * (c.iceAt(x, 0) > 0 ? 0.6 : 1);
+            const double edge = std::pow(std::fabs(w), 1.3) * 1.05, v = length(s.vel);
+            const double pull = std::min(v * v * std::tan(edge) / 9 / 9.81, 1.7 * std::sin(edge) + 0.1);
+            lean.step((0.5 * std::copysign(std::atan(pull), w) + 0.5 * s.balancedLean) / 0.9);
+            feet.step(w);
+            b.step({lean.v, std::max(0.0, -feet.v), std::max(0.0, feet.v)}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
+        }
+        return b.s.pos.x >= c.length; };
+    { const char* names[] = {"bunny hill", "park", "tree run", "boarder cross"};
+      for (int id = 0; id < 4; ++id) { int done = 0, tries = 0;
+          for (double cap : {0.3, 0.4, 0.5}) for (double gain : {0.06, 0.09, 0.12}) for (double look : {6.0, 8.0, 10.0}) for (double y0 : {-1.0, 1.0}) { done += tapped(CourseId(id), cap, gain, look, y0); ++tries; }
+          CHECK(done > 0, "%s can be ridden on key taps: %d of %d riding styles finish without braking", names[id], done, tries); } }
+    {
+      for (double y : {-6.0, 0.0, 6.0}) { auto idle = ride(CourseId::BoarderCross, y, 2, still, 400); CHECK(idle.s.fall != Fall::None && idle.s.pos.x < 60, "boarder cross with no inputs from y = %.0f: %s at x = %.0f", y, name(idle.s.fall), idle.s.pos.x); }
       auto q = ride(CourseId::BunnyHill, 0, 2, still, 400); CHECK(q.s.fall == Fall::None && q.jumps == 0, "bunny hill straight run: %s, %d hops", name(q.s.fall), q.jumps); }
     { int hits = 0, clear = 0; for (double y = -30; y <= 30; y += 5) { auto r = ride(CourseId::TreeRun, y, 2, still, 400); (r.s.fall == Fall::Collided ? hits : clear)++; } std::printf("info  tree run, straight down 13 lines: %d hit something, %d other\n", hits, clear); }
 

@@ -77,6 +77,9 @@ struct Tuning {
     double edgeTime = 0.09;       // ankle response, s
     double comHeight = 1.0;       // m
     double balance = 0.35;        // sideways imbalance the rider can absorb, in g
+    double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s
+    double reflexLeast = 0.12;    // share of it that is automatic at any speed
+    double slackTime = 1.0;       // how long a rider stays braced after easing off, s
     double balanceP = 40, balanceD = 13;
     double fallAngle = 1.2;       // past this the rider is down, rad
     double sidecut = 9.0;         // m; smaller turns tighter
@@ -87,7 +90,10 @@ struct Tuning {
     double skidGrip = 0.45;       // share of edgeGrip left once the edge skids instead of cutting
     double gripAngle = 0.26;      // slip angle where a cutting edge starts to break loose, rad
     double skidAngle = 0.61;      // slip angle where it is fully skidding, rad
-    double twistRate = 3.5;       // how fast the rider can pivot a flat board, rad/s
+    double twistRate = 3.5;       // how fast the board pivots with all of a twist behind it, rad/s
+    double twistFlat = 0.35;      // share of a twist that needs neither lean nor foot weight
+    double twistLean = 0.30;      // share that comes from leaning into it; the rest needs an edge to push on
+    double baseDrag = 3.2;        // how much sideways friction under a flat base resists a twist
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
     double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
     double pileSpill = 0.6;       // time for a pile to spill away by itself, s
@@ -121,6 +127,7 @@ struct State {
     double lean = 0;          // rider roll from `up`, positive right
     double leanRate = 0;
     double leanTarget = 0;
+    double braced = 0;        // 0 slack, 1 actively working to balance
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
     // Telemetry for camera, animation, rumble and tuning.
@@ -220,13 +227,14 @@ private:
         // spills away in its own time, so a slow slide carries a small heap for ever and a fast
         // one is buried. Shoving the heap along also takes more force the faster it has to move.
         // The raised tips ride over it, so running along the board's length clears it. The flat
-        // sides do not, unless they are tilted up, and a bigger heap takes more tilt.
+        // sides do not, unless they are tilted up, and a bigger heap takes more tilt. A heap on
+        // a surface it cannot grip just slides along with the board.
         const double lift = std::max(0.0, -sign(vLat) * s.edge);
         const double facing = 1 - smooth(lift / (0.06 + 0.12 * std::min(1.0, std::fabs(s.pile))));
         const double leaving = 1 / tune.pileSpill + std::fabs(vLong) / tune.pileShed + (1 - facing) * std::fabs(vLat);
         s.pile += under.loose * facing * vLat / tune.pileLength * dt;
         s.pile *= std::exp(-leaving * dt);
-        const double shove = tune.pileDrag * std::max(0.0, s.pile * vLat) * facing;
+        const double shove = tune.pileDrag * under.hold * std::max(0.0, s.pile * vLat) * facing;
         const double heap = tune.catchGrip * (1 - std::exp(-shove / tune.catchGrip));  // it can only trip you so hard
 
         const double grip = under.scrape + under.hold * bite + heap;
@@ -241,12 +249,19 @@ private:
         // flat. All of it needs a surface that the board can press into.
         const double cut = std::min(1.0, under.hold);
         double steer = vLong * std::tan(s.edge) / tune.sidecut * (1 - s.skid);
-        const double drift = (1 - engaged) * (1 - s.skid * smooth(tilt / 0.15));  // even a light edge steadies a skid
+        const double drift = (1 - engaged) * (1 - s.skid);  // a board scraping sideways has no front to follow
         if (speed > 0.05) steer += drift * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
         steer += drift * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
-        // Twist pivots the board freely when it is flat or skidding, and fights a cutting edge.
+        // Twist is one foot pushing while the other pulls. It has to beat the friction under the
+        // base, which a flat board feels in full and a tilted one hardly at all, and it is weak
+        // without body weight and an edge behind it. An edge that is cutting holds its line.
         const double twist = clamp(in.twist, -1, 1);
-        const double pivot = twist * tune.twistRate * (1 - tune.edgeLock * cut * engaged * (1 - s.skid));
+        const double onEdge = smooth(tilt / 0.15);
+        const double behind = tune.twistFlat + tune.twistLean * std::min(1.0, std::fabs(s.lean) / 0.2)
+                              + (1 - tune.twistFlat - tune.twistLean) * onEdge;
+        const double drag = tune.baseDrag * under.scrape * (1 - 0.8 * onEdge);
+        const double pivot = sign(twist) * std::max(0.0, std::fabs(twist) * behind - drag) * tune.twistRate
+                             * (1 - tune.edgeLock * cut * engaged * (1 - s.skid));
         s.yawRate += std::max(cut, std::fabs(twist)) * (cut * steer + pivot - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
 
         // Balance. Where the edge cannot sink in, the board stands on that edge alone, which
@@ -256,7 +271,14 @@ private:
         const double perch = tune.halfWidth * clamp(s.edge / 0.06, -1, 1) * (1 - cut);
         const double tipping = (load * (std::sin(s.lean) - perch) - sideAcc * std::cos(s.lean)) / tune.comHeight;
         const double footing = std::min(1.0, std::max(0.0, 1 - tilt / (tune.hardTilt + tune.softTilt * cut)) + grip / tune.balance);
-        const double limit = footing * tune.balance * tune.gravity / tune.comHeight;
+        // Reflexes handle small upsets, but the faster the ride the less they can keep up with.
+        // A rider working their lean or feet is braced and has their full strength, which lasts
+        // a moment after they ease off. One who does nothing goes slack.
+        const double pace = speed / tune.reflexSpeed;
+        const double reflex = tune.reflexLeast + (1 - tune.reflexLeast) / (1 + pace * pace);
+        const double busy = std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
+        s.braced = std::max(busy, s.braced * std::exp(-dt / tune.slackTime));
+        const double limit = footing * std::max(reflex, s.braced) * tune.balance * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
                                     -limit, limit);
         // With footing the body swings about planted feet. Without it the feet shoot out and
@@ -334,7 +356,7 @@ private:
     // Names the fall after the fact, for feedback only.
     Fall cause() const {
         const double side = sign(s.lean);
-        if (s.catchImpulse * side > 0.5) return Fall::CaughtEdge;
+        if (s.catchImpulse * side > 0.3) return Fall::CaughtEdge;
         if (s.push * side < -0.12) return Fall::OverEdged;  // the ground pushed the board out from under them
         return Fall::WashedOut;
     }

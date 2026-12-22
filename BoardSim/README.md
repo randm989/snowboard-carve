@@ -17,15 +17,21 @@ The matching lean depends on speed as well as edge, because the same edge pulls 
 
 ## Twist and slip angle
 
-`Input::twist` pivots the board under the rider: freely when it is flat or skidding, and hardly at all while an edge is cutting. The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
+`Input::twist` is one foot pushing while the other pulls. It has to beat the friction under the base, so on a flat board on snow it does almost nothing. Lean and an uphill edge put weight behind it and lift the base clear, and then it pivots the board. An edge that is cutting resists it. On slippery metal the same sums let a flat board spin.
+
+The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
 
 ## Snow pile
 
-A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3.5 m/s on groomed snow with the starting values.
+A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
 
 Running along the board's length clears the heap, because the raised tips ride over it. Tilting the leading side up lifts it clear, so a fast sideways slide needs the trailing edge set. `State::pile` reports the heap, signed by side.
+
+## Balance strength
+
+`Tuning::balance` is the sideways upset a rider can absorb. A rider working their lean or feet is `braced` and has all of it. One who does nothing has only reflexes, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank. Bumps that are square to the board do not upset anyone yet, because there is no fore and aft balance.
 
 ## Surfaces
 
