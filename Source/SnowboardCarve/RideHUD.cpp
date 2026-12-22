@@ -14,7 +14,7 @@ void ARideHUD::DrawHUD()
 
 	const board::State& State = Rider->GetState();
 	const FRideInput& Input = Rider->GetRideInput();
-	const FLinearColor Ink(0.02f, 0.04f, 0.08f, 1.0f), Track(0.3f, 0.42f, 0.58f, 0.6f), Weight(0.9f, 0.2f, 0.06f), Ideal(0.05f, 0.5f, 0.2f), Panel(0.8f, 0.87f, 0.95f, 0.8f);
+	const FLinearColor Ink(0.012f, 0.010f, 0.009f), Track(0.36f, 0.31f, 0.24f, 0.7f), Weight(0.47f, 0.06f, 0.025f), Ideal(0.09f, 0.14f, 0.08f), Panel(0.79f, 0.71f, 0.57f, 0.75f); // ink, paper and the scarf
 	const float S = FMath::Max(1.0f, Canvas->SizeY / 720.0f); // grows with the window
 	const float W = 460.0f * S, H = 14.0f * S, X = (Canvas->SizeX - W) / 2.0f, Y = Canvas->SizeY - 170.0f * S;
 

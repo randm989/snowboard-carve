@@ -127,12 +127,16 @@ export class Look {
   }
 
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, e = 0.05, v = new THREE.Vector3();
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3();
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, sim.hill(x, y), -x);
-      v.set(-(sim.hill(x, y + e) - sim.hill(x, y - e)) / (2 * e), 1, (sim.hill(x + e, y) - sim.hill(x - e, y)) / (2 * e)).normalize();
-      n.setXYZ(k, v.x, v.y, v.z); ice.setX(k, sim.ice(x, y));
+      p.setXYZ(k, y, sim.hill(x, y), -x); ice.setX(k, sim.ice(x, y));
+    }
+    const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(last, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(last, j + 1);
+      v.set(-slope(i * side + j0, i * side + j1, j1 - j0), 1, slope(i0 * side + j, i1 * side + j, i1 - i0)).normalize();
+      n.setXYZ(i * side + j, v.x, v.y, v.z);
     }
     p.needsUpdate = n.needsUpdate = ice.needsUpdate = true;
   }

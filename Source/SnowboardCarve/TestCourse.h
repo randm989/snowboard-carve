@@ -6,10 +6,9 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+class ASnowCover;
 class UDirectionalLightComponent;
-class UExponentialHeightFogComponent;
 class UProceduralMeshComponent;
-class USkyAtmosphereComponent;
 class USkyLightComponent;
 class UStaticMeshComponent;
 
@@ -21,11 +20,13 @@ class ATestCourse : public AActor
 
 public:
 	ATestCourse();
+	virtual void BeginPlay() override;
 
 	/** Replaces whatever is standing with this course. */
 	void Build(board::CourseId Id);
 
 	const board::Course* GetCourse() const { return Course.Get(); }
+	ASnowCover* GetSnow() const { return Snow; }
 
 private:
 	void BuildHill();
@@ -40,6 +41,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
-	UPROPERTY() TObjectPtr<USkyAtmosphereComponent> Atmosphere;
-	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;
+	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 };

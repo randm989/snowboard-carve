@@ -1,11 +1,12 @@
 #include "TestCourse.h"
 
 #include "Components/DirectionalLightComponent.h"
-#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/TextureCube.h"
+#include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
+#include "SnowCover.h"
 
 namespace
 {
@@ -19,12 +20,12 @@ namespace
 	{
 		TArray<FVector> Points, Normals;
 		TArray<int32> Triangles;
-		TArray<FVector2D> UVs;
+		TArray<FColor> Colors; // red is ice, green marks a shape standing on the hill
 
-		int32 Add(const FVector& Point, const FVector& Normal)
+		int32 Add(const FVector& Point, const FVector& Normal, FColor Color = FColor::Black)
 		{
 			Normals.Add(Normal);
-			UVs.Add(FVector2D(Point.Y, Point.X) / 300.0);
+			Colors.Add(Color);
 			return Points.Add(Point);
 		}
 		/** Corners at the start, one step along Y, one step along X, and both. */
@@ -37,16 +38,17 @@ namespace
 			const FVector Normal = ((B - C) ^ (A - C)).GetSafeNormal();
 			if (!Normal.IsNearlyZero())
 			{
-				const int32 First = Add(A, Normal);
-				Add(B, Normal);
-				Add(C, Normal);
+				const FColor Shape(0, 255, 0);
+				const int32 First = Add(A, Normal, Shape);
+				Add(B, Normal, Shape);
+				Add(C, Normal, Shape);
 				Triangles.Append({First, First + 1, First + 2});
 			}
 		}
 		void Commit(UProceduralMeshComponent* Mesh, UMaterialInterface* Material) const
 		{
 			const int32 Section = Mesh->GetNumSections();
-			Mesh->CreateMeshSection(Section, Points, Triangles, Normals, UVs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+			Mesh->CreateMeshSection(Section, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 			Mesh->SetMaterial(Section, Material);
 		}
 	};
@@ -56,31 +58,31 @@ ATestCourse::ATestCourse()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	// A low, warm sun from ahead and to the left, so every bump and track throws a shadow.
+	// A low sun from ahead and to the left, so the rider throws a long shadow. The ink pass only
+	// needs light and shade, so sun and sky are white. Together they bring bare snow to 0.8,
+	// which it reads as paper; the Check setting of M_Ink shows that number.
 	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-24.0, 128.0, 0.0));
-	Sun->SetIntensity(8.0f);
-	Sun->SetAtmosphereSunLight(true);
-	Sun->SetLightColor(FLinearColor(1.0f, 0.96f, 0.95f)); // the air warms it further on the way down
+	Sun->SetRelativeRotation(FRotator(-28.0, 128.0, 0.0));
+	Sun->SetIntensity(4.6f);
 	// Shadow maps, used when virtual ones are off: sharpest near the rider, gone past the last cascade.
 	Sun->SetDynamicShadowDistanceMovableLight(8000.0f);
 	Sun->SetDynamicShadowCascades(3);
 	Sun->SetCascadeDistributionExponent(2.5f);
 
-	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
-	Atmosphere->SetupAttachment(RootComponent);
-	Atmosphere->SetSkyLuminanceFactor(FLinearColor(2.6f, 2.8f, 3.0f)); // a bright winter sky beside sunlit snow
-
 	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
 	Sky->SetupAttachment(RootComponent);
 	Sky->SetMobility(EComponentMobility::Movable);
-	Sky->bRealTimeCapture = true;
+	Sky->SourceType = SLS_SpecifiedCubemap;
+	Sky->bLowerHemisphereIsBlack = false;
+}
 
-	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
-	Haze->SetupAttachment(RootComponent);
-	Haze->SetFogDensity(0.01f);
+void ATestCourse::BeginPlay()
+{
+	Super::BeginPlay();
+	Sky->SetCubemap(LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube")));
+	Snow = GetWorld()->SpawnActor<ASnowCover>();
 }
 
 void ATestCourse::Build(board::CourseId Id)
@@ -101,8 +103,6 @@ void ATestCourse::Build(board::CourseId Id)
 	}
 	BuildTrees();
 	BuildPoles();
-	// The haze is thickest low down, so it has to sit near the finish.
-	Haze->SetWorldLocation(ToWorld(0.0, 0.0, Course->hill(Course->length, 0.0)));
 }
 
 UProceduralMeshComponent* ATestCourse::AddSurface(bool bShadow)
@@ -119,28 +119,12 @@ UProceduralMeshComponent* ATestCourse::AddSurface(bool bShadow)
 /** The snow in strips across the hill, each its own component so that those out of view are skipped. */
 void ATestCourse::BuildHill()
 {
-	const bool bGroomed = Course->id != board::CourseId::TreeRun;
 	const auto Slope = [this](double X, double Y)
 	{
 		constexpr double E = 0.05;
 		return FVector((Course->hill(X - E, Y) - Course->hill(X + E, Y)) / (2 * E), (Course->hill(X, Y - E) - Course->hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal();
 	};
-	// Height of the drawn snow, which is flat between points a metre apart. The hill itself curves between them.
-	const auto Drawn = [this](double X, double Y)
-	{
-		const double X0 = FMath::FloorToDouble(X), Y0 = FMath::FloorToDouble(Y), U = X - X0, V = Y - Y0;
-		const double AlongY = Course->hill(X0, Y0 + 1.0), AlongX = Course->hill(X0 + 1.0, Y0);
-		if (U + V <= 1.0)
-		{
-			const double Near = Course->hill(X0, Y0);
-			return Near + U * (AlongX - Near) + V * (AlongY - Near);
-		}
-		const double Far = Course->hill(X0 + 1.0, Y0 + 1.0);
-		return Far + (1.0 - U) * (AlongY - Far) + (1.0 - V) * (AlongX - Far);
-	};
 	constexpr int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
-	UMaterialInterface* Snow = URideLook::Material(ELook::Snow, this);
-	UMaterialInterface* Lines = URideLook::Material(ELook::GroomLine, this);
 
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Strip)
 	{
@@ -148,10 +132,11 @@ void ATestCourse::BuildHill()
 		FSheet Sheet;
 		for (int32 I = 0; I <= Along; ++I)
 		{
+			const FColor Ice(static_cast<uint8>(255.0 * Course->iceAt(Start + I, 0.0)), 0, 0);
 			for (int32 J = 0; J <= Across; ++J)
 			{
 				const double X = Start + I, Y = J - Side;
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y));
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), Ice);
 				if (I < Along && J < Across)
 				{
 					const int32 A = I * (Across + 1) + J;
@@ -159,33 +144,7 @@ void ATestCourse::BuildHill()
 				}
 			}
 		}
-		const double Ice = Course->iceAt(Start + Strip / 2, 0.0);
-		Sheet.Commit(Mesh, Ice > 0.0 ? URideLook::Material(ELook::Ice, this, static_cast<float>(Ice)) : Snow);
-		if (!bGroomed)
-		{
-			continue;
-		}
-
-		// Thin groomer lines down the hill, lying just on the snow.
-		FSheet Ribbons;
-		const double Edge = board::Course::halfWidth;
-		for (double Y = -Edge; Y <= Edge; Y += 0.5)
-		{
-			for (int32 I = 0; I <= 2 * Along; ++I) // half a metre at a time, to follow the creases in the snow
-			{
-				const double X = Start + I / 2.0;
-				for (const double At : {Y, Y + 0.1})
-				{
-					Ribbons.Add(ToWorld(X, At, Drawn(X, At) + 0.008), Slope(X, At));
-				}
-				if (I < 2 * Along)
-				{
-					const int32 A = Ribbons.Points.Num() - 2;
-					Ribbons.Quad(A, A + 1, A + 2, A + 3);
-				}
-			}
-		}
-		Ribbons.Commit(AddSurface(false), Lines); // no shadow, or each line gets a dark rim
+		Sheet.Commit(Mesh, Snow->GetBroadMaterial());
 	}
 }
 
@@ -214,8 +173,8 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 			Sheet.FlatTriangle(AlongY, Both, AlongX);
 		}
 	}
-	const ELook Look = bRock ? ELook::Rock : Feature.kind == board::Feature::Box ? ELook::Metal : ELook::GroomLine;
-	Sheet.Commit(AddSurface(true), URideLook::Material(Look, this));
+	UMaterialInterface* Material = bRock ? URideLook::Material(ELook::Rock, this) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
+	Sheet.Commit(AddSurface(true), Material);
 }
 
 void ATestCourse::AddInstances(const TCHAR* Shape, ELook Look, const TArray<FTransform>& Places, bool bShadow)
@@ -263,8 +222,8 @@ void ATestCourse::BuildTrees()
 
 void ATestCourse::BuildPoles()
 {
-	TArray<FTransform> Red, Blue, Dark;
-	const auto Pole = [this](TArray<FTransform>& Poles, double X, double Y)
+	TArray<FTransform> Poles;
+	const auto Pole = [&](double X, double Y)
 	{
 		Poles.Emplace(FQuat::Identity, ToWorld(X, Y, Course->hill(X, Y) + 0.9), FVector(0.1, 0.1, 1.8));
 	};
@@ -273,15 +232,13 @@ void ATestCourse::BuildPoles()
 	{
 		for (double X = 14.0; X < Course->length; X += 13.75)
 		{
-			Pole(Red, X, Course->trackCentre(X) - 7.5);
-			Pole(Blue, X, Course->trackCentre(X) + 7.5);
+			Pole(X, Course->trackCentre(X) - 7.5);
+			Pole(X, Course->trackCentre(X) + 7.5);
 		}
 	}
 	for (int32 Index = -5; Index <= 5; ++Index) // the finish
 	{
-		Pole(Index % 2 ? Dark : Red, Course->length, (bCross ? Course->trackCentre(Course->length) : 0.0) + Index * 2.0);
+		Pole(Course->length, (bCross ? Course->trackCentre(Course->length) : 0.0) + Index * 2.0);
 	}
-	AddInstances(TEXT("Cylinder"), ELook::RedPole, Red);
-	AddInstances(TEXT("Cylinder"), ELook::BluePole, Blue);
-	AddInstances(TEXT("Cylinder"), ELook::DarkPole, Dark);
+	AddInstances(TEXT("Cylinder"), ELook::Pole, Poles);
 }

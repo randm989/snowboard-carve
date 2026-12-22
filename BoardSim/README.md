@@ -56,10 +56,18 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     python -m ziglang c++ -target wasm32-wasi -mexec-model=reactor -std=c++17 -O2 -s -fno-exceptions BoardSim/rig/bindings.cpp -o board.wasm
     node BoardSim/rig/build.mjs board.wasm board-feel.html
 
+## Snow
+
+`core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. `tests/test_snow.cpp` checks it.
+
+## The ink look
+
+`Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, and `spray.hlsl` paints flying snow. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
+
 ## Using it in Unreal
 
 The project in the repository root (Unreal 5.9) runs this physics and these courses directly. The rider reads the ground from `Course::sample`, not from a trace, so it feels the same shapes as the browser page. Axes match Unreal, but units are metres and radians, so convert at the boundary, and call `step` at a fixed 120 Hz.
 
 `tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
 
-Materials and the post-process effect are set in Project Settings > Game > Ride Look. Anything left empty gets a plain stand-in colour. `-course=1` to `-course=4` picks the first course.
+Materials and the ink pass are set in Project Settings > Game > Ride Look. Anything left empty gets a plain grey that the ink pass turns to ink. `-course=1` to `-course=4` picks the first course.

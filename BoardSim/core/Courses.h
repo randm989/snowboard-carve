@@ -29,6 +29,11 @@ public:
         fall_ = std::tan(degrees[int(which)] * steepness / 57.29578);
         if (which == CourseId::Park) buildPark();
         if (which == CourseId::TreeRun) buildTrees();
+        for (size_t i = 0; i < features.size(); ++i)
+            for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
+                if (bins_.size() <= b) bins_.resize(b + 1);
+                bins_[b].push_back(int(i));
+            }
     }
 
     // The hill without its features.
@@ -53,10 +58,11 @@ public:
     // Topmost feature at a spot, or -1.
     int featureAt(double x, double y) const {
         int found = -1;
-        for (size_t i = 0; i < features.size(); ++i) {
-            const Feature& f = features[i];
+        if (x < 0 || bin(x) >= bins_.size()) return found;
+        for (int i : bins_[bin(x)]) {
+            const Feature& f = features[size_t(i)];
             if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue;
-            if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = int(i);
+            if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = i;
         }
         return found;
     }
@@ -88,6 +94,8 @@ public:
 private:
     static constexpr double pi = 3.14159265358979;
     double fall_ = 0;
+    std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
+    static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
     static double fade(double v, double from, double to) {
         const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from)));

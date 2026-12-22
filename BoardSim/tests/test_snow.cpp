@@ -49,5 +49,7 @@ int main() {
     { auto a = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2)), b = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2), false);
       CHECK(a.sim.s.pos.x == b.sim.s.pos.x && a.sim.s.pos.y == b.sim.s.pos.y && a.sim.s.fall == b.sim.s.fall, "the ride is identical with and without it"); }
     CHECK(stop.ms / 2.5 < 60, "cost: %.1f ms per second of a hard stop, %.1f of a carve", stop.ms / 2.5, fast.ms);
+    auto trees = ride(CourseId::TreeRun, 0, 8, 3, [](const State&, double t) { return Input{std::sin(t * 3) * 0.3, 0.3 * std::max(0.0, -std::sin(t * 3)), 0.3 * std::max(0.0, std::sin(t * 3))}; });
+    CHECK(trees.ms / 3 < 60, "cost among the trees: %.1f ms per second", trees.ms / 3);
     std::printf("%d failed\n", failed); return failed != 0;
 }

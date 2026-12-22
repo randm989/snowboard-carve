@@ -1,0 +1,49 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Snow.h"
+#include "SnowCover.generated.h"
+
+class UMaterialInstanceDynamic;
+class UProceduralMeshComponent;
+class UTexture2D;
+
+/**
+ * Shows board::Snow. The heights go to the snow material as a texture. A fine patch under the
+ * rider bends to them, the broad snow beyond it is only shaded by them, and flying snow is
+ * drawn as painted clumps facing the camera.
+ */
+UCLASS()
+class ASnowCover : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ASnowCover();
+	virtual void BeginPlay() override;
+
+	/** For the course's own snow. */
+	UMaterialInterface* GetBroadMaterial() const;
+
+	void Reset(const board::State& State);
+	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
+	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
+
+	/** How deep the board is, in metres. */
+	double GetSink() const { return Snow.sink; }
+
+private:
+	void SendTrack();
+	void LayPatch(const board::Course& Course);
+	void PaintSpray(const FVector& Eye);
+
+	board::Snow Snow;
+	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
+
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spray;
+	UPROPERTY() TObjectPtr<UTexture2D> Track;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Broad;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fine;
+};

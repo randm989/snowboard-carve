@@ -1,0 +1,164 @@
+# Builds the ink materials in Content/Look from the shader text beside this file. Run it again
+# after changing any .hlsl or .png here:
+#   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py"
+import os
+import unreal
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HOME = "/Game/Look"
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+edit = unreal.MaterialEditingLibrary
+
+
+def text(name):
+    with open(os.path.join(HERE, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def picture(name, compression):
+    task = unreal.AssetImportTask()
+    for key, value in dict(filename=os.path.join(HERE, name + ".png"), destination_path=HOME, destination_name="T_" + name.capitalize(), automated=True, replace_existing=True, save=False).items():
+        task.set_editor_property(key, value)
+    tools.import_asset_tasks([task])
+    made = unreal.load_asset(f"{HOME}/T_{name.capitalize()}")
+    made.set_editor_property("compression_settings", compression)
+    made.set_editor_property("srgb", False)
+    unreal.EditorAssetLibrary.save_loaded_asset(made)
+    return made
+
+
+def material(name, **settings):
+    path = f"{HOME}/{name}"
+    made = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else tools.create_asset(name, HOME, unreal.Material, unreal.MaterialFactoryNew())
+    edit.delete_all_material_expressions(made)
+    for key, value in settings.items():
+        made.set_editor_property(key, value)
+    return made
+
+
+def node(owner, kind, **settings):
+    made = edit.create_material_expression(owner, getattr(unreal, "MaterialExpression" + kind), -600, 0)
+    for key, value in settings.items():
+        made.set_editor_property(key, value)
+    return made
+
+
+def shader(owner, code, output, **inputs):
+    """A Custom node running code, with a node wired to each named input."""
+    pins = []
+    for name in inputs:
+        pin = unreal.CustomInput()
+        pin.set_editor_property("input_name", name)
+        pins.append(pin)
+    made = node(owner, "Custom", code=code, output_type=output, inputs=pins)
+    for name, source in inputs.items():
+        out = ""
+        if isinstance(source, tuple):
+            source, out = source
+        if not edit.connect_material_expressions(source, out, made, name):
+            raise RuntimeError(f"could not wire {name}")
+    return made
+
+
+def finish(owner):
+    edit.recompile_material(owner)
+    unreal.EditorAssetLibrary.save_loaded_asset(owner)
+
+
+F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
+P = unreal.MaterialProperty
+noise = picture("noise", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+splats = picture("splats", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+
+# ---------- the ink pass, in place of the tonemapper so that picture values stay exactly as lit
+ink = material("M_Ink", material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
+INK = """
+#undef TEX
+#undef TEXARGS
+#undef NOISE
+#undef SCENE
+#undef DEPTH
+#define TEX Texture2D noiseT, SamplerState noiseS
+#define TEXARGS noiseT, noiseS
+#define NOISE(u) noiseT.SampleLevel(noiseS, u, 0)
+#define SCENE(u) Scene(u)
+#define DEPTH(u) Depth(u)
+struct FInk
+{
+	float gain;
+	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 1200.0); }
+	// Where there is nothing, there is bare paper.
+	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 1190.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
+""" + text("ink.hlsl") + """
+};
+FInk K;
+K.gain = Gain;
+float2 at = GetViewportUV(Parameters);
+// Check shows the picture before it is inked, for setting the light: bare snow should read 0.8.
+if (Check > 0.5) { return K.Scene(at); }
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds);
+"""
+out = shader(ink, INK, F3,
+             Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
+             Seconds=node(ink, "Time"),
+             Gain=node(ink, "ScalarParameter", parameter_name="Gain", default_value=1.0),
+             Check=node(ink, "ScalarParameter", parameter_name="Check", default_value=0.0),
+             # Wired only so that the material is given these two pictures to read.
+             Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
+             Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
+edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
+finish(ink)
+
+# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill.
+snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
+where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
+track = node(snow, "TextureObjectParameter", parameter_name="Track", texture=noise, sampler_type=LINEAR)
+centre = node(snow, "VectorParameter", parameter_name="Centre")
+colour = node(snow, "VertexColor")
+SNOW = """
+#undef TEX
+#undef WASH
+#undef TRACK
+#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS
+#define WASH(u) noiseT.Sample(noiseS, u)
+#define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
+struct FSnow
+{
+""" + text("snow.hlsl") + """
+};
+FSnow K;
+return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, normalize(Up), Centre.xy, Ice);
+"""
+value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"))
+edit.connect_material_property(value, "", P.MP_BASE_COLOR)
+edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
+edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)
+# Hole is where the fine patch lies: centre in metres, then half its size, or 0 for no hole.
+hole = shader(snow, "float2 off = abs(Where.xy / 100.0 - Hole.xy); return (Shape < 0.5 && max(off.x, off.y) < Hole.z) ? 0.0 : 1.0;", F1,
+              Where=where, Hole=node(snow, "VectorParameter", parameter_name="Hole"), Shape=(colour, "G"))
+edit.connect_material_property(hole, "", P.MP_OPACITY_MASK)
+bend = shader(snow, "return float3(0.0, 0.0, Fine * 100.0 * Track.SampleLevel(TrackSampler, Where.xy / 4096.0, 0).r);", F3,
+              Where=where, Track=track, Fine=node(snow, "ScalarParameter", parameter_name="Fine", default_value=0.0))
+edit.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
+finish(snow)
+
+# ---------- flying snow: vertex colour red is the paint, alpha how solid it is
+spray = material("M_Spray", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+colour = node(spray, "VertexColor")
+blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
+edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
+solid = node(spray, "Multiply")
+edit.connect_material_expressions(blot, "R", solid, "A")
+edit.connect_material_expressions(colour, "A", solid, "B")
+edit.connect_material_property(solid, "", P.MP_OPACITY)
+finish(spray)
+
+# ---------- everything else: one flat colour that the ink pass turns to ink
+flat = material("M_Flat", used_with_instanced_static_meshes=True, used_with_skeletal_mesh=True)
+edit.connect_material_property(node(flat, "VectorParameter", parameter_name="Color", default_value=unreal.LinearColor(0.05, 0.05, 0.05, 1)), "", P.MP_BASE_COLOR)
+edit.connect_material_property(node(flat, "Constant", r=0.0), "", P.MP_SPECULAR)
+edit.connect_material_property(node(flat, "Constant", r=1.0), "", P.MP_ROUGHNESS)
+finish(flat)
+unreal.log("Ink look built")

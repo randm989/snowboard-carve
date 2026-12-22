@@ -1,0 +1,220 @@
+#include "SnowCover.h"
+
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+#include "RideLook.h"
+
+#include <cmath>
+
+// How a clump is painted, from the same text as the browser page.
+namespace Paint
+{
+	struct float4
+	{
+		double X, Y, Z, W;
+		float4(double InX, double InY, double InZ, double InW) : X(InX), Y(InY), Z(InZ), W(InW) {}
+	};
+	static double saturate(double V) { return FMath::Clamp(V, 0.0, 1.0); }
+	static double pow(double A, double B) { return std::pow(A, B); }
+	static double fmod(double A, double B) { return std::fmod(A, B); }
+	static double floor(double V) { return std::floor(V); }
+#define float double
+#include "../../Look/spray.hlsl"
+#undef float
+}
+
+namespace
+{
+	constexpr double PatchSize = 8.0, PatchCell = 0.05; // metres
+	constexpr int32 PatchSide = 161;					// points, from the two above
+}
+
+ASnowCover::ASnowCover()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Patch = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Patch"));
+	Patch->SetupAttachment(RootComponent);
+	Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Patch->SetCastShadow(false);
+	Spray = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Spray"));
+	Spray->SetupAttachment(RootComponent);
+	Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Spray->SetCastShadow(false);
+}
+
+void ASnowCover::BeginPlay()
+{
+	Super::BeginPlay();
+	Track = UTexture2D::CreateTransient(board::Snow::size, board::Snow::size, PF_G32R32F);
+	Track->SRGB = false;
+	Track->Filter = TF_Bilinear;
+	Track->AddressX = Track->AddressY = TA_Wrap;
+	Track->NeverStream = true;
+	Track->UpdateResource();
+
+	const URideLook* Look = GetDefault<URideLook>();
+	if (UMaterialInterface* Base = Look->Snow.LoadSynchronous())
+	{
+		Broad = UMaterialInstanceDynamic::Create(Base, this);
+		Fine = UMaterialInstanceDynamic::Create(Base, this);
+		Broad->SetTextureParameterValue(TEXT("Track"), Track);
+		Fine->SetTextureParameterValue(TEXT("Track"), Track);
+		Fine->SetScalarParameterValue(TEXT("Fine"), 1.0f);
+	}
+	Spray->SetMaterial(0, Look->Spray.LoadSynchronous());
+}
+
+UMaterialInterface* ASnowCover::GetBroadMaterial() const
+{
+	return Broad;
+}
+
+void ASnowCover::Reset(const board::State& State)
+{
+	Snow.reset(State.pos);
+	PatchAt = FIntPoint(MAX_int32, 0);
+}
+
+void ASnowCover::Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds)
+{
+	Snow.step(State, Ride, Ground, Course, DeltaSeconds);
+}
+
+void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
+{
+	SendTrack();
+	const FIntPoint Under(FMath::RoundToInt32(State.pos.x), FMath::RoundToInt32(State.pos.y));
+	if (Under != PatchAt)
+	{
+		PatchAt = Under;
+		LayPatch(Course);
+	}
+	if (Broad)
+	{
+		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
+		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
+		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
+		// A little smaller than the patch, so the two overlap instead of leaving a crack.
+		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, PatchSize / 2.0 - 0.1));
+	}
+	PaintSpray(Eye);
+}
+
+/** Sends the rows that changed to the texture. */
+void ASnowCover::SendTrack()
+{
+	if (Snow.dirtyTo < Snow.dirtyFrom)
+	{
+		return;
+	}
+	constexpr uint32 Size = board::Snow::size, Pitch = Size * sizeof(board::Snow::Cell);
+	const uint32 Rows = static_cast<uint32>(Snow.dirtyTo - Snow.dirtyFrom + 1);
+	uint8* Copy = new uint8[Rows * Pitch]; // the render thread reads it later, then frees it
+	FMemory::Memcpy(Copy, Snow.cells.data() + static_cast<size_t>(Snow.dirtyFrom) * Size, Rows * Pitch);
+	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, static_cast<uint32>(Snow.dirtyFrom), 0, 0, Size, Rows);
+	Snow.clearDirty();
+	Track->UpdateTextureRegions(0, 1, Region, Pitch, sizeof(board::Snow::Cell), Copy, [](uint8* Data, const FUpdateTextureRegion2D* Regions)
+	{
+		delete[] Data;
+		delete Regions;
+	});
+}
+
+void ASnowCover::LayPatch(const board::Course& Course)
+{
+	TArray<FVector> Points, Normals;
+	TArray<FColor> Colors;
+	Points.Reserve(PatchSide * PatchSide);
+	Normals.Reserve(PatchSide * PatchSide);
+	Colors.Reserve(PatchSide * PatchSide);
+	for (int32 I = 0; I < PatchSide; ++I)
+	{
+		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
+		const FColor Ice(static_cast<uint8>(255.0 * Course.iceAt(X, 0.0)), 0, 0);
+		for (int32 J = 0; J < PatchSide; ++J)
+		{
+			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
+			Points.Add(FVector(X, Y, Course.hill(X, Y)) * 100.0);
+			Colors.Add(Ice);
+		}
+	}
+	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };
+	for (int32 I = 0; I < PatchSide; ++I)
+	{
+		for (int32 J = 0; J < PatchSide; ++J)
+		{
+			Normals.Add(((At(I + 1, J) - At(I - 1, J)) ^ (At(I, J + 1) - At(I, J - 1))).GetSafeNormal());
+		}
+	}
+	if (Patch->GetNumSections() > 0)
+	{
+		Patch->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
+		return;
+	}
+	TArray<int32> Triangles;
+	Triangles.Reserve((PatchSide - 1) * (PatchSide - 1) * 6);
+	for (int32 I = 0; I + 1 < PatchSide; ++I)
+	{
+		for (int32 J = 0; J + 1 < PatchSide; ++J)
+		{
+			const int32 A = I * PatchSide + J;
+			Triangles.Append({A, A + 1, A + PatchSide, A + 1, A + PatchSide + 1, A + PatchSide});
+		}
+	}
+	Patch->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	Patch->SetMaterial(0, Fine);
+}
+
+/** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
+void ASnowCover::PaintSpray(const FVector& Eye)
+{
+	constexpr int32 Count = board::Snow::maxGrains;
+	TArray<FVector> Points, Normals;
+	TArray<FVector2D> UVs;
+	TArray<FColor> Colors;
+	Points.SetNumZeroed(Count * 4);
+	Normals.Init(FVector::UpVector, Count * 4);
+	UVs.SetNumZeroed(Count * 4);
+	Colors.SetNumZeroed(Count * 4);
+	const FVector Middle = Snow.grains.empty() ? Eye : FVector(Snow.grains[0].pos.x, Snow.grains[0].pos.y, Snow.grains[0].pos.z) * 100.0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const bool bFlying = Index < static_cast<int32>(Snow.grains.size());
+		FVector Centre = Middle, Across = FVector::ZeroVector, Over = FVector::ZeroVector;
+		Paint::float4 Clump(0.0, 0.0, 0.0, 0.0);
+		FColor Color(0, 0, 0, 0);
+		if (bFlying)
+		{
+			const board::Grain& Grain = Snow.grains[static_cast<size_t>(Index)];
+			const double Id = Grain.id % 4096;
+			Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
+			Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
+			const FVector Toward = (Eye - Centre).GetSafeNormal();
+			Across = (FVector::UpVector ^ Toward).GetSafeNormal().RotateAngleAxisRad(Id * 2.4, Toward) * Clump.X * 50.0;
+			Over = Toward ^ Across;
+			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Id));
+			Color = FColor(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
+		}
+		for (int32 Corner = 0; Corner < 4; ++Corner)
+		{
+			const double U = Corner & 1, V = Corner >> 1;
+			Points[Index * 4 + Corner] = Centre + Across * (2.0 * U - 1.0) + Over * (2.0 * V - 1.0);
+			UVs[Index * 4 + Corner] = FVector2D((Clump.Z + 0.02 + 0.96 * U) / 4.0, (Clump.W + 0.02 + 0.96 * V) / 4.0);
+			Colors[Index * 4 + Corner] = Color;
+		}
+	}
+	if (Spray->GetNumSections() > 0)
+	{
+		Spray->UpdateMeshSection(0, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
+		return;
+	}
+	TArray<int32> Triangles;
+	for (int32 A = 0; A < Count * 4; A += 4)
+	{
+		Triangles.Append({A, A + 1, A + 2, A + 1, A + 3, A + 2});
+	}
+	UMaterialInterface* Material = Spray->GetMaterial(0);
+	Spray->CreateMeshSection(0, Points, Triangles, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
+	Spray->SetMaterial(0, Material);
+}

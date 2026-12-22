@@ -4,31 +4,34 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
-UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer, float Amount)
+UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)
 {
 	const URideLook* Set = GetDefault<URideLook>();
-	const FLinearColor SnowColor(0.82f, 0.87f, 0.95f);
 	const TSoftObjectPtr<UMaterialInterface>* Chosen = nullptr;
-	FLinearColor Color = SnowColor;
+	FLinearColor Color = FLinearColor::Black;
+	const auto Pick = [&](const TSoftObjectPtr<UMaterialInterface>& Material, float Grey)
+	{
+		Chosen = &Material;
+		Color = FLinearColor(Grey, Grey, Grey);
+	};
 	switch (Look)
 	{
-	case ELook::Snow: Chosen = &Set->Snow; break;
-	case ELook::Ice: Chosen = &Set->Ice; Color = FLinearColor(0.25f, 0.5f, 0.9f); break;
-	case ELook::GroomLine: Chosen = &Set->GroomLine; Color = FLinearColor(0.60f, 0.70f, 0.86f); break;
-	case ELook::Metal: Chosen = &Set->Metal; Color = FLinearColor(0.2f, 0.24f, 0.3f); break;
-	case ELook::Rock: Chosen = &Set->Rock; Color = FLinearColor(0.13f, 0.13f, 0.15f); break;
-	case ELook::Trunk: Chosen = &Set->Trunk; Color = FLinearColor(0.07f, 0.04f, 0.025f); break;
-	case ELook::Leaves: Chosen = &Set->Leaves; Color = FLinearColor(0.03f, 0.08f, 0.05f); break;
-	case ELook::Track: Chosen = &Set->Track; Color = FLinearColor(0.42f, 0.55f, 0.78f); break;
-	case ELook::Spray: Chosen = &Set->Spray; Color = FLinearColor(0.95f, 0.97f, 1.0f); break;
-	case ELook::Board: Chosen = &Set->Board; Color = FLinearColor(0.75f, 0.09f, 0.03f); break;
-	case ELook::Clothes: Chosen = &Set->Clothes; Color = FLinearColor(0.02f, 0.04f, 0.09f); break;
-	case ELook::Jacket: Chosen = &Set->Jacket; Color = FLinearColor(0.85f, 0.4f, 0.03f); break;
-	case ELook::Helmet: Chosen = &Set->Helmet; Color = FLinearColor(0.01f, 0.01f, 0.02f); break;
-	case ELook::Lens: Chosen = &Set->Lens; Color = FLinearColor(0.1f, 0.6f, 0.9f); break;
-	case ELook::RedPole: Color = FLinearColor(0.65f, 0.05f, 0.02f); break;
-	case ELook::BluePole: Color = FLinearColor(0.02f, 0.12f, 0.65f); break;
-	case ELook::DarkPole: Color = FLinearColor(0.015f, 0.02f, 0.03f); break;
+	case ELook::Metal: Pick(Set->Metal, 0.12f); break;
+	case ELook::Rock: Pick(Set->Rock, 0.2f); break;
+	case ELook::Trunk: Pick(Set->Trunk, 0.04f); break;
+	case ELook::Leaves: Pick(Set->Leaves, 0.09f); break;
+	case ELook::Board: Pick(Set->Board, 0.03f); break;
+	case ELook::Clothes: Pick(Set->Clothes, 0.05f); break;
+	case ELook::Jacket: Pick(Set->Jacket, 0.08f); break;
+	case ELook::Helmet: Pick(Set->Helmet, 0.04f); break;
+	case ELook::Lens: Pick(Set->Lens, 0.5f); break;
+	case ELook::Boots: Pick(Set->Boots, 0.03f); break;
+	case ELook::Gloves: Pick(Set->Gloves, 0.04f); break;
+	case ELook::Pole: Pick(Set->Pole, 0.03f); break;
+	case ELook::Scarf:
+		Pick(Set->Scarf, 0.0f);
+		Color = FLinearColor(0.75f, 0.16f, 0.07f); // the one colour the ink pass keeps
+		break;
 	}
 	if (Chosen)
 	{
@@ -37,9 +40,13 @@ UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer, float Amount
 			return Made;
 		}
 	}
-	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	UMaterialInterface* Base = Set->Flat.LoadSynchronous();
+	if (!Base)
+	{
+		Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	}
 	UMaterialInstanceDynamic* Plain = UMaterialInstanceDynamic::Create(Base, Outer);
-	Plain->SetVectorParameterValue(TEXT("Color"), FMath::Lerp(SnowColor, Color, Amount));
+	Plain->SetVectorParameterValue(TEXT("Color"), Color);
 	return Plain;
 }
 

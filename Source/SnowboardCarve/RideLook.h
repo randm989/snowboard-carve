@@ -6,12 +6,14 @@
 
 class UMaterialInterface;
 class UMeshComponent;
+class UStaticMesh;
 
-enum class ELook : uint8 { Snow, Ice, GroomLine, Metal, Rock, Trunk, Leaves, Board, Clothes, Jacket, Helmet, Lens, Track, Spray, RedPole, BluePole, DarkPole };
+enum class ELook : uint8 { Metal, Rock, Trunk, Leaves, Board, Clothes, Jacket, Helmet, Lens, Scarf, Boots, Gloves, Pole };
 
 /**
- * Every material in the game, in Project Settings > Game > Ride Look. Anything left empty
- * is drawn in a plain stand-in colour. The art style is swapped here and nowhere else.
+ * Every material in the game, in Project Settings > Game > Ride Look. Parts left empty are
+ * drawn with Flat in a plain grey, which the ink pass turns to ink. The art style is swapped
+ * here and nowhere else.
  */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Ride Look"))
 class URideLook : public UDeveloperSettings
@@ -19,29 +21,32 @@ class URideLook : public UDeveloperSettings
 	GENERATED_BODY()
 
 public:
-	/** Drawn over the finished picture, such as ink outlines and paper grain. */
+	/** Turns the finished picture into ink on paper. */
 	UPROPERTY(Config, EditAnywhere, Category = "Screen") TSoftObjectPtr<UMaterialInterface> PostProcess;
 
+	/** Given the track in the snow as Track, Centre, Hole and Fine. See Look/make_look.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Snow;
-	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Ice;
-	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> GroomLine;
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Spray;
+	/** Takes a Color. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flat;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Metal;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Rock;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Trunk;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Leaves;
-	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Track;
-	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Spray;
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Pole;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Board;
 	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Clothes;
 	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Jacket;
 	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Helmet;
 	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Lens;
+	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Scarf;
+	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Boots;
+	UPROPERTY(Config, EditAnywhere, Category = "Rider") TSoftObjectPtr<UMaterialInterface> Gloves;
 
-	/** The material for a part. Amount blends the stand-in colour from snow toward it. */
-	static UMaterialInterface* Material(ELook Look, UObject* Outer, float Amount = 1.0f);
+	static UMaterialInterface* Material(ELook Look, UObject* Outer);
 	static void Paint(UMeshComponent* Mesh, ELook Look);
 
 	/** One of the engine's basic shapes, each 100 cm across at scale 1. */
-	static class UStaticMesh* Shape(const TCHAR* Name);
+	static UStaticMesh* Shape(const TCHAR* Name);
 };

@@ -1,7 +1,7 @@
 #include "RiderPawn.h"
 
 #include "Camera/CameraComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -9,13 +9,13 @@
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "SnowCover.h"
 #include "TestCourse.h"
 
 namespace
 {
 	constexpr double StepSeconds = 1.0 / 120.0;
 	constexpr double ToCentimetres = 100.0;
-	constexpr int32 TrackPieces = 1500, SprayPieces = 300;
 	// Twist lets go quickly, so the board stays where it was turned.
 	constexpr double KeyRelease = 1.2, TwistRelease = 10.0;
 
@@ -35,32 +35,17 @@ ARiderPawn::ARiderPawn()
 	Body->SetupAttachment(Rider);
 	Facing = CreateDefaultSubobject<USceneComponent>(TEXT("Facing"));
 	Facing->SetupAttachment(Body);
-	Track = AddLoose(TEXT("Track"));
-	Spray = AddLoose(TEXT("Spray"));
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
 	Camera->SetFieldOfView(80.0f);
-	// Snow should read as white, which automatic exposure would pull to grey, so it is fixed.
+	// The light is set for the ink pass, so exposure is fixed.
 	Camera->PostProcessSettings.bOverride_AutoExposureMethod = true;
 	Camera->PostProcessSettings.AutoExposureMethod = AEM_Manual;
 	Camera->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	Camera->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
-	Camera->PostProcessSettings.AutoExposureBias = 0.45f;
-}
-
-/** Pieces that stay in the world instead of following the rider. */
-UInstancedStaticMeshComponent* ARiderPawn::AddLoose(const TCHAR* Name)
-{
-	UInstancedStaticMeshComponent* Mesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-	Mesh->SetupAttachment(RootComponent);
-	Mesh->SetUsingAbsoluteLocation(true);
-	Mesh->SetUsingAbsoluteRotation(true);
-	Mesh->SetUsingAbsoluteScale(true);
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCastShadow(false);
-	return Mesh;
+	Camera->PostProcessSettings.AutoExposureBias = 0.0f;
 }
 
 UStaticMeshComponent* ARiderPawn::AddShape(const TCHAR* Shape, USceneComponent* Parent, const FVector& Location, const FRotator& Rotation, const FVector& Size, ELook Look)
@@ -92,16 +77,7 @@ void ARiderPawn::BeginPlay()
 	AddShape(TEXT("Cylinder"), Facing, FVector(-36, 0, 118), FRotator(-65, 0, 0), FVector(11, 11, 58), ELook::Jacket);
 	AddShape(TEXT("Sphere"), Facing, FVector(0, 0, 154), Straight, FVector(27, 27, 29), ELook::Helmet);
 	AddShape(TEXT("Cube"), Facing, FVector(3, 11, 155), Straight, FVector(19, 6, 9), ELook::Lens);
-	Heap = AddShape(TEXT("Sphere"), Rider, FVector::ZeroVector, Straight, FVector(1, 1, 1), ELook::Snow);
-
-	Track->SetStaticMesh(URideLook::Shape(TEXT("Cube")));
-	URideLook::Paint(Track, ELook::Track);
-	Spray->SetStaticMesh(URideLook::Shape(TEXT("Sphere")));
-	URideLook::Paint(Spray, ELook::Spray);
-	Flakes.SetNum(SprayPieces);
-	TArray<FTransform> Hidden;
-	Hidden.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), SprayPieces);
-	Spray->AddInstances(Hidden, false, true);
+	AddShape(TEXT("Cylinder"), Facing, FVector(0, 0, 139), Straight, FVector(29, 29, 10), ELook::Scarf);
 
 	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
 	{
@@ -123,10 +99,8 @@ void ARiderPawn::ResetRide()
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
 	LookDirection = ToUnreal(Sim.s.heading);
 	Up = ToUnreal(Start.normal);
-	LastTrack = PreviousPosition * ToCentimetres;
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
-	Track->ClearInstances();
-	TrackIndex = 0;
+	Course->GetSnow()->Reset(Sim.s);
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 
@@ -197,7 +171,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	if (!Course)
 	{
 		TActorIterator<ATestCourse> Found(GetWorld());
-		if (!Found)
+		if (!Found || !Found->GetSnow())
 		{
 			return;
 		}
@@ -213,7 +187,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	{
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
-		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Course->GetCourse()->sample(Sim.s.pos.x, Sim.s.pos.y), StepSeconds);
+		const board::Course& Hill = *Course->GetCourse();
+		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
+		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
+		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 	}
 	if (Sim.s.fall == board::Fall::None)
 	{
@@ -239,16 +216,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 
 	// Positive roll tips toward the board's right, matching the simulation.
 	Rider->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
-	Deck->SetRelativeLocationAndRotation(FVector(0.0, 0.0, FMath::Abs(FMath::Sin(State.edge)) * 14.0), FRotator(0.0, 0.0, FMath::RadiansToDegrees(State.edge)));
+	Deck->SetRelativeLocationAndRotation(FVector(0.0, 0.0, FMath::Abs(FMath::Sin(State.edge)) * 14.0 - Course->GetSnow()->GetSink() * ToCentimetres), FRotator(0.0, 0.0, FMath::RadiansToDegrees(State.edge)));
 	const double Wobble = FMath::Max(0.0, FMath::Min(2.0, State.strain) - 0.5) * 3.0 * FMath::Sin(GetWorld()->GetTimeSeconds() * 35.0);
 	const double Crouch = FMath::Clamp((State.load / Sim.tune.gravity - 1.0) * 8.0, -5.0, 22.0); // knees soak up load
 	Body->SetRelativeLocationAndRotation(FVector(0.0, 0.0, -Crouch), FRotator(0.0, 0.0, FMath::RadiansToDegrees(State.lean) + (State.fall == board::Fall::None ? Wobble : 0.0)));
-
-	// Snow heaped against the side that leads.
-	const double Pile = FMath::Min(1.2, FMath::Abs(State.pile));
-	Heap->SetVisibility(Pile > 0.04 && !State.airborne);
-	Heap->SetRelativeLocation(FVector(0.0, FMath::Sign(State.pile) * (15.0 + Pile * 8.0), 0.0));
-	Heap->SetRelativeScale3D(FVector(1.24, 0.1 + Pile * 0.32, 0.04 + Pile * 0.4));
 
 	if (State.fall != board::Fall::None)
 	{
@@ -257,11 +228,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	else
 	{
-		LeaveTrack(Position);
 		Rumble();
 	}
-	MoveSpray(Position, DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
+	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
 /** Each fall moves the way that balance was lost. Side is the direction the body went. */
@@ -307,64 +277,6 @@ void ARiderPawn::PoseFall(double Side)
 	default:
 		return;
 	}
-}
-
-void ARiderPawn::LeaveTrack(const FVector& Position)
-{
-	constexpr double Spacing = 20.0;
-	const FVector Moved = Position - LastTrack;
-	if (Moved.SizeSquared() < Spacing * Spacing)
-	{
-		return;
-	}
-	const FVector From = LastTrack;
-	LastTrack = Position;
-	if (Sim.s.airborne || Course->GetCourse()->surfaceAt(Sim.s.pos.x, Sim.s.pos.y).hold <= 0.0)
-	{
-		return; // nothing soft to mark
-	}
-	// Narrow when the edge carves, wide when the board skids.
-	const double TrackWidth = 10.0 + FMath::Min(120.0, FMath::Abs(Sim.s.slip) * 50.0);
-	const FTransform Piece(FRotationMatrix::MakeFromXZ(Moved, Up).ToQuat(), (Position + From) / 2.0, FVector(Moved.Size() + 2.0, TrackWidth, 3.0) / 100.0);
-	if (Track->GetInstanceCount() < TrackPieces)
-	{
-		Track->AddInstance(Piece, true);
-	}
-	else
-	{
-		Track->UpdateInstanceTransform(TrackIndex, Piece, true, true, true);
-		TrackIndex = (TrackIndex + 1) % TrackPieces;
-	}
-}
-
-/** Snow thrown up by an edge, more of it the harder the board scrapes. */
-void ARiderPawn::MoveSpray(const FVector& Position, double DeltaSeconds)
-{
-	const board::State& State = Sim.s;
-	const bool bSoft = !State.airborne && Course->GetCourse()->surfaceAt(State.pos.x, State.pos.y).hold > 0.0;
-	const double Speed = board::length(State.vel);
-	const double Rate = !bSoft ? 0.0 : State.fall != board::Fall::None ? Speed * 1.5
-		: FMath::Min(8.0, Speed * FMath::Abs(FMath::Sin(State.edge)) * 0.8 + FMath::Abs(State.slip) * 2.0);
-	const FVector Forward = GetActorForwardVector(), Right = GetActorRightVector();
-	const double Side = State.edge < 0.0 ? -1.0 : 1.0;
-	for (double Left = Rate * DeltaSeconds * 60.0 + FMath::FRand(); Left > 1.0; Left -= 1.0)
-	{
-		FFlake& Flake = Flakes[NextFlake];
-		NextFlake = (NextFlake + 1) % SprayPieces;
-		Flake.Position = Position + Forward * FMath::FRandRange(-60.0, 60.0) + Right * Side * 12.0;
-		Flake.Velocity = Right * -Side * FMath::FRandRange(50.0, 250.0) + Up * FMath::FRandRange(50.0, 200.0);
-		Flake.Life = 0.7;
-	}
-	TArray<FTransform> Places;
-	Places.Reserve(SprayPieces);
-	for (FFlake& Flake : Flakes)
-	{
-		Flake.Life -= DeltaSeconds;
-		Flake.Velocity.Z -= 600.0 * DeltaSeconds;
-		Flake.Position += Flake.Velocity * DeltaSeconds;
-		Places.Emplace(FQuat::Identity, Flake.Life > 0.0 ? Flake.Position : Position, FVector(Flake.Life > 0.0 ? 0.05 : 0.0));
-	}
-	Spray->BatchUpdateInstancesTransforms(0, Places, true, true, true);
 }
 
 /** Follows where the rider is going, not where the board points, so a stop keeps the hill in view. */
