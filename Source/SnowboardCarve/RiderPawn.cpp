@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "SnowCover.h"
@@ -81,7 +82,10 @@ void ARiderPawn::BeginPlay()
 
 	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
 	{
-		Camera->PostProcessSettings.AddBlendable(PostProcess, 1.0f);
+		UMaterialInstanceDynamic* Ink = UMaterialInstanceDynamic::Create(PostProcess, this);
+		// -inkcheck shows the picture before it is inked, for setting the light.
+		Ink->SetScalarParameterValue(TEXT("Check"), FParse::Param(FCommandLine::Get(), TEXT("inkcheck")) ? 1.0f : 0.0f);
+		Camera->PostProcessSettings.AddBlendable(Ink, 1.0f);
 	}
 }
 
@@ -100,7 +104,7 @@ void ARiderPawn::ResetRide()
 	LookDirection = ToUnreal(Sim.s.heading);
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
-	Course->GetSnow()->Reset(Sim.s);
+	Course->GetSnow()->Restart(Sim.s);
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 

@@ -1,6 +1,6 @@
 # Builds the ink materials in Content/Look from the shader text beside this file. Run it again
 # after changing any .hlsl or .png here:
-#   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py"
+#   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py" -AllowCommandletRendering
 import os
 import unreal
 
@@ -8,6 +8,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = "/Game/Look"
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 edit = unreal.MaterialEditingLibrary
+# The older importers. The newer ones write the full path on this PC into every asset, and the
+# repository is public. They also take no notice of FbxImportUI.
+for kind in ("PNG", "FBX"):
+    unreal.SystemLibrary.execute_console_command(None, f"Interchange.FeatureFlags.Import.{kind} 0")
 
 
 def text(name):
@@ -129,9 +133,13 @@ struct FSnow
 """ + text("snow.hlsl") + """
 };
 FSnow K;
-return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, normalize(Up), Centre.xy, Ice);
+float3 up = normalize(Up);
+// A bank that faces the sun gets no lighter than its own colour, or it would burn out to white paint.
+float lit = max(0.0, dot(up, Sun)) + Shade;
+return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, up, Centre.xy, Ice) / max(1.0, lit);
 """
-value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"))
+value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"),
+               Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
 edit.connect_material_property(value, "", P.MP_BASE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
 edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)

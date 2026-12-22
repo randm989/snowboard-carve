@@ -70,7 +70,19 @@ UMaterialInterface* ASnowCover::GetBroadMaterial() const
 	return Broad;
 }
 
-void ASnowCover::Reset(const board::State& State)
+void ASnowCover::SetLight(const FVector& Sun, float Shade)
+{
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		if (Material)
+		{
+			Material->SetVectorParameterValue(TEXT("Sun"), FLinearColor(Sun));
+			Material->SetScalarParameterValue(TEXT("Shade"), Shade);
+		}
+	}
+}
+
+void ASnowCover::Restart(const board::State& State)
 {
 	Snow.reset(State.pos);
 	PatchAt = FIntPoint(MAX_int32, 0);
@@ -96,7 +108,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
-		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, PatchSize / 2.0 - 0.1));
+		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, static_cast<float>(PatchSize / 2.0 - 0.1)));
 	}
 	PaintSpray(Eye);
 }

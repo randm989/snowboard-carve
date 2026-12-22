@@ -12,6 +12,8 @@ namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
 	constexpr double Behind = 25.0, Beyond = 120.0, Side = 90.0, Strip = 6.0;
+	// Set with -inkcheck. SkyOnWhite is what a sky of strength 1 makes of a white surface, as measured there.
+	constexpr float SunLight = 2.89f, SkyLight = 1.235f, SkyOnWhite = 0.405f;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
 
@@ -65,7 +67,7 @@ ATestCourse::ATestCourse()
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
 	Sun->SetRelativeRotation(FRotator(-28.0, 128.0, 0.0));
-	Sun->SetIntensity(4.6f);
+	Sun->SetIntensity(SunLight);
 	// Shadow maps, used when virtual ones are off: sharpest near the rider, gone past the last cascade.
 	Sun->SetDynamicShadowDistanceMovableLight(8000.0f);
 	Sun->SetDynamicShadowCascades(3);
@@ -76,6 +78,7 @@ ATestCourse::ATestCourse()
 	Sky->SetMobility(EComponentMobility::Movable);
 	Sky->SourceType = SLS_SpecifiedCubemap;
 	Sky->bLowerHemisphereIsBlack = false;
+	Sky->SetIntensity(SkyLight);
 }
 
 void ATestCourse::BeginPlay()
@@ -83,6 +86,7 @@ void ATestCourse::BeginPlay()
 	Super::BeginPlay();
 	Sky->SetCubemap(LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube")));
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
+	Snow->SetLight(Sun->GetForwardVector() * (-SunLight / UE_PI), SkyLight * SkyOnWhite);
 }
 
 void ATestCourse::Build(board::CourseId Id)

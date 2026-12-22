@@ -26,7 +26,10 @@ public:
 	/** For the course's own snow. */
 	UMaterialInterface* GetBroadMaterial() const;
 
-	void Reset(const board::State& State);
+	/** Sun points at the sun and is as long as the light it gives a white surface facing it. Shade is the sky's share. */
+	void SetLight(const FVector& Sun, float Shade);
+
+	void Restart(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
 	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
 
