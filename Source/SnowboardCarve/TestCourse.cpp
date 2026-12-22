@@ -177,32 +177,33 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	Sheet.Commit(AddSurface(true), Material);
 }
 
-void ATestCourse::AddInstances(const TCHAR* Shape, ELook Look, const TArray<FTransform>& Places, bool bShadow)
+UHierarchicalInstancedStaticMeshComponent* ATestCourse::AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places)
 {
-	if (Places.IsEmpty())
-	{
-		return;
-	}
-	UHierarchicalInstancedStaticMeshComponent* Mesh = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
-	Mesh->SetStaticMesh(URideLook::Shape(Shape));
-	Mesh->SetupAttachment(RootComponent);
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCastShadow(bShadow);
-	URideLook::Paint(Mesh, Look);
-	Mesh->RegisterComponent();
-	Mesh->AddInstances(Places, false, true);
-	Pieces.Add(Mesh);
+	UHierarchicalInstancedStaticMeshComponent* Copies = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+	Copies->SetStaticMesh(Mesh);
+	Copies->SetupAttachment(RootComponent);
+	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copies->RegisterComponent();
+	Copies->AddInstances(Places, false, true);
+	Pieces.Add(Copies);
+	return Copies;
 }
 
 void ATestCourse::BuildTrees()
 {
-	TArray<FTransform> Trunks, Leaves;
+	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
+	if (Kinds.Num() < 3)
+	{
+		return;
+	}
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Kinds.Num());
 	FRandomStream Random(7);
 	const auto Plant = [&](double X, double Y)
 	{
-		const double Scale = Random.FRandRange(0.85f, 1.35f), Z = Course->hill(X, Y);
-		Trunks.Emplace(FQuat::Identity, ToWorld(X, Y, Z + 0.9), FVector(0.5, 0.5, 2.4));
-		Leaves.Emplace(FQuat::Identity, ToWorld(X, Y, Z + 1.5 + 2.75 * Scale), FVector(2.6, 2.6, 5.5) * Scale);
+		const float Luck = Random.FRand();
+		const int32 Kind = Luck > 0.955f ? Kinds.Num() - 1 : Luck > 0.8f ? Kinds.Num() - 2 : Random.RandHelper(Kinds.Num() - 2);
+		Places[Kind].Emplace(FRotator(0.0, Random.FRandRange(0.0f, 360.0f), 0.0), ToWorld(X, Y, Course->hill(X, Y)), FVector(Random.FRandRange(0.85f, 1.2f)));
 	};
 	for (const board::Feature& Feature : Course->features)
 	{
@@ -216,8 +217,10 @@ void ATestCourse::BuildTrees()
 		const double Out = board::Course::halfWidth + 2.0 + Random.FRandRange(0.0f, 40.0f);
 		Plant(Random.FRandRange(0.0f, 1.0f) * (Course->length + Beyond) - 10.0, Index % 2 ? Out : -Out);
 	}
-	AddInstances(TEXT("Cylinder"), ELook::Trunk, Trunks);
-	AddInstances(TEXT("Cone"), ELook::Leaves, Leaves);
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	{
+		AddInstances(Kinds[Kind].LoadSynchronous(), Places[Kind]);
+	}
 }
 
 void ATestCourse::BuildPoles()
@@ -240,5 +243,5 @@ void ATestCourse::BuildPoles()
 	{
 		Pole(Course->length, (bCross ? Course->trackCentre(Course->length) : 0.0) + Index * 2.0);
 	}
-	AddInstances(TEXT("Cylinder"), ELook::Pole, Poles);
+	URideLook::Paint(AddInstances(URideLook::Shape(TEXT("Cylinder")), Poles), ELook::Pole);
 }

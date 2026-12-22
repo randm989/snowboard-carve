@@ -1,5 +1,9 @@
+#include "AnimationRuntime.h"
+#include "Engine/SkeletalMesh.h"
 #include "KeyAxis.h"
 #include "Misc/AutomationTest.h"
+#include "RideLook.h"
+#include "RiderPose.h"
 #include "rides.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -45,6 +49,30 @@ bool FKeyAxisTest::RunTest(const FString& Parameters)
 		Release.Update(false, false, Frame, 1.2);
 	}
 	TestEqual(TEXT("Half, one second after letting go"), Release.Value, 0.5 * FMath::Exp(-1.2), 1e-6);
+	return true;
+}
+
+/** An import that is turned, mirrored or the wrong size puts bones somewhere RiderPose.h does not expect. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRiderModelTest, "SnowboardCarve.RiderModelMatchesPose", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FRiderModelTest::RunTest(const FString& Parameters)
+{
+	const USkeletalMesh* Model = GetDefault<URideLook>()->Rider.LoadSynchronous();
+	if (!TestNotNull(TEXT("Rider model"), Model))
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Skeleton = Model->GetRefSkeleton();
+	for (const rider::BoneInfo& Bone : rider::bones)
+	{
+		const int32 Index = Skeleton.FindBoneIndex(Bone.name);
+		if (TestTrue(FString(Bone.name) + TEXT(" exists"), Index != INDEX_NONE))
+		{
+			const FTransform Placed = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, Index);
+			TestEqual(FString(Bone.name) + TEXT(" is in place"), Placed.GetLocation(), FVector(Bone.rest.x, Bone.rest.y, Bone.rest.z) * 100.0, 0.5f);
+			TestEqual(FString(Bone.name) + TEXT(" has no scale"), Placed.GetScale3D(), FVector::OneVector, 0.001f);
+		}
+	}
 	return true;
 }
 

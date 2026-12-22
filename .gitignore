@@ -82,3 +82,8 @@ board.wasm
 board-feel.html
 test_board
 test_pose
+
+# Models, kept out of this public repository
+SourceArt/
+Content/Models/
+models.json

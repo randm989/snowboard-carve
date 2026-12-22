@@ -1,5 +1,5 @@
-# Builds the ink materials in Content/Look from the shader text beside this file. Run it again
-# after changing any .hlsl or .png here:
+# Builds the ink materials in Content/Look from the shader text beside this file, and imports the
+# models from SourceArt into Content/Models. Run it again after changing any of them:
 #   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py"
 import os
 import unreal
@@ -15,12 +15,19 @@ def text(name):
         return f.read()
 
 
-def picture(name, compression):
+def bring(file, home, name, options=None):
     task = unreal.AssetImportTask()
-    for key, value in dict(filename=os.path.join(HERE, name + ".png"), destination_path=HOME, destination_name="T_" + name.capitalize(), automated=True, replace_existing=True, save=False).items():
+    for key, value in dict(filename=file, destination_path=home, destination_name=name, automated=True, replace_existing=True, save=False, options=options).items():
         task.set_editor_property(key, value)
     tools.import_asset_tasks([task])
-    made = unreal.load_asset(f"{HOME}/T_{name.capitalize()}")
+    made = unreal.load_asset(f"{home}/{name}")
+    if not made:
+        raise RuntimeError(f"could not import {file}")
+    return made
+
+
+def picture(file, home, name, compression):
+    made = bring(file, home, name)
     made.set_editor_property("compression_settings", compression)
     made.set_editor_property("srgb", False)
     unreal.EditorAssetLibrary.save_loaded_asset(made)
@@ -68,8 +75,9 @@ def finish(owner):
 F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
 LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
 P = unreal.MaterialProperty
-noise = picture("noise", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
-splats = picture("splats", unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
+RAW = unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP
+noise = picture(os.path.join(HERE, "noise.png"), HOME, "T_Noise", RAW)
+splats = picture(os.path.join(HERE, "splats.png"), HOME, "T_Splats", RAW)
 
 # ---------- the ink pass, in place of the tonemapper so that picture values stay exactly as lit
 ink = material("M_Ink", material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)
@@ -155,10 +163,54 @@ edit.connect_material_expressions(colour, "A", solid, "B")
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 finish(spray)
 
+def matte(owner, source, out):
+    edit.connect_material_property(source, out, P.MP_BASE_COLOR)
+    edit.connect_material_property(node(owner, "Constant", r=0.0), "", P.MP_SPECULAR)
+    edit.connect_material_property(node(owner, "Constant", r=1.0), "", P.MP_ROUGHNESS)
+    finish(owner)
+
+
 # ---------- everything else: one flat colour that the ink pass turns to ink
-flat = material("M_Flat", used_with_instanced_static_meshes=True, used_with_skeletal_mesh=True)
-edit.connect_material_property(node(flat, "VectorParameter", parameter_name="Color", default_value=unreal.LinearColor(0.05, 0.05, 0.05, 1)), "", P.MP_BASE_COLOR)
-edit.connect_material_property(node(flat, "Constant", r=0.0), "", P.MP_SPECULAR)
-edit.connect_material_property(node(flat, "Constant", r=1.0), "", P.MP_ROUGHNESS)
-finish(flat)
+flat = material("M_Flat", used_with_instanced_static_meshes=True)
+matte(flat, node(flat, "VectorParameter", parameter_name="Color", default_value=unreal.LinearColor(0.05, 0.05, 0.05, 1)), "")
+
+# ---------- the models. Their paint is already in the values the ink pass reads, so it is not converted from sRGB.
+MODELS = "/Game/Models"
+ART = os.path.join(HERE, "..", "SourceArt")
+
+
+def model(file, name, options, paint, slots):
+    made = bring(os.path.join(ART, file), MODELS, name, options)
+    worn = made.get_editor_property(slots)
+    for slot in worn:
+        slot.set_editor_property("material_interface", paint)
+    made.set_editor_property(slots, worn)
+    unreal.EditorAssetLibrary.save_loaded_asset(made)
+
+
+def options(kind, data):
+    made = unreal.FbxImportUI()
+    for key, value in dict(import_mesh=True, import_materials=False, import_textures=False, import_animations=False, create_physics_asset=False,
+                           import_as_skeletal=kind == unreal.FBXImportType.FBXIT_SKELETAL_MESH, automated_import_should_detect_type=False, mesh_type_to_import=kind).items():
+        made.set_editor_property(key, value)
+    detail = made.get_editor_property(data)
+    detail.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
+    detail.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+    return made, detail
+
+
+coat = picture(os.path.join(ART, "rider", "T_Rider_Ink.png"), MODELS, "T_Rider_Ink", unreal.TextureCompressionSettings.TC_DEFAULT)
+person = material("M_Rider", used_with_skeletal_mesh=True)
+matte(person, node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB")
+model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
+
+# Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.
+wood = material("M_Tree", used_with_instanced_static_meshes=True)
+colour = node(wood, "VertexColor")
+matte(wood, shader(wood, "return 0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare;", F1, Ink=(colour, "R"), Bare=(colour, "B")), "")
+planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
+planted.set_editor_property("import_mesh_lods", True)
+detail.set_editor_property("combine_meshes", False)
+for name in ("SM_Fir_Tall", "SM_Fir_Slim", "SM_Fir_Wide", "SM_Fir_Young", "SM_Pine_Twisted"):
+    model(f"trees/{name}.fbx", name, planted, wood, "static_materials")
 unreal.log("Ink look built")

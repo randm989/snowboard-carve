@@ -1,9 +1,10 @@
-// Usage: node rig/build.mjs <board.wasm> <out.html>. See ../README.md for setup.
+// Usage: node rig/build.mjs <board.wasm> <models.json> <out.html>. See ../README.md for setup.
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-const [wasm, out] = process.argv.slice(2), here = p => fileURLToPath(new URL(p, import.meta.url));
+const [wasm, models, out] = process.argv.slice(2), here = p => fileURLToPath(new URL(p, import.meta.url));
+const made = { wasm: () => `export default "${readFileSync(wasm).toString('base64')}"`, models: () => `export default ${readFileSync(models, 'utf8')}` };
 const r = await build({ entryPoints: [here('main.js')], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, loader: { '.png': 'dataurl', '.hlsl': 'text' }, nodePaths: (process.env.NODE_PATH ?? '').split(':').filter(Boolean),
-  plugins: [{ name: 'wasm', setup(b) { b.onResolve({ filter: /^wasm$/ }, () => ({ path: 'wasm', namespace: 'w' })); b.onLoad({ filter: /.*/, namespace: 'w' }, () => ({ contents: `export default "${readFileSync(wasm).toString('base64')}"` })); } }] });
+  plugins: [{ name: 'made', setup(b) { b.onResolve({ filter: /^(wasm|models)$/ }, a => ({ path: a.path, namespace: 'made' })); b.onLoad({ filter: /.*/, namespace: 'made' }, a => ({ contents: made[a.path]() })); } }] });
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 writeFileSync(out, readFileSync(here('page.html'), 'utf8').replace('/*SCRIPT*/', () => js));

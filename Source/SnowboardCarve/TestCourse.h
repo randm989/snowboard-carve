@@ -8,9 +8,10 @@
 
 class ASnowCover;
 class UDirectionalLightComponent;
+class UHierarchicalInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
 class USkyLightComponent;
-class UStaticMeshComponent;
+class UStaticMesh;
 
 /** Draws one of the shared test courses and lights it. The rider's physics reads the same course directly. */
 UCLASS()
@@ -33,7 +34,7 @@ private:
 	void BuildFeature(const board::Feature& Feature);
 	void BuildTrees();
 	void BuildPoles();
-	void AddInstances(const TCHAR* Shape, ELook Look, const TArray<FTransform>& Places, bool bShadow = true);
+	UHierarchicalInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places);
 	UProceduralMeshComponent* AddSurface(bool bShadow);
 
 	TUniquePtr<board::Course> Course;

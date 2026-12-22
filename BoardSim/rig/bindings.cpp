@@ -1,11 +1,14 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
+#include "../core/RiderPose.h"
 #include "../core/Snow.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
 static Snow snow;
+static rider::Animator animator;
+static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -18,6 +21,7 @@ EXPORT(reset) void reset(double speed) {
     const Vec3 down = onPlane({1, 0, 0}, g.normal);
     sim.reset(g.point, down * (1 / length(down)), speed);
     snow.reset(g.point);
+    animator.reset();
 }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
@@ -59,4 +63,28 @@ EXPORT(state) double* state() {
                         g.surface.hold, s.slipAngle, s.skid, s.pile};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+EXPORT(rider) void setRider(int goofy, double posesPerSecond) {
+    animator.goofy = goofy != 0;
+    animator.posesPerSecond = posesPerSecond;
+}
+EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
+// Where each bone starts, three numbers a bone.
+EXPORT(restBones) const double* restBones() {
+    for (int i = 0; i < rider::BoneCount; ++i) {
+        const Vec3& r = rider::bones[i].rest;
+        const double v[] = {r.x, r.y, r.z};
+        std::copy(std::begin(v), std::end(v), bonesOut + i * 3);
+    }
+    return bonesOut;
+}
+// Where each bone is now: position, then turn from rest, seven numbers a bone.
+EXPORT(pose) const double* pose(double lean, double left, double right, double twist, double dt) {
+    animator.update(sim.s, {lean, left, right, twist}, sim.tune, dt);
+    for (int i = 0; i < rider::BoneCount; ++i) {
+        const rider::BonePose& b = animator.pose[size_t(i)];
+        const double v[] = {b.pos.x, b.pos.y, b.pos.z, b.turn.x, b.turn.y, b.turn.z, b.turn.w};
+        std::copy(std::begin(v), std::end(v), bonesOut + i * 7);
+    }
+    return bonesOut;
 }

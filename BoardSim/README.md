@@ -67,7 +67,9 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     npm install --no-save three@0.188.0 esbuild
     pip install ziglang==0.17.1
     python -m ziglang c++ -target wasm32-wasi -mexec-model=reactor -std=c++17 -O2 -s -fno-exceptions BoardSim/rig/bindings.cpp -o board.wasm
-    node BoardSim/rig/build.mjs board.wasm board-feel.html
+    node BoardSim/rig/build.mjs board.wasm models.json board-feel.html
+
+`models.json` is the packed rider and trees. Like the models themselves, it is not in this repository.
 
 ## Snow
 
@@ -83,4 +85,4 @@ The project in the repository root (Unreal 5.9) runs this physics and these cour
 
 `tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
 
-Materials and the ink pass are set in Project Settings > Game > Ride Look. Anything left empty gets a plain grey that the ink pass turns to ink. `-course=1` to `-course=4` picks the first course.
+Materials, models and the ink pass are set in Project Settings > Game > Ride Look. The models are not in this repository: put them in `SourceArt/rider` and `SourceArt/trees`, then run `Look/make_look.py` to import them. The `RiderModelMatchesPose` test checks that the import is the right way round and the right size. `-course=1` to `-course=4` picks the first course.
