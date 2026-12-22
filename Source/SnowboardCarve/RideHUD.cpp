@@ -14,13 +14,24 @@ void ARideHUD::DrawHUD()
 
 	const board::State& State = Rider->GetState();
 	const FRideInput& Input = Rider->GetRideInput();
-	const FLinearColor Ink(0.02f, 0.04f, 0.08f, 1.0f), Track(0.8f, 0.87f, 0.95f, 0.75f), Weight(0.9f, 0.2f, 0.06f), Ideal(0.05f, 0.5f, 0.2f);
-	const float W = 460.0f, H = 14.0f, X = (Canvas->SizeX - W) / 2.0f, Y = Canvas->SizeY - 170.0f;
+	const FLinearColor Ink(0.02f, 0.04f, 0.08f, 1.0f), Track(0.3f, 0.42f, 0.58f, 0.6f), Weight(0.9f, 0.2f, 0.06f), Ideal(0.05f, 0.5f, 0.2f), Panel(0.8f, 0.87f, 0.95f, 0.8f);
+	const float S = FMath::Max(1.0f, Canvas->SizeY / 720.0f); // grows with the window
+	const float W = 460.0f * S, H = 14.0f * S, X = (Canvas->SizeX - W) / 2.0f, Y = Canvas->SizeY - 170.0f * S;
+
+	// Dark words on a pale panel, readable over snow, sky and trees alike.
+	const auto Label = [&](const FString& Words, float LabelX, float LabelY, float Size = 1.0f, bool bCentred = false)
+	{
+		float TextW = 0.0f, TextH = 0.0f;
+		GetTextSize(Words, TextW, TextH, nullptr, Size * S);
+		const float Left = bCentred ? LabelX - TextW / 2.0f : LabelX;
+		DrawRect(Panel, Left - 5.0f * S, LabelY - S, TextW + 10.0f * S, TextH + 2.0f * S);
+		DrawText(Words, Ink, Left, LabelY, nullptr, Size * S);
+	};
 
 	// Lean is drawn as seen in the direction of travel, like the stick.
 	const auto Mark = [&](double Value, const FLinearColor& Color)
 	{
-		DrawRect(Color, X + W * (0.5f + 0.5f * static_cast<float>(FMath::Clamp(Value, -1.0, 1.0))) - 3.0f, Y - 4.0f, 6.0f, H + 8.0f);
+		DrawRect(Color, X + W * (0.5f + 0.5f * static_cast<float>(FMath::Clamp(Value, -1.0, 1.0))) - 3.0f * S, Y - 4.0f * S, 6.0f * S, H + 8.0f * S);
 	};
 	const double Scale = State.travel / Rider->GetMaxLean();
 	DrawRect(Track, X, Y, W, H);
@@ -30,36 +41,36 @@ void ARideHUD::DrawHUD()
 	}
 	Mark(State.lean * Scale, Ink);
 
-	const float FeetY = Y + 48.0f, Half = W / 2.0f - 2.0f;
+	const float FeetY = Y + 48.0f * S, Half = W / 2.0f - 2.0f * S, RightX = X + Half + 4.0f * S;
 	DrawRect(Track, X, FeetY, Half, H);
-	DrawRect(Track, X + Half + 4.0f, FeetY, Half, H);
+	DrawRect(Track, RightX, FeetY, Half, H);
 	const float Left = static_cast<float>(Input.Left) * Half, Right = static_cast<float>(Input.Right) * Half;
 	DrawRect(Weight, X + Half - Left, FeetY, Left, H);
-	DrawRect(Weight, X + Half + 4.0f, FeetY, Right, H);
-	DrawText(Rider->bGoofy ? TEXT("Toes") : TEXT("Heels"), Ink, X, FeetY - 20.0f);
-	DrawText(Rider->bGoofy ? TEXT("Heels") : TEXT("Toes"), Ink, X + Half + 4.0f, FeetY - 20.0f);
+	DrawRect(Weight, RightX, FeetY, Right, H);
+	Label(Rider->bGoofy ? TEXT("Toes") : TEXT("Heels"), X, FeetY - 20.0f * S);
+	Label(Rider->bGoofy ? TEXT("Heels") : TEXT("Toes"), RightX, FeetY - 20.0f * S);
 
 	const float Strain = static_cast<float>(FMath::Min(1.0, State.strain));
-	DrawRect(Track, X, FeetY + 30.0f, W, 6.0f);
-	DrawRect(FMath::Lerp(Ideal, Weight, Strain), X, FeetY + 30.0f, W * Strain, 6.0f);
+	DrawRect(Track, X, FeetY + 30.0f * S, W, 6.0f * S);
+	DrawRect(FMath::Lerp(Ideal, Weight, Strain), X, FeetY + 30.0f * S, W * Strain, 6.0f * S);
 
-	const float TwistY = FeetY + 48.0f, Turned = static_cast<float>(FMath::Clamp(Input.Twist, -1.0, 1.0)) * W / 2.0f;
-	DrawRect(Track, X, TwistY, W, 8.0f);
-	DrawRect(Ink, X + W / 2.0f + FMath::Min(0.0f, Turned), TwistY, FMath::Abs(Turned), 8.0f);
-	DrawText(TEXT("Twist"), Ink, X, TwistY + 10.0f);
+	const float TwistY = FeetY + 48.0f * S, Turned = static_cast<float>(FMath::Clamp(Input.Twist, -1.0, 1.0)) * W / 2.0f;
+	DrawRect(Track, X, TwistY, W, 8.0f * S);
+	DrawRect(Ink, X + W / 2.0f + FMath::Min(0.0f, Turned), TwistY, FMath::Abs(Turned), 8.0f * S);
+	Label(TEXT("Twist"), X, TwistY + 10.0f * S);
 
 	if (!State.airborne && board::length(State.vel) > 0.6)
 	{
 		const TCHAR* Edge = State.skid > 0.5 ? TEXT(", skidding") : State.skid > 0.05 ? TEXT(", breaking loose") : TEXT("");
 		const TCHAR* Snow = FMath::Abs(State.pile) > 0.4 ? TEXT(", snow piling up") : TEXT("");
-		DrawText(FString::Printf(TEXT("%.0f deg slip%s%s"), FMath::RadiansToDegrees(State.slipAngle), Edge, Snow), Ink, X + Half + 4.0f, Y - 28.0f);
+		Label(FString::Printf(TEXT("%.0f deg slip%s%s"), FMath::RadiansToDegrees(State.slipAngle), Edge, Snow), RightX, Y - 28.0f * S);
 	}
 	const TCHAR* Courses[] = {TEXT(""), TEXT("Bunny hill"), TEXT("Park"), TEXT("Tree run"), TEXT("Boarder cross")};
 	const bool bFinished = Rider->GetFinishTime() > 0.0;
-	DrawText(FString::Printf(TEXT("%s   %s%.1f s"), Courses[Rider->GetCourseNumber()], bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), Ink, 20.0f, 44.0f);
+	Label(FString::Printf(TEXT("%s   %s%.1f s"), Courses[Rider->GetCourseNumber()], bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), 20.0f * S, 44.0f * S);
 
-	DrawText(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), Ink, X, Y - 28.0f);
-	DrawText(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   H balance marker"), Ink, 20.0f, 20.0f);
+	Label(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), X, Y - 28.0f * S);
+	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   H balance marker"), 20.0f * S, 20.0f * S);
 
 	const TCHAR* Reason = nullptr;
 	switch (State.fall)
@@ -73,8 +84,6 @@ void ARideHUD::DrawHUD()
 	}
 	if (Reason)
 	{
-		float TextW = 0.0f, TextH = 0.0f;
-		GetTextSize(Reason, TextW, TextH, nullptr, 1.5f);
-		DrawText(Reason, Ink, (Canvas->SizeX - TextW) / 2.0f, Canvas->SizeY * 0.2f, nullptr, 1.5f);
+		Label(Reason, Canvas->SizeX / 2.0f, Canvas->SizeY * 0.2f, 1.5f, true);
 	}
 }

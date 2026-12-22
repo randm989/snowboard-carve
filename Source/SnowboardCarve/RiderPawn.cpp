@@ -41,9 +41,13 @@ ARiderPawn::ARiderPawn()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
 	Camera->SetFieldOfView(80.0f);
-	// Snow should read as white, which automatic exposure would otherwise pull to grey.
+	// Snow should read as white, which automatic exposure would pull to grey, so it is fixed.
+	Camera->PostProcessSettings.bOverride_AutoExposureMethod = true;
+	Camera->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+	Camera->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	Camera->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
-	Camera->PostProcessSettings.AutoExposureBias = 1.0f;
+	Camera->PostProcessSettings.AutoExposureBias = 0.45f;
 }
 
 /** Pieces that stay in the world instead of following the rider. */

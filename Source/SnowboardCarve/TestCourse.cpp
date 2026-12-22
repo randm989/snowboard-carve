@@ -63,9 +63,15 @@ ATestCourse::ATestCourse()
 	Sun->SetRelativeRotation(FRotator(-24.0, 128.0, 0.0));
 	Sun->SetIntensity(8.0f);
 	Sun->SetAtmosphereSunLight(true);
+	Sun->SetLightColor(FLinearColor(1.0f, 0.96f, 0.95f)); // the air warms it further on the way down
+	// Shadow maps, used when virtual ones are off: sharpest near the rider, gone past the last cascade.
+	Sun->SetDynamicShadowDistanceMovableLight(8000.0f);
+	Sun->SetDynamicShadowCascades(3);
+	Sun->SetCascadeDistributionExponent(2.5f);
 
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(RootComponent);
+	Atmosphere->SetSkyLuminanceFactor(FLinearColor(2.6f, 2.8f, 3.0f)); // a bright winter sky beside sunlit snow
 
 	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
 	Sky->SetupAttachment(RootComponent);
