@@ -16,8 +16,8 @@ static const char* name(Fall f) {
     return names[int(f)];
 }
 using Pilot = std::function<Input(const State&, double)>;
-static BoardSim run(double deg, Vec3 heading, double speed, double secs, Pilot p, bool goofy = false, double dt = 1.0 / 120) {
-    BoardSim b; b.goofy = goofy;
+static BoardSim run(double deg, Vec3 heading, double speed, double secs, Pilot p, double dt = 1.0 / 120) {
+    BoardSim b;
     Ground g = slope(deg);
     b.reset({}, onPlane(heading, g.normal), speed);
     for (double t = 0; t < secs && b.s.fall == Fall::None; t += dt) b.step(p(b.s, t), g, dt);
@@ -26,8 +26,8 @@ static BoardSim run(double deg, Vec3 heading, double speed, double secs, Pilot p
 // Edge toward `side` (as seen in the direction of travel) with the lean a good rider would add.
 static Input carve(const State& s, double side, double trig) {
     double ideal = s.balancedLean * s.travel / 0.90;
-    bool toe = side * s.travel > 0;
-    return {ideal, toe ? 0 : trig, toe ? trig : 0};
+    bool right = side * s.travel > 0;
+    return {ideal, right ? 0 : trig, right ? trig : 0};
 }
 
 int main() {
@@ -56,7 +56,7 @@ int main() {
     { auto b = run(12, {1, 0, 0}, 3, 1.5, [](const State&, double) { return Input{0.15, 0, 0.5}; });
       CHECK(b.s.fall == Fall::None, "small mismatch at walking pace is survivable: %s", name(b.s.fall)); }
 
-    // Board across the hill, toes downhill, sideslipping; then the downhill edge drops.
+    // Board across the hill, right edge downhill, sideslipping; then the downhill edge drops.
     auto slip = [](double v, double trig) {
         BoardSim b; Ground g = slope(12);
         b.reset({}, {0, -1, 0});
@@ -68,21 +68,20 @@ int main() {
 
     { BoardSim b; Ground g = slope(12); b.reset({}, {0, -1, 0}); double maxv = 0;
       for (int i = 0; i < 1200 && b.s.fall == Fall::None; ++i) { b.step({b.s.balancedLean * b.s.travel / 0.9, 0.6, 0}, g, 1.0 / 120); maxv = std::max(maxv, length(b.s.vel)); }
-      CHECK(b.s.fall == Fall::None && maxv < 0.6, "standing on the heel edge holds the hill: %s, max %.2f m/s", name(b.s.fall), maxv); }
+      CHECK(b.s.fall == Fall::None && maxv < 0.6, "standing on the uphill edge holds the hill: %s, max %.2f m/s", name(b.s.fall), maxv); }
 
     { // Same stick, tail first: the trigger that matches it swaps.
       auto ride = [](double v, double h, double t) { return run(12, {v, 0, 0}, v > 0 ? 7 : -7, 1.5, [=](const State&, double) { return Input{0.45, h, t}; }); };
       auto reg = ride(1, 0, 0.6), sw = ride(-1, 0.6, 0), bad = ride(-1, 0, 0.6);
-      CHECK(reg.s.fall == Fall::None && reg.s.pos.y > 0.5, "regular: stick right + toes turns right (%.1f m, %s)", reg.s.pos.y, name(reg.s.fall));
-      CHECK(sw.s.fall == Fall::None && std::fabs(sw.s.pos.y - reg.s.pos.y) < 1e-6, "switch: stick right + heels makes the same turn (%.1f m)", sw.s.pos.y);
-      CHECK(bad.s.fall != Fall::None, "switch with regular habits: %s", name(bad.s.fall)); }
-    { auto p = [](const State&, double) { return Input{0.45, 0, 0.6}; };
-      auto q = [](const State&, double) { return Input{-0.45, 0, 0.6}; };
-      auto a = run(12, {1, 0, 0}, 7, 1.5, p), b = run(12, {1, 0, 0}, 7, 1.5, q, true);
-      CHECK(std::fabs(a.s.pos.y + b.s.pos.y) < 1e-6, "goofy mirrors regular"); }
+      CHECK(reg.s.fall == Fall::None && reg.s.pos.y > 0.5, "nose first: lean right + right edge turns right (%.1f m, %s)", reg.s.pos.y, name(reg.s.fall));
+      CHECK(sw.s.fall == Fall::None && std::fabs(sw.s.pos.y - reg.s.pos.y) < 1e-6, "switch: lean right + left edge makes the same turn (%.1f m)", sw.s.pos.y);
+      CHECK(bad.s.fall != Fall::None, "switch with nose-first habits: %s", name(bad.s.fall)); }
+    { auto a = run(12, {1, 0, 0}, 7, 1.5, [](const State&, double) { return Input{0.45, 0, 0.6}; });
+      auto b = run(12, {1, 0, 0}, 7, 1.5, [](const State&, double) { return Input{-0.45, 0.6, 0}; });
+      CHECK(std::fabs(a.s.pos.y + b.s.pos.y) < 1e-6, "left and right turns mirror each other, so either stance rides the same"); }
 
     { auto p = [](const State& s, double t) { return carve(s, std::fmod(t, 3) < 1.5 ? 1 : -1, 0.4); };
-      auto a = run(12, {1, 0, 0}, 5, 6, p, false, 1.0 / 120), b = run(12, {1, 0, 0}, 5, 6, p, false, 1.0 / 240);
+      auto a = run(12, {1, 0, 0}, 5, 6, p, 1.0 / 120), b = run(12, {1, 0, 0}, 5, 6, p, 1.0 / 240);
       CHECK(length(a.s.pos - b.s.pos) < 0.02 * length(a.s.pos), "120 and 240 Hz agree within 2%% (%.2f of %.0f m)", length(a.s.pos - b.s.pos), length(a.s.pos)); }
     { auto b = run(0, {1, 0, 0}, 8, 5, [](const State& s, double) { return carve(s, 1, 0.5); });
       CHECK(length(b.s.vel) < 8, "no free energy on flat ground (8.0 to %.1f m/s)", length(b.s.vel)); }

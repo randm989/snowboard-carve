@@ -29,8 +29,11 @@ enum class Fall { None, WashedOut, OverEdged, CaughtEdge };
 
 struct Input {
     double lean = 0;  // left stick, -1..1, left/right as seen in the direction of travel
-    double heel = 0;  // left trigger, 0..1
-    double toe = 0;   // right trigger, 0..1
+    // Foot weight on each side of the board, 0..1. Sides are named as seen riding nose
+    // first, so they stay with the same part of the foot when the rider goes switch.
+    // Regular riders have heels on the left and toes on the right; goofy is the reverse.
+    double left = 0;   // left trigger
+    double right = 0;  // right trigger
 };
 
 struct Ground {
@@ -88,7 +91,6 @@ class BoardSim {
 public:
     Tuning tune;
     State s;
-    bool goofy = false;
 
     void reset(const Vec3& pos, const Vec3& heading, double speed = 0) {
         s = State{};
@@ -98,8 +100,6 @@ public:
         if (speed < 0) s.travel = -1;
     }
 
-    // Side of the board (+1 right, -1 left) the toes are on.
-    int toeSide() const { return goofy ? -1 : 1; }
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
 
@@ -133,9 +133,9 @@ private:
         if (vLong < -0.4) s.travel = -1;
 
         // Feet.
-        const double toe = std::pow(clamp(in.toe, 0, 1), tune.triggerCurve);
-        const double heel = std::pow(clamp(in.heel, 0, 1), tune.triggerCurve);
-        const double edgeTarget = (toe - heel) * toeSide() * tune.maxEdge;
+        const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
+        const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
+        const double edgeTarget = (weightRight - weightLeft) * tune.maxEdge;
         s.edge += (edgeTarget - s.edge) * (1 - std::exp(-dt / tune.edgeTime));
         const double tilt = std::fabs(s.edge);
         const double hold = smooth(tilt / 0.35);

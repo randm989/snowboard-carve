@@ -119,15 +119,15 @@ function readInput(dt) {
   pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
-  let heel = Math.max(0, -feet), toe = Math.max(0, feet);
+  let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
     const x = pad.axes[0] ?? 0, dead = 0.08;
     if (Math.abs(x) > dead) lean = Math.sign(x) * (Math.abs(x) - dead) / (1 - dead);
-    heel = Math.max(heel, pad.buttons[6]?.value ?? 0); toe = Math.max(toe, pad.buttons[7]?.value ?? 0);
+    left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     const down = !!pad.buttons[0]?.pressed; if (down && !padWasDown) reset(); padWasDown = down;
   }
   $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
-  return { lean, heel, toe };
+  return { lean, left, right };
 }
 let rumbleAt = 0;
 function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
@@ -137,11 +137,18 @@ let slope = 0.14, fallTime = 0, lastFall = 0, tumble = 0, rideTime = 0, best = 0
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3();
 function reset() {
   slope = +$('slope').value * Math.PI / 180;
-  sim.reset(slope, 2, $('goofy').checked ? 1 : 0);
+  sim.reset(slope, 2);
   hill.rotation.x = -slope; up.set(0, Math.cos(slope), -Math.sin(slope));
   camDir.set(0, -Math.sin(slope), -Math.cos(slope)); trailCount = 0; lastTrail.set(1e9, 0, 0);
-  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; goggles.position.x = $('goofy').checked ? -0.12 : 0.12;
+  keyLean.value = keyFeet.value = 0; lastFall = 0; tumble = 0; rideTime = 0; stance();
   $('msg').hidden = true;
+}
+// Stance only changes which way the rider faces and what each side is called.
+function stance() {
+  const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
+  goggles.position.x = goofy ? -0.12 : 0.12;
+  document.querySelectorAll('.leftName').forEach(e => { e.textContent = names[0]; });
+  document.querySelectorAll('.rightName').forEach(e => { e.textContent = names[1]; });
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
@@ -197,7 +204,7 @@ function draw(s, input, dt) {
   const at = v => 50 + 50 * Math.max(-1, Math.min(1, v));
   $('lean').style.left = at(s.lean * s.travel / s.maxLean) + '%'; $('want').style.left = at(input.lean) + '%';
   $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
-  $('heel').style.width = input.heel * 100 + '%'; $('toe').style.width = input.toe * 100 + '%';
+  $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
   $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
   $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
   $('time').textContent = rideTime.toFixed(1) + ' s up, best ' + best.toFixed(1) + ' s';
@@ -206,7 +213,7 @@ function draw(s, input, dt) {
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.heel, input.toe); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right); acc -= DT; }
   const s = read();
   if (!s.fall) { rideTime += dt; best = Math.max(best, rideTime); }
   if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
