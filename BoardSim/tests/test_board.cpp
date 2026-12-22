@@ -117,7 +117,16 @@ int main() {
             r.slid += std::fabs(b.s.slip) / 120;
         }
         r.s = b.s; return r; };
-    for (double v : {3.0, 5.0, 8.0}) { auto r = flatSide(surfaces::groomed, v, 8); CHECK(r.s.fall == Fall::CaughtEdge && r.slid > 1.5, "snow, flat and sideways from %.0f m/s: %s after %.1f s and %.1f m of slide", v, name(r.s.fall), r.t, r.slid); }
+    // Already sideways and flat: no speed limit is written anywhere, so the balance decides.
+    auto sideways = [](double speed, double degrees, double secs, Surface what = {}) {
+        BoardSim b; Ground g = slope(degrees, what); b.reset({}, {0, -1, 0}); b.s.vel = onPlane({speed, 0, 0}, g.normal);
+        struct R { State s; double t; } r{};
+        for (; r.t < secs && b.s.fall == Fall::None; r.t += 1.0 / 120)
+            b.step({0, 0, 0, std::max(-1.0, std::min(1.0, (std::atan2(-b.s.heading.y, b.s.heading.x) - 1.57) * 4))}, g, 1.0 / 120);
+        r.s = b.s; return r; };
+    for (double v : {1.0, 2.0, 3.0}) { auto r = sideways(v, 8, 60); CHECK(r.s.fall == Fall::None && length(r.s.vel) > 0.5, "slow and sideways from %.0f m/s: still sliding after a minute at %.1f m/s", v, length(r.s.vel)); }
+    { double last = 9; for (double v : {4.0, 5.0, 6.0, 8.0, 12.0}) { auto r = sideways(v, 8, 10); CHECK(r.s.fall == Fall::CaughtEdge && r.t < last, "sideways at %.0f m/s: %s, down in %.2f s", v, name(r.s.fall), r.t); last = r.t; } }
+    { auto r = sideways(2, 22, 20); CHECK(r.s.fall == Fall::CaughtEdge, "slow and sideways on a steep hill speeds up until it goes: %s after %.1f s", name(r.s.fall), r.t); }
     { auto r = flatSide(surfaces::powder, 5, 8), s = flatSide(surfaces::groomed, 5, 8); CHECK(r.s.fall == Fall::CaughtEdge && r.t < s.t, "powder piles up faster: %s after %.1f s", name(r.s.fall), r.t); }
     { auto r = flatSide(surfaces::ice(), 5, 8); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
     { auto r = flatSide(surfaces::metal, 5, 8); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }

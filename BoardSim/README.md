@@ -23,7 +23,9 @@ The matching lean depends on speed as well as edge, because the same edge pulls 
 
 ## Snow pile
 
-A board sliding sideways heaps snow against the side that leads, and the heap pushes back harder as it grows until it trips the rider. Running along the board's length clears it, because the raised tips ride over it. Tilting the leading side up lifts it clear, so a sideways slide needs the trailing edge set. `State::pile` reports it, signed by side.
+A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3.5 m/s on groomed snow with the starting values.
+
+Running along the board's length clears the heap, because the raised tips ride over it. Tilting the leading side up lifts it clear, so a fast sideways slide needs the trailing edge set. `State::pile` reports the heap, signed by side.
 
 ## Surfaces
 

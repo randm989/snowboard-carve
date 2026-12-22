@@ -89,9 +89,10 @@ struct Tuning {
     double skidAngle = 0.61;      // slip angle where it is fully skidding, rad
     double twistRate = 3.5;       // how fast the rider can pivot a flat board, rad/s
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
-    double pileLength = 4.0;      // sideways slide that builds most of a pile, m
+    double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
+    double pileSpill = 0.6;       // time for a pile to spill away by itself, s
     double pileShed = 1.5;        // run along the board's length that clears it past the raised tip, m
-    double pileGrip = 2.5;        // how hard a full pile of groomed snow stops the board, in g
+    double pileDrag = 0.35;       // force to shove a full pile of groomed snow, in g per m/s
     double slipScale = 0.30;      // m/s of slip at which grip saturates
     double yawTime = 0.12;        // s
     double alignRate = 2.5;       // flat board swinging to point where it is going, 1/s
@@ -215,22 +216,24 @@ private:
         // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
         const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) : tune.edgeGrip * std::sin(tilt) * (1 - s.skid * (1 - tune.skidGrip));
-        // Snow heaps up against the side that leads. The raised tips ride over it, so running
-        // along the board's length clears it, but the flat sides do not. Tilting that side up
-        // lifts it clear, and the bigger the heap, the more tilt it takes.
+        // Snow heaps up against the side that leads. It arrives as fast as the board slides and
+        // spills away in its own time, so a slow slide carries a small heap for ever and a fast
+        // one is buried. Shoving the heap along also takes more force the faster it has to move.
+        // The raised tips ride over it, so running along the board's length clears it. The flat
+        // sides do not, unless they are tilted up, and a bigger heap takes more tilt.
         const double lift = std::max(0.0, -sign(vLat) * s.edge);
-        const double facing = 1 - smooth(lift / (0.06 + 0.12 * std::fabs(s.pile)));
-        const double across = std::fabs(vLat) * dt, along = std::fabs(vLong) * dt;
-        const double fresh = s.pile * vLat < 0 ? 0.0 : facing;  // a heap on the trailing side just falls away
-        s.pile += (sign(vLat) * under.loose - s.pile) * std::min(1.0, across * facing / tune.pileLength);
-        s.pile -= s.pile * std::min(1.0, along / tune.pileShed + across * (1 - fresh) / 1.0);
-        const double heap = tune.pileGrip * s.pile * s.pile * fresh;
+        const double facing = 1 - smooth(lift / (0.06 + 0.12 * std::min(1.0, std::fabs(s.pile))));
+        const double leaving = 1 / tune.pileSpill + std::fabs(vLong) / tune.pileShed + (1 - facing) * std::fabs(vLat);
+        s.pile += under.loose * facing * vLat / tune.pileLength * dt;
+        s.pile *= std::exp(-leaving * dt);
+        const double shove = tune.pileDrag * std::max(0.0, s.pile * vLat) * facing;
+        const double heap = tune.catchGrip * (1 - std::exp(-shove / tune.catchGrip));  // it can only trip you so hard
 
         const double grip = under.scrape + under.hold * bite + heap;
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double alongAcc = -(under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load * std::tanh(vLong / 0.1)
                                 - tune.airDrag * speed * vLong;
-        s.catching = ((leading && grip > 0.6) || heap > 0.25) && std::fabs(vLat) > 0.25;
+        s.catching = ((leading && grip > 0.6) || heap > 0.15) && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
 
@@ -331,7 +334,7 @@ private:
     // Names the fall after the fact, for feedback only.
     Fall cause() const {
         const double side = sign(s.lean);
-        if (s.catchImpulse * side > 0.8) return Fall::CaughtEdge;
+        if (s.catchImpulse * side > 0.5) return Fall::CaughtEdge;
         if (s.push * side < -0.12) return Fall::OverEdged;  // the ground pushed the board out from under them
         return Fall::WashedOut;
     }
