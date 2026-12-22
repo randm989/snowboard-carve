@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "SlopeGameMode.generated.h"
 
-/** Puts the test slope in an empty map and gives the player a rider. */
+/** Puts a test course in an empty map and gives the player a rider. */
 UCLASS()
 class ASlopeGameMode : public AGameModeBase
 {

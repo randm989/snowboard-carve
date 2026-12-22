@@ -10,23 +10,56 @@ The rider is an inverted pendulum on the board. Gravity, the sideways force from
 - **Over-edged:** more edge than the lean can match, which throws the rider to the outside of the turn.
 - **Caught edge:** the board slides sideways onto its leading edge.
 
+- **Crumpled:** the legs could not absorb a landing or a bump.
+- **Collided:** the ground rose faster than the board can ride over: a tree, a big rock or the side of a box.
+
 The matching lean depends on speed as well as edge, because the same edge pulls harder when you go faster. `State` reports `balancedLean` and `strain` for animation, camera and rumble. The values in `Tuning` were chosen for feel, not measured.
+
+## Twist and slip angle
+
+`Input::twist` is one foot pushing while the other pulls. It has to beat the friction under the base, so on a flat board on snow it does almost nothing. Lean and an uphill edge put weight behind it and lift the base clear, and then it pivots the board. An edge that is cutting resists it. On slippery metal the same sums let a flat board spin.
+
+The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
+
+`State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
+
+## Snow pile
+
+A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
+
+Running along the board's length clears the heap, because the raised tips ride over it. Tilting the leading side up lifts it clear, so a fast sideways slide needs the trailing edge set. `State::pile` reports the heap, signed by side.
+
+## Balance strength
+
+`Tuning::balance` is the sideways upset a rider can absorb. A rider working their lean or feet is `braced` and has all of it. One who does nothing has only reflexes, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank. Bumps that are square to the board do not upset anyone yet, because there is no fore and aft balance.
+
+## Surfaces
+
+Snow, ice, metal and rock share one set of equations. A `Surface` is four numbers: `glide` (friction along the board), `scrape` (friction sideways), `hold` (how well an edge can sink in and push) and `loose` (how much of it a sideways board can plough up). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.
+
+## Courses
+
+`core/Courses.h` describes four test courses as height and surface functions: bunny hill, park, tree run and boarder cross. The host samples the ground under the board and passes it to `step`.
 
 ## Not modelled yet
 
-Jumps and airtime, bumps, fore and aft weight, board flex, and different kinds of snow.
+Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
 
 ## Tests
 
-    g++ -std=c++17 -O2 BoardSim/tests/test_board.cpp -o test_board && ./test_board
+    g++ -std=c++20 -O2 BoardSim/tests/test_board.cpp -o test_board && ./test_board
 
 ## Browser test page
 
     npm install --no-save three@0.188.0 esbuild
     pip install ziglang==0.17.1
-    python -m ziglang c++ -target wasm32-wasi -mexec-model=reactor -std=c++17 -O2 -s BoardSim/rig/bindings.cpp -o board.wasm
+    python -m ziglang c++ -target wasm32-wasi -mexec-model=reactor -std=c++17 -O2 -s -fno-exceptions BoardSim/rig/bindings.cpp -o board.wasm
     node BoardSim/rig/build.mjs board.wasm board-feel.html
 
 ## Using it in Unreal
 
-Axes match Unreal, but units are metres and radians, so convert at the boundary. Call `step` at a fixed 120 Hz, passing the ground normal and a surface point from a trace under the board.
+The project in the repository root (Unreal 5.9) runs this physics and these courses directly. The rider reads the ground from `Course::sample`, not from a trace, so it feels the same shapes as the browser page. Axes match Unreal, but units are metres and radians, so convert at the boundary, and call `step` at a fixed 120 Hz.
+
+`tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
+
+Materials and the post-process effect are set in Project Settings > Game > Ride Look. Anything left empty gets a plain stand-in colour. `-course=1` to `-course=4` picks the first course.

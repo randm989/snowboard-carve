@@ -3,7 +3,7 @@
 #include "Engine/World.h"
 #include "RideHUD.h"
 #include "RiderPawn.h"
-#include "TestSlope.h"
+#include "TestCourse.h"
 
 ASlopeGameMode::ASlopeGameMode()
 {
@@ -13,6 +13,6 @@ ASlopeGameMode::ASlopeGameMode()
 
 void ASlopeGameMode::StartPlay()
 {
-	GetWorld()->SpawnActor<ATestSlope>();
+	GetWorld()->SpawnActor<ATestCourse>();
 	Super::StartPlay();
 }
