@@ -707,7 +707,7 @@ private:
 
     // A small name over every friend, over whatever stands between. Whoever is out of the picture has theirs at the
     // edge of it, with an arrow: below the rider for somebody behind.
-    void drawNames(const RideView& ride) {
+    void drawNames(const RideView& ride, bool outside = true) {
         if (alone() || !ride.camera) return;
         using board::Vec3;
         const board::RideCamera& cam = *ride.camera;
@@ -724,6 +724,7 @@ private:
             const double x = dot(to, right), y = dot(to, up), z = dot(to, ahead);
             Plate a{&p, board::length(to), w / 2 + big * x / std::max(0.1, z), 360 - big * y / std::max(0.1, z), 0, false};
             if (z < 0.1 || a.x < 0 || a.x > w || a.y < 0 || a.y > 720) {
+                if (!outside) continue;
                 // Out along the line from the middle to the edge.
                 const double dx = x, dy = z < 0.1 ? std::hypot(y, z) : -y, k = std::min((w / 2 - 30) / std::max(1e-6, std::fabs(dx)), 334 / std::max(1e-6, std::fabs(dy)));
                 a.x = w / 2 + dx * k; a.y = 360 + dy * k; a.arrow = std::atan2(dy, dx); a.out = true;
@@ -1080,7 +1081,7 @@ private:
         case Map: backdrop(0.93); heading("Map"); drawMap(words); footer(key("cross", "Enter") + " drop in    " + back); break;
         case Where: {
             // A small sheet at the side, with the hill and everybody's names still there.
-            drawNames(ride);
+            drawNames(ride, false);
             const double pitch = std::min(46.0, 380.0 / double(words.size())), tall = 92 + pitch * double(words.size()), y = 360 - tall / 2;
             sheet(56, y, 400, tall);
             c_.text(ui::Title, "Start again", 92, y + 54, 40, ink);
