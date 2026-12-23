@@ -10,6 +10,9 @@ const bytes = unpack(wasmBase64, Uint8Array);
 const { instance } = await WebAssembly.instantiate(bytes, { wasi_snapshot_preview1: { fd_close: () => 0, fd_seek: () => 0, fd_write: () => 0 } });
 const sim = instance.exports;
 sim._initialize?.();
+// Numbers the simulation left at an address. Its memory can be replaced while it works, so the
+// address is worked out before the memory is looked up.
+const doubles = (address, count) => new Float64Array(sim.memory.buffer, address, count);
 
 const $ = id => document.getElementById(id);
 const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
@@ -24,7 +27,7 @@ const NOTES = ['An even, gentle slope.',
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
-  const v = new Float64Array(sim.memory.buffer, sim.state(), 26);
+  const v = doubles(sim.state(), 26);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
     airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25] };
@@ -125,7 +128,7 @@ function buildCourse(id) {
     snowMat, false);
   const trees = [];
   for (let i = 0; i < count; i++) {
-    const [kind, x0, x1, y0, y1] = new Float64Array(sim.memory.buffer, sim.feature(i), 6);
+    const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk) { trees.push([(x0 + x1) / 2, (y0 + y1) / 2]); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
@@ -140,7 +143,7 @@ function buildCourse(id) {
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
-const BONES = sim.boneCount(), rest = new Float64Array(sim.memory.buffer, sim.restBones(), BONES * 3).slice();
+const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
 {
   const g = geometry(models.rider, 10000), weight = Float32Array.from(unpack(models.rider.weight, Uint8Array));
@@ -154,7 +157,7 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
 function pose(input, dt) {
-  const v = new Float64Array(sim.memory.buffer, sim.pose(input.lean, input.left, input.right, input.twist ?? 0, dt), BONES * 7);
+  const v = doubles(sim.pose(input.lean, input.left, input.right, input.twist ?? 0, dt), BONES * 7);
   bones.forEach((b, i) => { const k = i * 7; b.position.set(v[k + 1], v[k + 2], -v[k]); b.quaternion.set(-v[k + 4], -v[k + 5], v[k + 3], v[k + 6]); });
 }
 
@@ -271,7 +274,7 @@ function tick(dt, input) {
   if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  hear(new Float64Array(sim.memory.buffer, sim.sounds(), 11));
+  hear(doubles(sim.sounds(), 11));
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
