@@ -303,7 +303,8 @@ public:
 
     std::vector<Trail> trails;
     Wear wear;
-    std::vector<Place> places;
+    std::vector<Place> places;   // the lines come last
+    std::vector<Quiet> quiet;
     std::vector<Thing> things;
     std::vector<Solid> solids;
 
@@ -378,10 +379,51 @@ public:
     }
     // How icy the ground is, 0 to 1.
     double iceAt(double x, double y) const { return std::max(0.0, std::min(1.0, cut_.at(x, y).packed)); }
-    // The place somebody at this spot has come upon, or -1.
-    int placeAt(double x, double y) const {
-        for (size_t i = 0; i < places.size(); ++i) if (std::hypot(places[i].x - x, places[i].y - y) < places[i].near) return int(i);
+    // Call this wherever the rider goes. Returns the place that has just been found, or -1.
+    int visit(double x, double y) {
+        const int line = nearest(x, y, 4).trail;
+        for (size_t i = 0; i < places.size(); ++i) {
+            Place& p = places[i];
+            if (p.found || (p.trail >= 0 ? p.trail != line : std::hypot(p.x - x, p.y - y) >= p.near)) continue;
+            p.found = true;
+            return int(i);
+        }
         return -1;
+    }
+    // For finds from an earlier day.
+    void remember(const std::string& name) { for (Place& p : places) if (p.name == name) p.found = true; }
+    void forgetFinds() { for (Place& p : places) p.found = false; }
+    // Its name, and how many of its sort are found.
+    std::string tell(int place) const {
+        const Place& it = places[size_t(place)];
+        int have = 0, all = 0;
+        for (const Place& p : places) if ((p.trail >= 0) == (it.trail >= 0)) { ++all; have += p.found; }
+        return it.name + ", " + std::to_string(have) + " of " + std::to_string(all) + (it.trail >= 0 ? " lines" : " places");
+    }
+
+    // Trunks per 100 square metres, within r metres.
+    double treesNear(double x, double y, double r) const {
+        int n = 0;
+        for (int i = treeSquare(x - r); i <= treeSquare(x + r); ++i)
+            for (int j = treeSquare(y - r); j <= treeSquare(y + r); ++j)
+                for (const Tree& t : treesIn(i, j)) n += std::hypot(double(t.x) - x, double(t.y) - y) < r;
+        return n / (3.14159265 * r * r) * 100;
+    }
+    Terrain terrainAt(double x, double y) const {
+        const auto part = [](double v) { return std::max(0.0, std::min(1.0, v)); };
+        Terrain t;
+        t.groomed = groomed(x, y);
+        const double e = 8;
+        t.pitch = std::hypot(bare(x + e, y) - bare(x - e, y), bare(x, y + e) - bare(x, y - e)) / (2 * e);
+        t.trees = treesNear(x, y, 12);
+        const Near n = nearest(x, y, t.groomed > 0.5 ? 40 : 4, t.groomed > 0.5);
+        t.trail = n.trail;
+        const double steep = part((t.pitch - 0.15) / 0.35), thick = part(t.trees / 2.5);
+        t.hard = part(0.1 + 0.55 * steep + (1 - t.groomed) * (0.25 + 0.25 * thick));
+        const double ends = 1 - 0.4 * part(std::min(x, length - x) / 500);  // people gather at the top and the bottom
+        t.crowd = part(t.groomed * (1 - 0.7 * steep) * ends);
+        if (t.groomed < 0.5) t.crowd = std::max(t.crowd, n.trail >= 0 ? 0.12 * trails[size_t(n.trail)].riders / 70.0 : 0.01);
+        return t;
     }
 
     double height(double x, double y) const {
@@ -548,8 +590,34 @@ private:
         }
         layPlaces();
         plantTrees();
+        findQuiet();
     }
     static double groomedHalf(double x) { return 13 + 5 * grow::noise(x / 210, 7.7, 51) + 16 * grow::ease((90 - x) / 90) + 25 * grow::ease((x - (length - 160)) / 120); }
+
+    void findQuiet() {
+        quiet.clear();
+        std::vector<Quiet> all;
+        for (double x = 200; x < length - 200; x += 23)
+            for (double y = -halfWidth + 100; y < halfWidth - 100; y += 23) {
+                if (std::hypot(bare(x + 5, y) - bare(x - 5, y), bare(x, y + 5) - bare(x, y - 5)) > 3.2 || groomed(x, y) > 0) continue;
+                double room = 14;
+                for (int i = treeSquare(x - room); i <= treeSquare(x + 14); ++i)
+                    for (int j = treeSquare(y - room); j <= treeSquare(y + 14); ++j)
+                        for (const Tree& t : treesIn(i, j)) room = std::min(room, std::hypot(double(t.x) - x, double(t.y) - y));
+                if (room < 5) continue;
+                const double away = nearest(x, y, 110, true).away;
+                if (away < 35 || away > 110) continue;
+                bool taken = false;
+                for (const Place& p : places) taken = taken || std::hypot(p.x - x, p.y - y) < 60;
+                if (!taken) all.push_back({x, y, hill(x, y), room});
+            }
+        std::sort(all.begin(), all.end(), [](const Quiet& a, const Quiet& b) { return a.room != b.room ? a.room > b.room : a.x != b.x ? a.x < b.x : a.y < b.y; });
+        for (const Quiet& q : all) {
+            bool apart = quiet.size() < 40;
+            for (const Quiet& o : quiet) apart = apart && std::hypot(o.x - q.x, o.y - q.y) > 170;
+            if (apart) quiet.push_back(q);
+        }
+    }
 
     void plantTrees() {
         trees_.assign(size_t(treeNX) * size_t(treeNY), {});

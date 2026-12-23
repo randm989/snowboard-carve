@@ -270,42 +270,23 @@ const std::string& AMountainStream::LookForTrail(const board::State& State)
 	static TArray<FString> Found;
 	static bool bRead = false;
 	const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TrailsFound.txt"));
+	board::Mountain& Mountain = board::theMountain();
 	if (!bRead)
 	{
 		bRead = true;
 		FFileHelper::LoadFileToStringArray(Found, *File);
-	}
-	const board::Mountain& Mountain = board::theMountain();
-	const auto Seen = [](const std::string& Name) { return Found.Contains(FString(UTF8_TO_TCHAR(Name.c_str()))); };
-	const auto Note = [](const std::string& Name) { Found.Add(UTF8_TO_TCHAR(Name.c_str())); };
-	const int32 Place = Mountain.placeAt(State.pos.x, State.pos.y);
-	const int32 Trail = Mountain.nearest(State.pos.x, State.pos.y, 4.0).trail;
-	int32 Count = 0, All = 0;
-	if (Place >= 0 && !Seen(Mountain.places[Place].name))
-	{
-		Note(Mountain.places[Place].name);
-		for (const board::Place& Each : Mountain.places)
+		for (const FString& Name : Found)
 		{
-			++All;
-			Count += Seen(Each.name) ? 1 : 0;
+			Mountain.remember(TCHAR_TO_UTF8(*Name));
 		}
-		Latest = Mountain.places[Place].name + ", " + std::to_string(Count) + " of " + std::to_string(All) + " places";
 	}
-	else if (Trail >= 0 && !Seen(Mountain.trails[Trail].name))
+	const int32 Place = Mountain.visit(State.pos.x, State.pos.y);
+	if (Place >= 0)
 	{
-		Note(Mountain.trails[Trail].name);
-		for (const board::Trail& Each : Mountain.trails)
-		{
-			All += Each.groomed ? 0 : 1;
-			Count += !Each.groomed && Seen(Each.name) ? 1 : 0;
-		}
-		Latest = Mountain.trails[Trail].name + ", " + std::to_string(Count) + " of " + std::to_string(All) + " lines";
+		Found.Add(UTF8_TO_TCHAR(Mountain.places[Place].name.c_str()));
+		FFileHelper::SaveStringArrayToFile(Found, *File);
+		Latest = Mountain.tell(Place);
 	}
-	else
-	{
-		return Latest;
-	}
-	FFileHelper::SaveStringArrayToFile(Found, *File);
 	return Latest;
 }
 

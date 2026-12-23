@@ -38,9 +38,12 @@ export class MountainView {
       return { groomed: !!groomed, riders, name: letters(sim, sim.trailName(i), count),
         points: doubles(sim, sim.trailPoints(i), points * 2).slice() };
     });
-    this.places = Array.from({ length: this.ready ? sim.placeCount() : 0 }, (_, i) => { const [x, y] = doubles(sim, sim.place(i), 2), at = sim.placeName(i), b = new Uint8Array(sim.memory.buffer); return { x, y, name: letters(sim, at, b.indexOf(0, at) - at) }; });
+    const text = at => { const b = new Uint8Array(sim.memory.buffer); return letters(sim, at, b.indexOf(0, at) - at); };
+    this.told = i => text(sim.placeTold(i));
+    this.sights = Array.from({ length: this.ready ? sim.placeCount() : 0 }, (_, i) => { const [x, y] = doubles(sim, sim.place(i), 2); return { x, y, name: text(sim.placeName(i)), line: sim.placeTrail(i) >= 0 }; });
+    this.places = this.sights.filter(p => !p.line);
     this.found = new Set();
-    try { for (const n of JSON.parse(localStorage.getItem(STORE) ?? '[]')) if ([...this.trails, ...this.places].some(t => t.name === n)) this.found.add(n); } catch { /* storage may be off */ }
+    try { for (const n of JSON.parse(localStorage.getItem(STORE) ?? '[]')) { const i = this.sights.findIndex(p => p.name === n); if (i >= 0) { this.found.add(n); sim.rememberPlace(i); } } } catch { /* storage may be off */ }
 
     // One set of corners for every square, with a rim that hangs down to hide the seams.
     const side = CELLS + 3, index = [];
@@ -206,13 +209,11 @@ export class MountainView {
   // The name of a trail the first time the rider comes upon it, else null.
   discover(x, y) {
     if (!this.on) return null;
-    const place = this.sim.placeAt(x, y), i = this.sim.nearTrail(x, y, 4), all = place < 0 || this.found.has(this.places[place].name) ? this.trails.filter(t => !t.groomed) : this.places;
-    const one = all === this.places ? this.places[place] : this.trails[i];
-    if (!one || this.found.has(one.name)) return null;
-    this.found.add(one.name);
+    const i = this.sim.visit(x, y); if (i < 0) return null;
+    this.found.add(this.sights[i].name);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* found again next time */ }
     if (this.map) this.paint();
-    return `${one.name}, ${all.filter(t => this.found.has(t.name)).length} of ${all.length} ${all === this.places ? 'places' : 'lines'}`;
+    return this.told(i);
   }
   togglePanel(open = !this.map) {
     if (!open || !this.on) { this.map?.remove(); this.map = null; return; }

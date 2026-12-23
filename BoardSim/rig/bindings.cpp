@@ -331,7 +331,10 @@ EXPORT(groundIce) const float* groundIce(double x0, double y0, double step, int 
 EXPORT(placeCount) int placeCount() { return int(theMountain().places.size()); }
 EXPORT(place) const double* placeSpot(int i) { return &theMountain().places[size_t(i)].x; }  // x, y, how near finds it
 EXPORT(placeName) const char* placeName(int i) { return theMountain().places[size_t(i)].name.c_str(); }
-EXPORT(placeAt) int placeAt(double x, double y) { return theMountain().placeAt(x, y); }
+EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)].trail; }  // -1 when it is no line
+EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
+EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
+EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {
