@@ -107,7 +107,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	float3 paper = Paper(TEXARGS, at);
 	float2 middle = uv - 0.5;
 	paper *= 1.0 - dot(middle, middle) * float3(0.06, 0.11, 0.17); // the sheet has browned toward its edges
-	paper *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.77, 0.74), wash * wash); // a late sky dims the sheet
+	paper *= 1.0 - smoothstep(0.30, 0.50, wash) * (1.0 - mist) * float3(0.14, 0.22, 0.32); // late light warms and dims the sheet, falling snow hardly does
 	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
 	paper = lerp(paper, float3(1.0, 0.935, 0.790), 0.85 * glow);
 	// Ink is black in the lines and the deepest folds, and thins to a warm charcoal on whatever turns to the light.
