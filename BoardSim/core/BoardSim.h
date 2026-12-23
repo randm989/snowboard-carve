@@ -80,7 +80,9 @@ struct Tuning {
     double leanSpeed = 2.2;       // fastest the rider can move their body, rad/s
     double edgeTime = 0.09;       // ankle response, s
     double comHeight = 1.0;       // m
-    double balance = 0.35;        // sideways imbalance the rider can absorb, in g
+    double balance = 0.36;       // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
+    double reflexes = 0.35;       // the same for one who touches nothing
+    double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
     double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s
     double reflexLeast = 0.12;    // share of it that is automatic at any speed
     double slackTime = 1.0;       // how long a rider stays braced after easing off, s
@@ -316,7 +318,8 @@ private:
         const double reflex = tune.reflexLeast + (1 - tune.reflexLeast) / (1 + pace * pace);
         const double busy = std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-dt / tune.slackTime));
-        const double limit = footing * std::max(reflex, s.braced) * tune.balance * tune.gravity / tune.comHeight;
+        const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
+        const double limit = footing * absorbs * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
                                     -limit, limit);
         // With footing the body swings about planted feet. Without it the feet shoot out and

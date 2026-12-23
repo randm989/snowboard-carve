@@ -5,6 +5,7 @@
 #include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Daylight.h"
+#include "../core/DualSense.h"
 #include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
 #include "../core/Ghosts.h"
@@ -517,6 +518,26 @@ EXPORT(uiStep) double* uiStep(double dt) {
     const double v[] = {double(menu.paused()), double(placed), double(marked), double(c.settingsChanged), double(c.quit)};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+// The PS5 controller's report for this moment, id first, as Unreal sends it. Slack unless `riding`.
+EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
+    static TriggerFeel feel;
+    static uint8_t report[dualsense::outputSize];
+    static double shake = 0;
+    static bool wasUp = true;
+    const State& s = sim.s;
+    if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
+    feel.update(s, dt);
+    const bool up = s.fall == Fall::None, hard = up && s.catching;
+    shake = wasUp && !up ? 0.35 : shake - dt;
+    wasUp = up;
+    const double nose = noseWarning(s), strong = std::max(hard ? 1.0 : up && s.strain > 0.6 ? std::min(1.0, s.strain - 0.4) : 0.0, 0.3 * nose);
+    TriggerForce left = feel.left, right = feel.right;
+    left.strength *= menu.settings.triggers; right.strength *= menu.settings.triggers;
+    const double k = menu.settings.rumble;
+    if (shake > 0) dualsense::write(left, right, k, k, report);
+    else dualsense::write(left, right, (hard ? strong : 0.7 * nose) * k, strong * k, report);
+    return report;
 }
 EXPORT(uiSettings) double* uiSettings() {  // those the page itself carries out
     const ui::Settings& s = menu.settings;
