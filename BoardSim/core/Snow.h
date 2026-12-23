@@ -22,6 +22,7 @@ struct SnowTuning {
     double carveThrow = 0.35;     // share of pushed snow a fast, clean carve throws
     double shoveThrow = 0.65;     // share thrown by anything driven fast into the snow, across it or down
     double comb = 0.35;           // how unevenly a skidding edge scrapes, share of its depth
+    double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
@@ -71,7 +72,7 @@ public:
         grains.clear();
         before_ = {};
         limbs_.clear();
-        sink = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
+        sink = sink_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
         dirtyFrom = 0;
@@ -95,7 +96,9 @@ public:
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         if (s.fall == Fall::None) limbs_.clear();
         if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
-            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground);
+            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{});
+        sink_ = sink;
+        from_ = s.pos;
         fly(course, dt);
     }
 
@@ -189,6 +192,8 @@ private:
     double loft_ = 0;   // snow thrown but not yet split into grains
     double drive_ = 0;  // m/s
     Vec3 before_;       // last velocity
+    Vec3 from_;         // where the board was a step ago, and how deep
+    double sink_ = 0;
     std::vector<Limb> limbs_;
     uint32_t seed_ = 7;
 
@@ -228,8 +233,9 @@ private:
         edit(ix, iy) = Cell{};
     }
 
-    // Pushes the board into the snow. Returns how deep its lowest edge goes.
-    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground) {
+    // Pushes the board into the snow, all the way from where it was a step ago. Returns how deep its
+    // lowest edge goes.
+    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground, const Vec3& gone) {
         const Vec3& along = s.heading;
         const double len = tune.boardLength, tilt = s.edge;
         const double loose = ground.surface.loose;
@@ -247,29 +253,34 @@ private:
         const double scrape = tune.comb * smooth(std::fabs(slip) / 1.5);
         const Vec3 n = ground.normal;
         double moved = 0;
-        for (int iy = index(s.pos.y - reach); iy <= index(s.pos.y + reach); ++iy) {
-            for (int ix = index(s.pos.x - reach); ix <= index(s.pos.x + reach); ++ix) {
-                const double dx = (ix + 0.5) * cell - s.pos.x, dy = (iy + 0.5) * cell - s.pos.y;
-                const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
-                const double u = dot(d, along), v = dot(d, right);
-                if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
-                // Nose and tail curve up out of the snow.
-                const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
-                double base = -depth + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
-                // The edge is not one straight blade, so a skid is combed along the way it slides.
-                if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));
-                // A cell the board only half covers goes half as deep, or a thin line comes out in steps.
-                if (base < 0) base *= clamp((half + cell / 2 - std::fabs(v)) / cell, 0, 1);
-                const double over = at(ix, iy).height - base;
-                if (over <= 0 || !inside(ix, iy)) continue;
-                Cell& c = edit(ix, iy);
-                // Snow lying loose on top is shoved along whole; untouched snow partly packs.
-                const double heap = std::min(over, std::max(0.0, double(c.height)));
-                const double pressed = (over - heap) * tune.packed;
-                c.height = float(base);
-                c.worn = float(std::min(1.0, c.worn + over / 0.04));
-                packedVolume += pressed * cell * cell;
-                moved += (over - pressed) * cell * cell;
+        // A fast skid goes several cells sideways in a step, and would leave a stair of ridges.
+        const int parts = std::max(1, std::min(6, int(std::ceil(std::fabs(dot(gone, right)) / cell))));
+        for (int part = parts - 1; part >= 0; --part) {
+            const Vec3 mid = s.pos - gone * (double(part) / parts);
+            for (int iy = index(mid.y - reach); iy <= index(mid.y + reach); ++iy) {
+                for (int ix = index(mid.x - reach); ix <= index(mid.x + reach); ++ix) {
+                    const double dx = (ix + 0.5) * cell - mid.x, dy = (iy + 0.5) * cell - mid.y;
+                    const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
+                    const double u = dot(d, along), v = dot(d, right);
+                    if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
+                    // Nose and tail curve up out of the snow.
+                    const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
+                    double base = -depth + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
+                    // The edge is not one straight blade, so a skid is combed along the way it slides.
+                    if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));
+                    // A cell the board only half covers goes half as deep, or a thin line comes out in steps.
+                    if (base < 0) base *= clamp((half + cell / 2 - std::fabs(v)) / cell, 0, 1);
+                    const double over = at(ix, iy).height - base;
+                    if (over <= 0 || !inside(ix, iy)) continue;
+                    Cell& c = edit(ix, iy);
+                    // Snow lying loose on top is shoved along whole; untouched snow partly packs.
+                    const double heap = std::min(over, std::max(0.0, double(c.height)));
+                    const double pressed = (over - heap) * tune.packed;
+                    c.height = float(base);
+                    c.worn = float(std::min(1.0, c.worn + over / 0.04));
+                    packedVolume += pressed * cell * cell;
+                    moved += (over - pressed) * cell * cell;
+                }
             }
         }
         if (moved <= 0) return depth;
@@ -292,7 +303,9 @@ private:
             drop(p.x, p.y, shoved / spots);
         }
         settle(s.pos, reach + 0.3);
-        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * carving, half, away == side ? half : lip);
+        const double push = std::fabs(slip) * 1.15 + speed * 0.22 * carving;
+        // The air and the clumps' own weight hold a fast spray to a fan beside the board.
+        launch(s, right, away, push / std::hypot(1.0, push / tune.fastest), half, away == side ? half : lip);
         return depth;
     }
 
