@@ -649,13 +649,13 @@ private:
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
             const double e = 0.08, z = course->height(p.x, p.y), snow = course->hill(p.x, p.y);
-            if (z > snow + 2 && !behind) {  // inside a trunk: out by the nearest side
+            if (z > snow + 0.2 && p.z < z - 0.2 && !behind) {  // inside a trunk or a box: out by the nearest side
                 for (double away = 0.05; away < 1; away += 0.05)
                     for (const Vec3& out : {Vec3{1, 0, 0}, Vec3{-1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, -1, 0}}) {
                         const Vec3 there = p + out * away;
-                        if (course->height(there.x, there.y) < snow + 2) return {there, out};
+                        if (course->height(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, out};
                     }
-                return {{p.x, p.y, snow}, {0, 0, 1}};
+                if (z > snow + 2) return {{p.x, p.y, snow}, {0, 0, 1}};
             }
             const double dx = course->height(p.x + e, p.y) - z, dy = course->height(p.x, p.y + e) - z;
             if (z > snow + 2 || std::fabs(dx) > 1 || std::fabs(dy) > 1) return {{p.x, p.y, z > snow + 2 ? snow : z}, {0, 0, 1}};
@@ -683,7 +683,8 @@ private:
 
         // Held only once it is down, or a body could be left standing on its head.
         const auto above = [&](int part, Bone b) { const Vec3 p = doll_.at(part, bones[b].rest); return dot(p - ground(p).point, s.up); };
-        const bool down = above(Ragdoll::Hips, Pelvis) < 0.35 && above(Ragdoll::Deck, Board) < 0.5;
+        const double hipsUp = above(Ragdoll::Hips, Pelvis);
+        const bool down = (hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.6 && still_ > 2);
         doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
@@ -691,6 +692,7 @@ private:
         const Vec3 level = lean - s.up * dot(lean, s.up);
         const double upended = smooth((dot(lean, s.up) - 0.35) / 0.3) * smooth((fallTime_ - 0.9) / 0.3);
         doll_.topple = unit(length(level) > 0.05 ? level : front) * (20 * upended);
+        doll_.middleSpeed = s.vel;
         doll_.step(m, ground, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
 
