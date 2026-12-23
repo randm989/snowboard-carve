@@ -363,6 +363,7 @@ private:
             const bool front = which * ahead > 0;
             Vec3 h{which * (0.36 + 0.06 * pace), 0.16, -0.36};
             if (front) h = h + Vec3{which * 0.06, 0.02, 0.10};
+            if (front) h.z -= 1.1 * std::fabs(further);  // bent over with the shoulders open, that arm would be up by the ear
             h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
