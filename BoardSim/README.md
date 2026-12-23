@@ -166,6 +166,8 @@ A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show of
 
 Riding into somebody at more than `RidersTuning::hard` sets `struck`, and the host makes it a fall for the player. Somebody who runs into the player only falls themselves, and they all try to keep clear.
 
+They are made to be cheap, so that there can be many. At most `RidersTuning::real` of them, those nearest the player, ride the real physics. The rest glide along the line they mean to ride, with the lean it takes, and now and then fall. Beyond 12 m a figure is made again only with each new pose, twelve times a second. Only somebody who goes down close by gets the loose ragdoll body, and nobody but the player has a hanging scarf.
+
 `Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
 
 `core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles, like Life. Three levels of detail go by distance.
