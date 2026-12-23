@@ -323,7 +323,7 @@ private:
         p.heart = part(p.random(0.45, 1) + 0.2 * (p.nature.nerve - 0.5));
         dress(p);
         p.animator = rider::Animator(p.random() < 0.35, 12);
-        p.animator.scarf = false;
+        p.animator.scarf = p.animator.lively = false;  // those are the player's
         return made;
     }
     // Clothes say a little about who is in them.
