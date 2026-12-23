@@ -27,8 +27,8 @@ int main() {
         if (key) in.keys = {key};
         return menu.update(in, view, 1.0 / 60);
     };
-    // Circle held down until it means a reset, not getting up.
-    const auto reset = [&] {
+    // Circle held down until something comes of it.
+    const auto hold = [&] {
         ui::Commands did;
         for (int i = 0; i < 60 && !did.back && !did.restart && !menu.paused(); ++i) {
             ui::MenuInput in;
@@ -52,11 +52,11 @@ int main() {
 
     // ---------- alone ----------
     fresh();
-    CHECK(reset().back && !menu.paused(), "with no way to connect, the reset goes straight back");
+    CHECK(hold().back && !menu.paused(), "with no way to connect, the reset goes straight back");
     view.friends = &friends;
     friends.ready = true;
     fresh();
-    CHECK(reset().back && !menu.paused(), "alone it goes straight to the last spot");
+    CHECK(hold().back && !menu.paused(), "alone it goes straight to the last spot");
     CHECK(step(ui::Up).restart && !menu.paused(), "and the other one straight to the top");
 
     // ---------- names ----------
@@ -65,7 +65,7 @@ int main() {
     for (int i = 0; i < 3; ++i) friends.here[size_t(i)].color = i + 1;
     fresh();
     CHECK(find(1).count == 0, "nobody has a name who is not on the hill");
-    CHECK(reset().back && !menu.paused(), "and with nobody there the reset asks nothing");
+    CHECK(hold().back && !menu.paused(), "and with nobody there the reset asks nothing");
     ui::FriendsView::Person &ben = friends.here[0], &cleo = friends.here[1], &dov = friends.here[2];
     ben.seen = true; ben.head = camera.eye + Vec3{30, 0, -3};
     cleo.seen = true; cleo.head = camera.eye + Vec3{30, 8, -3};
@@ -93,22 +93,22 @@ int main() {
     // ---------- where to ----------
     ben.head = state.pos + Vec3{60, 0, 0}; cleo.head = state.pos + Vec3{10, 0, 0}; dov.head = state.pos + Vec3{-50, 0, 0};
     fresh();
-    ui::Commands did = reset();
+    ui::Commands did = hold();
     CHECK(menu.paused() && !did.back && !did.restart, "with friends on the hill the reset asks where to");
     did = step(ui::Cross);
     CHECK(!menu.paused() && did.friends == ui::Commands::GoTo && did.who == 2, "the nearest friend is offered first");
-    reset(); step(ui::Down); did = step(ui::Cross);
+    hold(); step(ui::Down); did = step(ui::Cross);
     CHECK(did.friends == ui::Commands::GoTo && did.who == 3, "another can be picked");
-    reset(); did = step(ui::Cross);
+    hold(); did = step(ui::Cross);
     CHECK(did.who == 3 && did.friends == ui::Commands::GoTo, "and is offered first the next time");
-    reset(); step(ui::Down); did = step(ui::Cross);
+    hold(); step(ui::Down); did = step(ui::Cross);
     CHECK(did.back && !did.restart && did.friends == ui::Commands::NoChange, "the last spot is there too");
-    reset(); step(ui::Down); did = step(ui::Cross);
+    hold(); step(ui::Down); did = step(ui::Cross);
     CHECK(did.restart && !did.back, "and the top");
     step(0, "BackSpace");
     did = step(0, "Enter");
     CHECK(did.restart, "the key for the top offers the top first");
-    reset(); did = step(ui::Circle);
+    hold(); did = step(ui::Circle);
     CHECK(!menu.paused() && !did.back && !did.restart && did.friends == ui::Commands::NoChange, "circle stays here");
     // Whoever is chosen leaves while the list is up.
     step(0, "BackSpace"); step(ui::Down); step(ui::Down);

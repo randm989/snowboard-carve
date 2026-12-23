@@ -671,13 +671,14 @@ private:
         else if (holding_ > 0) holding_ = (in.held & Circle) || in.holding ? holding_ + dt : 0;
         const bool held = holding_ >= holdFor;
         if (held) holding_ = 0;
-        const bool again = (in.pressed & Up) || has(in, "BackSpace");
+        bool again = (in.pressed & Up) || has(in, "BackSpace");
         if (over && ended_ > 0.4 && onward) {
             if (!l && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
         }
         if (!l && !over && fallen_ > 0.7 && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
-        if (again || held || (over && confirm)) { askWhere(out, again || over); if (screen_ != Ride) return; }
+        if (over && (confirm || held)) again = true;
+        if (held || again) { askWhere(out, again); if (screen_ != Ride) return; }
         if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }
         // Another camera, without leaving the ride.
