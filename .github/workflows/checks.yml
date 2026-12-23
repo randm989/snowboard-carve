@@ -1,0 +1,42 @@
+# Tests every branch as it would be once merged into claude/next, so that the one PC that builds the game only
+# gets versions that already pass.
+name: Checks
+on:
+  push:
+    branches: ['claude/**', ink-rider]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    name: Core tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - &merge
+        name: Merge with claude/next
+        shell: bash
+        run: |
+          git config user.name checks && git config user.email checks@localhost
+          if ! git merge --no-edit origin/claude/next; then
+            echo "::error::Does not merge with claude/next: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            exit 1
+          fi
+      - run: bash .github/core-tests.sh
+  windows:
+    name: Microsoft's compiler
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - *merge
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          pwsh -File .github\windows-compile.ps1
