@@ -434,6 +434,11 @@ const quiet = () => document.body.classList.toggle('quiet', !$('learn').checked)
 $('learn').onchange = e => { quiet(); showLesson(); e.target.blur(); }; quiet();
 $('twos').onchange = e => { stance(); e.target.blur(); };
 $('goofy').onchange = e => { reset(); e.target.blur(); };
+for (let i = 1; i < FALLS.length; i++) for (const side of ['heels', 'toes']) $('show').append(new Option(`${FALLS[i]}, ${side}`, `${i} ${side}`));
+$('show').onchange = e => { // from wherever the rider is
+  const [kind, side] = e.target.value.split(' '), toes = side === 'toes' ? 1 : -1; e.target.selectedIndex = 0; e.target.blur();
+  if (read().fall) reset(); showFall(+kind, toes); };
+const showFall = (kind, toes) => sim.showFall(kind, toes * ($('goofy')?.checked ? -1 : 1));
 $('reset').onclick = e => { reset(); e.target.blur(); };
 
 function draw(s, input, dt) {
@@ -499,4 +504,4 @@ addEventListener('resize', resize); resize(); tune(); choose(startAt ? MOUNTAIN 
 if (location.hash.includes('lesson')) nextLesson();
 const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { spot, saveSpot, mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { showFall, spot, saveSpot, mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
