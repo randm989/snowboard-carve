@@ -35,6 +35,7 @@ enum class Fault {
     Idle,          // knocked over while doing nothing
     HardLanding, HitSomething,
     TooFast, RanOut, Stalled, OtherFall,
+    NoseUnder,     // the nose went under in deep snow
 };
 
 struct LessonStart {
@@ -511,6 +512,7 @@ private:
         faultSide_ = 0;
         if (s.fall == Fall::Crumpled) return Fault::HardLanding;
         if (s.fall == Fall::Collided) return Fault::HitSomething;
+        if (s.fall == Fall::OverNose) return Fault::NoseUnder;
         if (logged_ == 0) return Fault::OtherFall;
         int lost = 0;
         while (lost < std::min(logged_, kept) - 1 && ago(lost).strain > 0.9) ++lost;
@@ -553,6 +555,7 @@ private:
         case Fault::FlatSideways: what = "Sideways on a flat board, the snow tripped you."; tip = "Keep weight on your uphill edge: {edge}."; break;
         case Fault::Idle: what = "Nothing was holding you up when the hill pushed."; tip = "Stay on it: a little lean or edge keeps you ready."; break;
         case Fault::HardLanding: what = "Landed too hard."; tip = "Take it slower."; break;
+        case Fault::NoseUnder: what = "The nose went under the snow."; tip = "Sit back over your rear foot before it gets deep."; break;
         case Fault::HitSomething: what = "You hit something solid."; tip = "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
