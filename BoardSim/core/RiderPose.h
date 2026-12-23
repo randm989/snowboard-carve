@@ -292,7 +292,7 @@ private:
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
             const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
-            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.32 + 0.24 * round, 0.10 + 0.30 * high}
+            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}
                                               : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * round, 0.14 + 0.28 * high};
             h = h + (circling - h) * std::fabs(topple_);
             if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
