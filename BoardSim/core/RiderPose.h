@@ -176,7 +176,7 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -200,14 +200,19 @@ private:
         const double pace = clamp(speed / 10, 0, 1);
         const double along = dot(s.vel, s.heading) * face, across = dot(s.vel, right) * face, rise = dot(s.vel, s.up);
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
-        strain_ += (clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1) - strain_) * (1 - std::exp(-dt / 0.12));
+        // Every start of a turn and every bump takes the strain past 1 for a few hundredths of a second, and
+        // a rider who is not falling takes no notice. It is strain that lasts which ends in a fall, so the
+        // fight comes on slowly at first: a fifth of it after 0.1 s, most of it after 0.35 s.
+        const double soon = 1 - std::exp(-dt / 0.12);
+        alarm_ += (smooth((s.strain - 0.65) / 0.4) * (s.airborne ? 0.4 : 1) - alarm_) * soon;
+        strain_ += (alarm_ - strain_) * soon;
         const double shaken = strain_;
         // The fight for balance. The feet are bolted down, so no step can save it: it is up to the
         // hips and arms. topple_ is which way the body is going over, +1 is over the toes, and how
         // near its limit it is. Going forward the hips shoot back while the hands and head go out in
         // front, and the arms circle the way the body is falling, which turns the body the other way.
-        const double over = std::tanh((s.lean - s.balancedLean) * face / 0.08) * shaken;
-        topple_ += (over - topple_) * (1 - std::exp(-dt / 0.10));
+        over_ += (std::tanh((s.lean - s.balancedLean) * face / 0.08) - over_) * (1 - std::exp(-dt / 0.10));
+        topple_ = over_ * shaken;
         const double forward = std::max(0.0, topple_), backward = std::max(0.0, -topple_);
         swing_ += dt * (7 + 7 * shaken) * (topple_ > 0 ? -1 : 1);
         // Past saving: strained beyond the limit, still going over, and less than half a second from
