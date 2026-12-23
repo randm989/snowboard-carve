@@ -174,7 +174,8 @@ public:
     void holdBack(board::State& s, double dt) {
         if (s.fall == board::Fall::None) return;
         if (up_ == Up::Ready) {
-            s.pos = {home_.x, home_.y, s.pos.z};
+            const Vec3 off{home_.x - s.pos.x, home_.y - s.pos.y, 0};
+            s.pos = s.pos + off - Vec3{0, 0, dot(off, s.up) / std::max(0.2, s.up.z)};  // along the slope, not out into the air
             s.heading = unit(board::onPlane(start_, s.up));
             s.vel = {};
             up_ = Up::Crawling;
@@ -345,7 +346,7 @@ private:
         // Sliding back toward the heels they keep to the shoulder they were looking over, until the tail plainly leads.
         const double look = across < 0 && want * ahead < 0 ? ahead * (pi - pi / 2 * smooth((2 * pi - std::fabs(want) - 3.5) / 0.7)) : want;
         // Looking further round than a neck goes easily, the shoulders and hips open up that way too.
-        const double round = look - f.hipsTurn - f.chestTurn, further = clamp((round - clamp(round, -0.9, 0.9)) * 0.35, -0.35, 0.35);
+        const double aside = look - f.hipsTurn - f.chestTurn, further = clamp((aside - clamp(aside, -0.9, 0.9)) * 0.35, -0.35, 0.35);
         f.hipsTurn += further;
         f.chestTurn += further;
         f.headTurn = clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92;
