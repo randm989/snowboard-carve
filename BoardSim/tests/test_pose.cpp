@@ -88,6 +88,46 @@ int main() {
         if (weight == 0) check(middle - nose > 0.012 * std::cos(edge) - 0.024 * std::sin(std::fabs(edge)) - 0.002, where + ": no camber in the air");
         else for (double z : {middle, half, nose}) check(std::fabs(z) < 0.016, where + ": the sole is " + std::to_string(z * 1000) + " mm off the snow");
     }
+    // The board is springy: a landing sets the ends swinging and they come to rest, a bump lifts only
+    // the end that is on it, and pressing one foot while pulling the other twists it. Goofy or not.
+    for (bool goofy : {false, true}) {
+        board::State s;
+        board::Tuning tune;
+        s.load = tune.gravity;
+        s.vel = {6, 0, 0};
+        const std::string who = goofy ? "goofy: " : "regular: ";
+        Animator rider(goofy);
+        const auto tip = [&](Bone b) { return (rider.pose[b].turn.inverse() * rider.pose[Board].turn * Vec3{0, 0, 1}); };
+        s.vel = {};
+        for (int i = 0; i < 60; ++i) rider.update(s, {}, tune, dt);
+        const double rest = rider.boardFlex().nose;
+        check(std::fabs(rest) < 1e-3 && std::fabs(rider.boardFlex().twist) < 1e-3, who + "the board is not still when standing");
+        s.airborne = true; s.load = 0;
+        for (int i = 0; i < 20; ++i) { s.airTime += dt; s.vel.z = -3; rider.update(s, {}, tune, dt); }
+        s.airborne = false; s.load = tune.gravity; s.vel.z = 0;
+        double most = 0, last = 0;
+        int swings = 0;
+        for (int i = 0; i < 60; ++i) {
+            rider.update(s, {}, tune, dt);
+            const double at = rider.boardFlex().nose;
+            most = std::max(most, at);
+            if (at * last < 0) ++swings;
+            last = at;
+        }
+        check(most > 0.03 && most < 0.12 && swings >= 4 && std::fabs(last) < 0.004, who + "a landing bends it " + std::to_string(most) + " m, " + std::to_string(swings) + " swings, " + std::to_string(last) + " left");
+        for (int i = 0; i < 60; ++i) rider.update(s, {0, 0, 0, 1}, tune, dt);
+        check(tip(BoardNose).y * tip(BoardTail).y < 0 && std::fabs(tip(BoardNose).y) > 0.1, who + "a twist does not twist the board");
+        // Lying level across a slope that rises behind it, only the tail has ground pushing up on it.
+        const board::Course course(board::CourseId::BunnyHill);
+        board::State level;
+        level.load = tune.gravity;
+        level.pos = course.sample(20, 0).point;
+        Animator lying(goofy);
+        for (int i = 0; i < 60; ++i) lying.update(level, {}, tune, dt, false, &course);
+        holdsTogether(lying, who + "a bump");
+        const double apart = lying.boardFlex().tail - lying.boardFlex().nose;
+        check(apart > 0.05, who + "ground under one end bends both alike: " + std::to_string(apart));
+    }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
     const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {
