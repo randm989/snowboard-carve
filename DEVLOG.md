@@ -182,7 +182,7 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 **How it works.** No rule says "bump here". The board settles wherever the snow under it pushes back as hard as fresh snow would, so it bridges a narrow cut and drops into a wide one by itself.
 
-**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
+**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. The worst one got through the first checks, which only crossed tracks: riding along somebody's narrow carve brought the board almost to a stop. It rested a little higher on one step and a little lower on the next, sixty times a second, and each turn of the ground took some speed. The snow's firmness and the rider's load both depended on where the board had just been. They now come from the snow itself and from the load over the last moment, and scripted riders are as quick on tracks as beside them. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
 
 ## 14. The name
 
