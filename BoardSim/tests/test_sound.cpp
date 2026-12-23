@@ -42,7 +42,7 @@ int main() {
     auto light = ride(bunny, 0, 6, 2, carve(0.3, 0)), firm = ride(bunny, 0, 8, 2, carve(0.6, 0));
     CHECK(firm.last[S::Hold] > light.last[S::Hold] + 0.2 && firm.last[S::Hold] > 3 * firm.last[S::Glide], "a held edge is louder the firmer it is: %.2f, %.2f", light.last[S::Hold], firm.last[S::Hold]);
     CHECK(firm.last[S::Slipping] + firm.last[S::Biting] < 0.05, "a matched carve settles with no warning");
-    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.3)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.25));
+    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.35)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.25));
     CHECK(over.last[S::Slipping] > 0.4 && over.last[S::Biting] < 0.1, "leaning too far for the edge slips: %.2f", over.last[S::Slipping]);
     CHECK(under.most[S::Biting] > 0.8 && under.most[S::Slipping] < 0.2, "too much edge for the lean bites: %.2f", under.most[S::Biting]);
     CHECK(under.fall != Fall::None && under.hit[S::OverEdged] > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);

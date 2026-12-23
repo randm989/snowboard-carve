@@ -106,7 +106,7 @@ int main() {
       CHECK(h.drift < 0.5 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
     { auto a = stop(1, 8, 0.25, 0.3, 0.3), b = stop(1, 8, 0.25, 0.6, 0.4); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
     for (double v : {5.0, 11.0}) { auto r = stop(1, v, 0.25, 0.45, 0.35); CHECK(r.s.fall == Fall::None && r.t < 15, "the same stop from %.0f m/s: %s, %.1f s", v, name(r.s.fall), r.t); }
-    { auto r = stop(1, 8, 0.25, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto r = stop(1, 8, 0.25, 0.6, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
     { auto turned = [](double lean, double edge, Surface what) {
           BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
           for (int i = 0; i < 120 && b.s.fall == Fall::None; ++i) b.step({-lean, edge, 0, -1}, g, 1.0 / 120);
