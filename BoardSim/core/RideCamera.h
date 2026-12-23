@@ -50,8 +50,8 @@ public:
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
     Vec3 eye, target;
     double fov = 62, roll = 0;
-    // A rider who hits a tree ends up under its branches, where no view reaches. The host draws the
-    // tree at this spot thinner, by 0 to 1.
+    // Some trees can't be looked round: one that hides the rider from close to the eye in thick woods,
+    // or one that a fallen rider lies under. The host draws the tree at this spot thinner, by 0 to 1.
     double thinX = 0, thinY = 0, thin = 0;
     double tightness = 0;      // 0 the open view to 1 the tight one, as it is now
     double crowd = 0, hidden = 0;  // why: trees ahead, and ground ahead that only the tight view sees
@@ -73,7 +73,7 @@ public:
         aside_ = {};
         asideX_ = asideY_ = {};
         swing_ = {};
-        swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = 0;
+        swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = needless_ = 0;
         speed_ = length(s.vel);
         style_ = style;
         judge(s, course);
@@ -105,13 +105,16 @@ public:
         from_ = pos;
         rode_ = s.vel;
         frame(s, pos, course);
-        const Vec3 lying = pos + body;
-        double worst = 0.3;
-        if (s.fall != Fall::None) nearby(course, lying.x - 3, lying.x + 3, lying.y - 3, lying.y + 3, [&](const Trunk& t) {
-            const double in = over(t, lying);
-            if (in > worst) { worst = in; thinX = t.x; thinY = t.y; }
+        thinOut(s, pos, body, course, dt);
+    }
+
+    // The share of the rider that trees hide, 0 to 1. For tests too. The thinned tree does not count.
+    double covered(const Vec3& pos, const Course& course) const {
+        bool behind[bodySpots] = {};
+        nearby(course, std::min(eye.x, pos.x) - 5, std::max(eye.x, pos.x) + 5, std::min(eye.y, pos.y) - 5, std::max(eye.y, pos.y) + 5, [&](const Trunk& t) {
+            if (thin < 0.6 || std::hypot(t.x - thinX, t.y - thinY) > 0.1) hides(t, eye, pos, 1, course, behind);
         });
-        thin = s.fall == Fall::None ? 0 : thin + ((worst > 0.3 ? 1 : 0) - thin) * (1 - std::exp(-dt / 0.4));
+        return double(std::count(behind, behind + bodySpots, true)) / bodySpots;
     }
 
     // How much of a line from the eye to a spot is inside trees, in metres of overlap. For tests too.
@@ -123,7 +126,7 @@ public:
     }
 
 private:
-    struct Trunk { double x, y, size; };
+    struct Trunk { double x, y, size; bool pine = false; };
     // A value that eases to where it is wanted without a jolt or an overshoot.
     struct Spring {
         double at = 0, speed = 0;
@@ -141,6 +144,7 @@ private:
     double wasFov_ = 62, wasRoll_ = 0, blend_ = 1;
     double fall_ = 0, swingTo_ = 0, lift_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
     double wanted_ = 0, coming_ = 0, held_ = 0, sinceTight_ = 0;
+    double needless_ = 0;  // how long the thinned tree has hidden nothing
     int style_ = DownHill;
 
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
@@ -151,7 +155,7 @@ private:
         if (const Mountain* m = course.mountain) {
             for (int i = Mountain::treeSquare(x0); i <= Mountain::treeSquare(x1); ++i)
                 for (int j = Mountain::treeSquare(y0); j <= Mountain::treeSquare(y1); ++j)
-                    for (const Tree& t : m->treesIn(i, j)) use(Trunk{double(t.x), double(t.y), double(t.size) * (t.kind == 3 ? 0.45 : 1)});
+                    for (const Tree& t : m->treesIn(i, j)) use(Trunk{double(t.x), double(t.y), double(t.size) * (t.kind == 3 ? 0.45 : 1), t.kind == 4});
             return;
         }
         for (auto t = std::lower_bound(trunks_.begin(), trunks_.end(), x0, [](const Trunk& a, double x) { return a.x < x; }); t != trunks_.end() && t->x < x1; ++t)
@@ -268,6 +272,46 @@ private:
         }
         return worst;
     }
+    static constexpr int bodySpots = 5;
+    // Marks the parts of a rider, from the boots up, that a tree hides from the eye. `tall` is 1 standing.
+    static void hides(const Trunk& t, const Vec3& from, const Vec3& pos, double tall, const Course& course, bool* behind) {
+        const double foot = course.hill(t.x, t.y), dx = pos.x - from.x, dy = pos.y - from.y, flat = std::max(1e-6, dx * dx + dy * dy);
+        const double widest = (t.pine ? 2.0 : treeWide) * t.size, along = std::max(0.0, std::min(1.0, ((t.x - from.x) * dx + (t.y - from.y) * dy) / flat));
+        if (std::hypot(from.x + dx * along - t.x, from.y + dy * along - t.y) > widest) return;
+        for (int k = 0; k < bodySpots; ++k) {
+            const Vec3 to = pos + Vec3{0, 0, (0.15 + 0.35 * k) * tall};
+            for (int i = 0; i < 24 && !behind[k]; ++i) {
+                const Vec3 p = from + (to - from) * (i / 24.0);
+                const double up = (p.z - foot) / t.size;
+                if (up < 0 || up > treeTall) continue;
+                // A twisted pine is bare below and carries its branches in a crown.
+                const double r = t.pine ? 2.0 * (1 - std::fabs(up - 3) / 2.5) : treeWide * (1 - up / treeTall);
+                behind[k] = std::hypot(p.x - t.x, p.y - t.y) < r * t.size;
+            }
+        }
+    }
+    // Picks the tree to draw thinner. One at a time: the last is whole again before the next one goes.
+    void thinOut(const State& s, const Vec3& pos, const Vec3& body, const Course& course, double dt) {
+        const bool up = s.fall == Fall::None;
+        const Vec3 at = up ? pos : pos + body, soon = up ? s.vel * 0.3 : Vec3{};
+        const double x0 = std::min(eye.x, at.x), x1 = std::max(eye.x, at.x), y0 = std::min(eye.y, at.y), y1 = std::max(eye.y, at.y);
+        double most = 0, own = 0, x = 0, y = 0;
+        nearby(course, x0 + std::min(0.0, soon.x) - 5, x1 + std::max(0.0, soon.x) + 5, y0 + std::min(0.0, soon.y) - 5, y1 + std::max(0.0, soon.y) + 5, [&](const Trunk& t) {
+            bool now[bodySpots] = {}, next[bodySpots] = {};
+            hides(t, eye, at, up ? 1 : 0.4, course, now);
+            if (up) hides(t, eye + soon, at + soon, 1, course, next);
+            double score = std::max(double(std::count(now, now + bodySpots, true)), 0.8 * double(std::count(next, next + bodySpots, true)));
+            if (!up && over(t, at) > 0.3) score = 10 + over(t, at);  // nothing else will show them
+            if (std::hypot(t.x - thinX, t.y - thinY) < 0.1) own = score;
+            if (score > most) { most = score; x = t.x; y = t.y; }
+        });
+        const double enough = 1.5;
+        needless_ = own > enough ? 0 : needless_ + dt;
+        const bool other = most > enough && std::hypot(x - thinX, y - thinY) > 0.1;
+        if (other && thin < 0.05) { thinX = x; thinY = y; thin = needless_ = 0; own = most; }
+        const bool hold = own > enough ? !other || most < own + 1.5 : !other && needless_ < 0.4;
+        thin += ((hold && thin + own > 0 ? 1 : 0) - thin) * (1 - std::exp(-dt / (hold ? 0.12 : other ? 0.08 : 0.3)));
+    }
     // How far under a tree's branches a spot is, seen from above.
     static double over(const Trunk& t, const Vec3& p) { return treeWide * t.size - std::hypot(p.x - t.x, p.y - t.y); }
     // How far round the rider the eye should stand so that no tree is in the way, now and a moment on.
@@ -289,7 +333,7 @@ private:
                 Vec3 from = eyeAt(spot, shot, a);
                 from.z += lift_;
                 double worst = 0;
-                for (const Trunk& t : close) worst = std::max(worst, inside(t, from, spot + Vec3{0, 0, 0.7}, course));
+                for (const Trunk& t : close) worst = std::max(worst, inside(t, from, spot + Vec3{0, 0, 0.7}, course) * (std::hypot(t.x - thinX, t.y - thinY) < 0.1 ? 1 - 0.7 * thin : 1));
                 cost += (k ? 0.7 : 1) * 2.2 * std::min(1.2, worst);
             }
             if (cost < best) { best = cost; swing = a; }
