@@ -17,8 +17,10 @@ start=$(git rev-parse HEAD) in=() out=()
 merge() { git merge -q --no-edit "origin/${1#origin/}" >"$tools/merge" 2>&1; }
 for branch; do
 	before=$(git rev-parse HEAD)
-	if ! merge "$branch"; then
-		out+=("$branch: conflicts in $(git diff --name-only --diff-filter=U | tr '\n' ' ')$(grep -m1 'not something' "$tools/merge")")
+	if ! git rev-parse -q --verify "origin/${branch#origin/}" >/dev/null; then
+		out+=("$branch: there is no such branch")
+	elif ! merge "$branch"; then
+		out+=("$branch: conflicts in $(git diff --name-only --diff-filter=U | tr '\n' ' ')")
 		git merge --abort 2>/dev/null
 	elif ! bash "$tools/public-scan.sh" >"$tools/scan"; then
 		out+=("$branch: $(head -1 "$tools/scan" | sed 's/::error:://')")
