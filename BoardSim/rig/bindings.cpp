@@ -273,7 +273,7 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
             double worn = w.packed;
             for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
             *p++ = float(m.bare(x, y) + w.height);
-            *p++ = float(std::min(1.0, std::max(worn, 0.35 * m.groomed(x, y))));
+            *p++ = float(std::min(1.0, std::max(worn, Mountain::groomedWash * m.groomed(x, y))));
         }
     }
     return many.data();

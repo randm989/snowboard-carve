@@ -101,6 +101,7 @@ private:
 	double Accumulator = 0.0;
 	double FallTime = 0.0;
 	double RideTime = 0.0;
+	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	double CameraTime = 0.0; // s since the camera last turned
