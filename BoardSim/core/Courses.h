@@ -45,7 +45,7 @@ inline constexpr Level levels[] = {
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
-    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "Three kilometres of open mountain. Follow worn snow into the trees.", levels_::openMountain},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {

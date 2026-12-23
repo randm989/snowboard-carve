@@ -199,7 +199,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
@@ -274,7 +274,6 @@ addEventListener('keydown', e => {
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
   usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
-  if (name === 'Tab') mountain.togglePanel();
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -368,10 +367,8 @@ let lastFall = 0, paused = true, muted = false;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
   keepGhosts();
-  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
+  if (!sim.returned() && mountain.press()) sim.standAgain(); // the snow under a saved spot stays as it was saved
   buildCourse();
-  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
-  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
   const s = read(); up.copy(s.up); sim.cameraRestart();
   keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
@@ -412,13 +409,12 @@ function draw(s, dt) {
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
-let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
-mountain.onPick = at => { startAt = at; sim.top(); settle(); };
+if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
-  mountain.update(x, y); mountain.mark(x, y);
+  mountain.update(x, y);
   if (name) ui.found(name);
 }
 
@@ -482,7 +478,7 @@ if (location.hash.includes('manual')) window.rig = {
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
-  look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  look, startAt(trail, at) { sim.startOn(trail, at); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);

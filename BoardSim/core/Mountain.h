@@ -294,7 +294,7 @@ struct Trail {
 
 class Mountain {
 public:
-    static constexpr double length = 3000, halfWidth = 1000;
+    static constexpr double length = 3000, halfWidth = 3000;
     static constexpr double beyond = 160;      // ground past every edge, m
     static constexpr double treeRoom = 1.3;    // from a worn way to the nearest trunk
     static constexpr double treeTile = 16;     // trees are looked up by squares of this size
@@ -314,11 +314,29 @@ public:
         nx_ = int((length + 2 * beyond) / grid) + 4;
         ny_ = int((2 * halfWidth + 2 * beyond) / grid) + 4;
         base_.resize(size_t(nx_) * size_t(ny_));
-        double z = 0;
+        std::vector<double> valley(1, 0), bowl(1, 0), giants(1, 0);  // how high the middle of each country is, row by row
+        const auto next = [](std::vector<double>& z, double degrees) { z.push_back(z.back() - std::tan(degrees / 57.29578) * grid); };
+        for (int i = 0; i + 1 < nx_; ++i) {
+            const double x = xAt(i) + grid / 2;
+            next(valley, pitch(x));
+            next(bowl, bowlPitch(x));
+            next(giants, giantsPitch(x));
+        }
         for (int i = 0; i < nx_; ++i) {
-            const double x = xAt(i);
-            for (int j = 0; j < ny_; ++j) base_[size_t(i) * size_t(ny_) + size_t(j)] = float(z + shape(x, yAt(j)));
-            z -= std::tan(pitch(x + grid / 2) / 57.29578) * grid;
+            const double x = xAt(i), z = valley[size_t(i)];
+            for (int j = 0; j < ny_; ++j) {
+                const double y = yAt(j), there = country(x, y);
+                double h = there < 1 ? z + shape(x, y) : 0;
+                if (there > 0) {
+                    double other;
+                    if (y < 0) {  // the headwall runs round the bowl, so the sides stay high
+                        const double row = clampTo((bowlRow(x, y) + beyond) / grid, 0, nx_ - 1), part = row - std::floor(row);
+                        other = bowl[size_t(row)] * (1 - part) + bowl[size_t(row) + 1] * part + bowlShape(x, y);
+                    } else other = giants[size_t(i)] + giantsShape(x, y);
+                    h = h * (1 - there) + other * there;
+                }
+                base_[size_t(i) * size_t(ny_) + size_t(j)] = float(h);
+            }
         }
         const double top = bare(0, 0);  // the start is at height 0, like every course
         for (float& h : base_) h -= float(top);
@@ -416,6 +434,23 @@ public:
     void remember(const std::string& name) { for (Place& p : places) if (p.name == name) p.found = true; }
     void forgetFinds() { for (Place& p : places) p.found = false; }
     // Its name, and how many of its sort are found.
+    // Where a ride can start: the top, the groomed runs, the way into the bowl, and the lines found so far.
+    struct Drop { std::string name; int trail, point; };  // the trail is -1 for the top
+    static constexpr double dropSpeed = 5;
+    std::vector<Drop> drops() const {
+        std::vector<Drop> all = {{"The top", -1, 0}};
+        for (size_t i = 1; i < trails.size(); ++i) if (trails[i].groomed) all.push_back({trails[i].name, int(i), 0});  // the first run begins at the top
+        for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == "Big Empty") all.push_back({"The bowl", int(i), 0});
+        for (const Place& p : places) if (p.trail >= 0 && p.found) all.push_back({p.name, p.trail, 0});
+        return all;
+    }
+    // The start itself, and the way it faces.
+    void dropAt(int trail, int point, Vec3& at, Vec3& way) const {
+        const std::vector<Trail::Point>& p = trails[size_t(trail)].points;
+        const size_t a = size_t(std::max(0, std::min(int(p.size()) - 7, point)));
+        at = {p[a].x, p[a].y, 0};
+        way = {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0};
+    }
     std::string tell(int place) const {
         const Place& it = places[size_t(place)];
         int have = 0, all = 0;
@@ -495,6 +530,7 @@ public:
 
     // Finds the trails, from the shape of the ground. Slow; the result is saved with the wear.
     void plan();
+    void planBeyond();  // only those in the country beyond the ridges, for a mountain that has the others
 
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> out = {'M', 'T', 'N', '1'};
@@ -582,15 +618,100 @@ private:
         z += 0.6 * grow::noise(x / 48, y / 48, 24);
         z += 0.10 * grow::noise(x / 21, y / 21, 25);
         // Walls down both sides of the valley.
-        z += 90 * grow::ease((std::fabs(y) - 780 - 60 * grow::noise(x / 300, y > 0 ? 9 : 2, 26)) / 420);
+        z += wall(x, y);
         return z * (0.12 + 0.88 * calm);
     }
+    // They are ridges, with other country behind them and a pass through each.
+    static double wall(double x, double y) {
+        const double out = std::fabs(y), up = out - 780 - 60 * grow::noise(x / 300, y > 0 ? 9 : 2, 26);
+        if (up <= 0) return 0;
+        const double pass = 1.08 * grow::ease((190 - std::fabs(x - 1600 - 1.15 * (out - 780))) / 130);
+        return 90 * grow::ease(up / 420) * (1 - pass);
+    }
+    // How far a spot belongs to the country beyond the ridge on its side, 0 to 1.
+    static double country(double x, double y) { return grow::ease((std::fabs(y) - 1085 - 80 * grow::noise(x / 350, y > 0 ? 3 : 8, 27)) / 520); }
+    static double evenAt(double x) { return 0.12 + 0.88 * grow::ease((x + 20) / 160) * (1 - 0.8 * grow::ease((x - (length - 220)) / 160)); }
+
+    // To the left lies a great open bowl, shaped as a glacier leaves one: a steep round headwall cut by
+    // chutes, a cornice where the wind blows snow over its rim, wide slopes with lips to drop off, and a
+    // canyon between two moraines, the ridges of rubble that the ice pushed aside.
+    static constexpr double bowlMiddle = -2150;
+    static double bowlPitch(double x) {
+        double p = 9.6 + 1.4 * grow::noise(x / 400, 1.5, 5) + 4.2 * grow::ease((x - 330) / 160) * (1 - grow::ease((x - 760) / 260));
+        p += (4 - p) * grow::ease((40 - x) / 60);
+        return p * (1 - grow::ease((x - (length - 130)) / 110)) - 6 * grow::ease((x - length - 30) / 80);
+    }
+    static double bowlRow(double x, double y) {
+        const double off = y - bowlMiddle;
+        return x - 330 * (1 - std::exp(-off * off / 360000)) * grow::ease((x - 40) / 300) * (1 - grow::ease((x - 1500) / 1100));
+    }
+    static double canyon(double x) { return bowlMiddle + 130 * std::sin((x - 1450) / 215) * grow::ease((x - 1450) / 300) * (1 - grow::ease((x - 2500) / 300)); }
+    static double chuteAt(double y) { return 0.5 - 0.5 * std::cos((y - bowlMiddle) / 310 * 6.2831853); }
+    static double bowlShape(double x, double y) {
+        const double wx = x + 70 * grow::noise(x / 500, y / 500, 11), wy = y + 60 * grow::noise(x / 420, y / 420, 12);
+        double z = 9 * grow::noise(wx / 620, wy / 400, 61) + 2.6 * grow::noise(wx / 170, wy / 150, 62) + 0.5 * grow::noise(x / 48, y / 48, 24) + 0.08 * grow::noise(x / 21, y / 21, 25);
+        // Lips: the slope eases off for some thirty metres and then falls away.
+        const double along = (wx + 45 * grow::noise(x / 200, y / 90, 63)) / 118, t = along - std::floor(along), where = grow::ease(1.8 * grow::noise(x / 260, y / 170, 64) + 0.25);
+        z += 2.3 * where * (0.4 + 0.6 * std::max(chuteAt(y), grow::ease((x - 750) / 200))) * (grow::ease(t / 0.8) - grow::ease((t - 0.84) / 0.13)) * grow::ease((x - 300) / 200) * (1 - grow::ease((x - 1500) / 300));
+        // Steep chutes cut into the headwall, with a spur left between them for each worn line.
+        const double row = bowlRow(x, y), chute = chuteAt(y);
+        z -= 20 * chute * grow::ease((row - 370) / 130) * (1 - grow::ease((row - 640) / 700));
+        z += 2.8 * chute * (grow::ease((row - 316) / 36) - grow::ease((row - 356) / 8)) * grow::ease((520 - std::fabs(y - bowlMiddle)) / 120);
+        const double off = std::fabs(y - canyon(x)), crest = std::max(0.0, 1 - std::fabs(off - 165 - 30 * grow::noise(x / 260, y > canyon(x) ? 2 : 7, 65)) / 34);
+        z += 8 * crest * crest * (1.6 - 0.6 * crest) * grow::ease((x - 1500) / 220) * (1 - grow::ease((x - 2150) / 350));
+        z -= 15 * (1 - grow::ease((off - 6) / 34)) * grow::ease((x - 1420) / 260) * (1 - grow::ease((x - 2480) / 320));
+        z += 100 * grow::ease((-y - 2620 - 60 * grow::noise(x / 300, 4, 26)) / 380);
+        return z * evenAt(x) ;
+    }
+
+    // To the right a forest of giants stands on long rolling ground.
+    static double giantsPitch(double x) {
+        double p = 9.7 + 1.6 * grow::noise(x / 380, 2.5, 7) + 0.6 * std::sin(x / 130);
+        p += (4 - p) * grow::ease((40 - x) / 60);
+        return p * (1 - grow::ease((x - (length - 130)) / 110)) - 6 * grow::ease((x - length - 30) / 80);
+    }
+    static double giantsShape(double x, double y) {
+        const double wx = x + 60 * grow::noise(x / 500, y / 500, 11), wy = y + 45 * grow::noise(x / 380, y / 380, 12);
+        double z = 14 * grow::noise(wx / 800, wy / 230, 71) + 6 * grow::noise(wx / 330, wy / 130, 72) + 2 * grow::noise(wx / 120, wy / 85, 73);
+        z += 0.6 * grow::noise(x / 48, y / 48, 24) + 0.10 * grow::noise(x / 21, y / 21, 25);
+        z += 100 * grow::ease((y - 2620 - 60 * grow::noise(x / 300, 6, 26)) / 380);
+        z -= 2.4 * slidden(x, y);
+        return z * evenAt(x);
+    }
+
+    // Where avalanches come down from the ridges into the giants, 0 to 1: open strips straight down the
+    // hill, widening to a fan where they stop.
+    static double slidden(double x, double y) {
+        if (y < 1150 || y > 2950) return 0;
+        double most = 0;
+        for (int i = 0; i < 6; ++i) {
+            const bool outer = i % 2 != 0;  // from the far side of the forest
+            const double x0 = 330 + 390 * i + 90 * grow::chance(i, 1, 46), y0 = outer ? 2860 : 1230, long_ = 420 + 160 * grow::chance(i, 2, 46);
+            const double c = 0.72, s = outer ? -0.69 : 0.69, dx = x - x0, dy = y - y0, along = dx * c + dy * s;
+            if (along < 0 || along > long_) continue;
+            const double off = std::fabs(dy * c - dx * s - 14 * std::sin(along / 95 + i)), half = 13 + 20 * grow::ease((along - 0.55 * long_) / (0.45 * long_));
+            most = std::max(most, grow::ease((half + 6 - off) / 12) * grow::ease(along / 40) * grow::ease((long_ - along) / 40));
+        }
+        return most;
+    }
+
     // How much forest grows at a spot, 0 to 1, before trails are cut.
     static double forest(double x, double y) {
         double f = 0.62 + 0.75 * grow::noise(x / 170, y / 120, 41) + 0.25 * grow::noise(x / 50, y / 50, 42);
+        const double there = country(x, y);
+        if (y > 0) f += there * (0.86 + 0.3 * grow::noise(x / 210, y / 210, 44) - f);
+        else f -= there * (0.25 + 0.75 * (1 - grow::ease((x - 1350 - 160 * grow::noise(y / 210, 5.1, 45)) / 700)));  // the bowl is bare down to the canyon
+        if (y > 0) f *= 1 - slidden(x, y);
+        else if (there > 0) {  // at the edge of the open, wind and drifts let the forest grow only in ribbons
+            const double ribbon = std::sin((y + 26 * grow::noise(x / 130, y / 300, 47)) / 4.6), edge = there * (1 - grow::ease((x - 1900) / 350));
+            f *= 1 - edge * grow::ease((0.55 - ribbon) / 0.5);
+            f += edge * 0.5 * grow::ease((ribbon - 0.4) / 0.4) * grow::ease((x - 1330 - 160 * grow::noise(y / 210, 5.1, 45)) / 160) * grow::ease(1.2 * grow::noise(x / 75, y / 40, 48) + 0.6);
+        }
         f = std::max(0.0, std::min(1.0, f));
         return f * grow::ease((x - 140 - 90 * grow::noise(y / 160, 3.3, 43)) / 260);  // the tree line
     }
+    // Trees grow taller and stand further apart among the giants.
+    static double giant(double x, double y) { return y > 0 ? country(x, y) : 0; }
 
     // Everything that follows from the trails: groomed snow, trees and the lookup.
     void settle() {
@@ -649,7 +770,7 @@ private:
                 const double steep = std::hypot(z(2, 0) - z(-2, 0), z(0, 2) - z(0, -2)) / (4 * grid);
                 const double hollow = z(2, 0) + z(-2, 0) + z(0, 2) + z(0, -2) - 4 * z(0, 0);  // m, positive in a dip
                 const double stays = 1 - 0.8 * grow::ease((steep - 0.42) / 0.2), gathers = grow::ease((steep - 0.08) / 0.14) * grow::ease((off - 4) / 12);
-                const double most = 0.20 + 0.32 * grow::noise(xAt(i) / 85, yAt(j) / 65, 81) + 0.12 * std::max(-1.0, std::min(1.0, hollow / 1.5));
+                const double most = 0.20 + 0.32 * grow::noise(xAt(i) / 85, yAt(j) / 65, 81) + 0.12 * std::max(-1.0, std::min(1.0, hollow / 1.5)) + (yAt(j) < 0 ? 0.12 * country(xAt(i), yAt(j)) : 0);
                 deep_[size_t(i) * size_t(ny_) + size_t(j)] = float((surfaces::medium.depth + std::max(0.0, std::min(0.5, most) - surfaces::medium.depth) * gathers) * stays * clear);
             }
     }
@@ -673,7 +794,7 @@ private:
             }
         std::sort(all.begin(), all.end(), [](const Quiet& a, const Quiet& b) { return a.room != b.room ? a.room > b.room : a.x != b.x ? a.x < b.x : a.y < b.y; });
         for (const Quiet& q : all) {
-            bool apart = quiet.size() < 40;
+            bool apart = quiet.size() < 110;
             for (const Quiet& o : quiet) apart = apart && std::hypot(o.x - q.x, o.y - q.y) > 170;
             if (apart) quiet.push_back(q);
         }
@@ -698,6 +819,8 @@ private:
             const uint32_t pick = luck % 1000;
             t.kind = uint8_t(pick > 975 ? 4 : pick > 830 ? 3 : pick % 3);
             t.size = 0.85f + 0.4f * float((luck >> 10) & 255) / 255.0f;
+            if (t.kind < 3) t.size *= float(1 + 0.75 * giant(x, y));
+            t.size *= float(1 - 0.5 * country(x, y) * (1 - grow::ease((x - (y > 0 ? 260 : 1450)) / 550)));  // stunted by the wind near the tree line
             t.turn = float((luck >> 18) & 255) / 256.0f;
             trees_[size_t(i) * size_t(treeNY) + size_t(j)].push_back(t);
         };
@@ -731,7 +854,7 @@ private:
                     if (n.away < 3.4) continue;
                     f = std::max(f, 0.75 * grow::ease((x - 100) / 200));  // a line is a gap in thick forest, or nobody would need it
                 }
-                if (grow::chance(i, j, 33) < 0.68 * f) put(x, y, grow::hash(i, j, 34));
+                if (grow::chance(i, j, 33) < 0.68 * f * (1 - 0.35 * giant(x, y))) put(x, y, grow::hash(i, j, 34));
             }
         }
     }
@@ -812,12 +935,13 @@ private:
 
     // The cheapest way down from one place to another, ten metres at a time.
     std::vector<Trail::Point> descend(const Wish& w, double y0, double y1) const {
-        const int nx = int((w.x1 - w.x0) / dx), ny = 361, ways = 5;  // y from -900 to 900
-        const auto yOf = [](int j) { return (j - 180) * dy; };
+        constexpr int mid = int((Mountain::halfWidth - 100) / dy), ny = 2 * mid + 1, ways = 5;
+        const int nx = int((w.x1 - w.x0) / dx);
+        const auto yOf = [](int j) { return (j - mid) * dy; };
         const auto index = [&](int j, int k) { return size_t(j * ways + k); };
         std::vector<double> cost(size_t(ny * ways), 1e18), next;
         std::vector<std::vector<int8_t>> back(size_t(nx) + 1, std::vector<int8_t>(size_t(ny * ways), -1));
-        const int j0 = int(std::lround(y0 / dy)) + 180, j1 = int(std::lround(y1 / dy)) + 180;
+        const int j0 = int(std::lround(y0 / dy)) + mid, j1 = int(std::lround(y1 / dy)) + mid;
         for (int k = 0; k < ways; ++k) cost[index(j0, k)] = 0;
         const size_t across = size_t(ny);
         std::vector<double> high(across), low(across), crowd(across);
@@ -909,7 +1033,8 @@ private:
             const double wave = w.wave * (1 + 0.22 * grow::noise(i / 90.0, 1.5, seed)) * (0.8 + 0.2 * std::max(0.4, std::min(1.8, grade / 0.15)));
             const double k = 6.2831853 / wave;
             phase += k;
-            const double size = std::min(8.0, w.bend / (k * k)) * (1 + 0.25 * grow::noise(i / 70.0, 8.5, seed));
+            const double sharp = std::min(w.bend, 0.0090 / std::max(0.05, grade));  // on a headwall only wide turns hold
+            const double size = std::min(8.0, sharp / (k * k)) * (1 + 0.25 * grow::noise(i / 70.0, 8.5, seed));
             const double ends = grow::ease(i / 40.0) * grow::ease((n - i) / 40.0);
             const double off = size * ends * std::sin(phase);
             path.push_back({spine[size_t(i)].x + rx * off, spine[size_t(i)].y + ry * off});
@@ -948,6 +1073,32 @@ inline void Mountain::plan() {
         // Long ways round, from one place to the next.
         {"The Trapline", false, 14, 120, 2800, 0, 0, 0, 0, 0, 0.12, 54, 0.044, {{760, -330}, {1100, -530}, {1450, -600}, {1850, -480}, {2100, -430}}},
         {"Far Side", false, 11, 1130, 2420, 1, 1, 0, 0, 0, 0.12, 54, 0.044, {{1450, 640}, {1850, 600}}},
+    };
+    for (const auto& w : wishes) finder.find(w);
+    planBeyond();
+}
+
+inline void Mountain::planBeyond() {
+    deep_.clear();
+    TrailFinder finder(*this);
+    std::vector<Trail::Point> down;  // the canyon's floor
+    for (double x = 1560; x < 2720; x += 80) down.push_back({x, canyon(x)});
+    const TrailFinder::Wish wishes[] = {
+        // The forest of giants. A wide run through it, reached over the pass or from its own top.
+        {"Slow Sunday", true, 0, 0, 2990, -1, -1, 1750, 2050, 0, 0.15, 0, 0, {{700, 1880}, {1500, 1820}, {2300, 2000}}},
+        {"Cathedral", false, 44, 170, 2350, 12, 12, 0, 0, 2250, 0.13, 62, 0.037},
+        {"Slipstream", false, 52, 420, 1560, 12, 12, 0, 0, 1640, 0.14, 72, 0.029},
+        {"Owl Light", false, 24, 1250, 2700, 12, 12, 0, 0, 1700, 0.13, 50, 0.048},
+        {"Root and Branch", false, 16, 1650, 2900, 12, -1, 0, 2400, 2500, 0.13, 46, 0.054},
+        {"The Long Quiet", false, 13, 420, 2900, 12, -1, 0, 2450, 0, 0.13, 56, 0.043, {{1400, 2430}, {2200, 2560}}},
+        {"Over the Gap", false, 28, 300, 2800, 1, -1, 0, 1800, 0, 0.13, 70, 0.033, {{900, 540}, {1300, 640}, {1600, 800}, {2070, 1190}}},
+        // The bowl: long turns in the open, then the canyon.
+        {"Overhang", false, 12, 190, 1480, -1, -1, -2150, -2150, 0, 0.15, 84, 0.030, {{420, -2150}, {800, -2150}}},
+        {"Big Empty", false, 8, 190, 1900, -1, -1, -1840, -1780, 0, 0.15, 92, 0.032, {{420, -1840}, {760, -1840}, {1150, -1880}, {1500, -1960}}},
+        {"Skyline", false, 6, 190, 2300, -1, -1, -2460, -2470, 0, 0.15, 92, 0.029, {{420, -2460}, {760, -2460}, {1300, -2480}}},
+        {"The Narrows", false, 38, 1480, 2780, 19, -1, 0, -2150, 0, 0.15, 64, 0.036, down},
+        {"Low Tide", false, 15, 1850, 2950, 20, -1, 0, -1700, -1650, 0.13, 54, 0.044},
+        {"The Smuggler", false, 20, 300, 2800, 0, -1, 0, -1700, 0, 0.13, 58, 0.040, {{900, -420}, {1300, -600}, {1600, -800}, {2070, -1190}}},
     };
     for (const auto& w : wishes) finder.find(w);
     finder.done();
