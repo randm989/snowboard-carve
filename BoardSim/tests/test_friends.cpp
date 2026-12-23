@@ -92,7 +92,25 @@ static Seen watch(const Course& c, const Weather& w, unsigned seed, bool naive) 
     return r;
 }
 
+// A friend in a track lies in it, wherever the hill is, and a ghost of that ride lies on the snow.
+static void inTracks() {
+    const Course c(CourseId::BunnyHill);
+    Moment m;
+    m.s.pos = {60, 0, c.height(60, 0) - 0.3};
+    m.s.rut = -0.3;
+    const Moment got = Moment::unpack(m.pack().data());
+    Moment live = got, ghost = got;
+    live.settle(c, true);
+    ghost.settle(c, false);
+    CHECK(std::fabs(got.s.rut + 0.3) < 0.011 && std::fabs(got.s.pos.z - m.s.pos.z) < 0.006, "how deep a track is comes across: %.2f m", got.s.rut);
+    CHECK(std::fabs(live.s.pos.z - m.s.pos.z) < 0.02 && std::fabs(ghost.s.pos.z - c.height(60, 0)) < 0.001, "a friend lies in the track, and a ghost on the snow");
+    m.s.pos.z = -1200;
+    m.s.rut = 0.12;
+    CHECK(std::fabs(Moment::unpack(m.pack().data()).s.pos.z + 1200) < 0.006, "also far down a big mountain");
+}
+
 int main() {
+    inTracks();
     FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb");
     file.resize(1 << 25);
     file.resize(f ? std::fread(file.data(), 1, file.size(), f) : 0);
