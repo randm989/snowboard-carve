@@ -241,6 +241,8 @@ private:
         const double half = width / 2, reach = std::hypot(len / 2, half) + 0.05;
         const double scrape = tune.comb * smooth(std::fabs(slip) / 1.5);
         const Vec3 n = ground.normal;
+        // Hard snow and ice hardly give way, but an edge scratches them. A flat base only dulls them.
+        const double hard = clamp((0.85 - loose) / 0.35, 0, 1), bite = clamp(std::fabs(tilt) / 0.08, 0, 1);
         double moved = 0;
         for (int iy = index(s.pos.y - reach); iy <= index(s.pos.y + reach); ++iy) {
             for (int ix = index(s.pos.x - reach); ix <= index(s.pos.x + reach); ++ix) {
@@ -255,6 +257,11 @@ private:
                 if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));
                 // A cell the board only half covers goes half as deep, or a thin line comes out in steps.
                 if (base < 0) base *= clamp((half + cell / 2 - std::fabs(v)) / cell, 0, 1);
+                if (hard > 0 && inside(ix, iy)) {
+                    const double scratch = 0.3 + bite * (clamp(1.5 - std::fabs(half - v * side) / cell, 0, 1) - 0.3);
+                    Cell& c = edit(ix, iy);
+                    c.worn = std::max(c.worn, float(0.6 * hard * scratch));
+                }
                 const double over = at(ix, iy).height - base;
                 if (over <= 0 || !inside(ix, iy)) continue;
                 Cell& c = edit(ix, iy);

@@ -78,7 +78,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
-	value -= ice * (0.16 + 0.34 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
+	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
 
 	// The track. Each way of riding marks the snow its own way, and all of it comes from the heights:
 	// a glide is a shallow band between two thin lines, a carve one narrow deep cut with snow turned up
@@ -96,6 +96,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// Turned-up snow is white paint where it faces the light, and holds a little shade behind.
 	float heap = smoothstep(0.002, 0.014, here.x) * saturate(here.y * 3.0);
 	value += heap * (0.24 * saturate(0.6 - turned * 3.0) + 0.6 * saturate(here.x));
+	// Ice hardly dents. What touched it left a pale, brushed scratch in the dark sheen.
+	value = lerp(value, 0.93, saturate(ice * 1.6) * saturate(here.y * 2.0) * (1.0 - pressed) * (0.35 + 0.65 * smoothstep(0.30, 0.62, drag)));
 	value = max(value, 0.34 - 0.24 * cut); // only a deep cut goes to solid ink
 	return clamp(value, 0.06, 1.0);
 }
