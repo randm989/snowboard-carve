@@ -17,7 +17,7 @@ class URideSound : public UDeveloperSettings
 
 public:
 	/** Loudness of everything. */
-	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Volume = 0.6f;
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Volume = 0.8f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Glide;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hold;
