@@ -1,12 +1,14 @@
 #pragma once
 
 #include "BoardSim.h"
+#include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
 #include "RiderPose.h"
+#include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
@@ -43,14 +45,22 @@ public:
 	bool HasDualSense() const { return DualSense.IsConnected(); }
 	double GetFinishTime() const { return FinishTime; }
 	const board::LessonView& GetLesson() const { return Lessons.view(); }
+	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
+	const board::Coach& GetCoach() const { return Coach; }
 
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();
-	/** From the top of the course, or the start of the lesson. */
+	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
+	void SaveSpot();
+	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
+	void ReturnToSpot();
+	/** What to say about saved spots, and how strongly. */
+	const board::SavedSpots& GetSpots() const { return Spots; }
 
 	/** Toes on the left. Changes which way the rider faces, not the physics. */
 	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
@@ -60,6 +70,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
+	board::WholeRide GetWholeRide();
 	void Raise(board::CourseId Id, double Steepness);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
@@ -70,6 +81,8 @@ private:
 	rider::Animator Animator;
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
+	board::Coach Coach;
+	board::SavedSpots Spots;
 	FDualSensePad DualSense;
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
@@ -83,6 +96,8 @@ private:
 	double RideTime = 0.0;
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
+	double CameraTime = 0.0; // s since the camera last turned
+	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 

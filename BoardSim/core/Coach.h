@@ -1,0 +1,214 @@
+// Coach: after any fall, the smallest change that would have kept the rider up.
+// Standard C++17, no engine dependency. It only reads the simulation.
+//
+// It keeps the last moments of the ride. After a fall it rides them again with a little more or
+// less of one input, tries bigger changes until one works, and puts that one into words. The
+// advice has therefore been tried in the same physics, on the same ground.
+//
+//     coach.reset();                          with every new ride
+//     coach.record(sim.s, input, dt);         after every step, with the input it was given
+//     coach.advise(course, sim.tune);         once State::fall is set
+//
+// `glimpse` looks back at how lean and edge came apart, for a player who asks to see it.
+// `think` does the same work a few replays at a time, for a host that cannot spare the frame.
+#pragma once
+#include "Courses.h"
+#include "Lessons.h"
+#include <string>
+#include <vector>
+
+namespace board {
+
+struct Advice {
+    enum Kind { None, Lean, Feet, Both, Twist } kind = None;  // which input to change; Twist is to leave it alone
+    double lean = 0, feet = 0;  // how much to add, in input units; positive is to the board's right
+    double before = 0;    // s before hitting the snow: the last moment at which it would still have worked
+    std::string line;     // what to do differently; controls stand in square brackets, as in Lessons.h
+};
+
+// One moment before a fall, for a look back at it. Angles are State's, positive to the board's right.
+struct Glimpse {
+    double before = 0;    // s before the fall
+    double lean = 0;      // where the body was
+    double matched = 0;   // the lean the ground was asking for
+    double edge = 0;
+    double strain = 0;
+    double saved = 0;     // where the body would have been with the advice; the same as `lean` without any
+};
+
+class Coach {
+public:
+    bool goofy = false;
+    Device device = Device::Keyboard;
+
+    void reset() { count_ = 0; fallen_ = false; begin(); }
+
+    void record(const State& s, const Input& in, double dt) {
+        if (fallen_) return;
+        dt_ = dt;
+        if (s.fall != Fall::None) { fallen_ = true; end_ = s; begin(); return; }
+        if (log_.empty()) log_.resize(kept);
+        log_[count_++ % kept] = {s, in};
+    }
+
+    const Advice& advise(const Course& course, const Tuning& tune) {
+        while (!think(course, tune)) {}
+        return advice_;
+    }
+
+    // Up to `replays` replays of about 2.5 s each. True once the advice is ready.
+    bool think(const Course& course, const Tuning& tune, int replays = 4) {
+        // Nothing the rider does with their balance would have moved the tree or softened the drop.
+        if (!fallen_ || end_.fall == Fall::Crumpled || end_.fall == Fall::Collided || held() < 0.3 / dt_) done_ = true;
+        for (; !done_ && replays > 0; --replays) {
+            if (advice_.kind == Advice::None) look(course, tune);
+            else later(course, tune);
+        }
+        return done_;
+    }
+
+    const Advice& advice() const { return advice_; }
+
+    // The last 1.5 s, oldest first, once the advice is ready. The host decides whether to show it.
+    size_t glimpses() const { return fallen_ ? std::min(held(), size_t(1.5 / dt_)) : 0; }
+    Glimpse glimpse(size_t i) const {
+        const size_t k = held() - glimpses() + i;
+        const State& s = at(k).s;
+        return {double(held() - k) * dt_, s.lean, s.balancedLean, s.edge, s.strain, k < saved_.size() ? saved_[k] : s.lean};
+    }
+
+private:
+    struct Moment { State s; Input in; };
+    static constexpr size_t kept = 216;       // 1.8 s at 120 Hz
+    static constexpr double beyond = 0.5;     // s it has to stay up past the fall
+    static constexpr double sizes[] = {0.08, 0.15, 0.25, 0.4, 0.6, 0.9};
+    static constexpr int kinds = 5;           // lean left, lean right, weight left, weight right, no twist
+    static constexpr int both = 6;            // lean and weight together, when neither is enough alone
+
+    std::vector<Moment> log_;
+    std::vector<double> saved_;
+    size_t count_ = 0;
+    State end_;
+    double dt_ = 1.0 / 120;
+    bool fallen_ = false, done_ = false;
+    int size_ = 0, kind_ = 0, best_ = -1;
+    double calmest_ = 0;
+    size_t start_ = 0;
+    Advice advice_;
+
+    size_t held() const { return std::min(count_, kept); }
+    const Moment& at(size_t i) const { return log_[(count_ - held() + i) % kept]; }
+
+    void begin() {
+        done_ = false;
+        size_ = kind_ = 0;
+        best_ = -1;
+        start_ = 0;
+        advice_ = {};
+        saved_.clear();
+    }
+
+    // The side the rider went down on. Advice that sends them further that way can be true, when an
+    // earlier wobble set the fall up, but it reads as nonsense, so it is never given.
+    bool sensible(int kind) const {
+        const double down = end_.lean > 0 ? 1 : -1, way = kind % 2 ? 1 : -1;
+        if (kind == 4) return end_.fall != Fall::OverEdged;
+        if (kind < 2) return way != down;
+        return end_.fall == Fall::CaughtEdge ? way != down : way == down;
+    }
+
+    // The change a kind and size stand for.
+    Advice changed(int kind, double size) const {
+        Advice a;
+        const double down = end_.lean > 0 ? 1 : -1;
+        a.kind = kind == both ? Advice::Both : kind == 4 ? Advice::Twist : kind < 2 ? Advice::Lean : Advice::Feet;
+        if (kind == both) {
+            a.lean = -down * size;
+            a.feet = (end_.fall == Fall::CaughtEdge ? -down : down) * size;
+        } else if (kind < 4) (kind < 2 ? a.lean : a.feet) = kind % 2 ? size : -size;
+        return a;
+    }
+
+    void look(const Course& course, const Tuning& tune) {
+        const int sizeCount = int(sizeof(sizes) / sizeof(sizes[0]));
+        if (kind_ == both || (sensible(kind_) && (kind_ < 4 || (size_ == 2 && twisting() > 0.3)))) {
+            const double strain = replay(changed(kind_, sizes[size_]), 0, course, tune);
+            if (strain < 1 && (best_ < 0 || strain < calmest_)) { best_ = kind_; calmest_ = strain; }
+        }
+        if (kind_ != both && ++kind_ < kinds) return;
+        if (best_ >= 0) {
+            advice_ = changed(best_, sizes[size_]);
+            advice_.before = double(held()) * dt_;
+            replay(advice_, 0, course, tune, &saved_);
+            say();
+            return;
+        }
+        if (kind_ != both) kind_ = 0;
+        if (++size_ < sizeCount) return;
+        if (kind_ == both) done_ = true;
+        else { kind_ = both; size_ = 0; }
+    }
+
+    // How long the rider could have left it.
+    void later(const Course& course, const Tuning& tune) {
+        start_ += size_t(0.15 / dt_ + 0.5);
+        if (start_ >= held() || replay(advice_, start_, course, tune) >= 1) { done_ = true; return; }
+        advice_.before = double(held() - start_) * dt_;
+    }
+
+    // The worst strain after the moment of the fall, or a big number if the rider still goes down.
+    double replay(const Advice& a, size_t from, const Course& course, const Tuning& tune, std::vector<double>* leans = nullptr) const {
+        const size_t n = held(), past = size_t(beyond / dt_);
+        BoardSim sim;
+        sim.tune = tune;
+        sim.s = at(from).s;
+        double worst = 0;
+        if (leans) leans->assign(1, sim.s.lean);
+        for (size_t i = from + 1; i < n + past; ++i) {
+            Input in = at(std::min(i, n - 1)).in;
+            in.lean = clamp(in.lean + a.lean * sim.s.travel);
+            const double feet = clamp(in.right - in.left + a.feet);
+            if (a.feet != 0) { in.left = std::max(0.0, -feet); in.right = std::max(0.0, feet); }
+            if (a.kind == Advice::Twist) in.twist = 0;
+            sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt_);
+            if (sim.s.fall != Fall::None) return 100;
+            if (leans && i < n) leans->push_back(sim.s.lean);
+            if (i >= n) worst = std::max(worst, sim.s.strain);
+        }
+        return worst;
+    }
+
+    // Means over the last moments, to the board's right.
+    double leaning() const { return mean([](const Moment& m) { return m.in.lean * m.s.travel; }); }
+    double standing() const { return mean([](const Moment& m) { return m.in.right - m.in.left; }); }
+    double twisting() const { return mean([](const Moment& m) { return std::fabs(m.in.twist); }); }
+    template <class What> double mean(What what) const {
+        double sum = 0;
+        for (size_t i = 0; i < held(); ++i) sum += what(at(i));
+        return sum / double(std::max<size_t>(1, held()));
+    }
+
+    // "less lean over your heels [L2]". Naming the side they were already on reads more plainly.
+    std::string part(bool body, double change, double was) const {
+        const char* feet[3][2] = {{"J", "L"}, {"L2", "R2"}, {"LT", "RT"}};
+        const char* stick[3][2] = {{"A", "D"}, {"left stick", "left stick"}, {"left stick", "left stick"}};
+        const bool less = was * change < 0 && std::fabs(was) > 0.7 * std::fabs(change);
+        const bool right = less != (change > 0);  // the side of the board that is named
+        const char* key = body ? stick[int(device)][right == (end_.travel > 0)] : feet[int(device)][right];
+        return std::string(less ? "less " : "more ") + (body ? "lean over" : "weight on") + " your " + (right == goofy ? "heels" : "toes") + " [" + key + "]";
+    }
+
+    void say() {
+        const double size = std::max(std::fabs(advice_.lean), std::fabs(advice_.feet));
+        std::string text = size < 0.12 ? "A touch " : size < 0.3 ? "A little " : "A lot ";
+        if (advice_.kind == Advice::Twist) text = std::string("Letting go of the twist ") + (device == Device::Keyboard ? "[Q] [E]" : "[right stick]");
+        if (advice_.lean != 0) text += part(true, advice_.lean, leaning());
+        if (advice_.kind == Advice::Both) text += " and ";
+        if (advice_.feet != 0) text += part(false, advice_.feet, standing());
+        advice_.line = text + " would have held it.";
+    }
+
+    static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
+};
+
+}  // namespace board

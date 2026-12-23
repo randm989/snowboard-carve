@@ -1,20 +1,16 @@
 #include "TestCourse.h"
 
-#include "Components/DirectionalLightComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
-#include "Components/SkyLightComponent.h"
-#include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
+#include "SceneryActor.h"
 #include "SnowCover.h"
 
 namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
-	constexpr double Behind = 25.0, Beyond = 120.0, Side = 90.0, Strip = 6.0;
-	// Set with -inkcheck. SkyOnWhite is what a sky of strength 1 makes of a white surface, as measured there.
-	constexpr float SunLight = 2.89f, SkyLight = 1.235f, SkyOnWhite = 0.405f;
+	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Side = board::Scenery::hillSide, Strip = 6.0;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
 
@@ -60,34 +56,13 @@ namespace
 ATestCourse::ATestCourse()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-
-	// A low sun from ahead and to the left, so the rider throws a long shadow. The ink pass only
-	// needs light and shade, so sun and sky are white. Together they bring bare snow to 0.8,
-	// which it reads as paper; the Check setting of M_Ink shows that number.
-	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
-	Sun->SetupAttachment(RootComponent);
-	Sun->SetMobility(EComponentMobility::Movable);
-	Sun->SetRelativeRotation(FRotator(-28.0, 128.0, 0.0));
-	Sun->SetIntensity(SunLight);
-	// Shadow maps, used when virtual ones are off: sharpest near the rider, gone past the last cascade.
-	Sun->SetDynamicShadowDistanceMovableLight(8000.0f);
-	Sun->SetDynamicShadowCascades(3);
-	Sun->SetCascadeDistributionExponent(2.5f);
-
-	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
-	Sky->SetupAttachment(RootComponent);
-	Sky->SetMobility(EComponentMobility::Movable);
-	Sky->SourceType = SLS_SpecifiedCubemap;
-	Sky->bLowerHemisphereIsBlack = false;
-	Sky->SetIntensity(SkyLight);
 }
 
 void ATestCourse::BeginPlay()
 {
 	Super::BeginPlay();
-	Sky->SetCubemap(LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube")));
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
-	Snow->SetLight(Sun->GetForwardVector() * (-SunLight / UE_PI), SkyLight * SkyOnWhite);
+	Scenery = GetWorld()->SpawnActor<AScenery>();
 }
 
 void ATestCourse::Build(board::CourseId Id, double Steepness)
@@ -107,6 +82,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		LoadMountain();
 	}
 	Course = MakeUnique<board::Course>(Id, Steepness);
+	Snow->ShowOldTracks(!Course->mountain);
 	if (Course->mountain)
 	{
 		if (!Stream)
@@ -115,6 +91,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		}
 		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
 		BuildPoles();
+		Scenery->Build(*Course, Snow); // only the light
 		return;
 	}
 	BuildHill();
@@ -125,8 +102,8 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 			BuildFeature(Feature);
 		}
 	}
-	BuildTrees();
 	BuildPoles();
+	Scenery->Build(*Course, Snow);
 }
 
 void ATestCourse::Follow(const FVector& Eye)
@@ -134,6 +111,22 @@ void ATestCourse::Follow(const FVector& Eye)
 	if (Stream)
 	{
 		Stream->Follow(Eye);
+	}
+}
+
+void ATestCourse::NoteRide(const board::State& State)
+{
+	if (Course->mountain)
+	{
+		AMountainStream::NoteRide(State);
+	}
+}
+
+void ATestCourse::PressRide()
+{
+	if (Stream)
+	{
+		Stream->PressRide();
 	}
 }
 
@@ -160,7 +153,7 @@ void ATestCourse::BuildHill()
 
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Strip)
 	{
-		UProceduralMeshComponent* Mesh = AddSurface(true);
+		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
 		FSheet Sheet;
 		for (int32 I = 0; I <= Along; ++I)
 		{
@@ -220,47 +213,13 @@ UHierarchicalInstancedStaticMeshComponent* ATestCourse::AddInstances(UStaticMesh
 	return Copies;
 }
 
-void ATestCourse::BuildTrees()
-{
-	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
-	if (Kinds.Num() < 3)
-	{
-		return;
-	}
-	TArray<TArray<FTransform>> Places;
-	Places.SetNum(Kinds.Num());
-	FRandomStream Random(7);
-	const auto Plant = [&](double X, double Y)
-	{
-		const float Luck = Random.FRand();
-		const int32 Kind = Luck > 0.955f ? Kinds.Num() - 1 : Luck > 0.8f ? Kinds.Num() - 2 : Random.RandHelper(Kinds.Num() - 2);
-		Places[Kind].Emplace(FRotator(0.0, Random.FRandRange(0.0f, 360.0f), 0.0), ToWorld(X, Y, Course->hill(X, Y)), FVector(Random.FRandRange(0.85f, 1.2f)));
-	};
-	for (const board::Feature& Feature : Course->features)
-	{
-		if (Feature.kind == board::Feature::Trunk)
-		{
-			Plant((Feature.x0 + Feature.x1) / 2, (Feature.y0 + Feature.y1) / 2);
-		}
-	}
-	for (int32 Index = 0; Index < FMath::RoundToInt32(Course->length); ++Index) // lining the sides, outside the course
-	{
-		const double Out = board::Course::halfWidth + 2.0 + Random.FRandRange(0.0f, 40.0f);
-		Plant(Random.FRand() * (Course->length + Beyond) - 10.0, Index % 2 ? Out : -Out);
-	}
-	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
-	{
-		AddInstances(Kinds[Kind].LoadSynchronous(), Places[Kind]);
-	}
-}
-
-void ATestCourse::ShowMarks(const board::Lessons& Lessons)
+void ATestCourse::ShowMarks(const board::Lessons& Lessons, const board::Vec3* Spot)
 {
 	if (Marks)
 	{
 		Marks->ClearAllMeshSections();
 	}
-	if (Lessons.markCount() == 0)
+	if (Lessons.markCount() == 0 && !Spot)
 	{
 		return;
 	}
@@ -282,6 +241,13 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons)
 			}
 		}
 	};
+	if (Spot)
+	{
+		for (const double Side : {-0.9, 0.9})
+		{
+			Band(Spot->x - 0.15, Spot->y + Side - 0.17, Spot->x + 0.15, Spot->y + Side + 0.17);
+		}
+	}
 	for (int32 Index = 0; Index < Lessons.markCount(); ++Index)
 	{
 		const board::LessonMark Mark = Lessons.mark(Index);

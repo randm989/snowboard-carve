@@ -5,7 +5,8 @@
 // ride is about to go wrong, and grow with the strain on the rider's balance, so they are heard
 // before a fall and fade if the rider saves it:
 //   slipping  leaning further than the edge holds, or the edge starting to break loose
-//   biting    the edge or a heap of snow pushing harder than the lean can match
+//   biting    the edge or a heap of snow pushing harder than the lean can match, or a fast skid
+//             about to lose the edge that keeps it from tripping
 // In the air only the wind is left.
 #pragma once
 #include "BoardSim.h"
@@ -24,6 +25,8 @@ public:
     double halfway = 0.3;      // side force at which holding is half as loud as it ever gets, g
     double warnFrom = 0.35;    // strain at which a warning can first be heard
     double warnFull = 1.1;     // strain at which it is as loud as it gets
+    double foresee = 0.15;     // how far ahead a thinning edge is judged, s
+    double thinFrom = 2.5;     // sideways speed at which a flat board starts to be a danger, m/s
     double settle = 0.04;      // how fast loudness follows the ride, s
 
     void reset() { *this = SoundFeel{}; }
@@ -50,11 +53,18 @@ public:
             const double warning = moving * rise(s.strain, warnFrom, warnFull);
             const double loosening = moving * rise(std::fabs(s.edge), 0.03, 0.1) * rise(s.slipAngle, 0.10, 0.35) * (1 - s.skid);
             const double heap = rise(std::fabs(s.pile * s.slip), 0.1, 0.6);
+            // Skidding across fast, only the raised side keeps the snow from tripping the board. Hear
+            // it as that edge thins, judged by where the feet are heading, because once the board
+            // is flat it is too late to act.
+            const double soon = s.edge + limit((s.edge - edge_) / dt * foresee, 0.3);
+            const double raised = std::max(0.0, -(s.slip < 0 ? -1 : 1) * soon);
+            const double thin = snow * rise(std::fabs(s.slip), thinFrom, thinFrom + 3) * (1 - rise(raised, 0.04, 0.16));
             want[Slipping] = std::max(warning * over, 0.8 * loosening);
-            want[Biting] = std::max(s.catching ? 1.0 : 0.0, std::max(warning * (1 - over), heap));
+            want[Biting] = std::max(s.catching ? 1.0 : 0.0, std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
         } else if (!s.airborne) {
             want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
+        edge_ = s.edge;
         const double follow = 1 - std::exp(-dt / settle);
         for (int i = 0; i < LoopCount; ++i) level[i] += (want[i] - level[i]) * follow;
         pitch += (0.75 + 0.5 * rise(speed, 1, 16) - pitch) * follow;
@@ -67,7 +77,8 @@ public:
     }
 
 private:
-    double falling_ = 0, airTime_ = 0;
+    double falling_ = 0, airTime_ = 0, edge_ = 0;
+    static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;
     static double rise(double v, double from, double to) {
         const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from)));
