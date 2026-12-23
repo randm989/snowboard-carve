@@ -107,6 +107,10 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
+## Opening film
+
+A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.
+
 ## Browser page
 
     npm install --no-save three@0.188.0 esbuild

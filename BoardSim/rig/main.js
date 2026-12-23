@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
 import mountainBin from 'mountain';
+import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
@@ -372,17 +373,32 @@ function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); ca
 addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
 for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
 
+// The opening film, if the page was built with one. A normal visit begins with it, and so does a test that asks with #film.
+const film = $('film').firstElementChild, filmed = filmUrl && (!location.hash || wanted.has('film'));
+if (filmed) {
+  film.src = filmUrl; $('film').hidden = false; sim.uiFilm();
+  film.play().catch(() => { film.muted = true; film.play().catch(() => {}); }); // a browser allows sound only after a click or key
+}
+function runFilm() {
+  if ($('film').hidden) return 1;
+  const picture = sim.uiFilmPicture(), sound = sim.uiFilmSound();
+  $('film').style.opacity = picture; film.volume = muted ? 0 : 0.8 * ui.settings.volume * sound;
+  if (!picture && !sound) { film.pause(); film.removeAttribute('src'); film.load(); $('film').hidden = true; }
+  return 1 - sound; // what is left for the mountain's own
+}
+
 // The menus go first: they say whether the ride moves.
 const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
-  const now = ui.step(pad, dt);
+  sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
+  const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
-  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69)); // the wind goes on behind a menu
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { look.render(scene, camera); ui.draw(); }

@@ -365,6 +365,11 @@ EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, doub
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
+// The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
+EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
+EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
+EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
+EXPORT(uiFilmSound) double uiFilmSound() { return menu.filmSound(); }
 EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x; menuIn.mouseY = y; menuIn.click = click != 0; }
 // One frame of the menus, and what they ask for. Tells the page: hold the ride still, the rider was
 // put somewhere, the marks on the snow changed, the settings changed, quit.

@@ -11,12 +11,14 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MountainStream.h"
 #include "LifeActor.h"
+#include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
@@ -58,6 +60,7 @@ ARiderPawn::ARiderPawn()
 	Figure->SetBoundsScale(3.0f); // a fall carries the rider well outside the standing pose
 
 	Sound = CreateDefaultSubobject<URideSoundPlayer>(TEXT("Sound"));
+	Film = CreateDefaultSubobject<UOpeningFilm>(TEXT("Film"));
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
@@ -104,6 +107,7 @@ void ARiderPawn::BeginPlay()
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StoreSettings();
+	Film->PutAway();
 	DualSense.Close();
 	Super::EndPlay(Reason);
 }
@@ -226,6 +230,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.stickX = DualSense.IsConnected() ? DualSense.Get().leftX : OtherX;
 	In.stickY = DualSense.IsConnected() ? DualSense.Get().leftY : -OtherY;
 	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), static_cast<double>(FMath::Max(Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis), Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis))));
+	In.filmLeft = Film->GetSecondsLeft();
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
 	In.hasPad = DualSense.IsConnected() || bOtherPad;
 
@@ -331,10 +336,25 @@ void ARiderPawn::StoreSettings() const
 	}
 }
 
+void ARiderPawn::MixFilm()
+{
+	Sound->Loudness = static_cast<float>(Ui.settings.volume);
+	if (!Film->IsOut())
+	{
+		return;
+	}
+	const float Share = static_cast<float>(Ui.filmSound());
+	Film->SetVolume(Sound->GetVolume() * Share);
+	Sound->Loudness *= 1.0f - Share;
+	if (Share <= 0.0f && Ui.film() <= 0.0)
+	{
+		Film->PutAway();
+	}
+}
+
 void ARiderPawn::HoldStill(double DeltaSeconds)
 {
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Loudness = static_cast<float>(Ui.settings.volume);
 	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
 }
 
@@ -457,20 +477,28 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Ui.startRide(CourseNumber, Lessons.current()); // past the title
 		}
-		else if (Ui.lesson() >= 0)
+		else
 		{
-			ChooseLesson(Ui.lesson());
+			if (Ui.lesson() >= 0)
+			{
+				ChooseLesson(Ui.lesson());
+			}
+			// Only for someone starting the game to play it.
+			if (GetWorld()->WorldType == EWorldType::Game && !FApp::IsUnattended() && !FParse::Param(FCommandLine::Get(), TEXT("nofilm")) && Film->Start())
+			{
+				Ui.startFilm();
+			}
 		}
 	}
 	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
 	DualSense.Read(DeltaSeconds);
 	RunMenus(DeltaSeconds);
+	MixFilm();
 	if (Ui.paused())
 	{
 		HoldStill(DeltaSeconds);
 		return;
 	}
-	Sound->Loudness = static_cast<float>(Ui.settings.volume);
 	ReadInput(DeltaSeconds);
 
 	Accumulator += DeltaSeconds;
