@@ -4,5 +4,5 @@
 // worn: how packed it is, 0 to 1. xy: metres. Returns how much ink to take from SnowValue, 0 to 1.
 float WornInk(TEX, float worn, float2 xy)
 {
-	return worn * worn * (0.10 + 0.34 * WASH(float2(xy.y * 0.8, xy.x * 0.11)).g);
+	return worn * worn * (0.18 + 0.15 * WASH(float2(xy.y * 0.8, xy.x * 0.11)).g);
 }
