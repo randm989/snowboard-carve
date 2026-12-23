@@ -73,6 +73,12 @@ struct Ground {
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
+// How far down into a careful crouch people go for a speed, 0 to 1. None of it up to 3 m/s, all of it at 15.
+inline double lowAt(double speed) {
+    const double t = std::max(0.0, std::min(1.0, (speed - 3) / 12));
+    return t * t * (3 - 2 * t);
+}
+
 struct Tuning {
     double gravity = 9.81;
     double maxLean = 0.90;        // full stick, rad
@@ -82,7 +88,11 @@ struct Tuning {
     double quickFeet = 0.85;      // share of such a move made by the feet, which slide the light board under the body
     double edgeTime = 0.05;       // ankle response, s
     double edgeSpeed = 10.0;      // fastest an ankle can roll, rad/s
-    double comHeight = 1.0;       // m
+    double comHeight = 1.0;       // m, standing easily
+    double lowSoaks = 1.0;        // share of a sudden change in the sideways push that a rider crouching low takes up in the legs
+    double lowReach = 0.30;       // the most of it that bent legs have room for, in g
+    double lowFeels = 0.40;       // how long until a new push is through to the body, s
+    double lowTime = 0.5;         // how long a rider takes to get down for the speed, s
     double balance = 0.476;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
     double reflexes = 0.35;       // the same for one who touches nothing
     double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
@@ -171,6 +181,8 @@ struct State {
     double upright = 0;       // the pitch at which the rider feels upright, against drag they have got used to
     double noseSink = 0, tailSink = 0;  // how deep each half of the board is in soft snow, m
     double braced = 0;        // 0 slack, 1 actively working to balance
+    double low = 0;           // how far the rider has got down for the speed, 0 to 1
+    double sideUsual = 0;     // the sideways push that has got through to the body, m/s^2
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
@@ -357,7 +369,13 @@ private:
         const double footing = std::min(1.0, std::max(0.0, 1 - tilt / (tune.hardTilt + tune.softTilt * cut)) + grip / tune.balance);
         moveBody(in, footing, dt);
         const double perch = tune.halfWidth * clamp(s.edge / 0.06, -1, 1) * (1 - cut);
-        const double tipping = (load * (std::sin(s.lean) - perch) - sideAcc * std::cos(s.lean)) / tune.comHeight;
+        // Someone at work gets lower as they speed up. One who does nothing stays as they stand.
+        s.low += (lowAt(speed) * s.braced - s.low) * (1 - std::exp(-dt / tune.lowTime));
+        // Bent legs let the board move under them, so a push that comes suddenly reaches the body a little later.
+        // One that stays gets through in full, so lean and edge have to match as much as ever.
+        s.sideUsual += (sideAcc - s.sideUsual) * (1 - std::exp(-dt / tune.lowFeels));
+        const double reach = tune.lowReach * tune.gravity, soaked = s.low * clamp(tune.lowSoaks * (sideAcc - s.sideUsual), -reach, reach);
+        const double tipping = (load * (std::sin(s.lean) - perch) - (sideAcc - soaked) * std::cos(s.lean)) / tune.comHeight;
         // Reflexes handle small upsets, but the faster the ride the less they can keep up with.
         // A rider working their lean or feet is braced and has their full strength, which lasts
         // a moment after they ease off. One who does nothing goes slack.

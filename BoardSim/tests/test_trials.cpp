@@ -44,7 +44,7 @@ static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i
 
 int main() {
     // ---------- the feet ----------
-    Trials all = mixed(0), slow = mixed(1 << Trials::Weight);
+    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance);
     Tuning now, before;
     all.ride(now);
     slow.ride(before);
@@ -58,7 +58,7 @@ int main() {
         if (!good) std::printf("      %s: ends at %.3f, %.3f, not %.3f, %.3f\n", r.name, a.s.pos.x, a.s.pos.y, r.endX, r.endY);
         old += good; ++count;
     }
-    CHECK(old == count, "without the quick weight shift, %d of %d old reference rides end where they used to", old, count);
+    CHECK(old == count, "without the quick weight shift and the low stance, %d of %d old reference rides end where they used to", old, count);
 
     // ---------- tracks ----------
     for (int off = 0; off < 2; ++off) {

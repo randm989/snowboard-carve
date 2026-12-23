@@ -81,6 +81,7 @@ public:
         before_ = {};
         limbs_.clear();
         airborne_ = false;
+        onFeet_ = 1;
         met_.assign(met_.size(), Met{});
         rides_ = carries_ = trodden_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
@@ -163,6 +164,9 @@ public:
         if (s.fall == Fall::None) limbs_.clear();
         if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
             sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
+        // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
+        if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
+        else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         sink_ = sink;
         from_ = s.pos;
         fly(course, dt);
@@ -171,15 +175,17 @@ public:
     // After a fall it is the body that meets the snow. Call once a frame with the same parts in
     // the same order, where they are in the world. Whatever is under the surface digs in, and
     // throws snow by how fast it got there.
-    void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) {
-        if (limbs_.size() == limbs.size() && dt > 0)
+    void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) { tumble(limbs, limbs_, course, dt); }
+    // Somebody else's body, with its own memory of where it was.
+    void tumble(const std::vector<Limb>& limbs, std::vector<Limb>& was, const Course& course, double dt) {
+        if (was.size() == limbs.size() && dt > 0)
             for (size_t i = 0; i < limbs.size(); ++i) {
                 // All the way from where it was, or a sliding body leaves a row of dots.
-                const Vec3 gone = limbs[i].pos - limbs_[i].pos;
+                const Vec3 gone = limbs[i].pos - was[i].pos;
                 const int parts = std::max(1, std::min(24, int(std::ceil(length(gone) / (0.6 * limbs[i].radius)))));
                 for (int k = parts - 1; k >= 0; --k) dig({limbs[i].pos - gone * (double(k) / parts), limbs[i].radius}, gone * (1 / dt), course);
             }
-        limbs_ = limbs;
+        was = limbs;
     }
 
     // ---------- for whatever else touches the snow ----------
@@ -324,6 +330,7 @@ private:
     Vec3 before_;       // last velocity
     Vec3 from_;         // where the board was a step ago, and how deep
     double sink_ = 0;
+    double lay_ = 0, onFeet_ = 1;  // how deep somebody lay, and 0 to 1 how far they have got from there
     double deep_ = 0;   // how deep the ride itself had the board in soft snow a step ago
     bool airborne_ = false;
     std::vector<Limb> limbs_;

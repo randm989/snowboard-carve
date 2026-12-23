@@ -5,20 +5,32 @@
 
 namespace board {
 
-// A rock on the run is a low smooth mound to the ride. It is drawn as a few broken blocks on that mound.
+// A rock on the run is a low smooth mound to the ride. It is drawn as a few cracked stones on that mound, with snow
+// lying over their tops and drifted against the edge, so that no two show the same outline.
 struct RockLook {
     double rise;  // above the mound, m
-    double tone;  // the grey that the ink pass reads: pale where snow lies on a block, dark on bare stone
+    double tone;  // the grey that the ink pass reads: pale where snow lies, dark on bare stone
 };
 inline RockLook rockLook(const Feature& f, double x, double y) {
     const auto chance = [](double p, double q) { const double n = std::sin(p * 12.9898 + q * 78.233) * 4375.85; return n - std::floor(n); };
+    const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
     const double u = (x - f.x0) / (f.x1 - f.x0) - 0.5, v = (y - f.y0) / (f.y1 - f.y0) - 0.5;
     const double low = std::min(1.0, 4 * (u * u + v * v));  // 0 at the top, 1 at the snow
-    // Blocks about half a metre wide, turned a little so that they do not line up with the hill.
-    const double a = (x * 0.86 + y * 0.5) * 1.9, b = (y * 0.86 - x * 0.5) * 2.3, block = chance(std::floor(a), std::floor(b));
-    const double edge = std::min(std::min(a - std::floor(a), std::floor(a) + 1 - a), std::min(b - std::floor(b), std::floor(b) + 1 - b));
-    const bool snowy = block > 0.35 && low < 0.8 && edge > 0.16;
-    return {(0.03 + 0.15 * block) * std::sqrt(1 - low), snowy ? 0.82 : 0.05 + 0.24 * chance(std::floor(a * 2) + 3, std::floor(b * 2))};
+    // Which stone this is, and how far it is to the crack beside it. They are about 0.7 m across.
+    const double a = x * 1.35, b = y * 1.55;
+    double first = 9, second = 9, stone = 0;
+    for (int i = -1; i <= 1; ++i)
+        for (int j = -1; j <= 1; ++j) {
+            const double ca = std::floor(a) + i, cb = std::floor(b) + j, away = std::hypot(ca + 0.15 + 0.7 * chance(ca, cb) - a, cb + 0.15 + 0.7 * chance(cb + 7, ca) - b);
+            if (away < first) { second = first; first = away; stone = chance(ca + 3, cb + 5); }
+            else second = std::min(second, away);
+        }
+    const double whole = ease((second - first) / 0.22);  // 0 in a crack
+    const double wave = std::sin(x * 4.1 + 1.7 * std::sin(y * 2.3)) * 0.6 + std::sin(y * 5.3 + 1.3 * std::sin(x * 3.1 + 2)) * 0.4;
+    const double face = ease(0.3 - 2.2 * u);  // the uphill side, which riders see: left barer, or the rock would look like a hole
+    const double top = ease((0.5 * wave + 0.9 * stone - 0.32 - 0.3 * low - 0.55 * face) / 0.25) * whole, drift = ease((low + 0.2 * wave * (1 - face) - 0.80 - 0.18 * face) / 0.16);
+    const double bare = (0.10 + 0.24 * stone) * (0.35 + 0.65 * whole), snow = std::max(top, drift);
+    return {(0.03 + 0.12 * stone) * whole * std::sqrt(1 - low), bare + (0.84 - bare) * snow};
 }
 
 struct PaintStrip { double x0, x1, y0, y1; };

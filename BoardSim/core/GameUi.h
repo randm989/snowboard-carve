@@ -322,6 +322,7 @@ private:
     struct Row { double x, y, w, h; };
     std::vector<Row> rows_;            // where the choices were last drawn
     std::unique_ptr<board::Course> map_;
+    std::vector<Row> written_;         // where the last picture of the ride had words, which names keep clear of
 
     // The ride as last seen.
     board::Vec3 at_;                   // where the player is now
@@ -684,9 +685,9 @@ private:
             if (!l && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
         }
-        if (!l && !over && fallen_ > 0.7 && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
+        if (!l && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) again = true;
-        if (held || again) { askWhere(out, again); if (screen_ != Ride) return; }
+        if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }
         // Another camera, without leaving the ride.
@@ -718,6 +719,7 @@ private:
         const board::LessonView* l = lesson(ride);
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
         if (settings.view != Settings::Nothing) drawNames(ride);
+        written_.clear();
         if (settings.view != Settings::Nothing) drawBleed(ride, learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
         if (learning) drawGauge(ride, l, carded && !high_);
@@ -731,7 +733,12 @@ private:
             else if (!section_.empty()) { words = section_; show = rise(sectionSince_, 0, 0.4) * (1 - rise(sectionSince_, 4.5, 5.5)); }
             if (settings.view == Settings::Nothing && !l) show = 0;
             if (finding()) c_.text(ui::Title, found_, w / 2, 96, 46, fade(rust, rise(foundSince_, 0, 0.4) * (1 - rise(foundSince_, 3.2, 4))), Align::Centre);
-            else if (!l && named()) c_.text(ui::Title, drop() ? drop_.name : level().name, w / 2, 96, 62, fade(ink, show), Align::Centre);
+            else if (!l && named()) {
+                const std::string name = drop() ? drop_.name : level().name;
+                const double wide = Canvas::textWidth(ui::Title, name, 62);
+                c_.text(ui::Title, name, w / 2, 96, 62, fade(ink, show), Align::Centre);
+                if (show > 0.3) written_.push_back({w / 2 - wide / 2, 46, wide, 68});
+            }
             else if (!words.empty() && show > 0) strip(words, w / 2, 62, 22, std::min(w - 80, 760.0), show * (l && l->good && !*l->fix && !learning ? 0.75 : 1));
             if (l && l->steps > 1) {
                 for (int i = 0; i < l->steps; ++i) {
@@ -785,12 +792,20 @@ private:
             all.push_back(a);
         }
         std::sort(all.begin(), all.end(), [](const Plate& a, const Plate& b) { return a.away < b.away; });
-        std::vector<Row> taken;
+        std::vector<Row> taken = outside ? written_ : std::vector<Row>{};
+        // The rider, from the board up to the waist: an arrow to somebody behind goes to one side of it.
+        Row me{0, 0, 0, 0};
+        if (ride.state) {
+            const Vec3 to = ride.state->pos - cam.eye;
+            const double z = dot(to, ahead), each = big / std::max(0.1, z), x = w / 2 + each * dot(to, right), y = 360 - each * dot(to, up);
+            if (z > 0.1) me = {x - 0.5 * each, y - 0.9 * each, each, 1.2 * each};
+        }
         for (const Plate& a : all) {
             const double size = 17 * std::max(0.76, std::min(1.0, 1.06 - a.away / 400)), h = size * 1.5, mark = size * 0.95, wide = Canvas::textWidth(Body, a.who->name, size) + mark + 20;
             Row r{a.x - wide / 2, a.out ? a.y - h / 2 : a.y - h - 8, wide, h};
             r.x = std::max(10.0, std::min(w - 10 - wide, r.x));
             r.y = std::max(10.0, std::min(710 - h, r.y));
+            if (a.out && r.x < me.x + me.w && me.x < r.x + r.w && r.y < me.y + me.h && me.y < r.y + r.h) r.x = a.x < me.x + me.w / 2 ? me.x - wide : me.x + me.w;
             // The nearest keep their place and the rest go above them, or below once there is no room.
             const double start = r.y;
             double way = -1;
@@ -898,6 +913,7 @@ private:
         const double show = rise(since, 0, 0.35), w = std::min(c_.width - 80, 900.0), x = (c_.width - w) / 2;
         const auto lines = balanced(words, 21, w - 90);
         const double h = 112 + 28 * double(lines.size()), y = high_ ? 24 - 14 * (1 - show) : 720 - h - 14 + 14 * (1 - show);
+        if (show > 0.3) written_.push_back({x, y, w, h});
         sheet(x, y, w, h, show);
         c_.text(ui::Title, head, c_.width / 2, y + 50, 42, fade(color, show), Align::Centre);
         rich(lines, c_.width / 2, y + 82, 21, fade(ink, show), Align::Centre);
@@ -913,11 +929,11 @@ private:
     // Saved spots say where going back leads.
     std::string retry(const RideView& ride) const { return getUpKey() + " get up    " + (ride.note.empty() ? "Hold " + getUpKey() + " try again" : note(ride)) + "    " + key("options", "Escape") + " menu"; }
     std::string getUpKey() const { return key("circle", settings.keys[int(Action::Restart)].c_str()); }
-    // The notes know only the key it is by default.
+    // The notes know only the key it is by default, and can be a moment behind when the player picks up a controller or puts it down.
     std::string note(const RideView& ride) const {
         std::string words = ride.note;
-        const size_t at = words.find("[R]");
-        return at == std::string::npos ? words : words.replace(at, 3, getUpKey());
+        const size_t from = words.find('['), to = words.find(']');
+        return from == std::string::npos || to == std::string::npos ? words : words.replace(from, to + 1 - from, getUpKey());
     }
 
     // How much of the edge on the side being leaned to is in the snow.
@@ -1074,6 +1090,7 @@ private:
         double w = 0;
         for (const Line& line : lines) w = std::max(w, widthOf(line, size));
         const double h = size * 1.45 * double(lines.size());
+        if (show > 0.3) written_.push_back({x - w / 2 - 24, y - h / 2 - 8, w + 48, h + 16});
         c_.sprite(Strip, x - w / 2 - 34, y - h / 2 - 12, w + 68, h + 24, fade({0.945f, 0.915f, 0.855f, 1}, 0.8 * show));
         rich(lines, x, y - h / 2 + size * 1.07, size, fade(ink, show), Align::Centre);
     }
@@ -1484,7 +1501,7 @@ private:
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         c_.paragraph(Body, said, 100, 560, 23, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feels off? Switch one off and ride the same bit again. The next start of the game puts them back") + (pad_ ? "." : ". While riding, the keys 1, 2 and 3 do the same."), 100, 628, 19, c_.width - 200, wash);
+        c_.paragraph(Body, std::string("Something feels off? Switch one off and ride the same bit again. The next start of the game puts them back") + (pad_ ? "." : ". While riding, the keys 1 to 4 do the same."), 100, 628, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {
