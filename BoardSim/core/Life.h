@@ -981,18 +981,20 @@ private:
     }
 
     // ---------- breath ----------
-    // Slow at rest, and faster for a while after working hard or falling.
+    // Slow at rest, and faster for a while after working hard or falling. Riding leaves it behind: seen
+    // from the back it would drift over the hat and scarf.
     void puff(const State& s, Snow& snow, double dt) {
         const double work = s.fall != Fall::None ? 1 : clamp(length(s.vel) / 16 + 0.5 * std::min(1.0, s.strain), 0, 1);
         effort_ += (work - effort_) * (1 - std::exp(-dt / (work > effort_ ? 5.0 : 14.0)));
         const double every = 3.6 - 1.9 * effort_, out = 0.75, before = breath_;
         breath_ += dt;
         const int puffs = 8;
+        const double seen = clamp((4 - length(s.vel)) / 2.5, 0, 1);
         for (int i = 0; i < puffs; ++i) {
             const double at = out * i / puffs;
             if (before <= at && breath_ > at) {
                 const double strong = 1 - 0.12 * i;
-                for (int k = 0; k < 2; ++k)
+                for (int k = 0; k < 2; ++k) if (random() < seen)
                     snow.breath(mouth_, s.vel * (s.fall == Fall::None ? 0.75 : 0) + facing_ * (1.1 * strong) + Vec3{random(-0.35, 0.35), random(-0.35, 0.35), random(0.4, 1.3)});
             }
         }
