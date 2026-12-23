@@ -169,7 +169,11 @@ Or one by one:
 
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
 
-They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+`crowded.cpp` rides the same levels with and without the other people on them, to see whether they spoil a run.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/crowded.cpp -o crowded && ./crowded 40
+
+They ride with `core/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
 `compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.
 
