@@ -86,7 +86,8 @@ public:
     // Call after each BoardSim step, with the same ground and time step.
     void step(const State& s, const Tuning& ride, const Ground& ground, const Course& course, double dt) {
         follow(s.pos);
-        sink = 0;
+        // A board that leaves the snow, or goes down with its rider, comes up out of it over a moment.
+        sink = ground.surface.loose > 0 ? sink * std::exp(-dt / 0.08) : 0;
         // How fast the board is being driven down into the snow. The legs take that up over the
         // same moment that the physics gives them.
         drive_ = s.airborne ? 0 : std::max(-dot(before_, s.up), drive_ * std::exp(-dt / ride.absorbTime));

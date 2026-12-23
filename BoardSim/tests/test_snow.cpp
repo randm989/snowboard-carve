@@ -34,6 +34,9 @@ int main() {
     auto light = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.3)), deep = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.6)), fast = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)), left = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(-1, 0.6));
     std::printf("depth: flat %.1f cm, light edge %.1f, firm edge %.1f, firm edge fast %.1f\n", glide.snow->sink * 100, light.snow->sink * 100, deep.snow->sink * 100, fast.snow->sink * 100);
     CHECK(glide.snow->sink < 0.02 && light.snow->sink > glide.snow->sink && deep.snow->sink > light.snow->sink && fast.snow->sink > deep.snow->sink, "more edge and more load both cut deeper");
+    { Run over = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)); Course c(CourseId::BunnyHill); const double held = over.snow->sink; double jump = 0; over.sim.s.fall = Fall::WashedOut;
+      for (int i = 0; i < 60; ++i) { const double was = over.snow->sink; const Ground g = c.sample(over.sim.s.pos.x, over.sim.s.pos.y); over.sim.step({}, g, 1.0 / 120); over.snow->step(over.sim.s, over.sim.tune, g, c, 1.0 / 120); jump = std::max(jump, was - over.snow->sink); }
+      CHECK(held > 0.03 && jump < 0.015 && over.snow->sink < 0.001, "a rider who falls comes up out of the snow smoothly: %.1f cm deep, %.1f at a step", held * 100, jump * 100); }
     double bankL = 0, bankR = 0; for (double a = 0.0; a < 0.4; a += 0.02) { bankL = std::max(bankL, beside(deep, 0.9, -a)); bankR = std::max(bankR, beside(left, 0.9, a)); }
     CHECK(bankL > 0.005 && bankR > 0.005, "a carve leaves a bank on the outside of the turn: %.1f cm right turn, %.1f cm left turn", bankL * 100, bankR * 100);
     auto stop = ride(CourseId::BunnyHill, 0, 8, 2.5, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
