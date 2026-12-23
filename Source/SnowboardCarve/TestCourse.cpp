@@ -2,6 +2,7 @@
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "FeaturePaint.h"
 #include "LifeActor.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
@@ -34,12 +35,13 @@ namespace
 		{
 			Triangles.Append({A, AlongY, AlongX, AlongY, Both, AlongX});
 		}
-		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C)
+		/** Tone is for the materials that take their grey from the vertex colour. */
+		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C, uint8 Tone = 0)
 		{
 			const FVector Normal = ((B - C) ^ (A - C)).GetSafeNormal();
 			if (!Normal.IsNearlyZero())
 			{
-				const FColor Shape(0, 255, 0);
+				const FColor Shape(Tone, 255, 0);
 				const int32 First = Add(A, Normal, Shape);
 				Add(B, Normal, Shape);
 				Add(C, Normal, Shape);
@@ -186,7 +188,7 @@ void ATestCourse::BuildHill()
 void ATestCourse::BuildFeature(const board::Feature& Feature)
 {
 	const bool bRock = Feature.kind == board::Feature::Rock;
-	const double Step = bRock ? 0.15 : 0.4, In = 0.001;
+	const double Step = bRock ? 0.1 : 0.4, In = 0.001;
 	const double X0 = Feature.x0 + In, X1 = Feature.x1 - In, Y0 = Feature.y0 + In, Y1 = Feature.y1 - In;
 	const int32 NX = FMath::Max(2, FMath::CeilToInt32((X1 - X0) / Step)), NY = FMath::Max(2, FMath::CeilToInt32((Y1 - Y0) / Step));
 	const auto Corner = [&](int32 I, int32 J)
@@ -195,7 +197,12 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 		const double X = FMath::Lerp(X0, X1, double(CI) / NX), Y = FMath::Lerp(Y0, Y1, double(CJ) / NY);
 		const double Hill = Course->hill(X, Y), Top = Course->height(X, Y);
 		const bool bRim = CI != I || CJ != J || Top < Hill + 1e-6;
-		return ToWorld(X, Y, bRim ? Hill - 0.1 : Top + 0.005);
+		return ToWorld(X, Y, bRim ? Hill - 0.1 : Top + (bRock ? board::rockLook(Feature, X, Y).rise : 0.005));
+	};
+	const auto ToneOf = [&](const FVector& A, const FVector& B, const FVector& C) -> uint8
+	{
+		const FVector Middle = (A + B + C) / 300.0; // metres
+		return bRock ? static_cast<uint8>(255.0 * board::rockLook(Feature, Middle.X, Middle.Y).tone) : 0;
 	};
 	FSheet Sheet;
 	for (int32 I = -1; I <= NX; ++I)
@@ -203,12 +210,33 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 		for (int32 J = -1; J <= NY; ++J)
 		{
 			const FVector A = Corner(I, J), AlongY = Corner(I, J + 1), AlongX = Corner(I + 1, J), Both = Corner(I + 1, J + 1);
-			Sheet.FlatTriangle(A, AlongY, AlongX);
-			Sheet.FlatTriangle(AlongY, Both, AlongX);
+			Sheet.FlatTriangle(A, AlongY, AlongX, ToneOf(A, AlongY, AlongX));
+			Sheet.FlatTriangle(AlongY, Both, AlongX, ToneOf(AlongY, Both, AlongX));
 		}
 	}
-	UMaterialInterface* Material = bRock ? URideLook::Material(ELook::Rock, this) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
+	// A rock carries its own tones, unless the settings name a material for it.
+	const URideLook* Look = GetDefault<URideLook>();
+	UMaterialInterface* Toned = Look->Rock.IsNull() ? Look->Prop.LoadSynchronous() : nullptr;
+	UMaterialInterface* Material = bRock ? (Toned ? Toned : URideLook::Material(ELook::Rock, this)) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
 	Sheet.Commit(AddSurface(true), Material);
+	if (Feature.kind != board::Feature::Ramp)
+	{
+		return;
+	}
+	FSheet Dye;
+	for (const board::PaintStrip& Painted : board::lipPaint(Feature))
+	{
+		constexpr double Above = 0.02;
+		const auto On = [&](double X, double Y) { return ToWorld(X, Y, Course->height(X, Y) + Above); };
+		const int32 Steps = FMath::CeilToInt32((Painted.x1 - Painted.x0) / 0.4);
+		for (int32 I = 0; I < Steps; ++I)
+		{
+			const double XA = FMath::Lerp(Painted.x0, Painted.x1, double(I) / Steps), XB = FMath::Lerp(Painted.x0, Painted.x1, double(I + 1) / Steps);
+			Dye.FlatTriangle(On(XA, Painted.y0), On(XA, Painted.y1), On(XB, Painted.y0));
+			Dye.FlatTriangle(On(XA, Painted.y1), On(XB, Painted.y1), On(XB, Painted.y0));
+		}
+	}
+	Dye.Commit(AddSurface(false), URideLook::Material(ELook::Pole, this));
 }
 
 UHierarchicalInstancedStaticMeshComponent* ATestCourse::AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places)

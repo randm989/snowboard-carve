@@ -70,7 +70,7 @@ const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
-const metalMat = grey(0.12), rockMat = grey(0.2);
+const metalMat = grey(0.12), dyeMat = grey(0.08), rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const world = new THREE.Group(); scene.add(world);
 
 // A packed model: whole numbers, `scale` to the metre, on the simulation's axes.
@@ -112,7 +112,7 @@ const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
-function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
+function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
   const pos = [], ice = [], idx = [], rim = skirt ? 1 : 0;
   for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
@@ -129,6 +129,11 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
+  if (toneAt) { // one tone a face
+    const p = geo.attributes.position, tone = new Float32Array(p.count * 3), mid = (get, i) => (get(i) + get(i + 1) + get(i + 2)) / 3;
+    for (let i = 0; i < p.count; i += 3) tone.fill(toneAt(-mid(k => p.getZ(k), i), mid(k => p.getX(k), i)), i * 3, i * 3 + 9);
+    geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  }
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
 }
 
@@ -203,7 +208,8 @@ function buildCourse() {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
-    sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
+    sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
+    if (kind === KIND.ramp) { const paint = doubles(sim.lipPaint(i), 12).slice(); for (let k = 0; k < 12; k += 4) sheet(...paint.subarray(k, k + 4), 0.4, (x, y) => sim.height(x, y) + 0.02, dyeMat, false); }
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
   forest(trees); beside();
