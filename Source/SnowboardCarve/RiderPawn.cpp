@@ -63,7 +63,7 @@ ARiderPawn::ARiderPawn()
 	Figure = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("Figure"));
 	Figure->SetupAttachment(RootComponent);
 	Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Figure->SetBoundsScale(3.0f); // a fall carries the rider well outside the standing pose
+	Figure->SetBoundsScale(8.0f); // a fall past a tree can carry the rider 6 m from the board's place
 
 	Sound = CreateDefaultSubobject<URideSoundPlayer>(TEXT("Sound"));
 	Film = CreateDefaultSubobject<UOpeningFilm>(TEXT("Film"));
@@ -743,6 +743,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.update(State, RideInput.ForRide(), Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	Animator.holdBack(Sim.s, DeltaSeconds);
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];

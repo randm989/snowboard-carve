@@ -202,6 +202,7 @@ public:
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
+            if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
             if (!seen) p.drawn.clear();
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);

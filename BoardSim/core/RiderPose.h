@@ -23,6 +23,7 @@
 #include "RiderBones.h"
 #include <array>
 #include <initializer_list>
+#include <vector>
 
 namespace rider {
 
@@ -117,7 +118,7 @@ public:
             guard_ += dt;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
-            if ((limp || doll_.awake) && fallTime_ >= (trunk_ ? 0 : letGo(s.fall))) {
+            if ((limp || doll_.awake) && (fallTime_ >= (trunk_ ? 0 : letGo(s.fall)) || (course && atTrunk(s, *course)))) {
                 if (!doll_.awake) tip(s, face, dt);
                 tumble(s, course, face, dt);
             }
@@ -164,7 +165,16 @@ public:
             lying_ = body(s);
             assemble(lying_, face, true);
         }
-        if (scarf) hangScarf(s, held);
+        if (scarf) hangScarf(s, course, held);
+    }
+
+    // Call after update with the ride itself. Once a trunk has stopped the body, a ride that
+    // is over moves as the body does, though a body thrown over the board can land some metres past it.
+    // It changes nothing before the fall.
+    void holdBack(board::State& s, double dt) const {
+        if (!doll_.awake || !doll_.blocked || s.fall == board::Fall::None || s.airborne) return;
+        const Vec3 going = doll_.speed();
+        s.vel = s.vel + (going - s.up * dot(going, s.up) - s.vel) * (1 - std::exp(-dt / 0.08));
     }
 
     // Seconds until a rider told to rise is standing.
@@ -189,6 +199,8 @@ private:
     Vec3 deckSpeed_;
     bool trunk_ = false;  // rode into a tree
     Vec3 speedWas_;       // of the ride before the fall
+    struct Stem { double x, y, radius; };
+    std::vector<Stem> trunks_;  // that a fallen body could run into
     std::array<Vec3, 2> aside_;  // how far each hand is held off the thighs and the snow
     double handsShare_ = 1;      // how much of that a hand catches up with before the next pose
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
@@ -635,6 +647,14 @@ private:
         return false;
     }
 
+    // The throw knows nothing of trees, so it is cut short where it would go through one.
+    bool atTrunk(const board::State& s, const board::Course& course) const {
+        const Vec3 hips = s.pos + facing(s) * pose[Pelvis].pos + s.vel * 0.05;
+        bool found = false;
+        course.trunksNear(hips.x, hips.y, 1.5, [&](double x, double y, double half) { found = found || std::hypot(hips.x - x, hips.y - y) < half + 0.45; });
+        return found;
+    }
+
     // Hands the thrown body over as it was a frame ago, moving as fast as it was drawn moving.
     void tip(const board::State& s, double face, double dt) {
         const auto held = pose;
@@ -657,27 +677,40 @@ private:
     }
 
     void tumble(const board::State& s, const board::Course* course, double face, double dt) {
-        // The ride slides on past a trunk after a fall, so a body wrapped round one is let through.
-        const Vec3 astray = doll_.at(Ragdoll::Hips, bones[Pelvis].rest) - s.pos;
-        const bool behind = std::hypot(astray.x, astray.y) > 1.7;
+        // The trunks in reach of the body.
+        const Vec3 hips = doll_.at(Ragdoll::Hips, bones[Pelvis].rest);
+        trunks_.clear();
+        if (course) course->trunksNear(hips.x, hips.y, 2.5, [&](double x, double y, double half) { trunks_.push_back({x, y, half}); });
+        const Vec3 cameFrom = unit(Vec3{-speedWas_.x, -speedWas_.y, 0});
+        const auto beside = [&](const Vec3& p) {
+            Ragdoll::Plane found = Ragdoll::nothing();
+            double least = 1;
+            for (const Stem& t : trunks_) {
+                const Vec3 out{p.x - t.x, p.y - t.y, 0};
+                const double away = length(out) - t.radius;
+                if (away >= least) continue;
+                least = away;
+                // Having ridden into a tree, all of the body goes back the way it came, not each part its own way.
+                const Vec3 way = trunk_ && away < -0.3 * t.radius ? cameFrom : unit(out);
+                found = {Vec3{t.x, t.y, p.z} + way * t.radius, way};
+            }
+            return found;
+        };
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
-            const double e = 0.08, z = course->height(p.x, p.y), snow = course->hill(p.x, p.y);
-            if (z > snow + 0.2 && p.z < z - 0.2 && !behind) {  // inside a trunk or a box: out by the nearest side
-                // Having ridden into it, all of the body goes back the way it came, not each part its own way.
-                const Vec3 back = unit(Vec3{-speedWas_.x, -speedWas_.y, 0});
-                if (trunk_) for (double away = 0.05; away < 1.2; away += 0.05)
-                    if (const Vec3 there = p + back * away; course->height(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, back};
+            // Under a tree there is snow like anywhere else.
+            const auto top = [&](double x, double y) { const double z = course->height(x, y), hill = course->hill(x, y); return z > hill + 2 ? hill : z; };
+            const double e = 0.08, z = top(p.x, p.y), snow = course->hill(p.x, p.y);
+            if (z > snow + 0.2 && p.z < z - 0.2) {  // inside a box: out by the nearest side
                 for (double away = 0.05; away < 1; away += 0.05)
                     for (const Vec3& out : {Vec3{1, 0, 0}, Vec3{-1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, -1, 0}}) {
                         const Vec3 there = p + out * away;
-                        if (course->height(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, out};
+                        if (top(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, out};
                     }
-                if (z > snow + 2) return {{p.x, p.y, snow}, {0, 0, 1}};
             }
-            const double dx = course->height(p.x + e, p.y) - z, dy = course->height(p.x, p.y + e) - z;
-            if (z > snow + 2 || std::fabs(dx) > 1 || std::fabs(dy) > 1) return {{p.x, p.y, z > snow + 2 ? snow : z}, {0, 0, 1}};
+            const double dx = top(p.x + e, p.y) - z, dy = top(p.x, p.y + e) - z;
+            if (std::fabs(dx) > 1 || std::fabs(dy) > 1) return {{p.x, p.y, z}, {0, 0, 1}};
             return {{p.x, p.y, z}, unit({-dx / e, -dy / e, 1})};
         };
 
@@ -703,7 +736,7 @@ private:
         // Held only once it is down, or a body could be left standing on its head.
         const auto above = [&](int part, Bone b) { const Vec3 p = doll_.at(part, bones[b].rest); return dot(p - ground(p).point, s.up); };
         const double hipsUp = above(Ragdoll::Hips, Pelvis);
-        const bool down = (hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.6 && still_ > 2);
+        const bool down = (hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.42 && still_ > 2);
         doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
@@ -712,7 +745,7 @@ private:
         const double upended = smooth((dot(lean, s.up) - 0.35) / 0.3) * smooth((fallTime_ - 0.9) / 0.3);
         doll_.topple = unit(length(level) > 0.05 ? level : front) * (20 * upended);
         doll_.middleSpeed = s.vel;
-        doll_.step(m, ground, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
+        doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
 
     // The keyed fall, bent by whatever the body is really doing: bracing for the snow, covering
@@ -1179,7 +1212,7 @@ private:
 
     // ---------- scarf ----------
     // Two tails of points in the world, so speed, turns and falls trail them by themselves.
-    void hangScarf(const board::State& s, double dt) {
+    void hangScarf(const board::State& s, const board::Course* course, double dt) {
         const Vec3 fwd = s.heading, up = s.up, right = cross(up, fwd);
         const auto out = [&](const Vec3& p) { return s.pos + fwd * p.x + right * p.y + up * p.z; };
         const auto in = [&](const Vec3& v) { return Vec3{dot(v, fwd), dot(v, right), dot(v, up)}; };
@@ -1193,6 +1226,14 @@ private:
             if (!hung_ || length(p[0] - knot) > 1.5) {
                 const Vec3 hang = out(chest.pos + chest.turn * (bones[first].rest - bones[Spine3].rest + Vec3{0, -0.04, -0.12})) - knot;
                 for (int i = 0; i < scarfPoints; ++i) { p[i] = knot + unit(hang) * (piece * i); v[i] = {}; }
+            }
+            // The snow, rock or box under each piece, above or below the snow under the board. A trunk is not under it.
+            double floor[scarfPoints];
+            for (int i = 0; i < scarfPoints; ++i) {
+                floor[i] = 0;
+                if (!course) continue;
+                const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
+                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up);
             }
             const int steps = 1 + int(dt * 240);
             const double h = dt / steps;
@@ -1224,7 +1265,7 @@ private:
                         const Vec3 skull = out(pose[Head].pos + pose[Head].turn * Vec3{0, 0, 0.12});
                         if (length(p[i] - skull) < 0.17) p[i] = skull + unit(p[i] - skull) * 0.17;
                         const double height = dot(p[i] - s.pos, up);
-                        if (height < 0.03) p[i] = p[i] + up * (0.03 - height);
+                        if (height < floor[i] + 0.03) p[i] = p[i] + up * (floor[i] + 0.03 - height);
                     }
                 for (int i = 1; i < scarfPoints; ++i) v[i] = (p[i] - before[i]) * (1 / h);
             }

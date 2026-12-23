@@ -375,6 +375,13 @@ public:
                     if (std::fabs(x - double(t.x)) < half(t) && std::fabs(y - double(t.y)) < half(t)) return &t;
         return nullptr;
     }
+    template <class Visit>
+    void trunksNear(double x, double y, double reach, const Visit& visit) const {
+        for (int tx = treeSquare(x - reach); tx <= treeSquare(x + reach); ++tx)
+            for (int ty = treeSquare(y - reach); ty <= treeSquare(y + reach); ++ty)
+                for (const Tree& t : treesIn(tx, ty))
+                    if (std::hypot(double(t.x) - x, double(t.y) - y) < reach) visit(double(t.x), double(t.y), half(t));
+    }
     // Whether nothing solid is within `room` metres of a spot.
     bool clear(double x, double y, double room) const {
         const double reach = room + 1;
