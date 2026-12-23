@@ -97,7 +97,7 @@ public:
         Commands out;
         together_ = ride.friends != nullptr;
         if (together_) friends_ = *ride.friends;
-        clock_ += dt; since_ += dt; moved_ += dt;
+        clock_ += dt; since_ += dt; moved_ += dt; veil_ = std::max(0.0, veil_ - dt);
         if (screen_ != Film) { film_ = std::max(0.0, film_ - dt / 1.2); filmSound_ = std::max(0.0, filmSound_ - dt / 2.5); }
         const bool lostPad = pad_ && !in.hasPad;
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
@@ -167,10 +167,14 @@ public:
     // Straight to a ride, without the title: a course from 1, or a lesson from 0.
     void startRide(int course, int lesson = -1) { course_ = course; lesson_ = lesson; ready(); }
 
+    // The same for a guest who is taken to the host's hill: blank paper for a moment, until its light has settled.
+    void arrive(int course) { startRide(course); veil_ = 1.3; }
+
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
         c_.clear(Canvas::height * aspect);
         rows_.clear();
+        if (veil_ > 0 && screen_ == Ride) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu();
         if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
@@ -238,6 +242,7 @@ private:
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
+    double veil_ = 0;  // s left of the paper over a new hill
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
     bool xbox_ = false;
     bool pulled_ = false;              // a trigger was down

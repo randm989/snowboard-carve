@@ -241,7 +241,7 @@ void ARiderPawn::MeetFriends()
 		Course->PressRide(false); // the player's own last ride, on their own snow
 		ChooseCourse(Session.course());
 		Session.standing(*Course->GetCourse());
-		Ui.startRide(CourseNumber);
+		Ui.arrive(CourseNumber);
 	}
 	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here.
 	const bool bJustPlaced = RideTime < 1.0 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
