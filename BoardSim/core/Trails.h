@@ -55,7 +55,7 @@ public:
         const double cut = 0.26 * (1 - on) + 0.11 * on;
         m.wide = float(std::max(cut, 1.24 * across * smooth(across / 0.35)));
         m.deep = float((0.012 + 0.05 * on * (1 - s.skid) + 0.015 * s.skid) * std::min(1.5, g.surface.loose));
-        m.ink = float(0.16 + 0.26 * on * (1 - 0.35 * s.skid));
+        m.ink = float(0.17 + 0.17 * on * (1 - 0.35 * s.skid));  // as snow.hlsl paints the same track up close
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
         m.joined = joined;
         m.laid = pressing;
@@ -74,7 +74,7 @@ public:
                 if (!snow.reaches(m.pos.x, m.pos.y, 0.3)) { m.laid = false; continue; }
                 if (m.laid) continue;
                 m.laid = true;
-                if (m.joined && i > 0) snow.groove(l.marks[i - 1].pos, m.pos, m.wide, m.deep, std::min(1.0, m.ink * 2.4));
+                if (m.joined && i > 0) snow.groove(l.marks[i - 1].pos, m.pos, m.wide, m.deep, std::min(1.0, m.ink * 2.8));
             }
         since_ += 0.1;
         if (since_ < 0.4 && std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y) < 6) return;
@@ -87,7 +87,7 @@ private:
     struct Line { int who = 0; std::deque<Mark> marks; Vec3 last{1e9, 0, 0}; bool broken = true; };
     std::vector<Line> lines_;
     double wait_ = 0, since_ = 0;
-    Vec3 drawnAt_{1e9, 0, 0};
+    Vec3 drawnAt_{1e9, 0, 0}, centre_;
 
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     Line* find(int who) { for (Line& l : lines_) if (l.who == who) return &l; return nullptr; }
@@ -96,6 +96,7 @@ private:
         mesh.vertices.clear();
         mesh.indices.clear();
         ++version;
+        centre_ = player;
         const Vec3 sun = day.toSun();
         for (const Line& l : lines_) {
             const Mark* from = nullptr;
@@ -115,7 +116,7 @@ private:
     }
     void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
-        const double lift = 0.025 + 0.0014 * off;  // the ground is drawn coarser far away
+        const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser far away, but higher than this and Ink draws an outline round it
         const auto corner = [&](const Mark& m, double side) {
             // Never so thin that it breaks up into dots.
             const double half = std::max(double(m.wide), 0.0022 * off) / 2 * side, px = -dy / l * half, py = dx / l * half;
@@ -123,9 +124,11 @@ private:
             const double tall = length(n), direct = std::max(0.0, dot(n, sun)) / tall / sun.z, lit = shade ? shade->at(m.pos.x, m.pos.y) : 1;
             // As light as the snow it lies on, less its ink. The material adds the sun as if nothing stood in it.
             const double snowy = (1 - share + share * std::min(direct, 1.0) * lit) / (1 - share + share * direct);
+            // The fine snow lets its own track go over its last metres, and this one comes up there.
+            const double near = std::max(std::fabs(m.pos.x - centre_.x), std::fabs(m.pos.y - centre_.y)), up = 0.6 + 0.4 * smooth((near - 17.4) / 2.5);
             const double thin = std::min(1.0, double(m.wide) / std::max(double(m.wide), 0.0022 * off));
             mesh.vertices.push_back({float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
-                                     float(0.8 * snowy * (1 - double(m.ink) * fade * (0.4 + 0.6 * thin)))});
+                                     float(0.8 * snowy * (1 - double(m.ink) * up * fade * (0.4 + 0.6 * thin)))});
         };
         const unsigned first = unsigned(mesh.vertices.size());
         corner(a, -1); corner(a, 1); corner(b, -1); corner(b, 1);

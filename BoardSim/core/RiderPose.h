@@ -66,6 +66,8 @@ public:
     // A person's own way of holding themselves, added to what the ride asks for: a tuck, a tired slump,
     // stiff arms, a look over the shoulder. All nothing for the player.
     Figure manner = nothing();
+    // Turned off for people who must cost little: the scarf, and the loose body once a fall is under way.
+    bool scarf = true, limp = true;
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
@@ -111,7 +113,7 @@ public:
             fallTime_ += dt * pace_;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
-            if (fallTime_ >= letGo(s.fall)) {
+            if ((limp || doll_.awake) && fallTime_ >= letGo(s.fall)) {
                 if (!doll_.awake) tip(s, face, dt);
                 tumble(s, course, face, dt);
             }
@@ -146,7 +148,7 @@ public:
             const Shape up = shapeOf(face);
             assemble(mix(lying_, up, smooth(riseTime_ / gather)), face, true);
         }
-        hangScarf(s, held);
+        if (scarf) hangScarf(s, held);
     }
 
     // Seconds until a rider told to rise is standing.
