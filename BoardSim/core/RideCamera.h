@@ -228,7 +228,7 @@ private:
             look_.to(look_.at + wrap(going - look_.at), shot.look * slack, dt);
             slope_.to(std::max(-0.6, std::min(0.5, s.vel.z / flat)), 1.0 * slack, dt);
         } else { yaw_.speed = look_.speed = slope_.speed = 0; }
-        if (up && v > 1) steady_ = unit(steady_ + (s.vel * (1 / v) - steady_) * (1 - std::exp(-dt / 0.45)));
+        if (up && v > 1) steady_ = unit(steady_ + (s.vel * (1 / v) - steady_) * (1 - std::exp(-dt / 0.45 * ease((v - 1) / 2))));  // gently, when they set off
         speed_ += (v - speed_) * (1 - std::exp(-dt / 0.8));
 
         // The eye rides over chop that the rider's legs take. It knows how fast the hill drops, so a steady slope leaves no lag.
