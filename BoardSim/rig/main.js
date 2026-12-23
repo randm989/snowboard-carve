@@ -134,7 +134,7 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
     const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
     const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
     pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
-    ice.push(skirt ? -1 : sim.ice(x, y)); // below 0 marks a shape standing on the hill
+    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
   }
   const row = ny + 1 + 2 * rim;
   for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
@@ -149,7 +149,7 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
     for (let i = 0; i < p.count; i += 3) tone.fill(toneAt(-mid(k => p.getZ(k), i), mid(k => p.getX(k), i)), i * 3, i * 3 + 9);
     geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   }
-  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
+  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; if (skirt && material === snowMat) mesh.customDepthMaterial = look.jumpShade; world.add(mesh);
 }
 
 function pole(x, y, color) {

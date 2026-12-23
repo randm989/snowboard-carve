@@ -271,6 +271,7 @@ EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, f
     return out;
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
+EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
 EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
