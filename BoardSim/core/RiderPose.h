@@ -1533,6 +1533,8 @@ private:
                     p[i] = p[i] + v[i] * h;
                 }
                 const Vec3 low = out(pose[Pelvis].pos), high = out(neck.pos);
+                const std::array<std::array<Vec3, 2>, 4> arms = {{{out(pose[UpperArmL].pos), out(pose[LowerArmL].pos)}, {out(pose[LowerArmL].pos), out(pose[HandL].pos)},
+                                                                  {out(pose[UpperArmR].pos), out(pose[LowerArmR].pos)}, {out(pose[LowerArmR].pos), out(pose[HandR].pos)}}};
                 for (int pass = 0; pass < 4; ++pass)
                     for (int i = 1; i < scarfPoints; ++i) {
                         const Vec3 gap = p[i] - p[i - 1];
@@ -1545,6 +1547,11 @@ private:
                         if (away < keep) p[i] = near + unit(p[i] - near) * keep;
                         const Vec3 skull = out(pose[Head].pos + pose[Head].turn * Vec3{0, 0, 0.12});
                         if (length(p[i] - skull) < 0.17) p[i] = skull + unit(p[i] - skull) * 0.17;
+                        if (i > 1) for (const auto& arm : arms) {  // the knot itself lies on the shoulders
+                            const Vec3 bone = arm[1] - arm[0], off = p[i] - arm[0] - bone * clamp(dot(p[i] - arm[0], bone) / dot(bone, bone), 0, 1);
+                            const double from = length(off);
+                            if (from < 0.085) p[i] = p[i] + unit(off) * ((0.085 - from) * 0.5);
+                        }
                         const double height = dot(p[i] - s.pos, up);
                         if (height < floor[i] + 0.03) p[i] = p[i] + up * (floor[i] + 0.03 - height);
                     }
