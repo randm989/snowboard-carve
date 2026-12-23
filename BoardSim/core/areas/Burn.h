@@ -63,6 +63,7 @@ struct Burn : Plain {
         f += regrown(x, y) * (0.55 + 0.7 * grow::noise(x / 95, y / 70, 139) - f);
         return f + island(x, y) * (0.92 - f);
     }
+    double beside(double x, double y) const { return 0.36 + 0.39 * std::max(island(x, y), std::max(0.0, std::min(1.0, regrown(x, y)))); }
     void tree(double x, double y, uint32_t luck, uint8_t& kind, float& size) const {
         const float any = float((luck >> 7) & 255) / 255.0f;
         const double chance = double((luck >> 15) & 255) / 256.0;

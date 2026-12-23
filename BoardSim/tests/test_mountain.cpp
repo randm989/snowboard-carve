@@ -51,7 +51,7 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 28 && lines == 22, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 65, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
@@ -69,7 +69,7 @@ static void places(const Course& c, Mountain& m) {
     const int hut = int(std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Trapper's Hut"; }) - m.places.begin());
     const Place at = m.places[size_t(hut)];
     const int first = m.visit(at.x, at.y);
-    CHECK(first == hut && m.tell(hut) == "Trapper's Hut, 1 of 28 places" && m.visit(at.x, at.y) != hut, "it is found once: %s", m.tell(hut).c_str());
+    CHECK(first == hut && m.tell(hut) == "Trapper's Hut, 1 of 72 places" && m.visit(at.x, at.y) != hut, "it is found once: %s", m.tell(hut).c_str());
     m.forgetFinds();
 
     double run = 0, runs = 0, wood = 0, woods = 0, easy = 0, expert = 0;
@@ -135,9 +135,14 @@ int main() {
     CHECK(std::fabs(c.start().point.z) < 0.5 && c.sample(100, 5).point.z == m.sample(100, 5).point.z, "the course hands over to the mountain");
     {
         double kink = 0;
-        const auto steps = std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Giant's Stairs"; });  // sharp on purpose
+        // Walls, lips and pipes are sharp on purpose. The Long Swing goes on far past its middle.
+        const auto made = [&](double x, double y) {
+            for (const Place& p : m.places) if (p.trail < 0 && std::hypot(x - p.x, y - p.y) < (p.name == "The Long Swing" ? 150 : p.x > Mountain::shelf || p.name == "Giant's Stairs" ? 60 : 0)) return true;
+            for (const Solid& s : m.solids) if (s.x > Mountain::shelf && std::hypot(x - s.x, y - s.y) < s.halfLong + 8) return true;  // old field walls have no name
+            return false;
+        };
         const auto land = [&](double x, double y) { return m.bare(x, y) + m.wear.at(x, y).height; };  // tree wells and pillows are bumps on purpose: see test_shapes
-        for (double x = 5; x < 2990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) if (std::hypot(x - steps->x, y - steps->y) > 60) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
+        for (double x = 5; x < 5990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) if (!made(x, y)) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
         CHECK(kink < 0.5, "the ground is smooth: sharpest bend %.2f per m", kink);
     }
 
@@ -182,7 +187,7 @@ int main() {
             banked += high > low;
         }
     }
-    CHECK(lines == 22 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(lines == 65 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.8, "riders banked the outside of %.0f%% of the turns, which nothing told them to", 100 * banked / turns);
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);

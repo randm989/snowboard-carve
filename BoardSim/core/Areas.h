@@ -16,6 +16,7 @@ struct Plain {  // nothing special, and what the areas are measured against
     double shape(double x, double y) const { return 14 * grow::noise(x / 700, y / 240, 121) + 4 * grow::noise(x / 260, y / 130, 122) + 1.2 * grow::noise(x / 110, y / 80, 123) + 0.10 * grow::noise(x / 21, y / 21, 25); }
     double forest(double x, double y) const { return 0.62 + 0.75 * grow::noise(x / 170, y / 120, 41); }
     void tree(double, double, uint32_t, uint8_t&, float&) const {}
+    double beside(double, double) const { return 0.75; }  // the least forest along a line, which is what makes it a way through
     template <class Finder> void lines(Finder&) const {}
     template <class Maker> void places(Maker&) const {}
     template <class Scene, class Shape> static void things(Shape*) {}

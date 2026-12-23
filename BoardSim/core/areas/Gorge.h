@@ -8,7 +8,7 @@
 namespace board::areas {
 
 struct Gorge : Plain {
-    enum { First = Thing::Own + 2 * ownThings, Trestle = First, Jam, IceWall, Wheel, Frame, Basket, Snag, Arch };  // its own kinds of thing, up to ownThings of them
+    enum { First = Thing::Own + 2 * ownThings, Trestle = First, Jam, IceWall, Frame, Basket, Snag, Arch };  // its own kinds of thing, up to ownThings of them
     const char *name = "The Gorge", *wayIn = "Meltwater";
 
     // Where a stream rises and where it joins its parent, how far to the side it keeps from it (positive is to
@@ -144,7 +144,7 @@ struct Gorge : Plain {
         return {};
     }
     template <class Maker> void places(Maker& m) const {
-        trestle(m); bridge(m); handCable(m); mill(m); behindTheIce(m); logjam(m); kettle(m); crease(m); swing(m); highWater(m); prow(m);
+        trestle(m); bridge(m); handCable(m); behindTheIce(m); logjam(m); kettle(m); crease(m); swing(m); highWater(m); prow(m);
     }
     template <class Maker> static void lane(Maker& m, const typename Maker::Spot& s, int from, int to, double r) { for (int i = from; i <= to; ++i) m.open(m.shift(s, i * 5, 0), r); }
 
@@ -191,23 +191,6 @@ struct Gorge : Plain {
         for (int i = -4; i <= 4; ++i) m.open(m.shift(s, 0, i * 5.0), 6);
         m.found("The Hand Cable", s, 14, Place::View, 0.8, 7, 8);
     }
-    // The mill is gone and its wheel stands frozen in the race. The race still runs, in its way.
-    template <class Maker> void mill(Maker& m) const {
-        const auto s = by(m, "Undertow", 3700, 14);
-        if (!s.good) return;
-        const auto w = m.shift(s, 4, 3.6);
-        m.cut(w, 9, [&, z0 = m.m_.bare(w.x, w.y)](double u, double v, double z) { return z + (z0 - 0.17 * u - z) * grow::ease((5 - std::fabs(v)) / 3) * grow::ease((8 - std::fabs(u)) / 4); });
-        decltype(m.path("", 0, 0, 0)) race;
-        for (int i = -34; i <= 34; ++i) { const auto q = m.shift(s, i, 0); race.push_back({q.x, q.y}); }
-        m.channel(race, 4.5, [](double off, double i, double floor, double z) {
-            return z + (floor - 1.0 - z) * (1 - grow::ease((off - 1.5) / 2.2)) * grow::ease(i / 14) * grow::ease((68 - i) / 14);
-        }, [](double off, double i) { return 0.75 * grow::ease((1.6 - off) / 0.8) * grow::ease(i / 14) * grow::ease((68 - i) / 14); });
-        m.put(Thing::Kind(Wheel), w);
-        m.block(w, 2.7, 0.9, m.m_.bare(w.x, w.y) + 4.6);
-        lane(m, s, -8, 8, 4.5);
-        m.open(w, 8);
-        m.found("The Mill Wheel", s, 12, Place::Oddity, 0.8, 2, 4);
-    }
     // Water ran over a brow of rock and froze as a curtain. There is room to ride between the two.
     template <class Maker> void behindTheIce(Maker& m) const {
         const auto s = by(m, "Meltwater", 4170, -17);
@@ -247,7 +230,7 @@ struct Gorge : Plain {
         m.put(Thing::RockLow, m.shift(s, 1.2, 4.6), 0.6, 1.0, 0.1);
         m.block(m.shift(s, 1.2, 4.6), 0.8, 0.8, m.m_.bare(m.shift(s, 1.2, 4.6).x, m.shift(s, 1.2, 4.6).y) + 0.8);
         m.open(s, 15);
-        m.found("The Kettle", s, 13, Place::Ice, 0.7, 0, 9);
+        m.found("The Kettle", s, 13, Place::Ice, 0.7, 0.3, 9);
     }
     // A crack the water found and followed: a board wide at the bottom, and over your head.
     template <class Maker> void crease(Maker& m) const {
@@ -268,7 +251,7 @@ struct Gorge : Plain {
             m.open(at, 3.5);
         }
         for (size_t k = 0; k < way.size(); k += 5) m.open({way[k].x, way[k].y, 1, 0, true}, 5.5);
-        m.found("The Crease", m.shift(s, 24, 0), 12, Place::Gully, 0.8, 0, 10);
+        m.found("The Crease", m.shift(s, 24, 0), 12, Place::Gully, 0.8, 0.3, 10);
     }
     // The floor of the ravine as a pipe, long enough to go from wall to wall eight times.
     template <class Maker> void swing(Maker& m) const {
@@ -376,32 +359,6 @@ struct Gorge : Plain {
             else Scene::bar(ice, {x + 0.05, y, 2.6}, {x + 0.05, y, 1.5}, thick * 0.8, 0.01, tone, 5);
         }
         for (int i = 0; i < 14; ++i) Scene::bar(ice, {-6.3 + 12.6 * luck(i, 17), 1.2 + 1.2 * luck(i, 18), 5.7}, {-6.3 + 12.6 * luck(i, 17), 1.2 + 1.2 * luck(i, 18), 5.0 - 1.0 * luck(i, 19)}, 0.09, 0.006, 0.7, 4);
-
-        // It turned about y. Buckets round the rim, snow and icicles on it since.
-        Shape& w = all[Wheel];
-        const int spokes = 12;
-        const double hub = 2.0, big = 2.6;
-        const auto rim = [&](int i, double r, double y) { const double a = (i + 0.3) * 6.2831853 / spokes; return Vec3{r * std::sin(a), y, hub + r * std::cos(a)}; };
-        for (int i = 0; i < spokes; ++i) {
-            for (double y : {-0.55, 0.55}) {
-                Scene::bar(w, rim(i, big, y), rim(i + 1, big, y), 0.09, 0.09, 0.07);
-                Scene::bar(w, rim(i, big - 0.5, y), rim(i + 1, big - 0.5, y), 0.06, 0.06, 0.07);
-                if (i % 2 == 0) Scene::bar(w, rim(i, 0.15, y), rim(i, big, y), 0.08, 0.07, 0.09);
-            }
-            const Vec3 a = rim(i, big - 0.5, -0.55), b = rim(i, big - 0.5, 0.55), c = rim(i, big + 0.12, 0.55) + Vec3{0.12, 0, 0}, d = rim(i, big + 0.12, -0.55) + Vec3{0.12, 0, 0};
-            Scene::slab(w, a, b, c, d, 0.14, 0.09);
-            if (a.z > hub + 0.3) Scene::bar(w, rim(i, big + 0.13, -0.5), rim(i + 1, big + 0.13, -0.5) * 0.35 + rim(i, big + 0.13, 0.5) * 0.65, 0.12, 0.12, 0.82);
-            for (int k = 0; k < 3; ++k) { const Vec3 p = d * (0.2 + 0.3 * k) + c * (0.8 - 0.3 * k); Scene::bar(w, p, p - Vec3{0, 0, 0.35 + 0.8 * luck(i, 20 + k)}, 0.05, 0.005, 0.72, 4); }
-        }
-        Scene::bar(w, {0, -1.5, hub}, {0, 1.5, hub}, 0.17, 0.17, 0.06, 8);
-        for (double y : {-1.15, 1.15}) {  // the piers that carry it
-            Scene::bar(w, {-0.9, y, -0.8}, {-0.1, y, hub}, 0.16, 0.13, 0.08);
-            Scene::bar(w, {0.9, y, -0.8}, {0.1, y, hub}, 0.16, 0.13, 0.08);
-            Scene::ball(w, {0, y, hub + 0.2}, 0.3, 0.16, 0.8);
-        }
-        Scene::box(w, {-6.2, -0.42, 4.75}, {-0.5, 0.42, 4.85}, 0.10, 0.8);  // the flume that fed it, from the hill behind
-        for (double y : {-0.45, 0.45}) Scene::bar(w, {-6.2, y, 4.95}, {-0.5, y, 4.95}, 0.09, 0.09, 0.08);
-        for (double x : {-5.8, -3.2}) for (double y : {-0.4, 0.4}) Scene::bar(w, {x, y * 1.6, -0.6}, {x, y, 4.8}, 0.10, 0.09, 0.08);
 
         // Two legs either way with a beam across, their top at the origin, where the cable is.
         Shape& f = all[Frame];

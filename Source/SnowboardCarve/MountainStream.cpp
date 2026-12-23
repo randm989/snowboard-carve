@@ -1,6 +1,7 @@
 #include "MountainStream.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Async/ParallelFor.h"
 #include "Courses.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
@@ -10,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "ShapeMesh.h"
 #include "UObject/UObjectGlobals.h"
 
 namespace
@@ -130,6 +132,34 @@ namespace
 		Sheet.Normals.Add(FVector::UpVector);
 	}
 
+	void AddStick(FMountainMesh& Sheet, const FVector& From, const FVector& To, double Radius)
+	{
+		constexpr int32 Sides = 3;
+		const int32 First = Sheet.Points.Num();
+		for (int32 N = 0; N < Sides; ++N)
+		{
+			const FVector Out(FMath::Cos(N * UE_DOUBLE_TWO_PI / Sides), FMath::Sin(N * UE_DOUBLE_TWO_PI / Sides), 0.0);
+			Sheet.Points.Add(From + Out * Radius);
+			Sheet.Normals.Add(Out);
+			Sheet.Triangles.Append({First + N, First + Sides, First + (N + 1) % Sides});
+		}
+		Sheet.Points.Add(To);
+		Sheet.Normals.Add(FVector::UpVector);
+	}
+
+	/** A tree without needles: a trunk, and for a birch a few long twigs. */
+	void AddBare(FMountainMesh& Sheet, const board::Tree& Tree, const FVector& Foot, double Height, double Turn, int32 Thin)
+	{
+		const double Radius = (Tree.kind == board::Scenery::BurntTree ? 0.04 : 0.024) * Height * FMath::Sqrt(static_cast<double>(Thin));
+		AddStick(Sheet, Foot, Foot + FVector(0.04 * Height * FMath::Cos(Turn), 0.04 * Height * FMath::Sin(Turn), Height * (Tree.kind == board::Scenery::BurntTree ? 1.2 : 1.0)), Radius);
+		for (int32 N = 0; N < 3 && Tree.kind == board::Scenery::Birch && Thin < 4; ++N)
+		{
+			const double Way = Turn + N * 2.4;
+			const FVector From = Foot + FVector(0.0, 0.0, Height * (0.35 + 0.13 * N));
+			AddStick(Sheet, From, From + FVector(0.17 * FMath::Cos(Way), 0.17 * FMath::Sin(Way), 0.24) * Height, 0.5 * Radius);
+		}
+	}
+
 	/** The trees of a far tile as cones. Without has a bit for each cell to leave out, and one tree in Thin is kept. */
 	TSharedPtr<FMountainMesh> MakeFar(const board::Mountain& Mountain, const FIntPoint& At, uint32 Without, int32 Thin, const TArray<FVector2D>& Sizes)
 	{
@@ -155,6 +185,11 @@ namespace
 					const FVector2D Shape = Sizes[FMath::Min<int32>(Tree.kind, Sizes.Num() - 1)] * Tree.size;
 					const FVector Foot = FVector(Tree.x - X0, Tree.y - Y0, Mountain.bare(Tree.x, Tree.y) - Z0) * 100.0;
 					const double Radius = Shape.Y * Wider, Turn = Tree.turn * Thin * UE_DOUBLE_HALF_PI;
+					if (Tree.kind >= board::Scenery::BurntTree)
+					{
+						AddBare(*Sheet, Tree, Foot, Shape.X, Turn, Thin);
+						continue;
+					}
 					if (Thin > 1)
 					{
 						AddCone(*Sheet, Foot + FVector(0.0, 0.0, 0.1 * Shape.X), 0.9 * Shape.X, Radius, Turn);
@@ -240,6 +275,7 @@ bool LoadMountain()
 	if (!bTried)
 	{
 		bTried = true;
+		board::grow::spread() = [](int Count, const std::function<void(int)>& Work) { ParallelFor(Count, [&Work](int32 Index) { Work(Index); }); };
 		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/mountain.bin"));
 		TArray<uint8> Bytes;
 		bLoaded = FFileHelper::LoadFileToArray(Bytes, *File) && board::theMountain().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num()));
@@ -439,6 +475,16 @@ void AMountainStream::Show(const board::Mountain& InMountain, UMaterialInterface
 				Kinds.Add(Mesh);
 				const FBoxSphereBounds Bounds = Mesh->GetBounds();
 				Sizes.Emplace(Bounds.Origin.Z + Bounds.BoxExtent.Z, 0.45 * (Bounds.BoxExtent.X + Bounds.BoxExtent.Y));
+			}
+		}
+		if (Kinds.Num() == board::Scenery::BurntTree) // the ones that are made in code come after the models
+		{
+			UMaterialInterface* Bark = GetDefault<URideLook>()->Prop.LoadSynchronous();
+			for (const int Kind : {int(board::Scenery::BurntTree), int(board::Scenery::Birch)})
+			{
+				UStaticMesh* Mesh = MakeShapeMesh(this, board::Scenery::madeTree(Kind), Bark);
+				Kinds.Add(Mesh);
+				Sizes.Emplace(Mesh->GetBounds().Origin.Z + Mesh->GetBounds().BoxExtent.Z, 30.0);
 			}
 		}
 		SpareTrees.SetNum(Kinds.Num());

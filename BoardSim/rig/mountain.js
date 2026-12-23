@@ -65,7 +65,20 @@ export class MountainView {
     // As tall and wide as the real shapes, on average.
     trees[0].computeBoundingBox(); const b = trees[0].boundingBox, tall = b.max.y, wide = (b.max.x - b.min.x) / 2;
     this.sizes = trees.map(t => { t.computeBoundingBox(); return t.boundingBox.max.y / tall; });
-    this.thinShapes = [cones([[wide * 0.14, 0, tall * 0.55], [wide * 0.4, tall * 0.35, tall * 0.65]], 4, 0.1), cones([[wide * 0.22, 0, tall]], 3, 0.2)]; // trees without leaves
+    // Trees without needles, from sticks: where each begins and ends, how thick it is and its tone.
+    const sticks = list => {
+      const pos = [], tone = [];
+      for (const [a, b, r, t] of list) for (let k = 0; k < 3; k++) {
+        const [u, v] = [k, k + 1].map(n => n / 3 * 6.2832);
+        pos.push(...b, a[0] + r * Math.cos(v), a[1], a[2] + r * Math.sin(v), a[0] + r * Math.cos(u), a[1], a[2] + r * Math.sin(u)); tone.push(...Array(9).fill(t));
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); g.computeVertexNormals(); return g;
+    };
+    const twig = (k, n, low, long) => { const a = k * 2.4; return [[0, tall * (low + 0.4 * k / n), 0], [Math.cos(a) * long, tall * (low + 0.4 * k / n + 0.24), Math.sin(a) * long], 0.05, 0.12]; };
+    const burnt = r => sticks([[[0, 0, 0], [tall * 0.05, tall * 1.25, 0], r, 0.03]]);
+    this.bareShapes = [
+      [burnt(0.27), sticks([[[0, 0, 0], [0, tall, 0], 0.18, 0.5], ...Array.from({ length: 8 }, (_, k) => twig(k, 8, 0.32, 1.4))])],
+      [burnt(0.4), sticks([[[0, 0, 0], [0, tall, 0], 0.26, 0.35], ...Array.from({ length: 3 }, (_, k) => twig(k, 3, 0.35, 1.3))])]];
     this.middleShape = cones([0, 1, 2, 3, 4, 5].map(i => [wide * (1 - i * 0.15), tall * (0.1 + i * 0.14), tall * 0.2]), 6, 0.1);
     this.farShape = cones([[wide * 0.85, tall * 0.08, tall * 0.92]], 4, 0.2);
     this.map = null;
@@ -182,7 +195,7 @@ export class MountainView {
   // Each ring of trees is redone when the rider has moved a fair part of its width.
   plant(x, y, jumped) {
     if (!this.rings.length) this.rings = [
-      { from: 0, to: NEAR, every: 6, shapes: this.shapes, shadow: true }, { from: NEAR, to: MIDDLE, every: 6, shapes: [this.middleShape, this.thinShapes[0]] }, { from: MIDDLE, to: FAR, every: 40, shapes: [this.farShape, this.thinShapes[1]] },
+      { from: 0, to: NEAR, every: 6, shapes: this.shapes, shadow: true }, { from: NEAR, to: MIDDLE, every: 6, shapes: [this.middleShape, ...this.bareShapes[0]] }, { from: MIDDLE, to: FAR, every: 40, shapes: [this.farShape, ...this.bareShapes[1]] },
     ].map(r => ({ ...r, meshes: [], at: null }));
     // The first two share an edge, so they move together.
     let done = false;
@@ -193,7 +206,7 @@ export class MountainView {
       r.at = { x, y };
       // The far ring starts from where the middle one will be at its nearest, so no gap opens.
       const n = this.sim.trees(x, y, r.from === MIDDLE ? MIDDLE - 40 : r.from, r.to), list = floats(this.sim, this.sim.treeList(), n * 6);
-      const counts = r.shapes.map(() => 0), kindOf = i => r.shadow ? list[i * 6 + 5] : +(list[i * 6 + 5] > 4);
+      const counts = r.shapes.map(() => 0), kindOf = i => r.shadow ? list[i * 6 + 5] : Math.max(0, list[i * 6 + 5] - 4);
       for (let i = 0; i < n; i++) counts[kindOf(i)]++;
       r.shapes.forEach((shape, k) => {
         if (!r.meshes[k] || r.meshes[k].instanceMatrix.count < counts[k]) {
