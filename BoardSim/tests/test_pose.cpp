@@ -278,10 +278,11 @@ int main() {
             check(apart > 1, std::string(names[a]) + " and " + names[b] + " look alike: " + std::to_string(apart));
         }
     }
-    // Told to get up, the rider does it from however they lie: first until the board is below the head, then
-    // over onto the stomach, and stands across the hill, steady until a hand moves. A friend's figure, which only sees the ride, does too.
+    // Told to get up, the rider does it from however they lie: over onto the stomach, round until the board is below
+    // the head, and up. Then a quarter turn in the air, and they ride down the hill nose first, balancing alone for
+    // a moment. A friend's figure, which only sees the ride, does too.
     {
-        int falls = 0, never = 0, again = 0, uphill = 0, jumped = 0, friends = 0, apart = 0;
+        int falls = 0, never = 0, again = 0, uphill = 0, jumped = 0, friends = 0, apart = 0, askew = 0, propped = 0, backs = 0;
         double longest = 0;
         for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun}) {
             const board::Course course(id);
@@ -292,10 +293,10 @@ int main() {
                 Animator rider(k % 2), seen(k % 2);
                 const board::Input bad{k % 3 == 0 ? 1.0 : k % 3 == 1 ? -1.0 : 0.0, k % 2 ? 0.9 : 0, k % 2 ? 0 : 0.9};
                 int down = -1, up = -1;
-                bool lower = true, crawled = false, fell = false;
+                bool lower = true, crawled = false, fell = false, back = false, elbows = false, landed = false;
                 std::array<Vec3, BoneCount> was{}, moved{};
                 double jump = 0;
-                for (int i = 0; i < 1800 && (up < 0 || i < up + 300); ++i) {
+                for (int i = 0; i < 1800 && (up < 0 || i < up + 130); ++i) {
                     for (int q = 0; q < 2; ++q) sim.step(down < 0 ? bad : board::Input{}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
                     if (sim.s.fall != board::Fall::None && down < 0) down = i;
                     if (down < 0 && i > 900) break;
@@ -306,6 +307,16 @@ int main() {
                     if (sim.s.rising && !rider.ragdoll().awake) {
                         if (!crawled) lower = dot(world(rider.pose[Head].pos) - world(rider.pose[Board].pos), Vec3{sim.s.up.x, sim.s.up.y, 0}) < 0.05;
                         crawled = true;
+                    }
+                    if (sim.s.rising && rider.ragdoll().awake) {
+                        const auto above = [&](Bone b) { const Vec3 p = world(rider.pose[size_t(b)].pos); return p.z - course.hill(p.x, p.y); };
+                        back = back || (i == down + 160 && dot(rider.pose[Spine3].turn * Vec3{0, 1, 0}, Vec3{0, 0, 1}) > 0.7);
+                        elbows = elbows || (above(LowerArmL) < 0.12 && above(LowerArmR) < 0.12 && above(Head) > above(Pelvis) + 0.25 && dot(rider.pose[Spine3].turn * Vec3{0, 1, 0}, Vec3{0, 0, 1}) > 0.5);
+                    }
+                    if (up >= 0 && !landed && !sim.s.airborne) {
+                        landed = true;
+                        const Vec3 fallLine = board::onPlane({0, 0, -1}, sim.s.up);
+                        askew += sim.s.travel != 1 || (id != board::CourseId::TreeRun && length(fallLine) > 0.05 && dot(sim.s.heading, fallLine) < 0.95 * length(fallLine));
                     }
                     for (size_t b = Pelvis; b < ScarfA1; ++b) {
                         const Vec3 at = world(rider.pose[b].pos), step = at - was[b];
@@ -320,6 +331,8 @@ int main() {
                 }
                 if (down < 0) continue;
                 ++falls;
+                backs += back;
+                propped += back && elbows;
                 never += up < 0;
                 again += fell;
                 uphill += !lower;
@@ -330,7 +343,9 @@ int main() {
         }
         check(falls > 60 && never == 0, std::to_string(never) + " of " + std::to_string(falls) + " never got up");
         check(longest < 12, "getting up took " + std::to_string(longest) + " s");
-        check(again <= 2, std::to_string(again) + " fell again without touching anything");
+        check(again <= 2, std::to_string(again) + " fell again within 2 s without touching anything");
+        check(askew == 0, std::to_string(askew) + " did not land pointing down the hill with the usual foot in front");
+        check(backs > 5 && propped == backs, std::to_string(propped) + " of " + std::to_string(backs) + " who lay on their back got onto their elbows");
         check(uphill <= 2, std::to_string(uphill) + " got up with the head downhill");
         check(jumped <= 1, std::to_string(jumped) + " jumped on the way up");
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");

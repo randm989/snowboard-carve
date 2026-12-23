@@ -47,9 +47,17 @@ public:
         for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
         rough = 1;
-        topple = middleSpeed = roll = spinning = {};
+        topple = middleSpeed = {};
         touched = blocked = leading = false;
         awake = true;
+    }
+
+    // As if it had come here from where `last` is.
+    void movedFrom(const Ragdoll& last, double dt) {
+        for (int i = 0; i < PartCount; ++i) {
+            body_[i].vel = cap((body_[i].pos - last.body_[i].pos) * (1 / dt), 9);
+            body_[i].rate = cap(spin(body_[i].turn * last.body_[i].turn.inverse()) * (1 / dt), 12);
+        }
     }
 
     // `ground` gives the surface under a point, and `beside` the side of the nearest trunk. `middle` is
@@ -79,8 +87,6 @@ public:
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
     Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
-    Vec3 roll, spinning;   // how the rider works the body round: about its own length, and flat on the snow, rad/s
-    double lift = 0;       // and how fast the board is swung up to clear the snow on the way over, m/s
     double rough = 1;      // how much the snow drags on it, 1 on a groomed run
     bool leading = false;  // the ride follows the body, so nothing holds the body back
     double shock = 0;      // 0 to 1, how stunned by the last hit
@@ -183,7 +189,6 @@ private:
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
-        if (length(roll) + length(spinning) > 0) work(h);
         for (Body& b : body_) {
             // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
             b.vel = cap(b.vel * (1 - 25 * settled * h) + (Vec3{0, 0, -9.81 * (1 - settled)} + back) * h, 40);
@@ -204,22 +209,6 @@ private:
         for (int i = 0; i < touchCount; ++i) {
             if (push[i] > 0) rub(i, under_[i].normal, push[i] / h, came[i]);
             if (shove[i] > 0) { blocked = true; rub(i, beside_[i].normal, shove[i] / h, met[i]); }
-        }
-    }
-
-    // A rider down on the snow gets round with hands, hips and heels, which is more than twelve parts can
-    // push with. The body and legs are helped round as one, and still have to find their way over the snow.
-    void work(double h) {
-        const Vec3 about = middle(), turning = roll + spinning;
-        const double rolls = length(roll), share = std::min(1.0, 14 * h);
-        const Vec3 along = rolls > 0 ? roll * (1 / rolls) : Vec3{};
-        for (int i : {int(Deck), int(Hips), int(Chest), int(LegL), int(ShinL), int(LegR), int(ShinR)}) {
-            Body& b = body_[i];
-            const Vec3 want = cross(turning, b.pos - about);
-            const Vec3 now = b.vel - (rolls > 0 ? along * dot(b.vel, along) : Vec3{0, 0, b.vel.z});
-            b.vel = b.vel + (want - now) * share;
-            b.rate = b.rate + (turning - b.rate) * share;
-            if (i != Hips && i != Chest) b.vel.z += (lift - b.vel.z) * share * (i == LegL || i == LegR ? 0.5 : 1);
         }
     }
 

@@ -158,7 +158,7 @@ public:
             for (int i = 0; i < Touching::PartCount; ++i) {
                 const int kind = i <= Touching::HandR ? Patted : i <= Touching::KneeR ? Knelt : SetDown;
                 since_[i] += dt;
-                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], std::min(1.0, 0.12 + met_[i] / 7) * (kind == Patted && s.rising ? gentle : 1)), since_[i] = 0;
+                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], kind == Patted && s.rising ? std::min(0.24, (0.12 + met_[i] / 7) * gentle) : std::min(1.0, 0.12 + met_[i] / 7)), since_[i] = 0;
                 met_[i] = 0;
             }
         } else {

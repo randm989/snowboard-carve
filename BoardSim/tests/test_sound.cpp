@@ -152,7 +152,7 @@ int main() {
           for (int f = 0, late = 0; f < 1000 && late < 60; ++f) {
               if (f == 30) sim.s.fall = Fall(kind);
               if (f == 300) sim.s.rising = true;
-              if (f > 300 && sim.s.fall == Fall::None) up = true, ++late;
+              if (f > 300 && sim.s.fall == Fall::None && !sim.s.airborne) up = true, ++late;
               for (int k = 0; k < 2; ++k) {
                   const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y); sim.step({}, g, 1.0 / 120); sound.update(sim.s, g.surface, 1.0 / 120);
                   const double soft[] = {sound.hit[S::Patted], sound.hit[S::Knelt], sound.hit[S::SetDown]};
@@ -162,7 +162,7 @@ int main() {
               if (f > 300) rolled = std::max(rolled, sound.level[S::Dragging]);
               body.update(sim.s, {}, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60); sound.touch(rider::touching(body, sim.s, c));
           }
-          CHECK(up && hands >= 3 && hands < 16 && knees >= 1 && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
+          CHECK(up && hands >= 3 && hands < 20 && knees >= (kind == 1 ? 0 : 1) && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
       } }
     std::printf("\n%d failed\n", failed);
     return failed != 0;

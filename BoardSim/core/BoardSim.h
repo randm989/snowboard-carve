@@ -186,7 +186,7 @@ struct State {
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
-    double steady = 0;        // 1 just after getting up: the rider stands on the uphill edge until the player takes over
+    double steady = 0;        // 1 just after getting up, while the rider keeps their own balance and lets the player take over
     // Telemetry for camera, animation, rumble and tuning.
     double sideForce = 0;     // ground force toward the board's right, in g
     double balancedLean = 0;  // lean that would need no balancing effort, rad
@@ -249,15 +249,14 @@ private:
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     static double sign(double v) { return v < 0 ? -1.0 : 1.0; }
 
-    // Somebody who has just got up holds the board across the hill on its uphill edge, and leans to match.
-    // It gives way to the player's own hands from the first press on.
+    // Somebody who has just got up lands with the board flat and pointing down the hill, and balances for the
+    // first two seconds. It gives way to the player's own hands sooner, from the first press on.
     Input steadied(const Input& in, double dt) {
-        if (std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15 || s.steady < 1) s.steady = std::max(0.0, s.steady - dt / 0.8);
-        const double w = smooth(s.steady), uphill = cross(s.up, s.heading).z * s.travel;
-        const double press = clamp(1.6 * std::fabs(uphill), 0, 0.7);
+        const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15;
+        if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
+        const double w = smooth(2 * s.steady);
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, uphill < 0 ? press : 0), mix(in.right, uphill > 0 ? press : 0),
-                mix(in.twist, clamp(-5 * s.heading.z * sign(uphill), -0.6, 0.6)), in.fore};  // and does not let the nose drop
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0)};
     }
 
     void advance(const Input& in, const Ground& ground, double dt) {
@@ -268,7 +267,11 @@ private:
 
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
-            if (height <= 0) s.airborne = false, s.sink = std::min(-height, ground.surface.depth);
+            if (height <= 0) {
+                s.airborne = false;
+                s.sink = std::min(-height, ground.surface.depth);
+                if (s.steady > 0) s.yawRate = 0;  // the hop ends where they meant it to
+            }
         } else if (height > 0.10) {
             leaveGround();
         }
@@ -569,7 +572,7 @@ private:
         for (double r = stride; r < reach + stride; r += stride) {
             const double now = rise(std::min(r, reach));
             if (now > tune.stepHeight && now - before > tune.stepHeight) {
-                if (s.fall == Fall::None && s.steady < 1) s.fall = Fall::Collided;
+                if (s.fall == Fall::None && s.steady <= 0.5) s.fall = Fall::Collided;
                 s.pos = s.pos - way * (reach - std::max(0.0, r - stride));
                 s.vel = s.vel - way * (1.15 * toward);
                 return;
