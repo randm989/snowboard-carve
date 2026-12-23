@@ -40,7 +40,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 } };
 
     this.snow = this.snowMaterial(false);
     const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
@@ -120,9 +120,9 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
-        ${fine ? `transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r;` : ''}`);
+        ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
       s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
@@ -171,7 +171,10 @@ export class Look {
       this.cells.set(new Float32Array(sim.memory.buffer, sim.snowCells() + from * SIZE * 8, (to - from + 1) * SIZE * 2), from * SIZE * 2);
       this.from = Math.min(this.from, from); this.to = Math.max(this.to, to); sim.snowClean();
     }
-    const mx = Math.round(x), my = Math.round(y), hole = this.shared.hole.value;
+    // Its middle lies ahead of the rider, where the camera looks.
+    const hx = -s.heading.z, hy = s.heading.x, slip = s.slip || 0, run = s.travel * Math.sqrt(Math.max(0, s.speed * s.speed - slip * slip)), ahead = 1.4 / Math.max(3, s.speed);
+    const middle = this.shared.middle.value.set(x + (hx * run - hy * slip) * ahead, y + (hy * run + hx * slip) * ahead);
+    const mx = Math.round(middle.x), my = Math.round(middle.y), hole = this.shared.hole.value;
     if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
     hole.set(mx, my); this.course = 'laid';
 

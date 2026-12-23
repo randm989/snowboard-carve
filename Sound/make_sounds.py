@@ -213,6 +213,46 @@ def deep():
     save('powder', shaped(n, band(180, 1300, 1)) * drift(n, 7, 0.18) + 0.3 * shaped(n, band(60, 200, 2)) * drift(n, 4, 0.2) + 0.3 * grains(n, 350, 0.01, 700, 3000), 0.13)
 
 
+def moves():
+    """Tracks, deep snow, a swung tail, and what a fallen rider does on the snow. All soft, with no note in any of it."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    def thump(x, start, end, fade): return np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-x / 0.03)) / RATE) * np.exp(-x / fade)
+    def crumbs(n, per_second, seconds, low, high): return through(grains(n, per_second, seconds, low, high, 0.5, 0), band(low, high))
+    def press(x, low, high, rise, fade): return shaped(len(x), band(low, high, 1)) * np.minimum(1, x / rise) * np.exp(-x / fade)
+    n = 4 * RATE
+    # A jacket sliding over snow: duller than any edge, and uneven.
+    save('dragging', shaped(n, band(220, 1500, 1)) * drift(n, 9, 0.3) + 0.35 * crumbs(n, 260, 0.02, 400, 2200), 0.12)
+    # Deep snow packing down: low, close and grainy.
+    save('sinking', shaped(n, band(110, 800, 1)) * drift(n, 16, 0.3) + 0.55 * crumbs(n, 420, 0.016, 250, 1300), 0.12)
+    # A tail skimming round: air and loose snow, with nothing dug in.
+    save('sweeping', shaped(n, band(800, 3600, 1)) * drift(n, 10, 0.2) + 0.25 * shaped(n, band(250, 700, 1)), 0.11)
+    x = t(0.35)  # the lip of a track under the board
+    save('crossed', 0.8 * thump(x, 95, 52, 0.045) + 0.7 * press(x, 220, 1500, 0.006, 0.04) + 0.3 * crumbs(len(x), 300, 0.012, 500, 2500) * np.exp(-x / 0.06), 0.10)
+    x = t(0.3)  # a glove
+    save('patted', press(x, 260, 1500, 0.012, 0.045) + 0.45 * crumbs(len(x), 380, 0.012, 350, 1800) * np.minimum(1, x / 0.02) * np.exp(-x / 0.07), 0.08)
+    x = t(0.4)  # a knee, heavier
+    save('knelt', 0.7 * thump(x, 78, 44, 0.06) + 0.8 * press(x, 160, 900, 0.015, 0.07) + 0.4 * crumbs(len(x), 300, 0.018, 250, 1200) * np.minimum(1, x / 0.02) * np.exp(-x / 0.1), 0.09)
+    x = t(0.45)  # the board, flat and light
+    save('setdown', 0.7 * thump(x, 135, 72, 0.045) + 0.8 * press(x, 320, 2400, 0.004, 0.045) + 0.3 * crumbs(len(x), 320, 0.012, 500, 2600) * np.exp(-x / 0.1), 0.10)
+
+
+def places():
+    """What tells one place from another: snow off a branch, and other people on the hill (core/Ambience.h)."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    def crumbs(n, per_second, seconds, low, high): return through(grains(n, per_second, seconds, low, high, 0.5, 0), band(low, high))
+    n = 5 * RATE
+    # Somebody else's board, a few metres off: a soft rush with a little scrape in it.
+    save('passing', shaped(n, band(300, 2400, 1)) * drift(n, 6, 0.25) + 0.3 * crumbs(n, 300, 0.012, 700, 3500) * drift(n, 3, 0.4), 0.12)
+    x = t(1.3)  # a handful of snow slides off a branch and patters down
+    save('sift', shaped(len(x), band(1200, 5200, 1)) * np.minimum(1, x / 0.12) * np.exp(-x / 0.22) + 0.5 * crumbs(len(x), 160, 0.01, 900, 4000) * np.minimum(1, x / 0.3) ** 2 * np.exp(-np.maximum(0, x - 0.3) / 0.2), 0.05)
+    x = t(1.1)  # somebody goes down: a soft thud and a slide
+    thud = np.sin(2 * np.pi * np.cumsum(48 + 42 * np.exp(-x / 0.03)) / RATE) * np.exp(-x / 0.08)
+    save('tumbled', 0.9 * thud + 0.8 * shaped(len(x), band(250, 1700, 1)) * np.minimum(1, x / 0.012) * np.exp(-x / 0.24) + 0.3 * crumbs(len(x), 220, 0.018, 400, 2200) * np.exp(-x / 0.3), 0.10)
+    x = t(0.5)  # and somebody lands
+    thud = np.sin(2 * np.pi * np.cumsum(52 + 45 * np.exp(-x / 0.03)) / RATE) * np.exp(-x / 0.06)
+    save('thumped', thud + 0.6 * shaped(len(x), band(220, 1500, 1)) * np.minimum(1, x / 0.008) * np.exp(-x / 0.06), 0.09)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
@@ -221,3 +261,7 @@ rng = np.random.default_rng(13)
 mountain()
 rng = np.random.default_rng(17)
 deep()
+rng = np.random.default_rng(19)
+moves()
+rng = np.random.default_rng(23)
+places()

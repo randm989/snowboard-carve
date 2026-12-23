@@ -1,12 +1,13 @@
 // Snow that gives way under the board. Standard C++17, no engine dependency.
 //
-// It reads the ride and never changes it: BoardSim decides what happens to the rider, and this
-// works out what the same forces do to the ground. The snow is a grid of heights around the
+// BoardSim decides what happens to the rider, and this works out what the same forces do to the
+// ground. What was left there before is part of the ground the board rides on: see `under`. The snow is a grid of heights around the
 // rider. The board sinks until the snow under it carries the load, so harder and more tilted
 // means deeper. What it presses out is partly packed down, partly pushed to the side, and partly
 // thrown as grains that fall back and lie where they land. No snow is made or lost on the way.
 #pragma once
 #include "Courses.h"
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -14,16 +15,22 @@ namespace board {
 
 struct SnowTuning {
     double riderMass = 80;        // kg, with the board
-    double strength = 266000;     // how fast groomed snow stiffens as it is pressed, N/m^2 per m
+    double strength = 80000;      // how fast groomed snow stiffens as it is pressed, N/m^2 per m
     double boardLength = 1.24;    // touching the snow, m
     double bodySink = 0.12;       // deepest a falling body digs in below where it lies, m
-    double packed = 0.5;          // share of the pressed snow that packs down where it is
+    double packed = 0.62;         // share of the pressed snow that packs down where it is
     double repose = 0.84;         // steepest a loose heap stands, rise over run
     double carveThrow = 0.35;     // share of pushed snow a fast, clean carve throws
     double shoveThrow = 0.65;     // share thrown by anything driven fast into the snow, across it or down
+    double slump = 1.3;           // how far the walls of a deep track fall in, run over rise
+    double lumps = 0.35;          // how lumpy what fell in and what was thrown out lie, share of the depth
+    double settled = 0.15;        // how much further a board is drawn into soft snow than the ride has it, share of its depth
     double comb = 0.35;           // how unevenly a skidding edge scrapes, share of its depth
     double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
+    double heap = 3.5;            // how firm turned-up snow has set, against untouched snow
+    double ankles = 700;          // how firmly the feet keep the board level across a rut, N m per rad
+    double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
 
@@ -73,6 +80,8 @@ public:
         before_ = {};
         limbs_.clear();
         airborne_ = false;
+        met_.assign(met_.size(), Met{});
+        rides_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
@@ -87,6 +96,48 @@ public:
     static int wrap(int i) { return i & (size - 1); }
     const Cell& at(int ix, int iy) const { return cells[size_t(wrap(iy)) * size + size_t(wrap(ix))]; }
     double heightAt(double x, double y) const { return inside(index(x), index(y)) ? at(index(x), index(y)).height : 0; }
+
+    // The ground as the board meets it, tracks and all. Call before each BoardSim step and give the
+    // result to it, and then to `step`.
+    //
+    // The board lies on whatever is under it: the bottom of a rut carries it only where it reaches,
+    // and a ridge carries it alone. It settles at the height and tilt where all of that pushes back as
+    // hard as untouched snow would. A long board bridges a narrow rut it crosses, drops into one it
+    // runs along, and is knocked by either in proportion to speed, because the path it follows bends.
+    // Untouched snow gives back exactly the ground that came in.
+    Ground under(Ground g, const State& s, const Tuning& ride, double dt) {
+        ++pass_;
+        const Vec3 n = g.normal, gone = s.pos - metAt_;
+        metAt_ = s.pos;
+        const double moved = std::hypot(gone.x, gone.y), was = rides_;
+        jolt *= std::exp(-dt / 0.08);
+        const bool rutted = meet(s, ride);  // always, or on leaving a rock the board would feel its own track
+        if (!felt) {
+            rides_ = tips_ = climbs_ = jolt = 0;
+        } else if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
+            rides_ *= std::exp(-dt / 0.15);
+            tips_ = climbs_ = 0;
+        } else {
+            if (rutted || rides_ != 0) bear(s, ride, g, rutted);
+            if (!rutted && std::fabs(rides_) < 1e-4 && std::fabs(tips_) < 1e-4) rides_ = tips_ = climbs_ = 0;
+        }
+        if (rides_ == 0 && tips_ == 0 && climbs_ == 0) return g;
+        // The slope of the path, from how far it rose on the way here.
+        const double speed = length(s.vel), rise = s.airborne || moved < 1e-4 || moved > 1 ? 0 : (rides_ - was) / std::max(moved, 0.01);
+        const double before = climbs_;
+        climbs_ += (clamp(rise, -tune.steep, tune.steep) * smooth(speed) - climbs_) * (1 - std::exp(-dt / 0.012));
+        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / 90));
+        g.rut = rides_ / n.z;
+        g.point.z += g.rut;
+        // A rut in deep snow is snow that has been pressed already, with less of it left to sink through.
+        g.surface.depth = std::max(0.0, g.surface.depth + std::min(0.0, rides_));
+        const Vec3 way = speed > 0.01 ? onPlane(s.vel, n) * (1 / speed) : Vec3{}, right = cross(n, s.heading);
+        const Vec3 tilted = n - way * climbs_ - right * tips_;
+        g.normal = tilted * (1 / length(tilted));
+        return g;
+    }
+    bool felt = true;  // see Trials.h
+    double jolt = 0;  // how hard the last rut knocked, 0 to 1, for a controller's rumble
 
     // Call after each BoardSim step, with the same ground and time step.
     void step(const State& s, const Tuning& ride, const Ground& ground, const Course& course, double dt) {
@@ -106,7 +157,7 @@ public:
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         if (s.fall == Fall::None) limbs_.clear();
         if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
-            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{});
+            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
         sink_ = sink;
         from_ = s.pos;
         fly(course, dt);
@@ -182,6 +233,7 @@ public:
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
     struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
+    // They are not knocked about by ruts, which keeps them cheap.
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
@@ -192,7 +244,7 @@ public:
         std::swap(loft_, w.loft);
         std::swap(drive_, w.drive);
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
-        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone);
+        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, 0);
         w.from = s.pos;
         w.down = true;
         if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
@@ -205,17 +257,29 @@ public:
         const double half = size * cell / 2 - margin;
         return std::fabs(x - centreX_ * cell) < half && std::fabs(y - centreY_ * cell) < half;
     }
-    // Lays a stretch of an older track again, from a to b: wide metres across, sunk by deep.
+    // Lays a stretch of an older track again, from a to b: wide metres across, sunk by deep, with what
+    // came out of it turned up along both sides.
     void groove(const Vec3& a, const Vec3& b, double wide, double deep, double worn) {
-        const double dx = b.x - a.x, dy = b.y - a.y, l = std::max(1e-6, std::hypot(dx, dy)), r = wide / 2 + cell;
+        const double broken = fallsIn(deep), rough = tune.lumps * smooth((deep - 0.05) / 0.08);
+        const double bank = clamp(0.35 * wide, 0.08, 0.2), high = std::min(0.09, 0.6 * deep);
+        const double dx = b.x - a.x, dy = b.y - a.y, l = std::max(1e-6, std::hypot(dx, dy)), r = wide / 2 + cell + broken * 1.6 + bank;
         for (int iy = index(std::min(a.y, b.y) - r); iy <= index(std::max(a.y, b.y) + r); ++iy)
             for (int ix = index(std::min(a.x, b.x) - r); ix <= index(std::max(a.x, b.x) + r); ++ix) {
                 if (!inside(ix, iy)) continue;
-                const double px = (ix + 0.5) * cell - a.x, py = (iy + 0.5) * cell - a.y, along = clamp((px * dx + py * dy) / l, 0, l);
+                const double px = (ix + 0.5) * cell - a.x, py = (iy + 0.5) * cell - a.y, run = (px * dx + py * dy) / l, along = clamp(run, 0, l);
                 const double off = std::hypot(px - dx / l * along, py - dy / l * along);
-                const double k = clamp((wide / 2 + cell / 2 - off) / cell, 0, 1);
-                if (k <= 0) continue;
-                const double base = -deep * k;
+                const double lumpy = rough > 0 ? lump(ix, iy) : 0, wall = broken * (0.4 + 1.2 * lumpy);
+                const double k = clamp((wide / 2 + cell / 2 + wall - off) / (cell + wall), 0, 1);
+                if (k <= 0) {  // beside it, on snow that no other track has pressed
+                    const double t = (off - wide / 2 - cell / 2 - wall) / bank, top = high * (1 - smooth(t)) * smooth(t * 5 + 0.3) * (rough > 0 ? 0.35 + 1.1 * lumpy : 1);
+                    if (run != along || t >= 1 || at(ix, iy).height < 0 || at(ix, iy).height >= top) continue;
+                    Cell& e = edit(ix, iy);
+                    packedVolume -= (top - e.height) * cell * cell;
+                    e.height = float(top);
+                    e.worn = float(std::max(double(e.worn), std::min(1.0, top / 0.02)));
+                    continue;
+                }
+                const double base = -deep * k * (1 - rough * lumpy);
                 if (at(ix, iy).height <= base && at(ix, iy).worn >= worn * k) continue;
                 Cell& e = edit(ix, iy);
                 if (e.height > base) { packedVolume += (e.height - base) * cell * cell; e.height = float(base); }
@@ -295,24 +359,129 @@ private:
         edit(ix, iy) = Cell{};
     }
 
-    // Pushes the board into the snow, all the way from where it was a step ago. Returns how deep its
-    // lowest edge goes.
-    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground, const Vec3& gone) {
-        const Vec3& along = s.heading;
-        const double len = tune.boardLength, tilt = s.edge;
-        const double loose = ground.surface.loose;
-        const double strength = tune.strength / (loose * loose * loose * loose);
-        const double force = load * tune.riderMass;
-        const double slope = std::tan(std::min(std::fabs(tilt), 1.4)), side = tilt < 0 ? -1 : 1;
+    // How deep the lowest edge goes below where the board rests. `rests` is where a rut holds it, m
+    // from the untouched snow.
+    double sinks(const State& s, double width, double load, const Surface& on, double rests) const {
+        const double strength = tune.strength / (on.loose * on.loose * on.loose * on.loose) * (1 + std::max(0.0, -rests) / 0.03);  // pressed before, so firmer
+        const double force = load * tune.riderMass, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), len = tune.boardLength;
         // Deep enough that the pressed snow carries the load: a wedge under a tilted board, and
         // the whole base once the wedge is as wide as the board.
         double depth = std::sqrt(2 * force * slope / (strength * len));
         if (depth >= width * slope) depth = force / (strength * len * width) + width / 2 * slope;
         depth = std::min(depth, 0.30);
-        if (ground.surface.depth > 0) depth = std::max(depth, s.sink);  // deep snow, where the ride itself says how far
+        return on.depth > 0 ? std::max(depth, std::min(s.sink + tune.settled * std::min(on.depth, 0.5), on.depth)) : depth;  // deep snow, where the ride itself says how far
+    }
+
+    // Where snow breaks into lumps, 0 to 1: always the same at a spot, a hand or two across.
+    static double lump(int ix, int iy) {
+        constexpr int wide = 4;  // cells
+        const auto luck = [](int x, int y) { uint32_t h = uint32_t(x) * 374761393u + uint32_t(y) * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return double((h ^ (h >> 16)) & 0xffffu) / 65535.0; };
+        const int x = ix >= 0 ? ix / wide : -((wide - 1 - ix) / wide), y = iy >= 0 ? iy / wide : -((wide - 1 - iy) / wide);
+        const double u = smooth((ix - x * wide + 0.5) / wide), v = smooth((iy - y * wide + 0.5) / wide);
+        const double a = luck(x, y) + (luck(x + 1, y) - luck(x, y)) * u, b = luck(x, y + 1) + (luck(x + 1, y + 1) - luck(x, y + 1)) * u;
+        return a + (b - a) * v;
+    }
+    // How far beside a track of this depth the wall has fallen in, m. A shallow one stands.
+    double fallsIn(double depth) const { return std::min(0.26, tune.slump * std::max(0.0, depth - 0.04)); }
+
+    // ---------- what the board finds under it ----------
+    // The board presses its own track as it goes, and must not feel that one. So the snow is noted
+    // just before the board gets there, and kept for as long as it stays under it.
+    struct Met { int x = 1 << 30, y = 0; uint32_t pass = 0; float height = 0; };
+    static constexpr int metSize = 64;  // cells each way, more than the board and its margin
+    std::vector<Met> met_ = std::vector<Met>(size_t(metSize) * metSize);  // not inside the object, which Unreal wants small
+    uint32_t pass_ = 0;
+    Vec3 metAt_;
+    double rides_ = 0;   // how far above or below the untouched snow the board rests, m
+    double tips_ = 0;    // how far it is tilted, up to its right
+    double climbs_ = 0;  // slope of its path
+    Met& met(int ix, int iy) { return met_[size_t(iy & (metSize - 1)) * metSize + size_t(ix & (metSize - 1))]; }
+
+    // Notes the snow about to come under the board. Returns whether any of it has been marked.
+    bool meet(const State& s, const Tuning& ride) {
+        const double a = tune.boardLength / 2, b = ride.halfWidth;
+        const double hx = s.heading.x, hy = s.heading.y, l = std::max(1e-6, std::hypot(hx, hy)), c = hx / l, d = hy / l;
+        const double ahead = a + 0.25, aside = b + 0.45;  // past the snow it is turning up right now
+        const double rx = std::fabs(c) * ahead + std::fabs(d) * aside, ry = std::fabs(d) * ahead + std::fabs(c) * aside;
+        bool any = false;
+        for (int iy = index(s.pos.y - ry); iy <= index(s.pos.y + ry); ++iy)
+            for (int ix = index(s.pos.x - rx); ix <= index(s.pos.x + rx); ++ix) {
+                const double dx = (ix + 0.5) * cell - s.pos.x, dy = (iy + 0.5) * cell - s.pos.y;
+                const double u = std::fabs(dx * c + dy * d), v = std::fabs(dy * c - dx * d);
+                if (u > ahead || v > aside) continue;
+                Met& m = met(ix, iy);
+                if (m.x != ix || m.y != iy || pass_ - m.pass > 2) {
+                    m.x = ix; m.y = iy;
+                    m.height = inside(ix, iy) ? at(ix, iy).height : 0;
+                }
+                m.pass = pass_;
+                any = any || (m.height != 0 && u <= a && v <= b);
+            }
+        return any;
+    }
+
+    // Where the board comes to rest on what it has met.
+    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted) {
+        if (!rutted) { rides_ *= 0.7; tips_ *= 0.7; return; }
+        const Vec3 n = g.normal, along = onPlane(s.heading, n), right = cross(n, along);
+        const double half = ride.halfWidth, len = tune.boardLength, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), side = s.edge < 0 ? -1 : 1;
+        const double load = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
+        const double depth = std::max(0.004, sinks(s, 2 * half, load, g.surface, rides_));
+        struct Spot { double u, v, base, snow, holds; };
+        std::array<Spot, 512> spots;
+        size_t count = 0;
+        const double reach = std::hypot(len / 2, half);
+        for (int iy = index(s.pos.y - reach); iy <= index(s.pos.y + reach); ++iy)
+            for (int ix = index(s.pos.x - reach); ix <= index(s.pos.x + reach); ++ix) {
+                const Met& m = met(ix, iy);
+                if (m.x != ix || m.y != iy || m.pass != pass_ || count == spots.size()) continue;
+                const double dx = (ix + 0.5) * cell - s.pos.x, dy = (iy + 0.5) * cell - s.pos.y;
+                const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
+                const double u = dot(d, along), v = dot(d, right);
+                if (std::fabs(u) > len / 2 || std::fabs(v) > half) continue;
+                const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
+                spots[count++] = {u, v, -depth + u * s.trim + (half - v * side) * slope + 0.06 * tip * tip, m.height, m.height > 0 ? tune.heap : 1.0};
+            }
+        // What untouched snow would push back with, and about where.
+        double push = 0, fore = 0, over = 0;
+        for (size_t i = 0; i < count; ++i) { const double p = std::max(0.0, -spots[i].base); push += p; fore += p * spots[i].u; over += p * spots[i].v; }
+        if (push <= 0) return;
+        double z = rides_, q = 0, across = 0;
+        for (int turn = 0; turn < 8; ++turn) {
+            double f = 0, m = 0, k = 0, ku = 0, kuu = 0;
+            across = 0;
+            for (size_t i = 0; i < count; ++i) {
+                const Spot& t = spots[i];
+                const double p = t.snow - t.base - z - q * t.u;
+                if (p <= 0) continue;
+                f += p * t.holds; m += p * t.holds * t.u; across += p * t.holds * t.v;
+                k += t.holds; ku += t.holds * t.u; kuu += t.holds * t.u * t.u;
+            }
+            if (k < 1) { z -= 0.01; continue; }  // hanging over a hole
+            const double a = f - push, b = m - fore, e = kuu + 0.02 * k, det = k * e - ku * ku;
+            const double dz = (a * e - b * ku) / det, dq = (b * k - a * ku) / det;
+            z += clamp(dz, -0.05, 0.05);
+            q = clamp(q + clamp(dq, -0.1, 0.1), -0.25, 0.25);
+            if (std::fabs(dz) < 1e-5 && std::fabs(dq) < 1e-5) break;
+        }
+        rides_ = clamp(z, -0.6, 0.12);
+        // More push on one side than there should be turns the board as far as the ankles let it.
+        const double moment = (across - over) / push * load * tune.riderMass;
+        tips_ += (clamp(moment / tune.ankles, -tune.steep, tune.steep) - tips_) * 0.35;
+    }
+
+    // Pushes the board into the snow, all the way from where it was a step ago. Returns how deep its
+    // lowest edge goes.
+    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground, const Vec3& gone, double rests) {
+        const Vec3& along = s.heading;
+        const double len = tune.boardLength, tilt = s.edge;
+        const double loose = ground.surface.loose;
+        const double slope = std::tan(std::min(std::fabs(tilt), 1.4)), side = tilt < 0 ? -1 : 1;
+        const double depth = sinks(s, width, load, ground.surface, rests);
 
         const double slip = dot(s.vel, right), speed = length(s.vel);
-        const double half = width / 2, reach = std::hypot(len / 2, half) + 0.05;
+        const double half = width / 2, broken = fallsIn(depth), reach = std::hypot(len / 2, half) + 0.05 + broken;
+        const double rough = tune.lumps * smooth((depth - 0.05) / 0.08);
         const double scrape = tune.comb * smooth(std::fabs(slip) / 1.5);
         const Vec3 n = ground.normal;
         // Hard snow and ice hardly give way, but an edge scratches them. A flat base only dulls them.
@@ -329,14 +498,18 @@ private:
                     const double dx = (ix + 0.5) * cell - mid.x, dy = (iy + 0.5) * cell - mid.y;
                     const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
                     const double u = dot(d, along), v = dot(d, right);
-                    if (std::fabs(u) > len / 2 || u * s.travel > front || std::fabs(v) > half + cell / 2) continue;
+                    if (std::fabs(u) > len / 2 || u * s.travel > front || std::fabs(v) > half + cell / 2 + broken) continue;
                     // Nose and tail curve up out of the snow.
                     const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
-                    double base = std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
+                    double base = rests + std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
                     // The edge is not one straight blade, so a skid is combed along the way it slides.
                     if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));
-                    // A cell the board only half covers goes half as deep, or a thin line comes out in steps.
-                    if (base < 0) base *= clamp((half + cell / 2 - std::fabs(v)) / cell, 0, 1);
+                    // A cell the board only half covers goes half as deep, or a thin line comes out in steps. In a deep
+                    // track the wall has fallen in there instead, further in some places than in others.
+                    const double lumpy = rough > 0 ? lump(ix, iy) : 0, past = std::fabs(v) - half;
+                    if (base < 0 && broken > 0) base *= clamp(1 - (past + cell / 2) / (cell + broken * (0.4 + 1.2 * lumpy)), 0, 1);
+                    else if (base < 0) base *= clamp((cell / 2 - past) / cell, 0, 1);
+                    if (base < 0 && std::fabs(v) < half + broken) base *= 1 - rough * lumpy;
                     if (hard > 0 && inside(ix, iy)) {
                         const double scratch = 0.3 + bite * (clamp(1.5 - std::fabs(half - v * side) / cell, 0, 1) - 0.3);
                         Cell& scored = edit(ix, iy);
@@ -369,10 +542,16 @@ private:
         const double lip = away == side ? half : std::max(-half, half - depth / std::max(slope, 1e-6));
         const int spots = 48;
         for (int i = 0; i < spots; ++i) {
-            const double u = (random() - 0.5) * len, out = random(0.0, 0.10);
-            const double v = both ? (i % 2 ? 1 : -1) * (half + out) : away * (away == side ? lip + out : out - lip);
-            const Vec3 p = s.pos + along * u + right * v;
-            drop(p.x, p.y, shoved / spots);
+            // Out of a deep track it comes in lumps, which gather where snow breaks that way.
+            Vec3 best;
+            double most = -1;
+            for (int k = 0; k < (rough > 0 ? 3 : 1); ++k) {
+                const double u = (random() - 0.5) * len, out = random(0.0, 0.10) + broken * random(0.6, 1.3);
+                const double v = both || (broken > 0.05 && i % 3 == 0) ? (i % 2 ? 1 : -1) * (half + out) : away * (away == side ? lip + out : out - lip);
+                const Vec3 at = s.pos + along * u + right * v;
+                if (const double here = rough > 0 ? lump(index(at.x), index(at.y)) : 0; here > most) { most = here; best = at; }
+            }
+            drop(best.x, best.y, shoved / spots);
         }
         settle(s.pos, reach + 0.3);
         const double push = std::fabs(slip) * 1.15 + speed * 0.22 * std::max(carving, bow(s));

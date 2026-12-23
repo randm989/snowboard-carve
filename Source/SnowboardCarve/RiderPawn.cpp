@@ -378,6 +378,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 			In.keys.emplace_back(TCHAR_TO_UTF8(*Key.ToString()));
 		}
 	}
+	In.holding = Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(ui::Action::Restart)].c_str()))));
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
@@ -473,6 +474,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	else if (Wanted.back)
 	{
 		ReturnToSpot();
+	}
+	else if (Wanted.getUp && Sim.s.fall != board::Fall::None)
+	{
+		Sim.s.rising = true; // the Animator gets the rider up, and says when in holdBack
 	}
 	if (Wanted.saveSpot)
 	{
@@ -603,7 +608,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 		{
 			Axis.Press(1);
 		}
-		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release);
+		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release, Ui.trials().on[board::Trials::Weight] ? 1.0 : 0.8);
 	};
 	const auto Chosen = [&](ui::Action Action) { return FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str()))); };
 	Keys(LeanKeys, Chosen(ui::Action::LeanLeft), Chosen(ui::Action::LeanRight), KeyRelease);
@@ -735,7 +740,8 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
-		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
+		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
+		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.sample(Sim.s.pos.x, Sim.s.pos.y), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
@@ -757,10 +763,14 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Course->GetRiders()->StepFriends(Session.company, Course->GetSnow()->GetSnow(), Now - Accumulator, StepSeconds);
 		}
-		Sound->Step(Sim.s, Ground.surface, StepSeconds);
+		Sound->Step(Sim.s, Ground.surface, Course->GetSnow()->GetSnow().jolt, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
 		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
+	}
+	if (Sim.s.rising)
+	{
+		RideTime += DeltaSeconds; // getting up costs time
 	}
 	if (Sim.s.fall != board::Fall::None)
 	{
@@ -811,6 +821,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
+	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
@@ -858,11 +869,12 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
 	Feel.update(State, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
-	const double Rumble = FMath::Max(Strength, 0.3 * Nose) * Ui.settings.rumble;
+	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
+	const double Rumble = FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : 0.7 * Nose * Ui.settings.rumble, Rumble);
+	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(0.7 * Nose, 0.5 * Jolt) * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/Ambience.h"
+#include "../core/Nearby.h"
 #include "../core/Beckon.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
@@ -55,7 +56,7 @@ static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
-static double out[32];
+static double out[64];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
 static void raise(CourseId id, double steepness) {
@@ -188,7 +189,8 @@ EXPORT(rideItself) void rideItself(double offset) {
     }
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
-    const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
+    menu.trials().apply(sim, stick, snow, animator);
+    const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
@@ -220,12 +222,12 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         riders->struck = false;
         if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
-    if (sim.s.fall == Fall::None) {
+    if (sim.s.fall == Fall::None || sim.s.rising) {
         clock_ += 1.0 / 120;
         if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
     }
     spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
-    sound.update(sim.s, g.surface, 1.0 / 120);
+    sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
 EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then each hit
@@ -235,14 +237,18 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then ea
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
 }
-// The mountain around the ride: the loudness of each bed, where the lift is, how many voices, then each: which, loud, pan, pitch.
+// The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
+// nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[5 + 16 * 4];
+    static double said[6 + Ambience::passers * 4 + 16 * 4];
     air->music = menu.settings.music;
+    air->hear(nearby(riders.get(), &company));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
     for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
     *p++ = air->liftPan;
+    *p++ = air->cutoff;
+    for (const Ambience::Passing& a : air->passing) for (double v : {a.loud * Ambience::passingGain, a.pan, a.pitch, a.cutoff}) *p++ = v;
     *p++ = double(air->heard.size());
     for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
     air->heard.clear();
@@ -253,6 +259,7 @@ EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
 EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
+EXPORT(snowJolt) double snowJolt() { return snow.jolt; }  // how hard a rut just knocked the board
 EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
 EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity
     static float list[Snow::maxGrains * 9];
@@ -538,11 +545,13 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
 EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
+EXPORT(uiHold) void uiHold(int down) { menuIn.holding = down != 0; }  // the key for getting up
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
 // The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
+EXPORT(uiTrial) int uiTrial(int i) { return menu.trials().on[i]; }  // whether this new change is on, by Trials::Which
 EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
 EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
 EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
@@ -561,6 +570,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
+    else if (c.getUp) { sim.s.rising = sim.s.fall != Fall::None; placed = false; }
     else if (c.friends == ui::Commands::GoTo) {
         Vec3 at, way;
         double speed = 0;

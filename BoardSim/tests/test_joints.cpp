@@ -80,16 +80,25 @@ int main() {
             const board::Ground start = course.sample(20, 1);
             board::BoardSim sim;
             sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
-            Animator rider(goofy);
-            for (int i = 0; i < 40; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
+            Animator rider(goofy), other(goofy);
+            other.limp = false;  // as the other riders fall, from far away
+            for (int i = 0; i < 40; ++i) for (Animator* a : {&rider, &other}) a->update(sim.s, {}, sim.tune, dt, false, &course);
             sim.s.fall = board::Fall(kind);
             sim.s.lean = 0.6 * side;
             for (int i = 0; i < 360; ++i) {
                 for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
-                rider.update(sim.s, {}, sim.tune, dt, false, &course);
-                look(rider, rider.ragdoll().awake ? Tumbling : Falling, where);
+                for (Animator* a : {&rider, &other}) a->update(sim.s, {}, sim.tune, dt, false, &course);
+                look(rider, Tumbling, where);
+                look(other, Falling, where);
+                rider.holdBack(sim.s, dt);
             }
-            for (int i = 0; i < 130; ++i) { rider.update(sim.s, {}, sim.tune, dt, true, &course); look(rider, Rising, where); }
+            sim.s.rising = true;
+            for (int i = 0; i < 800 && sim.s.rising; ++i) {
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
+                rider.update(sim.s, {}, sim.tune, dt, false, &course);
+                look(rider, Rising, where);
+                rider.holdBack(sim.s, dt);
+            }
         }
     }
 

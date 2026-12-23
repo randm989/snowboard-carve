@@ -69,6 +69,7 @@ struct Ground {
     Vec3 normal{0, 0, 1};
     Vec3 point{0, 0, 0};
     Surface surface;
+    double rut = 0;  // how far tracks in the snow put `point` above or below the hill itself, m
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
@@ -104,6 +105,7 @@ struct Tuning {
     double baseDrag = 3.2;        // how much sideways friction under a flat base resists a twist
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
     double tailFlick = 0.7;       // how much faster than twistRate the back leg swings a tail that carries no weight
+    double lightTail = 1;         // how far weight on the front foot frees the tail for that
     double heavyTail = 0.5;       // share of a twist lost with all the weight on the back foot
     double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
     double pileSpill = 0.6;       // time for a pile to spill away by itself, s
@@ -171,6 +173,8 @@ struct State {
     double braced = 0;        // 0 slack, 1 actively working to balance
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
+    bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
+    double steady = 0;        // 1 just after getting up: the rider stands on the uphill edge until the player takes over
     // Telemetry for camera, animation, rumble and tuning.
     double sideForce = 0;     // ground force toward the board's right, in g
     double balancedLean = 0;  // lean that would need no balancing effort, rad
@@ -210,7 +214,8 @@ public:
     // Call at a fixed rate; 1/120 s is the intended step.
     void step(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
-        for (int i = 0; i < sub; ++i) advance(in, g, dt / sub);
+        const Input hands = s.steady > 0 ? steadied(in, dt) : in;
+        for (int i = 0; i < sub; ++i) advance(hands, g, dt / sub);
     }
 
     // The same on a hill that can be asked its height anywhere, so that the nose and a fallen
@@ -231,6 +236,17 @@ private:
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     static double sign(double v) { return v < 0 ? -1.0 : 1.0; }
+
+    // Somebody who has just got up holds the board across the hill on its uphill edge, and leans to match.
+    // It gives way to the player's own hands from the first press on.
+    Input steadied(const Input& in, double dt) {
+        if (std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15 || s.steady < 1) s.steady = std::max(0.0, s.steady - dt / 0.8);
+        const double w = smooth(s.steady), uphill = cross(s.up, s.heading).z * s.travel;
+        const double press = clamp(1.6 * std::fabs(uphill), 0, 0.7);
+        const auto mix = [w](double own, double held) { return own + (held - own) * w; };
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, uphill < 0 ? press : 0), mix(in.right, uphill > 0 ? press : 0),
+                mix(in.twist, clamp(-5 * s.heading.z * sign(uphill), -0.6, 0.6)), in.fore};  // and does not let the nose drop
+    }
 
     void advance(const Input& in, const Ground& ground, double dt) {
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
@@ -326,7 +342,7 @@ private:
         // snow and the leg swings it round the foot that stands, so neither the base nor the edge
         // holds it there and the leg needs nothing else to push on. A raised nose can't be thrown
         // about like that, and all the weight is on the tail that would have to slide.
-        const double front = overFoot(1), back = overFoot(-1);
+        const double front = tune.lightTail * overFoot(1), back = overFoot(-1);
         const double behind = (evenly + (1 - evenly) * front) * (1 - tune.heavyTail * back) * (1 + tune.tailFlick * front);
         const double drag = tune.baseDrag * under.scrape * (1 - 0.8 * onEdge) * (1 - front);
         const double pivot = sign(twist) * std::max(0.0, std::fabs(twist) * behind - drag) * tune.twistRate
@@ -527,7 +543,7 @@ private:
         const double toward = dot(s.vel, way);
         const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
             const Vec3 p = s.pos + way * r;
-            return hill.height(p.x, p.y) - p.z;
+            return hill.height(p.x, p.y) + g.rut - p.z;
         };
         if (toward <= 0 || rise(reach) < tune.stepHeight) return;
         const double stride = 0.1;
@@ -535,7 +551,7 @@ private:
         for (double r = stride; r < reach + stride; r += stride) {
             const double now = rise(std::min(r, reach));
             if (now > tune.stepHeight && now - before > tune.stepHeight) {
-                if (s.fall == Fall::None) s.fall = Fall::Collided;
+                if (s.fall == Fall::None && s.steady < 1) s.fall = Fall::Collided;
                 s.pos = s.pos - way * (reach - std::max(0.0, r - stride));
                 s.vel = s.vel - way * (1.15 * toward);
                 return;

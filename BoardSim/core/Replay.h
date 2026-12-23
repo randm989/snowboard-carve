@@ -28,7 +28,7 @@ struct Moment {
         Bytes b{};
         uint8_t* p = b.data();
         put(p, tick, 3);
-        *p++ = uint8_t(int(s.fall) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6);
+        *p++ = uint8_t(int(s.fall) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | s.rising << 7);
         for (double v : {s.pos.x, s.pos.y, s.pos.z}) put(p, whole(v * 100, 0x7fffff), 3);
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
@@ -48,6 +48,7 @@ struct Moment {
         s.travel = flags >> 4 & 1 ? -1 : 1;
         m.goofy = flags >> 5 & 1;
         m.placed = flags >> 6 & 1;
+        s.rising = s.fall != Fall::None && flags >> 7 & 1;
         for (double* v : {&s.pos.x, &s.pos.y, &s.pos.z}) *v = take(p, 3) / 100.0;
         for (double* v : {&s.vel.x, &s.vel.y, &s.vel.z}) *v = take(p, 2) / 100.0;
         const double yaw = take(p, 2) / turnSteps;

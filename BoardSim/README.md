@@ -93,10 +93,10 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 - **The body gives:** `core/BodyGive.h` hangs the hips, back, head and arms on springs driven by `State::load` and by the bumps under the board, so a landing goes through the legs, folds the back and then swings the arms. It reads the forces and not the landing, so snow that stops a fall slowly looks soft by itself. Neither file changes the ride. Set `Animator::lively` to false for other riders, which skips both.
 - **Joints:** `core/JointLimits.h` is one table of how far a person's joints go, with the source beside each number, used by riding, the body's give and the ragdoll. A joint is free for most of its range, resists more after that and never passes the end. Riding, the feet are bolted down, so it is the hips and knees that move to give an ankle or hip room. Boots limit the ankles, and an arm's reach depends on its direction. `tests/test_joints.cpp` prints the worst angle at every joint over the rides, hard landings and every kind of fall, and fails if one is more than 5 degrees past the table.
 - **Losing balance:** as `State::strain` nears 1 and stays there the rider fights for it. Turns and bumps push it past 1 for less than a tenth of a second, which hardly shows. Over the toes the hips go back and the hands and head go forward, over the heels the hands go forward, and the arms circle. It fades again if the ride is saved, so it is also a warning the player can read. When the lean is past the limit, still growing, and less than 0.45 s from a fall, the hands leave the circling for the snow in front of the face, or behind the hips. That takes about 0.3 s, so a quick fall lands before they get there. None of it changes the ride.
-- **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps them telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way, over the nose rolls with it into something soft. Once still, the rider breathes, then lifts the head to look about.
-- **Trees:** a fallen body goes round trunks, never through them. Call `holdBack` with the ride after `update`: once a trunk has stopped the body, a ride that is over moves as it does. A body thrown over the board can still land up to 6 m past it. At rest the snow holds the body still.
+- **Falling:** the moment a `Fall` starts, `core/Ragdoll.h` has the body: twelve jointed parts with weight, strapped to the board, that start with the pose and speed of the ride and then hit, slide and tumble on the real ground. So the way balance was lost throws the body by itself. The muscles only try to help, and `protect()` says with what: hands out to the snow, chin tucked, arms over the head, curling to roll, then going loose. They have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for. Once still, the rider breathes, then lifts the head to look about. Riders with `limp` off, such as others far away, play a short keyed sequence instead, which costs next to nothing.
+- **Call `holdBack` with the ride after `update`:** the ride follows the fallen body, so the camera does too, and a rider getting up is moved and stood up there. A fallen body goes round trunks, never through them. At rest the snow holds it still.
+- **Getting up:** set `State::rising` on a fallen rider. With their head downhill they first swing round until the board is below it, then roll onto the stomach with the board in the air, push up on all fours, turn the board across the hill, walk the hands back to the feet and stand. That takes about 5 seconds, and up to 11 in a tree well. Then `State::steady` holds the uphill edge until the player touches something. `update(..., rising = true)` is only for standing up from sitting, before the first ride.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
-- **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
 
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
 
@@ -143,6 +143,11 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 ## Tests
 
+    BoardSim/check.sh              # every test at once; skips those that passed before with exactly the same code
+    BoardSim/check.sh board pose   # only these
+
+Or one by one:
+
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_board.cpp -o test_board && ./test_board
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_levels.cpp -o test_levels && ./test_levels
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_sideslip.cpp -o test_sideslip && ./test_sideslip
@@ -164,9 +169,21 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
+`compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.
+
+    BoardSim/compare.sh origin/claude/next    # that against the files as they are now
+    BoardSim/compare.sh --switch weight       # a new change switched off against on
+
 ## Opening film
 
 A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.
+
+## Switches for new changes
+
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1, 2 and 3 while riding. They are not saved, and riding with friends they are always on.
+
+- **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, and for the tracks `Snow::felt`.
 
 ## Browser page
 
@@ -187,17 +204,23 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 ## Snow
 
-`core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands, and in deep snow the whole rider settles into it (`lying`). Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
+`core/Snow.h` works out what the ride does to the ground. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands, and in deep snow the whole rider settles into it (`lying`). Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
+
+**Tracks are part of the ground.** `Snow::under` takes the ground that the course gives and returns it as the board meets it, with everybody's tracks in it. Call it before each step and pass the result to `BoardSim::step` and `Snow::step`. The board settles where what it touches pushes back as hard as fresh snow would, so it bridges a narrow cut it crosses, drops into one it runs along, tips when one side is on a bank, and is knocked harder the faster it goes. In deep snow a trench has less soft snow left in it, so it is quicker to follow. None of that is a rule about tracks. The board notes the snow just before it gets there, so it never feels the track it is making, and fresh snow gives back exactly the same ground: rides on it are identical to the last bit. `Snow::jolt` is for a controller's rumble. Other riders do not feel tracks, to stay cheap. When riding with friends each computer works out its own rider, on the snow that it shows. `tests/test_ruts.cpp` checks it.
+
+**How deep it looks.** `SnowTuning::strength` sets how deep groomed snow gives way, `settled` how far a rider is drawn into soft snow, and `slump` and `lumps` how wide and torn a deep track is. `snow.hlsl` draws a track by the light in it: the wall toward the sun shades the floor, and the far wall and the bank are lit. `Trails.h` gives the far-off ribbon the same shaded and lit sides.
 
 ## Sound
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
-In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. Deep snow has a loop of its own, *powder*.
+In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
+
+Deep snow has a loop of its own, *powder*, and *sinking* while the board goes deeper (`State::plunge`). *Sweeping* is the tail swung round the front foot: turning faster than the ride is curving. *Crossed* is a track going by underneath, once for each knock. For that, pass `Snow::jolt` as the last argument of `update`.
 
 Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, a small hop is quiet, and each kind of fall has its own.
 
-`core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
+`core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. On the open mountain the wind is stronger on ridges and weaker in hollows. Deep in the trees it stays up in the tops, and now and then a little snow slides off a branch close by. Snow swallows sound: in deep snow, and most of all down in a tree well, everything is quieter and `cutoff` drops, the frequency for a low-pass filter over the beds and voices. Other riders and friends are heard from where they are: call `hear(nearby(riders, friends))` (`Nearby.h`) before each `update` and play the three loops in `passing`, each with its own side, speed and cutoff. Their falls and landings are voices. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped. Sounds that may not be shared go in `SourceArt/Sound` under the name of the one they replace. The importer puts them in `Content/SoundPicked`, both folders are ignored by git, and the game uses them where they exist. `SOUNDS=<folder>` does the same for the browser page.
 
@@ -256,11 +279,11 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 
 ## Lessons
 
-`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, then sit back in deep snow. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. The last lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
 
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
-`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
+`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. It also has a simulated beginner do literally what the words say. `TRACE=1 ./test_lessons 8` prints one ride.
 
 ## Saved spots
 
