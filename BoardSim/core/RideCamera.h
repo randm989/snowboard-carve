@@ -125,7 +125,7 @@ private:
     Vec3 steady_{1, 0, 0}, from_, aside_, wasEye_, wasTarget_;
     double wasFov_ = 62, wasRoll_ = 0, blend_ = 1;
     double fall_ = 0, swingTo_ = 0, lift_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
-    double wanted_ = 0, held_ = 0, sinceTight_ = 0;
+    double wanted_ = 0, coming_ = 0, held_ = 0, sinceTight_ = 0;
     int style_ = Terrain;
 
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
@@ -156,9 +156,12 @@ private:
         const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(18.0, std::min(42.0, v * 3));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 12;
         crowd = 0;
-        nearby(course, s.pos.x - reach, s.pos.x + reach, s.pos.y - reach, s.pos.y + reach, [&](const Trunk& t) {
+        double later = 0;  // and in twice the distance
+        const double twice = reach * 2;
+        nearby(course, s.pos.x - twice, s.pos.x + twice, s.pos.y - twice, s.pos.y + twice, [&](const Trunk& t) {
             const double dx = t.x - s.pos.x, dy = t.y - s.pos.y, a = dx * c + dy * n, b = std::fabs(dy * c - dx * n);
             if (a > -5 && a < reach && b < wide) crowd += (1 - b / wide) * std::min(1.0, (a + 5) / 5) * (1 - ease((a / reach - 0.5) * 2));
+            if (a > 0 && a < twice && b < wide) later += (1 - b / wide) * (1 - ease((a / twice - 0.5) * 2));
         });
         // Walk down the way ahead, and see which of it each view could look at over what stands before it.
         const Shot& l = low;
@@ -177,7 +180,9 @@ private:
             }
         }
         hidden = std::max(0.0, seen[1] - seen[0]) / all;
-        wanted_ = 1 - (1 - ease((crowd - 0.5) / 2.2)) * (1 - ease((hidden - 0.12) / 0.4));
+        const double bumps = 1 - ease((hidden - 0.12) / 0.4);
+        wanted_ = 1 - (1 - ease((crowd - 0.5) / 2.2)) * bumps;
+        coming_ = std::max(wanted_, 1 - (1 - ease((later - 0.5) / 2.2)) * bumps);
     }
 
     // ---------- moving ----------
@@ -186,10 +191,10 @@ private:
         const double v = length(s.vel), flat = std::hypot(s.vel.x, s.vel.y);
         blend_ = std::min(1.0, blend_ + dt / 0.9);
 
-        // Up when it is needed, and down only once it has not been for a while.
-        sinceTight_ = wanted_ > held_ - 0.1 ? 0 : sinceTight_ + dt;
+        // Up when it is needed. Down only once it has not been for a while, and will not be again soon.
+        sinceTight_ = coming_ > held_ - 0.1 ? 0 : sinceTight_ + dt;
         if (wanted_ > held_) held_ = wanted_;
-        else if (sinceTight_ > 4) held_ = std::max(wanted_, held_ - 0.2 * dt);
+        else if (sinceTight_ > 8) held_ = std::max(coming_, held_ - 0.15 * dt);
         tight_.to(held_, held_ > tight_.at ? 1.4 : 2.6, dt);
 
         const Shot shot = now();
