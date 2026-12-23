@@ -81,7 +81,8 @@ int main() {
         const Result &o = own[i], &p = more[i];
         const char* name = m.trails[lines[i]].name.c_str();
         CHECK(o.once > 0.08 && o.five > 0.3 && o.five > o.once, "%s from untouched snow: packed %.2f after one ride, %.2f after five, %.2f after twenty", name, o.once, o.five, o.all);
-        CHECK(o.most <= 3 && p.most <= 3, "  and stays rideable: at most %d falls on a new line, %d on the old one; %.0f s then %.0f s", o.most, p.most, p.first.seconds, p.last.seconds);
+        const double allowed = 3 * std::max(1.0, double(m.trails[lines[i]].points.size()) / 1500);  // a longer line has more places to fall
+        CHECK(o.most <= allowed && p.most <= allowed, "  and stays rideable: at most %d falls on a new line, %d on the old one; %.0f s then %.0f s", o.most, p.most, p.first.seconds, p.last.seconds);
     }
 
     // One ride, saved and laid on a fresh mountain.

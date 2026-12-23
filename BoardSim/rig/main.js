@@ -153,13 +153,18 @@ function stand(mesh, address, count) {
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
-function beside() {
-  const kinds = sim.shapeKinds();
-  for (let i = 0; i < kinds; i++) {
-    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
+// Everything that stands in many places. On the mountain it casts live shadows, as there is no shade map there.
+function props(shadows) {
+  for (let i = 0; i < sim.shapeKinds(); i++) {
+    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i); if (!count) continue;
+    const mesh = new THREE.InstancedMesh(shape(i), propInk, count);
     if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
-    mesh.frustumCulled = false; world.add(mesh);
+    mesh.frustumCulled = false; mesh.castShadow = shadows; world.add(mesh);
   }
+}
+function beside() {
+  props(false);
+  const kinds = sim.shapeKinds();
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
@@ -173,7 +178,7 @@ function buildCourse() {
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
-  if (open) return;
+  if (open) { props(true); return; }
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);

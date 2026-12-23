@@ -44,7 +44,7 @@ public:
 	double GetLiftSeconds() const { return LiftSeconds; }
 
 private:
-	void AddShapes();
+	void AddShapes(bool bLiveShadows);
 	void AddTrees();
 	void MoveChairs();
 	void SendShade();
