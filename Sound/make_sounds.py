@@ -91,4 +91,34 @@ def hits():
     save('fell', body, 0.14)
 
 
+def life():
+    """What the small things beside the run sound like (core/Life.h). All of it is quiet."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    x = t(1.1)  # a few small birds leaving at once
+    wings = np.zeros(len(x))
+    for _ in range(6):
+        start, rate = rng.uniform(0, 0.28), rng.uniform(17, 23)
+        y = np.maximum(0, x - start)
+        beat = np.maximum(0, np.sin(2 * np.pi * rate * y)) ** 3
+        wings += (x >= start) * beat * np.exp(-y / 0.24) * np.minimum(1, y / 0.02) * shaped(len(x), band(500, 2600, 1)) * rng.uniform(0.5, 1)
+    save('flutter', wings, 0.07)
+    x = t(0.55)  # a lump of snow into deep snow: hardly any thud, mostly crumbs
+    soft = np.sin(2 * np.pi * np.cumsum(58 + 50 * np.exp(-x / 0.03)) / RATE) * np.exp(-x / 0.05)
+    save('flump', 0.8 * soft + 0.7 * shaped(len(x), band(180, 1300, 1)) * np.exp(-x / 0.06) * np.minimum(1, x / 0.008) + 0.25 * grains(len(x), 160, 0.012, 900, 3500) * np.exp(-x / 0.13), 0.09)
+    x = t(2.0)  # two clear whistled notes, the second lower, from across the valley
+    song = np.zeros(len(x))
+    for start, long_, pitch in [(0.05, 0.40, 3850), (0.55, 0.52, 3330)]:
+        y = (x - start) / long_
+        on = (y > 0) * (y < 1) * np.sin(np.pi * np.clip(y, 0, 1)) ** 0.6
+        song += on * np.sin(2 * np.pi * np.cumsum(pitch * (1 - 0.012 * np.clip(y, 0, 1) + 0.003 * np.sin(2 * np.pi * 27 * x))) / RATE)
+    far = np.zeros(len(x))  # the hills give a little of it back
+    for wait, k in [(0, 1), (0.11, 0.20), (0.19, 0.13), (0.33, 0.09), (0.52, 0.05)]:
+        n = int(wait * RATE)
+        far[n:] += k * song[:len(x) - n]
+    save('call', far, 0.05)
+
+
+# Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
+rng = np.random.default_rng(11)
+life()

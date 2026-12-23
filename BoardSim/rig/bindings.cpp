@@ -5,6 +5,7 @@
 #include "../core/Daylight.h"
 #include "../core/GameUi.h"
 #include "../core/Lessons.h"
+#include "../core/Life.h"
 #include "../core/RiderSnow.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -32,6 +33,9 @@ static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
+static std::unique_ptr<Life> life;
+static ShadeMap shade;  // the long shadows for `day`
+static Daylight day = daylights[0];
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
@@ -40,7 +44,10 @@ static void raise(CourseId id, double steepness) {
     if (course && course->id == id && steep == steepness) return;
     steep = steepness;
     course = std::make_unique<Course>(id, steepness);
+    life.reset();  // it reads the scenery
     scenery = std::make_unique<Scenery>(*course);
+    life = std::make_unique<Life>(*course, *scenery);
+    life->setLight(day, &shade);
     ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
@@ -63,6 +70,7 @@ static void resetRide() {
     sound.reset();
     coach.reset();
     animator.reset();
+    life->reset(sim.s);
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -76,6 +84,7 @@ static void returnToSpot() {
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
+    life->restored();
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
     hands = {};
@@ -424,10 +433,24 @@ EXPORT(lessonMark) double* lessonMark(int i) {
     return out;
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
-static ShadeMap shade;
-static Daylight day = daylights[0];
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); return shade.light.data(); }
+// Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
+EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
+    life->breathe(animator, sim.s);
+    life->update(sim.s, snow, dt);
+    life->draw(snow, liftSeconds);
+}
+EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0].x; }  // seven a vertex, three in a row a triangle
+EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
+EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
+EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print; then how many are flying, falling, prints, hares
+    const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : life->birdPlace(what);
+    const double v[] = {p.x, p.y, p.z, double(life->flying()), double(life->falling()), double(life->printCount()), double(life->hareAbout())};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(shadeSize) double* shadeSize() {
     const double v[] = {double(shade.columns), double(shade.rows), shade.x0, shade.y0, shade.cell};
     std::copy(std::begin(v), std::end(v), out);

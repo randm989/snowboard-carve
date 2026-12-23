@@ -3,6 +3,7 @@
 import glide from '../../Sound/glide.wav'; import hold from '../../Sound/hold.wav'; import scrub from '../../Sound/scrub.wav';
 import slipping from '../../Sound/slipping.wav'; import biting from '../../Sound/biting.wav'; import hard from '../../Sound/hard.wav';
 import wind from '../../Sound/wind.wav'; import caught from '../../Sound/caught.wav'; import landed from '../../Sound/landed.wav'; import fell from '../../Sound/fell.wav';
+import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
 const LOOPS = [
@@ -10,9 +11,9 @@ const LOOPS = [
   { name: 'Scrubbing', url: scrub, gain: 1.2, board: true }, { name: 'Edge slipping', url: slipping, gain: 1, board: true, warns: true },
   { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Ice and metal', url: hard, gain: 1, board: true },
   { name: 'Wind', url: wind, gain: 0.35 }];
-const HITS = [caught, landed, fell];
+const HITS = [caught, landed, fell], LIFE = [flutter, flump, call]; // LIFE is in the order of Life::Sound
 const $ = id => document.getElementById(id);
-let ctx, master, hits = [], loudness = 0.8;
+let ctx, master, hits = [], small = [], loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -42,7 +43,7 @@ function start() {
     const limiter = ctx.createDynamicsCompressor(); // stops a crash on top of everything else from distorting
     Object.assign(limiter.threshold, { value: -6 }); Object.assign(limiter.ratio, { value: 12 });
     master.connect(limiter).connect(ctx.destination);
-    hits = await Promise.all(HITS.map(decode));
+    hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode));
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); play(l, l.made, 1); }));
     volume(loudness);
   })();
@@ -75,7 +76,8 @@ const rows = LOOPS.map(l => {
 });
 
 // `v` is what the page read from SoundFeel: a level for each loop, then pitch, caught, landed, fell.
-export function hear(v) {
+// `beside` is a loudness for each sound in LIFE.
+export function hear(v, beside = []) {
   const now = performance.now(), solo = LOOPS.some(l => l.until > now);
   LOOPS.forEach((l, i) => {
     const level = solo ? (l.until > now ? 0.8 : 0) : v[i];
@@ -84,9 +86,9 @@ export function hear(v) {
     l.out.gain.setTargetAtTime(level * l.gain * l.trim, ctx.currentTime, 0.015);
     l.source.playbackRate.setTargetAtTime(solo || !l.board ? 1 : v[LOOPS.length], ctx.currentTime, 0.03);
   });
-  if (!solo) hits.forEach((buffer, i) => {
-    const size = v[LOOPS.length + 1 + i];
+  const strike = (buffer, size) => {
     if (!size) return;
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; g.gain.value = size; s.connect(g).connect(master); s.start();
-  });
+  };
+  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 1 + i])); small.forEach((buffer, i) => strike(buffer, beside[i])); }
 }

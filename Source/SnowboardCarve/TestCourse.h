@@ -7,6 +7,7 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+class ALife;
 class AMountainStream;
 class AScenery;
 class ASnowCover;
@@ -39,6 +40,7 @@ public:
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
 	AScenery* GetScenery() const { return Scenery; }
+	ALife* GetLife() const { return Life; }
 
 private:
 	void BuildHill();
@@ -53,5 +55,6 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run
+	UPROPERTY() TObjectPtr<ALife> Life; // birds, falling snow and the like
 	UPROPERTY() TObjectPtr<AMountainStream> Stream; // made when the open mountain is first chosen
 };
