@@ -136,7 +136,7 @@ struct Tuning {
     double tipHeight = 0.10;      // how far the nose and tail are raised, m
     double tipAngle = 0.35;       // how steeply, rad
     double tipShare = 0.04;       // share of the lift that the raised tip adds
-    double noseDrag = 0.016;      // push of the snow on a buried nose, in g per (m/s)^2 for each metre under
+    double noseDrag = 0.012;      // push of the snow on a buried nose, in g per (m/s)^2 for each metre under
     double noseWeight = 0.2;      // share of that which also presses the nose down
 };
 
@@ -404,9 +404,11 @@ private:
         rear = std::min(most, s.sink - apart / 2);
         s.lift = std::min(liftLead, weight * (1 + toLead) / 2) + std::min(liftRear, weight * (1 - toLead) / 2);  // neither half can lift the other's share
         s.trim = (s.tailSink - s.noseSink) / (2 * tune.padArm);
-        // Pressing a trench takes work, and lift leans back by as much as the board is tipped.
+        // Pressing a trench takes work, what it took to squeeze the snow over one board length, and lift leans back by as much as the board is tipped.
         const double lift = clamp(liftRear + std::max(0.0, liftLead), 0, weight);
-        const double trench = (weight - lift) * s.sink / (4 * tune.padArm);
+        // The snow gives way easily at first, so that is less than the weight times the depth.
+        const double left = most - s.sink;
+        const double trench = left > 0 ? tune.bearing * (most * std::log(most / left) - s.sink) / (4 * tune.padArm) : 0;
         return (trench + lift * std::max(0.0, up) + s.nosePush) * g;
     }
 
