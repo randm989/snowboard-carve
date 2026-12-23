@@ -12,7 +12,7 @@
 namespace
 {
 	// Balances the loops against each other, as on the browser page.
-	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f, 1.0f};
+	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f, 1.0f, 0.9f, 0.8f, 0.7f};
 
 	/** The sound, or the one of the same name in Content/SoundPicked, which is kept out of the public repository. */
 	USoundBase* Load(const TSoftObjectPtr<USoundBase>& Chosen)
@@ -48,7 +48,7 @@ void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
 	const URideSound* Set = GetDefault<URideSound>();
-	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder};
+	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping};
 	static_assert(UE_ARRAY_COUNT(Chosen) == board::SoundFeel::LoopCount, "one sound for each loop");
 	for (const TSoftObjectPtr<USoundBase>* Sound : Chosen)
 	{
@@ -63,7 +63,7 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Loops.Add(Loop);
 	}
-	for (const TSoftObjectPtr<USoundBase>* Hit : {&Set->Caught, &Set->Landed, &Set->Puffed, &Set->Clapped, &Set->Washed, &Set->Thrown, &Set->Slammed, &Set->Crumpled, &Set->Knocked})
+	for (const TSoftObjectPtr<USoundBase>* Hit : {&Set->Caught, &Set->Landed, &Set->Puffed, &Set->Clapped, &Set->Washed, &Set->Thrown, &Set->Slammed, &Set->Crumpled, &Set->Knocked, &Set->Crossed, &Set->Patted, &Set->Knelt, &Set->Setdown})
 	{
 		Hits.Add(Load(*Hit));
 	}
@@ -129,9 +129,9 @@ void URideSoundPlayer::EndHits()
 	Ringing.Reset();
 }
 
-void URideSoundPlayer::Step(const board::State& State, const board::Surface& Under, double DeltaSeconds)
+void URideSoundPlayer::Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds)
 {
-	Feel.update(State, Under, DeltaSeconds);
+	Feel.update(State, Under, DeltaSeconds, Rut);
 	for (int32 Index = 0; Index < board::SoundFeel::HitCount; ++Index)
 	{
 		Loudest[Index] = FMath::Max(Loudest[Index], Feel.hit[Index]);
@@ -159,7 +159,9 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 	{
 		if (Hits[Index] && Loudest[Index] > 0.0 && Volume > 0.0f)
 		{
-			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Loudest[Index]) * Volume));
+			// Tracks, hands and knees come several in a row, and no two sound the same.
+			const float Pitch = Index < board::SoundFeel::Crossed ? 1.0f : FMath::FRandRange(0.92f, 1.08f);
+			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Loudest[Index]) * Volume, Pitch));
 		}
 		Loudest[Index] = 0.0;
 	}

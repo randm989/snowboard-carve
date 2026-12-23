@@ -204,6 +204,9 @@ public:
     static constexpr double riseSeconds = 1.9;
     Figure figure() const { return shaken(now_); }
     const Ragdoll& ragdoll() const { return doll_; }
+    // On hands and knees, and how far each hand, left or right, is off the snow on its way back to the feet, m.
+    bool leaning() const { return up_ == Up::Crawling && !doll_.awake; }
+    double handUp(int which) const { return upTime_ > fours + 1.2 ? 1 : 0.09 * std::sin(pi * plant_[size_t(which)].swing); }
     const BoardFlex& boardFlex() const { return flex_; }
 
 private:

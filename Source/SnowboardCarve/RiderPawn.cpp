@@ -762,7 +762,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Course->GetRiders()->StepFriends(Session.company, Course->GetSnow()->GetSnow(), Now - Accumulator, StepSeconds);
 		}
-		Sound->Step(Sim.s, Ground.surface, StepSeconds);
+		Sound->Step(Sim.s, Ground.surface, Course->GetSnow()->GetSnow().jolt, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
 		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
