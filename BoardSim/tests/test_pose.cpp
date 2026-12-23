@@ -49,6 +49,27 @@ int main() {
             head = rider.pose[Head].pos; hand = rider.pose[HandL].pos;
         }
     }
+    // Losing balance, the arms and chest go the other way, so the body shows the player which side to lean to.
+    for (bool goofy : {false, true}) for (int side : {-1, 1}) for (double middle : {-0.4, 0.0, 0.4}) {
+        board::State s;
+        board::Tuning tune;
+        s.load = tune.gravity;
+        s.vel = {8, 0, 0};
+        s.lean = s.balancedLean = middle;
+        Animator rider(goofy);
+        const auto hands = [&] { return (rider.pose[HandL].pos.y + rider.pose[HandR].pos.y) / 2; };
+        for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
+        const double before = hands();
+        s.balancedLean = middle - side * 0.3;  // the same body, with the support gone from under it
+        s.strain = 1;
+        double moved = 0;
+        for (int i = 0; i < 60; ++i) {
+            rider.update(s, {}, tune, dt);
+            holdsTogether(rider, "toppling");
+            if (i == 24) moved = (hands() - before) * side;
+        }
+        check(moved < -0.15, "toppling " + std::string(side < 0 ? "left" : "right") + " from a lean of " + std::to_string(middle) + ": the arms did not go the other way");
+    }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
     const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {
