@@ -475,7 +475,7 @@ private:
         ended_ = over ? ended_ + dt : 0;
 
         const board::Section* here = ride.course && !l ? ride.course->sectionAt(s.pos.x) : nullptr;
-        const std::string words = here && here->hint ? here->hint : "";
+        const std::string words = here && here->hint && !drop() ? here->hint : "";
         if (ride.found != found_) { found_ = ride.found; foundSince_ = 0; }
         foundSince_ += dt;
         if (words != section_) { section_ = words; sectionSince_ = 0; }
