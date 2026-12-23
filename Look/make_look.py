@@ -184,8 +184,8 @@ edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS
 hole = shader(snow, "float2 off = abs(Where.xy / 100.0 - Hole.xy); return (Shape < 0.5 && max(off.x, off.y) < Hole.z) ? 0.0 : 1.0;", F1,
               Where=where, Hole=node(snow, "VectorParameter", parameter_name="Hole"), Shape=(colour, "G"))
 edit.connect_material_property(hole, "", P.MP_OPACITY_MASK)
-bend = shader(snow, "return float3(0.0, 0.0, Fine * 100.0 * Track.SampleLevel(TrackSampler, Where.xy / 4096.0, 0).r);", F3,
-              Where=where, Track=track, Fine=node(snow, "ScalarParameter", parameter_name="Fine", default_value=0.0))
+bend = shader(snow, "float2 off = abs(Where.xy / 100.0 - Middle.xy); return float3(0.0, 0.0, Fine * 100.0 * Track.SampleLevel(TrackSampler, Where.xy / 4096.0, 0).r * smoothstep(3.4, 2.4, max(off.x, off.y)));", F3,
+              Where=where, Middle=node(snow, "VectorParameter", parameter_name="Middle"), Track=track, Fine=node(snow, "ScalarParameter", parameter_name="Fine", default_value=0.0))
 edit.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
 finish(snow)
 

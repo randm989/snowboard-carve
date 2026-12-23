@@ -740,7 +740,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
-		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
+		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.sample(Sim.s.pos.x, Sim.s.pos.y), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
@@ -867,11 +867,12 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
 	Feel.update(State, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
-	const double Rumble = FMath::Max(Strength, 0.3 * Nose) * Ui.settings.rumble;
+	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
+	const double Rumble = FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : 0.7 * Nose * Ui.settings.rumble, Rumble);
+	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(0.7 * Nose, 0.5 * Jolt) * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

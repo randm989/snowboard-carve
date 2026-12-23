@@ -69,6 +69,7 @@ struct Ground {
     Vec3 normal{0, 0, 1};
     Vec3 point{0, 0, 0};
     Surface surface;
+    double rut = 0;  // how far tracks in the snow put `point` above or below the hill itself, m
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
@@ -541,7 +542,7 @@ private:
         const double toward = dot(s.vel, way);
         const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
             const Vec3 p = s.pos + way * r;
-            return hill.height(p.x, p.y) - p.z;
+            return hill.height(p.x, p.y) + g.rut - p.z;
         };
         if (toward <= 0 || rise(reach) < tune.stepHeight) return;
         const double stride = 0.1;
