@@ -564,6 +564,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.update(State, RideInput.ForRide(), Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	Animator.holdBack(Sim.s, DeltaSeconds);
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];

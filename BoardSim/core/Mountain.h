@@ -375,6 +375,13 @@ public:
                     if (std::fabs(x - double(t.x)) < half(t) && std::fabs(y - double(t.y)) < half(t)) return &t;
         return nullptr;
     }
+    template <class Visit>
+    void trunksNear(double x, double y, double reach, const Visit& visit) const {
+        for (int tx = treeSquare(x - reach); tx <= treeSquare(x + reach); ++tx)
+            for (int ty = treeSquare(y - reach); ty <= treeSquare(y + reach); ++ty)
+                for (const Tree& t : treesIn(tx, ty))
+                    if (std::hypot(double(t.x) - x, double(t.y) - y) < reach) visit(double(t.x), double(t.y), half(t));
+    }
     size_t treeCount() const { size_t n = 0; for (const auto& t : trees_) n += t.size(); return n; }
 
     // The thing that stands out of the snow at a spot, if any.

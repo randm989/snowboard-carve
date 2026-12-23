@@ -269,6 +269,43 @@ int main() {
         }
         check(rider.ragdoll().touched && hands < 0.12, "a hand does not meet the snow before the body: " + std::to_string(hands));
     }
+    // Beside a tree the body ends up next to the trunk, not in it, the ride stays with it, and then it lies still.
+    {
+        const board::Course course(board::CourseId::TreeRun);
+        int falls = 0, inside = 0, creeping = 0;
+        double strayed = 0;
+        for (const board::Feature& f : course.features) {
+            if (f.kind != board::Feature::Trunk || f.x0 < 40 || falls >= 60) continue;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, speed = 4 + falls * 7 % 9;
+            board::BoardSim sim;
+            const board::Ground start = course.sample(x - 1.5 - speed / 4, y - 0.7 + 0.35 * (falls % 5));
+            sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
+            Animator rider(falls % 2);
+            for (int i = 0; i < 4; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
+            sim.s.fall = board::Fall(1 + falls % 4);
+            sim.s.lean = falls % 4 < 2 ? 0.8 : -0.8;
+            ++falls;
+            Vec3 lay;
+            for (int i = 0; i < 600; ++i) {
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+                rider.update(sim.s, {}, sim.tune, dt, false, &course);
+                rider.holdBack(sim.s, dt);
+                if (rider.ragdoll().awake) strayed = std::max(strayed, length(rider.ragdoll().middle() - sim.s.pos));
+                if (i == 420) lay = rider.ragdoll().middle();
+            }
+            creeping += length(rider.ragdoll().middle() - lay) > 0.1;
+            bool in = false;
+            for (Bone b : {Pelvis, Spine3, Head}) {
+                const Vec3& p = rider.pose[b].pos;
+                const Vec3 at = sim.s.pos + sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z;
+                course.trunksNear(at.x, at.y, 1, [&](double tx, double ty, double half) { in = in || std::hypot(at.x - tx, at.y - ty) < half; });
+            }
+            inside += in;
+        }
+        check(falls == 60 && inside == 0, std::to_string(inside) + " bodies came to rest inside a trunk");
+        check(creeping <= 2, std::to_string(creeping) + " bodies were still creeping after 7 s");
+        check(strayed < 3.5, "the ride left the body behind by " + std::to_string(strayed) + " m");
+    }
     std::printf(failures ? "%d pose checks failed\n" : "All pose checks passed\n", failures);
     return failures != 0;
 }

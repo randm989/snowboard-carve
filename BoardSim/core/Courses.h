@@ -138,6 +138,18 @@ public:
         return found;
     }
 
+    // Tells visit(x, y, half its width) of every trunk with its middle within `reach` of a spot.
+    template <class Visit>
+    void trunksNear(double x, double y, double reach, const Visit& visit) const {
+        if (mountain) { mountain->trunksNear(x, y, reach, visit); return; }
+        for (size_t b = bin(x - reach); b <= bin(x + reach) && b < bins_.size(); ++b)
+            for (int i : bins_[b]) {
+                const Feature& f = features[size_t(i)];
+                const double tx = (f.x0 + f.x1) / 2, ty = (f.y0 + f.y1) / 2;
+                if (f.kind == Feature::Trunk && bin(tx) == b && std::hypot(tx - x, ty - y) < reach) visit(tx, ty, (f.x1 - f.x0) / 2);
+            }
+    }
+
     double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
 
     Surface surfaceAt(double x, double y) const {

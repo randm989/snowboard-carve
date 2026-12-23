@@ -20,6 +20,7 @@ public:
     enum Part { Deck, Hips, Chest, Skull, UpperL, ForeL, UpperR, ForeR, LegL, ShinL, LegR, ShinR, PartCount };
     enum Group { Trunk, Neckline, Arms, Legs, GroupCount };
     struct Plane { Vec3 point, normal; };
+    static Plane nothing() { return {{0, 0, -1e6}, {0, 0, 1}}; }
     // How hard each group of muscles tries, 0 to 1, and the turn it wants of each part from the one it hangs on.
     struct Muscles {
         std::array<double, GroupCount> effort{};
@@ -40,20 +41,25 @@ public:
             body_[i].vel = cap((body_[i].pos - (a.pos + a.turn * out)) * (1 / dt), 6) + speed;
             body_[i].rate = cap(spin(b.turn * a.turn.inverse()) * (1 / dt), 12);
         }
-        for (Plane& p : under_) p = {{0, 0, -1e6}, {0, 0, 1}};
+        under_.fill(nothing());
+        beside_.fill(nothing());
         for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
         topple = middleSpeed = {};
-        touched = false;
+        touched = blocked = false;
         awake = true;
     }
 
-    // `ground` gives the surface under a point. `middle` is where the ride thinks the rider is:
-    // the body may not stray far from it, because the camera and the snow follow that.
-    template <class GroundAt>
-    void step(const Muscles& muscles, const GroundAt& ground, const Vec3& middle, double dt) {
+    // `ground` gives the surface under a point, and `beside` the side of the nearest trunk. `middle` is
+    // where the ride thinks the rider is: the body may not stray far from it until something is in its way.
+    template <class GroundAt, class BesideAt>
+    void step(const Muscles& muscles, const GroundAt& ground, const BesideAt& beside, const Vec3& middle, double dt) {
         if (dt <= 0) return;
-        for (int i = 0; i < touchCount; ++i) under_[i] = ground(at(touches()[i].part, touches()[i].spot));
+        for (int i = 0; i < touchCount; ++i) {
+            const Vec3 p = at(touches()[i].part, touches()[i].spot);
+            under_[i] = ground(p);
+            beside_[i] = beside(p);
+        }
         const int steps = std::max(1, int(std::ceil(dt * 480 - 1e-6)));
         const double h = dt / steps;
         shock *= std::exp(-dt / 0.18);
@@ -73,6 +79,7 @@ public:
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
+    bool blocked = false;  // has met something standing in the way, and goes its own way from there
     static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }  // for the board, the left shin
 
 private:
@@ -89,10 +96,11 @@ private:
         bool hinge() const { return kind == Joints::Knee || kind == Joints::Elbow; }
     };
     struct Touch { int part; Vec3 spot; double radius, grip; };
-    static constexpr int touchCount = 23, jointCount = 12;
+    static constexpr int touchCount = 29, jointCount = 12;
+    using Pushes = std::array<double, touchCount>;
 
     std::array<Body, PartCount> body_;
-    std::array<Plane, touchCount> under_;
+    std::array<Plane, touchCount> under_, beside_;
 
     static Vec3 half(Bone a, Bone b) { return (bones[a].rest + bones[b].rest) * 0.5; }
     static const std::array<PartInfo, PartCount>& parts() {
@@ -142,6 +150,9 @@ private:
             {ShinL, bones[CalfL].rest, 0.07, 0.45}, {ShinR, bones[CalfR].rest, 0.07, 0.45},
             {ShinL, half(CalfL, FootL), 0.07, 0.45}, {ShinR, half(CalfR, FootR), 0.07, 0.45},
             {Skull, {0, 0.08, 1.64}, 0.07, 0.35},
+            // Between the others, so that a trunk does not fit in the gaps.
+            {Deck, {0.30, 0.13, 0}, 0, 0.30}, {Deck, {0.30, -0.13, 0}, 0, 0.30}, {Deck, {-0.30, 0.13, 0}, 0, 0.30}, {Deck, {-0.30, -0.13, 0}, 0, 0.30},
+            {LegL, half(ThighL, CalfL), 0.08, 0.45}, {LegR, half(ThighR, CalfR), 0.08, 0.45},
         }};
         return list;
     }
@@ -163,24 +174,31 @@ private:
         const Vec3 going{body_[Hips].vel.x - middleSpeed.x, body_[Hips].vel.y - middleSpeed.y, 0};
         const double closing = off > slack ? -dot(going, level) / off - 0.3 * length(middleSpeed) : 0;
         const double held = std::max(0.0, std::min(1.0, -closing / 0.5));
-        const Vec3 back = off > slack ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off * held) : Vec3{};
+        const Vec3 back = off > slack && !blocked ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off * held) : Vec3{};
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
         for (Body& b : body_) {
-            b.vel = cap(b.vel * (1 - 10 * settled * h) + (Vec3{0, 0, -9.81} + back) * h, 40);
+            // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
+            b.vel = cap(b.vel * (1 - 25 * settled * h) + (Vec3{0, 0, -9.81 * (1 - settled)} + back) * h, 40);
             b.rate = cap(b.rate * (1 - (0.8 + 4 * settled) * h), 22);
             b.pos = b.pos + b.vel * h;
             b.turn = unit(spun(b.rate * h) * b.turn);
         }
-        std::array<double, touchCount> push{}, came{};
-        for (int i = 0; i < touchCount; ++i) came[i] = dot(speedAt(i), under_[i].normal);
-        for (int k = 0; k < 3; ++k) { hold(); land(push, came, h); }
+        Pushes push{}, came{}, shove{}, met{};
+        for (int i = 0; i < touchCount; ++i) {
+            came[i] = dot(speedAt(i), under_[i].normal);
+            met[i] = dot(speedAt(i), beside_[i].normal);
+        }
+        for (int k = 0; k < 3; ++k) { hold(); land(under_, push, came, h); land(beside_, shove, met, h); }
         for (int i = 0; i < PartCount; ++i) {
             body_[i].vel = (body_[i].pos - old[i].pos) * (1 / h);
             body_[i].rate = spin(body_[i].turn * old[i].turn.inverse()) * (1 / h);
         }
-        for (int i = 0; i < touchCount; ++i) if (push[i] > 0) rub(i, push[i] / h, came[i]);
+        for (int i = 0; i < touchCount; ++i) {
+            if (push[i] > 0) rub(i, under_[i].normal, push[i] / h, came[i]);
+            if (shove[i] > 0) { blocked = true; rub(i, beside_[i].normal, shove[i] / h, met[i]); }
+        }
     }
 
     // Muscles turn each joint toward what is wanted, as fast as their strength allows.
@@ -267,11 +285,11 @@ private:
         return body_[t.part].vel + cross(body_[t.part].rate, at(t.part, t.spot) - body_[t.part].pos);
     }
     // Snow gives a little under a hard landing.
-    void land(std::array<double, touchCount>& push, const std::array<double, touchCount>& came, double h) {
+    void land(const std::array<Plane, touchCount>& planes, Pushes& push, const Pushes& came, double h) {
         const double soft = 4e-6 / (h * h);
         for (int i = 0; i < touchCount; ++i) {
             const Touch& t = touches()[i];
-            const Plane& g = under_[i];
+            const Plane& g = planes[i];
             const Vec3 p = at(t.part, t.spot), arm = p - body_[t.part].pos - g.normal * t.radius;
             double deep = t.radius - dot(p - g.point, g.normal);
             // Stopped as fast as it came, but eased out if it was in there already: a trunk, the side of a
@@ -284,9 +302,9 @@ private:
         }
     }
     // Snow drags on whatever slides over it, and swallows the bounce.
-    void rub(int touch, double pressed, double came) {
+    void rub(int touch, const Vec3& n, double pressed, double came) {
         const Touch& t = touches()[touch];
-        const Vec3 n = under_[touch].normal, arm = at(t.part, t.spot) - body_[t.part].pos - n * t.radius;
+        const Vec3 arm = at(t.part, t.spot) - body_[t.part].pos - n * t.radius;
         const auto speed = [&] { return body_[t.part].vel + cross(body_[t.part].rate, arm); };
         const double out = dot(speed(), n), keep = std::max(0.0, -came * 0.12);
         if (out > keep) kick(t.part, arm, n * ((keep - out) / give(t.part, arm, n)));
