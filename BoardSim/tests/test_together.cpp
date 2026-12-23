@@ -322,7 +322,10 @@ static void versions() {
         Machine host(0), guest(0);
         host.go(bunny);
         host.with.host(olderHosts ? theirs : ours, "Ada", bunny, *host.course, 0);
-        guest.with.join(olderHosts ? ours : theirs, 1, "Ben", 0);
+        AirLink& door = olderHosts ? ours : theirs;
+        for (int k = 0; k < 120; ++k, air.now += dt) { host.with.step(air.now); guest.with.look(door, air.now); }
+        CHECK(guest.with.nearby().size() == 1, "the host can be seen all the same");
+        guest.with.join(door, 1, "Ben", air.now);
         for (int k = 0; k < 120 * 3; ++k, air.now += dt) { host.with.step(air.now); guest.with.step(air.now); }
         CHECK(!guest.with.together() && host.with.people().size() == 1, "they do not ride together");
         CHECK(guest.with.note == "You and the host have different versions of the game" && host.with.note == "Ben has a different version of the game", "and both are told why");

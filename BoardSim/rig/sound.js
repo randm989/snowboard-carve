@@ -6,6 +6,8 @@ import powder from '../../Sound/powder.wav'; import wind from '../../Sound/wind.
 import landed from '../../Sound/landed.wav'; import puffed from '../../Sound/puffed.wav'; import clapped from '../../Sound/clapped.wav';
 import washed from '../../Sound/washed.wav'; import thrown from '../../Sound/thrown.wav'; import slammed from '../../Sound/slammed.wav';
 import crumpled from '../../Sound/crumpled.wav'; import knocked from '../../Sound/knocked.wav';
+import dragging from '../../Sound/dragging.wav'; import sinking from '../../Sound/sinking.wav'; import sweeping from '../../Sound/sweeping.wav';
+import crossed from '../../Sound/crossed.wav'; import patted from '../../Sound/patted.wav'; import knelt from '../../Sound/knelt.wav'; import setdown from '../../Sound/setdown.wav';
 import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pines.wav'; import lift from '../../Sound/lift.wav';
 import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
@@ -16,9 +18,10 @@ const LOOPS = [
   { name: 'Gliding', url: glide, gain: 0.9, board: true }, { name: 'Holding an edge', url: hold, gain: 1.2, board: true },
   { name: 'Scrubbing', url: scrub, gain: 1.2, board: true }, { name: 'Edge slipping', url: slipping, gain: 1, board: true, warns: true },
   { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Ice and metal', url: hard, gain: 1, board: true },
-  { name: 'Wind', url: wind, gain: 0.35 }, { name: 'Deep snow', url: powder, gain: 1, board: true }];
+  { name: 'Wind', url: wind, gain: 0.35 }, { name: 'Deep snow', url: powder, gain: 1, board: true },
+  { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
-const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked], LIFE = [flutter, flump, call];
+const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
 const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck];
 const $ = id => document.getElementById(id);
 let ctx, master, hits = [], small = [], voices = [], beds = [], loudness = 0.8;
@@ -103,11 +106,12 @@ export function hear(v, beside = []) {
     l.out.gain.setTargetAtTime(level * l.gain * l.trim, ctx.currentTime, 0.015);
     l.source.playbackRate.setTargetAtTime(solo || !l.board ? 1 : v[LOOPS.length], ctx.currentTime, 0.03);
   });
-  const strike = (buffer, size) => {
+  const strike = (buffer, size, speed = 1) => {
     if (!size) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; g.gain.value = size; s.connect(g).connect(master); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = speed; g.gain.value = size; s.connect(g).connect(master); s.start();
   };
-  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 1 + i])); small.forEach((buffer, i) => strike(buffer, beside[i])); }
+  // Tracks, hands and knees come several in a row, and no two sound the same.
+  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 1 + i], i < 9 ? 1 : 0.92 + 0.16 * Math.random())); small.forEach((buffer, i) => strike(buffer, beside[i])); }
 }
 
 // `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, a

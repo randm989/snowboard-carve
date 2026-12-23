@@ -27,15 +27,15 @@ int main() {
         if (key) in.keys = {key};
         return menu.update(in, view, 1.0 / 60);
     };
-    // Circle held down, until it takes the rider somewhere or asks where to.
+    // Circle held down until something comes of it.
     const auto hold = [&] {
-        ui::Commands out;
-        for (int i = 0; i < 60 && !out.back && !out.restart && !menu.paused(); ++i) {
+        ui::Commands did;
+        for (int i = 0; i < 60 && !did.back && !did.restart && !menu.paused(); ++i) {
             ui::MenuInput in;
-            in.hasPad = true; in.held = ui::Circle; in.pressed = i ? 0 : uint32_t(ui::Circle);
-            out = menu.update(in, view, 1.0 / 60);
+            in.hasPad = true; in.held = ui::Circle; in.pressed = i ? 0u : uint32_t(ui::Circle);
+            did = menu.update(in, view, 1.0 / 60);
         }
-        return out;
+        return did;
     };
     const auto fresh = [&] { menu.startRide(1); for (int i = 0; i < 400; ++i) step(); };
     // Where something of this colour is drawn: the middle of it, and how much.
@@ -105,19 +105,19 @@ int main() {
     CHECK(did.back && !did.restart && did.friends == ui::Commands::NoChange, "the last spot is there too");
     hold(); step(ui::Down); did = step(ui::Cross);
     CHECK(did.restart && !did.back, "and the top");
-    step(ui::Up);
+    step(0, "BackSpace");
     did = step(0, "Enter");
     CHECK(did.restart, "the key for the top offers the top first");
     hold(); did = step(ui::Circle);
     CHECK(!menu.paused() && !did.back && !did.restart && did.friends == ui::Commands::NoChange, "circle stays here");
     // Whoever is chosen leaves while the list is up.
-    step(ui::Up); step(ui::Down); step(ui::Down);
+    step(0, "BackSpace"); step(ui::Down); step(ui::Down);
     ben.seen = false; step();
     did = step(ui::Cross);
     CHECK(did.friends != ui::Commands::GoTo || did.who != 1, "nobody is sent to a friend who has gone");
     ben.seen = true;
     view.spot = false;
-    step(ui::Up); did = step(ui::Up);
+    step(0, "BackSpace"); did = step(ui::Up);
     did = step(ui::Cross);
     CHECK(did.friends == ui::Commands::GoTo && did.who == 3, "without a saved spot there is none in the list");
 
