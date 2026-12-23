@@ -30,7 +30,7 @@ namespace
 	constexpr int32 SpareTreesKept = 10, SpareMeshesKept = 16;
 	constexpr int32 NewCost = 900;	  // making a component
 	constexpr double LongFrame = 0.025; // seconds; longer ones are written to the log with what was done in them
-	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done during a jump
+	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done between rides
 
 	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
 
@@ -316,6 +316,11 @@ static bool bUnkept = false, bBorrowed = false;
 
 void AMountainStream::PressRide(bool bTogether)
 {
+	// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
+	if (GEngine && FPlatformTime::Seconds() - Tidied > TidyAfter)
+	{
+		GEngine->ForceGarbageCollection(true);
+	}
 	board::Tracks& Tracks = RiderTracks();
 	if (!bTogether && bBorrowed)
 	{
@@ -496,11 +501,6 @@ void AMountainStream::Follow(const FVector& Eye)
 		Update(Here, Everything);
 		FillSpares();
 		bPlaced = true;
-		// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
-		if (Began - Tidied > TidyAfter && GEngine)
-		{
-			GEngine->ForceGarbageCollection(true);
-		}
 	}
 	else
 	{

@@ -74,7 +74,7 @@ private:
     }
     void boulder(const Spot& s, double turn, double scale) {
         put(Thing::RockTall, s, turn, scale, 0.15 * scale);
-        block(s, 0.75 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
+        block(s, 0.85 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
     }
 
     // Reshapes the ground within r metres. shape(along, right, z) gives the new height there, and ice how icy it is.

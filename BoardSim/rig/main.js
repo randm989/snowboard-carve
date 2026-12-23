@@ -324,8 +324,32 @@ function readInput(dt) {
   }
   return { lean, left, right, twist, fore };
 }
+// The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks
+// once which device to use, and only after a click.
+const SONY = [0x0ce6, 0x0df2].map(productId => ({ vendorId: 0x054c, productId }));
+let hid = null, hidLast = '', hidAt = 0;
+async function useHid(device) {
+  if (!device || hid) return;
+  try { if (!device.opened) await device.open(); hid = device; hidLast = ''; } catch (e) { console.warn('controller', e); }
+}
+const ours = d => SONY.some(f => f.vendorId === d.vendorId && f.productId === d.productId);
+navigator.hid?.getDevices().then(all => useHid(all.find(ours))).catch(() => {});
+navigator.hid?.addEventListener('connect', e => { if (ours(e.device)) useHid(e.device); });
+navigator.hid?.addEventListener('disconnect', e => { if (e.device === hid) hid = null; });
+$('feel').onclick = async () => { try { await useHid((await navigator.hid.requestDevice({ filters: SONY }))[0]); } catch (e) { console.warn('controller', e); } $('feel').blur(); };
+function feelPad(riding, dt) {
+  const offer = !hid && navigator.hid && !fakePad && !riding && /054c|dualsense/i.test(pad?.id ?? '');
+  if ($('feel').hidden === !!offer) $('feel').hidden = !offer;
+  const report = new Uint8Array(sim.memory.buffer, sim.padReport(riding ? 1 : 0, dt), 48), now = performance.now();
+  if (!hid || now < hidAt) return;
+  const text = report.join();
+  if (text === hidLast) return;
+  hidLast = text; hidAt = now + 15;
+  hid.sendReport(report[0], report.slice(1)).catch(() => { hid = null; });
+}
+addEventListener('pagehide', () => { hid?.sendReport(2, new Uint8Array(sim.memory.buffer, sim.padReport(0, 0), 48).slice(1)).catch(() => {}); });
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { if (hid) return; const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
 // The best rides, kept from one visit to the next. #friends=3 brings that many scripted friends, and &net=0 to 3
@@ -437,6 +461,7 @@ function advance(dt) {
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  feelPad(!paused, dt);
   around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }

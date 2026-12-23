@@ -269,5 +269,23 @@ for (const [name, r] of Object.entries(RIDES)) {
   await page.close();
 }
 
+// The PS5 controller over WebHID, with a made-up device that keeps what it is sent.
+if (asked('triggers')) {
+  const page = await browser.newPage();
+  page.on('pageerror', e => check(false, 'page error: ' + e.message));
+  await page.addInitScript(() => {
+    window.sent = [];
+    const device = { vendorId: 0x054c, productId: 0x0ce6, opened: false, async open() { this.opened = true; }, async sendReport(id, data) { window.sent.push([id, ...data]); } };
+    Object.defineProperty(navigator, 'hid', { value: { getDevices: async () => [device], requestDevice: async () => [device], addEventListener() {} } });
+  });
+  await page.goto(pathToFileURL(resolve(html)).href + '#manual&course=1');
+  await page.waitForFunction('window.rig', null, { timeout: 120000 });
+  const s = await ride(page, ...LEAN_OVER);
+  const sent = await page.evaluate(() => window.sent);
+  check(s.fall && sent.length > 2 && sent.every(r => r.length === 48 && r[0] === 2 && r[1] === 15), `the triggers get the reports Unreal sends: ${sent.length} of them`);
+  check(sent.some(r => r[11] !== 5 || r[22] !== 5), 'and push back while an edge holds');
+  await page.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);
