@@ -31,6 +31,9 @@ public:
 	/** The snow was put back as it was at a saved spot, RideSeconds into the ride. */
 	void Restored(const board::State& State, double RideSeconds);
 
+	/** Whether somebody other than the owner is playing. Their best rides are not kept. Before a new ride starts. */
+	void SetVisiting(bool bVisiting);
+
 	/** After each step of the ride, for the ghost. */
 	void StepGhost(const board::State& State, const board::Input& Input, bool bGoofy, bool bShow, double StepSeconds);
 	/** After each step of the ride. True when the player has just ridden into somebody. A brush only tips State a little. */

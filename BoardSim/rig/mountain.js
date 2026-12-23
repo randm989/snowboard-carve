@@ -1,5 +1,5 @@
 // Draws the open mountain around the rider: ground in squares that get finer close by, forest in
-// three rings, a map, and the trails found so far. The mountain itself is core/Mountain.h.
+// three rings, and what has been found so far. The mountain itself is core/Mountain.h.
 import * as THREE from 'three';
 
 // What the simulation left at an address. Its memory can be replaced while it works, so the address
@@ -9,7 +9,7 @@ const doubles = (sim, at, count) => new Float64Array(sim.memory.buffer, at, coun
 const letters = (sim, at, count) => new TextDecoder().decode(new Uint8Array(sim.memory.buffer, at, count));
 
 const CELLS = 32, LEAF = 16, ROOT = 512, SPLIT = 1.5; // a square splits when the rider is nearer than this many of its sides
-const EDGE = 160, LENGTH = 3000, HALF = 1000;
+const EDGE = 160, LENGTH = 3000, HALF = 3000, SEEN = 1000; // m; as in core/Mountain.h, and how far off any ground is drawn
 const NEAR = 45, MIDDLE = 220, FAR = 850; // m; the ink fades everything out by 900
 const PER_FRAME = 3; // squares built a frame
 const KEPT = 260;
@@ -27,8 +27,8 @@ export function vault(mode, use) {
 
 export class MountainView {
   // conv turns simulation axes into three.js ones. trees: the five tree shapes.
-  constructor(sim, bin, scene, snow, trees, ink, conv) {
-    Object.assign(this, { sim, scene, snow, shapes: trees, ink, conv, on: false, frame: 0, built: 0 });
+  constructor(sim, bin, scene, snow, trees, ink, farInk, conv) {
+    Object.assign(this, { sim, scene, snow, shapes: trees, ink, farInk, conv, on: false, frame: 0, built: 0 });
     const data = Uint8Array.from(atob(bin), c => c.charCodeAt(0)), at = sim.room(data.length);
     new Uint8Array(sim.memory.buffer).set(data, at);
     this.ready = !!sim.mountainLoad(at, data.length);
@@ -108,7 +108,7 @@ export class MountainView {
   show(on) {
     if (this.on) this.clear();
     this.on = on && this.ready;
-    if (!this.on) { this.togglePanel(false); return; }
+    if (!this.on) return;
     this.group = new THREE.Group(); this.scene.add(this.group);
     this.tiles = new Map(); this.rings = []; this.last = null;
   }
@@ -126,7 +126,7 @@ export class MountainView {
     this.last = { x, y };
     this.built = 0; this.limit = jumped ? 1e9 : PER_FRAME; this.queue = [];
     for (const t of this.tiles.values()) t.visible = false;
-    for (let i = -EDGE; i < LENGTH + EDGE; i += ROOT) for (let j = -HALF - EDGE; j < HALF + EDGE; j += ROOT) this.cover(i, j, ROOT, x, y);
+    for (let i = -EDGE; i < LENGTH + EDGE; i += ROOT) for (let j = -HALF - EDGE; j < HALF + EDGE; j += ROOT) if (this.away(i, j, ROOT, x, y) < SEEN) this.cover(i, j, ROOT, x, y);
     this.queue.sort((a, b) => a.away - b.away);
     for (const q of this.queue.slice(0, PER_FRAME)) this.build(q.x, q.y, q.size);
     if (this.tiles.size > KEPT) for (const [key, t] of this.tiles) if (t.userData.size < ROOT && this.frame - t.userData.used > 240) { t.geometry.dispose(); this.group.remove(t); this.tiles.delete(key); }
@@ -197,7 +197,7 @@ export class MountainView {
       r.shapes.forEach((shape, k) => {
         if (!r.meshes[k] || r.meshes[k].instanceMatrix.count < counts[k]) {
           if (r.meshes[k]) { this.group.remove(r.meshes[k]); r.meshes[k].dispose(); }
-          const m = r.meshes[k] = new THREE.InstancedMesh(shape, this.ink, Math.ceil(counts[k] * 1.3) + 16);
+          const m = r.meshes[k] = new THREE.InstancedMesh(shape, r.shadow ? this.ink : this.farInk, Math.ceil(counts[k] * 1.3) + 16);
           m.frustumCulled = false; m.castShadow = !!r.shadow; this.group.add(m);
         }
         r.meshes[k].count = 0;
@@ -212,70 +212,14 @@ export class MountainView {
     }
   }
 
-  // ---------- trails and the map ----------
+  // ---------- what has been found ----------
   // The name of a trail the first time the rider comes upon it, else null.
   discover(x, y) {
     if (!this.on) return null;
     const i = this.sim.visit(x, y); if (i < 0) return null;
     this.found.add(this.sights[i].name);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* found again next time */ }
-    if (this.map) this.paint();
     return this.told(i);
-  }
-  togglePanel(open = !this.map) {
-    if (!open || !this.on) { this.map?.remove(); this.map = null; return; }
-    this.map = document.createElement('canvas'); this.map.className = 'p'; this.map.id = 'map'; this.map.width = 400; this.map.height = 600;
-    this.map.style.cssText = 'right:16px;bottom:16px;width:min(260px,30vw);padding:6px;z-index:2';
-    this.map.style.cursor = 'pointer'; this.map.title = 'Click a run or a line you have found to start there. Click anywhere else for the top.';
-    this.map.onclick = e => {
-      const box = this.map.getBoundingClientRect(), pad = 6, a = (e.clientX - box.left - pad) / (box.width - 2 * pad) * 400, b = (e.clientY - box.top - pad) / (box.height - 2 * pad) * 600;
-      let best = null, away = 22;
-      this.trails.forEach((t, i) => {
-        if (!t.groomed && !this.found.has(t.name)) return;
-        for (let k = 0; k < t.points.length; k += 2) { const [u, v] = this.spot(t.points[k], t.points[k + 1]), d = Math.hypot(u - a, v - b) + (t.groomed ? 4 : 0); if (d < away) { away = d; best = [i, k / 2]; } }
-      });
-      this.onPick?.(best);
-    };
-    document.body.append(this.map); this.paint();
-  }
-  spot(x, y) { return [(y + HALF) / 5, x / 5]; } // downhill is down the page
-  paint() {
-    const c = document.createElement('canvas'), W = c.width = 400, H = c.height = 600, p = c.getContext('2d'), g = floats(this.sim, this.sim.ground(-5, -HALF - 5, 5, H + 2, W + 2), (H + 2) * (W + 2) * 2);
-    const image = p.createImageData(W, H), row = (W + 2) * 2;
-    for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) {
-      const k = (i + 1) * row + (j + 1) * 2, dx = (g[k + row] - g[k - row]) / 10 + 0.18, dy = (g[k + 2] - g[k - 2]) / 10, v = Math.max(0.45, Math.min(1, 0.9 + 0.7 * dx + 0.9 * dy)), o = (i * W + j) * 4;
-      image.data[o] = 236 * v; image.data[o + 1] = 226 * v; image.data[o + 2] = 206 * v; image.data[o + 3] = 255;
-    }
-    p.putImageData(image, 0, 0);
-    p.lineJoin = 'round'; p.font = '600 17px system-ui';
-    for (const t of this.trails) {
-      if (!t.groomed && !this.found.has(t.name)) continue;
-      p.beginPath(); for (let i = 0; i < t.points.length; i += 8) p.lineTo(...this.spot(t.points[i], t.points[i + 1]));
-      p.strokeStyle = t.groomed ? '#fffaf0' : '#b8452a'; p.lineWidth = t.groomed ? 7 : 2.5; p.stroke();
-    }
-    // Names go where there is room, the lines' own last. One without room keeps only its dot.
-    p.lineWidth = 4; p.strokeStyle = '#efe5d2'; p.fillStyle = '#1b1918';
-    const taken = [], write = (name, x, y, font) => {
-      p.font = font; const w = p.measureText(name).width;
-      for (const [dx, dy] of [[9, 5], [-9 - w, 5], [9, 19], [-9 - w, 19], [9, -9], [-9 - w, -9], [-w / 2, 22], [-w / 2, -12]]) {
-        const a = [x + dx, y + dy - 13, x + dx + w, y + dy + 4];
-        if (a[0] < 3 || a[2] > c.width - 3 || taken.some(b => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])) continue;
-        taken.push(a); p.strokeText(name, x + dx, y + dy); p.fillText(name, x + dx, y + dy); return;
-      }
-    };
-    const seen = this.places.filter(t => this.found.has(t.name)).map(t => [t.name, ...this.spot(t.x, t.y)]);
-    for (const [, x, y] of seen) { taken.push([x - 6, y - 6, x + 6, y + 6]); p.beginPath(); p.arc(x, y, 5, 0, 7); p.fill(); }
-    for (const [name, x, y] of seen) write(name, x, y, 'italic 600 14px system-ui');
-    for (const [, x, y] of seen) taken.push([x - 14, y - 9, x + 14, y + 9]); // so that a line's name is not taken for a place's
-    for (const t of this.trails) if (!t.groomed && this.found.has(t.name)) {
-      const m = (t.points.length >> 2) * 2; write(t.name, ...this.spot(t.points[m], t.points[m + 1]), '600 15px system-ui');
-    }
-    this.picture = c;
-  }
-  mark(x, y) {
-    if (!this.map) return;
-    const p = this.map.getContext('2d'), [a, b] = this.spot(x, y);
-    p.drawImage(this.picture, 0, 0); p.beginPath(); p.arc(a, b, 7, 0, 7); p.fillStyle = '#1b1918'; p.fill(); p.lineWidth = 3; p.strokeStyle = '#fff'; p.stroke();
   }
 }
 const key = (x, y, size) => `${size},${x},${y}`;

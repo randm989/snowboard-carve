@@ -32,6 +32,7 @@
 #include "Styling/CoreStyle.h"
 #include "TestCourse.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -87,6 +88,11 @@ void ARiderPawn::BeginPlay()
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	const TSharedPtr<SWindow> Window = Viewport && !GIsEditor ? Viewport->GetWindow() : nullptr;
+	if (Window)
+	{
+		Window->SetTitle(FText::FromString(UTF8_TO_TCHAR(ui::gameName)));
+	}
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
 		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
@@ -193,13 +199,23 @@ void ARiderPawn::ResetRide()
 		From = Lessons.start();
 		Raise(From.course, From.steepness);
 	}
-	else if (IsTogether())
+	bPartWay = false;
+	const board::Mountain::Drop* Drop = Ui.drop();
+	if (Drop && Lessons.current() < 0 && Course->GetCourse()->mountain) // picked on the map
+	{
+		board::Vec3 At;
+		board::theMountain().dropAt(Drop->trail, Drop->point, At, From.heading);
+		From.x = At.x;
+		From.y = At.y;
+		From.speed = board::Mountain::dropSpeed;
+		bPartWay = true;
+	}
+	if (Lessons.current() < 0 && IsTogether())
 	{
 		const board::Vec3 Place = Together->Session.company.beside(*Course->GetCourse(), {From.x, From.y, 0.0}, From.heading, Together->Session.seat());
 		From.x = Place.x;
 		From.y = Place.y;
 	}
-	bPartWay = false;
 	StartFrom(From);
 }
 
@@ -217,13 +233,13 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
-	Watch.restart(Sim.s, board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
-	LeanAim.reset(board::onPlane({1, 0, 0}, Start.normal));
+	Watch.restart(Sim.s, bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
+	LeanAim.reset(bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal));
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
-	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether(), Lessons.current() < 0);
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether(), Lessons.current() < 0 && !bPartWay);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -427,6 +443,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	// Lessons name the controls of whatever was used last.
 	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
+	if (Course && Course->GetRiders())
+	{
+		Course->GetRiders()->SetVisiting(Ui.visiting());
+	}
 	if (Wanted.settingsChanged)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used
@@ -818,6 +838,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	if (UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous())
 	{
 		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(Watch.thinX * ToCentimetres), static_cast<float>(Watch.thinY * ToCentimetres), 1.0f, static_cast<float>(Watch.thin)));
+		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course->GetCourse()->mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
 	}
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
 }
