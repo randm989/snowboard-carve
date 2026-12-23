@@ -294,6 +294,15 @@ int main() {
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
         CHECK(kink < 2 && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
         if (c.mountain) continue;
+        int behind = 0;
+        for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
+        CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
+        int stuck = 0;  // where a rider at rest on the line could never start again
+        for (double x = 1; x < c.length; x += 1) for (double across = -0.8; across < 0.9; across += 0.2) {
+            const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
+            stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
+        }
+        CHECK(stuck == 0, "%s: %d flat spots on the line", level.name, stuck);
         const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
         CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
     }

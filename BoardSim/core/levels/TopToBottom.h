@@ -1,4 +1,4 @@
-// Everything at once, from the summit to the lodge.
+// The reward: one long run whose stretches each bring back an earlier level.
 #pragma once
 #include "../Layout.h"
 
@@ -6,14 +6,28 @@ namespace board::levels_ {
 
 inline Layout topToBottom() {
     Layout l;
-    l.length = 1100;
-    l.pitch = {{0, 7}, {80, 10}, {260, 12}, {310, 18}, {380, 18}, {420, 4}, {480, 3}, {520, 5}, {620, 5}, {680, 10}, {860, 11}, {920, 8}, {1100, 7}};
-    l.line = {{0, 0}, {90, 10}, {180, -12}, {270, 8}, {440, 0}, {530, 10}, {610, -10}, {690, 10}, {780, -12}, {870, 10}, {980, 0}};
-    l.half = {{0, 20}, {400, 20}, {520, 6}, {620, 6}, {690, 11}, {860, 11}, {920, 30}};
-    l.bankLeft = l.bankRight = {{0, 0.15}, {420, 0.1}, {530, 0.35}, {620, 0.35}, {690, 0.6}, {860, 0.6}, {920, 0}};
-    l.woods = {{0, 0.3}, {400, 0.6}, {450, 0.9}, {900, 0.7}, {1000, 0.3}};
-    l.sections = {{0, "Summit", "Long carves while it is wide."}, {290, "The wall", "Skid, finish, repeat."},
-                  {470, "Cat track", "Quiet feet."}, {640, "Gully", "Wall to wall."}, {900, "Home", "Bring it down slowly."}};
+    l.length = 1300;
+    l.pitch = {{0, 7}, {60, 9}, {210, 9}, {245, 6}, {268, 6}, {290, 23}, {350, 23}, {378, 5}, {570, 5}, {610, 9}, {765, 9}, {800, 7},
+               {830, 9}, {940, 9}, {970, 6}, {1020, 8}, {1080, 8}, {1130, 9}, {1210, 8}, {1300, 5}};
+    l.line = {{0, 0}, {65, 8}, {135, -9}, {205, 8}, {262, 0}, {392, 0}, {436, 10}, {482, -10}, {534, 10}, {590, -9}, {660, 11}, {725, -12}, {785, 8},
+              {820, 0}, {860, -7}, {900, 7}, {940, -4}, {980, 0}, {1030, 9}, {1100, -9}, {1165, 12}, {1240, -8}, {1300, 0}};
+    l.half = {{0, 16}, {230, 16}, {260, 14}, {350, 18}, {395, 16}, {430, 6.5}, {580, 6.5}, {615, 11}, {775, 11}, {815, 19}, {950, 19}, {985, 13}, {1090, 13}, {1130, 22}, {1240, 22}, {1300, 12}};
+    l.flat = {{390, 0}, {430, 2.5}, {580, 2.5}, {615, 0}};
+    l.bankLeft = l.bankRight = {{0, 0.15}, {40, 0.3}, {210, 0.3}, {255, 0.1}, {380, 0.1}, {430, 0.45}, {580, 0.45}, {625, 0.6}, {760, 0.6}, {810, 0.1}, {950, 0.1}, {990, 0.35}, {1240, 0.35}, {1300, 0.1}};
+    l.woods = {{0, 0.5}, {240, 0.5}, {260, 0.9}, {580, 0.9}, {620, 0.6}, {780, 0.6}, {820, 0.9}, {950, 0.9}, {990, 0.5}, {1120, 0.5}, {1300, 0.3}};
+    l.patches = {{810, 955, -45, 45, surfaces::powder}, {1060, 1088, -45, 45, surfaces::ice(), 0.7}};
+    // Knolls beside the summit and the meadow, so that the open ends have shape.
+    l.mounds = {{90, 24, 26, 14, 2}, {165, -26, 26, 14, 2}, {1140, -22, 34, 14, 1.8}, {1195, 28, 34, 14, 2}, {1265, -28, 34, 14, 1.4}};
+    // Loose trees either side of the way through the glade.
+    for (auto [x, y] : {std::pair{834.0, 5.0}, {850, -13}, {863, 5}, {876, -14}, {888, 13}, {901, -5}, {916, 11}, {932, -14}}) l.tree(x, y);
+    for (double x : {65.0, 135.0, 205.0, 268.0, 276.0, 395.0, 430.0, 615.0, 815.0, 985.0, 1062.0, 1130.0, 1165.0, 1240.0, 1290.0}) l.gate(x);
+    l.sections = {{0, "Summit", "Long, leaning turns. Let each bank finish one."},
+                  {235, "The drop", "Board across the hill, uphill edge, then slide it."},
+                  {390, "The old road", "Quiet feet now. Small edges, early."},
+                  {590, "The gully", "Ride up one wall, turn, ride up the other."},
+                  {785, "Loose trees", "Look at the gaps and turn before you reach them."},
+                  {1015, "Grey ice", "Set your edge before the ice, then hold it still."},
+                  {1110, "Home meadow", "Nothing left to prove. Long, easy turns to the lodge."}};
     return l;
 }
 

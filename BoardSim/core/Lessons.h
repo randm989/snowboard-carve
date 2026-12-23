@@ -166,7 +166,7 @@ public:
         if (view_.progress >= 1) {
             if (++view_.step >= view_.steps) { --view_.step; pass(); return; }
             view_.progress = done_ = off_ = 0;
-            fixText_.clear(); fix_ = nullptr;
+            fixText_.clear(); fix_ = nullptr; stepFor_ = 0;
             step = &p.step[view_.step];
         }
         coach(*step, see(s, sideOf(step->side)), s, dt);
@@ -174,6 +174,11 @@ public:
     }
 
 private:
+    // How long advice waits and stays, in seconds. Longer is easier to read but comes too late to
+    // help; these were picked by comparing how many simulated beginners get through each lesson.
+    static constexpr double settling = 0.8;   // the opening words stand alone at first
+    static constexpr double patient = 0.75;   // a mistake has to last this long
+    static constexpr double readable = 1.1;   // a line stays up at least this long, unless balance is going
     static constexpr double boxFrom = 24, boxLength = 10;
     enum Side { Heel = 1, Toe = -1 };
 
@@ -382,7 +387,7 @@ private:
         view_.title = p.title;
         view_.steps = p.steps;
         view_.active = true;
-        done_ = off_ = strainSum_ = time_ = fixFor_ = wrongFor_ = still_ = 0;
+        done_ = off_ = strainSum_ = time_ = fixFor_ = wrongFor_ = still_ = stepFor_ = 0;
         placed_ = false;
         fix_ = nullptr;
         fixText_.clear();
@@ -446,7 +451,7 @@ private:
     // before it shows, and stays long enough to be read.
     void coach(const Step& step, const Seen& v, const State& s, double dt) {
         const char* want = nullptr;
-        double patience = 0.6;
+        double patience = patient;
         const bool warned = s.strain > 0.6 && !s.airborne && v.speed > 1 && id_ != Save && !step.wantsFall;
         if (warned) {
             // `pull` is the way the ground pushes the body to lean. Look at where the body is already
@@ -461,10 +466,13 @@ private:
         if (!want && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
         // Advice fades once the lesson has been passed, so nobody comes to lean on it.
         if (!warned && best[id_] > 0) patience *= 2.5;
+        // The opening words need time to be read and tried. In Save, waiting is what makes you fall.
+        stepFor_ += dt;
+        if (want && !warned && !step.early && view_.step == 0 && id_ != Save && stepFor_ < settling) want = nullptr;
         fixFor_ += dt;
         if (want == fix_) { wrongFor_ = 0; return; }
         wrongFor_ += dt;
-        if (wrongFor_ < (want ? patience : 0.15) || (fix_ && want && !warned && fixFor_ < 0.9)) return;
+        if (wrongFor_ < (want ? patience : 0.15) || (fix_ && !(want && warned) && fixFor_ < readable)) return;
         fix_ = want;
         fixFor_ = wrongFor_ = 0;
         fixText_ = want ? fill(want, step.side) : "";
@@ -593,7 +601,7 @@ private:
     int id_ = -1, misses_ = 0, travel_ = 1, filled_ = 0;
     double twistWay_ = 0, backWay_ = 0, faultSide_ = 0;
     LessonView view_;
-    double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0;
+    double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0, stepFor_ = 0;
     bool placed_ = false;
     Vec3 from_;
     const char* fix_ = nullptr;

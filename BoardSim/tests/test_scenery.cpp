@@ -29,14 +29,14 @@ int main() {
                    !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
             for (const Placement& p : s.placements[k]) {
                 outside = outside && std::fabs(p.y) >= Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8);
-                const double off = p.z - s.land(p.x, p.y);
+                const double off = p.z - s.drawnLand(p.x, p.y);
                 onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : 0.35);  // towers have deep feet
             }
             for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
         }
         for (const TreePlace& t : s.trees) {
             outside = outside && (std::fabs(t.y) > Course::halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
-            onLand = onLand && std::fabs(t.z - s.land(t.x, t.y)) < 0.35;
+            onLand = onLand && std::fabs(t.z - s.drawnLand(t.x, t.y)) < 0.35;
         }
         check(outside, id, "something stands on the run");
         check(onLand, id, "something floats or is buried");

@@ -117,10 +117,10 @@ int main(int argc, char** argv) {
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
     for (const Level& l : levels) {
-        if (argc > 1 && std::strcmp(argv[1], l.key)) continue;
+        if (l.id == CourseId::Mountain || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
         Job j{&l, Course(l.id), {{"beginner", skills::beginner}, {"intermediate", skills::intermediate}, {"expert", skills::expert}}, {}};
         if (l.id == CourseId::Park) {
-            j.riders.push_back({"on the boxes", skills::expert, false, [](double) { return -6.0; }, false});
+            j.riders.push_back({"on the boxes", skills::expert, false, {}, false});
             j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
         }
         j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
@@ -144,13 +144,20 @@ int main(int argc, char** argv) {
     for (const Job& j : jobs) {
         std::printf("%s (%s, %.0f m): %s\n", j.level->name, j.level->key, j.course.length, j.level->teaches);
         bool any = false;
+        int expert = 0, idle = 0;
         for (size_t r = 0; r < j.riders.size(); ++r) {
             row(j.riders[r], j.runs[r]);
-            for (const Run& a : j.runs[r]) any |= a.done && j.riders[r].counts;
+            for (const Run& a : j.runs[r]) {
+                any |= a.done && j.riders[r].counts;
+                expert += a.done && !std::strcmp(j.riders[r].name, "expert");
+                idle += a.done && !std::strcmp(j.riders[r].name, "hands off");
+            }
         }
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
+        if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
+        if (idle > 1 && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
-    std::printf("\n%d levels nobody can finish\n", failed);
+    std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

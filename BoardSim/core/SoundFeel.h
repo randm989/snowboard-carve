@@ -32,6 +32,9 @@ public:
     double foresee = 0.15;     // how far ahead a thinning edge is judged, s
     double thinFrom = 2.5;     // sideways speed at which a flat board starts to be a danger, m/s
     double settle = 0.04;      // how fast loudness follows the ride, s
+    double warnUp = 0.08;      // the same for a warning as it grows, so a twitch passes unheard, s
+    double warnDown = 0.3;     // and as it fades, so that a wobble is one warning and not many, s
+    double rest = 0.6;         // least time from one Caught to the next, s
 
     void reset() { *this = SoundFeel{}; }
 
@@ -70,13 +73,19 @@ public:
             want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
         edge_ = s.edge;
-        const double follow = 1 - std::exp(-dt / settle);
-        for (int i = 0; i < LoopCount; ++i) level[i] += (want[i] - level[i]) * follow;
+        const auto toward = [&](double time) { return 1 - std::exp(-dt / time); };
+        const double follow = toward(settle);
+        for (int i = 0; i < LoopCount; ++i) {
+            const bool warns = (i == Slipping || i == Biting) && up && !s.catching;  // a catch or a fall is no time to be gentle
+            const double time = !warns ? settle : want[i] > level[i] ? warnUp : s.airborne ? warnUp : warnDown;
+            level[i] += (want[i] - level[i]) * toward(time);
+        }
         pitch += (0.75 + 0.5 * rise(speed, 1, 16) - pitch) * follow;
 
-        if (up && s.catching && !wasCatching_ && speed > 1) hit[Caught] = std::min(1.0, 0.3 + speed / 12);
+        sinceCaught_ += dt;
+        if (up && s.catching && !wasCatching_ && speed > 1 && sinceCaught_ > rest) hit[Caught] = std::min(1.0, 0.3 + speed / 12), sinceCaught_ = 0;
         if (!s.airborne && wasAirborne_ && airTime_ > 0.08) {
-            const double hard = std::min(1.0, 0.25 + std::max(0.0, falling_) / 12), deep = snow * rise(under.loose, 0.9, 1.4);
+            const double hard = std::min(1.0, 0.25 * rise(airTime_, 0.1, 0.4) + std::max(0.0, falling_) / 12), deep = snow * rise(under.loose, 0.9, 1.4);
             hit[Puffed] = hard * deep;
             hit[Landed] = hard * std::max(0.0, snow - deep);
             hit[Clapped] = hard * (1 - snow);
@@ -91,7 +100,7 @@ public:
     }
 
 private:
-    double falling_ = 0, airTime_ = 0, edge_ = 0;
+    double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;
     static double rise(double v, double from, double to) {

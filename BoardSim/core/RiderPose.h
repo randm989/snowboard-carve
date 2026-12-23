@@ -59,6 +59,11 @@ public:
     // Poses per second, for the drawn look of the trailer: 12 is "on twos". 0 is smooth.
     double posesPerSecond = 0;
     std::array<BonePose, BoneCount> pose;
+    // A person's own way of holding themselves, added to what the ride asks for: a tuck, a tired slump,
+    // stiff arms, a look over the shoulder. All nothing for the player.
+    Figure manner = nothing();
+    bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
+    static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
     void reset() { *this = Animator(goofy, posesPerSecond); }
     explicit Animator(bool goofy_ = false, double posesPerSecond_ = 0) : goofy(goofy_), posesPerSecond(posesPerSecond_) {
@@ -83,7 +88,9 @@ public:
                 doll_.awake = false;
             }
             riseTime_ += dt;
+            if (resting) riseTime_ = std::min(riseTime_, 0.65);
             now_ = rise(riseTime_, wanted);
+            if (resting) for (int i = 0; i < figureSize; ++i) numbers(now_)[i] += numbers(manner)[i];
             grounded_ = true;
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
@@ -246,6 +253,7 @@ private:
         const double still = 1 - smooth(speed / 1.5);
         f.chestForward += 0.015 * still * std::sin(clock_ * 1.7);
         f.hips.z += 0.004 * still * std::sin(clock_ * 1.7 + 0.6);
+        for (int i = 0; i < figureSize; ++i) numbers(f)[i] += numbers(manner)[i];
         return f;
     }
 

@@ -3,6 +3,7 @@
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "LifeActor.h"
+#include "RidersActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
 #include "SceneryActor.h"
@@ -65,6 +66,7 @@ void ATestCourse::BeginPlay()
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
 	Life = GetWorld()->SpawnActor<ALife>();
+	Riders = GetWorld()->SpawnActor<ARiders>();
 }
 
 void ATestCourse::Build(board::CourseId Id, double Steepness)
@@ -83,7 +85,8 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	{
 		LoadMountain();
 	}
-	Life->Clear(); // it reads the course
+	Life->Clear(); // these read the course
+	Riders->Clear();
 	Course = MakeUnique<board::Course>(Id, Steepness);
 	Snow->ShowOldTracks(!Course->mountain);
 	if (Course->mountain)
@@ -96,6 +99,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		BuildPoles();
 		Scenery->Build(*Course, Snow); // only the light
 		Life->Build(*Course, *Scenery);
+		Riders->Build(*Course, *Scenery);
 		return;
 	}
 	BuildHill();
@@ -109,6 +113,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	BuildPoles();
 	Scenery->Build(*Course, Snow);
 	Life->Build(*Course, *Scenery);
+	Riders->Build(*Course, *Scenery);
 }
 
 void ATestCourse::Follow(const FVector& Eye)
@@ -267,7 +272,7 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons, const board::Vec3* Sp
 	{
 		Marks = AddSurface(false);
 	}
-	Sheet.Commit(Marks, URideLook::Material(ELook::Pole, this));
+	Sheet.Commit(Marks, URideLook::Material(ELook::Mark, this));
 }
 
 void ATestCourse::BuildPoles()

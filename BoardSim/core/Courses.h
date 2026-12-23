@@ -34,17 +34,17 @@ struct Level {
 // In the order a new rider should meet them.
 inline constexpr Level levels[] = {
     {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill},
-    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steep steps with a rest between them. Slide down sideways on one edge.", levels_::fallingLeaf},
-    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "A wide run that rolls from side to side, with room for big turns.", levels_::longCarve},
-    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow, nearly flat road. Small mistakes catch an edge.", levels_::catTrack},
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack},
+    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
-    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of blue ice.", levels_::frost},
-    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Too steep to point it straight down. Scrub speed in every turn.", levels_::wall},
-    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes down the left, jumps down the right. Ride metal flat.", levels_::park},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow, small bumps, and trees that close in further down.", levels_::treeRun},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow and a clearing that winds and narrows between trees.", levels_::treeRun},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with rollers between them. The blue bank is icy.", levels_::boarderCross},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "One long run from the summit to the lodge.", levels_::topToBottom},
+    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
+    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "Three kilometres of open mountain. Follow worn snow into the trees.", levels_::openMountain},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
@@ -234,6 +234,7 @@ private:
             for (double y = -halfWidth + 3; y < halfWidth - 3; y += 7) {
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
+                if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 const double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
                 else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});

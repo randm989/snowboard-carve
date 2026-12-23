@@ -94,6 +94,22 @@ public:
         return z;
     }
 
+    // The same ground as it is drawn: flat triangles, which far from the run are large enough that
+    // something standing on the exact land would float or sink.
+    double drawnLand(double x, double y) const {
+        for (const Grid& g : grids_) {
+            if (x < g.x.front() || x > g.x.back() || y < g.y.front() || y > g.y.back()) continue;
+            const auto cell = [](const std::vector<double>& v, double at) { return std::min(v.size() - 2, size_t(std::max<std::ptrdiff_t>(0, std::upper_bound(v.begin(), v.end(), at) - v.begin() - 1))); };
+            const size_t i = cell(g.x, x), j = cell(g.y, y);
+            const double u = (x - g.x[i]) / (g.x[i + 1] - g.x[i]), v = (y - g.y[j]) / (g.y[j + 1] - g.y[j]);
+            const double along = land(g.x[i + 1], g.y[j]), across = land(g.x[i], g.y[j + 1]);
+            if (u + v <= 1) { const double a = land(g.x[i], g.y[j]); return a + (along - a) * u + (across - a) * v; }
+            const double b = land(g.x[i + 1], g.y[j + 1]);
+            return b + (across - b) * (1 - u) + (along - b) * (1 - v);
+        }
+        return land(x, y);
+    }
+
     // Trees, towers and big rocks, for the long shadows in ShadeMap.h.
     std::vector<Caster> casters() const {
         std::vector<Caster> all;
@@ -139,6 +155,8 @@ public:
 private:
     static constexpr double pi = 3.14159265358979;
     const Course& course;
+    struct Grid { std::vector<double> x, y; };
+    std::vector<Grid> grids_;  // the pieces of landMesh, as rows and columns
     double liftFrom_ = 0, liftTo_ = 0, span_ = 45;
     int spans_ = 1, chairs_ = 0;
 
@@ -437,6 +455,7 @@ private:
 
         const auto grid = [&](const std::vector<double>& gx, const std::vector<double>& gy, int lipX, int lipY) {
             const unsigned first = unsigned(landMesh.vertices.size()), row = unsigned(gy.size());
+            grids_.push_back({gx, gy});
             for (size_t i = 0; i < gx.size(); ++i)
                 for (size_t j = 0; j < gy.size(); ++j) {
                     const bool lip = int(i) == lipX || int(j) == lipY;
@@ -495,7 +514,7 @@ private:
 
     // ---------- what stands where ----------
     void place(Kind kind, double x, double y, double yaw, double scale, double tilt, double sink = 0) {
-        placements[kind].push_back({x, y, land(x, y) - sink, yaw, scale, tilt});
+        placements[kind].push_back({x, y, drawnLand(x, y) - sink, yaw, scale, tilt});
     }
 
     // Broken lengths of fence just outside the run, and a marker pole at its edge every so often.
@@ -539,7 +558,7 @@ private:
                     if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
-                    trees.push_back({tx, ty, land(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
+                    trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
                 }
     }
 

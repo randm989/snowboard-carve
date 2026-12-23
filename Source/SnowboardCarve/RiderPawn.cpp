@@ -23,6 +23,7 @@
 #include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RideSound.h"
+#include "RidersActor.h"
 #include "SceneryActor.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
@@ -171,6 +172,7 @@ void ARiderPawn::ResetRide()
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -390,6 +392,7 @@ void ARiderPawn::ReturnToSpot()
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
+	Course->GetRiders()->Restored(Sim.s);
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
@@ -516,6 +519,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Sim.step(Input, Ground, StepSeconds);
 		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
+		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Sim.s.fall == board::Fall::None)
+		{
+			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
+			Sim.s.vel = Sim.s.vel * 0.5;
+		}
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
@@ -573,6 +581,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
+	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
