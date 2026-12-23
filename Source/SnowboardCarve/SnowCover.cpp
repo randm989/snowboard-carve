@@ -137,6 +137,12 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
 		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
+		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
+		const double Clear = FMath::Max(0.0, State.pos.z - Course.hill(State.pos.x, State.pos.y));
+		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
+		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching;
+		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
+		Fine->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
 		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, static_cast<float>(PatchSize / 2.0 - 0.1)));
 	}
