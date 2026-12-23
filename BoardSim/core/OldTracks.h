@@ -53,22 +53,26 @@ public:
     void relay() { for (auto& r : rides) for (TrackMark& m : r) m.laid = false; }
 
     std::vector<uint8_t> save() const {
-        std::vector<uint8_t> out = {'O', 'L', 'D', '1'};
-        put(out, uint32_t(rides.size()));
+        size_t size = 8;
+        for (const auto& r : rides) size += 4 + each * r.size();
+        std::vector<uint8_t> out(size);  // written in place: it is saved at a restart, which must not take long
+        uint8_t* at = out.data();
+        std::memcpy(at, "OLD1", 4);
+        at += 4;
+        put(at, uint32_t(rides.size()));
         for (const auto& r : rides) {
-            put(out, uint32_t(r.size()));
+            put(at, uint32_t(r.size()));
             for (const TrackMark& m : r) {
-                put(out, float(m.pos.x)); put(out, float(m.pos.y)); put(out, float(m.pos.z));
-                for (double v : {m.nx * 100.0, m.ny * 100.0}) out.push_back(uint8_t(int8_t(std::lround(std::max(-127.0, std::min(127.0, v))))));
-                for (double v : {m.wide * 100.0, m.deep * 250.0, m.ink * 255.0}) out.push_back(uint8_t(std::lround(std::max(0.0, std::min(255.0, v)))));
-                out.push_back(m.joined);
+                put(at, float(m.pos.x)); put(at, float(m.pos.y)); put(at, float(m.pos.z));
+                for (float v : {m.nx, m.ny}) *at++ = uint8_t(int8_t(std::max(-127.0f, std::min(127.0f, v * 100)) + (v < 0 ? -0.5f : 0.5f)));
+                for (float v : {m.wide * 100, m.deep * 250, m.ink * 255}) *at++ = uint8_t(std::max(0.0f, std::min(255.0f, v)) + 0.5f);
+                *at++ = m.joined;
             }
         }
         return out;
     }
     // Leaves everything as it was when the file is no good.
     bool load(const uint8_t* data, size_t size) {
-        constexpr size_t each = 18;
         if (size < 8 || std::memcmp(data, "OLD1", 4) != 0) return false;
         const uint8_t *at = data + 4, *end = data + size;
         const uint32_t count = get<uint32_t>(at);
@@ -94,7 +98,8 @@ public:
     }
 
 private:
-    template <class T> static void put(std::vector<uint8_t>& out, T v) { uint8_t b[sizeof(T)]; std::memcpy(b, &v, sizeof(T)); out.insert(out.end(), b, b + sizeof(T)); }
+    static constexpr size_t each = 18;  // bytes a mark takes in the file
+    template <class T> static void put(uint8_t*& at, T v) { std::memcpy(at, &v, sizeof(T)); at += sizeof(T); }
     template <class T> static T get(const uint8_t*& at) { T v; std::memcpy(&v, at, sizeof(T)); at += sizeof(T); return v; }
 };
 
