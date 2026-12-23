@@ -117,6 +117,7 @@ public:
         at.course = p.course;
         at.steepness = p.steepness;
         at.x = p.x;
+        at.y = p.y;
         at.speed = p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -137,7 +138,7 @@ public:
         const Seen v = see(s, sideOf(step->side));
         travel_ = s.travel;
         twistWay_ = v.twistWay;
-        backWay_ = v.backWay;
+        if (v.across > 0.2) backWay_ = v.backWay;  // nearly straight, the word would flip back and forth
         remember(s, dt);
         time_ += dt;
         if (!placed_) { from_ = s.pos; placed_ = true; }
@@ -231,7 +232,7 @@ private:
         int steps;
         Step step[5];
         CourseId course = CourseId::BunnyHill;
-        double x = 20;          // m down the course where it starts
+        double x = 20, y = 0;   // m down the course and across it, where it starts
     };
 
     // Words in braces are filled in for the device, the stance and the way the board is running:
@@ -284,6 +285,15 @@ private:
             return v.over && v.speed > 1.5 ? "Turned too far. {Turn} a touch."
                  : v.edge > 0.26 && v.skid < 0.5 ? "Lighter on your {edge}, and keep twisting until it is across: {turn}."
                  : v.edge < 0.06 ? "Press your {edge} lightly first. Twist does little on a flat board." : v.lean < 0.05 ? "Lean a little with it: {lean}." : v.across > 0.96 ? nullptr : "Twist until it is across: {turn}."; };
+
+        // Swinging the tail about the front foot. Only that turns the board so far, so quickly.
+        static const auto flickOut = [](const Seen& v) { return v.uphill && v.back < -0.4 ? v.across / 0.6 : 0.0; };
+        static const auto flickOutFix = [](const Seen& v) -> const char* {
+            return v.back >= -0.4 ? "Back onto your front foot first: {front}." : v.edge < 0.05 ? "Lightly press your {edge}, so the board does not catch."
+                 : v.across < 0.5 ? "Quicker. Flick it: {turn}." : nullptr; };
+        static const auto flickBack = [](const Seen& v) { return v.across < 0.35 && std::fabs(v.edge) < 0.12 ? 1.0 : 0.0; };
+        static const auto flickBackFix = [](const Seen& v) -> const char* {
+            return v.across > 0.4 ? (v.back >= -0.4 ? "Back onto your front foot: {front}." : "Flick it straight: {back}.") : std::fabs(v.edge) > 0.1 ? "Take all the weight off your {edge}." : nullptr; };
 
         static const Plan plans[Count] = {
             {"Let it run", "Riding a flat board", "A flat board runs straight and asks nothing of you.",
@@ -416,9 +426,14 @@ private:
                [](const Seen&) -> const char* { return "More onto your back foot: {sit}."; }}}},
 
             {"Flick between the trees", "Putting the quick turn to use", "Front foot, flick, and on to the next gap.",
-             1, 4.5, false, 14, 180, 1,
-             {{"Weight on your front foot {front}.", "Stand on your front foot: {front}.", Heel, 0.5, true, [](const Seen& v) { return v.back < -0.5 ? 1.0 : 0.0; },
-               [](const Seen&) -> const char* { return "More onto your front foot: {front}."; }}}},
+             1, 4.5, false, 12, 100, 5,
+             {{"Weight on your front foot {front}.", "Trees on both sides. Stand on your front foot and keep it there: {front}.", Heel, 0.4, true, [](const Seen& v) { return v.back < -0.5 ? 1.0 : 0.0; },
+               [](const Seen&) -> const char* { return "More onto your front foot: {front}."; }},
+              {"Light {edge}. Flick {turn}.", "Lightly press your {edge} and {lean}, then flick the tail out: {turn}. Halfway across is plenty.", Heel, 0, false, flickOut, flickOutFix, 0.08, 0.3},
+              {"Flick it back {back}.", "Flick it straight again: {back}. Stand flat and upright as it comes round.", Heel, 0.5, true, flickBack, flickBackFix},
+              {"Light {edge}. Flick {turn}.", "Other side. {Lean} and lightly press your {edge}, then flick the tail out: {turn}.", Toe, 0, false, flickOut, flickOutFix, 0.08, 0.3},
+              {"Straight, and out {back}.", "Flick it straight: {back}. Stand flat and ride out between the trees.", Toe, 15, false, [](const Seen& v) { return v.across < 0.4 ? v.speed : 0.0; }, flickBackFix}},
+             CourseId::TreeRun, 62, -2},
         };
         return plans[std::max(0, std::min(int(Count) - 1, i))];
     }
@@ -621,7 +636,7 @@ private:
         case Fault::Idle: what = "Nothing was holding you up when the hill pushed."; tip = "Stay on it: a little lean or edge keeps you ready."; break;
         case Fault::HardLanding: what = "Landed too hard."; tip = "Take it slower."; break;
         case Fault::NoseUnder: what = "The nose went under the snow."; tip = "Sit back over your rear foot before it gets deep: {sit}."; break;
-        case Fault::HitSomething: what = "You hit something solid."; tip = "Look for open snow."; break;
+        case Fault::HitSomething: what = "You hit something solid."; tip = id_ == Trees ? "Flick sooner, and look at the gap, not the tree." : "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
         case Fault::Stalled: what = "You turned across the hill and came to a stop."; tip = "Let the edge go sooner, while you still have speed."; break;

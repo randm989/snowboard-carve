@@ -114,7 +114,13 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Save: { Want w = carve(s, heel, 0.4); if (v.step == 0 && s.strain < 0.65) w.lean *= 0.3; return w; }
     case Lessons::Catch: { if (v.step == 0) return brake(s, heel, 0.25); return Want{}; }
     case Lessons::Soft: { Want w; w.fore = -std::min(0.95, 0.5 + 5 * s.buried); return w; }
-    case Lessons::Flick: case Lessons::Trees: { Want w; w.fore = 1; return w; }
+    case Lessons::Trees: { const double side = v.step > 2 ? toe : heel; const Look l = look(s, side); Want w{side, 0, 0, 0, 1};
+        const double soon = l.angle + 0.35 * l.turning;  // the board is quick and the eyes are late
+        if (v.step == 1 || v.step == 3) return {side, 0.25, 0.15, l.lean < -0.08 || soon > 0.5 ? 0 : side, 1};
+        if (std::fabs(soon) > 0.4 && std::fabs(l.angle) > 0.3) w.twist = -cap(soon, -0.8, 0.8) * side;
+        if (soon > 0.3) { w.edge = 0.2; w.lean = follow(l); }
+        return w; }
+    case Lessons::Flick: { Want w; w.fore = 1; return w; }
     case Lessons::Light: { Want w; w.fore = -1; return w; }
     default: return {};
     }
@@ -161,6 +167,11 @@ struct Beginner {
         if (has(now, "a touch")) { tap += dt; const int way = key(now, "[Q]", "[E]"); twist = way && std::fmod(tap, 1.0) < 0.35 && !(fixing.empty() && v.good) ? way * 0.5 : 0; }
         else if (turn && !has(fixing, ", then")) twist = turn * (has(fixing, "ently") ? 0.5 : 0.9);
         else if (!key(now, "[Q]", "[E]")) twist = 0;
+        if (has(saying, "lick")) {  // a short one, let go of once the board is seen to have swung
+            const bool home = has(saying, "straight");
+            if (has(fixing, "lick") && turn) twist = turn * 0.9;
+            if (home ? acrossNow < 0.4 : acrossNow > 0.45) twist = 0;
+        }
         if ((has(now, "is across") || has(saying, "is across")) && acrossNow > 1.2) twist = 0, laterTurn = 0;
         if (upright(fixing)) {} else if (has(fixing, "front foot")) back = cap(back - 0.8 * dt, -1, 1); else if (has(fixing, "[S]")) back = cap(back + 0.5 * dt, 0, 1); else if (has(fixing, "[W]")) back = cap(back - 0.3 * dt, 0, 1);
         sat += cap(back - sat, -2.5 * dt, 2.5 * dt);
