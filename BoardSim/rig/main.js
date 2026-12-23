@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
 import mountainBin from 'mountain';
+import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
@@ -85,6 +86,20 @@ function geometry(m, scale) {
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
 const treeInk = new THREE.MeshLambertMaterial({ vertexColors: true });
+// The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
+const thinned = { value: new THREE.Vector3() };
+treeInk.onBeforeCompile = s => {
+  s.uniforms.thinned = thinned;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; varying float vThin;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vThin = distance(instanceMatrix[3].xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+#else
+vThin = 0.0;
+#endif`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
+};
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
   const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
@@ -303,13 +318,13 @@ function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vi
 
 // ---------- run ----------
 let lastFall = 0, paused = true, muted = false;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3(), astray = new THREE.Vector3(), PELVIS = 4, middle = new THREE.Vector3();
+const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
   if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
   if (chosen) sim.startOn(startAt[0], startAt[1], 5);
-  const s = read(); up.copy(s.up); camFrom.copy(s.pos); astray.set(0, 0, 0); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
+  const s = read(); up.copy(s.up); sim.cameraRestart();
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
@@ -336,18 +351,14 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   const now = performance.now() / 1000;
-  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s);
+  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
-  // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
-  const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
-  if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
-  // A body thrown clear of the board stays in the middle of the picture.
-  if (s.fall) middle.copy(bones[PELVIS].position).applyQuaternion(rider.quaternion).setY(0); else middle.set(0, 0, 0);
-  astray.lerp(middle, 1 - Math.exp(-dt / 0.2)); middle.copy(s.pos).add(astray);
-  camera.position.copy(middle).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
-  camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
-  camera.lookAt(middle.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
+  const v = doubles(sim.cameraAt(dt), 14); // core/RideCamera.h
+  camera.position.copy(conv(v[0], v[1], v[2]));
+  camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
+  thinned.value.set(v[12], -v[11], v[13]);
+  if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
@@ -377,17 +388,32 @@ function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); ca
 addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
 for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
 
+// The opening film, if the page was built with one. A normal visit begins with it, and so does a test that asks with #film.
+const film = $('film').firstElementChild, filmed = filmUrl && (!location.hash || wanted.has('film'));
+if (filmed) {
+  film.src = filmUrl; $('film').hidden = false; sim.uiFilm();
+  film.play().catch(() => { film.muted = true; film.play().catch(() => {}); }); // a browser allows sound only after a click or key
+}
+function runFilm() {
+  if ($('film').hidden) return 1;
+  const picture = sim.uiFilmPicture(), sound = sim.uiFilmSound();
+  $('film').style.opacity = picture; film.volume = muted ? 0 : 0.8 * ui.settings.volume * sound;
+  if (!picture && !sound) { film.pause(); film.removeAttribute('src'); film.load(); $('film').hidden = true; }
+  return 1 - sound; // what is left for the mountain's own
+}
+
 // The menus go first: they say whether the ride moves.
 const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
-  const now = ui.step(pad, dt);
+  sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
+  const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
-  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69)); // the wind goes on behind a menu
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { look.render(scene, camera); ui.draw(); }

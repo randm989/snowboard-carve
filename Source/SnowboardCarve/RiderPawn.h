@@ -8,12 +8,14 @@
 #include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
+#include "RideCamera.h"
 #include "RiderPose.h"
 #include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
 class UCameraComponent;
+class UOpeningFilm;
 class UPoseableMeshComponent;
 class URideSoundPlayer;
 
@@ -62,6 +64,9 @@ public:
 	void ReturnToSpot();
 	/** What to say about saved spots, and how strongly. */
 	const board::SavedSpots& GetSpots() const { return *Spots; }
+	const UOpeningFilm& GetFilm() const { return *Film; }
+	/** How much of the opening film's picture still covers the hill, 0 to 1. */
+	double GetFilmCover() const { return Ui.film(); }
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
 	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
@@ -76,6 +81,8 @@ private:
 	ui::RideView GetRideView() const;
 	void ShowCursor(bool bShow);
 	void StoreSettings() const;
+	/** Sets the film's sound against the mountain's, and puts it away once it has faded. */
+	void MixFilm();
 	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */
 	void HoldStill(double DeltaSeconds);
 	void ReadInput(double DeltaSeconds);
@@ -95,8 +102,7 @@ private:
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
-	FVector CameraFrom = FVector::ZeroVector;
-	FVector LookDirection = FVector::ForwardVector;
+	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
 	double FallTime = 0.0;
@@ -104,8 +110,6 @@ private:
 	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
-	FVector Astray = FVector::ZeroVector; // how far a fallen body lies from the ride, eased, in centimetres
-	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
@@ -116,4 +120,5 @@ private:
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<URideSoundPlayer> Sound;
+	UPROPERTY() TObjectPtr<UOpeningFilm> Film;
 };

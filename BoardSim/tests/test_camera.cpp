@@ -1,0 +1,204 @@
+// Watches scripted rides through every camera and checks what a player would see: no snow or trees
+// in the way, the way ahead in view, no swinging about. `test_camera report` also prints a table.
+#include "../core/RideCamera.h"
+#include "../core/RiderPose.h"
+#include "../core/TrailRider.h"
+#include "Pilot.h"
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <string>
+using namespace board;
+
+static const double DT = 1.0 / 120;
+static int failures = 0;
+static void check(bool ok, const std::string& what) { if (!ok) { std::printf("FAIL %s\n", what.c_str()); ++failures; } }
+
+struct Take { std::vector<State> states; };  // a ride, 120 a second
+static Take film(const Course& c, const Vec3& at, const Vec3& way, double speed, double seconds, const std::function<Input(const State&)>& hands, double after = 0) {
+    BoardSim b;
+    const Ground g = c.sample(at.x, at.y);
+    b.reset(g.point, onPlane(way, g.normal), speed);
+    Take t;
+    double down = 0;
+    for (double s = 0; s < seconds && b.s.pos.x < c.length && down <= after; s += DT) {
+        t.states.push_back(b.s);
+        b.step(hands(b.s), c.sample(b.s.pos.x, b.s.pos.y), DT);
+        if (b.s.fall != Fall::None) down += DT;
+    }
+    return t;
+}
+
+// Where a spot is in a 16:9 picture: -1 to 1 across and up, or far outside when behind.
+struct Spot { double x, y; };
+static Spot inPicture(const RideCamera& c, const Vec3& p) {
+    const Vec3 f = (c.target - c.eye) * (1 / length(c.target - c.eye));
+    Vec3 r = cross({0, 0, 1}, f);
+    r = r * (1 / length(r));
+    const Vec3 u = cross(f, r), d = p - c.eye;
+    const double z = dot(d, f), k = std::tan(c.fov / 2 / 57.29578);
+    if (z < 0.1) return {9, 9};
+    return {dot(d, r) / z / k / (16.0 / 9), dot(d, u) / z / k};
+}
+static bool clearOfSnow(const Course& c, const Vec3& from, const Vec3& to) {
+    for (int i = 1; i < 30; ++i) { const Vec3 p = from + (to - from) * (i / 30.0); if (c.hill(p.x, p.y) > p.z) return false; }
+    return true;
+}
+
+struct Seen {
+    double n = 0, tight = 0, tree = 0, inTree = 0, lowest = 9, board = 0, one = 0, two = 0, jolt = 0, swaps = 0, longest = 0, ran = 0;
+    std::vector<double> rates;
+    double rate(double share) { if (rates.empty()) return 0; std::sort(rates.begin(), rates.end()); return rates[size_t(share * double(rates.size() - 1))]; }
+};
+static void watch(const Course& c, const Take& t, int style, Seen& out, int every = 2) {
+    if (t.states.empty()) return;
+    RideCamera cam;
+    cam.style = style;
+    cam.restart(t.states[0], t.states[0].heading, c);
+    double yaw = 0, was = 0, turn = cam.tightness;
+    int way = 0;
+    double z1 = cam.eye.z, z2 = z1;
+    for (size_t i = size_t(every); i < t.states.size(); i += size_t(every)) {
+        const State& s = t.states[i];
+        cam.update(s, s.pos, {}, c, every * DT);
+        const Vec3 d = cam.target - cam.eye;
+        was = yaw;
+        yaw = std::atan2(d.y, d.x);
+        if (i > size_t(every)) out.rates.push_back(std::fabs(std::remainder(yaw - was, 6.2831853)) / (every * DT) * 57.29578);
+        if (i > size_t(every) * 2) { const double a = (cam.eye.z - 2 * z1 + z2) / (every * DT * every * DT); out.jolt += a * a; }
+        z2 = z1;
+        z1 = cam.eye.z;
+        out.n += 1;
+        out.tight += cam.tightness;
+        out.lowest = std::min(out.lowest, cam.eye.z - c.hill(cam.eye.x, cam.eye.y));
+        const Vec3 chest = s.pos + Vec3{0, 0, 0.8};
+        const bool hid = cam.blocked(cam.eye, chest, c) > 0.45;
+        out.ran = hid ? out.ran + every * DT : 0;
+        out.longest = std::max(out.longest, out.ran);
+        out.tree += hid;
+        out.inTree += cam.blocked(cam.eye, cam.eye + Vec3{0.01, 0, 0}, c) > 0.35;
+        const auto see = [&](const Vec3& p) { const Spot q = inPicture(cam, p); return std::fabs(q.x) < 0.95 && std::fabs(q.y) < 0.95 && clearOfSnow(c, cam.eye, p); };
+        out.board += see(s.pos + Vec3{0, 0, 0.12});
+        if (i + 120 < t.states.size()) out.one += see(t.states[i + 120].pos + Vec3{0, 0, 0.12}); else out.one += 1;
+        if (i + 240 < t.states.size()) out.two += see(t.states[i + 240].pos + Vec3{0, 0, 0.12}); else out.two += 1;
+        // Turned round by more than a third of the way between low and high.
+        if (way >= 0 && cam.tightness < turn - 0.33) { out.swaps += way > 0; way = -1; turn = cam.tightness; }
+        else if (way <= 0 && cam.tightness > turn + 0.33) { out.swaps += way < 0; way = 1; turn = cam.tightness; }
+        else if (way > 0) turn = std::max(turn, cam.tightness);
+        else if (way < 0) turn = std::min(turn, cam.tightness);
+    }
+}
+
+int main(int argc, char** argv) {
+    const bool report = argc > 1 && !std::strcmp(argv[1], "report");
+    {
+        std::ifstream f("BoardSim/data/mountain.bin", std::ios::binary);
+        const std::vector<char> data((std::istreambuf_iterator<char>(f)), {});
+        check(theMountain().load(reinterpret_cast<const uint8_t*>(data.data()), data.size()), "the mountain did not load; run this from the repository root");
+    }
+    struct Reel { std::string name; const Course* course; std::vector<Take> takes; };
+    std::vector<Reel> reels;
+    std::vector<std::unique_ptr<Course>> courses;
+    for (const Level& l : levels) {
+        courses.push_back(std::make_unique<Course>(l.id));
+        const Course& c = *courses.back();
+        if (c.mountain) {
+            const Mountain& m = *c.mountain;
+            Reel groomed{"mountain, groomed", &c, {}}, trees{"mountain, tree lines", &c, {}};
+            for (const Trail& t : m.trails) {
+                TrailRider r;
+                r.start(t, 5);
+                const Trail::Point a = t.points[5], b = t.points[11];
+                const Tuning tune;
+                (t.groomed ? groomed : trees).takes.push_back(film(c, {a.x, a.y, 0}, {b.x - a.x, b.y - a.y, 0}, 5, 45, [&](const State& s) { return r.finished() ? Input{} : r.ride(s, tune, DT); }));
+            }
+            reels.push_back(groomed);
+            reels.push_back(trees);
+            continue;
+        }
+        Reel reel{l.key, &c, {}};
+        for (unsigned seed = 1; seed <= 4; ++seed) {
+            Pilot p(c, seed % 2 ? skills::intermediate : skills::expert, seed);
+            reel.takes.push_back(film(c, {0, c.startY, 0}, {1, 0, 0}, 2, 120, [&](const State& s) { return p(s, DT); }));
+        }
+        if (report) for (const Take& t : reel.takes) std::printf("%s: %.0f s, to %.0f of %.0f m\n", l.key, double(t.states.size()) * DT, t.states.back().pos.x, c.length);
+        reels.push_back(std::move(reel));
+    }
+
+    if (report) std::printf("%-21s %-20s tight  swaps/min  treeInWay%% longest inTree%%  lowest  board%%  1s%%  2s%%  turn p50 p99 deg/s  shake\n", "", "");
+    for (const Reel& r : reels) {
+        for (int style = 0; style < RideCamera::StyleCount; ++style) {
+            Seen v;
+            for (const Take& t : r.takes) watch(*r.course, t, style, v);
+            const double all = 100 / v.n;
+            if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
+                                    v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n));
+            if (style == RideCamera::Steady) continue;
+            const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
+            check(v.lowest > 0.45, who + "went into the snow");
+            check(v.board * all > 97, who + "lost sight of the board");
+            check(v.swaps / (v.n / 3600) < 3, who + "keeps going up and down");
+        }
+    }
+
+    // The same ride looks the same at any frame rate.
+    for (const Reel& r : reels) {
+        const std::vector<State>& s = r.takes[0].states;
+        RideCamera a, b;
+        a.restart(s[0], s[0].heading, *r.course);
+        b.restart(s[0], s[0].heading, *r.course);
+        double apart = 0;
+        for (size_t i = 4; i < s.size(); i += 4) {
+            for (size_t k = i - 3; k <= i; ++k) a.update(s[k], s[k].pos, {}, *r.course, DT);
+            b.update(s[i], s[i].pos, {}, *r.course, 4 * DT);
+            apart = std::max(apart, length(a.eye - b.eye));
+        }
+        if (report) std::printf("%s: 30 against 120 frames a second, eyes at most %.2f m apart\n", r.name.c_str(), apart);
+        check(apart < 0.8, r.name + ": depends on the frame rate");
+    }
+
+    // A rider who hits a tree must still be in sight, and the edge that threw them.
+    {
+        const Course& c = *courses[8];
+        int hits = 0, hidden = 0;
+        for (const Feature& f : c.features) {
+            if (f.kind != Feature::Trunk || std::fabs(f.y0 - c.trackCentre(f.x0)) > 35) continue;
+            if (++hits > 60) break;
+            const Take t = film(c, {f.x0 - 7, f.y0 + 0.06 + 0.12 * (hits % 5), 0}, {1, 0, 0}, 8, 6, [](const State&) { return Input{}; }, 3);
+            RideCamera cam;
+            rider::Animator body;
+            body.reset();
+            cam.restart(t.states[0], t.states[0].heading, c);
+            Vec3 lies;
+            for (const State& s : t.states) {
+                body.update(s, {}, Tuning{}, DT, false, &c);
+                const Vec3 h = body.pose[rider::Pelvis].pos;
+                lies = s.heading * h.x + cross(s.up, s.heading) * h.y + s.up * h.z;
+                cam.update(s, s.pos, lies, c, DT);
+            }
+            const Vec3 at = t.states.back().pos + lies;
+            hidden += t.states.back().fall != Fall::None && cam.blocked(cam.eye, cam.eye + (at - cam.eye) * (1 / 0.84), c) > 0.4;
+        }
+        if (report) std::printf("after hitting a tree: %d of %d bodies hidden by one\n", hidden, hits);
+        check(hits > 20 && hidden * 10 <= hits, "trees hide fallen riders");
+    }
+
+    // Starting again leaves nothing of the last ride behind, and time standing still moves nothing.
+    {
+        const Reel& r = reels[0];
+        const std::vector<State>& s = r.takes[0].states;
+        RideCamera used, fresh;
+        used.restart(s[0], s[0].heading, *r.course);
+        for (const State& now : s) used.update(now, now.pos, {}, *r.course, DT);
+        used.restart(s[0], s[0].heading, *r.course);
+        fresh.restart(s[0], s[0].heading, *r.course);
+        check(length(used.eye - fresh.eye) < 1e-9 && length(used.target - fresh.target) < 1e-9, "a restart remembers the last ride");
+        const Vec3 eye = fresh.eye;
+        for (int i = 0; i < 100; ++i) fresh.update(s[0], s[0].pos, {}, *r.course, 0);
+        check(length(fresh.eye - eye) < 1e-9, "the view moves while the ride is held");
+    }
+    if (!failures) std::printf("camera: all good\n");
+    return failures > 0;
+}

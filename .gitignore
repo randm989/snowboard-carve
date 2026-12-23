@@ -87,4 +87,5 @@ test_triggers
 # Models, kept out of this public repository
 SourceArt/
 Content/Models/
+Content/Movies/
 models.json
