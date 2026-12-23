@@ -639,7 +639,7 @@ private:
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
         const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
         if ((p.tick ^= 1) != 0) {  // every other step is enough: the snow fills in the way between
-            const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : 0;
+            const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : s.sink;  // further off the ride itself says how deep
             p.sink += (deep - p.sink) * 2 * dt / 0.05;
         }
         trails.note(p.id, s, p.sim.tune, g, near);
@@ -816,10 +816,11 @@ private:
         p.wake = {};
         p.wantsStop = p.flying = false;
         p.aside = 0;
-        p.sink = p.pop = 0;
+        p.pop = 0;
     }
     void stay(Person& p, double dt) {
         p.wait -= dt;
+        p.sink *= std::exp(-dt / 0.4);  // up out of the hole
         p.energy = part(p.energy + 0.02 * dt);
         p.heart = part(p.heart + 0.02 * dt);
         if (p.home) return;

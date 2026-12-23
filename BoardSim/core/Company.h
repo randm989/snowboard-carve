@@ -41,7 +41,7 @@ public:
             if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); }
             const Ground g = course.sample(s.pos.x, s.pos.y);
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
-            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : 0;
+            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink;  // further off the ride itself says how deep
             m.sink += (deep - m.sink) * dt / 0.05;
             riders.trails.note(track + each.first, s, tuning_, g, near);
         }
