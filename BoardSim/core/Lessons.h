@@ -72,7 +72,7 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Steep, Save, Catch, Count };
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Count };
 
     bool goofy = false;
     Device device = Device::Keyboard;
@@ -317,6 +317,15 @@ private:
              {{"Lean in. Deeper {edge}.", "{Lean} and press your {edge} together, both further than before.", Heel, 1, true, deep, deepFix, 0.42, 0.75},
               {"Now your {edge}.", "Come up to flat, then {lean} and press your {edge} to match.", Toe, 1, true, deep, deepFix, 0.42, 0.75}}},
 
+            {"Steep and slow", "Getting down anything", "However steep it is, you can always slide down it slowly.",
+             2.25, 0, true, 9, 90, 1,
+             {{"Slow on your {edge}.", "Press your {edge} and {lean}, into the hill. Slide down slowly, board across.", Heel, 30, false,
+               [](const Seen& v) { return sideways(v) && v.edge > 0.05 && v.speed < 5 ? v.downhill : 0.0; },
+               [](const Seen& v) -> const char* {
+                   return v.speed > 3 ? "Too quick. More weight on your {edge}."
+                        : v.over ? "Turned too far. {Turn} a touch." : !v.uphill || v.across < 1.15 ? "The nose is dropping. {Turn} a touch."
+                        : v.speed < 0.3 ? "Ease off your {edge} until it starts to slide." : nullptr; }, 0.15, 0.6, false, true}}},
+
             {"Scrub the steep", "The same scrape where it matters", "If you can slow down here, you can ride almost anything.",
              2, 4.5, false, 16, 150, 5,
              {{"Light {edge}. Get across early.", "Steeper now. Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, loosen, acrossFix, 0.08, 0.22, false, true},
@@ -332,7 +341,8 @@ private:
                [](const Seen&) -> const char* { return "More weight on your {edge}, until you feel it start to tip."; }, 0.25, 0.6},
               {"Save it.", "Now save it: ease off your {edge} and stand up, both together.", Heel, 1, true,
                [](const Seen& v) { return v.strain < 0.3 ? 1.0 : 0.0; },
-               [](const Seen& v) -> const char* { return std::fabs(v.edge) > 0.1 ? "Ease off your {edge} and stand up with it." : "Stand up straight."; }}}},
+               [](const Seen& v) -> const char* { return v.edge > 0.05 && v.lean > v.balanced + 0.1 ? "Falling in. Press your {edge} harder to catch it."
+                    : std::fabs(v.edge) > 0.1 ? "Ease off your {edge} and stand up with it." : "Stand up straight."; }}}},
 
             {"Catch an edge on purpose", "Knowing what it feels like", "That is a caught edge: sideways, at speed, with nothing on the uphill side. Now you know it coming.",
              1.25, 5, false, 15, 160, 2,
@@ -495,7 +505,7 @@ private:
         if (std::fabs(m.edge) < 0.06 && std::fabs(m.target) < 0.1) return Fault::Idle;
         if (edge > 0.06 || (std::fabs(m.edge) <= 0.06 && target > 0)) {  // fell toward the edge
             faultSide_ = way;
-            if (m.skid > 0.5) return Fault::BrokeLoose;
+            if (m.skid > 0.5 && edge > 0.2) return Fault::BrokeLoose;
             if (ago(lost + 50).edge * way > edge + 0.12) return Fault::LetGoEarly;
             return edge < 0.25 ? Fault::TooLittleEdge : Fault::TooMuchLean;
         }

@@ -33,6 +33,16 @@ public:
         for (const Caster& c : casters) shade(c, day);
     }
 
+    // How much sun reaches a spot, 0 to 1, for whoever is riding there.
+    double at(double x, double y) const {
+        const double u = (x - x0) / cell, v = (y - y0) / cell;
+        if (light.empty() || u < 0 || v < 0 || u > columns - 1 || v > rows - 1) return 1;
+        const size_t i = size_t(std::min(columns - 2.0, u)), j = size_t(std::min(rows - 2.0, v));
+        const unsigned char* p = &light[j * size_t(columns) + i];
+        const double a = p[0] + (p[1] - p[0]) * (u - double(i)), b = p[columns] + (p[columns + 1] - p[columns]) * (u - double(i));
+        return (a + (b - a) * (v - double(j))) / 255;
+    }
+
 private:
     static constexpr double coarse = 1;  // metres between the heights kept for the ground
     int across_ = 0, along_ = 0;

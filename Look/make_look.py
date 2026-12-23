@@ -255,7 +255,10 @@ def options(kind, data):
 
 coat = picture(os.path.join(ART, "rider", "T_Rider_Ink.png"), MODELS, "T_Rider_Ink", unreal.TextureCompressionSettings.TC_DEFAULT)
 person = material("M_Rider", used_with_skeletal_mesh=True)
-matte(person, node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB")
+worn = node(person, "Multiply")  # Sunlit is lower while the rider crosses a standing shadow
+edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB", worn, "A")
+edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
+matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.

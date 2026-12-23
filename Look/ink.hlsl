@@ -42,7 +42,10 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 
 	// Tone: solid ink, then a wash whose edge creeps into the paper.
 	float light = Lum(c);
-	float wet = light + (blot - 0.5) * 0.16 + (grain - 0.5) * 0.10;
+	// Broad washes on snow stay calm, so that a track shows on them. Shadow edges, the darkest ink and
+	// the palest wash still creep and speckle.
+	float calm = smoothstep(0.38, 0.46, light) * smoothstep(0.72, 0.62, light);
+	float wet = light + ((blot - 0.5) * 0.16 + (grain - 0.5) * 0.10) * (1.0 - 0.65 * calm);
 	float ink = 0.93 * smoothstep(0.40, 0.06, wet) + 0.42 * smoothstep(0.74, 0.42, wet);
 	ink *= 1.0 - 0.18 * smoothstep(0.62, 0.9, brush) * smoothstep(0.02, 0.2, light); // dry bristles
 

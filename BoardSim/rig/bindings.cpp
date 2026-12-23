@@ -214,7 +214,9 @@ EXPORT(lessonMark) double* lessonMark(int i) {
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
 static ShadeMap shade;
-EXPORT(shade) const unsigned char* shadeOf(int light) { shade = scenery->shadows(daylights[light]); return shade.light.data(); }
+static Daylight day = daylights[0];
+EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); return shade.light.data(); }
 EXPORT(shadeSize) double* shadeSize() {
     const double v[] = {double(shade.columns), double(shade.rows), shade.x0, shade.y0, shade.cell};
     std::copy(std::begin(v), std::end(v), out);

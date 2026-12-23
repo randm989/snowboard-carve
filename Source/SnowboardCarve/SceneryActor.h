@@ -7,6 +7,7 @@
 
 class ASnowCover;
 class UDirectionalLightComponent;
+class UMeshComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPostProcessComponent;
@@ -34,6 +35,8 @@ public:
 	void Build(const board::Course& Course, ASnowCover* InSnow);
 	/** One of board::daylights. */
 	void SetDaylight(int32 Number);
+	/** Darkens a rider standing in a shadow from the shade map. At is in metres. */
+	void ShadeRider(UMeshComponent* Figure, const FVector& At) const;
 	int32 GetDaylight() const { return Light; }
 
 private:
@@ -45,6 +48,7 @@ private:
 	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
 
 	TUniquePtr<board::Scenery> Around;
+	board::ShadeMap Map;
 	int32 Light = 0;
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;
