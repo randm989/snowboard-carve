@@ -317,6 +317,8 @@ private:
         const Vec3 n = ground.normal;
         // Hard snow and ice hardly give way, but an edge scratches them. A flat base only dulls them.
         const double hard = clamp((0.85 - loose) / 0.35, 0, 1), bite = clamp(std::fabs(tilt) / 0.08, 0, 1);
+        // A tip that has gone under has snow over it, which only opens as the rest of the board comes through.
+        const double front = len / 2 - std::min(0.25, 1.5 * s.buried);
         double moved = 0;
         // A fast skid goes several cells sideways in a step, and would leave a stair of ridges.
         const int parts = std::max(1, std::min(6, int(std::ceil(std::fabs(dot(gone, right)) / cell))));
@@ -327,7 +329,7 @@ private:
                     const double dx = (ix + 0.5) * cell - mid.x, dy = (iy + 0.5) * cell - mid.y;
                     const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
                     const double u = dot(d, along), v = dot(d, right);
-                    if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
+                    if (std::fabs(u) > len / 2 || u * s.travel > front || std::fabs(v) > half + cell / 2) continue;
                     // Nose and tail curve up out of the snow.
                     const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
                     double base = std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
