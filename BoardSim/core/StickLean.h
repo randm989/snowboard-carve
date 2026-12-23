@@ -67,7 +67,8 @@ private:
         const double flat = std::hypot(s.vel.x, s.vel.y);
         if (s.fall == Fall::None && flat > 0.5) {
             const Vec3 going{s.vel.x / flat, s.vel.y / flat, 0};
-            way_ = way_ + (going - way_) * (1 - std::exp(-dt / 0.15 * std::min(1.0, (flat - 0.5) / 2)));
+            const double brisk = std::min(1.0, (flat - 0.5) / 2);  // the camera turns slowly at a crawl too
+            way_ = way_ + (going - way_) * (1 - std::exp(-dt * brisk / (0.15 + 0.6 * (1 - brisk))));
             const double k = std::hypot(way_.x, way_.y);
             way_ = k > 0.05 ? way_ * (1 / k) : going;
         }
