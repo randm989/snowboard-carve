@@ -149,7 +149,7 @@ if (asked('menus')) {
   await press(page, 'c', 5); check((await saved(page)).includes('shot=1'), 'C changes the camera'); await shot(page, 'camera-changed');
   await tap(page, 14); await unplug(page); check((await saved(page)).includes('shot=0'), 'and the d-pad changes it back');
   await press(page, 'v', 5); check((await saved(page)).includes('aim=0'), 'V leans across the board instead'); await shot(page, 'lean-changed');
-  await tap(page, 13); await unplug(page); check((await saved(page)).includes('aim=1'), 'and the d-pad leans by the screen again');
+  await tap(page, 3); await unplug(page); check((await saved(page)).includes('aim=1'), 'and Triangle leans by the screen again');
 
   // Settings, from the pause menu.
   await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 2); // each screen remembers its row, and goes round
