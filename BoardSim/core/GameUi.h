@@ -80,7 +80,7 @@ enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRi
 struct Settings {
     enum View { Calm, Learning, Nothing, ViewCount };
     int view = Calm;
-    int camera = board::RideCamera::Terrain;
+    int camera = board::RideCamera::DownHill;
     bool goofy = false, onTwos = false, swapSticks = false;
     bool ghost = true;  // your best ride goes ahead of you
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
@@ -187,7 +187,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("camera", settings.camera); put("goofy", settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks); put("ghost", settings.ghost);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks); put("ghost", settings.ghost);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", course_); put("lesson", lesson_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -206,7 +206,7 @@ public:
             const double v = std::atof(word.c_str());
             const auto share = [&] { return std::max(0.0, std::min(1.0, v)); };
             if (name == "view") settings.view = std::max(0, std::min(int(Settings::ViewCount) - 1, int(v)));
-            else if (name == "camera") settings.camera = std::max(0, std::min(int(board::RideCamera::StyleCount) - 1, int(v)));
+            else if (name == "shot") settings.camera = std::max(0, std::min(int(board::RideCamera::StyleCount) - 1, int(v)));
             else if (name == "goofy") settings.goofy = v > 0;
             else if (name == "twos") settings.onTwos = v > 0;
             else if (name == "swap") settings.swapSticks = v > 0;
@@ -519,10 +519,10 @@ private:
                 if (l->progress > 0.01) c_.line(StrokeFull, {w / 2 - 120, 122}, {w / 2 - 120 + 240 * l->progress, 122}, 12, rust, 0, 0.75);
             }
         }
-        const double remark = learning ? 170 : 560;  // clear of the gauge
-        if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), w / 2, remark, 20, 600, 1 - rise(cameraSince_, 2, 2.5));
-        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, remark, 20, 600, ride.noteStrength);
-        else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, w / 2, remark, 20, 600, friends_.newsStrength);
+        const double side = w - 200, remark = learning ? 560 : 650;  // clear of the rider, who stands low in the middle
+        if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), side, remark, 20, 320, 1 - rise(cameraSince_, 2, 2.5));
+        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, side, remark, 20, 320, ride.noteStrength);
+        else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 
         if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
@@ -563,7 +563,7 @@ private:
         const double w = c_.width;
         const board::State& s = seen_;
         const double way = s.travel, limit = ride.tune ? ride.tune->fallAngle : 1.2;
-        const Point foot{aside ? 170 : w / 2, aside ? 520.0 : 652.0};  // beside a card, for a look at what went wrong
+        const Point foot{aside ? 170 : std::max(240.0, w / 4), aside ? 520.0 : 652.0};  // clear of the rider, and beside a card for a look at what went wrong
         const auto hold = [&](double v) { return std::max(-limit, std::min(limit, v)); };
         const double lean = hold(s.lean) * way, middle = hold(s.balancedLean) * way;
         const double from = hold(middle - reach_), to = hold(middle + reach_), over = rise(aside ? seen_.strain : danger_, 0.7, 0.95);
@@ -603,10 +603,10 @@ private:
         side(1, seenInput_.right, settings.goofy ? "Heels" : "Toes");
         char t[64];
         std::snprintf(t, sizeof t, "%.0f km/h%s", board::length(s.vel) * 3.6, s.travel < 0 ? ", switch" : "");
-        c_.text(Body, t, 28, 692, 20, ink);
+        c_.text(Body, t, w - 28, 666, 20, ink, Align::Right);
         std::snprintf(t, sizeof t, "%.1f s", ride.finish > 0 ? ride.finish : ride.time);
         c_.text(Body, t, w - 28, 692, 20, ink, Align::Right);
-        c_.text(Body, s.airborne ? "In the air" : board::noseWarning(s) > 0.5 ? "Nose going under" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", 28, 666, 18, wash);
+        c_.text(Body, s.airborne ? "In the air" : board::noseWarning(s) > 0.5 ? "Nose going under" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", w - 28, 640, 18, wash, Align::Right);
     }
     static Point polar(Point from, double r, double angle) { return {from.x + r * std::sin(angle), from.y - r * std::cos(angle)}; }
 
