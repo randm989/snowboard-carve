@@ -448,10 +448,10 @@ private:
             }
             Figure sit = seated(), hip = seated();
             sit.board = {0, 0.12, 0.08}; sit.boardForward = -0.60; sit.hips = {-0.02, -0.42, 0.40}; sit.hipsForward = -0.35;
-            sit.chestForward = 0.55; sit.left = {0.40, 0.42, 0.02}; sit.right = {-0.40, -0.28, -0.30};
+            sit.chestForward = 0.55; sit.left = {0.44, -0.20, -0.30}; sit.right = {-0.42, -0.28, -0.30};
             hip.board = {0.05, 0.30, 0.13}; hip.boardForward = -1.05; hip.hips = {-0.05, -0.48, 0.14}; hip.hipsForward = -0.72;
             hip.hipsSide = -0.25; hip.chestForward = 0.42; hip.chestSide = 0.15; hip.headForward = 0.15;
-            hip.left = {0.40, 0.36, 0.08}; hip.right = {-0.44, -0.36, -0.44};
+            hip.left = {0.46, -0.16, -0.36}; hip.right = {-0.44, -0.36, -0.44};
             Figure slid = hip;
             slid.board.y += 0.06; slid.left = {0.32, 0.30, -0.22};
             return play(from_, {{0.28, sit}, {0.50, hip, true}, {1.3, slid}}, t);
@@ -704,8 +704,10 @@ private:
         const auto toward = [](Vec3& hand, const Vec3& to, double share) { hand = hand + (to - hand) * clamp(share, 0, 1); };
 
         // Bracing: hands to where the chest is about to land, elbows ready to give.
-        const double brace = doll_.touched ? 0 : will.brace * guarding() * smooth((0.6 - onBack) / 0.5);
-        const double coming = doll_.touched ? 0 : will.brace * guarding() * smooth((onBack - 0.2) / 0.5);
+        // A chest still upright comes down the way it leans out from the board, on its front or on its back.
+        const double ready = doll_.touched ? 0 : will.brace * guarding();
+        const double backward = smooth((onBack - 0.7 * dot(middle - s.pos, front) / std::max(0.2, length(middle - s.pos)) + 0.1) / 0.4);
+        const double brace = ready * (1 - backward), coming = ready * backward;
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             Vec3& hand = i ? f.right : f.left;
