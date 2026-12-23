@@ -172,24 +172,28 @@ public:
 
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
-    struct Wake { double loft = 0, drive = 0; Vec3 before; };
+    struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
+        const Vec3 gone = w.down ? s.pos - w.from : Vec3{};  // since it last pressed, if it still does
+        w.down = false;
         if (s.fall != Fall::None || s.airborne || s.load <= 0 || ground.surface.loose <= 0) return 0;
         if (!reaches(s.pos.x, s.pos.y, 1)) return 0;
         std::swap(loft_, w.loft);
         std::swap(drive_, w.drive);
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
-        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground);
+        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone);
+        w.from = s.pos;
+        w.down = true;
         if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
         std::swap(loft_, w.loft);
         std::swap(drive_, w.drive);
         return deep;
     }
-    // Whether a spot lies on the fine snow, with `spare` metres to its edge.
-    bool reaches(double x, double y, double spare = 0) const {
-        const double half = size * cell / 2 - spare;
+    // Whether a spot lies on the fine snow, with `margin` metres to its edge.
+    bool reaches(double x, double y, double margin = 0) const {
+        const double half = size * cell / 2 - margin;
         return std::fabs(x - centreX_ * cell) < half && std::fabs(y - centreY_ * cell) < half;
     }
     // Lays a stretch of an older track again, from a to b: wide metres across, sunk by deep.
