@@ -74,6 +74,13 @@ const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
 const metalMat = grey(0.12), dyeMat = grey(0.08), rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+// A board takes the dye on a jump away with the snow it lay on.
+dyeMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { track: look.shared.track, centre: look.shared.centre });
+  s.vertexShader = 'varying vec2 vXY;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vXY = vec2(-position.z, position.x);');
+  s.fragmentShader = 'varying vec2 vXY; uniform sampler2D track; uniform vec2 centre;\n' + s.fragmentShader.replace('void main() {', `void main() { vec2 off_ = abs(vXY - centre);
+    if (max(off_.x, off_.y) < 20.0 && textureLod(track, vXY / 40.96, 0.0).r < -0.012) discard;`);
+};
 const world = new THREE.Group(); scene.add(world);
 
 // A packed model: whole numbers, `scale` to the metre, on the simulation's axes.
