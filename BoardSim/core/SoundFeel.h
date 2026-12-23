@@ -22,7 +22,7 @@ public:
 
     // Hits, 0..1, set for the one update in which they happen. A landing is shared out by what is
     // under the board: Landed for packed snow, Puffed for deep snow, Clapped for ice and metal.
-    // Each kind of fall has its own, in the order of Fall.
+    // Each kind of fall has its own, in the order of Fall. Going over the nose is Puffed and OverEdged together.
     enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, HitCount };
     double hit[HitCount] = {};
 
@@ -67,7 +67,8 @@ public:
             const double raised = std::max(0.0, -(s.slip < 0 ? -1 : 1) * soon);
             const double thin = snow * rise(std::fabs(s.slip), thinFrom, thinFrom + 3) * (1 - rise(raised, 0.04, 0.16));
             want[Slipping] = std::max(warning * over, 0.8 * loosening);
-            want[Biting] = std::max(s.catching ? 1.0 : 0.0, std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
+            // Snow running over a buried nose drags like a catch does, and louder as it goes under.
+            want[Biting] = std::max(std::max(s.catching ? 1.0 : 0.0, 0.9 * rise(noseWarning(s), 0.1, 0.8)), std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
         } else if (!s.airborne) {
             want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
@@ -89,7 +90,11 @@ public:
             hit[Landed] = hard * std::max(0.0, snow - deep);
             hit[Clapped] = hard * (1 - snow);
         }
-        if (!up && wasUp_) hit[WashedOut + int(s.fall) - 1] = std::min(1.0, 0.4 + speed / 12);
+        if (!up && wasUp_) {
+            const double hard = std::min(1.0, 0.4 + speed / 12);
+            if (s.fall == Fall::OverNose) hit[OverEdged] = 0.6 * hard, hit[Puffed] = hard;  // thrown, but into something soft
+            else hit[WashedOut + int(s.fall) - 1] = hard;
+        }
         if (s.airborne) falling_ = -dot(s.vel, s.up), airTime_ = s.airTime;
         wasUp_ = up; wasCatching_ = s.catching; wasAirborne_ = s.airborne;
     }
