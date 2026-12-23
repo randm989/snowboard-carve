@@ -132,7 +132,7 @@ public:
             put32(out, uint32_t(b.first.size()));
             out.insert(out.end(), b.first.begin(), b.first.end());
             put32(out, prints_.at(b.first));
-            out.push_back(uint8_t(b.second.finished | b.second.whole << 1));
+            out.push_back(uint8_t((b.second.finished ? 1 : 0) | (b.second.whole ? 2 : 0)));
             put32(out, uint32_t(std::lround(b.second.reach)));
             put32(out, uint32_t(b.second.tape.moments.size()));
             for (const Moment::Bytes& m : b.second.tape.moments) out.insert(out.end(), m.begin(), m.end());
