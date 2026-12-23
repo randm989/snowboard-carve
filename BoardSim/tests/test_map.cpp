@@ -47,7 +47,7 @@ int main() {
     const size_t open = m.drops().size();
     size_t runs = 0;
     for (const Trail& t : m.trails) runs += t.groomed;
-    CHECK(open == runs + 1, "before anything is found there are %zu starts: the top, the groomed runs and the bowl", open);
+    CHECK(open == runs + 5, "before anything is found there are %zu starts: the top, the groomed runs, the bowl and the four lower areas", open);
     press(ui::Down); press(ui::Down); press(ui::Down);
     const ui::Commands go = press(ui::Cross);
     CHECK(go.restart && !menu.paused() && menu.drop() && menu.drop()->name == m.drops()[2].name, "a start is picked: %s", menu.drop() ? menu.drop()->name.c_str() : "none");

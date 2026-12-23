@@ -136,7 +136,7 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   return g;
-});
+}).concat([2, 3].map(k => shape(sim.shapeKinds() + k))); // and those made in code
 let built = 0; // the course the scene shows, counted by the simulation
 const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, farInk, conv);
 const MOUNTAIN = mountain.id;

@@ -9,7 +9,7 @@ const doubles = (sim, at, count) => new Float64Array(sim.memory.buffer, at, coun
 const letters = (sim, at, count) => new TextDecoder().decode(new Uint8Array(sim.memory.buffer, at, count));
 
 const CELLS = 32, LEAF = 16, ROOT = 512, SPLIT = 1.5; // a square splits when the rider is nearer than this many of its sides
-const EDGE = 160, LENGTH = 3000, HALF = 3000, SEEN = 1000; // m; as in core/Mountain.h, and how far off any ground is drawn
+const EDGE = 160, LENGTH = 6000, HALF = 3000, SEEN = 1000; // m; as in core/Mountain.h, and how far off any ground is drawn
 const NEAR = 45, MIDDLE = 220, FAR = 850; // m; the ink fades everything out by 900
 const PER_FRAME = 3; // squares built a frame
 const KEPT = 260;
@@ -26,7 +26,7 @@ export function vault(mode, use) {
 }
 
 export class MountainView {
-  // conv turns simulation axes into three.js ones. trees: the five tree shapes.
+  // conv turns simulation axes into three.js ones. trees: the shapes of trees, by kind.
   constructor(sim, bin, scene, snow, trees, ink, farInk, conv) {
     Object.assign(this, { sim, scene, snow, shapes: trees, ink, farInk, conv, on: false, frame: 0, built: 0 });
     const data = Uint8Array.from(atob(bin), c => c.charCodeAt(0)), at = sim.room(data.length);
@@ -65,6 +65,20 @@ export class MountainView {
     // As tall and wide as the real shapes, on average.
     trees[0].computeBoundingBox(); const b = trees[0].boundingBox, tall = b.max.y, wide = (b.max.x - b.min.x) / 2;
     this.sizes = trees.map(t => { t.computeBoundingBox(); return t.boundingBox.max.y / tall; });
+    // Trees without needles, from sticks: where each begins and ends, how thick it is and its tone.
+    const sticks = list => {
+      const pos = [], tone = [];
+      for (const [a, b, r, t] of list) for (let k = 0; k < 3; k++) {
+        const [u, v] = [k, k + 1].map(n => n / 3 * 6.2832);
+        pos.push(...b, a[0] + r * Math.cos(v), a[1], a[2] + r * Math.sin(v), a[0] + r * Math.cos(u), a[1], a[2] + r * Math.sin(u)); tone.push(...Array(9).fill(t));
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 3)); g.computeVertexNormals(); return g;
+    };
+    const twig = (k, n, low, long) => { const a = k * 2.4; return [[0, tall * (low + 0.4 * k / n), 0], [Math.cos(a) * long, tall * (low + 0.4 * k / n + 0.24), Math.sin(a) * long], 0.05, 0.12]; };
+    const burnt = r => sticks([[[0, 0, 0], [tall * 0.05, tall * 1.25, 0], r, 0.03]]);
+    this.bareShapes = [
+      [burnt(0.27), sticks([[[0, 0, 0], [0, tall, 0], 0.18, 0.5], ...Array.from({ length: 8 }, (_, k) => twig(k, 8, 0.32, 1.4))])],
+      [burnt(0.4), sticks([[[0, 0, 0], [0, tall, 0], 0.26, 0.35], ...Array.from({ length: 3 }, (_, k) => twig(k, 3, 0.35, 1.3))])]];
     this.middleShape = cones([0, 1, 2, 3, 4, 5].map(i => [wide * (1 - i * 0.15), tall * (0.1 + i * 0.14), tall * 0.2]), 6, 0.1);
     this.farShape = cones([[wide * 0.85, tall * 0.08, tall * 0.92]], 4, 0.2);
     this.map = null;
@@ -181,7 +195,7 @@ export class MountainView {
   // Each ring of trees is redone when the rider has moved a fair part of its width.
   plant(x, y, jumped) {
     if (!this.rings.length) this.rings = [
-      { from: 0, to: NEAR, every: 6, shapes: this.shapes, shadow: true }, { from: NEAR, to: MIDDLE, every: 6, shapes: [this.middleShape] }, { from: MIDDLE, to: FAR, every: 40, shapes: [this.farShape] },
+      { from: 0, to: NEAR, every: 6, shapes: this.shapes, shadow: true }, { from: NEAR, to: MIDDLE, every: 6, shapes: [this.middleShape, ...this.bareShapes[0]] }, { from: MIDDLE, to: FAR, every: 40, shapes: [this.farShape, ...this.bareShapes[1]] },
     ].map(r => ({ ...r, meshes: [], at: null }));
     // The first two share an edge, so they move together.
     let done = false;
@@ -192,7 +206,7 @@ export class MountainView {
       r.at = { x, y };
       // The far ring starts from where the middle one will be at its nearest, so no gap opens.
       const n = this.sim.trees(x, y, r.from === MIDDLE ? MIDDLE - 40 : r.from, r.to), list = floats(this.sim, this.sim.treeList(), n * 6);
-      const counts = r.shapes.map(() => 0), kindOf = i => r.shapes.length > 1 ? list[i * 6 + 5] : 0;
+      const counts = r.shapes.map(() => 0), kindOf = i => r.shadow ? list[i * 6 + 5] : Math.max(0, list[i * 6 + 5] - 4);
       for (let i = 0; i < n; i++) counts[kindOf(i)]++;
       r.shapes.forEach((shape, k) => {
         if (!r.meshes[k] || r.meshes[k].instanceMatrix.count < counts[k]) {
@@ -204,7 +218,7 @@ export class MountainView {
       });
       for (let i = 0; i < n; i++) {
         const o = i * 6, m = r.meshes[kindOf(i)], a = m.instanceMatrix.array, at = m.count++ * 16, turn = list[o + 4] * 6.2832;
-        const s = list[o + 3] * (r.shapes.length > 1 ? 1 : this.sizes[list[o + 5]]), c = Math.cos(turn) * s, w = Math.sin(turn) * s;
+        const s = list[o + 3] * (r.shadow ? 1 : this.sizes[list[o + 5]]), c = Math.cos(turn) * s, w = Math.sin(turn) * s;
         a[at] = c; a[at + 1] = 0; a[at + 2] = -w; a[at + 3] = 0; a[at + 4] = 0; a[at + 5] = s; a[at + 6] = 0; a[at + 7] = 0;
         a[at + 8] = w; a[at + 9] = 0; a[at + 10] = c; a[at + 11] = 0; a[at + 12] = list[o + 1]; a[at + 13] = list[o + 2]; a[at + 14] = -list[o]; a[at + 15] = 1;
       }
