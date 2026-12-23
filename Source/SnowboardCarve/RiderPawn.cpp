@@ -135,7 +135,7 @@ void ARiderPawn::ResetRide()
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
-	Spots.clear();
+	Spots->clear();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 
@@ -146,16 +146,16 @@ board::WholeRide ARiderPawn::GetWholeRide()
 
 void ARiderPawn::SaveSpot()
 {
-	if (Spots.save(GetWholeRide(), {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}))
+	if (Spots->save(GetWholeRide(), {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}))
 	{
-		const board::Vec3 Place = Spots.place();
+		const board::Vec3 Place = Spots->place();
 		Course->ShowMarks(Lessons, &Place);
 	}
 }
 
 void ARiderPawn::ReturnToSpot()
 {
-	if (!Spots.goBack(GetWholeRide()))
+	if (!Spots->goBack(GetWholeRide()))
 	{
 		ResetRide();
 		return;
@@ -303,14 +303,14 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		const board::Input Input = Spots.ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
+		const board::Input Input = Spots->ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
 		Sim.step(Input, Ground, StepSeconds);
 		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
-		Spots.update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
+		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 	}
 	if (Sim.s.fall != board::Fall::None)
 	{

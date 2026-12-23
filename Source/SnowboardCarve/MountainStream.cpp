@@ -14,7 +14,7 @@ namespace
 	constexpr double FinestTile = 16.0;
 	constexpr int32 TopLevel = 5, Grid = 32;  // the widest tile is 512 m; each is this many cells across
 	constexpr double Detail = 1.5;			  // a tile is split when it is closer than this many of its widths
-	constexpr double Slack = 1.15;			  // and joined again a little further out
+	constexpr double JoinSlack = 1.15;			  // and joined again a little further out
 	constexpr double ShadowTile = 32.0;		  // the widest that casts a shadow
 	constexpr double TreeCell = 64.0, TreesIn = 200.0, TreesOut = 240.0;
 	constexpr int32 SquaresInCell = 4, CellsInFar = 4; // each way
@@ -256,7 +256,7 @@ void AMountainStream::PressRide()
 	TSet<FIntPoint> Touched;
 	for (const int64_t Key : Tracks.touched)
 	{
-		Touched.Emplace(static_cast<int32>(Key >> 32), static_cast<int32>(Key & 0xffffffff));
+		Touched.Add(FIntPoint(static_cast<int32>(Key >> 32), static_cast<int32>(Key & 0xffffffff)));
 	}
 	Tracks.touched.clear();
 	for (const TUniquePtr<FGroundTile>& Tile : Ground)
@@ -452,7 +452,7 @@ void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
 void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int32& Budget)
 {
 	const double Size = FinestTile * (1 << Tile.Level);
-	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : Slack);
+	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : JoinSlack);
 	if (bSplit)
 	{
 		if (Tile.Inside.IsEmpty())

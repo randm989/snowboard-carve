@@ -60,7 +60,7 @@ public:
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
 	void ReturnToSpot();
 	/** What to say about saved spots, and how strongly. */
-	const board::SavedSpots& GetSpots() const { return Spots; }
+	const board::SavedSpots& GetSpots() const { return *Spots; }
 
 	/** Toes on the left. Changes which way the rider faces, not the physics. */
 	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
@@ -82,7 +82,7 @@ private:
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
 	board::Coach Coach;
-	board::SavedSpots Spots;
+	TUniquePtr<board::SavedSpots> Spots = MakeUnique<board::SavedSpots>(); // too big to be part of the pawn
 	FDualSensePad DualSense;
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;

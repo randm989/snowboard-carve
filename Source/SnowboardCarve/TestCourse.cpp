@@ -243,9 +243,9 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons, const board::Vec3* Sp
 	};
 	if (Spot)
 	{
-		for (const double Side : {-0.9, 0.9})
+		for (const double Foot : {-0.9, 0.9})
 		{
-			Band(Spot->x - 0.15, Spot->y + Side - 0.17, Spot->x + 0.15, Spot->y + Side + 0.17);
+			Band(Spot->x - 0.15, Spot->y + Foot - 0.17, Spot->x + 0.15, Spot->y + Foot + 0.17);
 		}
 	}
 	for (int32 Index = 0; Index < Lessons.markCount(); ++Index)
