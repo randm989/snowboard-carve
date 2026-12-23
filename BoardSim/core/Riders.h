@@ -48,6 +48,8 @@ struct RidersTuning {
     double bump = 0.75;               // m between two riders who touch
     double hard = 4.0;                // m/s between them that knocks somebody over
     double crowd = 1;                 // times as many people
+    double close = 50, closeBehind = 22;  // m within which people ride for real, and at most how many of them.
+    int real = 10;                        // The rest glide along their line, which costs next to nothing
 };
 
 class Riders {
@@ -82,6 +84,7 @@ public:
         bool teacher = false;
         bool home = false;     // at the bottom
         bool gone = false;     // off the end of their line, to be let go
+        bool gliding = false;  // too far off for the real physics
 
         // For drawing and steering.
         rider::Animator animator;
@@ -93,8 +96,12 @@ public:
         Snow::Wake wake;
         Vec3 before;           // position one step ago
         double sink = 0, offset = 0, offsetTo = 0, swing = 0, swingTo = 0, wave = 60, phase = 0;
-        double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0;
+        double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0, scrub = 0;
         bool wantsStop = false, passed = false, met = false, waited = false, flying = false;
+        int tick = 0;                      // steps until the ground is looked at again
+        std::vector<Shape::Vertex> drawn;  // how they looked at the last pose, for those further off
+        Vec3 drawnAt, drawnHand;
+        double drawnAge = 0;
         std::vector<float> path;  // y at each metre of x, for those who follow
         uint32_t luck = 1;
         double random() { luck = luck * 1664525u + 1013904223u; return double(luck >> 8) / 16777216.0; }
@@ -170,12 +177,16 @@ public:
             s.pos = p.before + (s.pos - p.before) * blend;
             const Vec3 off = s.pos - eye;
             const double away = length(off);
-            if (dt > 0) hold(p, dt);
-            const bool seen = dot(off, way) > -4 && away < tune.ahead + 20;
+            const bool seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
+            if (dt > 0 && seen) hold(p, dt);
+            p.drawnAge += dt;
+            p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
-            if (seen) paint(p, s, away, snow);
+            if (!seen) p.drawn.clear();
+            else if (away < 12) { paint(p, s, away, snow); p.drawn.clear(); }
+            else again(p, s, away, snow);
         }
     }
 
@@ -186,6 +197,7 @@ private:
     const ShadeMap* shade_ = nullptr;
     State me_;
     Shape cast_;
+    std::vector<double> nearest_;
     bool alone_ = false;
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
     int next_ = 1;
@@ -312,7 +324,7 @@ private:
         p.heart = part(p.random(0.45, 1) + 0.2 * (p.nature.nerve - 0.5));
         dress(p);
         p.animator = rider::Animator(p.random() < 0.35, 12);
-        p.animator.lively = false;  // the body's give and the board's flex are for the player
+        p.animator.scarf = p.animator.lively = false;  // those are the player's
         return made;
     }
     // Clothes say a little about who is in them.
@@ -492,10 +504,19 @@ private:
 
     // Who is where, ten times a second: what each can see, and what to make of it.
     void notice() {
+        nearest_.clear();
+        for (auto& p : people_) nearest_.push_back(flat(p->sim.s.pos - me_.pos));
+        if (int(nearest_.size()) > tune.real) std::nth_element(nearest_.begin(), nearest_.begin() + tune.real, nearest_.end());
+        const double last = int(nearest_.size()) > tune.real ? std::max(12.0, nearest_[size_t(tune.real)]) : 1e9;
+        for (auto& p : people_) {
+            const double off = flat(p->sim.s.pos - me_.pos), room = p->gliding ? 0 : 6;
+            const double reach = p->sim.s.pos.x > me_.pos.x ? tune.close : tune.closeBehind;
+            if (off < std::min(reach, last) + room) wake(*p); else rest_(*p);
+        }
         for (auto& each : people_) {
             Person& p = *each;
             const State& s = p.sim.s;
-            if (p.pilot) {
+            if (p.pilot && !p.gliding && p.doing == Doing::Ride) {
                 std::vector<Mover>& list = p.pilot->others;
                 list.clear();
                 const Vec3 way = length(s.vel) > 1 ? s.vel * (1 / length(s.vel)) : s.heading * double(s.travel);
@@ -552,13 +573,15 @@ private:
         p.swing += clamp(p.swingTo - p.swing, -1.5 * dt, 1.5 * dt);
         if ((p.leg -= dt) <= 0 && !p.wantsStop) {
             plan(p);
-            const double tired = 1.5 - p.energy;
+            const double tired = 1.5 - p.energy, unsure = std::max(1 - 2.2 * p.nature.skill, 0.8 - 2 * p.heart);
+            if (!p.pupil && !p.teacher && p.random() < unsure) p.scrub = p.random(1.2, 4);
             if (!p.pupil && !p.teacher && !p.inWoods && p.since > 14 && p.random() < 0.38 * p.nature.rest * tired) pullOver(p);
         }
         company(p);
         const double v = length(s.vel);
         if (!p.home && s.pos.x > bottom() + 4 + 14 * chance(p.id)) { p.home = true; p.wantsStop = true; }
 
+        if (p.gliding) { glide(p, dt); if (s.fall != Fall::None) wentDown(p, snow); else pause(p, length(s.vel), dt); return; }
         if (p.inWoods) {
             p.woods.boldness = mix(0.75, 1.0, p.nature.nerve);
             for (auto& q : people_) if (q.get() != &p) giveRoom(p, q->sim.s);
@@ -568,7 +591,9 @@ private:
         } else {
             Skill& k = p.pilot->skill();
             if (int(p.since * 4) != int((p.since - dt) * 4)) { k = skillOf(p); if (p.pupil) k.speed = keepUp(p); }
-            p.pilot->halt = p.wantsStop;
+            // The unsure turn the board across and slide until it feels slow again.
+            p.scrub = v < 2.6 ? 0 : p.scrub - dt;
+            p.pilot->halt = p.wantsStop || p.scrub > 0;
             p.hands = (*p.pilot)(s, dt);
         }
         jump(p, dt);
@@ -578,25 +603,30 @@ private:
         p.sim.step(p.hands, g, dt);
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
         const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
-        const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, dt) : 0;
-        p.sink += (deep - p.sink) * dt / 0.05;
+        if ((p.tick ^= 1) != 0) {  // every other step is enough: the snow fills in the way between
+            const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : 0;
+            p.sink += (deep - p.sink) * 2 * dt / 0.05;
+        }
         trails.note(p.id, s, p.sim.tune, g, near);
         if (!near) spray(p, snow, dt);
         if (const int i = int(s.pos.x); (p.teacher) && i >= 0) {
             if (int(p.path.size()) <= i) p.path.resize(size_t(i) + 40, -1e9f);
             p.path[size_t(i)] = float(s.pos.y);
         }
-        if (s.fall != Fall::None) {
-            tell(Event::Fell, p);
-            p.doing = Doing::Fallen;
-            p.down = 0;
-            p.heart = part(p.heart - mix(0.45, 0.1, p.nature.nerve));
-            p.energy = part(p.energy - 0.08);
-            // How long they lie there says a lot about them.
-            p.wait = p.random(0.5, 1.6) + 3.5 * (1 - p.energy) * p.random() + (is(p, Trait::Beginner) ? 1.5 : 0) - 0.5 * p.nature.nerve;
-            for (int i = 0; i < 14; ++i) snow.plume(s.pos + Vec3{p.random(-0.5, 0.5), p.random(-0.5, 0.5), 0.1}, s.vel * p.random(0.3, 0.8) + Vec3{p.random(-1.5, 1.5), p.random(-1.5, 1.5), p.random(0.5, 2.5)}, 5e-5);
-            return;
-        }
+        if (s.fall != Fall::None) wentDown(p, snow); else pause(p, v, dt);
+    }
+    void wentDown(Person& p, Snow& snow) {
+        const State& s = p.sim.s;
+        tell(Event::Fell, p);
+        p.doing = Doing::Fallen;
+        p.down = 0;
+        p.heart = part(p.heart - mix(0.45, 0.1, p.nature.nerve));
+        p.energy = part(p.energy - 0.08);
+        // How long they lie there says a lot about them.
+        p.wait = p.random(0.5, 1.6) + 3.5 * (1 - p.energy) * p.random() + (is(p, Trait::Beginner) ? 1.5 : 0) - 0.5 * p.nature.nerve;
+        for (int i = 0; i < 14; ++i) snow.plume(s.pos + Vec3{p.random(-0.5, 0.5), p.random(-0.5, 0.5), 0.1}, s.vel * p.random(0.3, 0.8) + Vec3{p.random(-1.5, 1.5), p.random(-1.5, 1.5), p.random(0.5, 2.5)}, 5e-5);
+    }
+    void pause(Person& p, double v, double dt) {
         // Standing still, wanted or not.
         p.down = v < 0.6 ? p.down + dt : 0;
         if ((p.wantsStop && v < 0.9) || p.down > 2.5) {
@@ -605,6 +635,51 @@ private:
             p.wait = p.home ? p.random(15, 60) : p.waited ? 60 : p.random(4, 16) * (1.4 - 0.6 * p.energy);
             tell(p.waited ? Event::WaitsForFriend : sits ? Event::SatDown : Event::GotUp, p);
         }
+    }
+    // Far from the player people slide along the line they mean to ride, at the pace and lean it takes.
+    // Every fourth step looks at the ground, and in between they go straight on.
+    bool canGlide(const Person& p) const { return !p.inWoods && course.id != CourseId::Park && course.id != CourseId::BoarderCross && course.id != CourseId::TreeRun; }
+    void rest_(Person& p) {
+        State& s = p.sim.s;
+        if (p.gliding || !canGlide(p) || p.doing != Doing::Ride || s.airborne || s.fall != Fall::None || s.slipAngle > 0.35) return;
+        p.gliding = true;
+        p.tick = p.id % 4;
+        p.scrub = p.pop = 0;
+        s.strain = s.slip = s.slipAngle = s.skid = s.pile = s.push = s.catchImpulse = s.leanRate = 0;
+        s.catching = p.flying = false;
+        s.load = 9.81;
+    }
+    void wake(Person& p) {
+        if (!p.gliding) return;
+        p.gliding = false;
+        p.tick = 0;
+        p.wake = {};
+        if (p.doing == Doing::Ride) steerWith(p);
+    }
+    void glide(Person& p, double dt) {
+        State& s = p.sim.s;
+        if (--p.tick < 0) {
+            p.tick = 3;
+            const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : p.pupil ? keepUp(p) : speedOf(p);
+            double v = length(s.vel);
+            v = std::max(0.0, v + clamp(want - v, -2.5 * t, 1.6 * t));
+            const double side = (lane(p, x + 1) - lane(p, x - 1)) / 2 + clamp((lane(p, x) - s.pos.y) / 8, -0.5, 0.5);
+            const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
+            const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);
+            s.vel = (g.point - s.pos) * (1 / t);
+            if (v > 0.3) s.heading = onPlane(s.vel, g.normal) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, g.normal))));
+            s.up = g.normal;
+            s.yawRate = v > 0.3 ? turn / t : 0;
+            s.sideForce = v * s.yawRate / 9.81;
+            const double lean = clamp(1.2 * std::atan(s.sideForce), -0.9, 0.9);
+            s.lean += (lean - s.lean) * t / 0.15;
+            s.edge = s.balancedLean = s.leanTarget = s.lean;
+            p.hands = {clamp(s.lean / 0.6, -1, 1), part(-s.edge / 0.6), part(s.edge / 0.6)};
+            trails.note(p.id, s, p.sim.tune, g, false);
+            // As often as they would have fallen for real, more or less.
+            if (v > 3 && p.random() < t / 60 * mix(0.6, 0.15, p.nature.skill) * mix(0.5, 1.5, p.nature.nerve)) { s.fall = Fall::WashedOut; s.lean = p.random() < 0.5 ? 0.5 : -0.5; }
+        }
+        s.pos = s.pos + s.vel * dt;
     }
     static double chance(int id) { return grow::chance(id, 5, 77); }
 
@@ -755,8 +830,9 @@ private:
     void touch() {
         for (size_t i = 0; i < people_.size(); ++i) {
             Person& a = *people_[i];
-            for (size_t j = i + 1; j < people_.size(); ++j) {
+            if (!a.gliding) for (size_t j = 0; j < people_.size(); ++j) {
                 Person& b = *people_[j];
+                if (j == i || (j < i && !b.gliding)) continue;  // each pair once, and none that both glide
                 const Vec3 to = b.sim.s.pos - a.sim.s.pos;
                 if (std::fabs(to.x) > tune.bump || std::fabs(to.y) > tune.bump || length(to) > tune.bump) continue;
                 if (length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
@@ -873,6 +949,29 @@ private:
 
     // ---------- drawing ----------
     double ground(double x, double y) const { return course.hill(x, y); }
+    // Further off, a figure is only made again with its next pose, and moved along until then.
+    void again(Person& p, const State& s, double away, const Snow& snow) {
+        const Vec3 hand = p.animator.pose[rider::Head].pos;
+        const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z;
+        const size_t from = mesh.vertices.size();
+        if (p.drawn.empty() || (posed && (away < 65 || p.drawnAge > 0.15))) {
+            paint(p, s, away, snow);
+            p.drawn.assign(mesh.vertices.begin() + long(from), mesh.vertices.end());
+            p.drawnAt = s.pos;
+            p.drawnHand = hand;
+            p.drawnAge = 0;
+            return;
+        }
+        const Vec3 by = s.pos - p.drawnAt;
+        const float x = float(by.x), y = float(by.y), z = float(by.z);
+        mesh.vertices.insert(mesh.vertices.end(), p.drawn.begin(), p.drawn.end());
+        mesh.indices.resize(mesh.vertices.size());
+        for (size_t i = from; i < mesh.vertices.size(); ++i) {
+            Shape::Vertex& v = mesh.vertices[i];
+            v.x += x, v.y += y, v.z += z;
+            mesh.indices[i] = unsigned(i);
+        }
+    }
     void paint(const Person& p, const State& s, double away, const Snow& snow) {
         const int detail = away < 24 ? 2 : away < 65 ? 1 : 0;
         const size_t from = mesh.vertices.size();
@@ -880,17 +979,19 @@ private:
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
-        if (away < 95) shadow(p, s, snow, lit, away < 14 ? 1 : 0);
+        if (away < 95) shadow(p, s, snow, lit, away < 14 ? 1 : 0, detail == 0 ? from : size_t(-1));
     }
-    // Down the sun's rays onto the snow, from a simpler figure than the one that is seen.
-    void shadow(const Person& p, const State& s, const Snow& snow, double lit, int detail) {
+    // Down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
+    // one, which starts at `from`, when it is as simple.
+    void shadow(const Person& p, const State& s, const Snow& snow, double lit, int detail, size_t from) {
         if (day_.sun < 0.2 || lit < 0.4) return;
         const Vec3 sun = day_.toSun(), up = s.up, normal{up.x / up.z, up.y / up.z, 1};
         const double facing = dot(normal, sun), direct = facing / length(normal) / sun.z;
         if (facing < 0.05) return;
         cast_.vertices.clear();
         cast_.indices.clear();
-        rider::drawRider(cast_, p.animator, s, p.outfit, detail, p.sink - 0.025);
+        if (from < mesh.vertices.size()) cast_.vertices.assign(mesh.vertices.begin() + long(from), mesh.vertices.end());
+        else rider::drawRider(cast_, p.animator, s, p.outfit, detail, p.sink - 0.025);
         const double z = ground(s.pos.x, s.pos.y);
         const Vec3 on{s.pos.x, s.pos.y, z + snow.heightAt(s.pos.x, s.pos.y) + 0.02 + 0.0015 * flat(s.pos - me_.pos)};
         const float tone = float(0.8 * (1 - 0.97 * day_.sun) / (1 - day_.sun + day_.sun * direct));
