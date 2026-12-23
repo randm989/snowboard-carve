@@ -236,6 +236,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.filmLeft = Film->GetSecondsLeft();
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
 	In.hasPad = DualSense.IsConnected() || bOtherPad;
+	In.xbox = !DualSense.IsConnected();
 
 	float MouseX = 0.0f, MouseY = 0.0f;
 	int32 Width = 0, Height = 0;

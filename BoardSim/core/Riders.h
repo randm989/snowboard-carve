@@ -676,7 +676,7 @@ private:
             p.hands = {clamp(s.lean / 0.6, -1, 1), part(-s.edge / 0.6), part(s.edge / 0.6)};
             trails.note(p.id, s, p.sim.tune, g, false);
             // As often as they would have fallen for real, more or less.
-            if (v > 3 && p.random() < t / 60 * mix(1.1, 0.25, p.nature.skill) * mix(0.5, 1.5, p.nature.nerve)) { s.fall = Fall::WashedOut; s.lean = p.random() < 0.5 ? 0.5 : -0.5; }
+            if (v > 3 && p.random() < t / 60 * mix(0.6, 0.15, p.nature.skill) * mix(0.5, 1.5, p.nature.nerve)) { s.fall = Fall::WashedOut; s.lean = p.random() < 0.5 ? 0.5 : -0.5; }
         }
         s.pos = s.pos + s.vel * dt;
     }

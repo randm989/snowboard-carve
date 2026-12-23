@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), menus, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -162,6 +162,26 @@ if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad',
   if (pad) await unplug(page);
   s = await press(page, 'r', 2); check(!s.fall && !s.paused && s.time < 0.1, 'R starts again');
   await page.close();
+}
+
+// Words that must not come up at the wrong moment.
+if (asked('moments')) {
+  let page = await open({ hash: '&course=2' });
+  await step(page, 285); await shot(page, 'hint-first'); await step(page, 150); await shot(page, 'hint-3s-on');
+  await press(page, 'f', 2); await press(page, 'Space', 60); await shot(page, 'back-at-spot');
+  await page.close();
+  page = await open({ hash: '&course=1', saved: 'view=1\n' });
+  await step(page, 60); await press(page, 'f', 10); await shot(page, 'spot-saved-learning');
+  await page.evaluate(() => rig.showFall(1, 1)); await page.evaluate(() => rig.step(55)); await shot(page, 'fall-just-saved');
+  await page.close();
+  page = await open({ hash: '&course=1' });
+  let s = await ride(page, RIDES.finish.steer, RIDES.finish.until); check(s.finished > 0, 'over the line');
+  s = await ride(page, '(s, t) => ({ lean: 1 })', '(s, t) => s.fall', 20); check(s.fall > 0, 'then a fall');
+  await unplug(page); await step(page, 90); await shot(page, 'fall-after-finish');
+  s = await press(page, 'Space', 2); check(s.time < 0.1, 'Space rides again, as the card says');
+  await page.close();
+  page = await open(); await page.evaluate(() => rig.pad({ id: 'Xbox 360 Controller (XInput)', press: [13] })); await step(page, 2); await page.evaluate(() => rig.pad({ id: 'Xbox 360 Controller (XInput)' })); await step(page, 40);
+  await shot(page, 'title-xbox'); await page.close();
 }
 
 if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['learning', 'view=1\n', false], ['pad', 'view=1\n', true]]) {
