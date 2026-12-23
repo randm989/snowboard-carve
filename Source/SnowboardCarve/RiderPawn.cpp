@@ -433,6 +433,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	// Lessons name the controls of whatever was used last.
 	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
+	if (Course && Course->GetRiders())
+	{
+		Course->GetRiders()->SetVisiting(Ui.visiting());
+	}
 	if (Wanted.settingsChanged)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used
