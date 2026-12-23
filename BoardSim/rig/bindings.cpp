@@ -1,6 +1,7 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
+#include "../core/Lessons.h"
 #include "../core/RiderSnow.h"
 #include "../core/SoundFeel.h"
 #include <memory>
@@ -12,26 +13,29 @@ static double hits[3];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
+static Lessons lessons;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 EXPORT(load) int load(int id, double steepness) {
     course = std::make_unique<Course>(CourseId(id), steepness);
     return int(course->features.size());
 }
-EXPORT(reset) void reset(double speed) {
-    const Ground g = course->start();
-    const Vec3 down = onPlane({1, 0, 0}, g.normal);
-    sim.reset(g.point, down * (1 / length(down)), speed);
+static void place(double x, double y, const Vec3& heading, double speed) {
+    const Ground g = course->sample(x, y);
+    const Vec3 along = onPlane(heading, g.normal);
+    sim.reset(g.point, along * (1 / length(along)), speed);
     snow.reset(g.point);
     sound.reset();
     animator.reset();
 }
+EXPORT(reset) void reset(double speed) { place(0, course->startY, {1, 0, 0}, speed); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
 EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
     sim.step({lean, left, right, twist}, g, 1.0 / 120);
+    lessons.update(sim.s, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
     const double now[] = {sound.caught, sound.landed, sound.fell};
@@ -80,6 +84,7 @@ EXPORT(sectionText) const char* sectionText(int i, int which) {
     return which == 0 ? s.name : s.hint;
 }
 EXPORT(courseLength) double courseLength() { return course->length; }
+EXPORT(featureCount) int featureCount() { return int(course->features.size()); }
 EXPORT(feature) double* feature(int i) {
     const Feature& f = course->features[size_t(i)];
     const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
@@ -144,12 +149,7 @@ EXPORT(nearTrail) int nearTrail(double x, double y, double within) { return theM
 EXPORT(startOn) void startOn(int i, int point, double speed) {
     const auto& p = theMountain().trails[size_t(i)].points;
     const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
-    const Ground g = course->sample(p[a].x, p[a].y);
-    const Vec3 way = onPlane({p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, g.normal);
-    sim.reset(g.point, way * (1 / length(way)), speed);
-    snow.reset(g.point);
-    sound.reset();
-    animator.reset();
+    place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
 }
 // Height and how worn the snow is, two numbers a spot, along y first. With wide steps a narrow
 // trail would slip between the spots, so there the most worn snow nearby counts.
@@ -185,3 +185,40 @@ EXPORT(trees) int trees(double x, double y, double from, double to) {
     return int(many.size() / 6);
 }
 EXPORT(treeList) const float* treeList() { return many.data(); }
+
+// Lessons. Texts are UTF-8 ending in 0, good until the next call.
+static void placeForLesson(bool build) {
+    const LessonStart at = lessons.start();
+    if (build) course = std::make_unique<Course>(at.course, at.steepness);
+    place(at.x, at.y, at.heading, at.speed);
+}
+EXPORT(lessonSetup) void lessonSetup(int goofy, int device) { lessons.goofy = goofy != 0; lessons.device = Device(device); }
+EXPORT(lessonChoose) void lessonChoose(int i) { lessons.choose(i); placeForLesson(true); }
+EXPORT(lessonNext) void lessonNext() { lessons.next(); placeForLesson(true); }
+EXPORT(lessonRetry) void lessonRetry() { lessons.retry(); placeForLesson(false); }
+EXPORT(lessonLeave) void lessonLeave() { lessons.leave(); }
+EXPORT(lessonCount) int lessonCount() { return Lessons::Count; }
+EXPORT(lessonTitle) const char* lessonTitle(int i) { return Lessons::titleOf(i); }
+EXPORT(lessonTeaches) const char* lessonTeaches(int i) { return Lessons::teaches(i); }
+EXPORT(lessonBest) int lessonBest(int i) { return lessons.best[i]; }
+EXPORT(lessonSetBest) void lessonSetBest(int i, int stars) { lessons.best[i] = stars; }
+EXPORT(lessonText) const char* lessonText(int which) {
+    const LessonView& v = lessons.view();
+    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip};
+    return texts[which];
+}
+EXPORT(lessonView) double* lessonView() {
+    const LessonView& w = lessons.view();
+    const LessonStart at = lessons.start();
+    const double v[] = {double(lessons.current()), w.progress, double(w.step), double(w.steps), double(w.active), double(w.passed),
+                        double(w.failed), double(w.good), double(w.stars), double(w.fault), w.edgeFrom, w.edgeTo, double(at.course), at.steepness};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(lessonMarkCount) int lessonMarkCount() { return lessons.markCount(); }
+EXPORT(lessonMark) double* lessonMark(int i) {
+    const LessonMark m = lessons.mark(i);
+    const double v[] = {double(m.kind), m.x, m.y, m.length, m.width};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}

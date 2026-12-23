@@ -119,7 +119,7 @@ public:
         const double rx = -fy, ry = fx;
         const double share = moved / 0.5;  // the footprint is half a metre long, so a pass adds up to one
         // The board pushes snow the way it presses: away from the centre of the turn.
-        const double side = s.push < 0 ? 1 : -1;  // ground pushes left, so snow goes right
+        const double outward = s.push < 0 ? 1 : -1;  // ground pushes left, so snow goes right
         const double shift = std::min(0.06, tune.push * std::fabs(s.push) + tune.scrape * s.skid * std::min(1.0, speed / 5)) * share;
         for (int i = -2; i <= 2; ++i) {
             const double v = i * 0.5, x = s.pos.x + rx * v, y = s.pos.y + ry * v;
@@ -132,7 +132,7 @@ public:
             add(x, y, -shift * w, 0);
         }
         // It lands beside the track and builds the bank.
-        for (double v : {1.2, 1.7, 2.2, 2.7}) add(s.pos.x + rx * side * v, s.pos.y + ry * side * v, shift * 0.25, 0.02 * share);
+        for (double v : {1.2, 1.7, 2.2, 2.7}) add(s.pos.x + rx * outward * v, s.pos.y + ry * outward * v, shift * 0.25, 0.02 * share);
     }
 
     // Lets banks slump to what snow can stand, and rounds off single bumps. For after many passes.
@@ -627,7 +627,7 @@ private:
                 const double y = yOf(j);
                 // A hollow gathers riders.
                 const double left = m_.bare(x, y - 12), right = m_.bare(x, y + 12);
-                const double hollow = (left + right) / 2 - low[size_t(j)], across = (right - left) / 24, down = (low[size_t(j)] - high[size_t(j)]) / dx;
+                const double hollow = (left + right) / 2 - low[size_t(j)], tilted = (right - left) / 24, down = (low[size_t(j)] - high[size_t(j)]) / dx;
                 const double drawn = std::fabs(y - w.via) / 300 * std::sin(3.14159 * along);
                 const double here = crowd[size_t(j)] - (w.groomed ? 0.05 : 0.25) * std::max(-1.0, std::min(1.5, hollow)) + 0.35 * drawn;
                 for (int k = 0; k < ways; ++k) {
@@ -636,7 +636,7 @@ private:
                     const double run = std::hypot(dx, (k - 2) * dy), grade = (high[size_t(from)] - low[size_t(j)]) / run;
                     const double miss = (grade - w.grade) / 0.05;
                     // Nobody holds a line across a hillside for long: it wants to run straight down.
-                    const double side = (across * dx - down * (k - 2) * dy) / run / 0.10;
+                    const double side = (tilted * dx - down * (k - 2) * dy) / run / 0.10;
                     const double c = here + 0.6 * miss * miss + 0.7 * side * side + (grade < 0.08 ? 150 * (0.08 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
                     for (int q = 0; q < ways; ++q) {
                         const double total = cost[index(from, q)] + c + (w.groomed ? 1.2 : 0.5) * (k - q) * (k - q);

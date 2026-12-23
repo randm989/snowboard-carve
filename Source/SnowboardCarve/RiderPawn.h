@@ -5,6 +5,7 @@
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
 #include "KeyAxis.h"
+#include "Lessons.h"
 #include "RiderPose.h"
 #include "RiderPawn.generated.h"
 
@@ -41,6 +42,15 @@ public:
 	double GetRideTime() const { return RideTime; }
 	bool HasDualSense() const { return DualSense.IsConnected(); }
 	double GetFinishTime() const { return FinishTime; }
+	const board::LessonView& GetLesson() const { return Lessons.view(); }
+
+	/** Free riding on a course, counted from 1. Ends any lesson. */
+	void ChooseCourse(int32 Number);
+	/** Counted from 0, like board::Lessons::Id. */
+	void ChooseLesson(int32 Index);
+	void NextLesson();
+	/** From the top of the course, or the start of the lesson. */
+	void ResetRide();
 
 	/** Toes on the left. Changes which way the rider faces, not the physics. */
 	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
@@ -50,8 +60,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
-	void ChooseCourse(int32 Number);
-	void ResetRide();
+	void Raise(board::CourseId Id, double Steepness);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -60,6 +69,7 @@ private:
 	board::BoardSim Sim;
 	rider::Animator Animator;
 	board::TriggerFeel Feel;
+	board::Lessons Lessons;
 	FDualSensePad DualSense;
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
@@ -73,6 +83,7 @@ private:
 	double RideTime = 0.0;
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
+	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
