@@ -19,10 +19,10 @@ const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Lande
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
   'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-const NOTES = ['An even, gentle slope.',
-  'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
-  'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
+// Every level in core/Courses.h, in play order. The number is its CourseId.
+const words = at => { const b = new Uint8Array(sim.memory.buffer, at); return new TextDecoder().decode(b.slice(0, b.indexOf(0))); };
+const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => ({ id: sim.levelId(i), name: words(sim.levelText(i, 1)), note: words(sim.levelText(i, 3)) }));
+for (const l of LEVELS) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.id = l.id; $('courses').insertBefore(b, $('note')); }
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
@@ -182,8 +182,8 @@ function buildCourse(id) {
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
   forest(trees); mountain(); light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
-  $('note').textContent = NOTES[id];
+  document.querySelectorAll('#courses button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.id === id));
+  $('note').textContent = LEVELS.find(l => l.id === id).note;
 }
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
@@ -208,7 +208,7 @@ function pose(input, dt) {
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-9]$/.test(e.code)) choose(LEVELS[+e.code[5] - 1].id); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
@@ -261,7 +261,7 @@ function reset() {
   $('msg').hidden = true;
 }
 function choose(id) { buildCourse(id); reset(); }
-document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
+document.querySelectorAll('#courses button').forEach(b => { b.onclick = () => { choose(+b.dataset.id); b.blur(); }; });
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {
   const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
