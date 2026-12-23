@@ -19,10 +19,10 @@ const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Lande
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
   'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-const NOTES = ['An even, gentle slope.',
-  'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
-  'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
+const decoder = new TextDecoder();
+function text(address) { const b = new Uint8Array(sim.memory.buffer, address); return decoder.decode(b.slice(0, b.indexOf(0))); }
+// In play order; keys 1 to 9, then 0 and -.
+const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => { const [key, name, teaches, note] = [0, 1, 2, 3].map(k => text(sim.levelText(i, k))); return { id: sim.levelId(i), key, name, teaches, note, press: '1234567890-'[i] ?? '' }; });
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
@@ -30,7 +30,7 @@ function read() {
   const v = doubles(sim.state(), 26);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
-    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25] };
+    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25], course: built };
 }
 
 // ---------- scene ----------
@@ -43,7 +43,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900); // the ink has faded out by then
 scene.add(new THREE.AmbientLight(0xffffff, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 3.2);
 sun.castShadow = true;
@@ -82,7 +82,26 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   return g;
 });
-let courseId = 0;
+// The same shapes for far away: points close together become one.
+const farShapes = treeShapes.map(g => {
+  const cell = 0.45, from = ['position', 'normal', 'color'].map(k => g.attributes[k].array), sums = [[], [], []], counts = [], ids = new Map(), to = [], index = [];
+  for (let i = 0; i < from[0].length; i += 3) {
+    const key = [0, 1, 2].map(k => Math.round(from[0][i + k] / cell)).join();
+    if (!ids.has(key)) { ids.set(key, counts.length); counts.push(0); sums.forEach(s => s.push(0, 0, 0)); }
+    const id = ids.get(key); to.push(id); counts[id]++;
+    sums.forEach((s, a) => { for (let k = 0; k < 3; k++) s[id * 3 + k] += from[a][i + k]; });
+  }
+  const old = g.index.array, seen = new Set();
+  for (let i = 0; i < old.length; i += 3) {
+    const t = [to[old[i]], to[old[i + 1]], to[old[i + 2]]], key = [...t].sort().join();
+    if (new Set(t).size === 3 && !seen.has(key)) { seen.add(key); index.push(...t); }
+  }
+  const far = new THREE.BufferGeometry();
+  ['position', 'normal', 'color'].forEach((k, a) => far.setAttribute(k, new THREE.Float32BufferAttribute(sums[a].map((v, i) => v / counts[Math.floor(i / 3)]), 3)));
+  far.setIndex(index); return far;
+});
+let courseId = 0, built = 0; // built counts the hills made, so the fine patch knows when to follow
+const STRIP = 40; // metres of hill drawn, or skipped, together
 
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
@@ -102,29 +121,50 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
+  const add = g => { const mesh = new THREE.Mesh(g, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh); };
+  if (skirt) return add(geo);
+  const all = geo.index.array, some = Math.ceil(STRIP / step) * (row - 1) * 6, box = new THREE.Box3(), v = new THREE.Vector3();
+  for (let i = 0; i < all.length; i += some) { // strips share the points, so they meet without a seam
+    const g = new THREE.BufferGeometry(), part = all.slice(i, i + some);
+    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    g.setIndex(new THREE.BufferAttribute(part, 1));
+    box.makeEmpty(); for (const p of part) box.expandByPoint(v.fromBufferAttribute(geo.attributes.position, p));
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); add(g);
+  }
 }
 
-function pole(x, y, color) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), grey(color));
-  m.position.copy(conv(x, y, sim.hill(x, y) + 0.9)); m.castShadow = true; world.add(m);
+const poleShape = new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), poleMat = grey(0.03);
+function putPoles() {
+  const mesh = new THREE.InstancedMesh(poleShape, poleMat, sim.poleCount()), m = new THREE.Matrix4();
+  for (let i = 0; i < mesh.count; i++) { const [x, y] = doubles(sim.pole(i), 2).slice(); mesh.setMatrixAt(i, m.setPosition(conv(x, y, sim.hill(x, y) + 0.9))); }
+  mesh.castShadow = true; world.add(mesh);
 }
 
 function forest(places) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), kinds = places.map((_, i) => { const r = rand(i * 3 + 7); return r > 0.955 ? 4 : r > 0.8 ? 3 : Math.floor(rand(i + 31) * 3); });
-  treeShapes.forEach((shape, kind) => {
-    const mine = places.map((p, i) => [...p, i]).filter(([, , i]) => kinds[i] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
-    mine.forEach(([x, y, i], n) => { const k = 0.85 + rand(i) * 0.35; mesh.setMatrixAt(n, m.compose(conv(x, y, sim.hill(x, y)), q.setFromAxisAngle(WORLD_UP, rand(i + 90) * 6.3), new THREE.Vector3(k, k, k))); });
-    mesh.castShadow = true; mesh.frustumCulled = false; world.add(mesh);
-  });
+  const clumps = new Map(); // by strip, each with a full and a far version
+  places.forEach(([x], i) => { const s = Math.floor(x / STRIP); if (!clumps.has(s)) clumps.set(s, []); clumps.get(s).push(i); });
+  for (const [s, members] of clumps) {
+    const lod = new THREE.LOD(), x = (s + 0.5) * STRIP, middle = conv(x, 0, sim.hill(x, 0)); lod.position.copy(middle); world.add(lod);
+    const near = new THREE.Group(), far = new THREE.Group(); lod.addLevel(near, 0); lod.addLevel(far, 110);
+    treeShapes.forEach((shape, kind) => {
+      const mine = members.filter(i => kinds[i] === kind); if (!mine.length) return;
+      for (const [group, g] of [[near, shape], [far, farShapes[kind]]]) {
+        const mesh = new THREE.InstancedMesh(g, treeInk, mine.length);
+        mine.forEach((i, n) => { const [x, y] = places[i], k = 0.85 + rand(i) * 0.35; mesh.setMatrixAt(n, m.compose(conv(x, y, sim.hill(x, y)).sub(middle), q.setFromAxisAngle(WORLD_UP, rand(i + 90) * 6.3), new THREE.Vector3(k, k, k))); });
+        mesh.castShadow = true; group.add(mesh);
+      }
+    });
+  }
 }
 const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 
 function buildCourse(id) {
-  courseId = id;
-  world.traverse(o => { if (!o.isInstancedMesh) o.geometry?.dispose(); }); world.clear();
+  courseId = id; built++;
+  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); else o.geometry?.dispose(); }); world.clear();
   const count = sim.load(id, +$('slope').value), length = sim.courseLength();
-  sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
+  let narrow = Infinity; for (let x = 0; x < length; x += 10) narrow = Math.min(narrow, sim.half(x));
+  sheet(-25, length + 120, -62, 62, narrow < 12 ? 0.8 : 1, (x, y) => sim.hill(x, y),
     snowMat, false);
   const trees = [];
   for (let i = 0; i < count; i++) {
@@ -133,12 +173,12 @@ function buildCourse(id) {
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
-  for (let i = 0; i < 160; i++) trees.push([rand(i + 500) * (length + 110) - 10, (i % 2 ? 1 : -1) * (47 + rand(i) * 13)]); // lining the sides
+  for (let i = 0; i < 160 * (length + 110) / 510; i++) trees.push([rand(i + 500) * (length + 110) - 10, (i % 2 ? 1 : -1) * (47 + rand(i) * 13)]); // lining the sides
   forest(trees);
-  if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
-  for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
-  $('note').textContent = NOTES[id];
+  putPoles();
+  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', LEVELS[i].id === id));
+  const level = LEVELS.find(l => l.id === id); $('note').replaceChildren(Object.assign(document.createElement('b'), { textContent: level.teaches + '. ' }), level.note);
+  SECTIONS = Array.from({ length: sim.sectionCount() }, (_, i) => ({ x: sim.sectionAt(i), name: text(sim.sectionText(i, 0)), hint: text(sim.sectionText(i, 1)) }));
 }
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
@@ -163,7 +203,7 @@ function pose(input, dt) {
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); const picked = LEVELS.find(l => l.press && (e.code === 'Digit' + l.press || (l.press === '-' && e.code === 'Minus'))); if (picked && !e.repeat) choose(picked.id); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
@@ -209,14 +249,27 @@ function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-r
 // ---------- run ----------
 let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
-function reset() {
-  sim.reset(2);
+let SECTIONS = [], section = -1, cueFor = 0; // the last section announced, and how much longer it shows
+function reset() { sim.reset(2); begin(); }
+// Sets the rider down at x on the line, or on open snow beside it.
+function place(x, speed = 6) {
+  const blocked = y => { let n = 0; for (let a = -6; a <= 6; a += 0.5) for (let b = -2; b <= 2; b += 0.5) n += sim.height(x + a, y + b) > sim.hill(x + a, y + b); return n; };
+  const c = sim.centre(x), spots = Array.from({ length: 31 }, (_, i) => c + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5), most = Math.min(...spots.map(blocked)), y = spots.find(y => blocked(y) === most);
+  sim.place(x, y, speed); begin();
+}
+function begin() {
   const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; stance();
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; section = -1; cueFor = 0; stance();
   $('msg').hidden = true;
 }
 function choose(id) { buildCourse(id); reset(); }
-document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
+LEVELS.forEach(l => { const b = document.createElement('button'); b.textContent = l.press + ' ' + l.name; b.onclick = () => { choose(l.id); b.blur(); }; $('levels').append(b); });
+// Says a section's name and hint once, as the rider reaches it.
+function announce(x, dt) {
+  const at = SECTIONS.findLastIndex(s => s.x <= x);
+  if (at > section) { section = at; cueFor = 5; const [name, hint] = $('cue').children; name.textContent = SECTIONS[at].name + '.'; hint.textContent = SECTIONS[at].hint; }
+  cueFor -= dt; $('cue').hidden = cueFor <= 0 || !$('msg').hidden;
+}
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {
   const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
@@ -269,6 +322,7 @@ function tick(dt, input) {
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist ?? 0); acc -= DT; }
   const s = read();
   if (!s.fall) rideTime += dt;
+  announce(-s.pos.z, dt);
   if (s.airborne) jump = s.airTime;
   if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
   if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
@@ -278,7 +332,7 @@ function tick(dt, input) {
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(0);
+addEventListener('resize', resize); resize(); tune(); choose(LEVELS[0].id);
 const manual = location.hash === '#manual'; // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { choose, place, levels: LEVELS, sim, tick, reset, read, readInput, camera, renderer, look, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

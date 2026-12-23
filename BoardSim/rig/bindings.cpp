@@ -18,13 +18,17 @@ EXPORT(load) int load(int id, double steepness) {
     course = std::make_unique<Course>(CourseId(id), steepness);
     return int(course->features.size());
 }
-EXPORT(reset) void reset(double speed) {
-    const Ground g = course->start();
-    const Vec3 down = onPlane({1, 0, 0}, g.normal);
+static void put(const Ground& g, const Vec3& way, double speed) {
+    const Vec3 down = onPlane(way, g.normal);
     sim.reset(g.point, down * (1 / length(down)), speed);
     snow.reset(g.point);
     sound.reset();
     animator.reset();
+}
+EXPORT(reset) void reset(double speed) { put(course->start(), {1, 0, 0}, speed); }
+// Sets the rider down anywhere, facing along the line.
+EXPORT(place) void place(double x, double y, double speed) {
+    put(course->sample(x, y), {2, course->trackCentre(x + 1) - course->trackCentre(x - 1), 0}, speed);
 }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;

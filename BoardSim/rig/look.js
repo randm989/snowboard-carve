@@ -70,12 +70,12 @@ export class Look {
     this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
-      uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() } },
+      uniforms: { shrink: { value: 1 }, picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, shrink; ${HLSL} // shrink: 1, or less to see a whole level through less haze
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
-        #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
+        #define DEPTH(u) (shrink * ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
         ${inkSource}
         void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
