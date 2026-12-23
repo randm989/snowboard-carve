@@ -44,7 +44,7 @@ static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i
 
 int main() {
     // ---------- the feet ----------
-    Trials all, slow = mixed(1 << Trials::Weight | 1 << Trials::Stance);
+    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance);
     Tuning now, before;
     all.ride(now);
     slow.ride(before);
@@ -109,14 +109,15 @@ int main() {
     ui::RideView view;
     view.state = &state; view.course = &hill; view.friends = &friends;
     ui::GameUi menu;
+    const int out = Trials().off();  // whatever is not ready yet starts switched off
     const auto step = [&](uint32_t pad, const char* key = nullptr) { ui::MenuInput in; in.hasPad = !key; in.pressed = pad; if (key) in.keys = {key}; return menu.update(in, view, 1.0 / 60); };
     menu.startRide(1);
     for (int i = 0; i < 60; ++i) step(0);
-    CHECK(menu.trials().off() == 0, "they start on");
+    CHECK(menu.trials().off() == out, "they start as the game is meant to be");
     step(0, "One");
     CHECK(!menu.trials().on[Trials::Weight] && !menu.paused(), "1 switches the first while riding");
     step(0, "One");
-    CHECK(menu.trials().off() == 0, "and back");
+    CHECK(menu.trials().off() == out, "and back");
     step(ui::Options);
     step(ui::Up); step(ui::Up); step(ui::Cross);  // round to the last row, and "New changes" above it
     step(ui::Down); step(ui::Cross);
@@ -124,13 +125,13 @@ int main() {
     menu.draw(view, 16.0 / 9);
     friends.stage = ui::FriendsView::Hosting;
     step(0);
-    CHECK(menu.trials().off() == 0, "in company they are all on");
+    CHECK(menu.trials().off() == out, "in company they are as they start");
     friends.stage = ui::FriendsView::Alone;
     step(0);
-    CHECK(menu.trials().off() == 1, "and alone again they are as they were");
+    CHECK(menu.trials().off() == out + 1, "and alone again they are as they were");
     ui::GameUi later;
     later.load(menu.save());
-    CHECK(later.trials().off() == 0, "the next start of the game has them all on");
+    CHECK(later.trials().off() == out, "the next start of the game has them as they were made");
 
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     return failed != 0;

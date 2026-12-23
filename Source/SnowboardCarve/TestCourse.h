@@ -35,6 +35,9 @@ public:
 	/** Outlines what the lesson points at, and marks the player's saved spot, in place of the last ones. */
 	void ShowMarks(const board::Lessons& Lessons, const board::Vec3* Spot = nullptr);
 
+	/** How much work goes into shadows: one of board::lightLevels. A change stops the game for a moment. */
+	void SetLightLevel(int32 Number);
+
 	/** Keeps the open mountain built around the eye. Call once a frame. */
 	void Follow(const FVector& Eye);
 
@@ -58,6 +61,7 @@ private:
 	UProceduralMeshComponent* AddSurface(bool bShadow);
 
 	TUniquePtr<board::Course> Course;
+	double ShadowTile = 32.0; // for the mountain, see board::lightLevels
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;

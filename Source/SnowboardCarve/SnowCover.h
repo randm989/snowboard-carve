@@ -32,6 +32,9 @@ public:
 	/** The standing shadows. From is the map's corner in metres, and Scale one over its size. */
 	void SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale);
 
+	/** How many spots the snow looks at on the way to the sun for its long shadows, as in LightLevel.h. 0 leaves them out. */
+	void SetSteps(int32 Count);
+
 	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
 	void ShowOldTracks(bool bShow);
 
@@ -55,6 +58,7 @@ private:
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
+	int32 Steps = 0; // as in the material
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spray;

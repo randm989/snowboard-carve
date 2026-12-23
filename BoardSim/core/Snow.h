@@ -671,6 +671,7 @@ private:
             const double turn = random(0, 6.2832), away = wide * std::sqrt(random());
             drop(g.pos.x + std::cos(turn) * away, g.pos.y + std::sin(turn) * away, g.volume / parts);
         }
+        if (!g.mist()) settle(g.pos, wide + 3 * cell);  // or clump upon clump grows into spikes
     }
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);

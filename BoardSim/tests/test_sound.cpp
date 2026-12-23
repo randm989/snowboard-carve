@@ -1,7 +1,9 @@
 #include "../core/Courses.h"
 #include "../core/RiderSnow.h"
+#include "../core/Snow.h"
 #include "../core/SoundFeel.h"
 #include <cstdio>
+#include <memory>
 using namespace board;
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
@@ -104,7 +106,7 @@ int main() {
                   const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y); sim.step(in, g, 1.0 / 120); sound.update(sim.s, g.surface, 1.0 / 120);
                   for (int i = S::WashedOut; i <= S::Collided; ++i) if (sound.hit[i] > 0) { ++blows; hitAt = f / 60.0; }
               }
-              const double loud = sound.level[S::Scrub] + sound.level[S::Glide] + sound.level[S::Hold] + sound.level[S::Slipping] + sound.level[S::Biting] + sound.level[S::Powder];
+              const double loud = sound.level[S::Scrub] + sound.level[S::Glide] + sound.level[S::Hold] + sound.level[S::Slipping] + sound.level[S::Biting] + sound.level[S::Powder] + sound.level[S::Dragging];
               if (f > 30 && off > 0.15) stray = std::max(stray, loud);
               if (f > 30) slid = std::max(slid, loud);
               body.update(sim.s, in, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60);
@@ -120,6 +122,48 @@ int main() {
       CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]);
       const auto rings = [&](const Surface& g) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, g, 1.0 / 120); return sound.level[S::Hard]; };
       CHECK(rings(surfaces::deep) == 0 && rings(surfaces::groomed) == 0 && rings(surfaces::ice()) > 0.2, "and never a ring of ice, which has %.2f", rings(surfaces::ice())); }
+    { // Over somebody's carve, faster and slower, and over fresh snow.
+      const auto crossing = [](double speed, bool track) {
+          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; auto snow = std::make_unique<Snow>(); Ground g = c.sample(60, 0); snow->reset(g.point);
+          for (double a = -14; track && a < 14; a += 0.45) snow->groove({66 + 0.17 * a, a, 0}, {66 + 0.17 * (a + 0.45), a + 0.45, 0}, 0.13, 0.08, 1);
+          sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+          std::pair<int, double> heard{0, 0};
+          for (int i = 0; i < 1200 && sim.s.pos.x < 72; ++i) {
+              g = snow->under(c.sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120); sim.step({0.01, 0, 0, 0}, g, c, 1.0 / 120); snow->step(sim.s, sim.tune, g, c, 1.0 / 120);
+              sound.update(sim.s, g.surface, 1.0 / 120, snow->jolt);
+              if (sound.hit[S::Crossed] > 0) ++heard.first, heard.second = std::max(heard.second, sound.hit[S::Crossed]);
+          }
+          return heard; };
+      const auto fast = crossing(10, true), slow = crossing(4, true), fresh = crossing(10, false);
+      CHECK(fast.first >= 1 && fast.first <= 4 && fast.second > slow.second && slow.second > 0 && fresh.first == 0, "a track under the board is heard, %d knocks up to %.2f, softer when slow, %.2f, and fresh snow is not", fast.first, fast.second, slow.second); }
+    { // The tail flick against an evenly weighted twist and against a hard carve.
+      const auto turn = [](double fore) { BoardSim b; SoundFeel sound; const Ground g; b.reset({}, {1, 0, 0}, 8); double most = 0;
+          for (int i = 0; i < 100; ++i) { b.step({0, 0, 0, i > 60 ? 1.0 : 0.0, fore}, g, 1.0 / 120); sound.update(b.s, g.surface, 1.0 / 120); most = std::max(most, sound.level[S::Sweeping]); } return most; };
+      CHECK(turn(1) > 0.5 && turn(0) < 0.05 && firm.most[S::Sweeping] < 0.05, "a tail swung round the front foot sweeps: %.2f, not in a carve: %.2f", turn(1), firm.most[S::Sweeping]); }
+    { // Dropping into deep snow and riding on through it.
+      const auto drop = [](const Surface& on) { BoardSim b; SoundFeel sound; const double tilt = 0.2; b.reset({0, 0, 0.8}, {std::cos(tilt), 0, -std::sin(tilt)}, 8); b.s.airborne = true; std::pair<double, double> heard{0, 0};
+          for (int i = 0; i < 240; ++i) { const double x = b.s.pos.x; b.step({}, {{std::sin(tilt), 0, std::cos(tilt)}, {x, 0, -std::tan(tilt) * x}, on}, 1.0 / 120); sound.update(b.s, on, 1.0 / 120); heard.first = std::max(heard.first, sound.level[S::Sinking]); heard.second = sound.level[S::Sinking]; } return heard; };
+      const auto deep = drop(surfaces::deep), firmly = drop(surfaces::groomed);
+      CHECK(deep.first > 0.3 && deep.second < 0.1 && firmly.first == 0, "deep snow packs down under a drop, %.2f, and then is quiet, %.2f", deep.first, deep.second); }
+    { // Getting up: hands, knees and board come down one after the other, whether poses are held or not, and nothing is hit in one that lies still.
+      for (double held : {0.0, 12.0}) for (int kind : {1, 3, 6}) {
+          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8);
+          double pat = 0; int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0; bool up = false;
+          for (int f = 0, late = 0; f < 1000 && late < 60; ++f) {
+              if (f == 30) sim.s.fall = Fall(kind);
+              if (f == 300) sim.s.rising = true;
+              if (f > 300 && sim.s.fall == Fall::None) up = true, ++late;
+              for (int k = 0; k < 2; ++k) {
+                  const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y); sim.step({}, g, 1.0 / 120); sound.update(sim.s, g.surface, 1.0 / 120);
+                  const double soft[] = {sound.hit[S::Patted], sound.hit[S::Knelt], sound.hit[S::SetDown]};
+                  const int n = (soft[0] > 0) + (soft[1] > 0) + (soft[2] > 0);
+                  if (up) after += n; else if (f > 300) { hands += soft[0] > 0; pat = std::max(pat, soft[0]); knees += soft[1] > 0; for (double v : soft) loud = std::max(loud, v); } else if (f > 240) lying += n;
+              }
+              if (f > 300) rolled = std::max(rolled, sound.level[S::Dragging]);
+              body.update(sim.s, {}, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60); sound.touch(rider::touching(body, sim.s, c));
+          }
+          CHECK(up && hands >= 3 && hands < 16 && knees >= 1 && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
+      } }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

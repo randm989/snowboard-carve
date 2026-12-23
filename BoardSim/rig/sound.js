@@ -6,9 +6,12 @@ import powder from '../../Sound/powder.wav'; import wind from '../../Sound/wind.
 import landed from '../../Sound/landed.wav'; import puffed from '../../Sound/puffed.wav'; import clapped from '../../Sound/clapped.wav';
 import washed from '../../Sound/washed.wav'; import thrown from '../../Sound/thrown.wav'; import slammed from '../../Sound/slammed.wav';
 import crumpled from '../../Sound/crumpled.wav'; import knocked from '../../Sound/knocked.wav';
+import dragging from '../../Sound/dragging.wav'; import sinking from '../../Sound/sinking.wav'; import sweeping from '../../Sound/sweeping.wav';
+import crossed from '../../Sound/crossed.wav'; import patted from '../../Sound/patted.wav'; import knelt from '../../Sound/knelt.wav'; import setdown from '../../Sound/setdown.wav';
 import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pines.wav'; import lift from '../../Sound/lift.wav';
 import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
+import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
@@ -16,12 +19,13 @@ const LOOPS = [
   { name: 'Gliding', url: glide, gain: 0.9, board: true }, { name: 'Holding an edge', url: hold, gain: 1.2, board: true },
   { name: 'Scrubbing', url: scrub, gain: 1.2, board: true }, { name: 'Edge slipping', url: slipping, gain: 1, board: true, warns: true },
   { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Ice and metal', url: hard, gain: 1, board: true },
-  { name: 'Wind', url: wind, gain: 0.35 }, { name: 'Deep snow', url: powder, gain: 1, board: true }];
+  { name: 'Wind', url: wind, gain: 0.35 }, { name: 'Deep snow', url: powder, gain: 1, board: true },
+  { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
-const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked], LIFE = [flutter, flump, call];
-const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck];
+const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
+const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = 3;
 const $ = id => document.getElementById(id);
-let ctx, master, hits = [], small = [], voices = [], beds = [], loudness = 0.8;
+let ctx, master, hits = [], small = [], voices = [], beds = [], near = [], dull, loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -53,9 +57,15 @@ function start() {
     master.connect(limiter).connect(ctx.destination);
     hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode));
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); play(l, l.made, 1); }));
+    dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000, Q: 0 }); dull.connect(master);  // snow all round takes the top off
+    const other = await decode(passing);
+    near = Array.from({ length: PASSERS }, (_, i) => {
+      const source = new AudioBufferSourceNode(ctx, { buffer: other, loop: true }), out = new GainNode(ctx, { gain: 0 }), side = ctx.createStereoPanner(), far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0 });
+      source.connect(out).connect(far).connect(side).connect(master); source.start(0, i * 1.3); return { source, out, side, far };
+    });
     beds = await Promise.all(BEDS.map(async url => {
       const source = ctx.createBufferSource(), out = ctx.createGain(), side = ctx.createStereoPanner();
-      Object.assign(source, { buffer: await decode(url), loop: true }); out.gain.value = 0; source.connect(out).connect(side).connect(master); source.start();
+      Object.assign(source, { buffer: await decode(url), loop: true }); out.gain.value = 0; source.connect(out).connect(side).connect(dull); source.start();
       return { out, side };
     }));
     volume(loudness); ready = true;
@@ -103,21 +113,28 @@ export function hear(v, beside = []) {
     l.out.gain.setTargetAtTime(level * l.gain * l.trim, ctx.currentTime, 0.015);
     l.source.playbackRate.setTargetAtTime(solo || !l.board ? 1 : v[LOOPS.length], ctx.currentTime, 0.03);
   });
-  const strike = (buffer, size) => {
+  const strike = (buffer, size, speed = 1) => {
     if (!size) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; g.gain.value = size; s.connect(g).connect(master); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = speed; g.gain.value = size; s.connect(g).connect(master); s.start();
   };
-  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 1 + i])); small.forEach((buffer, i) => strike(buffer, beside[i])); }
+  // Tracks, hands and knees come several in a row, and no two sound the same.
+  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 1 + i], i < 9 ? 1 : 0.92 + 0.16 * Math.random())); small.forEach((buffer, i) => strike(buffer, beside[i])); }
 }
 
-// `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, a
-// count, and for each voice: which, loudness, side and speed.
+// `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, where the
+// top is cut off, then loudness, side, speed and cut for each rider nearby, a count, and for each voice: which, loudness, side and speed.
 export function around(v, share = 1) {
   if (!beds.length) return;
   beds.forEach((b, i) => b.out.gain.setTargetAtTime(v[i] * share, ctx.currentTime, 0.03));
   beds[2].side.pan.setTargetAtTime(v[3], ctx.currentTime, 0.1);
-  for (let i = 0; i < v[4]; i++) {
-    const [which, loud, side, speed] = v.subarray(5 + i * 4, 9 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
-    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(master); s.start();
+  const t = ctx.currentTime, first = 5 + PASSERS * 4;
+  dull.frequency.setTargetAtTime(v[4], t, 0.1);
+  near.forEach((n, i) => {
+    const [loud, side, speed, cut] = v.subarray(5 + i * 4, 9 + i * 4);
+    n.out.gain.setTargetAtTime(loud * share, t, 0.03); n.side.pan.setTargetAtTime(side, t, 0.05); n.source.playbackRate.setTargetAtTime(speed, t, 0.1); n.far.frequency.setTargetAtTime(cut, t, 0.1);
+  });
+  for (let i = 0; i < v[first]; i++) {
+    const [which, loud, side, speed] = v.subarray(first + 1 + i * 4, first + 5 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
+    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); s.start();
   }
 }

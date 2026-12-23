@@ -1,12 +1,12 @@
 // Changes to the ride that are not settled yet, each with a switch, so that one can be taken out while
 // playing to see whether it is what feels wrong. Standard C++17, no engine dependency.
 //
-// All on is the game as it is meant to be: whoever makes a change makes it the default, and `apply` here
+// As they start is the game as it is meant to be now: whoever makes a change makes it the default, and `apply` here
 // puts back how it was before. To add one, add it to `Which` and to `list`, and undo it in `apply`. Once it is
 // approved, take those three lines out again, along with whatever only the old way needed.
 //
 // The menu ("New changes" when paused, or 1 to 4 while riding) and the tests find them by themselves.
-// They are not saved, and in company they are all on, so that everybody rides the same.
+// They are not saved, and in company they are as they start, so that everybody rides the same.
 #pragma once
 #include "BoardSim.h"
 #include "StickLean.h"
@@ -20,14 +20,15 @@ struct Trials {
         static const About list[] = {
             {"weight", "Quick weight shift", "Edge to edge in a third of a second, and weight on the front foot swings the tail.", "The slower feet and body from before."},
             {"falls", "Physical falls", "The body is loose from the first moment of a fall.", "Each kind of fall starts the same way, and the body goes loose after that. Getting up is the same."},
-            {"tracks", "Tracks you can feel", "Riding over a track knocks the board, and a trench guides it.", "Tracks look the same, but the board does not feel them."},
+            {"tracks", "Tracks you can feel", "Riding over a track knocks the board, and a trench guides it.", "Tracks look the same, but the board does not feel them. Off for now, because following an old one can stop the board."},
             {"stance", "Low stance steadies you", "The lower you get at speed, the more your legs can hold, so fast is about as hard as slow.", "You still crouch at speed, but it does not help."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true};
+    // Tracks wait for a fix: following an old one all but stops the board.
+    bool on[Count] = {true, true, false, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought.

@@ -1,5 +1,5 @@
-// How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX and
-// WASH(uv) (the noise texture, filtered), TRACK(uv) (the heights from Snow.h: metres, wear) and BRANCH
+// How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX,
+// WASH(uv) (the noise texture, filtered), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear) and BRANCH
 // (skip what an if leaves out; reading the heights is a good part of the snow's cost).
 
 // One old track: a rider's line down the hill, wandering between long turns. Returns its ink.
@@ -149,6 +149,44 @@ float StandingLight(TEX, float2 xy, float4 frame)
 	at += (WASH(xy * 0.13).rg - 0.5) * float2(1.1, 0.5) * frame.zw;
 	float open = lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
 	return lerp(open, 1.0, smoothstep(0.45, 0.85, brush) * lerp(0.48, 0.15, smoothstep(0.7, 0.2, open)));
+}
+
+// How far the wind has carved this spot of the untouched snow above the hill, in metres: soft ridges lying across
+// the slope, in drifts. They are too low to draw by themselves, and only LowSun shows them.
+float Carved(TEX, float2 xy)
+{
+	float ridge = BARE(float2(xy.x * 0.23 + 0.35 * sin(xy.y * 0.4), xy.y * 0.060)).r;
+	return 0.032 * smoothstep(0.50, 0.85, ridge) * smoothstep(0.35, 0.65, BARE(xy * 0.011 + 0.3).r);
+}
+
+// The long shadows a low sun draws out of everything that stands up from the hill: banks, lumps, footprints, the
+// ridges the wind has left. The dents' own walls are in SnowValue; these fall across the snow beside them. up: the
+// ground's own upward normal. steps: how many spots to look at on the way to the sun, 0 to leave it out, which is what
+// slow graphics get. Returns how much sun gets through, 0 to 1.
+float LowSun(TEX, float2 xy, float3 up, float2 centre, float3 toSun, float steps)
+{
+	const float reach = 1024.0 * 0.04, longest = 2.6;
+	float2 off = abs(xy - centre) / (reach * 0.5);
+	float seen = (1.0 - smoothstep(0.60, 0.92, max(off.x, off.y))) * step(0.5, steps);
+	float hidden = 0.0;
+	BRANCH if (seen > 0.0)
+	{
+		float2 way = normalize(toSun.xy);
+		// How fast the light climbs above the hill, which itself may fall away toward the sun. Drawn at under half of
+		// what is true, because a dent's real shadow is too short to see from the camera.
+		float climb = max(0.05, 0.42 * (toSun.z / length(toSun.xy) + dot(up.xy, way) / max(up.z, 0.2)));
+		float2 here = TRACK(xy / reach);
+		float level = here.x + Carved(TEXARGS, xy) * (1.0 - saturate(here.y * 2.0));
+		for (float i = 1.0; i <= steps; i += 1.0)
+		{
+			float far_ = longest * pow(i / steps, 1.6);
+			float2 spot = xy + way * far_, there = TRACK(spot / reach);
+			float above = there.x + Carved(TEXARGS, spot) * (1.0 - saturate(there.y * 2.0)) - level - far_ * climb;
+			hidden = max(hidden, above / (0.006 + 0.022 * far_)); // the edge softens on the way
+		}
+	}
+	// A dent keeps its own short shadow: this one would fill the whole floor, and the track would be a flat stripe.
+	return 1.0 - seen * smoothstep(0.0, 1.0, hidden) * smoothstep(0.03, 0.01, -TRACK(xy / reach).x);
 }
 
 // What SnowValue gives, for snow in a standing shadow. The shade already takes it halfway to solid ink, so
