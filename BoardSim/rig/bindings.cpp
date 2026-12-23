@@ -1,8 +1,7 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
-#include "../core/RiderPose.h"
-#include "../core/Snow.h"
+#include "../core/RiderSnow.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
@@ -37,10 +36,10 @@ EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
 EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
 EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
-EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id
-    static float list[Snow::maxGrains * 6];
+EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity
+    static float list[Snow::maxGrains * 9];
     float* p = list;
-    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4096)}) *p++ = float(v);
+    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.vel.x, g.vel.y, g.vel.z}) *p++ = float(v);
     return list;
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
@@ -81,6 +80,7 @@ EXPORT(restBones) const double* restBones() {
 // Where each bone is now: position, then turn from rest, seven numbers a bone.
 EXPORT(pose) const double* pose(double lean, double left, double right, double twist, double dt) {
     animator.update(sim.s, {lean, left, right, twist}, sim.tune, dt);
+    rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
         const double v[] = {b.pos.x, b.pos.y, b.pos.z, b.turn.x, b.turn.y, b.turn.z, b.turn.w};

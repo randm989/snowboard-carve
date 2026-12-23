@@ -1,14 +1,18 @@
 // How one clump of flying snow is painted. Shared like ink.hlsl.
-// Most clumps are white paint. Every sixth is an ink droplet and every ninth a soft puff of wash.
+// Most clumps are flecks of white paint. Every fifth is the fine snow that hangs, a soft wash, and
+// some of the rest are ink droplets.
 
-float ClumpInk(float id) { return fmod(id, 9.0) < 1.0 ? 0.42 : fmod(id, 6.0) < 1.0 ? 0.08 : 1.0; }
+float ClumpInk(float id) { return fmod(id, 5.0) < 1.0 ? (fmod(id, 3.0) < 2.0 ? 0.38 : 1.0) : fmod(id, 7.0) < 1.0 ? 0.08 : 1.0; }
 
-// volume in litres, age in seconds. Returns width in metres, opacity, and column and row in splats.png.
+// volume in litres, age in seconds. Returns length in metres, opacity, and column and row in splats.png.
 float4 Clump(float volume, float age, float id)
 {
-	bool puff = fmod(id, 9.0) < 1.0, drop = !puff && fmod(id, 6.0) < 1.0;
+	bool mist = fmod(id, 5.0) < 1.0, drop = !mist && fmod(id, 7.0) < 1.0;
 	// Loose snow takes up far more room than packed, and spreads as it flies.
-	float wide = (0.025 + 0.20 * pow(volume, 0.333)) * (0.7 + age) * (puff ? 3.2 : drop ? 0.8 : 1.0);
-	float solid = puff ? 0.5 * saturate(1.0 - age * 1.4) : 1.0;
-	return float4(wide, solid, fmod(id, 4.0), floor(fmod(id, 8.0) / 4.0) + (puff || drop ? 2.0 : 0.0));
+	float wide = (0.02 + 0.28 * pow(volume, 0.333)) * (0.7 + age) * (mist ? 4.0 + 5.0 * age : drop ? 0.7 : 1.0);
+	float solid = mist ? 0.38 * saturate(1.0 - age * 0.9) : 1.0;
+	return float4(wide, solid, fmod(id, 4.0), floor(fmod(id, 8.0) / 4.0) + (mist || drop ? 2.0 : 0.0));
 }
+
+// How many times longer than wide it is: a flick of the brush along its flight.
+float ClumpStretch(float speed, float id) { return 1.0 + (fmod(id, 5.0) < 1.0 ? 0.25 : 0.55) * min(speed, 6.0); }

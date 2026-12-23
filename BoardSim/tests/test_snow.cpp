@@ -1,4 +1,4 @@
-#include "../core/Snow.h"
+#include "../core/RiderSnow.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -38,6 +38,18 @@ int main() {
     CHECK(bankL > 0.005 && bankR > 0.005, "a carve leaves a bank on the outside of the turn: %.1f cm right turn, %.1f cm left turn", bankL * 100, bankR * 100);
     auto stop = ride(CourseId::BunnyHill, 0, 8, 2.5, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
     CHECK(stop.most > fast.most && stop.sim.s.fall == Fall::None, "a skidding stop throws more than a carve: %zu grains against %zu", stop.most, fast.most);
+    // Mean sideways speed of what is in the air, to the board's right.
+    const auto drift = [](const Run& r) { double sum = 0, all = 1e-12; const Vec3 right = cross(r.sim.s.up, r.sim.s.heading); for (const Grain& g : r.snow->grains) { sum += dot(g.vel, right) * g.volume; all += g.volume; } return sum / all; };
+    CHECK(drift(fast) < -0.5 && drift(left) > 0.2 && drift(stop) * stop.sim.s.slip > 0, "a carve sprays out of the turn (%.1f, %.1f m/s), a skid the way it slides (%.1f)", drift(fast), drift(left), drift(stop));
+    { Snow soft, hard; for (auto [snow, fall] : {std::pair{&soft, 1.0}, std::pair{&hard, 4.0}}) { // dropped flat
+        Course c(CourseId::BunnyHill); BoardSim b; Ground g = c.sample(0, 0); b.reset(g.point + g.normal * 0.05, onPlane({1, 0, 0}, g.normal), 6); b.s.airborne = true; b.s.load = 0; b.s.vel = b.s.vel - g.normal * fall; snow->reset(g.point);
+        for (int i = 0; i < 30; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({}, g, 1.0 / 120); snow->step(b.s, b.tune, g, c, 1.0 / 120); } }
+      int l = 0, r = 0; for (const Grain& g : hard.grains) ++(g.pos.y < 0 ? l : r);
+      CHECK(hard.flyingVolume() > 4 * soft.flyingVolume() && l > 20 && r > 20, "a hard landing throws snow both ways, a soft one little: %.2f against %.2f litres", hard.flyingVolume() * 1000, soft.flyingVolume() * 1000); }
+    for (bool metal : {false, true}) { Course c(metal ? CourseId::Park : CourseId::BunnyHill); BoardSim b; Snow s; rider::Animator a; Ground g = metal ? c.sample(48, -6) : c.sample(0, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), metal ? 0.1 : 6); s.reset(g.point); double flew = 0;
+      b.s.lean = 1.3; b.s.fall = Fall::CaughtEdge;
+      for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); a.update(b.s, {}, b.tune, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); flew = std::max(flew, s.flyingVolume()); }
+      if (metal) std::printf("      (on a box: %.2f litres)\n", flew * 1000); else CHECK(flew > 5e-4 && std::fabs(s.heapedVolume() + s.flyingVolume() + s.packedVolume + s.lostVolume) < 1e-5, "a slam throws snow, none made or lost: %.2f litres", flew * 1000); }
     { Course c(CourseId::Park); BoardSim b; Snow s; Ground g = c.sample(48, -6); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
       for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({0, 0, 0.3}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); }
       CHECK(s.heapedVolume() == 0 && s.grains.empty(), "a metal box is not marked"); }

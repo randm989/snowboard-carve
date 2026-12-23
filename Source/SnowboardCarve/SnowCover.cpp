@@ -18,6 +18,7 @@ namespace Paint
 	static double saturate(double V) { return FMath::Clamp(V, 0.0, 1.0); }
 	static double pow(double A, double B) { return std::pow(A, B); }
 	static double fmod(double A, double B) { return std::fmod(A, B); }
+	static double min(double A, double B) { return FMath::Min(A, B); }
 	static double floor(double V) { return std::floor(V); }
 #define float double
 #include "../../Look/spray.hlsl"
@@ -91,6 +92,11 @@ void ASnowCover::Restart(const board::State& State)
 void ASnowCover::Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds)
 {
 	Snow.step(State, Ride, Ground, Course, DeltaSeconds);
+}
+
+void ASnowCover::Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
+{
+	rider::tumble(Animator, State, Course, Snow, DeltaSeconds);
 }
 
 void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
@@ -199,12 +205,18 @@ void ASnowCover::PaintSpray(const FVector& Eye)
 		if (bFlying)
 		{
 			const board::Grain& Grain = Snow.grains[static_cast<size_t>(Index)];
-			const double Id = Grain.id % 4096;
+			const double Id = Grain.id % 4095;
 			Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
+			if (Clump.Y <= 0.0)
+			{
+				Clump.X = 0.0; // faded away, but fine snow hangs on and grows, and would still cost its full size to draw
+			}
 			Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
 			const FVector Toward = (Eye - Centre).GetSafeNormal();
-			Across = (FVector::UpVector ^ Toward).GetSafeNormal().RotateAngleAxisRad(Id * 2.4, Toward) * Clump.X * 50.0;
-			Over = Toward ^ Across;
+			// Drawn out along its flight, as the eye sees it.
+			const FVector Going(Grain.vel.x, Grain.vel.y, Grain.vel.z);
+			Across = FVector::VectorPlaneProject(Going, Toward).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector ^ Toward) * Clump.X * 50.0;
+			Over = (Toward ^ Across) / Paint::ClumpStretch(Going.Size(), Id);
 			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Id));
 			Color = FColor(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
 		}
