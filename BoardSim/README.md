@@ -71,6 +71,7 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
 
 - **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
+- **The board** has camber at rest and springs back to it in the air. Weight presses it flat, and on edge it bows by the sidecut's depth times how steeply it is tipped, so its whole curved side meets the snow. `Figure::flex` is that bend in metres. The nose and tail bones turn about the middle, and the model is weighted to them in proportion to distance, which makes an even curve. `boardCamber` and `boardContact` must match the model.
 - **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps the five telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way. Once still, the rider breathes, then lifts the head to look about.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 - **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
@@ -121,6 +122,10 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
+## Opening film
+
+A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.
+
 ## Browser page
 
     npm install --no-save three@0.188.0 esbuild
@@ -154,7 +159,7 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
 ## Small living things
 
-`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey and people on the lift. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
+`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey, gusts that lift snow off the trees, people on the lift who sometimes wave, and a snowman that scatters if you ride into it. Bears sit, dig, roll, walk and run on the wilder levels, never where people learn. They keep off the way ahead, and on the mountain they wait in half of its `quiet` clearings. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 

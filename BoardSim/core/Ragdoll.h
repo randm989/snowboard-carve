@@ -88,7 +88,7 @@ private:
         Vec3 axis;        // a hinge folds about this
     };
     struct Touch { int part; Vec3 spot; double radius, grip; };
-    static constexpr int touchCount = 21, jointCount = 11;
+    static constexpr int touchCount = 23, jointCount = 11;
 
     std::array<Body, PartCount> body_;
     std::array<Plane, touchCount> under_;
@@ -129,7 +129,8 @@ private:
     }
     static const std::array<Touch, touchCount>& touches() {
         static const std::array<Touch, touchCount> list = {{
-            {Deck, {0.76, 0.13, 0.02}, 0, 0.30}, {Deck, {0.76, -0.13, 0.02}, 0, 0.30}, {Deck, {-0.76, 0.13, 0.02}, 0, 0.30}, {Deck, {-0.76, -0.13, 0.02}, 0, 0.30},
+            {Deck, {0.59, 0.145, 0}, 0, 0.30}, {Deck, {0.59, -0.145, 0}, 0, 0.30}, {Deck, {-0.59, 0.145, 0}, 0, 0.30}, {Deck, {-0.59, -0.145, 0}, 0, 0.30},
+            {Deck, {0.77, 0, 0.09}, 0, 0.30}, {Deck, {-0.77, 0, 0.09}, 0, 0.30},
             {Deck, {0, 0.13, 0.02}, 0, 0.30}, {Deck, {0, -0.13, 0.02}, 0, 0.30},
             {Hips, {0.10, -0.03, 0.95}, 0.12, 0.45}, {Hips, {-0.10, -0.03, 0.95}, 0.12, 0.45},
             {Chest, {0, -0.03, 1.20}, 0.12, 0.45}, {Chest, {0.12, -0.02, 1.40}, 0.13, 0.45}, {Chest, {-0.12, -0.02, 1.40}, 0.13, 0.45},

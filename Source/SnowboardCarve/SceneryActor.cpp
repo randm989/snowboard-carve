@@ -252,6 +252,17 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
 	}
 }
 
+void AScenery::DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds)
+{
+	static const std::vector<board::Place> None;
+	Beckon.update(Course.mountain ? Course.mountain->places : None, State.pos, State.vel, DeltaSeconds);
+	if (Ink)
+	{
+		Ink->SetScalarParameterValue(TEXT("Beckon"), static_cast<float>(Beckon.strength));
+		Ink->SetScalarParameterValue(TEXT("PlaceSize"), static_cast<float>(Beckon.radius));
+	}
+}
+
 UInstancedStaticMeshComponent* AScenery::AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places)
 {
 	UInstancedStaticMeshComponent* Copies = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
@@ -386,6 +397,10 @@ void AScenery::Tick(float DeltaSeconds)
 		MoveChairs();
 	}
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (Camera && Ink && Beckon.strength > 0.0)
+	{
+		Ink->SetVectorParameterValue(TEXT("Place"), FLinearColor(FVector(Beckon.at.x, Beckon.at.y, Beckon.at.z) - Camera->GetCameraLocation() / 100.0));
+	}
 	if (!Camera || !Flakes->IsVisible() || DeltaSeconds <= 0.0f)
 	{
 		return;

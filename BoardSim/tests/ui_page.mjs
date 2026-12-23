@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: menus, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), menus, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -58,6 +58,41 @@ const RIDES = {
 
 const asked = name => !only.length || only.includes(name);
 const LEAN_OVER = [`(s, t) => { const k = Math.min(1, t - 1.5) * 0.4; return t < 1.5 ? {} : { right: k, lean: ${lean} + Math.max(0, t - 2.5) * 0.4 }; }`, '(s, t) => s.fall', 10];
+
+if (asked('film')) {
+  const begin = async () => {
+    const page = await open({ hash: '&film' });
+    if (await page.evaluate(() => document.getElementById('film').hidden)) { await page.close(); return null; }
+    await page.waitForFunction(() => document.querySelector('#film video').currentTime > 0.2, null, { timeout: 60000 });
+    await step(page, 25);
+    return page;
+  };
+  const left = page => page.evaluate(() => [rig.sim.uiFilmPicture(), rig.sim.uiFilmSound(), document.getElementById('film').hidden ? 1 : 0]);
+  let page = await begin();
+  if (!page) console.log('      no film in this page');
+  else {
+    check((await left(page))[0] === 1, 'the film comes before the title');
+    await page.evaluate(() => { const v = document.querySelector('#film video'); v.currentTime = 25; return new Promise(r => { v.onseeked = r; }); });
+    await step(page, 60); await shot(page, 'film');
+    await page.evaluate(() => { const v = document.querySelector('#film video'); v.currentTime = v.duration - 1.2; return new Promise(r => { v.onseeked = r; }); });
+    await step(page, 30); await shot(page, 'film-into-title');
+    let l = await left(page); check(l[0] > 0 && l[0] < 1 && l[1] > l[0], 'its end fades into the title, the sound last');
+    await step(page, 150); l = await left(page); check(l[0] === 0 && l[1] === 0 && l[2] === 1, 'and then it is put away');
+    let s = await press(page, 'Enter'); check(!s.paused, 'the title works after it');
+    await page.close();
+    const skips = { 'a key': p => p.keyboard.press('k'), 'a click': p => p.mouse.click(900, 300), 'a button': p => tap(p, 1, 0), 'a trigger': p => p.evaluate(() => { rig.pad({ right: 1 }); rig.step(); rig.pad({}); }) };
+    for (const [name, how] of Object.entries(skips)) {
+      page = await begin(); await how(page); await step(page, 5);
+      check((await left(page))[0] < 1, name + ' skips it');
+      if (name === 'a key') { s = await press(page, 'Enter', 5); check(s.paused, 'a second press straight after chooses nothing'); }
+      await step(page, 160); check((await left(page))[2] === 1, 'and ' + name + ' leaves the title'); await page.close();
+    }
+    page = await begin();
+    await page.evaluate(() => { const v = document.querySelector('#film video'); v.pause(); v.removeAttribute('src'); v.load(); });
+    await step(page, 200); check((await left(page))[0] === 1, 'a film that will not play is given a few seconds');
+    await step(page, 250); check((await left(page))[2] === 1, 'then passed over'); await page.close();
+  }
+}
 
 if (asked('menus')) {
   const page = await open();

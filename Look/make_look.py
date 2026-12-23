@@ -1,6 +1,7 @@
 # Builds the ink materials in Content/Look from the shader text beside this file, and imports the
 # models from SourceArt into Content/Models. Run it again after changing any of them:
 #   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py" -AllowCommandletRendering
+import glob
 import os
 import unreal
 
@@ -118,7 +119,7 @@ float2 at = GetViewportUV(Parameters);
 if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash);
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, View.ViewForward, float4(Place, PlaceSize), Beckon);
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -128,6 +129,10 @@ out = shader(ink, INK, F3,
              ToSun=node(ink, "VectorParameter", parameter_name="ToSun", default_value=unreal.LinearColor(0.64, -0.71, 0.29, 0)),
              Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
+             # A place worth finding, from the eye in metres. AScenery moves it.
+             Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
+             PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
+             Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
              # Wired only so that the material is given these two pictures to read.
              Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
@@ -267,6 +272,17 @@ edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sa
 edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
 matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
+
+# The other riders: light models on the rider's own skeleton, one material each. `Paint` picks between the
+# two outfits painted for it, T_Other_<name>_A and _B.
+for file in sorted(glob.glob(os.path.join(ART, "others", "SK_Other_*.fbx"))):
+    name = os.path.basename(file)[9:-4]
+    first, second = (picture(os.path.join(ART, "others", f"T_Other_{name}_{k}.png"), MODELS, f"T_Other_{name}_{k}", unreal.TextureCompressionSettings.TC_DEFAULT) for k in "AB")
+    dressed = material(f"M_Other_{name}", used_with_skeletal_mesh=True)
+    matte(dressed, node(dressed, "TextureSampleParameter2D", parameter_name="Paint", texture=first, sampler_type=LINEAR), "RGB")
+    same = options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0]
+    same.set_editor_property("skeleton", unreal.load_asset(MODELS + "/SK_Rider").get_editor_property("skeleton"))
+    model(f"others/SK_Other_{name}.fbx", f"SK_Other_{name}", same, dressed, "materials")
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.
 wood = material("M_Tree", used_with_instanced_static_meshes=True)

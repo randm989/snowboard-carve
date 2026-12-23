@@ -16,8 +16,23 @@ float3 Paper(TEX, float2 at)
 	return float3(0.862, 0.814, 0.735) * (1.0 + 0.055 * fibre) + stain * float3(0.030, 0.012, -0.030);
 }
 
+// Light in the air round a place worth finding, 0 to 1. dir: the way the pixel looks. away: how far off
+// what it shows is. place: the middle of it from the eye, then its size, all in metres. Whatever stands
+// in front stays dark against it, so a gap in the trees lights up and the trees round it do not.
+float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
+{
+	float along = clamp(dot(place.xyz, dir), 0.0, away);
+	float3 off = dir * along - place.xyz;
+	off.z *= off.z > 0.0 ? 0.42 : 1.0; // it stands up like light through a gap, so it shows over a rise
+	float glow = exp(-dot(off, off) / (place.w * place.w));
+	// Broad soft shafts that lean one way and drift, so it is weather and not a lamp.
+	float shaft = NOISE(float2((off.x - off.y) / place.w * 0.09 + off.z / place.w * 0.05 + seconds * 0.004, 0.27)).r;
+	return glow * lerp(0.6, 1.15, smoothstep(0.35, 0.65, shaft));
+}
+
 // dir is the way this pixel looks and toSun points at the sun, as in sky.hlsl. mist and wash: 0 to 1.
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash)
+// ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float3 ahead, float4 place, float beckon)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float scale = pixel.y * 720.0; // sizes below are for a picture 720 high
@@ -66,11 +81,20 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	if (sky) { ink = max(ink, SkyInk(TEXARGS, dir, toSun, mist, wash, seconds)); }
 	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - mist), 1.0, haze)); }
 
+	float glow = 0.0;
+	if (beckon > 0.0)
+	{
+		float away = depth / max(dot(dir, ahead), 0.2);
+		glow = saturate(beckon * Beckoning(TEXARGS, dir, away, place, seconds));
+		ink *= 1.0 - 0.85 * glow;
+	}
+
 	float3 paper = Paper(TEXARGS, at);
 	float2 middle = uv - 0.5;
 	paper *= 1.0 - 0.22 * dot(middle, middle);
 	paper *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.77, 0.74), wash * wash); // a late sky dims the sheet
 	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
+	paper = lerp(paper, float3(1.0, 0.935, 0.790), 0.85 * glow);
 	float3 black = float3(0.105, 0.098, 0.094);
 	float3 result = lerp(paper, black, ink);
 

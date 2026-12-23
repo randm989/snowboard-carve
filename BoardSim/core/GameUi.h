@@ -30,6 +30,7 @@ struct MenuInput {
     bool hasPad = false;
     double mouseX = -1, mouseY = -1;      // in the 720-high picture
     bool click = false;
+    double filmLeft = -1;                 // s of the opening film still to run, or -1 while none is running
 };
 
 struct RideView {
@@ -75,10 +76,21 @@ public:
     Commands update(const MenuInput& in, const RideView& ride, double dt) {
         Commands out;
         clock_ += dt; since_ += dt; moved_ += dt;
+        if (screen_ != Film) { film_ = std::max(0.0, film_ - dt / 1.2); filmSound_ = std::max(0.0, filmSound_ - dt / 2.5); }
         const bool lostPad = pad_ && !in.hasPad;
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
         if (!in.keys.empty() || !in.hasPad) pad_ = false;
         uint32_t did = in.pressed | repeats(in, dt);
+        const bool pulled = in.trigger > 0.5 && !pulled_;
+        pulled_ = in.trigger > 0.5;
+        if (screen_ == Film) {
+            // Its last moments are empty paper, so the title comes up over them. A film that never starts is passed over.
+            stalled_ = in.filmLeft < 0 ? stalled_ + dt : 0;
+            const bool skipped = since_ > 0.3 && (in.pressed || !in.keys.empty() || in.click || pulled);
+            if (skipped || stalled_ > 4 || (in.filmLeft >= 0 && in.filmLeft < 1.4)) show(Title);
+            return out;
+        }
+        if (film_ > 0.5) return out;  // a second press meant for the film chooses nothing
         if (screen_ == Ride) {
             rideUpdate(in, ride, dt, out);
             if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
@@ -106,6 +118,13 @@ public:
     // Hold the ride, its sound and the triggers still.
     bool paused() const { return screen_ != Ride; }
 
+    // The opening film, which leads into the title. The host plays it underneath what is drawn here.
+    void startFilm() { show(Film); film_ = filmSound_ = 1; stalled_ = 0; }
+    // How much of its picture and its sound is left, 0..1. The sound goes more slowly, and the
+    // mountain's own should come up as it does. The host can put the film away when both are 0.
+    double film() const { return rise(film_, 0, 1); }
+    double filmSound() const { return filmSound_; }
+
     // The controller was touched last, not the keyboard.
     bool onPad() const { return pad_; }
     // What the first choice on the title rides, so the host can have it standing behind: a course
@@ -122,6 +141,7 @@ public:
         rows_.clear();
         if (screen_ == Ride) drawRide(ride);
         else drawMenu();
+        if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
         return c_.list;
     }
 
@@ -168,7 +188,7 @@ public:
     }
 
 private:
-    enum Screen { Title, Levels, Lessons, Options_, Keys, Pause, Ride, ScreenCount };
+    enum Screen { Film, Title, Levels, Lessons, Options_, Keys, Pause, Ride, ScreenCount };
     static constexpr int actions = int(Action::ActionCount);
 
     Canvas c_;
@@ -182,6 +202,8 @@ private:
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
+    double film_ = 0, filmSound_ = 0, stalled_ = 0;
+    bool pulled_ = false;              // a trigger was down
     bool pad_ = false;                 // which kind of button to show
     Point mouse_{-1, -1};
     struct Row { double x, y, w, h; };
@@ -671,6 +693,9 @@ private:
         const std::string choose = key("cross", "Enter") + " choose    ", back = key("circle", "Escape") + " back";
         const double w = c_.width;
         switch (screen_) {
+        case Film:
+            c_.text(Body, pad_ ? "Any button skips" : "Any key skips", w / 2, 690, 18, fade(wash, rise(since_, 0.8, 1.4) * (1 - rise(since_, 4.5, 5.5))), Align::Centre);
+            break;
         case Title:
             // Paper on the left, the hill on the right.
             c_.turned(Shade, {320, 360}, 720, 640, -1.5707963, fade(paper, 0.96));

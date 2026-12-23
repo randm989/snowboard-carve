@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Beckon.h"
 #include "GameFramework/Actor.h"
 #include "Scenery.h"
 #include "SceneryActor.generated.h"
@@ -37,6 +38,8 @@ public:
 	void SetDaylight(int32 Number);
 	/** Darkens a rider standing in a shadow from the shade map. At is in metres. */
 	void ShadeRider(UMeshComponent* Figure, const FVector& At) const;
+	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
+	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
 	int32 GetDaylight() const { return Light; }
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
@@ -53,6 +56,7 @@ private:
 
 	TUniquePtr<board::Scenery> Around;
 	board::ShadeMap Map;
+	board::Beckon Beckon;
 	int32 Light = 0;
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;

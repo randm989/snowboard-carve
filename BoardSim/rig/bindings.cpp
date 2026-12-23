@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/Ambience.h"
+#include "../core/Beckon.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
@@ -104,6 +105,8 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
     facing = sim.s.heading;
 }
+EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); }
+EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
 EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
 EXPORT(restart) void restart() { resetRide(); }
@@ -398,6 +401,11 @@ EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, doub
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
+// The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
+EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
+EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
+EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
+EXPORT(uiFilmSound) double uiFilmSound() { return menu.filmSound(); }
 EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x; menuIn.mouseY = y; menuIn.click = click != 0; }
 // One frame of the menus, and what they ask for. Tells the page: hold the ride still, the rider was
 // put somewhere, the marks on the snow changed, the settings changed, quit.
@@ -483,6 +491,15 @@ EXPORT(lessonMark) double* lessonMark(int i) {
     return out;
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
+// The unfound place that draws the eye: its middle, size and strength. Call once a frame.
+EXPORT(beckon) const double* beckoning(double dt) {
+    static Beckon beckon;
+    static const std::vector<Place> none;
+    beckon.update(course->mountain ? course->mountain->places : none, sim.s.pos, sim.s.vel, dt);
+    const double v[] = {beckon.at.x, beckon.at.y, beckon.at.z, beckon.radius, beckon.strength};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
 EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
@@ -495,9 +512,11 @@ EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0
 EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
 EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
 EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
-EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print; then how many are flying, falling, prints, hares
-    const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : life->birdPlace(what);
-    const double v[] = {p.x, p.y, p.z, double(life->flying()), double(life->falling()), double(life->printCount()), double(life->hareAbout())};
+EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
+EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any
+EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print, -4 a bear, -5 and -6 something left by people; then how many are flying, falling, prints, hares, bears, what it does
+    const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : what == -4 ? life->bearPlace() : what < -4 ? life->thingPlace(-5 - what) : life->birdPlace(what);
+    const double v[] = {p.x, p.y, p.z, double(life->flying()), double(life->falling()), double(life->printCount()), double(life->hareAbout()), double(life->bearCount()), double(life->bearDoing())};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
