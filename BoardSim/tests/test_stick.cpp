@@ -94,6 +94,24 @@ int main() {
         }
         CHECK(sum / n < 10, "the screen and the way the ride goes differ by %.0f degrees on average, %.0f at most", sum / n, worst);
     }
+    for (const double speed : {5.0, 8.0}) {  // and in a stop, down to a crawl
+        const Course c(CourseId::BunnyHill); BoardSim b; Ground g = c.sample(60, 0);
+        b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+        RideCamera eye; eye.restart(b.s, {1, 0, 0}, c); StickLean stick; stick.reset({1, 0, 0});
+        double edge = 0, worst = 0;
+        for (int i = 0; i < 1200 && b.s.fall == Fall::None && length(b.s.vel) > 0.3; ++i) {
+            const double turned = std::atan2(b.s.heading.y, b.s.heading.x);
+            edge += std::max(-1.5 * DT, std::min(1.5 * DT, (turned > 1.05 ? 0.45 : 0.3) - edge));
+            stick.aim({}, b.s, 0, DT);
+            b.step({0.3 * std::min(1.0, i / 20.0) * b.s.travel, 0, edge, turned < 1.25 ? 1.0 : 0, 0}, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+            if (i % 2) eye.update(b.s, b.s.pos, {}, c, 2 * DT);
+            const Vec3 look = eye.target - eye.eye;
+            StickLean copy = stick; const Input up = copy.aim({0, 0, 0, 0, 1}, b.s, 0, 0);
+            const double shown = turned + std::atan2(up.lean * b.s.travel, up.fore * b.s.travel);
+            worst = std::max(worst, std::fabs(std::remainder(shown - std::atan2(look.y, look.x), 6.283185307)) * DEG);
+        }
+        CHECK(b.s.fall == Fall::None && worst < 25, "stopping from %.0f m/s they differ by %.0f degrees at most", speed, worst);
+    }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }
