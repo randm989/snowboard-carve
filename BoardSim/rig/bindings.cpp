@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/Ambience.h"
+#include "../core/Nearby.h"
 #include "../core/Beckon.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
@@ -235,14 +236,18 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then ea
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
 }
-// The mountain around the ride: the loudness of each bed, where the lift is, how many voices, then each: which, loud, pan, pitch.
+// The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
+// nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[5 + 16 * 4];
+    static double said[6 + Ambience::passers * 4 + 16 * 4];
     air->music = menu.settings.music;
+    air->hear(nearby(riders.get(), &company));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
     for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
     *p++ = air->liftPan;
+    *p++ = air->cutoff;
+    for (const Ambience::Passing& a : air->passing) for (double v : {a.loud * Ambience::passingGain, a.pan, a.pitch, a.cutoff}) *p++ = v;
     *p++ = double(air->heard.size());
     for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
     air->heard.clear();

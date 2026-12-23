@@ -88,7 +88,21 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Beds.Add(Loop);
 	}
-	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck})
+	for (int32 Index = 0; Index < board::Ambience::passers; ++Index)
+	{
+		UAudioComponent* Loop = nullptr;
+		if (USoundBase* Made = LoadLoop(Set->Passing))
+		{
+			// Each starts at its own point, or two riders side by side would sound like one.
+			Loop = UGameplayStatics::SpawnSoundAtLocation(this, Made, FVector::ZeroVector, FRotator::ZeroRotator, 0.0f, 1.0f, Index * 1.3f, Sideways, nullptr, false);
+		}
+		if (Loop)
+		{
+			Loop->SetLowPassFilterEnabled(true);
+		}
+		Passers.Add(Loop);
+	}
+	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck, &Set->Sift, &Set->Tumbled, &Set->Thumped})
 	{
 		Voices.Add(Voice->LoadSynchronous());
 	}
@@ -105,6 +119,14 @@ void URideSoundPlayer::Forget()
 {
 	Around.Reset();
 	Scenery = nullptr;
+}
+
+void URideSoundPlayer::Hear(std::vector<board::Other> Others)
+{
+	if (Around)
+	{
+		Around->hear(std::move(Others));
+	}
 }
 
 void URideSoundPlayer::Reset()
@@ -194,10 +216,23 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 		if (UAudioComponent* Bed = Beds[Index])
 		{
 			Bed->SetVolumeMultiplier(static_cast<float>(Around->level[Index] * board::Ambience::gain(static_cast<board::Ambience::Bed>(Index))) * Volume);
+			Bed->SetLowPassFilterEnabled(true);
+			Bed->SetLowPassFilterFrequency(static_cast<float>(Around->cutoff));
 			if (Index == board::Ambience::Lift)
 			{
 				Bed->SetWorldLocation(Beside(Around->liftPan));
 			}
+		}
+	}
+	for (int32 Index = 0; Index < Passers.Num(); ++Index)
+	{
+		if (UAudioComponent* Loop = Passers[Index])
+		{
+			const board::Ambience::Passing& Rider = Around->passing[Index];
+			Loop->SetVolumeMultiplier(static_cast<float>(Rider.loud * board::Ambience::passingGain) * Volume);
+			Loop->SetPitchMultiplier(static_cast<float>(Rider.pitch));
+			Loop->SetLowPassFilterFrequency(static_cast<float>(Rider.cutoff));
+			Loop->SetWorldLocation(Beside(Rider.pan));
 		}
 	}
 	for (const board::Ambience::Heard& Heard : Around->heard)
@@ -205,7 +240,12 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 		const float Loud = static_cast<float>(Heard.loud * board::Ambience::gain(Heard.what)) * Volume;
 		if (Voices[Heard.what] && Loud > 0.0f)
 		{
-			UGameplayStatics::SpawnSoundAtLocation(this, Voices[Heard.what], Beside(Heard.pan), FRotator::ZeroRotator, Loud, static_cast<float>(Heard.pitch), 0.0f, Sideways);
+			UAudioComponent* Voice = UGameplayStatics::SpawnSoundAtLocation(this, Voices[Heard.what], Beside(Heard.pan), FRotator::ZeroRotator, Loud, static_cast<float>(Heard.pitch), 0.0f, Sideways);
+			if (Voice)
+			{
+				Voice->SetLowPassFilterEnabled(true);
+				Voice->SetLowPassFilterFrequency(static_cast<float>(Around->cutoff));
+			}
 		}
 	}
 	Around->heard.clear();
