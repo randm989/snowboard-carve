@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MountainStream.h"
+#include "LifeActor.h"
 #include "RideLook.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
@@ -134,7 +135,9 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 	{
 		CourseNumber = Number;
 		Steepness = NewSteepness;
+		Sound->Forget();
 		Course->Build(Id, Steepness);
+		Sound->Surround(*Course->GetCourse(), *Course->GetScenery());
 	}
 }
 
@@ -158,9 +161,11 @@ void ARiderPawn::ResetRide()
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
 	LookDirection = ToUnreal(board::onPlane({1, 0, 0}, Start.normal)).GetSafeNormal(); // downhill, also when starting sideways
 	CameraTime = 0.0;
+	Astray = FVector::ZeroVector;
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
+	Course->GetLife()->Restart(Sim.s);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -326,11 +331,11 @@ void ARiderPawn::StoreSettings() const
 	}
 }
 
-void ARiderPawn::HoldStill()
+void ARiderPawn::HoldStill(double DeltaSeconds)
 {
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Loudness = 0.0f;
-	Sound->Play();
+	Sound->Loudness = static_cast<float>(Ui.settings.volume);
+	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
 }
 
 board::WholeRide ARiderPawn::GetWholeRide()
@@ -359,9 +364,11 @@ void ARiderPawn::ReturnToSpot()
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
 	LookDirection = (Along.Size() > 1.0 ? Along : ToUnreal(board::onPlane({1, 0, 0}, Ground.normal))).GetSafeNormal();
 	CameraTime = 0.0;
+	Astray = FVector::ZeroVector;
 	Up = ToUnreal(Sim.s.up);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
+	Course->GetLife()->Restored();
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
@@ -460,7 +467,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	RunMenus(DeltaSeconds);
 	if (Ui.paused())
 	{
-		HoldStill();
+		HoldStill(DeltaSeconds);
 		return;
 	}
 	Sound->Loudness = static_cast<float>(Ui.settings.volume);
@@ -515,7 +522,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
-	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds);
+	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds, false, Course->GetCourse());
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];
@@ -528,10 +535,11 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
-	Sound->Play();
+	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
@@ -547,13 +555,22 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 		CameraTime = 0.0;
 	}
 	CameraTime = FMath::Min(CameraTime, 0.05);
-	FVector Eye = Position - LookDirection * 460.0 + FVector::UpVector * 220.0;
+	// A body thrown clear of the board stays in the middle of the picture.
+	FVector Aside = FVector::ZeroVector;
+	if (Sim.s.fall != board::Fall::None)
+	{
+		Aside = GetActorQuat().RotateVector(ToUnreal(Animator.pose[rider::Pelvis].pos)) * ToCentimetres;
+		Aside.Z = 0.0;
+	}
+	Astray = FMath::Lerp(Astray, Aside, 1.0 - FMath::Exp(-DeltaSeconds / 0.2));
+	const FVector Middle = Position + Astray;
+	FVector Eye = Middle - LookDirection * 460.0 + FVector::UpVector * 220.0;
 	Eye.Z = FMath::Max(Eye.Z, (Course->GetCourse()->hill(Eye.X / ToCentimetres, Eye.Y / ToCentimetres) + 0.9) * ToCentimetres); // stay out of the banks
 	if (Sim.s.fall == board::Fall::CaughtEdge)
 	{
 		Eye.Z += 22.0 * FMath::Exp(-FallTime * 7.0) * FMath::Sin(FallTime * 60.0);
 	}
-	const FVector Target = Position + LookDirection * 100.0 + FVector::UpVector * 10.0;
+	const FVector Target = Middle + LookDirection * 100.0 + FVector::UpVector * 10.0;
 	Camera->SetWorldLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, FVector::UpVector).ToQuat());
 }
 

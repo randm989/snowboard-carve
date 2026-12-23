@@ -6,7 +6,7 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 
 struct Heard {
-    double last[SoundFeel::LoopCount] = {}, most[SoundFeel::LoopCount] = {}, caught = 0, landed = 0, fell = 0;
+    double last[SoundFeel::LoopCount] = {}, most[SoundFeel::LoopCount] = {}, hit[SoundFeel::HitCount] = {};
     double warnedAt = -1, fellAt = -1, groundInAir = 0;  // s, s, loudest board sound well into a jump
     Fall fall = Fall::None;
 };
@@ -22,7 +22,7 @@ template <class F> static Heard ride(CourseId id, double y, double speed, double
             h.last[k] = sound.level[k]; h.most[k] = std::max(h.most[k], sound.level[k]);
             if (k != SoundFeel::Wind && sim.s.airborne && sim.s.airTime > 0.25) h.groundInAir = std::max(h.groundInAir, sound.level[k]);
         }
-        h.caught = std::max(h.caught, sound.caught); h.landed = std::max(h.landed, sound.landed); h.fell = std::max(h.fell, sound.fell);
+        for (int k = 0; k < SoundFeel::HitCount; ++k) h.hit[k] = std::max(h.hit[k], sound.hit[k]);
         if (h.warnedAt < 0 && std::max(sound.level[SoundFeel::Slipping], sound.level[SoundFeel::Biting]) > 0.4) h.warnedAt = i / 120.0;
         if (h.fellAt < 0 && sim.s.fall != Fall::None) h.fellAt = i / 120.0;
     }
@@ -45,13 +45,13 @@ int main() {
     auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.3)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.25));
     CHECK(over.last[S::Slipping] > 0.4 && over.last[S::Biting] < 0.1, "leaning too far for the edge slips: %.2f", over.last[S::Slipping]);
     CHECK(under.most[S::Biting] > 0.8 && under.most[S::Slipping] < 0.2, "too much edge for the lean bites: %.2f", under.most[S::Biting]);
-    CHECK(under.fall != Fall::None && under.fell > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);
+    CHECK(under.fall != Fall::None && under.hit[S::OverEdged] > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);
 
     auto stopping = [](const State& s, double t) { return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), s.slipAngle > 1.0 ? 0.6 : 0.25, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; };
     auto stop = ride(bunny, 0, 8, 1.8, stopping);
     CHECK(stop.last[S::Scrub] > 0.6 && stop.last[S::Hold] < 0.05 && stop.fall == Fall::None, "a stop scrubs: %.2f", stop.last[S::Scrub]);
     auto caught = ride(bunny, 0, 8, 1.8, [=](const State& s, double t) { return t < 1 ? stopping(s, t) : Input{-0.3, 0, 0.6, 0}; });
-    CHECK(caught.caught > 0.5 && caught.most[S::Biting] > 0.9 && caught.fell > 0, "a catch hits hard: %.2f", caught.caught);
+    CHECK(caught.hit[S::Caught] > 0.5 && caught.most[S::Biting] > 0.9 && caught.hit[S::CaughtEdge] > 0, "a catch hits hard: %.2f", caught.hit[S::Caught]);
     CHECK(stop.last[S::Biting] < 0.05, "a stop on a firm edge gives no false warning");
     { // The same skid, but the edge is slowly let go. The board trips once it is flat.
       Course c(bunny); BoardSim sim; SoundFeel sound; double warned = -1, tripped = -1;
@@ -66,9 +66,18 @@ int main() {
       }
       CHECK(sim.s.fall != Fall::None && warned > 0 && tripped - warned > 0.2, "easing off an edge in a fast skid warns %.2f s before it catches", tripped - warned); }
     auto jump = ride(CourseId::Park, 4, 9, 8, none);
-    CHECK(jump.landed > 0 && jump.groundInAir < 0.02, "a jump is quiet but for the wind, then lands: %.2f", jump.landed);
+    CHECK(jump.hit[S::Landed] > 0 && jump.groundInAir < 0.02, "a jump is quiet but for the wind, then lands: %.2f", jump.hit[S::Landed]);
     auto box = ride(CourseId::Park, -6, 6, 9, none);
     CHECK(box.most[S::Hard] > 0.3 && flat.most[S::Hard] == 0, "metal has its own sound: %.2f", box.most[S::Hard]);
+    { // The same drop onto different ground.
+      const Surface grounds[] = {surfaces::groomed, surfaces::powder, surfaces::metal};
+      const int heard[] = {S::Landed, S::Puffed, S::Clapped};
+      for (int k = 0; k < 3; ++k) {
+          SoundFeel sound; State s; s.vel = {5, 0, -5}; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
+          s.airborne = false; s.vel = {5, 0, 0}; sound.update(s, grounds[k], 1.0 / 120);
+          double all = 0; for (int i = S::Landed; i <= S::Clapped; ++i) all += sound.hit[i];
+          CHECK(sound.hit[heard[k]] > 0.75 * all && all > 0.5, "landing %d sounds like its ground: %.2f of %.2f", k, sound.hit[heard[k]], all);
+      } }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

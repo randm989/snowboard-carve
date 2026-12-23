@@ -58,6 +58,7 @@ public:
 
     // Where the snow went, in m^3. The heights add up to thrown and lost minus packed.
     double packedVolume = 0, lostVolume = 0;
+    double addedVolume = 0;  // fell in from outside, off a tree
 
     // Changed cells since the last clearDirty, as wrapped rows (along y), first to last.
     // Empty when dirtyFrom > dirtyTo.
@@ -69,7 +70,7 @@ public:
         grains.clear();
         before_ = {};
         limbs_.clear();
-        sink = loft_ = drive_ = packedVolume = lostVolume = 0;
+        sink = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
         dirtyFrom = 0;
@@ -106,7 +107,78 @@ public:
         limbs_ = limbs;
     }
 
+    // ---------- for whatever else touches the snow ----------
+    // A lump of snow lands at `at`, on the surface: it dents what is there, breaks up in the dent and
+    // throws a little out.
+    void land(const Vec3& at, double radius, const Vec3& vel, double volume, const Course& course) {
+        addedVolume += volume;
+        const double loose = course.surfaceAt(at.x, at.y).loose, speed = length(vel);
+        const double deep = std::min(tune.bodySink, (0.3 * radius + 0.008 * speed) * loose);
+        const double wide = radius * 1.45;
+        if (loose > 0) dig({at + Vec3{0, 0, wide - deep}, wide}, vel, course);
+        const int crumbs = 5 + int(radius * 90), lying = loose > 0 ? 10 : 0;
+        const double each = volume / (crumbs + lying * 0.5);
+        for (int i = 0; i < lying; ++i) {
+            const double turn = random(0, 6.2832), away = radius * 1.8 * std::sqrt(random());
+            drop(at.x + std::cos(turn) * away, at.y + std::sin(turn) * away, each * 0.5);
+        }
+        for (int i = 0; i < crumbs; ++i) {
+            const double turn = random(0, 6.2832), out = random(0.3, 1.0) * (0.5 + 0.16 * speed);
+            const Vec3 way{std::cos(turn), std::sin(turn), 0};
+            add(at + way * (radius * 0.6) + Vec3{0, 0, 0.03}, way * out + Vec3{vel.x, vel.y, 0} * 0.4 + Vec3{0, 0, random(0.5, 1.0) * (0.5 + 0.14 * speed)}, each);
+        }
+    }
+
+    // A lump that rolled to a stop stays lying there.
+    void rest(double x, double y, double radius, double volume) {
+        addedVolume += volume;
+        for (int i = 0; i < 24; ++i) {
+            const double turn = random(0, 6.2832), away = radius * std::sqrt(random());
+            drop(x + std::cos(turn) * away, y + std::sin(turn) * away, volume / 24);
+        }
+    }
+
+    // A foot, or anything else that presses straight down and leaves: an oval lying along yaw.
+    // Pressing the same print again changes nothing.
+    void print(double x, double y, double yaw, double halfLong, double halfWide, double depth, const Course& course) {
+        const double loose = course.surfaceAt(x, y).loose, c = std::cos(yaw), s = std::sin(yaw);
+        if (loose <= 0) return;
+        const double r = std::max(halfLong, halfWide) + cell / 2;
+        for (int iy = index(y - r); iy <= index(y + r); ++iy) {
+            for (int ix = index(x - r); ix <= index(x + r); ++ix) {
+                const double dx = (ix + 0.5) * cell - x, dy = (iy + 0.5) * cell - y;
+                const double u = (dx * c + dy * s) / halfLong, v = (dy * c - dx * s) / halfWide;
+                if (!inside(ix, iy)) continue;
+                const double base = -depth * std::min(1.0, loose) * clamp(1.6 - (u * u + v * v), 0, 1);
+                const double over = at(ix, iy).height - base;
+                if (base >= 0 || over <= 0) continue;
+                Cell& e = edit(ix, iy);
+                e.height = float(base);
+                e.worn = float(std::max(double(e.worn), std::min(1.0, -base / 0.04)));
+                packedVolume += over * cell * cell;
+            }
+        }
+    }
+
+    // Snow falling from somewhere else, fine enough to hang in the air.
+    void sift(const Vec3& pos, const Vec3& vel, double volume) {
+        if (grains.size() >= size_t(maxGrains) - spare) return;
+        addedVolume += volume;
+        throwGrain(pos, vel, volume);
+        grains.back().id = nextId_ += 5 - nextId_ % 5;  // a mist() one
+    }
+    // A puff of breath: a drop of frost that spreads and hangs like the fine snow.
+    void breath(const Vec3& pos, const Vec3& vel) {
+        if (grains.size() >= size_t(maxGrains) - spare) return;
+        constexpr double drop = 6e-6;
+        addedVolume += drop;
+        throwGrain(pos, vel, drop);
+        nextId_ += 15 - nextId_ % 15;
+        grains.back().id = nextId_;  // spray.hlsl paints these ones as a pale wash
+    }
+
 private:
+    static constexpr int spare = 200;  // left for the board
     int centreX_ = 0, centreY_ = 0;
     double loft_ = 0;   // snow thrown but not yet split into grains
     double drive_ = 0;  // m/s
@@ -305,6 +377,9 @@ private:
         g.volume = volume;
         g.id = ++nextId_;
         grains.push_back(g);
+    }
+    void add(const Vec3& pos, const Vec3& vel, double volume) {
+        if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);
     }
     uint32_t nextId_ = 0;
 

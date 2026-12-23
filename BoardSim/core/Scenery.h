@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, KindCount };
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, KindCount };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -48,12 +48,16 @@ public:
     explicit Scenery(const Course& c) : course(c) {
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
-        shapes[Chair] = chair();
+        shapes[Chair] = shapes[OldChair] = chair();
         shapes[Fence] = fence();
         shapes[Marker] = marker();
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
-        if (c.mountain) return;  // it has its own ground and forest, and needs only the light
+        placeShapes();
+        if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
+            for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
+            return;
+        }
         buildLand();
         buildLift();
         buildFences();
@@ -283,6 +287,142 @@ private:
             }
         }
         return s;
+    }
+
+    // ---------- things at the mountain's places ----------
+    static_assert(int(Goal) - int(OldChair) == int(Thing::Goal) - int(Thing::OldChair));
+    static Kind kindOf(Thing::Kind k) {
+        if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
+        return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
+    }
+    // A box between two corners, each side a little different so that its edges read.
+    static void box(Shape& s, const Vec3& a, const Vec3& b, double tone, double top) {
+        const auto at = [&](int i) { return Vec3{i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z}; };
+        quad(s, at(4), at(5), at(7), at(6), {0, 0, 1}, top);
+        quad(s, at(0), at(2), at(6), at(4), {-1, 0, 0}, tone);
+        quad(s, at(1), at(3), at(7), at(5), {1, 0, 0}, tone);
+        quad(s, at(0), at(1), at(5), at(4), {0, -1, 0}, tone * 0.8);
+        quad(s, at(2), at(3), at(7), at(6), {0, 1, 0}, tone * 0.8);
+    }
+    // A lump with n sides, r wide and squashed to `tall`.
+    static void ball(Shape& s, const Vec3& at, double r, double tall, double tone, int n = 8) {
+        const int rows = 5;
+        const auto p = [&](int i, int j) { const double a = i * pi / rows, t = j * 2 * pi / n; return at + Vec3{r * std::sin(a) * std::cos(t), r * std::sin(a) * std::sin(t), tall * std::cos(a)}; };
+        for (int i = 0; i < rows; ++i) for (int j = 0; j < n; ++j) quad(s, p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j) + p(i + 1, j + 1) - at * 2, tone);
+    }
+    // The snow lying on something flat, thicker in the middle.
+    static void cap(Shape& s, double x0, double x1, double y0, double y1, double z0, double z1, double thick) {
+        const int nx = 6, ny = 6;
+        const auto p = [&](int i, int j) {
+            const double u = double(i) / nx, v = double(j) / ny, edge = std::min(1.0, 5 * std::min(std::min(u, 1 - u), std::min(v, 1 - v)));
+            return Vec3{x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, z0 + (z1 - z0) * u - (1 - edge) * thick * 0.55};
+        };
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) quad(s, p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), {0, 0, 1}, 0.8);
+        for (int i = 0; i < nx; ++i) for (int j : {0, ny}) quad(s, p(i, j), p(i + 1, j), p(i + 1, j) - Vec3{0, 0, thick * 0.45}, p(i, j) - Vec3{0, 0, thick * 0.45}, {0, j ? 1.0 : -1.0, 0}, 0.66);
+        for (int j = 0; j < ny; ++j) for (int i : {0, nx}) quad(s, p(i, j), p(i, j + 1), p(i, j + 1) - Vec3{0, 0, thick * 0.45}, p(i, j) - Vec3{0, 0, thick * 0.45}, {i ? 1.0 : -1.0, 0, 0}, 0.66);
+    }
+
+    void placeShapes() {
+        // The hut fits the Solid in MountainPlaces.h: 5.5 by 5.8 m, its roof 2.3 m up in the middle.
+        Shape& hut = shapes[Hut];
+        for (int i = 0; i < 9; ++i) {  // logs, with their ends crossing at the corners
+            const double z = 0.08 + i * 0.235, tone = 0.10 + 0.07 * chance(i, 11);
+            for (double y : {-2.4, 2.4}) bar(hut, {-2.6, y, z + 0.1}, {2.55, y, z + 0.1}, 0.13, 0.13, tone, 6);
+            for (double x : {-2.3, 2.3}) {
+                if (x > 0 && z > 0.05 && z < 1.75) {  // around the door
+                    bar(hut, {x, -2.65, z}, {x, 0.35, z}, 0.13, 0.13, tone, 6);
+                    bar(hut, {x, 1.25, z}, {x, 2.65, z}, 0.13, 0.13, tone, 6);
+                } else {
+                    bar(hut, {x, -2.65, z}, {x, 2.65, z}, 0.13, 0.13, tone, 6);
+                }
+            }
+        }
+        box(hut, {2.2, 0.38, 0}, {2.28, 1.22, 1.75}, 0.05, 0.05);  // the door, and somebody is in: its window is lit
+        box(hut, {2.38, -1.7, 0.85}, {2.46, -0.75, 1.5}, 0.06, 0.7);
+        quad(hut, {2.47, -1.62, 0.92}, {2.47, -0.83, 0.92}, {2.47, -0.83, 1.43}, {2.47, -1.62, 1.43}, {1, 0, 0}, 1.0);
+        bar(hut, {2.49, -1.22, 0.9}, {2.49, -1.22, 1.45}, 0.02, 0.02, 0.05, 4);
+        bar(hut, {2.49, -1.64, 1.17}, {2.49, -0.81, 1.17}, 0.02, 0.02, 0.05, 4);
+        box(hut, {-2.7, -2.85, 1.96}, {2.75, 2.85, 2.04}, 0.07, 0.4);
+        cap(hut, -2.75, 2.75, -2.9, 2.9, 2.3 + 0.045 * 2.75, 2.3 - 0.045 * 2.75, 0.34);
+        box(hut, {-0.86, 1.74, 1.9}, {-0.34, 2.26, 3.2}, 0.16, 0.1);
+        cap(hut, -0.92, -0.28, 1.68, 2.32, 3.32, 3.32, 0.14);
+        for (int i = 0; i < 7; ++i) for (int k = 0; k < 3 - i % 2; ++k)  // firewood under the eaves
+            bar(hut, {-0.9 + i * 0.27, 2.56, 0.14 + k * 0.25 + (i % 2) * 0.12}, {-0.9 + i * 0.27, 2.86, 0.14 + k * 0.25 + (i % 2) * 0.12}, 0.12, 0.12, 0.16 + 0.2 * chance(i, k + 30), 6);
+        for (double y : {1.55, 1.72}) bar(hut, {2.72, y, -0.1}, {2.47, y + 0.05, 1.62}, 0.04, 0.03, 0.08, 4);  // skis by the door
+        for (int i = 0; i < 6; ++i) bar(hut, {2.72, -2.4 + i * 0.93, 1.98}, {2.72, -2.4 + i * 0.93, 1.98 - 0.14 - 0.3 * chance(i, 5)}, 0.025, 0.004, 0.9, 4);  // icicles
+
+        // 14 m, its top hewn flat, as in the Solid.
+        Shape& log = shapes[Log];
+        bar(log, {-7.05, 0, -0.42}, {7, 0, -0.38}, 0.42, 0.40, 0.10, 9);
+        quad(log, {-7, -0.3, 0.0}, {7, -0.3, 0.0}, {7, 0.3, 0.0}, {-7, 0.3, 0.0}, {0, 0, 1}, 0.62);
+        quad(log, {7.02, -0.28, -0.62}, {7.02, 0.28, -0.62}, {7.02, 0.24, -0.1}, {7.02, -0.24, -0.1}, {1, 0, 0}, 0.45);
+        for (int i = 0; i < 4; ++i) bar(log, {-4.0 + i * 2.7, i % 2 ? 0.3 : -0.3, -0.4}, {-3.7 + i * 2.7, i % 2 ? 1.0 : -0.95, -0.25 + 0.2 * chance(i, 3)}, 0.07, 0.02, 0.08, 4);
+
+        Shape& bench = shapes[Bench];
+        for (double y : {-0.7, 0.7}) bar(bench, {0, y, -0.4}, {0, y, 0.42}, 0.10, 0.10, 0.09, 6);
+        box(bench, {-0.2, -0.95, 0.40}, {0.2, 0.95, 0.47}, 0.10, 0.2);
+        cap(bench, -0.2, 0.2, -0.95, 0.35, 0.56, 0.56, 0.10);  // somebody brushed one end clear
+        bar(bench, {0.02, 0.62, 0.47}, {0.02, 0.62, 0.62}, 0.045, 0.04, 0.25, 7);  // and left a cup
+
+        Shape& cairn = shapes[Cairn];
+        for (int i = 0; i < 6; ++i) ball(cairn, {0.05 * chance(i, 1), 0.06 * chance(i, 2) - 0.03, 0.05 + i * 0.22}, 0.44 - i * 0.055, 0.15, 0.12 + 0.12 * chance(i, 6), 7);
+        ball(cairn, {0.02, 0, 1.36}, 0.15, 0.06, 0.8, 7);
+
+        // Its colour is the mark the ink pass leaves for the scarf's red only, so this one is just dark, with a pale cuff.
+        Shape& mitten = shapes[Mitten];
+        bar(mitten, {0, 0, -0.3}, {0.03, 0.02, 0.95}, 0.03, 0.022, 0.12, 5);
+        bar(mitten, {0.03, 0.02, 0.88}, {0.03, 0.02, 0.98}, 0.075, 0.075, 0.75, 7);
+        bar(mitten, {0.03, 0.02, 0.98}, {0.05, 0.02, 1.13}, 0.075, 0.085, 0.10, 7);
+        ball(mitten, {0.055, 0.02, 1.15}, 0.085, 0.09, 0.10, 7);
+        bar(mitten, {0.04, 0.08, 1.02}, {0.05, 0.15, 1.12}, 0.032, 0.026, 0.10, 5);
+
+        // Curled up, nose under tail.
+        Shape& fox = shapes[Fox];
+        for (int i = 0; i < 12; ++i) {
+            const double a = i * 0.40, r = 0.20 + 0.012 * i, fat = i < 7 ? 0.13 : 0.13 - 0.012 * (i - 7);
+            ball(fox, {r * std::cos(a), r * std::sin(a), 0.09}, fat, 0.12, i > 10 ? 0.8 : 0.24, 7);
+        }
+        ball(fox, {0.13, -0.17, 0.12}, 0.10, 0.09, 0.26, 7);
+        bar(fox, {0.10, -0.12, 0.13}, {0.0, 0.02, 0.10}, 0.06, 0.025, 0.4, 5);
+        for (double y : {-0.13, -0.24}) bar(fox, {0.17, y, 0.17}, {0.19, y - 0.01, 0.29}, 0.04, 0.004, 0.06, 4);
+
+        Shape& door = shapes[Door];
+        for (double y : {-0.95, 0.95}) bar(door, {0, y, -0.5}, {0, y, 2.25}, 0.09, 0.08, 0.09, 4);
+        bar(door, {0, -1.1, 2.25}, {0, 1.1, 2.27}, 0.09, 0.09, 0.09, 4);
+        cap(door, -0.12, 0.12, -1.1, 1.1, 2.44, 2.44, 0.12);
+        box(door, {0.05, 0.84, 0.0}, {1.62, 0.90, 2.1}, 0.2, 0.7);  // swung open downhill
+        for (double z : {0.25, 1.2}) for (double y : {0.83, 0.91}) quad(door, {0.3, y, z}, {1.4, y, z}, {1.4, y, z + 0.7}, {0.3, y, z + 0.7}, {0, y > 0.87 ? 1.0 : -1.0, 0}, 0.34);
+        ball(door, {1.5, 0.80, 1.05}, 0.045, 0.045, 0.75, 6);
+        cap(door, -0.45, 0.45, -0.6, 0.6, 0.05, 0.05, 0.06);  // the mat, snowed over
+
+        // Faces along x.
+        Shape& man = shapes[Snowman];
+        ball(man, {0, 0, 0.32}, 0.48, 0.42, 0.78, 10);
+        ball(man, {0, 0, 0.92}, 0.33, 0.31, 0.79, 10);
+        ball(man, {0.01, 0, 1.36}, 0.22, 0.21, 0.8, 9);
+        for (double y : {-0.08, 0.08}) ball(man, {0.19, y, 1.42}, 0.028, 0.028, 0.02, 6);
+        bar(man, {0.2, 0, 1.36}, {0.42, 0.01, 1.33}, 0.03, 0.004, 0.2, 5);
+        for (double z : {0.85, 1.0}) ball(man, {0.31, 0, z}, 0.03, 0.03, 0.03, 6);
+        for (double y : {-1.0, 1.0}) {
+            bar(man, {0, 0.28 * y, 1.0}, {0.12, 0.8 * y, 1.18}, 0.018, 0.010, 0.06, 4);
+            bar(man, {0.08, 0.63 * y, 1.12}, {0.02, 0.78 * y, 1.3}, 0.010, 0.005, 0.06, 3);
+        }
+
+        Shape& skis = shapes[Skis];
+        for (double y : {-1.0, 1.0}) {
+            bar(skis, {0.03 * y, -0.34 * y, -0.3}, {-0.03 * y, 0.36 * y, 1.62}, 0.05, 0.045, y > 0 ? 0.08 : 0.3, 4);
+            bar(skis, {-0.03 * y, 0.36 * y, 1.62}, {0.08, 0.42 * y, 1.78}, 0.045, 0.02, y > 0 ? 0.08 : 0.3, 4);
+            bar(skis, {0.35, 0.5 * y, -0.2}, {0.3, 0.56 * y, 1.15}, 0.014, 0.014, 0.06, 4);
+        }
+
+        Shape& goal = shapes[Goal];
+        for (double y : {-0.9, 0.9}) bar(goal, {0, y, -0.1}, {0, y, 0.95}, 0.035, 0.035, 0.05, 5);
+        bar(goal, {0, -0.9, 0.95}, {0, 0.9, 0.95}, 0.035, 0.035, 0.05, 5);
+        for (int i = 0; i <= 8; ++i) bar(goal, {0, -0.9 + i * 0.225, 0.95}, {-0.6, -0.9 + i * 0.225, 0}, 0.008, 0.008, 0.25, 3);
+        for (int i = 1; i <= 3; ++i) bar(goal, {-0.15 * i, -0.9, 0.95 - 0.237 * i}, {-0.15 * i, 0.9, 0.95 - 0.237 * i}, 0.008, 0.008, 0.25, 3);
+        bar(goal, {2.4, 0.8, 0.02}, {3.7, 0.1, 0.03}, 0.022, 0.022, 0.12, 4);  // a stick and a puck, left where the game stopped
+        bar(goal, {3.7, 0.1, 0.03}, {3.95, 0.16, 0.03}, 0.03, 0.03, 0.08, 4);
+        bar(goal, {4.3, 0.35, 0}, {4.3, 0.35, 0.035}, 0.05, 0.05, 0.02, 8);
     }
 
     // ---------- land ----------

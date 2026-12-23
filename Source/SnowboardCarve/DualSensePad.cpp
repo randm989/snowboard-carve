@@ -7,6 +7,8 @@
 #include <cfgmgr32.h>
 #include <hidsdi.h>
 #include "Windows/HideWindowsPlatformTypes.h"
+#undef near // windows.h makes these words vanish from every file compiled after this one
+#undef far
 
 /** Reads and writes run in the background, so the game never waits for the controller. */
 struct FDualSensePad::FDevice

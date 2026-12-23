@@ -5,9 +5,10 @@ import wasmBase64 from 'wasm';
 import models from 'models';
 import mountainBin from 'mountain';
 import { Look } from './look.js';
-import { hear, volume } from './sound.js';
+import { hear, around, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
+import { LifeView } from './life.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -152,16 +153,22 @@ function stand(mesh, address, count) {
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
-function beside() {
-  const kinds = sim.shapeKinds();
-  for (let i = 0; i < kinds; i++) {
-    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
+// Everything that stands in many places. On the mountain it casts live shadows, as there is no shade map there.
+function props(shadows) {
+  for (let i = 0; i < sim.shapeKinds(); i++) {
+    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i); if (!count) continue;
+    const mesh = new THREE.InstancedMesh(shape(i), propInk, count);
     if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
-    mesh.frustumCulled = false; world.add(mesh);
+    mesh.frustumCulled = false; mesh.castShadow = shadows; world.add(mesh);
   }
+}
+function beside() {
+  props(false);
+  const kinds = sim.shapeKinds();
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
+const life = new LifeView(sim, scene, propInk);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -171,7 +178,7 @@ function buildCourse() {
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
-  if (open) return;
+  if (open) { props(true); return; }
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
@@ -296,13 +303,13 @@ function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vi
 
 // ---------- run ----------
 let lastFall = 0, paused = true, muted = false;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
+const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3(), astray = new THREE.Vector3(), PELVIS = 4, middle = new THREE.Vector3();
 function settle() { // the rider has just been put somewhere
   if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
   if (chosen) sim.startOn(startAt[0], startAt[1], 5);
-  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
+  const s = read(); up.copy(s.up); camFrom.copy(s.pos); astray.set(0, 0, 0); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
@@ -317,6 +324,9 @@ function tune() {
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); sim.slope(+$('slope').value); settle(); };
 $('reset').onclick = e => { sim.restart(); settle(); e.target.blur(); };
+const showFall = (kind, toes) => { if (read().fall) { sim.restart(); settle(); } sim.showFall(kind, toes); }; // from wherever the rider is
+['washed out', 'over-edged', 'caught edge', 'crumpled', 'collided'].forEach((name, i) => { for (const side of ['heels', 'toes']) $('show').append(new Option(`${name}, ${side}`, `${i + 1} ${side}`)); });
+$('show').onchange = e => { const [kind, side] = e.target.value.split(' '); showFall(+kind, side === 'toes' ? 1 : -1); e.target.selectedIndex = 0; e.target.blur(); };
 
 function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
@@ -325,15 +335,19 @@ function draw(s, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
+  const now = performance.now() / 1000;
+  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s);
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
   const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
   if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
-  camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
+  // A body thrown clear of the board stays in the middle of the picture.
+  if (s.fall) middle.copy(bones[PELVIS].position).applyQuaternion(rider.quaternion).setY(0); else middle.set(0, 0, 0);
+  astray.lerp(middle, 1 - Math.exp(-dt / 0.2)); middle.copy(s.pos).add(astray);
+  camera.position.copy(middle).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
-  camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
+  camera.lookAt(middle.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
@@ -347,6 +361,7 @@ function lookAround(s) {
   if (name) ui.found(name);
 }
 
+const HEARD = 17; // what sim.sounds() gives: 7 loops, pitch and 9 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -355,7 +370,7 @@ function tick(dt, input) {
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  hear(doubles(sim.sounds(), 11));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -363,7 +378,7 @@ addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
 for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
 
 // The menus go first: they say whether the ride moves.
-const QUIET = new Array(11).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
   const now = ui.step(pad, dt);
@@ -372,6 +387,7 @@ function advance(dt) {
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69)); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { look.render(scene, camera); ui.draw(); }
@@ -385,7 +401,7 @@ const setPad = p => {
   fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
-  sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },

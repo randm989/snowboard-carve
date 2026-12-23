@@ -1,10 +1,12 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
+#include "../core/Ambience.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Daylight.h"
 #include "../core/GameUi.h"
 #include "../core/Lessons.h"
+#include "../core/Life.h"
 #include "../core/RiderSnow.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -15,7 +17,7 @@ using namespace board;
 static BoardSim sim;
 static Snow snow;
 static SoundFeel sound;
-static double hits[3];  // the loudest of each since the page last asked
+static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
@@ -32,6 +34,10 @@ static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
+static std::unique_ptr<Life> life;
+static std::unique_ptr<Ambience> air;
+static ShadeMap shade;  // the long shadows for `day`
+static Daylight day = daylights[0];
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
@@ -40,7 +46,13 @@ static void raise(CourseId id, double steepness) {
     if (course && course->id == id && steep == steepness) return;
     steep = steepness;
     course = std::make_unique<Course>(id, steepness);
+    life.reset();  // these read the scenery
+    air.reset();
     scenery = std::make_unique<Scenery>(*course);
+    life = std::make_unique<Life>(*course, *scenery);
+    life->setLight(day, &shade);
+    air = std::make_unique<Ambience>(*course, *scenery);
+    air->setLight(day);
     ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
@@ -63,6 +75,7 @@ static void resetRide() {
     sound.reset();
     coach.reset();
     animator.reset();
+    life->reset(sim.s);
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -76,6 +89,7 @@ static void returnToSpot() {
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
+    life->restored();
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
     hands = {};
@@ -123,15 +137,27 @@ EXPORT(step) void step(double lean, double left, double right, double twist) {
     }
     spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
-    const double now[] = {sound.caught, sound.landed, sound.fell};
-    for (int i = 0; i < 3; ++i) hits[i] = std::max(hits[i], now[i]);
+    for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
-EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, caught, landed, fell
+EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then each hit
     double* p = std::copy(std::begin(sound.level), std::end(sound.level), out);
     *p++ = sound.pitch;
     std::copy(std::begin(hits), std::end(hits), p);
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
+}
+// The mountain around the ride: the loudness of each bed, where the lift is, how many voices, then each: which, loud, pan, pitch.
+EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
+    static double said[5 + 16 * 4];
+    air->music = menu.settings.music;
+    air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
+    double* p = said;
+    for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
+    *p++ = air->liftPan;
+    *p++ = double(air->heard.size());
+    for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
+    air->heard.clear();
+    return said;
 }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
@@ -207,6 +233,8 @@ EXPORT(state) double* state() {
     return out;
 }
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
+// Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
+EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
     for (int i = 0; i < rider::BoneCount; ++i) {
@@ -220,7 +248,7 @@ EXPORT(restBones) const double* restBones() {
 EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
-    animator.update(sim.s, hands, sim.tune, dt);
+    animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -237,6 +265,11 @@ EXPORT(room) uint8_t* room(int size) { given.assign(size_t(size), 0); return giv
 EXPORT(mountainLoad) int mountainLoad(const uint8_t* data, int size) {
     const bool good = theMountain().load(data, size_t(size));
     given = {};
+    if (course && course->mountain) {  // begun before the mountain was here, so what stands on it is missing
+        course = nullptr;
+        raise(CourseId::Mountain, slope);
+        resetRide();
+    }
     return good;
 }
 EXPORT(trailCount) int trailCount() { return int(theMountain().trails.size()); }
@@ -287,6 +320,21 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
     }
     return many.data();
 }
+// How icy the snow is at the same spots, or 0 when none of it is.
+EXPORT(groundIce) const float* groundIce(double x0, double y0, double step, int nx, int ny) {
+    static std::vector<float> ice;
+    ice.assign(size_t(nx) * size_t(ny), 0);
+    bool any = false;
+    for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) if (const double k = theMountain().iceAt(x0 + i * step, y0 + j * step); k > 0) { ice[size_t(i) * size_t(ny) + size_t(j)] = float(k); any = true; }
+    return any ? ice.data() : nullptr;
+}
+EXPORT(placeCount) int placeCount() { return int(theMountain().places.size()); }
+EXPORT(place) const double* placeSpot(int i) { return &theMountain().places[size_t(i)].x; }  // x, y, how near finds it
+EXPORT(placeName) const char* placeName(int i) { return theMountain().places[size_t(i)].name.c_str(); }
+EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)].trail; }  // -1 when it is no line
+EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
+EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
+EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {
@@ -422,10 +470,24 @@ EXPORT(lessonMark) double* lessonMark(int i) {
     return out;
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
-static ShadeMap shade;
-static Daylight day = daylights[0];
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
+// Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
+EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
+    life->breathe(animator, sim.s);
+    life->update(sim.s, snow, dt);
+    life->draw(snow, liftSeconds);
+}
+EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0].x; }  // seven a vertex, three in a row a triangle
+EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
+EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
+EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print; then how many are flying, falling, prints, hares
+    const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : life->birdPlace(what);
+    const double v[] = {p.x, p.y, p.z, double(life->flying()), double(life->falling()), double(life->printCount()), double(life->hareAbout())};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(shadeSize) double* shadeSize() {
     const double v[] = {double(shade.columns), double(shade.rows), shade.x0, shade.y0, shade.cell};
     std::copy(std::begin(v), std::end(v), out);

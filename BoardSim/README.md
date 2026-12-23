@@ -47,11 +47,13 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 ## The open mountain
 
-`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, eight lines through the trees and about 127,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, ten lines through the trees, 15 places to find and about 126,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
 
 - **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
 - **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
 - **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
+- **Places to find:** `core/MountainPlaces.h` puts 15 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
 - **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
 
 After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
@@ -62,14 +64,15 @@ After changing the ground, the trees near lines or the wear, make the file again
 
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
-`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
+`Scenery` adds the light, sky, far ridges and what stands at the places here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
 
 ## Rider pose
 
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
 
 - **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
-- **Falling:** each `Fall` has its own sequence for each side, and starts from the pose the rider was in. Washed out slides down onto a hip or forearms. Over-edged throws the rider right over. A caught edge slaps them flat and whips the board up behind. Crumpled folds them straight down onto the board. Collided carries them over the end of it.
+- **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps the five telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way. Once still, the rider breathes, then lifts the head to look about.
+- **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 - **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
 
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
@@ -92,6 +95,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_pose.cpp -o test_pose && ./test_pose
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ambience.cpp -o test_ambience && ./test_ambience
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_spots.cpp -o test_spots && ./test_spots
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_coach.cpp -o test_coach && ./test_coach
@@ -101,9 +105,9 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 `playtest/` sends riders of rising skill down every course and reports where and why they fall, which single skill would help a beginner most, and how many falls sounded a warning too late to act on.
 
-    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
 
-They use the stick and triggers with a person's delay and errors. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
 ## Browser page
 
@@ -130,7 +134,17 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
+Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, and each kind of fall has its own.
+
+`core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
+
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
+
+## Small living things
+
+`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey and people on the lift. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
 ## The fall coach
 

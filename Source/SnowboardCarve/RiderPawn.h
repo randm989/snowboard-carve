@@ -76,8 +76,8 @@ private:
 	ui::RideView GetRideView() const;
 	void ShowCursor(bool bShow);
 	void StoreSettings() const;
-	/** Nothing moves, sounds or pushes back behind a menu. */
-	void HoldStill();
+	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */
+	void HoldStill(double DeltaSeconds);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -104,6 +104,7 @@ private:
 	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
+	FVector Astray = FVector::ZeroVector; // how far a fallen body lies from the ride, eased, in centimetres
 	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands

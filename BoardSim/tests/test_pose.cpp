@@ -92,6 +92,70 @@ int main() {
         for (int i = 0; i < 180; ++i) { rider.update(s, {}, tune, dt, true); holdsTogether(rider, where + " getting up"); }
         check(rider.pose[Head].pos.z > 1.3, where + ": did not get up");
     }
+    // Real falls at speed on real ground, bumps, banks and trees included. The body lands on the
+    // snow, stays with the ride, ends up still, and is the same every time.
+    std::array<std::array<Vec3, 4>, 11> shapes{};
+    for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun, board::CourseId::Park}) {
+        const board::Course course(id);
+        for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
+            const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes") + " at " + std::to_string(int(speed)) + " m/s on level " + std::to_string(int(id));
+            const board::Ground start = course.sample(20, 1);
+            board::BoardSim sim;
+            sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
+            Animator rider, again;
+            for (int i = 0; i < 40; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
+            sim.s.fall = board::Fall(kind);
+            sim.s.lean = 0.6 * side;
+            Vec3 hips;
+            double moved = 0, deepest = 0, astray = 0;
+            for (int i = 0; i < 540; ++i) {
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+                rider.update(sim.s, {}, sim.tune, dt, false, &course);
+                if (i == 30) again = rider;  // as a saved spot would
+                else if (i > 30 && i < 90) again.update(sim.s, {}, sim.tune, dt, false, &course);
+                if (i == 89) check(length(again.pose[Head].pos - rider.pose[Head].pos) == 0, where + ": a copy fell differently");
+                holdsTogether(rider, where);
+                const Vec3 right = cross(sim.s.up, sim.s.heading);
+                for (Bone b : {Pelvis, Spine3, Head, HandL, HandR, CalfL, CalfR}) {
+                    const Vec3& p = rider.pose[size_t(b)].pos;
+                    const Vec3 at = sim.s.pos + sim.s.heading * p.x + right * p.y + sim.s.up * p.z;
+                    deepest = std::min(deepest, at.z - course.hill(at.x, at.y));
+                }
+                astray = std::max(astray, length(rider.pose[Pelvis].pos));
+                moved = length(rider.pose[Pelvis].pos - hips) / dt;
+                hips = rider.pose[Pelvis].pos;
+                if (i == 27 && speed == 7 && id == board::CourseId::BunnyHill)
+                    shapes[size_t(kind * 2 + (side > 0) - 1)] = {hips, rider.pose[Head].pos, rider.pose[Board].pos, rider.pose[Board].turn * Vec3{0, 0, 1}};
+            }
+            check(deepest > -0.15, where + ": went " + std::to_string(-deepest) + " m under the snow");
+            check(astray < 4.5, where + ": strayed " + std::to_string(astray) + " m from the ride");
+            check(length(sim.s.vel) > 0 || moved < 0.4, where + ": never lay still");
+        }
+    }
+    // Each kind has to read as itself, both ways. A crumple or a collision goes the same way from either edge.
+    for (int side : {0, 1}) for (int a = 1; a <= 5; ++a) for (int b = a + 1; b <= 5; ++b) {
+        double apart = 0;
+        for (size_t i = 0; i < 4; ++i) apart += length(shapes[size_t(a * 2 + side - 1)][i] - shapes[size_t(b * 2 + side - 1)][i]);
+        check(apart > 0.8, std::string(names[a]) + " and " + names[b] + " look alike: " + std::to_string(apart));
+    }
+    // The hands get between the rider and the snow: a slow fall onto the toes meets it with them first.
+    {
+        const board::Course course(board::CourseId::BunnyHill);
+        board::BoardSim sim;
+        const board::Ground start = course.sample(0, 0);
+        sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 4);
+        Animator rider;
+        for (int i = 0; i < 40; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
+        sim.s.fall = board::Fall::WashedOut;
+        sim.s.lean = 0.6;
+        double hands = 9;
+        for (int i = 0; i < 90 && !rider.ragdoll().touched; ++i) {
+            for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            rider.update(sim.s, {}, sim.tune, dt, false, &course);
+            hands = std::min({hands, rider.pose[HandL].pos.z, rider.pose[HandR].pos.z});
+        }
+        check(rider.ragdoll().touched && hands < 0.12, "a hand does not meet the snow before the body: " + std::to_string(hands));
+    }
     std::printf(failures ? "%d pose checks failed\n" : "All pose checks passed\n", failures);
     return failures != 0;
 }
