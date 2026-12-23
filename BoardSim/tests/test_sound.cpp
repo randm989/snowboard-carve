@@ -78,6 +78,19 @@ int main() {
           double all = 0; for (int i = S::Landed; i <= S::Clapped; ++i) all += sound.hit[i];
           CHECK(sound.hit[heard[k]] > 0.75 * all && all > 0.5, "landing %d sounds like its ground: %.2f of %.2f", k, sound.hit[heard[k]], all);
       } }
+    { // Unsteady hands: the strain comes and goes several times a second.
+      SoundFeel sound; State s; s.vel = {8, 0, 0}; s.lean = 0.4; s.balancedLean = 0.2; int starts = 0; bool on = false;
+      for (int i = 0; i < 480; ++i) {
+          s.strain = 0.6 + 0.6 * std::sin(i / 120.0 * 6.2832 * 4); sound.update(s, surfaces::groomed, 1.0 / 120);
+          const double w = sound.level[S::Slipping]; if (!on && w > 0.25) on = true, ++starts; else if (on && w < 0.15) on = false;
+      }
+      CHECK(starts == 1, "a wobble is one warning, not a string of chirps: %d", starts); }
+    { // The same fall speed after a hop and after a jump, then an edge that catches twice in quick succession.
+      const auto land = [](double air) { SoundFeel sound; State s; s.vel = {8, 0, -1}; s.airborne = true; s.airTime = air; sound.update(s, surfaces::groomed, 1.0 / 120); s.airborne = false; sound.update(s, surfaces::groomed, 1.0 / 120); return sound.hit[S::Landed]; };
+      CHECK(land(0.5) > 2 * land(0.12), "a hop is quieter than a jump: %.2f, %.2f", land(0.12), land(0.5));
+      SoundFeel sound; State s; s.vel = {8, 0, 0}; int thuds = 0;
+      for (int i = 0; i < 180; ++i) { s.catching = i % 30 < 10 && (i < 60 || i > 140); sound.update(s, surfaces::groomed, 1.0 / 120); thuds += sound.hit[S::Caught] > 0; }
+      CHECK(thuds == 2, "a stuttering catch thuds once, a later one again: %d", thuds); }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }
