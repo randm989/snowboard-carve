@@ -7,7 +7,7 @@ import spraySource from '../../Look/spray.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
 
-const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 700;
+const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500;
 const HLSL = `
 #define float2 vec2
 #define float3 vec3
@@ -49,18 +49,19 @@ export class Look {
     const flying = new THREE.BufferGeometry();
     flying.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3));
     flying.setAttribute('kind', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3)); // volume, age, id
+    flying.setAttribute('going', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3)); // velocity
     this.spray = new THREE.Points(flying, new THREE.ShaderMaterial({ depthWrite: false, transparent: true, // paint has no outline
       uniforms: { splats: { value: splats }, tall: { value: 1 } },
-      vertexShader: `attribute vec3 kind; uniform float tall; varying vec2 sheet, turn; varying vec2 paint;
+      vertexShader: `attribute vec3 kind, going; uniform float tall; varying vec2 sheet, turn; varying vec2 paint; varying float thin;
         ${HLSL} ${spraySource}
         void main() {
-          float a = kind.z * 2.4; turn = vec2(cos(a), sin(a)); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.z), look.y);
+          thin = ClumpStretch(length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.z), look.y);
           vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
           gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, 200.0);
         }`,
-      fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint;
+      fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint; varying float thin;
         void main() {
-          vec2 q = gl_PointCoord - 0.5; q = vec2(q.x * turn.x - q.y * turn.y, q.x * turn.y + q.y * turn.x) + 0.5;
+          vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(q.x * turn.x + q.y * turn.y, (q.y * turn.x - q.x * turn.y) * thin) + 0.5;
           if (min(q.x, q.y) < 0.02 || max(q.x, q.y) > 0.98) discard;
           gl_FragColor = vec4(vec3(paint.x), paint.y * texture2D(splats, sheet + q * 0.25).r);
         }` }));
@@ -121,9 +122,9 @@ export class Look {
     if (hole.x !== mx || hole.y !== my || this.course !== s.course) this.lay(mx, my);
     hole.set(mx, my); this.course = s.course;
 
-    const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 6), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind;
-    for (let i = 0; i < n; i++) { p.setXYZ(i, g[i * 6 + 1], g[i * 6 + 2], -g[i * 6]); k.setXYZ(i, g[i * 6 + 3], g[i * 6 + 4], g[i * 6 + 5]); }
-    p.needsUpdate = k.needsUpdate = true; geo.setDrawRange(0, n);
+    const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
+    for (let i = 0; i < n; i++) { const a = i * 9; p.setXYZ(i, g[a + 1], g[a + 2], -g[a]); k.setXYZ(i, g[a + 3], g[a + 4], g[a + 5]); v.setXYZ(i, g[a + 7], g[a + 8], -g[a + 6]); }
+    p.needsUpdate = k.needsUpdate = v.needsUpdate = true; geo.setDrawRange(0, n);
   }
 
   lay(mx, my) {

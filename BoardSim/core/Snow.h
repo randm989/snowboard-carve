@@ -16,12 +16,13 @@ struct SnowTuning {
     double riderMass = 80;        // kg, with the board
     double strength = 266000;     // how fast groomed snow stiffens as it is pressed, N/m^2 per m
     double boardLength = 1.24;    // touching the snow, m
-    double bodyLength = 1.5, bodyWidth = 0.5;  // a rider lying in the snow, m
+    double bodySink = 0.12;       // deepest a falling body goes in, m
     double packed = 0.5;          // share of the pressed snow that packs down where it is
     double repose = 0.84;         // steepest a loose heap stands, rise over run
-    double carveThrow = 0.15;     // share of pushed snow a fast, clean carve throws
-    double skidThrow = 0.6;       // share a fast skid throws
+    double carveThrow = 0.35;     // share of pushed snow a fast, clean carve throws
+    double shoveThrow = 0.65;     // share thrown by anything driven fast into the snow, across it or down
     double airDrag = 1.6;         // slowing of flying grains, 1/s
+    double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
 
 // A clump of flying snow.
@@ -30,6 +31,13 @@ struct Grain {
     double volume = 0;  // m^3
     double age = 0;     // s
     uint32_t id = 0;    // steady for its whole flight, to pick a shape by
+    bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
+};
+
+// A round part of whatever is tumbling in the snow.
+struct Limb {
+    Vec3 pos;
+    double radius = 0;
 };
 
 class Snow {
@@ -41,7 +49,7 @@ public:
     };
     static constexpr int size = 1024;         // cells each way; the grid wraps round as the rider moves
     static constexpr double cell = 0.04;      // m
-    static constexpr int maxGrains = 700;
+    static constexpr int maxGrains = 1500;
 
     SnowTuning tune;
     std::vector<Cell> cells = std::vector<Cell>(size_t(size) * size);
@@ -59,7 +67,9 @@ public:
     void reset(const Vec3& at) {
         cells.assign(cells.size(), Cell{});
         grains.clear();
-        sink = loft_ = packedVolume = lostVolume = 0;
+        before_ = {};
+        limbs_.clear();
+        sink = loft_ = drive_ = packedVolume = lostVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
         dirtyFrom = 0;
@@ -75,25 +85,33 @@ public:
     void step(const State& s, const Tuning& ride, const Ground& ground, const Course& course, double dt) {
         follow(s.pos);
         sink = 0;
+        // How fast the board is being driven down into the snow. The legs take that up over the
+        // same moment that the physics gives them.
+        drive_ = s.airborne ? 0 : std::max(-dot(before_, s.up), drive_ * std::exp(-dt / ride.absorbTime));
+        before_ = s.vel;
         // Everything the ground pushes back with, sideways as well as up.
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
-        if (!s.airborne && s.load > 0 && ground.surface.loose > 0) {
-            const Vec3 right = cross(s.up, s.heading);
-            if (s.fall == Fall::None) {
-                sink = press(s, right, s.heading, tune.boardLength, 2 * ride.halfWidth, s.edge, load, ground);
-            } else if (length(s.vel) > 0.05) {
-                const double side = s.lean < 0 ? -1 : 1;
-                State body = s;
-                body.pos = s.pos + right * (side * tune.bodyLength / 2);
-                press(body, right, s.heading, tune.bodyWidth, tune.bodyLength, 0, load, ground);
-            }
-        }
+        if (s.fall == Fall::None) limbs_.clear();
+        if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
+            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground);
         fly(course, dt);
+    }
+
+    // After a fall it is the body that meets the snow. Call once a frame with the same parts in
+    // the same order, where they are in the world. Whatever is under the surface digs in, and
+    // throws snow by how fast it got there.
+    void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) {
+        if (limbs_.size() == limbs.size() && dt > 0)
+            for (size_t i = 0; i < limbs.size(); ++i) dig(limbs[i], (limbs[i].pos - limbs_[i].pos) * (1 / dt), course);
+        limbs_ = limbs;
     }
 
 private:
     int centreX_ = 0, centreY_ = 0;
-    double loft_ = 0;  // snow thrown but not yet split into grains
+    double loft_ = 0;   // snow thrown but not yet split into grains
+    double drive_ = 0;  // m/s
+    Vec3 before_;       // last velocity
+    std::vector<Limb> limbs_;
     uint32_t seed_ = 7;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -132,8 +150,10 @@ private:
         edit(ix, iy) = Cell{};
     }
 
-    // Pushes a flat, tilted plate into the snow. Returns how deep its lowest edge goes.
-    double press(const State& s, const Vec3& right, const Vec3& along, double len, double width, double tilt, double load, const Ground& ground) {
+    // Pushes the board into the snow. Returns how deep its lowest edge goes.
+    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground) {
+        const Vec3& along = s.heading;
+        const double len = tune.boardLength, tilt = s.edge;
         const double loose = ground.surface.loose;
         const double strength = tune.strength / (loose * loose * loose * loose);
         const double force = load * tune.riderMass;
@@ -172,8 +192,9 @@ private:
         if (moved <= 0) return depth;
 
         // The base pushes snow away from the edge that is in it, and a skidding board pushes it
-        // the way it slides.
-        const double thrown = std::min(0.8, tune.carveThrow * smooth(speed / 10) * smooth(std::fabs(tilt) / 0.4) + tune.skidThrow * smooth(std::fabs(slip) / 4));
+        // the way it slides. A landing squeezes it out on both sides.
+        const double carving = smooth(speed / 10) * smooth(std::fabs(tilt) / 0.4);
+        const double thrown = std::min(0.8, tune.carveThrow * carving + tune.shoveThrow * smooth(std::hypot(slip, drive_) / 4));
         const double away = std::fabs(slip) > 0.3 ? (slip < 0 ? -1 : 1) : -side;
         loft_ += moved * thrown;
         const double shoved = moved * (1 - thrown);
@@ -188,7 +209,7 @@ private:
             drop(p.x, p.y, shoved / spots);
         }
         settle(s.pos, reach + 0.3);
-        launch(s, right, along, len, away, slip, speed, half);
+        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * carving, half);
         return depth;
     }
 
@@ -222,24 +243,68 @@ private:
         }
     }
 
-    void launch(const State& s, const Vec3& right, const Vec3& along, double len, double away, double slip, double speed, double half) {
-        const double clump = 6e-6;
-        int count = std::min({int(loft_ / clump), 10, maxGrains - int(grains.size())});
+    // out: how fast the board pushes snow sideways, m/s.
+    void launch(const State& s, const Vec3& right, double away, double out, double half) {
+        const int count = std::min({int(loft_ / clump), 20, maxGrains - int(grains.size())});
         if (count <= 0) return;
-        const double each = loft_ / count;
+        const double each = loft_ / count, both = drive_ / (drive_ + out + 1e-9);
         loft_ = 0;
-        // Thrown the way the board pushes, a little faster than it slides, with some of its run.
-        const double out = std::fabs(slip) * 1.15 + speed * 0.12;
         for (int i = 0; i < count; ++i) {
-            Grain g;
-            // Most of it leaves from under the back foot, where the board bears hardest.
-            const double u = (random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * len * s.travel;
-            g.pos = s.pos + along * u + right * (away * half) + s.up * 0.03;
-            g.vel = right * (away * out * random(0.4, 1.1)) + s.up * (out * random(0.25, 0.95) + random(0.2, 0.7)) + s.vel * random(0.25, 0.65);
-            g.volume = each;
-            g.id = ++nextId_;
-            grains.push_back(g);
+            // Most of it leaves from under the back foot, where the board bears hardest. A
+            // landing throws from the whole length.
+            const bool squeezed = random() < both;
+            const double u = (!squeezed && random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * tune.boardLength * s.travel;
+            const double way = squeezed && random() < 0.5 ? -away : away, push = squeezed ? drive_ * 0.8 : out;
+            throwGrain(s.pos + s.heading * u + right * (way * half) + s.up * 0.03,
+                       right * (way * push * random(0.4, 1.1)) + s.up * (push * random(0.25, 0.95) + random(0.2, 0.7)) + s.vel * random(0.25, 0.65), each);
         }
+    }
+
+    // One round part of a falling body, moving at vel.
+    void dig(const Limb& limb, Vec3 vel, const Course& course) {
+        const Vec3& p = limb.pos;
+        const double speed = length(vel), r = limb.radius, hill = course.hill(p.x, p.y);
+        if (p.z - r > hill + heightAt(p.x, p.y) || course.surfaceAt(p.x, p.y).loose <= 0) return;
+        if (speed > 9) vel = vel * (9 / speed);  // a pose can jump, a body cannot
+        const double sx = (course.hill(p.x + cell, p.y) - hill) / cell, sy = (course.hill(p.x, p.y + cell) - hill) / cell;
+        double moved = 0;
+        for (int iy = index(p.y - r); iy <= index(p.y + r); ++iy) {
+            for (int ix = index(p.x - r); ix <= index(p.x + r); ++ix) {
+                const double dx = (ix + 0.5) * cell - p.x, dy = (iy + 0.5) * cell - p.y, across = dx * dx + dy * dy;
+                if (across > r * r || !inside(ix, iy)) continue;
+                const double base = std::max(-tune.bodySink, p.z - std::sqrt(r * r - across) - (hill + sx * dx + sy * dy));
+                const double over = at(ix, iy).height - base;
+                if (over <= 0) continue;
+                Cell& c = edit(ix, iy);
+                const double pressed = (over - std::min(over, std::max(0.0, double(c.height)))) * tune.packed;
+                c.height = float(base);
+                c.worn = float(std::min(1.0, c.worn + over / 0.04));
+                packedVolume += pressed * cell * cell;
+                moved += (over - pressed) * cell * cell;
+            }
+        }
+        if (moved <= 0) return;
+        const double thrown = moved * tune.shoveThrow * smooth(speed / 4), push = std::min(speed, 9.0) * 0.5;
+        const int count = std::min(int(thrown / clump), std::min(60, maxGrains - int(grains.size())));
+        for (int i = 0; i < count; ++i) {
+            const double turn = random(0, 6.2832);
+            const Vec3 out{std::cos(turn), std::sin(turn), 0};
+            throwGrain({p.x + out.x * r, p.y + out.y * r, hill + sx * out.x * r + sy * out.y * r + 0.03},
+                       out * (push * random(0.2, 0.9)) + Vec3{vel.x, vel.y, 0} * random(0.3, 0.8) + Vec3{0, 0, push * random(0.3, 1.0) + 0.3}, thrown / count);
+        }
+        const double left = (moved - (count > 0 ? thrown : 0)) / 16;
+        for (int i = 0; i < 16; ++i) { const double turn = random(0, 6.2832), away = r * random(1.0, 1.4); drop(p.x + std::cos(turn) * away, p.y + std::sin(turn) * away, left); }
+        settle(p, r + 0.3);
+    }
+
+    static constexpr double clump = 1e-5;  // smallest worth drawing, m^3
+    void throwGrain(const Vec3& pos, const Vec3& vel, double volume) {
+        Grain g;
+        g.pos = pos;
+        g.vel = vel;
+        g.volume = volume;
+        g.id = ++nextId_;
+        grains.push_back(g);
     }
     uint32_t nextId_ = 0;
 
@@ -247,7 +312,8 @@ private:
         for (size_t i = 0; i < grains.size();) {
             Grain& g = grains[i];
             g.age += dt;
-            g.vel = g.vel * std::exp(-tune.airDrag * dt) + Vec3{0, 0, -9.81 * dt};
+            const double drag = g.mist() ? tune.mistDrag : tune.airDrag, fall = g.mist() ? tune.mistFall * tune.mistDrag : 9.81;
+            g.vel = g.vel * std::exp(-drag * dt) + Vec3{0, 0, -fall * dt};
             g.pos = g.pos + g.vel * dt;
             if (g.pos.z > course.height(g.pos.x, g.pos.y) + heightAt(g.pos.x, g.pos.y)) { ++i; continue; }
             if (course.surfaceAt(g.pos.x, g.pos.y).loose > 0) drop(g.pos.x, g.pos.y, g.volume); else lostVolume += g.volume;

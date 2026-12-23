@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Snow.h"
+#include "RiderSnow.h"
 #include "SnowCover.generated.h"
 
 class UMaterialInstanceDynamic;
@@ -28,6 +28,8 @@ public:
 
 	void Reset(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
+	/** Lets the snow give way to a fallen rider's body. Call once a frame, after posing it. */
+	void Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
 	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
 
 	/** How deep the board is, in metres. */

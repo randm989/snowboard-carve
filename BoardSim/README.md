@@ -80,7 +80,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 ## Snow
 
-`core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. `tests/test_snow.cpp` checks it.
+`core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands. Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
 
 ## The ink look
 

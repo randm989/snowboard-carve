@@ -226,6 +226,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	SendFeel(DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
+	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
