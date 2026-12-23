@@ -1,5 +1,5 @@
-# Compiles the game in Unreal and runs its automated tests, without graphics. Needs two secrets, EPIC_GHCR_USER and
-# EPIC_GHCR_TOKEN, for Epic's own engine image; until they are set it does nothing.
+# Compiles the game in Unreal and runs its automated tests, without graphics. Needs one secret,
+# EPIC_GHCR_TOKEN, for Epic's own engine image; until it is set it does nothing.
 name: Unreal
 on:
   push:
@@ -16,7 +16,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      EPIC_GHCR_USER: ${{ secrets.EPIC_GHCR_USER }}
       EPIC_GHCR_TOKEN: ${{ secrets.EPIC_GHCR_TOKEN }}
     steps:
       - if: env.EPIC_GHCR_TOKEN == ''

@@ -27,6 +27,7 @@ jobs:
             echo "::error::Does not merge with claude/next: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
             exit 1
           fi
+      - run: bash .github/public-scan.sh
       - run: bash .github/core-tests.sh
   windows:
     name: Microsoft's compiler

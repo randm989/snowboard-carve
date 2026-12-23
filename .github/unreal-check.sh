@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the game with Epic's Linux engine and runs its automated tests without graphics, from the repository root.
 # Epic's engine is not ours to show, so its output stays on this machine: only lines about our own files and the
-# names and results of our tests are printed. Needs EPIC_GHCR_USER and EPIC_GHCR_TOKEN in the environment.
+# names and results of our tests are printed. Needs EPIC_GHCR_TOKEN in the environment.
 set -euo pipefail
 image=ghcr.io/epicgames/unreal-engine:dev-slim-5.9
 engine=${ENGINE_DIR:-$HOME/ue}
@@ -12,7 +12,7 @@ curl -fsSL -o "$work/crane.tgz" https://github.com/google/go-containerregistry/r
 echo "c1d593d01551f2c9a3df5ca0a0be4385a839bd9b86d4a76e18d7b17d16559127  $work/crane.tgz" | sha256sum -c --quiet
 tar -xzf "$work/crane.tgz" -C "$work" crane
 export DOCKER_CONFIG=$work/docker
-if ! echo "$EPIC_GHCR_TOKEN" | "$work/crane" auth login ghcr.io -u "$EPIC_GHCR_USER" --password-stdin >/dev/null 2>&1 ||
+if ! echo "$EPIC_GHCR_TOKEN" | "$work/crane" auth login ghcr.io -u "${GITHUB_REPOSITORY_OWNER:-randm989}" --password-stdin >/dev/null 2>&1 ||
 	! "$work/crane" digest --platform linux/amd64 "$image" >/dev/null 2>"$work/digest"; then
 	echo "::error::Epic's engine can't be fetched. Is GitHub linked to Epic, the invitation to EpicGames accepted, and the token still valid?"
 	exit 1
