@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
+#include "GameUi.h"
 #include "KeyAxis.h"
 #include "RiderPose.h"
 #include "RiderPawn.generated.h"
@@ -35,23 +36,22 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	const board::State& GetState() const { return Sim.s; }
-	const FRideInput& GetRideInput() const { return RideInput; }
-	double GetMaxLean() const { return Sim.tune.maxLean; }
-	int32 GetCourseNumber() const { return CourseNumber; }
-	double GetRideTime() const { return RideTime; }
-	bool HasDualSense() const { return DualSense.IsConnected(); }
-	double GetFinishTime() const { return FinishTime; }
+	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
+	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
-	/** Toes on the left. Changes which way the rider faces, not the physics. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
-	/** Holds each pose for a few frames, like the trailer. The ride itself stays smooth. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bOnTwos = false;
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bShowBalancedLean = true;
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
 	void ChooseCourse(int32 Number);
 	void ResetRide();
+	/** Hands the menus this frame's input and does what they ask for. */
+	void RunMenus(double DeltaSeconds);
+	ui::MenuInput ReadMenuInput();
+	ui::RideView GetRideView() const;
+	void ShowCursor(bool bShow);
+	void StoreSettings() const;
+	/** Nothing moves, sounds or pushes back behind a menu. */
+	void HoldStill();
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -61,6 +61,7 @@ private:
 	rider::Animator Animator;
 	board::TriggerFeel Feel;
 	FDualSensePad DualSense;
+	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
@@ -73,7 +74,8 @@ private:
 	double RideTime = 0.0;
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
-	int32 CourseNumber = 0; // 1 to 4 once one is chosen
+	bool bCursor = false;
+	bool bOtherPad = false; // an Xbox-style controller has been used
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board

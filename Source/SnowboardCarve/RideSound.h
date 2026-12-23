@@ -52,6 +52,7 @@ public:
 	void Play();
 
 	bool bMuted = false;
+	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
 
 private:
 	board::SoundFeel Feel;

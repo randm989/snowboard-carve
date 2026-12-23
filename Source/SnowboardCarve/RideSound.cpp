@@ -53,7 +53,7 @@ void URideSoundPlayer::Step(const board::State& State, const board::Surface& Und
 
 void URideSoundPlayer::Play()
 {
-	const float Volume = bMuted ? 0.0f : GetDefault<URideSound>()->Volume;
+	const float Volume = bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness;
 	for (int32 Index = 0; Index < Loops.Num(); ++Index)
 	{
 		if (UAudioComponent* Loop = Loops[Index])
