@@ -101,9 +101,9 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 `playtest/` sends riders of rising skill down every course and reports where and why they fall, which single skill would help a beginner most, and how many falls sounded a warning too late to act on.
 
-    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
 
-They use the stick and triggers with a person's delay and errors. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
 ## Browser page
 
