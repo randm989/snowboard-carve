@@ -1,6 +1,7 @@
 // Rides every level with the other people on it, and without them, to see whether they spoil a
-// learner's run. Each skill rides twice in company: once steering around people it can see, and
-// once never looking, which is the worst a player could do.
+// learner's run. Each skill rides three times in company: steering around people it can see, never
+// looking, which is the worst a player could do, and steering around people it cannot touch, which
+// shows how many of the falls come from the scripted rider's own dodging.
 //   g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/crowded.cpp -o crowded && ./crowded [rides] [hard] [crowd] [level]
 // hard and crowd are the ones in RidersTuning, to try others. Level is counted from 0; all without it.
 #include "../core/Riders.h"
@@ -12,9 +13,9 @@
 using namespace playtest;
 
 constexpr double dt = 1.0 / 120;
-enum Company { Alone, Looking, Blind };
+enum Company { Alone, Looking, Blind, Ghosts, Companies };
 
-struct Run { bool done = false; double x = 0, seconds = 0, close = 0; Riders::Doing hit = Riders::Doing::Ride; bool struck = false; double struckAt = 0; int ranInto = 0; };
+struct Run { bool done = false; double x = 0, seconds = 0, close = 0; Riders::Doing hit = Riders::Doing::Ride; bool struck = false; double struckAt = 0; int brushes = 0; double nearest = 1e9; Fall fall = Fall::None; };
 
 static Run ride(const Course& c, double level, unsigned seed, Company company, const RidersTuning& tune) {
     BoardSim b;
@@ -29,7 +30,7 @@ static Run ride(const Course& c, double level, unsigned seed, Company company, c
     Run r;
     for (; r.seconds < 240 && b.s.fall == Fall::None && b.s.pos.x < c.length; r.seconds += dt) {
         rider.others().clear();
-        if (company == Looking) for (auto& p : people.people()) {
+        if (company == Looking || company == Ghosts) for (auto& p : people.people()) {
             const State& o = p->sim.s;
             const Vec3 to = o.pos - b.s.pos;
             if (to.x > -1 && length(to) < 30) rider.others().push_back({o.pos.x, o.pos.y, o.fall == Fall::None ? o.vel.x : 0, o.fall == Fall::None ? o.vel.y : 0, 1.5});
@@ -46,13 +47,17 @@ static Run ride(const Course& c, double level, unsigned seed, Company company, c
             if (away < 1.5) r.close += dt;
             if (away < nearest) { nearest = away; for (auto& d : doing) if (d.first == p.get()) r.hit = d.second; }
         }
-        for (const Riders::Event& e : people.events) r.ranInto += e.what == Riders::Event::Bumped;
         people.events.clear();
+        if (company == Ghosts) people.struck = false, people.nudge = 0;
+        if (people.nudge != 0) ++r.brushes;
+        b.s.leanRate += people.nudge;
+        people.nudge = 0;
+        r.nearest = nearest;
         if (people.struck) { r.struck = true; r.struckAt = b.s.pos.x; break; }
     }
     r.x = b.s.pos.x;
+    r.fall = b.s.fall;
     r.done = !r.struck && b.s.fall == Fall::None && b.s.pos.x >= c.length;
-    if (r.struck) --r.ranInto;  // that one was the player's doing
     return r;
 }
 
@@ -64,7 +69,7 @@ int main(int argc, char** argv) {
     const int only = argc > 4 ? std::atoi(argv[4]) : -1;
     int number = 0;
     const double skills[] = {0.3, 0.6, 1.0};
-    struct Row { const Level* level; double skill; std::vector<Run> runs[3]; };
+    struct Row { const Level* level; double skill; std::vector<Run> runs[Companies]; };
     std::vector<Row> rows;
     for (const Level& l : levels) if (l.id != CourseId::Mountain && (only < 0 || only == number++)) for (double s : skills) { rows.push_back({&l, s, {}}); for (auto& r : rows.back().runs) r.resize(size_t(rides)); }
     std::atomic<size_t> next{0};
@@ -73,19 +78,27 @@ int main(int argc, char** argv) {
         for (size_t n; (n = next++) < rows.size() * size_t(rides);) {
             Row& row = rows[n / size_t(rides)];
             const Course c(row.level->id);
-            for (Company k : {Alone, Looking, Blind}) row.runs[k][n % size_t(rides)] = ride(c, row.skill, unsigned(n % size_t(rides)), k, tune);
+            for (Company k : {Alone, Looking, Blind, Ghosts}) row.runs[k][n % size_t(rides)] = ride(c, row.skill, unsigned(n % size_t(rides)), k, tune);
         }
     });
     for (std::thread& t : crew) t.join();
-    std::printf("                       finish            average m         rode into somebody, of %d   people who ran\nlevel          skill   alone look blind  alone look blind  look blind  (resting) at m   into the player\n", rides);
+    static const char* const names[] = {"alone", "steering", "never looking", "untouchable"};
+    static const char* const falls[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
+    std::printf("Of %d rides each. Near: somebody was within 6 m at the fall.\n", rides);
     for (const Row& row : rows) {
-        double done[3] = {}, x[3] = {}, where = 0;
-        int struck[3] = {}, resting = 0, into = 0;
-        for (int k = 0; k < 3; ++k) for (const Run& r : row.runs[k]) {
-            done[k] += 100.0 * r.done / rides; x[k] += r.x / rides; struck[k] += r.struck; into += r.ranInto;
-            if (r.struck) { where += r.struckAt; resting += r.hit != Riders::Doing::Ride; }
+        std::printf("%s, skill %.1f\n", row.level->name, row.skill);
+        for (int k = 0; k < Companies; ++k) {
+            int done = 0, hit = 0, resting = 0, brushes = 0, near = 0, kinds[7] = {};
+            double x = 0;
+            for (const Run& r : row.runs[k]) {
+                done += r.done; x += r.x / rides; brushes += r.brushes;
+                if (r.struck) { ++hit; resting += r.hit != Riders::Doing::Ride; }
+                else if (!r.done) { ++kinds[size_t(r.fall)]; near += r.nearest < 6; }
+            }
+            std::printf("  %-14s %3.0f%%  %4.0f m  |", names[k], 100.0 * done / rides, x);
+            if (k != Alone) std::printf(" rode into %d (%d resting), %d brushes; other falls %d near;", hit, resting, brushes, near);
+            for (int f = 1; f < 7; ++f) if (kinds[f]) std::printf(" %s %d", falls[f], kinds[f]);
+            std::printf("\n");
         }
-        std::printf("%-14s %4.1f   %4.0f%% %4.0f%% %4.0f%%   %4.0f %4.0f %4.0f    %3d  %3d     %3d    %5.0f       %3d\n", row.level->name, row.skill, done[0], done[1], done[2], x[0], x[1], x[2], struck[1], struck[2], resting,
-                    struck[1] + struck[2] ? where / (struck[1] + struck[2]) : 0, into);
     }
 }
