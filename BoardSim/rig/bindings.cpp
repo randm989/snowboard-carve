@@ -2,6 +2,7 @@
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
 #include "../core/RiderSnow.h"
+#include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include <memory>
 using namespace board;
@@ -12,10 +13,12 @@ static double hits[3];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
+static std::unique_ptr<Scenery> scenery;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 EXPORT(load) int load(int id, double steepness) {
     course = std::make_unique<Course>(CourseId(id), steepness);
+    scenery = std::make_unique<Scenery>(*course);
     return int(course->features.size());
 }
 EXPORT(reset) void reset(double speed) {
@@ -66,6 +69,29 @@ EXPORT(feature) double* feature(int i) {
     const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+// The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
+static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
+EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
+EXPORT(shapeVertices) const float* shapeVertices(int i) { return &shapeOf(i).vertices[0].x; }  // seven a vertex: position, normal, tone
+EXPORT(shapeVertexCount) int shapeVertexCount(int i) { return int(shapeOf(i).vertices.size()); }
+EXPORT(shapeIndices) const unsigned* shapeIndices(int i) { return shapeOf(i).indices.data(); }
+EXPORT(shapeIndexCount) int shapeIndexCount(int i) { return int(shapeOf(i).indices.size()); }
+EXPORT(placementCount) int placementCount(int i) { return int(scenery->placements[i].size()); }
+EXPORT(placementList) const double* placementList(int i) { return reinterpret_cast<const double*>(scenery->placements[i].data()); }  // x, y, z, yaw, scale, tilt
+EXPORT(treeCount) int treeCount() { return int(scenery->trees.size()); }
+EXPORT(tree) const double* tree(int i) {
+    const TreePlace& t = scenery->trees[size_t(i)];
+    const double v[] = {t.x, t.y, t.z, t.yaw, t.scale, double(t.kind)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(chairCount) int chairCount() { return scenery->chairCount(); }
+EXPORT(chairs) const double* chairs(double seconds) {
+    static std::vector<Placement> list;
+    list.clear();
+    for (int i = 0; i < scenery->chairCount(); ++i) list.push_back(scenery->chairAt(i, seconds));
+    return reinterpret_cast<const double*>(list.data());
 }
 EXPORT(state) double* state() {
     const State& s = sim.s;
