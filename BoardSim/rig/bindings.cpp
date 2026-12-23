@@ -355,9 +355,9 @@ EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
-    animator.holdBack(sim.s, dt);
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
         const double v[] = {b.pos.x, b.pos.y, b.pos.z, b.turn.x, b.turn.y, b.turn.z, b.turn.w};
