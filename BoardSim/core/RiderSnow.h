@@ -12,18 +12,25 @@ inline constexpr struct { Bone bone; double radius; } bulk[] = {
     {CalfL, 0.09}, {CalfR, 0.09}, {FootL, 0.10}, {FootR, 0.10}, {BoardNose, 0.08}, {Board, 0.08}, {BoardTail, 0.08},
 };
 
-// Call each frame after Animator::update. Does nothing while the rider is up.
-inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
-    if (s.fall == board::Fall::None) return;
+inline std::vector<board::Limb> limbsOf(const Animator& animator, const board::State& s, double sink) {
     const Vec3 right = cross(s.up, s.heading);
     std::vector<board::Limb> limbs;
-    const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos - s.up * snow.sink + s.heading * p.x + right * p.y + s.up * p.z, radius}); };
+    const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos - s.up * sink + s.heading * p.x + right * p.y + s.up * p.z, radius}); };
     for (const auto& part : bulk) add(animator.pose[size_t(part.bone)].pos, part.radius);
     // The board is long, so it needs more than its three bones to scrape the snow along its whole length.
     const Vec3& middle = animator.pose[size_t(Board)].pos;
     for (Bone end : {BoardNose, BoardTail})
         for (double k : {0.33, 0.67}) add(middle + (animator.pose[size_t(end)].pos - middle) * k, 0.08);
-    snow.tumble(limbs, course, dt);
+    return limbs;
+}
+// Call each frame after Animator::update. Does nothing while the rider is up.
+inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
+    if (s.fall != board::Fall::None) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
+}
+// Somebody else, sunk by `sink`, if they are on the fine snow. `was` is theirs to keep.
+inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt, double sink, std::vector<board::Limb>& was) {
+    if (s.fall != board::Fall::None && snow.reaches(s.pos.x, s.pos.y, 1)) snow.tumble(limbsOf(animator, s, sink), was, course, dt);
+    else was.clear();
 }
 
 // What a falling rider has on the snow, for SoundFeel. Call each frame after Animator::update.

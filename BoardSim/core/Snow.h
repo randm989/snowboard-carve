@@ -163,15 +163,17 @@ public:
     // After a fall it is the body that meets the snow. Call once a frame with the same parts in
     // the same order, where they are in the world. Whatever is under the surface digs in, and
     // throws snow by how fast it got there.
-    void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) {
-        if (limbs_.size() == limbs.size() && dt > 0)
+    void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) { tumble(limbs, limbs_, course, dt); }
+    // Somebody else's body, with its own memory of where it was.
+    void tumble(const std::vector<Limb>& limbs, std::vector<Limb>& was, const Course& course, double dt) {
+        if (was.size() == limbs.size() && dt > 0)
             for (size_t i = 0; i < limbs.size(); ++i) {
                 // All the way from where it was, or a sliding body leaves a row of dots.
-                const Vec3 gone = limbs[i].pos - limbs_[i].pos;
+                const Vec3 gone = limbs[i].pos - was[i].pos;
                 const int parts = std::max(1, std::min(24, int(std::ceil(length(gone) / (0.6 * limbs[i].radius)))));
                 for (int k = parts - 1; k >= 0; --k) dig({limbs[i].pos - gone * (double(k) / parts), limbs[i].radius}, gone * (1 / dt), course);
             }
-        limbs_ = limbs;
+        was = limbs;
     }
 
     // ---------- for whatever else touches the snow ----------
