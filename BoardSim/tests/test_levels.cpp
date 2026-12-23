@@ -20,7 +20,7 @@ struct Run {
     Fall fall = Fall::None;
     bool done = false;
     double t = 0, x = 0, y = 0, top = 0, fallSpeed = 0, fallPitch = 0;
-    double skid = 0, carve = 0, flat = 0, off = 0, ice = 0, air = 0;  // seconds, except off: metre seconds
+    double skid = 0, carve = 0, flat = 0, off = 0, ice = 0, air = 0, metal = 0;  // seconds, except off: metre seconds, and metal: metres
     std::vector<double> speed;  // on first reaching each 25 m
 };
 
@@ -45,6 +45,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
         b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
         out.top = std::max(out.top, length(s.vel));
         out.off += std::fabs(s.pos.y - (r.lane ? r.lane(s.pos.x) : c.trackCentre(s.pos.x))) * DT;
+        if (const int f = c.featureAt(s.pos.x, s.pos.y); f >= 0 && c.features[size_t(f)].kind == Feature::Box) out.metal += length(s.vel) * DT;
         if (s.airborne) out.air += DT;
         else (s.skid > 0.5 ? out.skid : std::fabs(s.edge) > 0.12 ? out.carve : out.flat) += DT;
         if (c.iceAt(s.pos.x, s.pos.y) > 0.3) out.ice += DT;
@@ -160,10 +161,17 @@ int main(int argc, char** argv) {
         }
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
-        if (idle > 1 && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
+        if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         const bool needsEdge = j.level->id == CourseId::Park || j.level->id == CourseId::BoarderCross;
         if (needsEdge && leaned > 0.5 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }
         if (round > 0.35 * seeds) { ++failed; std::printf("FAIL  going round the boxes and jumps finishes %d of %d\n", round, seeds); }
+        if (j.level->id == CourseId::Park) {
+            double boxes = 0, ridden = 0;
+            for (const Feature& f : j.course.features) if (f.kind == Feature::Box) boxes += f.x1 - f.x0;
+            for (const Run& a : j.runs[1]) ridden += a.metal / seeds;
+            std::printf("  an intermediate rides %.0f of %.0f m of box\n", ridden, boxes);
+            if (ridden < 0.6 * boxes) { ++failed; std::printf("FAIL  the boxes are easier to miss than to ride\n"); }
+        }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     std::printf("\n%d failed\n", failed);

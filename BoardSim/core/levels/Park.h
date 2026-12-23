@@ -12,14 +12,14 @@ inline Layout park() {
     Layout l;
     l.length = 350;
     l.startY = -6;
-    // Easy up to each lip, steeper where the bigger jumps land.
-    l.pitch = {{100, 10}, {127, 8.2}, {150, 6.5}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {206, 7.5}, {218, 8.2}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
-    l.tilt = {{120, 0}, {136, 0.06}, {152, 0}, {197, 0}, {212, -0.06}, {229, 0}};
-    // The line runs over the boxes.
-    l.line = {{0, -6}, {58, -6}, {94, -12}, {119, -12}, {147, -6.5}, {188, -6.5}, {235, -10.5}, {265, -10.5}, {305, -6}};
+    // Quick at first, then easy up to each lip, and steeper where the bigger jumps land.
+    l.pitch = {{60, 10}, {76, 7.5}, {100, 7.5}, {123, 9.3}, {130, 9.3}, {150, 6.5}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {202, 9.6}, {218, 9.6}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
+    l.tilt = {{120, 0}, {134, 0.06}, {148, 0}, {197, 0}, {209, -0.068}, {223, 0}};
+    // The line runs over the boxes, and straight up to each for 20 m or more.
+    l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -6}};
     l.half = 8.0;
     struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
-    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.5, 5, 0}, {109, -12, 9, 4, 115, 15, 0.65, 6, 2.2}, {175, -6.5, 10, 3.6, 184, 21, 0.85, 6, 6.6}, {248, -10.5, 14, 2.6, 270, 27, 1.1, 6, 8.8}}) {
+    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.5, 5, 0}, {109, -12, 9, 4, 115, 15, 0.65, 6, 2.2}, {175, -6, 10, 3.6, 184, 21, 0.85, 6, 6.6}, {248, -11, 14, 3, 270, 27, 1.1, 6, 8.8}}) {
         const double jumps = 6, side = w.width / 2, lane = w.jumpWide / 2;
         l.box(w.box, w.y, w.len, w.width, 0.18);
         l.jump(w.lip, jumps, w.jumpLen, w.jumpHigh, w.jumpWide);
@@ -30,8 +30,8 @@ inline Layout park() {
         }
         if (w.rock <= 0) continue;
         const double from = w.box + 1, to = from + w.rock, edge = 22;
-        l.rockBed(from, to, -edge, w.y - side - 1);
-        l.rockBed(from, to, w.y + side + 1, jumps - lane - 0.2);
+        l.rockBed(from, to, -edge, w.y - side - 0.6);
+        l.rockBed(from, to, w.y + side + 0.6, jumps - lane - 0.2);
         l.rockBed(from, to, jumps + lane + 0.2, edge);
         // Trees stand close together past both ends of it.
         for (double y = edge + 1.5; y < 42; y += 3)
