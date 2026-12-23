@@ -129,7 +129,11 @@ float StandingLight(TEX, float2 xy, float4 frame)
 {
 	float2 at = (xy - frame.xy) * frame.zw;
 	float2 off = abs(at - 0.5) * 2.0;
-	return lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
+	// Laid on with a brush: the edge wanders, and dries into streaks down the hill.
+	float brush = WASH(float2(xy.y * 0.21, xy.x * 0.035) + 0.6).g;
+	at += (WASH(xy * 0.13).rg - 0.5) * float2(1.1, 0.5) * frame.zw;
+	float open = lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
+	return lerp(open, 1.0, smoothstep(0.45, 0.85, brush) * lerp(0.48, 0.15, smoothstep(0.7, 0.2, open)));
 }
 
 // What SnowValue gives, for snow in a standing shadow. The shade already takes it halfway to solid ink, so
