@@ -337,7 +337,7 @@ edit.connect_material_expressions(node(wood, "CollectionParameter", collection=s
 frost = node(wood, "VertexInterpolator")
 edit.connect_material_expressions(shader(wood, """
 float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
-float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x + 26000.0 * (Own - 0.5));
+float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
 return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=node(wood, "VertexNormalWS")), "", frost, "")
 # Far off a white tree would vanish against the snow, so there the frost is greyer.
 matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost);", F1,
