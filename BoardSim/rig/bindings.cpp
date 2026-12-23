@@ -19,7 +19,7 @@ EXPORT(load) int load(int id, double steepness) {
     return int(course->features.size());
 }
 EXPORT(reset) void reset(double speed) {
-    const Ground g = course->sample(0, 0);
+    const Ground g = course->start();
     const Vec3 down = onPlane({1, 0, 0}, g.normal);
     sim.reset(g.point, down * (1 / length(down)), speed);
     snow.reset(g.point);
@@ -60,6 +60,25 @@ EXPORT(height) double height(double x, double y) { return course->height(x, y); 
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
 EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
+EXPORT(half) double half(double x) { return course->trackHalf(x); }
+EXPORT(poleCount) int poleCount() { return int(course->poles.size()); }
+EXPORT(pole) double* pole(int i) {
+    const Pole& p = course->poles[size_t(i)];
+    out[0] = p.x; out[1] = p.y; out[2] = p.kind;
+    return out;
+}
+EXPORT(levelCount) int countLevels() { return levelCount; }
+EXPORT(levelId) int levelId(int i) { return int(levels[i].id); }  // levels are in play order
+EXPORT(levelText) const char* levelText(int i, int which) {
+    const Level& l = levels[i];
+    return which == 0 ? l.key : which == 1 ? l.name : which == 2 ? l.teaches : l.note;
+}
+EXPORT(sectionCount) int sectionCount() { return int(course->sections.size()); }
+EXPORT(sectionAt) double sectionAt(int i) { return course->sections[size_t(i)].x; }
+EXPORT(sectionText) const char* sectionText(int i, int which) {
+    const Section& s = course->sections[size_t(i)];
+    return which == 0 ? s.name : s.hint;
+}
 EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(feature) double* feature(int i) {
     const Feature& f = course->features[size_t(i)];

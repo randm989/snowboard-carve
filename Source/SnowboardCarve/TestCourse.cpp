@@ -136,11 +136,10 @@ void ATestCourse::BuildHill()
 		FSheet Sheet;
 		for (int32 I = 0; I <= Along; ++I)
 		{
-			const FColor Ice(static_cast<uint8>(255.0 * Course->iceAt(Start + I, 0.0)), 0, 0);
 			for (int32 J = 0; J <= Across; ++J)
 			{
 				const double X = Start + I, Y = J - Side;
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), Ice);
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, 0));
 				if (I < Along && J < Across)
 				{
 					const int32 A = I * (Across + 1) + J;
@@ -216,10 +215,10 @@ void ATestCourse::BuildTrees()
 			Plant((Feature.x0 + Feature.x1) / 2, (Feature.y0 + Feature.y1) / 2);
 		}
 	}
-	for (int32 Index = 0; Index < 500; ++Index) // lining the sides, outside the course
+	for (int32 Index = 0; Index < FMath::RoundToInt32(Course->length); ++Index) // lining the sides, outside the course
 	{
 		const double Out = board::Course::halfWidth + 2.0 + Random.FRandRange(0.0f, 40.0f);
-		Plant(Random.FRandRange(0.0f, 1.0f) * (Course->length + Beyond) - 10.0, Index % 2 ? Out : -Out);
+		Plant(Random.FRand() * (Course->length + Beyond) - 10.0, Index % 2 ? Out : -Out);
 	}
 	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
 	{
@@ -234,18 +233,9 @@ void ATestCourse::BuildPoles()
 	{
 		Poles.Emplace(FQuat::Identity, ToWorld(X, Y, Course->hill(X, Y) + 0.9), FVector(0.1, 0.1, 1.8));
 	};
-	const bool bCross = Course->id == board::CourseId::BoarderCross;
-	if (bCross)
+	for (const board::Pole& Marker : Course->poles)
 	{
-		for (double X = 14.0; X < Course->length; X += 13.75)
-		{
-			Pole(X, Course->trackCentre(X) - 7.5);
-			Pole(X, Course->trackCentre(X) + 7.5);
-		}
-	}
-	for (int32 Index = -5; Index <= 5; ++Index) // the finish
-	{
-		Pole(Course->length, (bCross ? Course->trackCentre(Course->length) : 0.0) + Index * 2.0);
+		Pole(Marker.x, Marker.y);
 	}
 	URideLook::Paint(AddInstances(URideLook::Shape(TEXT("Cylinder")), Poles), ELook::Pole);
 }
