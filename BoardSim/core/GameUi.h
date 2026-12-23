@@ -18,6 +18,10 @@
 
 namespace ui {
 
+// What players know the game by: the title screen, the window and the page all read it here. Only
+// Config/DefaultGame.ini repeats it, for the moment before the game has started.
+inline constexpr const char* gameName = "Heelside";
+
 enum Pad : uint32_t { Cross = 1, Circle = 2, Square = 4, Triangle = 8, Up = 16, Down = 32, Left = 64, Right = 128, Options = 256 };
 
 // What was pressed since the last frame. Keys go by Unreal's names: "A", "Up", "Enter", "SpaceBar",
@@ -926,8 +930,8 @@ private:
         case Title:
             // Paper on the left, the hill on the right.
             c_.turned(Shade, {320, 360}, 720, 640, -1.5707963, fade(paper, 0.96));
-            c_.text(ui::Title, "Snowboard Carve", 80, 132, 100, ink);
-            c_.line(StrokeFull, {84, 164}, {84 + 500 * rise(since_, 0.1, 0.6), 164}, 22, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
+            c_.text(ui::Title, gameName, 80, 142, 132, ink);
+            c_.line(StrokeFull, {84, 178}, {84 + 1.04 * Canvas::textWidth(ui::Title, gameName, 132) * rise(since_, 0.1, 0.6), 178}, 24, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
             list(words, 100, 300, 58, 40, 480);
             footer(choose + (pad_ ? "" : "    [Up] [Down] move"));
             break;
