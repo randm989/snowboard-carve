@@ -114,7 +114,7 @@ if (asked('film')) {
 if (asked('menus')) {
   const page = await open();
   let s = await step(page, 40);
-  check(s.paused, 'the title comes first'); await shot(page, 'title');
+  check(s.paused, 'the title comes first'); check(await page.title() === 'Heelside', 'the page has the name of the game'); await shot(page, 'title');
   await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
   await down(page, 5); await step(page, 40); await shot(page, 'lessons-6');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');

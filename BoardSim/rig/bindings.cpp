@@ -521,6 +521,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
     if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
+EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
