@@ -94,6 +94,9 @@ public:
             judge(s, course);
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
+            // Somebody getting up is moved to where they will stand, but the body has not gone anywhere, and nor does the view.
+            const Vec3 put = pos - from_ - s.vel * dt;
+            if (s.fall != Fall::None && s.rising && std::hypot(put.x, put.y) > 0.02) { asideX_.at -= put.x; asideY_.at -= put.y; aside_ = {asideX_.at, asideY_.at, 0}; }
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
             // A trunk stops the rider dead. The view runs on a little way and comes back.
             const Vec3 lost = rode_ - s.vel;
