@@ -15,6 +15,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "MountainStream.h"
 #include "RideLook.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
@@ -249,6 +250,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.note = Spots->line();
 	View.noteStrength = Spots->strength();
 	View.returns = Spots->returns();
+	View.found = FoundTrail;
 	return View;
 }
 
@@ -489,6 +491,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	else
 	{
 		RideTime += DeltaSeconds;
+		if (Course->GetCourse()->mountain)
+		{
+			FoundTrail = AMountainStream::LookForTrail(Sim.s);
+		}
 		if (FinishTime == 0.0 && Sim.s.pos.x > Course->GetCourse()->length)
 		{
 			FinishTime = RideTime;
