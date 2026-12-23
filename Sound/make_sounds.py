@@ -27,6 +27,13 @@ def drift(n, hertz, depth):
     return np.exp(depth * shaped(n, lambda f: (f < hertz) * (f > 1.01)))
 
 
+def sway(n, waves, depth):
+    """Like drift, but slower: up to `waves` slow swells in the whole loop."""
+    t = np.arange(n) / n
+    x = sum(rng.standard_normal() * np.sin(2 * np.pi * (k * t + rng.uniform())) for k in range(1, waves + 1))
+    return np.exp(depth * x / np.std(x))
+
+
 def grains(n, per_second, seconds, low, high, spread=0.7):
     """Crystals breaking: short bursts of noise at random times, a few loud and most quiet."""
     out = np.zeros(n)
@@ -83,12 +90,6 @@ def hits():
     save('caught', 1.6 * thump(x, 190, 55, 0.09) + 0.7 * shaped(len(x), band(500, 4000)) * np.exp(-x / 0.035) + 0.35 * grains(len(x), 300, 0.02, 400, 2500) * np.exp(-x / 0.14), 0.16)
     x = t(0.5)  # both feet into the snow
     save('landed', 1.3 * thump(x, 110, 48, 0.08) + 0.6 * shaped(len(x), band(200, 1500)) * np.exp(-x / 0.07) * np.minimum(1, x / 0.006), 0.15)
-    x = t(1.4)  # a body rolling through it
-    body = np.zeros(len(x))
-    for at, size in [(0, 1), (0.26, 0.7), (0.47, 0.5), (0.8, 0.3)]:
-        y = np.maximum(0, x - at)
-        body += size * (x >= at) * (1.2 * thump(y, 120, 50, 0.07) + 0.8 * shaped(len(x), band(180, 2200, 1)) * np.exp(-y / 0.11) * np.minimum(1, y / 0.004))
-    save('fell', body, 0.14)
 
 
 def life():
@@ -118,7 +119,96 @@ def life():
     save('call', far, 0.05)
 
 
+def mountain():
+    """The mountain around the ride (core/Ambience.h). All of it lies under the board's sounds."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    def thump(x, start, end, fade): return np.sin(2 * np.pi * np.cumsum(end + (start - end) * np.exp(-x / 0.03)) / RATE) * np.exp(-x / fade)
+    def far(x, echoes):
+        """The hills give a little of it back, duller each time."""
+        out = x.copy()
+        for wait, k, dull in echoes:
+            n = int(wait * RATE)
+            out[n:] += k * through(x, band(20, dull, 1))[:len(x) - n] * np.std(x)
+        return out
+
+    n = 8 * RATE
+    # Open ground: a low, round wind with a hollow note that wanders.
+    hollow = shaped(n, lambda f: 1 / np.sqrt(1 + ((f - 330) / 28) ** 2)) * sway(n, 5, 0.5)
+    save('breeze', shaped(n, band(90, 420, 1)) * sway(n, 7, 0.25) + 0.35 * hollow, 0.13)
+    # The same wind through needles: a soft wash, no low end.
+    save('pines', shaped(n, band(700, 3000, 1)) * sway(n, 6, 0.3) * drift(n, 7, 0.06), 0.10)
+    # The lift: a motor far down the line, and the cable singing.
+    n = 4 * RATE
+    x = np.arange(n) / RATE
+    hum = sum(a * np.sin(2 * np.pi * f * x + p) for f, a, p in [(60, 0.5, 0), (120, 1, 1), (180, 0.5, 2), (240, 0.4, 0.5), (360, 0.2, 1.5)])
+    save('lift', hum * sway(n, 5, 0.12) + 0.5 * shaped(n, band(250, 700, 2)) * drift(n, 6, 0.2), 0.09)
+
+    x = t(5.0)  # snow letting go on another mountain
+    save('rumble', shaped(len(x), band(45, 160, 1.5)) * np.minimum(1, x / 1.1) ** 2 * np.exp(-np.maximum(0, x - 1.1) / 1.1) * drift(len(x), 7, 0.35) * np.clip((5 - x) / 0.5, 0, 1), 0.10)
+    x = t(1.7)  # a trunk leaning in the wind: a slow stick and slip
+    rate = 26 + 16 * np.sin(np.pi * x / 1.5) ** 2
+    ticks = np.diff(np.floor(np.cumsum(rate) / RATE), prepend=0) * rng.uniform(0.5, 1, len(x))
+    wood = lambda f: sum(a / np.sqrt(1 + ((f - c) / w) ** 2) for c, w, a in [(310, 22, 1), (640, 35, 0.7), (1130, 60, 0.35)])
+    save('creak', far(through(ticks, wood) * np.sin(np.pi * np.clip(x / 1.5, 0, 1)) ** 1.5, [(0.13, 0.15, 900)]), 0.05)
+    x = t(1.9)  # a woodpecker, a long way in
+    peck, at, gap = np.zeros(len(x)), 0.05, 0.062
+    for i in range(15):
+        y = np.maximum(0, x - at)
+        peck += (x >= at) * np.sin(np.pi * (i + 2) / 17) * np.exp(-y / 0.012) * (np.sin(2 * np.pi * 980 * y) + 0.6 * np.sin(2 * np.pi * 1610 * y))
+        at += gap
+        gap *= 0.97
+    save('peck', far(peck, [(0.16, 0.22, 1500), (0.31, 0.12, 1100), (0.55, 0.06, 800)]), 0.045)
+    x = t(7.0)  # one stroke of a bell down in the valley
+    bell = sum(a * np.sin(2 * np.pi * 262 * r * x) * np.exp(-x / d) for r, a, d in [(0.5, 0.5, 2.6), (1, 1, 1.9), (1.19, 0.55, 1.5), (1.5, 0.35, 1.1), (2, 0.5, 0.9), (2.67, 0.15, 0.4)])
+    save('bell', far(bell * np.minimum(1, x / 0.03) * np.clip((7 - x) / 0.6, 0, 1), [(0.4, 0.2, 600), (0.9, 0.12, 450)]), 0.06)
+    x = t(0.7)  # a chair's grip over the wheels of a tower
+    clack = np.zeros(len(x))
+    for at in (0, 0.09, 0.19, 0.27):
+        y = np.maximum(0, x - at)
+        clack += (x >= at) * rng.uniform(0.6, 1) * np.exp(-y / 0.03) * (np.sin(2 * np.pi * 430 * y) + 0.5 * np.sin(2 * np.pi * 1170 * y) + 0.4 * shaped(len(x), band(500, 2500)))
+    save('clack', far(clack, [(0.12, 0.15, 1200)]), 0.06)
+
+    # One plucked string, for the music. Ambience.h plays it faster or slower for the other notes.
+    x = t(5.0)
+    period = RATE / 293.66
+    whole = int(period - 0.5)  # the averaging below adds half a sample
+    late = period - 0.5 - whole
+    line = np.convolve(rng.uniform(-1, 1, whole + 2), np.ones(5) / 5, 'same')
+    string = np.zeros(len(x))
+    string[:len(line)] = line
+    for i in range(len(line), len(x)):
+        a = (1 - late) * string[i - whole] + late * string[i - whole - 1]
+        b = (1 - late) * string[i - whole - 1] + late * string[i - whole - 2]
+        string[i] = 0.9975 * 0.5 * (a + b)
+    string = through(string - string.mean(), band(120, 2600, 1)) * np.minimum(1, x / 0.004) * np.clip((5 - x) / 0.8, 0, 1)
+    save('pluck', far(string, [(0.09, 0.16, 1600), (0.21, 0.13, 1300), (0.37, 0.10, 1000), (0.61, 0.07, 800), (0.95, 0.04, 600)]), 0.07)
+
+    # Landings on deep snow and on something hard. Packed snow is 'landed'.
+    x = t(0.7)
+    save('puffed', 0.7 * thump(x, 80, 42, 0.07) + 0.9 * shaped(len(x), band(250, 2200, 1)) * np.exp(-x / 0.13) * np.minimum(1, x / 0.025), 0.12)
+    x = t(0.5)
+    save('clapped', 0.8 * thump(x, 210, 95, 0.05) + 0.7 * np.exp(-x / 0.05) * (np.sin(2 * np.pi * 710 * x) + 0.6 * np.sin(2 * np.pi * 1690 * x)) + 0.5 * shaped(len(x), band(900, 5000)) * np.exp(-x / 0.02), 0.14)
+
+    # Falls. What the body does after the first moment differs, so these only cover that moment.
+    x = t(1.1)  # washed out: the edge lets go and the rider sits into it, more slide than hit
+    y = np.maximum(0, x - 0.16)
+    save('washed', 0.7 * shaped(len(x), band(900, 5000, 1)) * np.minimum(1, x / 0.05) * np.exp(-x / 0.22) + 0.9 * (x > 0.16) * thump(y, 95, 48, 0.09) + 0.5 * grains(len(x), 220, 0.015, 600, 3000) * np.exp(-x / 0.3), 0.12)
+    x = t(1.2)  # over-edged: a grab, a moment in the air, then the ground
+    y = np.maximum(0, x - 0.34)
+    save('thrown', 0.6 * shaped(len(x), band(250, 1600)) * np.exp(-x / 0.05) + (x > 0.34) * (1.3 * thump(y, 125, 50, 0.1) + 0.7 * shaped(len(x), band(200, 2400, 1)) * np.exp(-y / 0.12)), 0.14)
+    x = t(0.9)  # a caught edge: straight down, all at once
+    save('slammed', 1.6 * thump(x, 160, 46, 0.12) + 1.0 * shaped(len(x), band(300, 3500, 1)) * np.exp(-x / 0.05) + 0.4 * grains(len(x), 260, 0.02, 400, 2500) * np.exp(-x / 0.25), 0.16)
+    x = t(1.2)  # crumpled: the legs give, and the snow under them
+    y = np.maximum(0, x - 0.13)
+    save('crumpled', 1.2 * thump(x, 100, 40, 0.12) + 0.8 * (x > 0.13) * thump(y, 85, 40, 0.12) + 0.8 * grains(len(x), 140, 0.05, 160, 900) * np.exp(-x / 0.2), 0.15)
+    x = t(1.6)  # collided: a dull knock on wood, and what it shakes loose
+    y = np.maximum(0, x - 0.35)
+    save('knocked', 1.4 * thump(x, 180, 70, 0.07) + 0.9 * np.exp(-x / 0.045) * (np.sin(2 * np.pi * 340 * x) + 0.5 * np.sin(2 * np.pi * 760 * x)) + 0.35 * (x > 0.35) * (1 - np.exp(-y / 0.1)) * np.exp(-y / 0.35) * shaped(len(x), band(700, 4000, 1)), 0.13)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
 life()
+rng = np.random.default_rng(13)
+mountain()

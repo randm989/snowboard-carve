@@ -70,7 +70,7 @@ if (asked('menus')) {
   await down(page, 3); await step(page, 60); await shot(page, 'levels-park');
   await down(page, 3); await step(page, 60); await shot(page, 'levels-top-to-bottom');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
-  await down(page, 7); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
+  await down(page, 8); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');

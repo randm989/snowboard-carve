@@ -1,13 +1,32 @@
 #include "RideSound.h"
 
 #include "Components/AudioComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "SceneryActor.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
 
 namespace
 {
 	// Balances the loops against each other, as on the browser page.
 	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f};
+
+	/** Readies a sound to run for ever, silent or not. */
+	USoundBase* LoadLoop(const TSoftObjectPtr<USoundBase>& Chosen)
+	{
+		USoundBase* Made = Chosen.LoadSynchronous();
+		if (Made)
+		{
+			Made->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; // or it would stop at zero volume
+			if (USoundWave* Wave = Cast<USoundWave>(Made))
+			{
+				Wave->bLooping = true;
+			}
+		}
+		return Made;
+	}
 }
 
 void URideSoundPlayer::BeginPlay()
@@ -19,13 +38,8 @@ void URideSoundPlayer::BeginPlay()
 	for (const TSoftObjectPtr<USoundBase>* Sound : Chosen)
 	{
 		UAudioComponent* Loop = nullptr;
-		if (USoundBase* Made = Sound->LoadSynchronous())
+		if (USoundBase* Made = LoadLoop(*Sound))
 		{
-			Made->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; // or it would stop at zero volume
-			if (USoundWave* Wave = Cast<USoundWave>(Made))
-			{
-				Wave->bLooping = true;
-			}
 			Loop = UGameplayStatics::CreateSound2D(this, Made, 0.0f, 1.0f, 0.0f, nullptr, false, false);
 		}
 		if (Loop)
@@ -34,13 +48,57 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Loops.Add(Loop);
 	}
-	Hits = {Set->Caught.LoadSynchronous(), Set->Landed.LoadSynchronous(), Set->Fell.LoadSynchronous()};
+	for (const TSoftObjectPtr<USoundBase>* Hit : {&Set->Caught, &Set->Landed, &Set->Puffed, &Set->Clapped, &Set->Washed, &Set->Thrown, &Set->Slammed, &Set->Crumpled, &Set->Knocked})
+	{
+		Hits.Add(Hit->LoadSynchronous());
+	}
+	check(Hits.Num() == board::SoundFeel::HitCount);
+
+	Sideways = NewObject<USoundAttenuation>(this);
+	Sideways->Attenuation.bAttenuate = false;
+	Sideways->Attenuation.bSpatialize = true;
+	for (const TSoftObjectPtr<USoundBase>* Bed : {&Set->Breeze, &Set->Pines, &Set->Lift})
+	{
+		UAudioComponent* Loop = nullptr;
+		if (USoundBase* Made = LoadLoop(*Bed))
+		{
+			if (Bed == &Set->Lift)
+			{
+				Loop = UGameplayStatics::SpawnSoundAtLocation(this, Made, FVector::ZeroVector, FRotator::ZeroRotator, 0.0f, 1.0f, 0.0f, Sideways, nullptr, false);
+			}
+			else
+			{
+				Loop = UGameplayStatics::SpawnSound2D(this, Made, 0.0f, 1.0f, 0.0f, nullptr, false, false);
+			}
+		}
+		Beds.Add(Loop);
+	}
+	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck})
+	{
+		Voices.Add(Voice->LoadSynchronous());
+	}
+	check(Beds.Num() == board::Ambience::BedCount && Voices.Num() == board::Ambience::VoiceCount);
+}
+
+void URideSoundPlayer::Surround(const board::Course& Course, const AScenery& InScenery)
+{
+	Scenery = &InScenery;
+	Around = MakeUnique<board::Ambience>(Course, Scenery->GetAround());
+}
+
+void URideSoundPlayer::Forget()
+{
+	Around.Reset();
+	Scenery = nullptr;
 }
 
 void URideSoundPlayer::Reset()
 {
 	Feel.reset();
-	Caught = Landed = Fell = 0.0;
+	for (double& Size : Loudest)
+	{
+		Size = 0.0;
+	}
 	EndHits();
 }
 
@@ -59,14 +117,16 @@ void URideSoundPlayer::EndHits()
 void URideSoundPlayer::Step(const board::State& State, const board::Surface& Under, double DeltaSeconds)
 {
 	Feel.update(State, Under, DeltaSeconds);
-	Caught = FMath::Max(Caught, Feel.caught);
-	Landed = FMath::Max(Landed, Feel.landed);
-	Fell = FMath::Max(Fell, Feel.fell);
+	for (int32 Index = 0; Index < board::SoundFeel::HitCount; ++Index)
+	{
+		Loudest[Index] = FMath::Max(Loudest[Index], Feel.hit[Index]);
+	}
 }
 
-void URideSoundPlayer::Play()
+void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds)
 {
-	const float Volume = GetVolume();
+	PlayAround(State, Music, bInMenu, DeltaSeconds);
+	const float Volume = bInMenu ? 0.0f : GetVolume();
 	for (int32 Index = 0; Index < Loops.Num(); ++Index)
 	{
 		if (UAudioComponent* Loop = Loops[Index])
@@ -80,13 +140,56 @@ void URideSoundPlayer::Play()
 		EndHits();
 	}
 	Ringing.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Hit) { return !Hit.IsValid(); });
-	const double Sizes[] = {Caught, Landed, Fell};
 	for (int32 Index = 0; Index < Hits.Num(); ++Index)
 	{
-		if (Hits[Index] && Sizes[Index] > 0.0 && Volume > 0.0f)
+		if (Hits[Index] && Loudest[Index] > 0.0 && Volume > 0.0f)
 		{
-			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Sizes[Index]) * Volume));
+			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Loudest[Index]) * Volume));
+		}
+		Loudest[Index] = 0.0;
+	}
+}
+
+FVector URideSoundPlayer::Beside(double Pan) const
+{
+	FVector Eye = FVector::ZeroVector;
+	FRotator Facing = FRotator::ZeroRotator;
+	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	{
+		Player->GetPlayerViewPoint(Eye, Facing);
+	}
+	const FRotationMatrix Axes(Facing);
+	return Eye + (Axes.GetScaledAxis(EAxis::Y) * Pan + Axes.GetScaledAxis(EAxis::X) * FMath::Sqrt(FMath::Max(0.0, 1.0 - Pan * Pan))) * 1000.0;
+}
+
+void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool bInMenu, double DeltaSeconds)
+{
+	if (!Around)
+	{
+		return;
+	}
+	const float Volume = GetVolume();
+	Around->music = Music;
+	Around->setLight(board::daylights[Scenery->GetDaylight()]);
+	Around->update(State, Feel, Scenery->GetLiftSeconds(), bInMenu, DeltaSeconds);
+	for (int32 Index = 0; Index < Beds.Num(); ++Index)
+	{
+		if (UAudioComponent* Bed = Beds[Index])
+		{
+			Bed->SetVolumeMultiplier(static_cast<float>(Around->level[Index] * board::Ambience::gain(static_cast<board::Ambience::Bed>(Index))) * Volume);
+			if (Index == board::Ambience::Lift)
+			{
+				Bed->SetWorldLocation(Beside(Around->liftPan));
+			}
 		}
 	}
-	Caught = Landed = Fell = 0.0;
+	for (const board::Ambience::Heard& Heard : Around->heard)
+	{
+		const float Loud = static_cast<float>(Heard.loud * board::Ambience::gain(Heard.what)) * Volume;
+		if (Voices[Heard.what] && Loud > 0.0f)
+		{
+			UGameplayStatics::SpawnSoundAtLocation(this, Voices[Heard.what], Beside(Heard.pan), FRotator::ZeroRotator, Loud, static_cast<float>(Heard.pitch), 0.0f, Sideways);
+		}
+	}
+	Around->heard.clear();
 }

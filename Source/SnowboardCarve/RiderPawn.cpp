@@ -135,7 +135,9 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 	{
 		CourseNumber = Number;
 		Steepness = NewSteepness;
+		Sound->Forget();
 		Course->Build(Id, Steepness);
+		Sound->Surround(*Course->GetCourse(), *Course->GetScenery());
 	}
 }
 
@@ -329,11 +331,11 @@ void ARiderPawn::StoreSettings() const
 	}
 }
 
-void ARiderPawn::HoldStill()
+void ARiderPawn::HoldStill(double DeltaSeconds)
 {
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Loudness = 0.0f;
-	Sound->Play();
+	Sound->Loudness = static_cast<float>(Ui.settings.volume);
+	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
 }
 
 board::WholeRide ARiderPawn::GetWholeRide()
@@ -465,7 +467,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	RunMenus(DeltaSeconds);
 	if (Ui.paused())
 	{
-		HoldStill();
+		HoldStill(DeltaSeconds);
 		return;
 	}
 	Sound->Loudness = static_cast<float>(Ui.settings.volume);
@@ -533,7 +535,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
-	Sound->Play();
+	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);

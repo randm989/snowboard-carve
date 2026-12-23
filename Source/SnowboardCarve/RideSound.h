@@ -1,12 +1,15 @@
 #pragma once
 
+#include "Ambience.h"
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "SoundFeel.h"
 #include "RideSound.generated.h"
 
+class AScenery;
 class UAudioComponent;
+class USoundAttenuation;
 class USoundBase;
 
 /** Every sound in the game, in Project Settings > Game > Ride Sound. Swap in a better recording here. */
@@ -32,16 +35,42 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Warnings") TSoftObjectPtr<USoundBase> Biting;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Caught;
+	/** Landings on packed snow, deep snow, and ice or metal. */
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Landed;
-	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Fell;
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Puffed;
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Clapped;
+
+	/** One for each kind of fall, in the order of board::Fall. */
+	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Washed;
+	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Thrown;
+	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Slammed;
+	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Crumpled;
+	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Knocked;
 
 	/** Small birds taking off, a lump of snow landing, and a bird calling far away. All quiet. */
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flutter;
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flump;
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Call;
+
+	/** Wind in the open and in the trees, and the lift. Looped. */
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Breeze;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Pines;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Lift;
+	/** Far-off sounds: snow sliding, a trunk creaking, a woodpecker, a bell, and a chair passing a tower. */
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Rumble;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Creak;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Peck;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Bell;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Clack;
+
+	/** One plucked note, the D above middle C at normal speed. */
+	UPROPERTY(Config, EditAnywhere, Category = "Music") TSoftObjectPtr<USoundBase> Pluck;
 };
 
-/** Plays board::SoundFeel: loops that all run the whole time, as loud as the ride makes them, and hits. */
+/**
+ * Plays board::SoundFeel, loops that all run the whole time, as loud as the ride makes them, and hits;
+ * and board::Ambience, the mountain around the ride.
+ */
 UCLASS()
 class URideSoundPlayer : public UActorComponent
 {
@@ -50,11 +79,15 @@ class URideSoundPlayer : public UActorComponent
 public:
 	virtual void BeginPlay() override;
 
+	/** Listens to a new course. Call Forget before the old one goes. */
+	void Surround(const board::Course& Course, const AScenery& InScenery);
+	void Forget();
+
 	void Reset();
 	/** After each step of the simulation. */
 	void Step(const board::State& State, const board::Surface& Under, double DeltaSeconds);
-	/** Once a frame. */
-	void Play();
+	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
+	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
 	/** How loud everything is now, settings and mute included. */
 	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 
@@ -64,11 +97,19 @@ public:
 private:
 	/** Cuts short any hit still ringing. */
 	void EndHits();
+	void PlayAround(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
+	/** Close to the ears, -1 left to 1 right. */
+	FVector Beside(double Pan) const;
 
 	board::SoundFeel Feel;
-	double Caught = 0.0, Landed = 0.0, Fell = 0.0; // the loudest of each since the last frame
+	double Loudest[board::SoundFeel::HitCount] = {}; // of each hit since the last frame
+	TUniquePtr<board::Ambience> Around;
+	const AScenery* Scenery = nullptr;
 
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop
-	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // caught, landed, fell
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // in the order of SoundFeel::Hit
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Beds;  // in the order of Ambience::Bed
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
+	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
 	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
 };
