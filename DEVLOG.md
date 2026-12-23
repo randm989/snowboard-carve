@@ -168,6 +168,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 **What went wrong.** The first try on the laptop failed because Windows had already reserved the network port that was chosen. It now tries several. When two riders did meet, they started inside each other (`3077330`).
 
+Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (0db0efd). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (575f91a).
+
 ## 13. The name
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
@@ -184,7 +186,6 @@ It was nearly called "Carved", but there were already games with very similar na
 ## Being worked on
 
 - Falls that are physics from the first instant, and getting up from wherever you land.
-- A scarf color and a name above each person when riding together.
 - A version that runs without Unreal installed.
 
 ## Adding to these notes
