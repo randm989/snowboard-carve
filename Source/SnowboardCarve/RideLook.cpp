@@ -22,6 +22,7 @@ UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)
 	case ELook::Metal: Pick(Set->Metal, 0.12f); break;
 	case ELook::Rock: Pick(Set->Rock, 0.2f); break;
 	case ELook::Pole: Pick(Set->Pole, 0.03f); break;
+	case ELook::Mark: Color = FLinearColor(0.6f, 0.05f, 0.02f); break; // the red that the ink pass keeps
 	}
 	if (Chosen)
 	{
