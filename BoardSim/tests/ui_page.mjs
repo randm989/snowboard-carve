@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those rides are done.
+// With names, only those are done: menus, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -23,6 +23,10 @@ async function open() {
 }
 const step = (page, frames = 1) => page.evaluate(n => rig.step(n), frames);
 const press = async (page, key, frames = 20) => { await page.keyboard.press(key); return step(page, frames); };
+// Takes the first choice on each screen until the ride moves. Calls `seen` for each screen on the way.
+async function start(page, seen = () => {}) {
+  for (let i = 0; i < 6 && (await page.evaluate(() => rig.status())).paused; i++) { await seen(i); await press(page, 'Enter', 1); }
+}
 const shot = async (page, name) => { await page.evaluate(() => rig.render()); await page.screenshot({ path: join(folder, name + '.png') }); };
 
 // Rides are steered through a made-up gamepad. `steer` gets the ride and the seconds so far, and
@@ -49,16 +53,66 @@ const RIDES = {
   finish: { steer: '(s, t) => ({ lean: 0.11 * (s.lean > 0 ? -1 : 1) })', until: '(s, t) => s.finished || s.fall', expect: s => !s.fall && s.finished > 0 },
 };
 
-for (const [name, r] of Object.entries(RIDES)) {
-  if (only.length && !only.includes(name)) continue;
+if (!only.length || only.includes('menus')) await menus();
+async function menus() {
   const page = await open();
-  await start(page, 1);
-  const s = await ride(page, r.steer, r.until);
-  check(r.expect(s), `${name}: ${s.t.toFixed(1)} s in, ${(s.speed * 3.6).toFixed(0)} km/h, edge ${s.edge.toFixed(2)}, lean ${s.lean.toFixed(2)} of ${s.balanced.toFixed(2)}, strain ${s.strain.toFixed(2)}, skid ${s.skid.toFixed(2)}, travel ${s.travel}, fall ${s.fall}`);
-  await shot(page, 'ride-' + name);
+  await step(page, 30);
+  await start(page, async i => { await step(page, 30); await shot(page, 'menu-' + (i + 1)); });
+  let s = await step(page, 120);
+  check(!s.paused && s.time > 1.9 && s.speed > 2, 'the first choices start a ride');
+  await shot(page, 'ride-start');
+
+  const before = s = await press(page, 'Escape', 1);
+  s = await step(page, 60);
+  check(s.paused && s.time === before.time && s.pos.z === before.pos.z, 'Escape holds the ride still');
+  await shot(page, 'pause');
+  s = await press(page, 'Escape', 30);
+  check(!s.paused && s.time > before.time, 'Escape again lets it go');
+  await page.evaluate(() => { rig.pad({ press: [9] }); rig.step(); rig.pad({}); });
+  check((await step(page)).paused, 'Options on a gamepad holds it too');
+  await page.evaluate(() => rig.pad(null));
+
+  // Settings is whichever row of the pause menu leads somewhere that Right changes a setting.
+  const settings = () => page.evaluate(() => JSON.stringify(rig.ui.settings));
+  let found = false;
+  for (let row = 1; row < 7 && !found; row++) {
+    await page.reload(); await page.waitForFunction('window.rig'); await step(page, 2);
+    await start(page); await step(page, 30); await press(page, 'Escape');
+    for (let i = 0; i < row; i++) await press(page, 'ArrowDown', 2);
+    s = await press(page, 'Enter'); if (!s.paused) continue;
+    const was = await settings();
+    for (let i = 0; i < 3 && !found; i++) { await press(page, 'ArrowRight', 2); found = await settings() !== was; if (!found) await press(page, 'ArrowDown', 2); }
+  }
+  check(found, 'the pause menu leads to settings that change');
+  if (found) {
+    await step(page, 20); await shot(page, 'settings');
+    await press(page, 'Escape'); await shot(page, 'pause-again');
+    s = await press(page, 'Escape'); check(!s.paused, 'Escape twice goes back to the ride');
+    const kept = await settings(); await page.reload(); await page.waitForFunction('window.rig');
+    check(await settings() === kept, 'the change is still there after a reload');
+  }
+
+  await page.evaluate(() => rig.step(2)); await start(page);
+  s = await ride(page, '(s, t) => t < 2 ? {} : { lean: 1 }', '(s, t) => s.fall', 10);
+  check(s.fall > 0, 'too much lean ends in a fall');
+  await page.evaluate(() => rig.pad(null));
+  await step(page, 20); await shot(page, 'fall');
+  await step(page, 100); await shot(page, 'fall-later');
+  s = await press(page, 'r', 2);
+  check(!s.fall && !s.paused && s.time < 0.1, 'R starts again');
   await page.close();
 }
 
-async function start(page) { await press(page, 'Enter'); return press(page, 'Enter', 1); }
+for (const [name, r] of Object.entries(RIDES)) {
+  if (only.length && !only.includes(name)) continue;
+  const page = await open();
+  await start(page);
+  const s = await ride(page, r.steer, r.until);
+  check(r.expect(s), `${name}: ${s.t.toFixed(1)} s in, ${(s.speed * 3.6).toFixed(0)} km/h, edge ${s.edge.toFixed(2)}, lean ${s.lean.toFixed(2)} of ${s.balanced.toFixed(2)}, strain ${s.strain.toFixed(2)}, skid ${s.skid.toFixed(2)}, travel ${s.travel}, fall ${s.fall}`);
+  await shot(page, 'ride-' + name);
+  if (name === 'finish') { await step(page, 90); await shot(page, 'finish-later'); }
+  await page.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);
