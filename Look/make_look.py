@@ -79,7 +79,7 @@ def finish(owner):
     unreal.EditorAssetLibrary.save_loaded_asset(owner)
 
 
-F1, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
+F1, F2, F3 = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT2, unreal.CustomMaterialOutputType.CMOT_FLOAT3
 LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
 P = unreal.MaterialProperty
 RAW = unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP
@@ -163,15 +163,19 @@ struct FSnow
 FSnow K;
 float3 up = normalize(Up);
 // A bank that faces the sun gets no lighter than its own colour, or it would burn out to white paint.
-// Standing shadows take away only the sun's share. The engine lights this as if they were not there.
+// Standing shadows take away only the sun's share, and the engine knows nothing of them. So they darken
+// the colour, which takes the sun away and lets a live shadow add nothing on top, and the sky light
+// that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
-float stood = min(1.0, direct * K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy)) + Shade);
-return (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy) * stood / max(0.01, lit);
+float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
+float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy) * min(1.0, lit) / max(0.01, lit);
+return float2(paint * open, paint * Shade * (1.0 - open));
 """
-value = shader(snow, SNOW, F1, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
-edit.connect_material_property(value, "", P.MP_BASE_COLOR)
+edit.connect_material_property(shader(snow, "return Both.x;", F1, Both=value), "", P.MP_BASE_COLOR)
+edit.connect_material_property(shader(snow, "return Both.y;", F1, Both=value), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
 edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)
 # Hole is where the fine patch lies: centre in metres, then half its size, or 0 for no hole.

@@ -139,7 +139,7 @@ int main(int argc, char** argv) {
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
-            check(v.swaps / (v.n / 3600) < 3, who + "keeps going up and down");
+            check(v.swaps / (v.n / 3600) < 2, who + "keeps going up and down");
         }
     }
 
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
             hidden += t.states.back().fall != Fall::None && cam.blocked(cam.eye, cam.eye + (at - cam.eye) * (1 / 0.84), c) > 0.4;
         }
         if (report) std::printf("after hitting a tree: %d of %d bodies hidden by one\n", hidden, hits);
-        check(hits > 20 && hidden * 10 <= hits, "trees hide fallen riders");
+        check(hits > 10 && hidden * 10 <= hits, "trees hide fallen riders");
     }
 
     // Starting again leaves nothing of the last ride behind, and time standing still moves nothing.

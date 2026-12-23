@@ -61,7 +61,7 @@ The model itself is not in this repository.
 
 ## Camera
 
-`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits four seconds before it comes down, and comes down slowly.
+`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
 
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - A fallen rider stays in the middle. One who hit a tree lies under its branches, where no view reaches, so `thinX`, `thinY` and `thin` name the tree the host should draw thinner.

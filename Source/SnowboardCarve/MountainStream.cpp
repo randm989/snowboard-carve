@@ -2,11 +2,15 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Courses.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "UObject/UObjectGlobals.h"
 
 namespace
 {
@@ -24,6 +28,9 @@ namespace
 	constexpr int32 WorkAFrame = 2400;				  // corners of mesh: two squares of ground, or part of the forest
 	constexpr int32 TreesCost = 900, ClearCost = 900; // what a kind of tree in a cell, and taking a cell down, count as
 	constexpr int32 SpareTreesKept = 10, SpareMeshesKept = 16;
+	constexpr int32 NewCost = 900;	  // making a component
+	constexpr double LongFrame = 0.025; // seconds; longer ones are written to the log with what was done in them
+	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done during a jump
 
 	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
 
@@ -252,8 +259,22 @@ AMountainStream::AMountainStream()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
+void AMountainStream::BeginPlay()
+{
+	Super::BeginPlay();
+	Tidied = FPlatformTime::Seconds();
+	BeforeTidy = FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddWeakLambda(this, [this] { TidyBegan = FPlatformTime::Seconds(); });
+	AfterTidy = FCoreUObjectDelegates::GetPostGarbageCollect().AddWeakLambda(this, [this]
+	{
+		Tidied = FPlatformTime::Seconds();
+		UE_LOG(LogTemp, Display, TEXT("Threw away unused objects in %.1f ms"), (Tidied - TidyBegan) * 1000.0);
+	});
+}
+
 void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
 {
+	FCoreUObjectDelegates::GetPreGarbageCollectDelegate().Remove(BeforeTidy);
+	FCoreUObjectDelegates::GetPostGarbageCollect().Remove(AfterTidy);
 	PressRide();
 	WaitForBuilds();
 	Super::EndPlay(Reason);
@@ -405,6 +426,13 @@ void AMountainStream::Follow(const FVector& Eye)
 		return;
 	}
 	const FVector2D Here = FVector2D(Eye.X, Eye.Y) / 100.0;
+	if (bPlaced && FApp::GetDeltaTime() > LongFrame) // the frame that has just ended, so Did is still about it
+	{
+		UE_LOG(LogTemp, Display, TEXT("Long frame of %.0f ms at x %.0f, y %.0f: streaming took %.1f ms, for %d corners, %d kinds of tree, %d cells cleared and %d new components"),
+			FApp::GetDeltaTime() * 1000.0, LastEye.X, LastEye.Y, Did.Seconds * 1000.0, Did.Corners, Did.Planted, Did.Cleared, Did.Components);
+	}
+	Did = FWork();
+	const double Began = FPlatformTime::Seconds();
 	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump)
 	{
 		// Asks for all of it, then puts it up.
@@ -415,6 +443,11 @@ void AMountainStream::Follow(const FVector& Eye)
 		Update(Here, Everything);
 		FillSpares();
 		bPlaced = true;
+		// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
+		if (Began - Tidied > TidyAfter && GEngine)
+		{
+			GEngine->ForceGarbageCollection(true);
+		}
 	}
 	else
 	{
@@ -423,6 +456,7 @@ void AMountainStream::Follow(const FVector& Eye)
 		Update(Here, Frame);
 	}
 	LastEye = Here;
+	Did.Seconds = FPlatformTime::Seconds() - Began;
 }
 
 void AMountainStream::WaitForBuilds()
@@ -444,6 +478,10 @@ void AMountainStream::Update(const FVector2D& Eye, FStreamBudget Budget)
 	}
 	UpdateTrees(Eye, Budget);
 	UpdateFar(Eye, Budget);
+	if (!Budget.bAll)
+	{
+		TopUpSpares(Budget);
+	}
 }
 
 FMountainTask AMountainStream::Launch(TFunction<TSharedPtr<FMountainMesh>()> Make)
@@ -465,6 +503,7 @@ bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Me
 		return false;
 	}
 	Task = FMountainTask();
+	Did.Corners += Sheet->Points.Num();
 	if (!Mesh)
 	{
 		Mesh = SpareMeshes.IsEmpty() ? NewMesh() : SpareMeshes.Pop();
@@ -491,6 +530,7 @@ UProceduralMeshComponent* AMountainStream::NewMesh()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->RegisterComponent();
 	Made.Add(Mesh);
+	++Did.Components;
 	return Mesh;
 }
 
@@ -505,6 +545,7 @@ UInstancedStaticMeshComponent* AMountainStream::NewTrees(int32 Kind)
 	Copies->SetCullDistances(End, End);
 	Copies->RegisterComponent();
 	Made.Add(Copies);
+	++Did.Components;
 	return Copies;
 }
 
@@ -522,6 +563,33 @@ void AMountainStream::FillSpares()
 			UInstancedStaticMeshComponent* Copies = NewTrees(Kind);
 			Copies->SetVisibility(false);
 			SpareTrees[Kind].Add(Copies);
+		}
+	}
+}
+
+/** One at a time, in a frame with nothing else to do. */
+void AMountainStream::TopUpSpares(FStreamBudget& Budget)
+{
+	if (Budget.Left < WorkAFrame)
+	{
+		return;
+	}
+	if (SpareMeshes.Num() < SpareMeshesKept / 2)
+	{
+		Budget.Take(NewCost);
+		UProceduralMeshComponent* Mesh = NewMesh();
+		Release(Mesh);
+		return;
+	}
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	{
+		if (SpareTrees[Kind].Num() < SpareTreesKept / 2)
+		{
+			Budget.Take(NewCost);
+			UInstancedStaticMeshComponent* Copies = NewTrees(Kind);
+			Copies->SetVisibility(false);
+			SpareTrees[Kind].Add(Copies);
+			return;
 		}
 	}
 }
@@ -644,6 +712,7 @@ void AMountainStream::UpdateTrees(const FVector2D& Eye, FStreamBudget& Budget)
 		if ((!Behind || (Behind->Thin > 0 && !((Behind->Without >> Bit) & 1u))) && Budget.Take(ClearCost))
 		{
 			ClearCell(Cell);
+			++Did.Cleared;
 			It.RemoveCurrent();
 		}
 	}
@@ -682,6 +751,7 @@ void AMountainStream::PlantKind(const FTreePlaces& Places, int32 Kind, FTreeCell
 	Copies->SetRelativeLocation(Places.Origin);
 	Copies->AddInstances(Places.Kinds[Kind], false, false);
 	Copies->SetVisibility(true);
+	++Did.Planted;
 	Cell.Copies.Emplace(Kind, Copies);
 }
 
