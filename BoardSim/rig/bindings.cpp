@@ -188,7 +188,7 @@ EXPORT(rideItself) void rideItself(double offset) {
     }
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
-    const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
+    const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
@@ -253,6 +253,7 @@ EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
 EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
+EXPORT(snowJolt) double snowJolt() { return snow.jolt; }  // how hard a rut just knocked the board
 EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
 EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity
     static float list[Snow::maxGrains * 9];
