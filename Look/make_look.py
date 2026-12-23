@@ -122,7 +122,7 @@ out = shader(ink, INK, F3,
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
 finish(ink)
 
-# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill.
+# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, blue is snow packed by riders.
 snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
 where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
@@ -138,15 +138,15 @@ SNOW = """
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 struct FSnow
 {
-""" + text("snow.hlsl") + """
+""" + text("snow.hlsl") + text("worn.hlsl") + """
 };
 FSnow K;
 float3 up = normalize(Up);
 // A bank that faces the sun gets no lighter than its own colour, or it would burn out to white paint.
 float lit = max(0.0, dot(up, Sun)) + Shade;
-return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, up, Centre.xy, Ice) / max(1.0, lit);
+return (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Worn, Where.xy / 100.0)) * K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, up, Centre.xy, Ice) / max(1.0, lit);
 """
-value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"),
+value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"), Worn=(colour, "B"),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
 edit.connect_material_property(value, "", P.MP_BASE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)

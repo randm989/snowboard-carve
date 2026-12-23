@@ -58,12 +58,12 @@ struct WearTuning {
     double powder = 0.32;     // loose snow lying on the mountain, m
     double settle = 0.55;     // how much lower it lies once fully packed, as a share of that
     double pack = 0.16;       // share of what is still loose that one pass packs
-    double push = 0.035;      // snow moved to the outside of a turn by one pass, m per g of side force
-    double scrape = 0.03;     // and by a skid, m per pass
-    double plane = 0.30;      // share of a bump or hollow that one pass of the board levels
+    double push = 0.022;      // snow moved to the outside of a turn by one pass, m per g of side force
+    double scrape = 0.012;    // and by a skid, m per pass
+    double plane = 0.60;      // share of a bump or hollow that one pass of the board levels
     double deepest = 0.45;    // m
     double highest = 0.50;
-    double repose = 0.70;     // steepest a packed bank stands, rise over run
+    double repose = 0.30;     // steepest a packed bank stands, rise over run
 };
 
 // What riders have done to the snow. Only ground that has been ridden takes up any room.
@@ -122,7 +122,7 @@ public:
         const double side = s.push < 0 ? 1 : -1;  // ground pushes left, so snow goes right
         const double shift = std::min(0.06, tune.push * std::fabs(s.push) + tune.scrape * s.skid * std::min(1.0, speed / 5)) * share;
         for (int i = -2; i <= 2; ++i) {
-            const double v = i * 0.25, x = s.pos.x + rx * v, y = s.pos.y + ry * v;
+            const double v = i * 0.5, x = s.pos.x + rx * v, y = s.pos.y + ry * v;
             const double w = (i == 0 ? 0.4 : i == 1 || i == -1 ? 0.3 : 0.1) * 0.75 * share;
             // The stiff board rides over hollows and shaves bumps along its length.
             const double here = at(x, y).height;
@@ -132,7 +132,7 @@ public:
             add(x, y, -shift * w, 0);
         }
         // It lands beside the track and builds the bank.
-        for (double v : {0.6, 0.9, 1.2, 1.5}) add(s.pos.x + rx * side * v, s.pos.y + ry * side * v, shift * 0.25, 0.02 * share);
+        for (double v : {1.2, 1.7, 2.2, 2.7}) add(s.pos.x + rx * side * v, s.pos.y + ry * side * v, shift * 0.25, 0.02 * share);
     }
 
     // Lets banks slump to what snow can stand, and rounds off single bumps. For after many passes.
@@ -175,7 +175,7 @@ public:
         for (int64_t key : keys()) {
             bool any = false;
             const Tile& t = tiles_.at(key);
-            for (int i = 0; i < side * side; ++i) any = any || std::fabs(t.height[size_t(i)]) > 0.004f || t.packed[size_t(i)] > 0.01f;
+            for (int i = 0; i < side * side; ++i) any = any || std::fabs(t.height[size_t(i)]) >= 0.002f || t.packed[size_t(i)] * 255 >= 0.5f;
             if (any) used.push_back(key);
         }
         put32(out, uint32_t(used.size()));
@@ -345,7 +345,7 @@ public:
         return mix(surfaces::powder, surfaces::groomed, packed(x, y));
     }
     Ground sample(double x, double y) const {
-        const double e = 0.02;
+        const double e = 0.15;  // a board spans the smallest dips
         const double dx = (hill(x + e, y) - hill(x - e, y)) / (2 * e), dy = (hill(x, y + e) - hill(x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         return {{-dx * k, -dy * k, k}, {x, y, height(x, y)}, surfaceAt(x, y)};
@@ -356,7 +356,7 @@ public:
     Near nearest(double x, double y, double within, bool groomedToo = false) const {
         Near best;
         best.away = within;
-        const int r = int(std::ceil(within / near));
+        const int r = int(std::ceil(within / nearSquare));
         const int cx = nearCell(x), cy = nearCell(y);
         for (int i = cx - r; i <= cx + r; ++i) {
             for (int j = cy - r; j <= cy + r; ++j) {
@@ -425,7 +425,7 @@ public:
 
 private:
     static constexpr double grid = 4;  // m between heights
-    static constexpr double near = 8;  // m, squares for finding trails
+    static constexpr double nearSquare = 8;  // m, squares for finding trails
     static constexpr int treeOffX = int(beyond / treeTile), treeOffY = int((halfWidth + beyond) / treeTile);
     static constexpr int treeNX = int((length + 2 * beyond) / treeTile), treeNY = int((2 * halfWidth + 2 * beyond) / treeTile);
     int nx_ = 0, ny_ = 0;
@@ -436,12 +436,12 @@ private:
     static double clampTo(double v, double lo, double hi) { return std::max(lo, std::min(hi - 1e-9, v)); }
     double xAt(int i) const { return i * grid - beyond; }
     double yAt(int j) const { return j * grid - halfWidth - beyond; }
-    static int nearCell(double v) { return int(std::floor(v / near)); }
+    static int nearCell(double v) { return int(std::floor(v / nearSquare)); }
     static int64_t nearKey(int i, int j) { return int64_t(uint64_t(uint32_t(i)) << 32 | uint32_t(j)); }
 
     // The mountain's own steepness, degrees: a pitch below the summit, benches, and a flat to stop on.
     static double pitch(double x) {
-        double p = 10.5 + 2.2 * grow::noise(x / 420, 0.5, 3);
+        double p = 9.4 + 2.0 * grow::noise(x / 420, 0.5, 3);
         p -= 3.0 * grow::ease((x - 950) / 120) * (1 - grow::ease((x - 1150) / 120));   // a bench
         p -= 2.5 * grow::ease((x - 1950) / 120) * (1 - grow::ease((x - 2100) / 120));  // and another
         p += (4 - p) * grow::ease((40 - x) / 60);
@@ -519,9 +519,9 @@ private:
                 const Trail::Point &a = t.points[size_t(p - 1)], &b = t.points[size_t(p + 1)], &c = t.points[size_t(p)];
                 const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l, in = k > 0 ? 1 : -1;
                 const uint32_t luck = grow::hash(p, int(n), 61);
-                const double off = 2.6 + 0.8 * grow::chance(p, int(n), 62);
+                const double off = 3.3 + 0.8 * grow::chance(p, int(n), 62);
                 const double x = c.x + rx * in * off, y = c.y + ry * in * off;
-                if (clearOf(x, y, 2.3) && forest(x, y) > 0.05) put(x, y, luck);
+                if (clearOf(x, y, 3.0) && forest(x, y) > 0.05) put(x, y, luck);
             }
         }
         const double step = 4.6;
@@ -532,7 +532,7 @@ private:
                 if (f <= 0 || groomed(x, y) > 0.02) continue;
                 const Near n = nearest(x, y, 9);
                 if (n.trail >= 0) {
-                    if (n.away < 3.0) continue;
+                    if (n.away < 3.4) continue;
                     f = std::max(f, 0.75 * grow::ease((x - 100) / 200));  // a line is a gap in thick forest, or nobody would need it
                 }
                 if (grow::chance(i, j, 33) < 0.68 * f) put(x, y, grow::hash(i, j, 34));
@@ -626,7 +626,8 @@ private:
             for (int j = 0; j < ny; ++j) {
                 const double y = yOf(j);
                 // A hollow gathers riders.
-                const double hollow = (m_.bare(x, y - 12) + m_.bare(x, y + 12)) / 2 - low[size_t(j)];
+                const double left = m_.bare(x, y - 12), right = m_.bare(x, y + 12);
+                const double hollow = (left + right) / 2 - low[size_t(j)], across = (right - left) / 24, down = (low[size_t(j)] - high[size_t(j)]) / dx;
                 const double drawn = std::fabs(y - w.via) / 300 * std::sin(3.14159 * along);
                 const double here = crowd[size_t(j)] - (w.groomed ? 0.05 : 0.25) * std::max(-1.0, std::min(1.5, hollow)) + 0.35 * drawn;
                 for (int k = 0; k < ways; ++k) {
@@ -634,7 +635,9 @@ private:
                     if (from < 0 || from >= ny) continue;
                     const double run = std::hypot(dx, (k - 2) * dy), grade = (high[size_t(from)] - low[size_t(j)]) / run;
                     const double miss = (grade - w.grade) / 0.05;
-                    const double c = here + 0.6 * miss * miss + (grade < 0.05 ? 60 * (0.05 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
+                    // Nobody holds a line across a hillside for long: it wants to run straight down.
+                    const double side = (across * dx - down * (k - 2) * dy) / run / 0.10;
+                    const double c = here + 0.6 * miss * miss + 0.7 * side * side + (grade < 0.08 ? 150 * (0.08 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
                     for (int q = 0; q < ways; ++q) {
                         const double total = cost[index(from, q)] + c + (w.groomed ? 1.2 : 0.5) * (k - q) * (k - q);
                         if (total < next[index(j, k)]) { next[index(j, k)] = total; back[size_t(i)][index(j, k)] = int8_t(q); }
@@ -718,16 +721,16 @@ inline void Mountain::plan() {
     // Two groomed runs from the summit, then lines through the trees between and beyond them. The
     // more riders have been down a line, the easier it is to spot.
     const TrailFinder::Wish wishes[] = {
-        {"Long Way Home", true, 0, 0, 2990, -1, -1, 0, 0, -260, 0.17, 0, 0},
-        {"East Ridge", true, 0, 260, 2800, 0, 0, 0, 0, 420, 0.17, 0, 0},
-        {"First Tracks", false, 70, 420, 1250, 0, 0, 0, 0, -60, 0.14, 48, 0.055},
-        {"The Creek", false, 60, 600, 1700, 1, 1, 0, 0, 250, 0.14, 44, 0.060},
-        {"Old Growth", false, 40, 900, 2150, 0, 0, 0, 0, -480, 0.15, 42, 0.065},
-        {"Needle Thread", false, 26, 1300, 2250, 0, 1, 0, 0, 80, 0.15, 38, 0.072},
-        {"Fox Path", false, 18, 700, 1900, 1, 1, 0, 0, 640, 0.15, 42, 0.065},
-        {"Whisper", false, 9, 1750, 2700, 1, 0, 0, 0, 260, 0.14, 40, 0.068},
-        {"Lost Mitten", false, 7, 480, 1800, 0, 0, 0, 0, -680, 0.15, 46, 0.062},
-        {"Back Door", false, 6, 1650, 2750, 0, 0, 0, 0, -520, 0.14, 40, 0.068},
+        {"Long Way Home", true, 0, 0, 2990, -1, -1, 0, 0, -260, 0.15, 0, 0},
+        {"East Ridge", true, 0, 260, 2800, 0, 0, 0, 0, 420, 0.15, 0, 0},
+        {"First Tracks", false, 70, 420, 1250, 0, 0, 0, 0, -60, 0.12, 60, 0.038},
+        {"The Creek", false, 60, 600, 1700, 1, 1, 0, 0, 250, 0.12, 54, 0.043},
+        {"Old Growth", false, 40, 900, 2150, 0, 0, 0, 0, -480, 0.12, 52, 0.046},
+        {"Needle Thread", false, 26, 1300, 2250, 0, 1, 0, 0, 80, 0.13, 46, 0.055},
+        {"Fox Path", false, 18, 700, 1900, 1, 1, 0, 0, 640, 0.12, 52, 0.046},
+        {"Whisper", false, 12, 1750, 2700, 1, 0, 0, 0, 260, 0.12, 50, 0.048},
+        {"Lost Mitten", false, 10, 480, 1800, 0, 0, 0, 0, -680, 0.13, 54, 0.044},
+        {"Back Door", false, 9, 1650, 2750, 0, 0, 0, 0, -520, 0.12, 50, 0.048},
     };
     for (const auto& w : wishes) finder.find(w);
     finder.done();

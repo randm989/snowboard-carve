@@ -47,13 +47,13 @@ int main(int argc, char** argv) {
         std::printf("%s: %.0f m long, drops %.0f m\n", t.name.c_str(), double(t.points.size()), m.bare(t.points.front().x, t.points.front().y) - m.bare(t.points.back().x, t.points.back().y));
         show("fresh", t, ride(m, t, 0, 1, false));
         for (int i = 0; i < t.riders; ++i) {
-            const double offset = 0.45 * (grow::chance(i, 1, 81) + grow::chance(i, 2, 81) + grow::chance(i, 3, 81) - 1.5), bold = 0.85 + 0.25 * grow::chance(i, 4, 81);
+            const double offset = 0.95 * (grow::chance(i, 1, 81) + grow::chance(i, 2, 81) + grow::chance(i, 3, 81) - 1.5), bold = 0.85 + 0.25 * grow::chance(i, 4, 81);
             // Someone who falls gets up and carries on.
             double from = 0;
             for (int tries = 0; tries < 40; ++tries) {
                 const Run r = ride(m, t, offset, bold, true, from);
                 from = r.reached * double(t.points.size()) + 6;
-                if (r.fall == Fall::None || from > double(t.points.size()) - 20) break;
+                if (from > double(t.points.size()) - 20) break;
             }
             if (i % 8 == 7) m.wear.slump(1);
         }

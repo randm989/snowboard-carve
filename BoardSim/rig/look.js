@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import inkSource from '../../Look/ink.hlsl';
 import snowSource from '../../Look/snow.hlsl';
+import wornSource from '../../Look/worn.hlsl';
 import spraySource from '../../Look/spray.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
@@ -97,10 +98,10 @@ export class Look {
         #define TRACK(u) texture2D(track, u).rg
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
-        float PackedInk(float w, vec2 at) { return w * w * (0.10 + 0.34 * WASH(vec2(at.y * 0.8, at.x * 0.11)).g); }\n` + s.fragmentShader
+        ${wornSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
         .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r) / 0.98;
-          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce)) * min(1.0, lit) * (1.0 - PackedInk(vWorn, vXY)));
+          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce)) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
