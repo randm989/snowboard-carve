@@ -44,9 +44,8 @@ void ARideHUD::DrawHUD()
 	const std::vector<ui::Vertex>& List = Rider->DrawUi(static_cast<double>(Canvas->SizeX) / Canvas->SizeY);
 	const double Scale = Canvas->SizeY / ui::Canvas::height;
 	const auto Place = [Scale](const ui::Vertex& V) { return FVector2D(V.x * Scale, V.y * Scale); };
-	FCanvasTriangleItem Item(TArray<FCanvasUVTri>(), Texture);
-	Item.BlendMode = SE_BLEND_Translucent;
-	Item.TriangleList.Reserve(static_cast<int32>(List.size() / 3));
+	TArray<FCanvasUVTri> Triangles;
+	Triangles.Reserve(static_cast<int32>(List.size() / 3));
 	ui::Color Last;
 	FLinearColor LastLight = ToCanvas(Last);
 	const auto Light = [&](const ui::Color& Color) // whole words share one colour
@@ -61,7 +60,7 @@ void ARideHUD::DrawHUD()
 	for (size_t Index = 0; Index + 2 < List.size(); Index += 3)
 	{
 		const ui::Vertex &A = List[Index], &B = List[Index + 1], &C = List[Index + 2];
-		FCanvasUVTri& Triangle = Item.TriangleList.AddDefaulted_GetRef();
+		FCanvasUVTri& Triangle = Triangles.AddDefaulted_GetRef();
 		Triangle.V0_Pos = Place(A);
 		Triangle.V1_Pos = Place(B);
 		Triangle.V2_Pos = Place(C);
@@ -72,8 +71,10 @@ void ARideHUD::DrawHUD()
 		Triangle.V1_Color = Light(B.color);
 		Triangle.V2_Color = Light(C.color);
 	}
-	if (Item.TriangleList.Num() > 0)
+	if (Triangles.Num() > 0)
 	{
+		FCanvasTriangleItem Item(Triangles, Texture); // must never be made empty
+		Item.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Item);
 	}
 }
