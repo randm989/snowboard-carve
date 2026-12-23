@@ -104,7 +104,12 @@ public:
     // throws snow by how fast it got there.
     void tumble(const std::vector<Limb>& limbs, const Course& course, double dt) {
         if (limbs_.size() == limbs.size() && dt > 0)
-            for (size_t i = 0; i < limbs.size(); ++i) dig(limbs[i], (limbs[i].pos - limbs_[i].pos) * (1 / dt), course);
+            for (size_t i = 0; i < limbs.size(); ++i) {
+                // All the way from where it was, or a sliding body leaves a row of dots.
+                const Vec3 gone = limbs[i].pos - limbs_[i].pos;
+                const int parts = std::max(1, std::min(24, int(std::ceil(length(gone) / (0.6 * limbs[i].radius)))));
+                for (int k = parts - 1; k >= 0; --k) dig({limbs[i].pos - gone * (double(k) / parts), limbs[i].radius}, gone * (1 / dt), course);
+            }
         limbs_ = limbs;
     }
 
