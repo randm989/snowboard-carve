@@ -189,13 +189,12 @@ def mountain():
     x = t(0.5)
     save('clapped', 0.8 * thump(x, 210, 95, 0.05) + 0.7 * np.exp(-x / 0.05) * (np.sin(2 * np.pi * 710 * x) + 0.6 * np.sin(2 * np.pi * 1690 * x)) + 0.5 * shaped(len(x), band(900, 5000)) * np.exp(-x / 0.02), 0.14)
 
-    # Falls. What the body does after the first moment differs, so these only cover that moment.
+    # Falls. What the body does after the first moment differs, so these only cover that moment. Each starts as the body meets the snow.
     x = t(1.1)  # washed out: the edge lets go and the rider sits into it, more slide than hit
-    y = np.maximum(0, x - 0.16)
-    save('washed', 0.7 * shaped(len(x), band(900, 5000, 1)) * np.minimum(1, x / 0.05) * np.exp(-x / 0.22) + 0.9 * (x > 0.16) * thump(y, 95, 48, 0.09) + 0.5 * grains(len(x), 220, 0.015, 600, 3000) * np.exp(-x / 0.3), 0.12)
-    x = t(1.2)  # over-edged: a grab, a moment in the air, then the ground
-    y = np.maximum(0, x - 0.34)
-    save('thrown', 0.6 * shaped(len(x), band(250, 1600)) * np.exp(-x / 0.05) + (x > 0.34) * (1.3 * thump(y, 125, 50, 0.1) + 0.7 * shaped(len(x), band(200, 2400, 1)) * np.exp(-y / 0.12)), 0.14)
+    y = np.maximum(0, x - 0.02)
+    save('washed', 0.7 * shaped(len(x), band(900, 5000, 1)) * np.minimum(1, x / 0.05) * np.exp(-x / 0.22) + 0.9 * (x > 0.02) * thump(y, 95, 48, 0.09) + 0.5 * grains(len(x), 220, 0.015, 600, 3000) * np.exp(-x / 0.3), 0.12)
+    x = t(1.2)  # over-edged: thrown up, and this is the ground coming back
+    save('thrown', 0.6 * shaped(len(x), band(250, 1600)) * np.exp(-x / 0.05) + 1.3 * thump(x, 125, 50, 0.1) + 0.7 * shaped(len(x), band(200, 2400, 1)) * np.exp(-x / 0.12), 0.14)
     x = t(0.9)  # a caught edge: straight down, all at once
     save('slammed', 1.6 * thump(x, 160, 46, 0.12) + 1.0 * shaped(len(x), band(300, 3500, 1)) * np.exp(-x / 0.05) + 0.4 * grains(len(x), 260, 0.02, 400, 2500) * np.exp(-x / 0.25), 0.16)
     x = t(1.2)  # crumpled: the legs give, and the snow under them
@@ -206,9 +205,17 @@ def mountain():
     save('knocked', 1.4 * thump(x, 180, 70, 0.07) + 0.9 * np.exp(-x / 0.045) * (np.sin(2 * np.pi * 340 * x) + 0.5 * np.sin(2 * np.pi * 760 * x)) + 0.35 * (x > 0.35) * (1 - np.exp(-y / 0.1)) * np.exp(-y / 0.35) * shaped(len(x), band(700, 4000, 1)), 0.13)
 
 
+def deep():
+    n = 4 * RATE
+    # Deep snow parting round the board: a soft low rush with no edge to it.
+    save('powder', shaped(n, band(180, 1300, 1)) * drift(n, 7, 0.18) + 0.3 * shaped(n, band(60, 200, 2)) * drift(n, 4, 0.2) + 0.3 * grains(n, 350, 0.01, 700, 3000), 0.13)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
 life()
 rng = np.random.default_rng(13)
 mountain()
+rng = np.random.default_rng(17)
+deep()

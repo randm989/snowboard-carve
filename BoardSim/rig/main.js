@@ -422,7 +422,7 @@ function lookAround(s) {
   if (name) ui.found(name);
 }
 
-const HEARD = 17; // what sim.sounds() gives: 7 loops, pitch and 9 hits
+const HEARD = 18; // what sim.sounds() gives: 8 loops, pitch and 9 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -453,7 +453,7 @@ function runFilm() {
 }
 
 // The menus go first: they say whether the ride moves.
-const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+const QUIET = new Array(HEARD).fill(0); QUIET[8] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);

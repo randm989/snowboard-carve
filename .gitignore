@@ -89,4 +89,5 @@ test_triggers
 SourceArt/
 Content/Models/
 Content/Movies/
+Content/SoundPicked/
 models.json
