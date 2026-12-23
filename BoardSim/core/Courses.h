@@ -149,6 +149,7 @@ public:
 
     // How icy the hill is, 0..1, for drawing.
     double iceAt(double x, double y) const {
+        if (mountain) return mountain->iceAt(x, y);
         double ice = 0;
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;

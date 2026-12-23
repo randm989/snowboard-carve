@@ -154,10 +154,10 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	}
 	Pieces.Reset();
 	Around = MakeUnique<board::Scenery>(Course);
+	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 	if (!Course.mountain) // which brings its own
 	{
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
-		AddShapes();
 		AddTrees();
 	}
 	int32 Number = board::lightFor(Course.id);
@@ -294,7 +294,7 @@ UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMater
 	return Mesh;
 }
 
-void AScenery::AddShapes()
+void AScenery::AddShapes(bool bLive)
 {
 	UMaterialInterface* Material = GetDefault<URideLook>()->Prop.LoadSynchronous();
 	if (Shapes.IsEmpty())
@@ -317,8 +317,12 @@ void AScenery::AddShapes()
 		}
 		if (!Places.IsEmpty())
 		{
-			AddCopies(Shapes[Kind], Places);
+			AddCopies(Shapes[Kind], Places)->SetCastShadow(bLive);
 		}
+	}
+	if (Around->chairCount() == 0) // no lift
+	{
+		return;
 	}
 	AddSurface(Around->cable, Material);
 

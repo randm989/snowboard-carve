@@ -122,6 +122,7 @@ public:
             shadow(from, hare_.pos, snow);
         }
         drawPassengers(liftSeconds);
+        drawSmoke();
     }
 
     // For tests.
@@ -660,6 +661,26 @@ private:
             }
         }
         if (breath_ > every) breath_ = 0;
+    }
+
+    // ---------- a hut with somebody in ----------
+    // A thin column of smoke that leans with the wind, seen from far enough off to wonder about.
+    void drawSmoke() {
+        if (!course.mountain) return;
+        constexpr int puffs = 36;
+        constexpr double life = 11;  // seconds
+        for (const Thing& t : course.mountain->things) {
+            if (t.kind != Thing::Hut || away(t.x, t.y, rider_) > 400) continue;
+            const double c = std::cos(t.yaw), k = std::sin(t.yaw), beat = clock_ / life * puffs;
+            const Vec3 top{t.x - 0.6 * c - 2.0 * k, t.y - 0.6 * k + 2.0 * c, t.z + 3.35};  // its chimney is behind the ridge, to the right
+            for (int i = 0; i < puffs; ++i) {
+                const double from = std::floor(beat) - i, age = (beat - from) / puffs;  // 0 to 1
+                if (age >= 1) continue;
+                const int id = int(from) + 100;
+                const double r = (0.16 + 0.45 * age) * std::min(1.0, 5 * (1 - age)) * (0.75 + 0.5 * chance(id, 1, 2)), sway = 0.5 * age * std::sin(from * 0.7 + clock_ * 0.5);
+                blob(top + Vec3{sway + 2.6 * age * age, 0.6 * sway + 3.4 * age * age, 8.5 * age}, {1, 0, 0}, {0, 0, 1}, {r, r, r * 1.2}, 0.30 + 0.25 * age, 0.26 + 0.25 * age, id);
+            }
+        }
     }
 
     // ---------- sound ----------
