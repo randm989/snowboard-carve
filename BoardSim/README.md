@@ -70,6 +70,14 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
 
+## Scripted riders
+
+`playtest/` sends riders of rising skill down every course and reports where and why they fall, which single skill would help a beginner most, and how many falls sounded a warning too late to act on.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
+
+They use the stick and triggers with a person's delay and errors. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+
 ## Browser test page
 
     npm install --no-save three@0.188.0 esbuild
@@ -85,7 +93,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
 

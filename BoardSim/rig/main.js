@@ -18,11 +18,11 @@ const $ = id => document.getElementById(id);
 const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
+  'Your legs could not soak up the drop.', 'Trees and the sides of boxes stop you dead.'];
 const NOTES = ['An even, gentle slope.',
   'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
   'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
+  'Banked turns with rollers between them. The streaked bank past halfway is icy.'];
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
@@ -163,7 +163,8 @@ function pose(input, dt) {
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+// A slider that was just moved keeps its arrow keys, and nothing else.
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && /^(Arrow|Page|Home|End|Tab)/.test(e.code)) return; if (e.code === 'Space') e.preventDefault(); keys.add(e.code); if (e.repeat) return; press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') reset(); });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
@@ -215,7 +216,7 @@ function reset() {
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; stance();
   $('msg').hidden = true;
 }
-function choose(id) { buildCourse(id); reset(); }
+function choose(id) { buildCourse(id); look.course = null; reset(); }
 document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {

@@ -73,6 +73,8 @@ private:
 	double RideTime = 0.0;
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
+	double CameraTime = 0.0; // s since the camera last turned
+	bool bFellBefore = false;
 	int32 CourseNumber = 0; // 1 to 4 once one is chosen
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;

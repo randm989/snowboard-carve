@@ -119,8 +119,8 @@ export class Look {
       this.from = Math.min(this.from, from); this.to = Math.max(this.to, to); sim.snowClean();
     }
     const mx = Math.round(x), my = Math.round(y), hole = this.shared.hole.value;
-    if (hole.x !== mx || hole.y !== my || this.course !== s.course) this.lay(mx, my);
-    hole.set(mx, my); this.course = s.course;
+    if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
+    hole.set(mx, my); this.course = 'laid';
 
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
     for (let i = 0; i < n; i++) { const a = i * 9; p.setXYZ(i, g[a + 1], g[a + 2], -g[a]); k.setXYZ(i, g[a + 3], g[a + 4], g[a + 5]); v.setXYZ(i, g[a + 7], g[a + 8], -g[a + 6]); }
