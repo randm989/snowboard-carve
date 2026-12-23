@@ -70,6 +70,24 @@ int main() {
         }
         check(moved < -0.15, "toppling " + std::string(side < 0 ? "left" : "right") + " from a lean of " + std::to_string(middle) + ": the arms did not go the other way");
     }
+    // The sole meets the snow. Its underside, bent the way the model is, across weights and edges.
+    for (double edge : {0.0, 0.3, -0.6, 0.9}) for (double weight : {0.0, 1.0, 1.6}) {
+        board::State s;
+        board::Tuning tune;
+        s.edge = edge; s.lean = edge; s.vel = {8, 0, 0}; s.load = weight * tune.gravity; s.airborne = weight == 0;
+        Animator rider;
+        for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
+        const auto side = [&](double x) {  // of the edge that is down, or the middle of a flat board
+            const double u = std::fabs(x) / boardContact, wide = edge == 0 ? 0 : (0.126 + 0.024 * u * u) * (edge > 0 ? 1 : -1);
+            const Vec3 rest{x, wide, boardCamber * (1 - u * u)};
+            const auto by = [&](Bone b) { return rider.pose[b].pos + rider.pose[b].turn * (rest - bones[b].rest); };
+            return (by(Board) * (1 - u) + by(x > 0 ? BoardNose : BoardTail) * u).z;
+        };
+        const double middle = side(0), nose = side(0.589), half = side(-0.3);
+        const std::string where = "edge " + std::to_string(edge) + ", " + std::to_string(weight) + " g";
+        if (weight == 0) check(middle - nose > 0.012 * std::cos(edge) - 0.024 * std::sin(std::fabs(edge)) - 0.002, where + ": no camber in the air");
+        else for (double z : {middle, half, nose}) check(std::fabs(z) < 0.016, where + ": the sole is " + std::to_string(z * 1000) + " mm off the snow");
+    }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
     const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {

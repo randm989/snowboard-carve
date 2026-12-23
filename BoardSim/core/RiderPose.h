@@ -29,7 +29,8 @@ namespace rider {
 struct Figure {
     double yaw = 0;  // everything, about the board's middle
     Vec3 board{0, 0, 0};
-    double boardForward = 0, boardSide = 0, boardTurn = 0, flex = 0;
+    double boardForward = 0, boardSide = 0, boardTurn = 0;
+    double flex = 0;  // how far the ends are bent up from the board's own shape, m: boardCamber is flat, more is bowed
     Vec3 hips{0, -0.05, 0.86};
     double hipsForward = 0, hipsSide = 0, hipsTurn = 0;
     double chestForward = 0, chestSide = 0, chestTurn = 0;  // on top of the hips
@@ -38,6 +39,8 @@ struct Figure {
     Vec3 left{0.42, 0.15, -0.28}, right{-0.42, 0.15, -0.28};
     double knees = 0.35;  // how far apart they point
 };
+// The board as it is modelled: arched off the snow in the middle, and touching it this far out.
+inline constexpr double boardCamber = 0.015, boardContact = 0.59;
 inline constexpr int figureSize = sizeof(Figure) / sizeof(double);
 static_assert(sizeof(Figure) == 27 * sizeof(double), "Figure must hold only doubles");
 inline double* numbers(Figure& f) { return &f.yaw; }
@@ -162,7 +165,13 @@ private:
         // Knees take a moment to give, so a landing sinks in rather than snapping down.
         press_ += ((s.airborne ? 0 : clamp(s.load / tune.gravity - 1, -0.6, 3)) - press_) * (1 - std::exp(-dt / 0.06));
         const double press = press_;
-        f.flex = clamp(0.05 * press + 0.05 * carve, -0.03, 0.14);
+        // Weight presses the camber flat. On edge the board bows until its whole curved side is on the
+        // snow, which takes the depth of the sidecut times how steeply it is tipped. A landing
+        // squashes it further, and in the air the camber springs back.
+        const double weight = s.airborne ? 0 : std::hypot(std::max(0.0, s.load) / tune.gravity, s.sideForce);
+        const double sidecut = boardContact * boardContact / (2 * tune.sidecut);
+        const double bow = std::min(sidecut * std::fabs(std::tan(clamp(edge, -1.2, 1.2))), 0.05) * (1 - s.skid) * clamp(weight, 0, 1.5);
+        f.flex = std::min(boardCamber * smooth(weight / 0.8) + 1.2 * bow + 0.018 * clamp(press, 0, 2) * (1 - carve), 0.075);
 
         // Legs: standing easily at rest, lower with speed, edge and load, tucked in the air
         // and reaching for the ground on the way down.
@@ -385,11 +394,11 @@ private:
         case board::Fall::Crumpled: {
             // The legs fold and the rider drops straight down onto the board, then slumps.
             Figure fold, low;
-            fold.board = {0, 0, 0}; fold.boardForward = side_ * 0.08; fold.flex = 0.16;
+            fold.board = {0, 0, 0}; fold.boardForward = side_ * 0.08; fold.flex = 0.06;
             fold.hips = {0, -0.16, 0.42}; fold.hipsForward = 0.55; fold.chestForward = 0.95; fold.headForward = 0.35;
             fold.left = {0.36, 0.30, -0.30}; fold.right = {-0.36, 0.30, -0.30}; fold.knees = 0.8;
             low = fold;
-            low.hips = {0, -0.20, 0.34}; low.chestForward = 1.10; low.flex = -0.04;
+            low.hips = {0, -0.20, 0.34}; low.chestForward = 1.10; low.flex = 0.02;
             Figure slump;
             if (toes) {
                 slump.board = {0, -0.28, 0.12}; slump.boardForward = 1.05; slump.hips = {0, 0.10, 0.46}; slump.hipsForward = 1.15;
@@ -754,13 +763,16 @@ private:
     void solve(Figure f, double face) {
         const Quat boardTurn = tilt(f.boardForward, f.boardSide, f.boardTurn);
         const Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
+        // Pressed down, it is the middle that goes to the snow, not the ends that come up.
+        f.board = f.board - boardTurn * Vec3{0, 0, clamp(f.flex, 0, boardCamber)};
         const auto ankle = [&](Bone foot) { return f.board + boardTurn * bones[foot].rest; };
         const auto hip = [&](Bone leg) { return f.hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest); };
 
         // Lying on the snow, nothing may sink into it.
         const auto liftBoard = [&] {
             double low = 0;
-            for (double x : {-0.76, 0.76}) for (double y : {-0.13, 0.13}) low = std::min(low, (f.board + boardTurn * Vec3{x, y, 0.02}).z);
+            for (double way : {-1.0, 1.0}) for (double y : {-0.13, 0.13})
+                for (const Vec3& p : {Vec3{boardContact * way, y, 0}, Vec3{0.76 * way, y * 0.6, 0.08}}) low = std::min(low, (f.board + boardTurn * p).z);
             f.board.z -= low;
         };
         if (grounded_) { f.hips.z = std::max(f.hips.z, 0.13); liftBoard(); }
@@ -777,8 +789,12 @@ private:
 
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);
-        carry(BoardNose, about({0, 1, 0}, -f.flex));
-        carry(BoardTail, about({0, 1, 0}, f.flex));
+        // Both ends turn about the middle. The model shares itself out between the three bones in
+        // proportion to how far along it is, which makes that an even curve.
+        for (Bone end : {BoardNose, BoardTail}) {
+            const Quat bent = about({0, 1, 0}, (end == BoardNose ? -1 : 1) * std::atan(f.flex / boardContact));
+            put(end, pose[Board].pos + boardTurn * (bent * (bones[end].rest - bones[Board].rest)), boardTurn * bent);
+        }
         put(Pelvis, f.hips, hipsTurn);
 
         const Quat third = tilt(f.chestForward / 3, f.chestSide / 3, f.chestTurn / 3);

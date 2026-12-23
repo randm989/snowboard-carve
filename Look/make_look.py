@@ -1,6 +1,7 @@
 # Builds the ink materials in Content/Look from the shader text beside this file, and imports the
 # models from SourceArt into Content/Models. Run it again after changing any of them:
 #   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py" -AllowCommandletRendering
+import glob
 import os
 import unreal
 
@@ -267,6 +268,17 @@ edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sa
 edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
 matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
+
+# The other riders: light models on the rider's own skeleton, one material each. `Paint` picks between the
+# two outfits painted for it, T_Other_<name>_A and _B.
+for file in sorted(glob.glob(os.path.join(ART, "others", "SK_Other_*.fbx"))):
+    name = os.path.basename(file)[9:-4]
+    first, second = (picture(os.path.join(ART, "others", f"T_Other_{name}_{k}.png"), MODELS, f"T_Other_{name}_{k}", unreal.TextureCompressionSettings.TC_DEFAULT) for k in "AB")
+    dressed = material(f"M_Other_{name}", used_with_skeletal_mesh=True)
+    matte(dressed, node(dressed, "TextureSampleParameter2D", parameter_name="Paint", texture=first, sampler_type=LINEAR), "RGB")
+    same = options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0]
+    same.set_editor_property("skeleton", unreal.load_asset(MODELS + "/SK_Rider").get_editor_property("skeleton"))
+    model(f"others/SK_Other_{name}.fbx", f"SK_Other_{name}", same, dressed, "materials")
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.
 wood = material("M_Tree", used_with_instanced_static_meshes=True)
