@@ -34,7 +34,7 @@ enum class Fault {
     FlatSideways,  // sideways on a flat base until the snow tripped it
     Idle,          // knocked over while doing nothing
     HardLanding, HitSomething,
-    TooFast, RanOut, OtherFall,
+    TooFast, RanOut, Stalled, OtherFall,
 };
 
 struct LessonStart {
@@ -71,7 +71,7 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Link, Scrub, StopBox, Deep, Save, Catch, Count };
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Link, Scrub, StopBox, Deep, Steep, Save, Catch, Count };
 
     bool goofy = false;
     Device device = Device::Keyboard;
@@ -126,6 +126,8 @@ public:
 
         // How this moment counts.
         const double worth = worthNow(*step, v, down);
+        still_ = !p.across && v.speed < 0.4 && worth <= 0 ? still_ + dt : 0;
+        if (still_ > 4) { fail(Fault::Stalled); return; }
         view_.good = worth > 0;
         if (step->need > 0) {
             const double need = step->need * (1 - 0.2 * easier());
@@ -152,7 +154,7 @@ public:
     }
 
 private:
-    static constexpr double boxFrom = 32, boxLength = 9;
+    static constexpr double boxFrom = 18, boxLength = 8;
     enum Side { Heel = 1, Toe = -1 };
 
     // The ride as this step sees it. Positive is toward the edge the step wants.
@@ -160,6 +162,7 @@ private:
         double edge, lean, balanced;
         double across;          // 0 pointing downhill, pi/2 straight across
         bool uphill;            // the wanted edge is on the uphill side
+        bool over;              // turned past across, so the leading end points up the hill
         double speed, downhill; // m/s
         double drift;           // m/s across the hill, toward where the nose points with the wanted edge uphill
         double skid, strain;
@@ -203,7 +206,8 @@ private:
                  : v.speed >= 3 ? "Too quick. More weight on your {edge}."
                  : v.speed <= 0.3 ? "Ease off your {edge} until it starts to slide." : nullptr; };
         static const auto brakeFix = [](const Seen& v) -> const char* {
-            return !sideways(v) ? "Bring the board across: {turn}, with your {edge} pressed." : v.edge < 0.3 ? "More weight on your {edge}." : v.lean < v.balanced - 0.1 ? "Lean against the pull: {lean}." : nullptr; };
+            return v.over && v.speed > 0.8 ? "Turned too far. Let go of the twist sooner, and {turn} a touch."
+                 : !sideways(v) ? "Bring the board across: {turn}, with your {edge} pressed." : v.edge < 0.3 ? "More weight on your {edge}." : v.lean < v.balanced - 0.1 ? "Lean against the pull: {lean}." : nullptr; };
         static const auto halt = [](const Seen& v) { return sideways(v) && v.speed < 0.5 ? 1.0 : 0.0; };
         static const auto carve = [](const Seen& v) { return v.edge > 0.12 && v.skid < 0.4 && v.turning > 0.03 && v.speed > 1.5 ? 1.0 : 0.0; };
         static const auto carveFix = [](const Seen& v) -> const char* {
@@ -212,11 +216,18 @@ private:
                  : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : nullptr; };
         static const auto flat = [](const Seen& v) { return std::fabs(v.edge) < 0.08 && std::fabs(v.lean - v.balanced) < 0.2 ? 1.0 : 0.0; };
         static const auto flatFix = [](const Seen& v) -> const char* { return std::fabs(v.edge) >= 0.08 ? "Take the weight off your feet." : "Stand back up straight."; };
-        static const auto scrub = [](const Seen& v) { return v.skid > 0.5 && v.uphill ? 1 - (v.speed - 3.8) / 4 : v.speed < 3.8 ? 1.0 : 0.0; };
+        // Down to walking pace while the edge scrapes. Coming to rest counts too.
+        static const auto scrub = [](const Seen& v) { return v.uphill && (v.skid > 0.5 || v.speed < 3) ? 1 - (v.speed - 3) / 4 : 0.0; };
         static const auto scrubFix = [](const Seen& v) -> const char* {
             return !v.uphill || v.across < 0.5 ? "Turn it further across: press your {edge} and {turn}."
                  : v.edge < 0.1 ? "Press your {edge} before the downhill side catches."
-                 : v.skid < 0.5 ? "It is carving, not scraping. Twist further: {turn}." : v.lean < v.balanced - 0.15 ? "Lean against the pull: {lean}." : nullptr; };
+                 : v.over ? "Turned too far. Let go of the twist sooner, and {turn} a touch."
+                 : v.edge < 0.38 ? "More weight on your {edge} to scrape harder."
+                 : v.lean < v.balanced - 0.15 ? "Lean against the pull: {lean}."
+                 : v.skid < 0.5 ? "It is carving, not scraping. Ease off and {turn}." : nullptr; };
+        static const auto calm = [](const Seen& v) { return std::fabs(v.edge) < 0.12 && std::fabs(v.lean) < 0.12; };
+        static const auto release = [](const Seen& v) { return v.across < 0.6 && v.skid < 0.5 ? std::min(calm(v) ? 1.0 : 0.95, v.speed / 5) : 0.0; };
+        static const auto releaseFix = [](const Seen& v) -> const char* { return v.edge > 0.2 ? "Lighter on your {edge}, and the nose will drop." : v.across >= 0.6 ? "Gently {back}. Too fast and the edge catches." : calm(v) ? nullptr : "Now flat, and stand up straight."; };
         static const auto deep = [](const Seen& v) { return v.edge > 0.42 && v.skid < 0.4 && v.speed > 2 ? 1.0 : 0.0; };
         static const auto deepFix = [](const Seen& v) -> const char* {
             return v.skid >= 0.4 ? "The edge broke loose. Ease off and start again." : v.lean < 0.25 ? "Lean first: {lean}." : "Deeper. Press your {edge} harder as you lean."; };
@@ -274,20 +285,25 @@ private:
               {"Once more on your {edge}. {Lean}.", Toe, 0.8, true, carve, carveFix, 0.12, 0.45}}},
 
             {"Scrub your speed", "Skidding to slow down without stopping", "Scrape speed off, then ride on. Steep hills just got smaller.",
-             2, 6, false, 15, 130, 3,
-             {{"Press your {edge}, {lean}, then {turn} until the board scrapes.", Heel, 0, false, scrub, scrubFix, 0.2, 0.7},
-              {"Good. Let the nose drop and run again: ease off and {back}.", Heel, 0, false, [](const Seen& v) { return v.across < 0.6 && v.skid < 0.5 ? v.speed / 5.5 : 0.0; },
-               [](const Seen& v) -> const char* { return v.across >= 0.6 ? "Point it downhill: {back}, with your {edge} light." : nullptr; }},
-              {"Now scrape it off on your {edge}: press, {lean}, {turn}.", Toe, 0, false, scrub, scrubFix, 0.2, 0.7}}},
+             1.5, 5.5, false, 14, 130, 3,
+             {{"Press your {edge}, {lean}, then {turn} until the board scrapes.", Heel, 0, false, scrub, scrubFix, 0.38, 0.8},
+              {"Good. Ease off your {edge}, and {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
+              {"Now scrape it off on your {edge}: press, {lean}, {turn}.", Toe, 0, false, scrub, scrubFix, 0.38, 0.8}}},
 
             {"Stop in the box", "Choosing where you stop", "You decided where to stop, and you did.",
-             1.25, 2.5, false, 11, 90, 1,
-             {{"Ride down and stop inside the box.", Heel, 0.4, true, nullptr, nullptr, 0.3, 0.9}}},
+             1, 2.5, false, 11, 90, 1,
+             {{"Ride down and stop inside the box.", Heel, 0.4, true, nullptr, nullptr}}},
 
             {"Lean on it", "A deep edge needs a deep lean", "Deep edge, deep lean. That push you feel is the turn holding you up.",
              1.25, 6.5, false, 17, 160, 2,
              {{"{Lean} hard, and press your {edge} hard with it.", Heel, 1, true, deep, deepFix, 0.42, 0.85},
               {"Come through flat, then the same on your {edge}.", Toe, 1, true, deep, deepFix, 0.42, 0.85}}},
+
+            {"Scrub the steep", "The same scrape where it matters", "If you can slow down here, you can ride almost anything.",
+             2, 6, false, 16, 150, 3,
+             {{"Steeper now. Get across early and press your {edge} harder.", Heel, 0, false, scrub, scrubFix, 0.45, 0.9},
+              {"Good. Ease off your {edge}, and {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
+              {"Now scrape it off on your {edge}: press, {lean}, {turn}.", Toe, 0, false, scrub, scrubFix, 0.45, 0.9}}},
 
             {"Save it", "Feeling the limit and coming back", "You felt it going and brought it back. That feeling is your warning.",
              1.25, 5, false, 15, 160, 2,
@@ -309,7 +325,7 @@ private:
 
     // ---------- running a lesson ----------
     static double dig(double v) { return v < 0 ? -1.0 : 1.0; }
-    double sideOf(Side side) const { return (goofy ? 1.0 : -1.0) * side; }  // of the board, like State::edge
+    double sideOf(Side side) const { return (goofy ? 1.0 : -1.0) * double(int(side)); }  // of the board, like State::edge
     double easier() const { return std::min(2, misses_ / 3); }  // asks for a little less after every third miss
 
     void begin() {
@@ -318,7 +334,7 @@ private:
         view_.title = p.title;
         view_.steps = p.steps;
         view_.active = true;
-        done_ = off_ = strainSum_ = time_ = fixFor_ = 0;
+        done_ = off_ = strainSum_ = time_ = fixFor_ = wrongFor_ = still_ = 0;
         placed_ = false;
         fix_ = nullptr;
         fixText_.clear();
@@ -339,6 +355,7 @@ private:
         v.edge = s.edge * side; v.lean = s.lean * side; v.balanced = s.balancedLean * side;
         v.across = std::acos(std::fabs(along));
         v.uphill = sideDown * side < 0;
+        v.over = along * s.travel < -0.3;
         v.speed = length(s.vel); v.downhill = dot(s.vel, down); v.drift = dot(s.vel, goal);
         v.skid = s.skid; v.strain = s.strain;
         v.turning = s.yawRate * side * (dot(s.vel, s.heading) < 0 ? -1 : 1);
@@ -392,7 +409,7 @@ private:
         fixFor_ += dt;
         if (want == fix_) { wrongFor_ = 0; return; }
         wrongFor_ += dt;
-        if (wrongFor_ < (want ? patience : 0.3) || (fix_ && fixFor_ < 0.9)) return;
+        if (wrongFor_ < (want ? patience : 0.3) || (fix_ && want && fixFor_ < 0.9)) return;
         fix_ = want;
         fixFor_ = wrongFor_ = 0;
         fixText_ = want ? fill(want, step.side) : "";
@@ -436,7 +453,9 @@ private:
             for (int i = 0; i < std::min(logged_, kept); ++i) if (ago(i).catching) first = i; else if (i > first + 30) break;
             const Moment& c = ago(first);
             faultSide_ = -dig(c.slip);  // the edge that would have held: the trailing one
-            return c.edge * dig(c.slip) > 0.06 ? Fault::WrongEdge : Fault::FlatSideways;
+            double dug = 0;
+            for (int i = 0; i <= first; ++i) dug = std::max(dug, ago(i).edge * dig(c.slip));
+            return dug > 0.06 ? Fault::WrongEdge : Fault::FlatSideways;
         }
         if (std::fabs(m.edge) < 0.06 && std::fabs(m.target) < 0.1) return Fault::Idle;
         if (edge > 0.06 || (std::fabs(m.edge) <= 0.06 && target > 0)) {  // fell toward the edge
@@ -467,6 +486,7 @@ private:
         case Fault::HitSomething: what = "You hit something solid."; tip = "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
+        case Fault::Stalled: what = "You turned across the hill and came to a stop."; tip = "Let the edge go sooner, while you still have speed."; break;
         default: break;
         }
         resultText_ = what;
@@ -508,7 +528,7 @@ private:
     int id_ = -1, misses_ = 0, travel_ = 1, filled_ = 0;
     double twistWay_ = 0, faultSide_ = 0;
     LessonView view_;
-    double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0;
+    double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0;
     bool placed_ = false;
     Vec3 from_;
     const char* fix_ = nullptr;
