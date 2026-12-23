@@ -86,7 +86,7 @@ The model itself is not in this repository.
 
 - **Landing:** `support()` lets the board go down into the snow, which pushes back harder the more of it is squeezed and the faster it has to be thrown aside. So a landing in deeper snow is longer and softer, and lifts the rider back up afterwards. A 2 m drop crumples the rider on packed snow and is fine in half a metre of powder. Nothing in the code knows what a landing is.
 - **Planing:** each half of the board sinks by the weight on it. A board tipped nose up is lifted by the snow it throws down, more the faster it goes, so slow riding wades and fast riding floats.
-- **The nose:** weight forward sinks the leading half. Once snow runs over the raised tip it drags, by speed and by how deep the tip is, and the rider goes over it: `Fall::OverNose`. In 0.2 m (`surfaces::medium`) a centred rider does not lose the nose. In 0.3 m and more they usually do unless they sit back, and sitting too far back is a brake.
+- **The nose:** weight forward sinks the leading half. Once snow runs over the raised tip it drags, by speed and by how deep the tip is, and the rider goes over it: `Fall::OverNose`. In 0.2 m (`surfaces::medium`) a centred rider does not lose the nose. The deeper it is past about 0.3 m, the more surely they do unless they sit back, and sitting too far back is a brake.
 - **Warnings:** `noseWarning()` is felt well before the fall, as spray over the nose, a dragging sound, slow drumming in both triggers and the arms going back.
 - `foreFor()` is where a scripted rider should keep their weight.
 
