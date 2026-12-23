@@ -215,7 +215,7 @@ private:
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_;                     // the board, a frame ago
-    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -298,6 +298,12 @@ private:
         // and reaching for the ground on the way down.
         double crouch = 0.07 + 0.07 * pace + 0.12 * carve + 0.10 * scrape + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
         if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
+        // Going over quickly from one edge to the other the knees fold and let the board through under
+        // the body, or it would be thrown up over the top of its own legs.
+        const double across_ = dt > 0 ? std::fabs(s.leanTarget - aimed_) / dt : 0;
+        aimed_ = s.leanTarget;
+        fold_ += ((s.airborne ? 0 : smooth(across_ / 3.5) * smooth(1 - std::fabs(s.lean) / 0.5)) - fold_) * (1 - std::exp(-dt / 0.03));
+        crouch += 0.06 * fold_;
         const double height = 0.95 - crouch;
 
         // Hips go into the turn further than the chest does, so the body bends over the edge:
