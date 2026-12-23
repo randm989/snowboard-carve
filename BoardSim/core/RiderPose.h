@@ -93,8 +93,8 @@ public:
         const bool climbing = s.rising && s.fall != board::Fall::None && (doll_.awake || up_ == Up::Crawling);
         if (s.rising && !climbing) rising = true;  // seen from afar, without a loose body: by the numbers
         board::State upright = s;  // what a rider getting up is aiming for
-        if (rising || climbing) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
-        if (climbing) poise(upright);
+        if (rising) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
+        if (climbing) { upright = stoodUp(s); upright.load = s.load; }  // just as the ride will stand, or the body would jump into it
         const Figure wanted = ride(upright, in, tune, face, dt);
         if (rising) {
             if (riseTime_ < 0) {
@@ -186,11 +186,7 @@ public:
             if (upTime_ > gather) s.heading = unit(board::onPlane(s.heading * std::cos(turn) + side * std::sin(turn), s.up));
             if (std::fabs(left) > 0.05) upTime_ = std::min(upTime_, fours);
             if (upTime_ >= onFeet) {
-                board::State stood;
-                stood.pos = s.pos; stood.heading = s.heading; stood.up = s.up;
-                stood.steady = 1;
-                poise(stood);
-                s = stood;
+                s = stoodUp(s);
             }
         } else if (doll_.awake && !s.airborne) {
             doll_.leading = true;
@@ -646,11 +642,15 @@ private:
         return f;
     }
 
-    // Upright against the slope, on the edge above.
-    static void poise(board::State& s) {
+    // Upright against the slope, on the edge above, with nothing left of the ride before the fall.
+    static board::State stoodUp(const board::State& s) {
         const double uphill = cross(s.up, s.heading).z;
-        s.lean = std::asin(clamp(uphill, -0.9, 0.9));
-        s.edge = clamp(0.8 * uphill, -0.45, 0.45);
+        board::State stood;
+        stood.pos = s.pos; stood.heading = s.heading; stood.up = s.up;
+        stood.steady = 1;
+        stood.lean = std::asin(clamp(uphill, -0.9, 0.9));
+        stood.edge = clamp(0.8 * uphill, -0.45, 0.45);
+        return stood;
     }
 
     void getUp(const board::State& s, const board::Course* course, const Figure& wanted, double face, double dt) {
