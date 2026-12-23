@@ -399,7 +399,7 @@ EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str();
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
-    menuIn.hasPad = on != 0; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
+    menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
 // The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
 EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
