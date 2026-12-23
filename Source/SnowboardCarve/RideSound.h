@@ -25,6 +25,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Glide;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hold;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Scrub;
+	/** Deep snow, in place of gliding and holding. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Powder;
 	/** Ice and metal. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hard;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Wind;
@@ -84,6 +86,8 @@ public:
 	void Forget();
 
 	void Reset();
+	/** Once a frame, after the pose: what of a fallen rider is on the snow. */
+	void Touch(const board::Touching& Touching) { Feel.touch(Touching); }
 	/** After each step of the simulation. */
 	void Step(const board::State& State, const board::Surface& Under, double DeltaSeconds);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */

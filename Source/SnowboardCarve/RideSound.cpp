@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -11,12 +12,26 @@
 namespace
 {
 	// Balances the loops against each other, as on the browser page.
-	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f};
+	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f, 1.0f};
+
+	/** The sound, or the one of the same name in Content/SoundPicked, which is kept out of the public repository. */
+	USoundBase* Load(const TSoftObjectPtr<USoundBase>& Chosen)
+	{
+		const FString Name = Chosen.GetAssetName(), Package = TEXT("/Game/SoundPicked/") + Name;
+		if (!Name.IsEmpty() && FPackageName::DoesPackageExist(Package))
+		{
+			if (USoundBase* Picked = LoadObject<USoundBase>(nullptr, *(Package + TEXT(".") + Name)))
+			{
+				return Picked;
+			}
+		}
+		return Chosen.LoadSynchronous();
+	}
 
 	/** Readies a sound to run for ever, silent or not. */
 	USoundBase* LoadLoop(const TSoftObjectPtr<USoundBase>& Chosen)
 	{
-		USoundBase* Made = Chosen.LoadSynchronous();
+		USoundBase* Made = Load(Chosen);
 		if (Made)
 		{
 			Made->VirtualizationMode = EVirtualizationMode::PlayWhenSilent; // or it would stop at zero volume
@@ -33,7 +48,7 @@ void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
 	const URideSound* Set = GetDefault<URideSound>();
-	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind};
+	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder};
 	static_assert(UE_ARRAY_COUNT(Chosen) == board::SoundFeel::LoopCount, "one sound for each loop");
 	for (const TSoftObjectPtr<USoundBase>* Sound : Chosen)
 	{
@@ -50,7 +65,7 @@ void URideSoundPlayer::BeginPlay()
 	}
 	for (const TSoftObjectPtr<USoundBase>* Hit : {&Set->Caught, &Set->Landed, &Set->Puffed, &Set->Clapped, &Set->Washed, &Set->Thrown, &Set->Slammed, &Set->Crumpled, &Set->Knocked})
 	{
-		Hits.Add(Hit->LoadSynchronous());
+		Hits.Add(Load(*Hit));
 	}
 	check(Hits.Num() == board::SoundFeel::HitCount);
 
