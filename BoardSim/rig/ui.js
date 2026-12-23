@@ -44,9 +44,9 @@ export class Ui {
     addEventListener('pointermove', e => this.point(e));
     addEventListener('pointerdown', e => { if (e.target === canvas && e.button === 0) { this.point(e); this.mouse.click = true; } });
     document.addEventListener('pointerleave', () => { this.mouse.x = this.mouse.y = -1; });
-    sim.uiStart();
     let saved = null; try { saved = localStorage.getItem(SAVED); } catch { /* storage is turned off */ }
-    if (saved) { this.write(saved); sim.uiLoad(); }
+    const from = name => +(new RegExp(name + '=(\\d+)').exec(location.hash)?.[1] ?? 0); // #course=3 or #lesson=2, from 1
+    this.write(saved ?? ''); sim.uiStart(from('course'), from('lesson') - 1);
     this.readSettings();
   }
 
@@ -58,24 +58,24 @@ export class Ui {
   doubles(address, count) { return new Float64Array(this.sim.memory.buffer, address, count); }
 
   readSettings() {
-    const [goofy, onTwos, swapSticks, volume, triggers, rumble, hud] = this.doubles(this.sim.uiSettings(), 7);
-    this.settings = { goofy: !!goofy, onTwos: !!onTwos, swapSticks: !!swapSticks, volume, triggers, rumble, hud, keys: Array.from({ length: 7 }, (_, i) => this.text(this.sim.uiRideKey(i))) };
+    const [swapSticks, volume, rumble] = this.doubles(this.sim.uiSettings(), 3);
+    this.settings = { swapSticks: !!swapSticks, volume, rumble, keys: Array.from({ length: 7 }, (_, i) => this.text(this.sim.uiRideKey(i))) };
   }
   save() { try { localStorage.setItem(SAVED, this.text(this.sim.uiSave())); } catch { /* storage is turned off */ } }
 
   point(e) { const k = 720 / innerHeight; this.mouse.x = e.clientX * k; this.mouse.y = e.clientY * k; }
   key(name) { this.write(name); this.sim.uiKey(); }
 
-  // One frame. Returns GameUi's commands, and whether the ride should hold still.
+  // One frame. The simulation carries out what the menus ask, and says what is left for the page.
   step(pad, dt) {
     const { sim, mouse } = this;
     let held = 0;
     for (const [button, bit] of PAD) if (pad?.buttons[button]?.pressed) held |= bit;
     sim.uiPad(pad ? 1 : 0, held & ~this.held, held, pad?.axes[0] ?? 0, pad?.axes[1] ?? 0); this.held = held;
     sim.uiMouse(mouse.x, mouse.y, mouse.click ? 1 : 0); mouse.click = false;
-    const [course, lesson, restart, begin, quit, settingsChanged, paused] = this.doubles(sim.uiStep(dt), 7);
+    const [paused, placed, marked, settingsChanged, quit] = this.doubles(sim.uiStep(dt), 5);
     if (settingsChanged) { this.readSettings(); this.save(); }
-    return { course, lesson, restart: !!restart, begin: !!begin, quit: !!quit, settingsChanged: !!settingsChanged, paused: !!paused };
+    return { paused: !!paused, placed: !!placed, marked: !!marked, settingsChanged: !!settingsChanged, quit: !!quit };
   }
 
   setUp() {

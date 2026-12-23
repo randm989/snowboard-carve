@@ -1,11 +1,15 @@
 #pragma once
 
 #include "BoardSim.h"
+#include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
+#include "GameUi.h"
 #include "KeyAxis.h"
+#include "Lessons.h"
 #include "RiderPose.h"
+#include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
@@ -41,17 +45,39 @@ public:
 	double GetRideTime() const { return RideTime; }
 	bool HasDualSense() const { return DualSense.IsConnected(); }
 	double GetFinishTime() const { return FinishTime; }
+	const board::LessonView& GetLesson() const { return Lessons.view(); }
+	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
+	const board::Coach& GetCoach() const { return Coach; }
 
-	/** Toes on the left. Changes which way the rider faces, not the physics. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
-	/** Holds each pose for a few frames, like the trailer. The ride itself stays smooth. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bOnTwos = false;
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bShowBalancedLean = true;
+	/** Free riding on a course, counted from 1. Ends any lesson. */
+	void ChooseCourse(int32 Number);
+	/** Counted from 0, like board::Lessons::Id. */
+	void ChooseLesson(int32 Index);
+	void NextLesson();
+	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
+	void ResetRide();
+	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
+	void SaveSpot();
+	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
+	void ReturnToSpot();
+	/** What to say about saved spots, and how strongly. */
+	const board::SavedSpots& GetSpots() const { return Spots; }
+	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
+	const std::vector<ui::Vertex>& DrawUi(double Aspect);
+
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
-	void ChooseCourse(int32 Number);
-	void ResetRide();
+	board::WholeRide GetWholeRide();
+	void Raise(board::CourseId Id, double Steepness);
+	/** Hands the menus this frame's input and does what they ask for. */
+	void RunMenus(double DeltaSeconds);
+	ui::MenuInput ReadMenuInput();
+	ui::RideView GetRideView() const;
+	void ShowCursor(bool bShow);
+	void StoreSettings() const;
+	/** Nothing moves, sounds or pushes back behind a menu. */
+	void HoldStill();
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -60,7 +86,11 @@ private:
 	board::BoardSim Sim;
 	rider::Animator Animator;
 	board::TriggerFeel Feel;
+	board::Lessons Lessons;
+	board::Coach Coach;
+	board::SavedSpots Spots;
 	FDualSensePad DualSense;
+	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
@@ -73,7 +103,12 @@ private:
 	double RideTime = 0.0;
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
-	int32 CourseNumber = 0; // 1 to 4 once one is chosen
+	double CameraTime = 0.0; // s since the camera last turned
+	bool bFellBefore = false;
+	double Steepness = 0.0; // of the course that stands
+	int32 CourseNumber = 0; // 1 or more once one is chosen
+	bool bCursor = false;
+	bool bOtherPad = false; // an Xbox-style controller has been used
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board

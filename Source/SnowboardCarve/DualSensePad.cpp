@@ -102,10 +102,14 @@ struct FDualSensePad::FDevice
 		}
 		for (const WCHAR* Path = Paths.GetData(); *Path; Path += wcslen(Path) + 1)
 		{
+			if (!FCString::Stristr(Path, TEXT("vid_054c")))
+			{
+				continue; // opening every device in turn could stall a frame; the path names its maker, here Sony
+			}
 			const HANDLE File = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
 			if (File == INVALID_HANDLE_VALUE)
 			{
-				continue; // keyboards and mice always refuse
+				continue;
 			}
 			if (IsDualSense(File))
 			{

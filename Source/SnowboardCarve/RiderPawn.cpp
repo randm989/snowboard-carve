@@ -9,11 +9,15 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "RideLook.h"
 #include "RideSound.h"
+#include "SceneryActor.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
 
@@ -25,6 +29,21 @@ namespace
 	constexpr double KeyRelease = 1.2, TwistRelease = 10.0;
 
 	FVector ToUnreal(const board::Vec3& V) { return FVector(V.x, V.y, V.z); }
+
+	FString SettingsFile() { return FPaths::ProjectSavedDir() / TEXT("Ride.txt"); }
+
+	/** Everything on the keyboard. */
+	const TArray<FKey>& KeyboardKeys()
+	{
+		static const TArray<FKey> Keys = []
+		{
+			TArray<FKey> All;
+			EKeys::GetAllKeys(All);
+			All.RemoveAll([](const FKey& Key) { return Key == EKeys::AnyKey || Key.IsGamepadKey() || Key.IsMouseButton() || Key.IsTouch() || Key.IsAxis1D() || Key.IsAxis2D() || Key.IsAxis3D(); });
+			return All;
+		}();
+		return Keys;
+	}
 }
 
 ARiderPawn::ARiderPawn()
@@ -54,6 +73,16 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 
+	FString Saved;
+	if (FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
+	{
+		Ui.load(TCHAR_TO_UTF8(*Saved));
+	}
+	for (int32 Index = 0; Index < board::Lessons::Count; ++Index)
+	{
+		Lessons.best[Index] = Ui.stars(Index);
+	}
+
 	if (USkeletalMesh* Model = GetDefault<URideLook>()->Rider.LoadSynchronous())
 	{
 		Figure->SetSkinnedAssetAndUpdate(Model);
@@ -68,78 +97,284 @@ void ARiderPawn::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error, TEXT("No rider model. Run Look/make_look.py with the models in SourceArt."));
 	}
-	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
-	{
-		UMaterialInstanceDynamic* Ink = UMaterialInstanceDynamic::Create(PostProcess, this);
-		// -inkcheck shows the picture before it is inked, for setting the light.
-		Ink->SetScalarParameterValue(TEXT("Check"), FParse::Param(FCommandLine::Get(), TEXT("inkcheck")) ? 1.0f : 0.0f);
-		Camera->PostProcessSettings.AddBlendable(Ink, 1.0f);
-	}
 }
 
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
+	StoreSettings();
 	DualSense.Close();
 	Super::EndPlay(Reason);
 }
 
 void ARiderPawn::ChooseCourse(int32 Number)
 {
-	CourseNumber = Number;
-	Course->Build(static_cast<board::CourseId>(Number - 1));
+	Lessons.leave();
+	Raise(static_cast<board::CourseId>(Number - 1), 1.0);
 	ResetRide();
+}
+
+void ARiderPawn::ChooseLesson(int32 Index)
+{
+	Lessons.choose(Index);
+	ResetRide();
+}
+
+void ARiderPawn::NextLesson()
+{
+	Lessons.next();
+	ResetRide();
+}
+
+/** Builds the course unless it already stands. */
+void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
+{
+	const int32 Number = static_cast<int32>(Id) + 1;
+	if (Number != CourseNumber || NewSteepness != Steepness)
+	{
+		CourseNumber = Number;
+		Steepness = NewSteepness;
+		Course->Build(Id, Steepness);
+	}
 }
 
 void ARiderPawn::ResetRide()
 {
-	const board::Ground Start = Course->GetCourse()->sample(0.0, 0.0);
-	Sim.reset(Start.point, board::onPlane({1, 0, 0}, Start.normal), StartSpeed);
+	board::LessonStart From;
+	From.x = 0.0;
+	From.y = Course->GetCourse()->startY;
+	From.speed = StartSpeed;
+	if (Lessons.current() >= 0)
+	{
+		Lessons.goofy = Ui.settings.goofy;
+		Lessons.retry();
+		From = Lessons.start();
+		Raise(From.course, From.steepness);
+	}
+	Course->ShowMarks(Lessons);
+	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
+	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
-	LookDirection = ToUnreal(Sim.s.heading);
+	LookDirection = ToUnreal(board::onPlane({1, 0, 0}, Start.normal)).GetSafeNormal(); // downhill, also when starting sideways
+	CameraTime = 0.0;
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Animator.reset();
+	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
+	Spots.clear();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
+	RideInput = FRideInput();
+	Pose(StepSeconds, 1.0); // so that a menu has the new start behind it
+}
+
+ui::MenuInput ARiderPawn::ReadMenuInput()
+{
+	struct FMatch
+	{
+		dualsense::Button Button;
+		FKey Key;
+		ui::Pad Bit;
+	};
+	static const FMatch Buttons[] = {
+		{dualsense::Cross, EKeys::Gamepad_FaceButton_Bottom, ui::Cross},
+		{dualsense::Circle, EKeys::Gamepad_FaceButton_Right, ui::Circle},
+		{dualsense::Square, EKeys::Gamepad_FaceButton_Left, ui::Square},
+		{dualsense::Triangle, EKeys::Gamepad_FaceButton_Top, ui::Triangle},
+		{dualsense::Up, EKeys::Gamepad_DPad_Up, ui::Up},
+		{dualsense::Down, EKeys::Gamepad_DPad_Down, ui::Down},
+		{dualsense::Left, EKeys::Gamepad_DPad_Left, ui::Left},
+		{dualsense::Right, EKeys::Gamepad_DPad_Right, ui::Right},
+		{dualsense::Options, EKeys::Gamepad_Special_Right, ui::Options},
+	};
+	ui::MenuInput In;
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	if (!Player || !Player->PlayerInput)
+	{
+		return In;
+	}
+	for (const FKey& Key : KeyboardKeys())
+	{
+		if (Player->WasInputKeyJustPressed(Key))
+		{
+			In.keys.emplace_back(TCHAR_TO_UTF8(*Key.ToString()));
+		}
+	}
+	for (const FMatch& Match : Buttons)
+	{
+		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
+		bOtherPad |= bOther;
+		if (bOther || DualSense.WasJustPressed(Match.Button))
+		{
+			In.pressed |= Match.Bit;
+		}
+		if (Player->IsInputKeyDown(Match.Key) || (DualSense.Get().buttons & Match.Button))
+		{
+			In.held |= Match.Bit;
+		}
+	}
+	const double OtherX = Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftX), OtherY = Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftY);
+	bOtherPad |= FMath::Max(FMath::Abs(OtherX), FMath::Abs(OtherY)) > 0.5;
+	In.stickX = DualSense.IsConnected() ? DualSense.Get().leftX : OtherX;
+	In.stickY = DualSense.IsConnected() ? DualSense.Get().leftY : -OtherY;
+	In.hasPad = DualSense.IsConnected() || bOtherPad;
+
+	float MouseX = 0.0f, MouseY = 0.0f;
+	int32 Width = 0, Height = 0;
+	Player->GetViewportSize(Width, Height);
+	if (bCursor && Height > 0 && Player->GetMousePosition(MouseX, MouseY))
+	{
+		In.mouseX = MouseX * ui::Canvas::height / Height;
+		In.mouseY = MouseY * ui::Canvas::height / Height;
+		In.click = Player->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	}
+	return In;
+}
+
+ui::RideView ARiderPawn::GetRideView() const
+{
+	ui::RideView View;
+	View.state = &Sim.s;
+	View.tune = &Sim.tune;
+	View.course = Course->GetCourse();
+	View.input = {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist};
+	View.time = RideTime;
+	View.finish = FinishTime;
+	View.lesson = &Lessons.view();
+	View.advice = Coach.advice().line;
+	View.note = Spots.line();
+	View.noteStrength = Spots.strength();
+	View.returns = Spots.returns();
+	return View;
+}
+
+const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
+{
+	static const std::vector<ui::Vertex> Nothing;
+	return Course ? Ui.draw(GetRideView(), Aspect) : Nothing;
+}
+
+void ARiderPawn::RunMenus(double DeltaSeconds)
+{
+	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
+	if (Wanted.settingsChanged)
+	{
+		StoreSettings(); // the settings themselves are read wherever they are used
+	}
+	if (Wanted.course > 0 && Wanted.course <= board::levelCount)
+	{
+		ChooseCourse(Wanted.course);
+	}
+	else if (Wanted.lesson >= 0)
+	{
+		ChooseLesson(Wanted.lesson);
+	}
+	else if (Wanted.restart || (Lessons.current() >= 0 && Lessons.goofy != Ui.settings.goofy)) // a lesson's edges change sides with the stance
+	{
+		ResetRide();
+	}
+	else if (Wanted.back)
+	{
+		ReturnToSpot();
+	}
+	if (Wanted.saveSpot)
+	{
+		SaveSpot();
+	}
+	if (Wanted.quit)
+	{
+		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
+	}
+	ShowCursor(Ui.paused());
+}
+
+void ARiderPawn::ShowCursor(bool bShow)
+{
+	APlayerController* Player = Cast<APlayerController>(GetController());
+	if (!Player || bShow == bCursor)
+	{
+		return;
+	}
+	bCursor = bShow;
+	Player->SetShowMouseCursor(bShow);
+	if (bShow)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
+		Player->SetInputMode(Mode);
+	}
+	else
+	{
+		Player->SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ARiderPawn::StoreSettings() const
+{
+	if (!FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Ui.save().c_str())), *SettingsFile()))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Could not write %s"), *SettingsFile());
+	}
+}
+
+void ARiderPawn::HoldStill()
+{
+	DualSense.Send({}, {}, 0.0, 0.0);
+	Sound->Loudness = 0.0f;
+	Sound->Play();
+}
+
+board::WholeRide ARiderPawn::GetWholeRide()
+{
+	return {Sim.s, Course->GetSnow()->GetSnow(), Lessons, Animator, RideTime};
+}
+
+void ARiderPawn::SaveSpot()
+{
+	if (Spots.save(GetWholeRide(), {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}))
+	{
+		const board::Vec3 Place = Spots.place();
+		Course->ShowMarks(Lessons, &Place);
+	}
+}
+
+void ARiderPawn::ReturnToSpot()
+{
+	if (!Spots.goBack(GetWholeRide()))
+	{
+		ResetRide();
+		return;
+	}
+	const board::Ground Ground = Course->GetCourse()->sample(Sim.s.pos.x, Sim.s.pos.y);
+	const FVector Along = ToUnreal(board::onPlane(Sim.s.vel, Ground.normal));
+	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
+	LookDirection = (Along.Size() > 1.0 ? Along : ToUnreal(board::onPlane({1, 0, 0}, Ground.normal))).GetSafeNormal();
+	CameraTime = 0.0;
+	Up = ToUnreal(Sim.s.up);
+	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
+	Course->GetSnow()->Restored();
+	Coach.reset();
+	Feel.reset();
+	Sound->Reset();
+	Accumulator = FallTime = 0.0;
+	if (Sim.s.pos.x <= Course->GetCourse()->length)
+	{
+		FinishTime = 0.0;
+	}
 }
 
 void ARiderPawn::ReadInput(double DeltaSeconds)
 {
-	DualSense.Read(DeltaSeconds);
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	if (!Player || !Player->PlayerInput)
 	{
 		return;
 	}
-	const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
-	for (int32 Index = 0; Index < 4; ++Index)
-	{
-		if (Player->WasInputKeyJustPressed(Numbers[Index]))
-		{
-			ChooseCourse(Index + 1);
-		}
-	}
-	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || DualSense.WasJustPressed(dualsense::Cross))
-	{
-		ResetRide();
-	}
-	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || DualSense.WasJustPressed(dualsense::Triangle))
-	{
-		bGoofy = !bGoofy;
-	}
-	if (Player->WasInputKeyJustPressed(EKeys::T))
-	{
-		bOnTwos = !bOnTwos;
-	}
 	if (Player->WasInputKeyJustPressed(EKeys::M))
 	{
 		Sound->bMuted = !Sound->bMuted;
-	}
-	if (Player->WasInputKeyJustPressed(EKeys::H))
-	{
-		bShowBalancedLean = !bShowBalancedLean;
 	}
 
 	const auto Keys = [&](FKeyAxis& Axis, const FKey& Negative, const FKey& Positive, double Release)
@@ -154,25 +389,46 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 		}
 		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release);
 	};
-	Keys(LeanKeys, EKeys::A, EKeys::D, KeyRelease);
-	Keys(FeetKeys, EKeys::J, EKeys::L, KeyRelease);
-	Keys(TwistKeys, EKeys::Q, EKeys::E, TwistRelease);
+	const auto Chosen = [&](ui::Action Action) { return FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str()))); };
+	Keys(LeanKeys, Chosen(ui::Action::LeanLeft), Chosen(ui::Action::LeanRight), KeyRelease);
+	Keys(FeetKeys, Chosen(ui::Action::FootLeft), Chosen(ui::Action::FootRight), KeyRelease);
+	Keys(TwistKeys, Chosen(ui::Action::TwistLeft), Chosen(ui::Action::TwistRight), TwistRelease);
 
 	// Raw values, because the engine's default dead zone would swallow small movements.
 	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise)
 	{
 		constexpr double DeadZone = 0.08;
-		const double Raw = DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key);
+		const double Other = Player->PlayerInput->GetRawKeyValue(Key);
+		const double Raw = FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
 		return FMath::Abs(Raw) > DeadZone ? FMath::Sign(Raw) * (FMath::Abs(Raw) - DeadZone) / (1.0 - DeadZone) : Otherwise;
 	};
 	const auto Trigger = [&](const FKey& Key, double Pad, double Otherwise)
 	{
 		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
 	};
-	RideInput.Lean = Stick(EKeys::Gamepad_LeftX, DualSense.Get().leftX, LeanKeys.Value);
-	RideInput.Twist = Stick(EKeys::Gamepad_RightX, DualSense.Get().rightX, TwistKeys.Value);
+	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX;
+	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX;
+	if (Ui.settings.swapSticks)
+	{
+		Swap(LeanStick, TwistStick);
+		Swap(LeanPad, TwistPad);
+	}
+	RideInput.Lean = Stick(LeanStick, LeanPad, LeanKeys.Value);
+	RideInput.Twist = Stick(TwistStick, TwistPad, TwistKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
+
+	// Lessons name the controls of whatever was used last.
+	const auto Used = [&](const FKey& Key, double Pad) { return FMath::Abs(DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key)) > 0.2; };
+	const dualsense::Pad& Pad = DualSense.Get();
+	if (Used(EKeys::Gamepad_LeftX, Pad.leftX) || Used(EKeys::Gamepad_RightX, Pad.rightX) || Used(EKeys::Gamepad_LeftTriggerAxis, Pad.l2) || Used(EKeys::Gamepad_RightTriggerAxis, Pad.r2))
+	{
+		Lessons.device = DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
+	}
+	else if (LeanKeys.Value != 0.0 || FeetKeys.Value != 0.0 || TwistKeys.Value != 0.0)
+	{
+		Lessons.device = board::Device::Keyboard;
+	}
 }
 
 void ARiderPawn::Tick(float DeltaSeconds)
@@ -188,22 +444,51 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Course = *Found;
 		int32 First = 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, 4));
+		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
+		int32 Lesson = 0; // counted from 1 here, like the courses
+		const bool bLesson = FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson);
+		if (bLesson)
+		{
+			ChooseLesson(Lesson - 1);
+		}
+		if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
+		{
+			Ui.startRide(CourseNumber, Lessons.current()); // past the title
+		}
 	}
+	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
+	DualSense.Read(DeltaSeconds);
+	RunMenus(DeltaSeconds);
+	if (Ui.paused())
+	{
+		HoldStill();
+		return;
+	}
+	Sound->Loudness = static_cast<float>(Ui.settings.volume);
 	ReadInput(DeltaSeconds);
 
-	Accumulator += FMath::Min<double>(DeltaSeconds, 0.05);
+	Accumulator += DeltaSeconds;
 	while (Accumulator >= StepSeconds)
 	{
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
+		const board::Input Input = Spots.ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
+		Sim.step(Input, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
+		Lessons.update(Sim.s, StepSeconds);
+		Coach.record(Sim.s, Input, StepSeconds);
+		Spots.update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 	}
-	if (Sim.s.fall == board::Fall::None)
+	if (Sim.s.fall != board::Fall::None)
+	{
+		Coach.goofy = Ui.settings.goofy;
+		Coach.device = Lessons.device;
+		Coach.think(*Course->GetCourse(), Sim.tune, 2); // a little each frame
+	}
+	else
 	{
 		RideTime += DeltaSeconds;
 		if (FinishTime == 0.0 && Sim.s.pos.x > Course->GetCourse()->length)
@@ -223,8 +508,9 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
-	Animator.goofy = bGoofy;
-	Animator.posesPerSecond = bOnTwos ? 12.0 : 0.0;
+	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
+	Animator.goofy = Ui.settings.goofy;
+	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds);
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
@@ -249,10 +535,13 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 {
 	const FVector Moved = ToUnreal(Sim.s.pos) - CameraFrom;
 	CameraFrom = ToUnreal(Sim.s.pos);
+	CameraTime += DeltaSeconds; // a fast screen draws frames in which the ride has not moved
 	if (Sim.s.fall == board::Fall::None && board::length(Sim.s.vel) > 1.0 && !Moved.IsNearlyZero(1e-4))
 	{
-		LookDirection = FMath::Lerp(LookDirection, Moved.GetSafeNormal(), 1.0 - FMath::Exp(-DeltaSeconds / 0.45)).GetSafeNormal();
+		LookDirection = FMath::Lerp(LookDirection, Moved.GetSafeNormal(), 1.0 - FMath::Exp(-CameraTime / 0.45)).GetSafeNormal();
+		CameraTime = 0.0;
 	}
+	CameraTime = FMath::Min(CameraTime, 0.05);
 	FVector Eye = Position - LookDirection * 460.0 + FVector::UpVector * 220.0;
 	Eye.Z = FMath::Max(Eye.Z, (Course->GetCourse()->hill(Eye.X / ToCentimetres, Eye.Y / ToCentimetres) + 0.9) * ToCentimetres); // stay out of the banks
 	if (Sim.s.fall == board::Fall::CaughtEdge)
@@ -270,13 +559,23 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
 	Feel.update(State, DeltaSeconds);
-	DualSense.Send(Feel.left, Feel.right, bHard ? 1.0 : 0.0, Strength);
+	const double Rumble = Strength * Ui.settings.rumble;
+	board::TriggerForce Left = Feel.left, Right = Feel.right;
+	Left.strength *= Ui.settings.triggers;
+	Right.strength *= Ui.settings.triggers;
+	DualSense.Send(Left, Right, bHard ? Rumble : 0.0, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;
-	if (Player && RumbleWait <= 0.0 && Strength > 0.0)
+	const float FallRumble = static_cast<float>(Ui.settings.rumble);
+	if (Player && !bUp && !bFellBefore && FallRumble > 0.0f)
+	{
+		Player->PlayDynamicForceFeedback(FallRumble, 0.35f, true, true, true, true, EDynamicForceFeedbackAction::Start);
+	}
+	bFellBefore = !bUp;
+	if (Player && RumbleWait <= 0.0 && Rumble > 0.0)
 	{
 		RumbleWait = 0.1;
-		Player->PlayDynamicForceFeedback(static_cast<float>(Strength), 0.12f, bHard, true, bHard, true, EDynamicForceFeedbackAction::Start);
+		Player->PlayDynamicForceFeedback(static_cast<float>(Rumble), 0.12f, bHard, true, bHard, true, EDynamicForceFeedbackAction::Start);
 	}
 }

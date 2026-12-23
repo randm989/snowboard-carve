@@ -1,0 +1,744 @@
+// GameUi: the menus and what is drawn over the ride, as one state machine that both the browser
+// page and Unreal run. Standard C++17, no engine dependency. It reads the ride and never changes
+// it: it says what it would like done in `Commands`, and the host does it. Drawing goes through Ui.h.
+//
+// The calm view, which is the default, leaves the rider, the snow and the sound to say how the
+// ride is going, and adds a few words when a lesson has some. The learning view shows the sums.
+#pragma once
+#include "BoardSim.h"
+#include "Courses.h"
+#include "Lessons.h"
+#include "Ui.h"
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <memory>
+
+namespace ui {
+
+enum Pad : uint32_t { Cross = 1, Circle = 2, Square = 4, Triangle = 8, Up = 16, Down = 32, Left = 64, Right = 128, Options = 256 };
+
+// What was pressed since the last frame. Keys go by Unreal's names: "A", "Up", "Enter", "SpaceBar",
+// "Escape", "BackSpace", "One", "LeftShift" and so on.
+struct MenuInput {
+    std::vector<std::string> keys;
+    uint32_t pressed = 0, held = 0;       // Pad bits
+    double stickX = 0, stickY = 0;        // left stick, right and down positive
+    bool hasPad = false;
+    double mouseX = -1, mouseY = -1;      // in the 720-high picture
+    bool click = false;
+};
+
+struct RideView {
+    const board::State* state = nullptr;
+    const board::Tuning* tune = nullptr;
+    const board::Course* course = nullptr;
+    board::Input input;
+    double time = 0, finish = 0;                 // finish is 0 until the line is crossed
+    const board::LessonView* lesson = nullptr;   // drawn while active
+    std::string advice;                          // after a fall: what would have saved it, or empty
+    std::string note;                            // a passing remark, such as "Spot saved"
+    double noteStrength = 0;                     // 0..1
+    int returns = 0;                             // to a saved spot since the top; such a run sets no best time
+};
+
+struct Commands {
+    int course = 0;               // ride this one freely, from 1 in the order of CourseId; 0 for no change
+    int lesson = -1;              // run this one, from 0; -1 for no change
+    bool restart = false;         // from the top, or the start of the lesson
+    bool back = false;            // to the saved spot, or as restart when there is none
+    bool saveSpot = false, quit = false;
+    bool settingsChanged = false; // apply `settings` and store `save()`
+};
+
+enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, ActionCount };
+
+struct Settings {
+    enum View { Calm, Learning, Nothing, ViewCount };
+    int view = Calm;
+    bool goofy = false, onTwos = false, swapSticks = false;
+    double volume = 1, triggers = 1, rumble = 1;  // 0..1
+    std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R"};
+};
+
+class GameUi {
+public:
+    Settings settings;
+
+    // Once a frame, before the ride is stepped.
+    Commands update(const MenuInput& in, const RideView& ride, double dt) {
+        Commands out;
+        clock_ += dt; since_ += dt; moved_ += dt;
+        const bool lostPad = pad_ && !in.hasPad;
+        if (in.pressed || std::fabs(in.stickX) > 0.5 || std::fabs(in.stickY) > 0.5) pad_ = true;
+        if (!in.keys.empty() || !in.hasPad) pad_ = false;
+        uint32_t did = in.pressed | repeats(in, dt);
+        if (screen_ == Ride) {
+            rideUpdate(in, ride, dt, out);
+            if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
+            return out;
+        }
+        if (waiting_ >= 0) { takeKey(in, out); return out; }
+        for (const std::string& k : in.keys) did |= meaning(k);
+        const std::vector<std::string> rows = choices();
+        const int n = int(rows.size());
+        int& at = chosen_[screen_];
+        const int before = at;
+        if (did & Up) at = (at + n - 1) % n;
+        if (did & Down) at = (at + 1) % n;
+        const bool stirred = std::hypot(in.mouseX - mouse_.x, in.mouseY - mouse_.y) > 0.5;
+        mouse_ = {in.mouseX, in.mouseY};
+        const int under = rowUnder(mouse_);
+        if (under >= 0 && under < n && (stirred || in.click)) at = under;
+        if (at != before) moved_ = 0;
+        if (did & (Left | Right)) change(at, did & Right ? 1 : -1, out);
+        if ((did & Cross) || (in.click && under >= 0)) accept(at, out);
+        else if (did & (Circle | Options)) goBack();
+        return out;
+    }
+
+    // Hold the ride, its sound and the triggers still.
+    bool paused() const { return screen_ != Ride; }
+
+    // Straight to a ride, without the title: a course from 1, or a lesson from 0.
+    void startRide(int course, int lesson = -1) { course_ = course; lesson_ = lesson; ready(); }
+
+    // Triangles for a window of this shape (width / height), in 720-high units.
+    const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
+        c_.clear(Canvas::height * aspect);
+        rows_.clear();
+        if (screen_ == Ride) drawRide(ride);
+        else drawMenu();
+        return c_.list;
+    }
+
+    int stars(int lesson) const { return int(record("star.", board::Lessons::titleOf(lesson))); }
+
+    // Settings, best times and stars as text, for the host to keep.
+    std::string save() const {
+        std::string all;
+        const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
+        put("view", settings.view); put("goofy", settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks);
+        put("volume", settings.volume); put("triggers", settings.triggers); put("rumble", settings.rumble);
+        put("course", course_); put("lesson", lesson_);
+        for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
+        for (const auto& r : records_) put(r.first, r.second);
+        return all;
+    }
+    void load(const std::string& text) {
+        size_t from = 0;
+        while (from < text.size()) {
+            const size_t end = std::min(text.find('\n', from), text.size());
+            const std::string line = text.substr(from, end - from);
+            from = end + 1;
+            const size_t cut = line.find('=');
+            if (cut == std::string::npos) continue;
+            const std::string name = line.substr(0, cut), word = line.substr(cut + 1);
+            const double v = std::atof(word.c_str());
+            const auto share = [&] { return std::max(0.0, std::min(1.0, v)); };
+            if (name == "view") settings.view = std::max(0, std::min(int(Settings::ViewCount) - 1, int(v)));
+            else if (name == "goofy") settings.goofy = v > 0;
+            else if (name == "twos") settings.onTwos = v > 0;
+            else if (name == "swap") settings.swapSticks = v > 0;
+            else if (name == "volume") settings.volume = share();
+            else if (name == "triggers") settings.triggers = share();
+            else if (name == "rumble") settings.rumble = share();
+            else if (name == "course") course_ = std::max(1, std::min(board::levelCount, int(v)));
+            else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
+            else if (name.rfind("key.", 0) == 0) { const int i = std::atoi(name.c_str() + 4); if (i >= 0 && i < actions && !word.empty()) settings.keys[i] = word; }
+            else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0) records_[name] = v;
+        }
+        for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) chosen_[Levels] = i;
+        if (lesson_ >= 0) chosen_[Lessons] = lesson_;
+    }
+
+private:
+    enum Screen { Title, Levels, Lessons, Options_, Keys, Pause, Ride, ScreenCount };
+    static constexpr int actions = int(Action::ActionCount);
+
+    Canvas c_;
+    Screen screen_ = Title;
+    std::vector<Screen> under_;        // the screens behind this one
+    int chosen_[ScreenCount] = {};
+    int waiting_ = -1;                 // the action waiting for a new key
+    std::string refused_;              // why the last key was not taken
+    int course_ = 1, lesson_ = -1;     // what is being ridden
+    std::map<std::string, double> records_;
+    double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
+    double repeatIn_ = 0;
+    uint32_t heldWas_ = 0;
+    bool pad_ = false;                 // which kind of button to show
+    Point mouse_{-1, -1};
+    struct Row { double x, y, w, h; };
+    std::vector<Row> rows_;            // where the choices were last drawn
+    std::unique_ptr<board::Course> map_;
+
+    // The ride as last seen.
+    board::State seen_;                // from before a fall, so the reading that led to it stays up
+    board::Input seenInput_;
+    double reach_ = 0.4;               // how far the lean can be from balance before it is lost, rad
+    double fallen_ = 0, ended_ = 0, riding_ = 0;  // s since
+    double danger_ = 0;                // strain, following slowly
+    bool newBest_ = false;
+    std::string section_;
+    double sectionSince_ = 0;
+
+    // ---------- moving about ----------
+
+    static bool has(const MenuInput& in, const char* key) { return std::find(in.keys.begin(), in.keys.end(), key) != in.keys.end(); }
+    static uint32_t meaning(const std::string& k) {
+        if (k == "Up" || k == "W") return Up;
+        if (k == "Down" || k == "S") return Down;
+        if (k == "Left" || k == "A") return Left;
+        if (k == "Right" || k == "D") return Right;
+        if (k == "Enter" || k == "SpaceBar") return Cross;
+        if (k == "Escape" || k == "BackSpace") return Circle;
+        return 0;
+    }
+    // The stick as a direction pad, and a held direction again and again.
+    uint32_t repeats(const MenuInput& in, double dt) {
+        uint32_t held = in.held & (Up | Down | Left | Right);
+        if (in.stickY < -0.55) held |= Up;
+        else if (in.stickY > 0.55) held |= Down;
+        else if (in.stickX < -0.55) held |= Left;
+        else if (in.stickX > 0.55) held |= Right;
+        uint32_t now = held & ~heldWas_ & ~in.pressed;
+        if (held && held == heldWas_) {
+            repeatIn_ -= dt;
+            if (repeatIn_ <= 0) { now = held; repeatIn_ = 0.11; }
+        } else repeatIn_ = 0.4;
+        heldWas_ = held;
+        return now;
+    }
+    void show(Screen next) { screen_ = next; since_ = moved_ = 0; rows_.clear(); }
+    void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause) chosen_[Pause] = 0; }
+    void goBack() {
+        if (under_.empty()) return;
+        const Screen last = under_.back();
+        under_.pop_back();
+        show(last);
+    }
+    void ready() { under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+    void rideCourse(int number, Commands& out) { course_ = number; lesson_ = -1; ready(); out.course = number; out.settingsChanged = true; }
+    void rideLesson(int i, Commands& out) { lesson_ = i; chosen_[Lessons] = i; ready(); out.lesson = i; out.settingsChanged = true; }
+    void nextLevel(Commands& out) { const int i = (place() + 1) % board::levelCount; chosen_[Levels] = i; rideCourse(int(board::levels[i].id) + 1, out); }
+
+    int place() const { for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) return i; return 0; }
+    const board::Level& level() const { return board::levels[place()]; }
+    double record(const char* kind, const std::string& name) const { const auto r = records_.find(kind + name); return r == records_.end() ? 0 : r->second; }
+
+    std::vector<std::string> choices() const {
+        std::vector<std::string> all;
+        switch (screen_) {
+        case Title: return {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name, "Lessons", "Levels", "Settings", "Quit"};
+        case Pause: return {"Carry on", "Start again", "Lessons", "Levels", "Settings", "Title screen"};
+        case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
+        case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
+        case Options_: return {"On screen", "Stance", "Sound", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Keyboard keys", "Back"};
+        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Start again", "Put them all back", "Back"};
+        default: return {""};
+        }
+    }
+
+    void accept(int at, Commands& out) {
+        switch (screen_) {
+        case Title:
+            if (at == 0) { if (lesson_ >= 0) rideLesson(lesson_, out); else rideCourse(course_, out); }
+            else if (at == 4) out.quit = true;
+            else open(at == 1 ? Lessons : at == 2 ? Levels : Options_);
+            break;
+        case Pause:
+            if (at == 0) goBack();
+            else if (at == 1) { ready(); out.restart = true; }
+            else if (at == 5) { under_.clear(); show(Title); out.restart = true; }
+            else open(at == 2 ? Lessons : at == 3 ? Levels : Options_);
+            break;
+        case Levels: rideCourse(int(board::levels[at].id) + 1, out); break;
+        case Lessons: rideLesson(at, out); break;
+        case Options_:
+            if (at == 7) open(Keys);
+            else if (at == 8) goBack();
+            else change(at, 0, out);
+            break;
+        case Keys:
+            if (at < actions) { waiting_ = at; refused_.clear(); }
+            else if (at == actions) { const Settings fresh; for (int i = 0; i < actions; ++i) settings.keys[i] = fresh.keys[i]; out.settingsChanged = true; }
+            else goBack();
+            break;
+        default: break;
+        }
+    }
+
+    // way is -1 or 1, or 0 for a plain press, which goes round.
+    void change(int at, int way, Commands& out) {
+        if (screen_ != Options_ || at > 6) return;
+        const auto slide = [&](double& v) {
+            if (way == 0) v = v > 0.95 ? 0 : v + 0.25;
+            else v += way * 0.1;
+            v = std::max(0.0, std::min(1.0, std::round(v * 20) / 20));
+        };
+        if (at == 0) settings.view = (settings.view + (way < 0 ? 2 : 1)) % Settings::ViewCount;
+        if (at == 1) settings.goofy = !settings.goofy;
+        if (at == 2) slide(settings.volume);
+        if (at == 3) slide(settings.triggers);
+        if (at == 4) slide(settings.rumble);
+        if (at == 5) settings.onTwos = !settings.onTwos;
+        if (at == 6) settings.swapSticks = !settings.swapSticks;
+        out.settingsChanged = true;
+    }
+
+    void takeKey(const MenuInput& in, Commands& out) {
+        if (in.pressed & (Circle | Options)) { waiting_ = -1; return; }
+        if (in.keys.empty()) return;
+        const std::string key = in.keys.front();
+        if (key == "Escape") { waiting_ = -1; return; }
+        for (const char* taken : {"SpaceBar", "Enter", "F", "M", "P", "LeftMouseButton", "RightMouseButton"})
+            if (key == taken) { refused_ = shown(key) + " is already used"; return; }
+        for (std::string& other : settings.keys) if (other == key) other = settings.keys[waiting_];  // they swap
+        settings.keys[waiting_] = key;
+        waiting_ = -1;
+        out.settingsChanged = true;
+    }
+
+    // ---------- the ride ----------
+
+    static const board::LessonView* lesson(const RideView& r) { return r.lesson && r.lesson->active ? r.lesson : nullptr; }
+
+    void rideUpdate(const MenuInput& in, const RideView& ride, double dt, Commands& out) {
+        if (!ride.state) return;
+        const board::State& s = *ride.state;
+        riding_ += dt;
+        const board::LessonView* l = lesson(ride);
+        const bool down = s.fall != board::Fall::None, lessonOver = l && (l->passed || l->failed);
+        const bool over = lessonOver || (!l && ride.finish > 0);
+        fallen_ = down ? fallen_ + dt : 0;
+        if (!down) {
+            seen_ = s;
+            seenInput_ = ride.input;
+            const double off = std::fabs(s.lean - s.balancedLean);
+            if (s.strain > 0.05 && !s.airborne) reach_ += (std::max(0.08, std::min(1.0, off / s.strain)) - reach_) * (1 - std::exp(-dt / 0.12));
+            const double now = std::min(1.3, s.strain);
+            danger_ += (now - danger_) * (1 - std::exp(-dt / (now > danger_ ? 0.05 : 0.35)));
+        } else danger_ *= std::exp(-dt / 0.4);
+        if (over && ended_ <= 0) {
+            if (l && l->passed) {
+                double& best = records_[std::string("star.") + l->title];
+                if (l->stars > best) { best = l->stars; out.settingsChanged = true; }
+            }
+            if (!l) {
+                double& best = records_[std::string("time.") + level().key];
+                newBest_ = ride.returns == 0 && (best <= 0 || ride.finish < best);
+                if (newBest_) { best = ride.finish; out.settingsChanged = true; }
+            }
+        }
+        ended_ = over ? ended_ + dt : 0;
+
+        const board::Section* here = ride.course && !l ? ride.course->sectionAt(s.pos.x) : nullptr;
+        const std::string words = here && here->hint ? here->hint : "";
+        if (words != section_) { section_ = words; sectionSince_ = 0; }
+        sectionSince_ += dt;
+
+        const bool go = (in.pressed & Cross) || has(in, "SpaceBar"), onward = (in.pressed & Triangle) || has(in, "Enter");
+        bool again = (in.pressed & Up) || has(in, settings.keys[int(Action::Restart)].c_str());
+        if (over && ended_ > 0.4 && onward) {
+            if (!l) { nextLevel(out); return; }
+            if (l->passed) { rideLesson((lesson_ + 1) % int(board::Lessons::Count), out); return; }
+        }
+        if (go) { if (over) again = true; else out.back = true; }
+        if (again) out.restart = true;
+        if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
+        if (out.restart || out.back) { fallen_ = ended_ = danger_ = riding_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+    }
+
+    static double rise(double v, double from, double to) { const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from))); return t * t * (3 - 2 * t); }
+
+    void drawRide(const RideView& ride) {
+        if (!ride.state) return;
+        const double w = c_.width;
+        const board::LessonView* l = lesson(ride);
+        const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
+        if (settings.view != Settings::Nothing) drawBleed(learning);
+        if (learning) drawGauge(ride, l);
+
+        // One line of words at a time, in the sky.
+        if (!down && ended_ <= 0) {
+            std::string words;
+            double show = 1;
+            if (l) words = *l->fix ? l->fix : learning ? l->say : l->brief;
+            else if (riding_ < 4.5) show = rise(riding_, 0.2, 0.7) * (1 - rise(riding_, 3.5, 4.5));
+            else if (!section_.empty()) { words = section_; show = rise(sectionSince_, 0, 0.4) * (1 - rise(sectionSince_, 4.5, 5.5)); }
+            if (settings.view == Settings::Nothing && !l) show = 0;
+            if (!l && riding_ < 4.5) c_.text(ui::Title, level().name, w / 2, 96, 62, fade(ink, show), Align::Centre);
+            else if (!words.empty() && show > 0) strip(words, w / 2, 62, 22, std::min(w - 80, 760.0), show * (l && l->good && !*l->fix && !learning ? 0.75 : 1));
+            if (l && l->steps > 1) {
+                for (int i = 0; i < l->steps; ++i) {
+                    const double x = w / 2 + (i - (l->steps - 1) / 2.0) * 26;
+                    c_.turned(Dot, {x, 26}, i <= l->step ? 13 : 8, i <= l->step ? 13 : 8, i, i < l->step ? rust : fade(ink, i == l->step ? 0.9 : 0.35));
+                }
+            }
+            if (l && learning) {
+                c_.line(StrokeThin, {w / 2 - 120, 122}, {w / 2 + 120, 122}, 10, fade(ink, 0.3));
+                if (l->progress > 0.01) c_.line(StrokeFull, {w / 2 - 120, 122}, {w / 2 - 120 + 240 * l->progress, 122}, 12, rust, 0, 0.75);
+            }
+        }
+        if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, 560, 20, 600, ride.noteStrength);
+
+        if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
+        else if (!l && fallen_ > 0.7) drawFall(ride);
+        else if (!l && ended_ > 0) drawFinish(ride);
+    }
+
+    // Ink creeping in on the side the rider is about to go down. Late, and gone again after a save.
+    void drawBleed(bool learning) {
+        const double much = rise(danger_, learning ? 0.5 : 0.7, 1.15);
+        if (much <= 0.01) return;
+        const double way = (seen_.lean - seen_.balancedLean) * seen_.travel;
+        const double wide = 30 + 120 * much;
+        const Color color = fade(seen_.catching ? rust : ink, much * (learning ? 0.85 : 0.6));
+        if (way < 0) c_.sprite(Bleed, 0, -60, wide, 840, color);
+        else c_.sprite(Bleed, c_.width - wide, -60, wide, 840, color, true);
+    }
+
+    // The body over the board, seen from behind, inside the fan of leans that would hold.
+    void drawGauge(const RideView& ride, const board::LessonView* l) {
+        const double w = c_.width;
+        const board::State& s = seen_;
+        const double way = s.travel, limit = ride.tune ? ride.tune->fallAngle : 1.2;
+        const Point foot{w / 2, 652};
+        const auto hold = [&](double v) { return std::max(-limit, std::min(limit, v)); };
+        const double lean = hold(s.lean) * way, middle = hold(s.balancedLean) * way;
+        const double from = hold(middle - reach_), to = hold(middle + reach_), over = rise(danger_, 0.6, 1);
+        c_.turned(Dot, {foot.x, foot.y - 58}, 330, 250, 0, fade(paper, 0.55));
+        if (!s.airborne) {
+            c_.arc(StrokeFull, foot, 112, from, to, 15, fade(wash, 0.55));
+            for (double end : {from, to}) {
+                const bool close = (end - middle) * (lean - middle) > 0;
+                const double k = close ? over : 0;
+                c_.line(StrokeBody, polar(foot, 100, end), polar(foot, 126 + 8 * k, end), 10 + 8 * k, mix(ink, rust, k * 1.4));
+            }
+            c_.turned(Dot, polar(foot, 112, middle), 10, 10, 0, ink);
+        }
+        c_.line(StrokeBody, foot, polar(foot, 104, lean), 30, mix(ink, rust, over));
+        c_.turned(Dot, polar(foot, 112, lean), 22, 22, 0, mix(ink, rust, over));
+
+        const double edge = s.edge * way, c = std::cos(edge) * 46, d = std::sin(edge) * 46;
+        if (l && (l->edgeFrom != 0 || l->edgeTo != 0))
+            for (double e : {l->edgeFrom * way, l->edgeTo * way}) {
+                const double q = e > 0 ? 1 : -1;
+                c_.line(StrokeThin, {foot.x + q * 50 * std::cos(e), foot.y + q * 50 * std::sin(e)}, {foot.x + q * 74 * std::cos(e), foot.y + q * 74 * std::sin(e)}, 14, rust);
+            }
+        // A skidding edge is a dry brush, a cutting one is full of ink.
+        c_.line(StrokeFull, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 17, fade(s.catching ? rust : ink, 1 - 0.85 * s.skid), 0.02, 0.8);
+        if (s.skid > 0.05) c_.line(StrokeDry, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 19, fade(ink, s.skid));
+
+        const double y = 690, gap = 70, room = 120;
+        const auto side = [&](double q, double weight, const char* name) {
+            const Point a{foot.x + q * gap, y};
+            c_.line(StrokeThin, a, {a.x + q * room, y}, 12, fade(ink, 0.4));
+            if (weight > 0.01) c_.line(StrokeFull, a, {a.x + q * room * weight, y}, 18, rust, 0, 0.75);
+            c_.text(Body, name, a.x + q * (room + 10), y + 6, 18, ink, q < 0 ? Align::Right : Align::Left);
+        };
+        side(-1, seenInput_.left, settings.goofy ? "Toes" : "Heels");
+        side(1, seenInput_.right, settings.goofy ? "Heels" : "Toes");
+        char t[64];
+        std::snprintf(t, sizeof t, "%.0f km/h%s", board::length(s.vel) * 3.6, s.travel < 0 ? ", switch" : "");
+        c_.text(Body, t, 28, 692, 20, ink);
+        std::snprintf(t, sizeof t, "%.1f s", ride.finish > 0 ? ride.finish : ride.time);
+        c_.text(Body, t, w - 28, 692, 20, ink, Align::Right);
+        c_.text(Body, s.airborne ? "In the air" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", 28, 666, 18, wash);
+    }
+    static Point polar(Point from, double r, double angle) { return {from.x + r * std::sin(angle), from.y - r * std::cos(angle)}; }
+
+    // A result stands low on the screen, clear of the rider.
+    void card(const std::string& head, const std::string& words, const std::string& keys, double since, const Color& color = ink) {
+        const double show = rise(since, 0, 0.35), w = std::min(c_.width - 80, 900.0), x = (c_.width - w) / 2;
+        const auto lines = layout(words, 21, w - 90);
+        const double h = 112 + 28 * double(lines.size()), y = 720 - h - 14 + 14 * (1 - show);
+        sheet(x, y, w, h, show);
+        c_.text(ui::Title, head, c_.width / 2, y + 50, 42, fade(color, show), Align::Centre);
+        rich(lines, c_.width / 2, y + 82, 21, fade(ink, show), Align::Centre);
+        rich(layout(keys, 17, w - 60), c_.width / 2, y + h - 22, 17, fade(wash, show), Align::Centre);
+    }
+    std::string key(const char* onPad, const char* onKeys) const { return std::string("[") + (pad_ ? onPad : onKeys) + "]"; }
+
+    // Saved spots say where going back leads.
+    std::string retry(const RideView& ride) const { return (ride.note.empty() ? key("cross", "SpaceBar") + " try again" : ride.note) + "    " + key("options", "Escape") + " menu"; }
+
+    void drawFall(const RideView& ride) {
+        const char *head = "Down", *words = "";
+        switch (ride.state->fall) {
+        case board::Fall::WashedOut: head = "Washed out"; words = "The edge let go before the lean did."; break;
+        case board::Fall::OverEdged: head = "Thrown over"; words = "The edge pulled harder than the body was ready for."; break;
+        case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The side leading the slide dug in. Keep it lifted with the other edge."; break;
+        case board::Fall::Crumpled: head = "Hard landing"; words = "The legs could not soak up the drop."; break;
+        case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks and the sides of boxes stop you dead."; break;
+        default: break;
+        }
+        card(head, ride.advice.empty() ? words : ride.advice, retry(ride), fallen_ - 0.7);
+    }
+    void drawFinish(const RideView& ride) {
+        const double best = record("time.", level().key);
+        char t[96];
+        if (newBest_) std::snprintf(t, sizeof t, "%.1f s, your best yet", ride.finish);
+        else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
+        else std::snprintf(t, sizeof t, "%.1f s. Ride it top to bottom to set a time.", ride.finish);
+        card("Down in one piece", t, key("triangle", "Enter") + " next level    " + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
+    }
+    void drawLessonEnd(const board::LessonView& l, const RideView& ride) {
+        std::string words = l.result;
+        if (l.failed) { if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
+        const std::string again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
+        card(l.passed ? "That's it" : "Not yet", words, l.passed ? key("triangle", "Enter") + " next lesson    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
+        if (l.passed) for (int i = 0; i < 3; ++i) {
+            const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
+            c_.turned(i < l.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, 720 - 14 - 112 - 28.0 * double(layout(words, 21, std::min(c_.width - 80, 900.0) - 90).size()) + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < l.stars ? rust : wash, show));
+        }
+    }
+
+    // ---------- words with buttons in them ----------
+
+    struct Piece { std::string words; bool button; double width; bool gap; };
+    using Line = std::vector<Piece>;
+
+    static std::string shown(const std::string& key) {
+        static const std::map<std::string, std::string> names = {{"SpaceBar", "Space"}, {"Escape", "Esc"}, {"BackSpace", "Backspace"}, {"LeftShift", "Shift"}, {"RightShift", "Right shift"},
+            {"LeftControl", "Ctrl"}, {"RightControl", "Right ctrl"}, {"Comma", ","}, {"Period", "."}, {"Semicolon", ";"}, {"Slash", "/"}, {"Apostrophe", "'"}, {"LeftBracket", "("}, {"RightBracket", ")"},
+            {"One", "1"}, {"Two", "2"}, {"Three", "3"}, {"Four", "4"}, {"Five", "5"}, {"Six", "6"}, {"Seven", "7"}, {"Eight", "8"}, {"Nine", "9"}, {"Zero", "0"}};
+        const auto n = names.find(key);
+        return n == names.end() ? key : n->second;
+    }
+    // Lessons name the first keys; show the player's own.
+    std::string own(const std::string& key) const {
+        const Settings fresh;
+        for (int i = 0; i < actions; ++i) if (key == fresh.keys[i]) return shown(settings.keys[i]);
+        return shown(key);
+    }
+    static int icon(const std::string& k) {
+        static const std::map<std::string, int> icons = {{"cross", PadCross}, {"circle", PadCircle}, {"square", PadSquare}, {"triangle", PadTriangle}, {"L2", PadL2}, {"R2", PadR2},
+            {"left stick", PadStickL}, {"right stick", PadStickR}, {"options", PadOptions}, {"d-pad", PadDpad}, {"D-pad up", PadDpad}, {"Cross", PadCross}, {"Square", PadSquare}, {"Triangle", PadTriangle}, {"Circle", PadCircle}, {"Options", PadOptions}};
+        const auto i = icons.find(k);
+        return i == icons.end() ? -1 : i->second;
+    }
+
+    std::vector<Line> layout(const std::string& words, double size, double room) const {
+        std::vector<Line> lines(1);
+        double x = 0;
+        const double space = Canvas::textWidth(Body, " ", size);
+        size_t i = 0;
+        bool gap = false;
+        while (i < words.size()) {
+            if (words[i] == ' ') { gap = true; ++i; if (i < words.size() && words[i] == ' ') { x += space; if (!lines.back().empty()) lines.back().back().width += space; } continue; }
+            const bool button = words[i] == '[' && words.find(']', i) != std::string::npos;
+            const size_t end = button ? words.find(']', i) : std::min({words.find(' ', i), words.find('[', i + 1), words.size()});
+            Piece p{words.substr(i + (button ? 1 : 0), end - i - (button ? 1 : 0)), button, 0, gap && !lines.back().empty()};
+            i = button ? end + 1 : end;
+            gap = false;
+            if (button) {
+                const int which = icon(p.words);
+                if (which < 0) p.words = pad_ ? p.words : own(p.words);
+                p.width = which >= 0 ? size * 1.7 : std::max(size * 1.55, Canvas::textWidth(Body, p.words, size * 0.85) + size);
+            } else p.width = Canvas::textWidth(Body, p.words, size);
+            if (x + p.width + (p.gap ? space : 0) > room && p.gap) { lines.emplace_back(); x = 0; p.gap = false; }
+            x += p.width + (p.gap ? space : 0);
+            lines.back().push_back(p);
+        }
+        return lines;
+    }
+    static double widthOf(const Line& line, double size) {
+        double w = 0;
+        for (const Piece& p : line) w += p.width + (p.gap ? Canvas::textWidth(Body, " ", size) : 0);
+        return w;
+    }
+    // y is the baseline of the first line.
+    void rich(const std::vector<Line>& lines, double x, double y, double size, const Color& color, Align align = Align::Left) {
+        for (const Line& line : lines) {
+            double at = x - (align == Align::Left ? 0 : widthOf(line, size) * (align == Align::Centre ? 0.5 : 1));
+            for (const Piece& p : line) {
+                if (p.gap) at += Canvas::textWidth(Body, " ", size);
+                const int which = p.button ? icon(p.words) : -1;
+                const double middle = y - size * 0.35, tall = size * 1.6;
+                if (which >= 0) {
+                    const Rect& r = sprites[which];
+                    const double wide = std::min(size * 1.7, tall * r.w / r.h);
+                    c_.sprite(Sprite(which), at + (size * 1.7 - wide) / 2, middle - tall / 2, wide, tall, color);
+                } else if (p.button) {
+                    const double wide = std::max(size * 1.55, Canvas::textWidth(Body, p.words, size * 0.85) + size);
+                    c_.sprite(wide > size * 2 ? KeyWide : KeyCap, at, middle - tall / 2, wide, tall, color);
+                    c_.text(Body, p.words, at + wide / 2, y - size * 0.06, size * 0.85, color, Align::Centre);
+                } else c_.text(Body, p.words, at, y, size, color);
+                at += p.width;
+            }
+            y += size * 1.45;
+        }
+    }
+
+    void sheet(double x, double y, double w, double h, double show = 1) {
+        c_.sprite(Panel, x + 4, y + 5, w, h, fade(ink, 0.28 * show));
+        c_.sprite(Panel, x, y, w, h, fade({0.945f, 0.915f, 0.855f, 1}, 0.97 * show));
+    }
+    // Words on a torn strip, centred on x, y.
+    void strip(const std::string& words, double x, double y, double size, double room, double show) {
+        const auto lines = layout(words, size, room);
+        double w = 0;
+        for (const Line& line : lines) w = std::max(w, widthOf(line, size));
+        const double h = size * 1.45 * double(lines.size());
+        c_.sprite(Strip, x - w / 2 - 34, y - h / 2 - 12, w + 68, h + 24, fade({0.945f, 0.915f, 0.855f, 1}, 0.8 * show));
+        rich(lines, x, y - h / 2 + size * 1.07, size, fade(ink, show), Align::Centre);
+    }
+
+    // ---------- menus ----------
+
+    int rowUnder(Point p) const {
+        for (size_t i = 0; i < rows_.size(); ++i) if (p.x >= rows_[i].x && p.x < rows_[i].x + rows_[i].w && p.y >= rows_[i].y && p.y < rows_[i].y + rows_[i].h) return int(i);
+        return -1;
+    }
+
+    // The choices down the left, the chosen one on a fresh stroke of ink.
+    void list(const std::vector<std::string>& words, double x, double y, double pitch, double size, double wide) {
+        for (size_t i = 0; i < words.size(); ++i) {
+            const bool on = int(i) == chosen_[screen_];
+            const double in = rise(since_, 0.02 * double(i), 0.02 * double(i) + 0.2), base = y + pitch * double(i);
+            rows_.push_back({x - 24, base - pitch * 0.72, wide + 24, pitch});
+            if (on) {
+                const double drawn = rise(moved_, 0, 0.16), long_ = std::min(wide, Canvas::textWidth(ui::Title, words[i], size) + 90);
+                c_.line(StrokeFull, {x - 30, base - size * 0.27}, {x - 30 + long_ * std::max(0.1, drawn), base - size * 0.27}, size * 1.35, fade(ink, in), 0, std::max(0.1, drawn));
+            }
+            c_.text(ui::Title, words[i], x - 12 * (1 - in), base, size, fade(on ? paper : ink, in));
+        }
+    }
+
+    void backdrop(double cover) {
+        c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, cover));
+    }
+    void heading(const std::string& words) {
+        c_.text(ui::Title, words, 70, 84, 60, ink);
+        c_.line(StrokeFull, {70, 104}, {70 + std::min(1.0, since_ / 0.25) * 300, 104}, 14, rust, 0, std::min(1.0, since_ / 0.25));
+    }
+    void footer(const std::string& words) { rich(layout(words, 17, c_.width - 100), 70, 697, 17, wash); }
+
+    void drawMenu() {
+        const std::vector<std::string> words = choices();
+        const std::string choose = key("cross", "Enter") + " choose    ", back = key("circle", "Escape") + " back";
+        const double w = c_.width;
+        switch (screen_) {
+        case Title:
+            // Paper on the left, the hill on the right.
+            c_.turned(Shade, {320, 360}, 720, 640, -1.5707963, fade(paper, 0.96));
+            c_.text(ui::Title, "Snowboard Carve", 80, 190, 104, ink);
+            c_.line(StrokeFull, {84, 226}, {84 + 520 * rise(since_, 0.1, 0.6), 226}, 24, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
+            list(words, 100, 340, 58, 40, 480);
+            footer(choose + (pad_ ? "" : "    [Up] [Down] move"));
+            break;
+        case Pause:
+            c_.turned(Shade, {300, 360}, 720, 600, -1.5707963, fade(paper, 0.96));
+            heading("Paused");
+            c_.text(Body, lesson_ >= 0 ? board::Lessons::titleOf(lesson_) : level().name, 72, 142, 20, wash);
+            list(words, 100, 222, 58, 40, 420);
+            footer(choose + key("circle", "Escape") + " carry on");
+            break;
+        case Levels: backdrop(0.9); heading("Levels"); list(words, 100, 158, 47, 34, 330); drawLevel(board::levels[chosen_[Levels]], 470, 130, w - 470 - 60, 520); footer(choose + back); break;
+        case Lessons: backdrop(0.9); heading("Lessons"); drawLessons(words); footer(choose + back); break;
+        case Options_: backdrop(0.9); heading("Settings"); drawSettings(words); footer(key("d-pad", "Left") + (pad_ ? "" : " [Right]") + " change    " + back); break;
+        case Keys: backdrop(0.9); heading("Keyboard keys"); drawKeys(words); footer(waiting_ >= 0 ? "Press the new key, or [Escape] to leave it" : choose + back); break;
+        default: break;
+        }
+    }
+
+    // The run from the side, and from above with the start on the left.
+    void drawLevel(const board::Level& l, double x, double y, double w, double h) {
+        if (!map_ || map_->id != l.id) map_ = std::make_unique<board::Course>(l.id);
+        const board::Course& hill = *map_;
+        sheet(x, y, w, h);
+        c_.text(ui::Title, l.name, x + 40, y + 62, 48, ink);
+        c_.text(Body, l.teaches, x + 42, y + 92, 20, rust);
+        const double best = record("time.", l.key);
+        char t[48];
+        std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : "Not ridden yet", best);
+        c_.text(Body, t, x + w - 42, y + 62, 19, wash, Align::Right);
+        std::snprintf(t, sizeof t, "%.0f m", hill.length);
+        c_.text(Body, t, x + w - 42, y + 90, 19, wash, Align::Right);
+
+        const double left = x + 46, wide = w - 92, sx = wide / hill.length, drawn = rise(moved_, 0, 0.5);
+        const double drop = std::max(1.0, hill.hill(0, hill.trackCentre(0)) - hill.hill(hill.length, hill.trackCentre(hill.length)));
+        std::vector<Point> side, line;
+        const int n = 90;
+        for (int i = 0; i <= n * std::max(0.05, drawn); ++i) {
+            const double at = hill.length * i / n;
+            side.push_back({left + at * sx, y + 130 + 90 * (hill.hill(0, hill.trackCentre(0)) - hill.hill(at, hill.trackCentre(at))) / drop});
+            line.push_back({left + at * sx, y + 335 + hill.trackCentre(at) * 1.7});
+        }
+        c_.stroke(StrokeFull, side, 13, ink, 0, drawn);
+        const double middle = y + 335;
+        int shown_ = 0;
+        for (const board::Feature& f : hill.features) {
+            const double fx = left + (f.x0 + f.x1) / 2 * sx, fy = middle + (f.y0 + f.y1) / 2 * 1.7;
+            if (fx > left + wide * drawn || fx < left) continue;
+            const double long_ = std::max(8.0, (f.x1 - f.x0) * sx);
+            if (f.kind == board::Feature::Trunk && shown_++ < 260) c_.sprite(Tree, fx - 7, fy - 16, 14, 21, fade(ink, 0.8));
+            if (f.kind == board::Feature::Rock) c_.turned(Dot, {fx, fy}, 8, 6, 0, ink);
+            if (f.kind == board::Feature::Box) c_.line(StrokeFull, {fx - long_ / 2, fy}, {fx + long_ / 2, fy}, 11, ink, 0, 0.7);
+            if (f.kind == board::Feature::Ramp) c_.turned(Arrow, {fx, fy}, 17, 17, 0, ink);
+        }
+        c_.stroke(StrokeThin, line, 16, rust, 0, drawn);
+        c_.turned(Dot, {left, middle + hill.trackCentre(0) * 1.7}, 14, 14, 0, rust);
+        c_.paragraph(Body, l.note, x + 42, y + h - 46, 21, w - 84, ink);
+    }
+
+    void drawLessons(const std::vector<std::string>& words) {
+        const int n = int(words.size()), at = chosen_[Lessons];
+        const double pitch = std::min(47.0, 530.0 / n);
+        list(words, 100, 152, pitch, pitch * 0.8, 330);
+        for (int i = 0; i < n; ++i) if (stars(i) > 0) c_.sprite(Tick, 40, 152 + pitch * i - pitch * 0.62, pitch * 0.75, pitch * 0.75, rust);
+        const double x = 470, y = 180, w = c_.width - 530;
+        sheet(x, y, w, 300);
+        c_.text(ui::Title, words[size_t(at)], x + 44, y + 76, 52, ink);
+        c_.line(StrokeThin, {x + 44, y + 98}, {x + 44 + 300 * rise(moved_, 0, 0.3), y + 98}, 14, ink);
+        c_.paragraph(Body, board::Lessons::teaches(at), x + 46, y + 142, 23, w - 90, ink);
+        for (int i = 0; i < 3; ++i) c_.turned(i < stars(at) ? Blot : Ring, {x + 66 + i * 54, y + 244}, 44, 44, i * 1.3, i < stars(at) ? rust : fade(wash, 0.6));
+        c_.text(Body, stars(at) == 0 ? "Not passed yet" : stars(at) == 3 ? "Calm and steady" : "Passed. A calmer ride earns more.", x + 220, y + 251, 19, wash);
+    }
+
+    void drawSettings(const std::vector<std::string>& words) {
+        static const char* views[] = {"Calm", "Learning", "Nothing"};
+        static const char* about[] = {
+            "", "Which foot is forward. Goofy puts the toes on the left.", "Everything you hear.", "How hard the PS5 triggers push back.", "Shaking in the controller.",
+            "On twos holds each pose for a moment, like the trailer.", "Which stick leans and which one twists.", "Choose your own keys.", ""};
+        static const char* seen[] = {"A few words when a lesson has some. The rider, the snow and the sound tell you the rest.", "Shows the balance, the edge and your feet as you ride, to see how it all works.", "Only the hill. Lessons still say what to do."};
+        list(words, 100, 172, 52, 34, 300);
+        const double x = 470;
+        const auto value = [&](int i, const std::string& v) { c_.text(Body, v, x, 172 + 52 * i - 3, 23, ink); };
+        const auto bar = [&](int i, double v) {
+            const double y = 172 + 52 * i - 11;
+            c_.line(StrokeThin, {x, y}, {x + 260, y}, 14, fade(ink, 0.4));
+            if (v > 0.01) c_.line(StrokeFull, {x, y}, {x + 260 * v, y}, 24, ink, 0, 0.75);
+            c_.text(Body, v > 0.01 ? std::to_string(int(std::lround(v * 100))) : "Off", x + 284, y + 8, 20, wash);
+        };
+        value(0, views[settings.view]);
+        value(1, settings.goofy ? "Goofy" : "Regular");
+        bar(2, settings.volume); bar(3, settings.triggers); bar(4, settings.rumble);
+        value(5, settings.onTwos ? "On twos" : "Smoothly");
+        value(6, settings.swapSticks ? "Left twists, right leans" : "Left leans, right twists");
+        const int at = chosen_[Options_];
+        c_.paragraph(Body, at == 0 ? seen[settings.view] : about[at], 100, 644, 20, c_.width - 200, wash);
+    }
+
+    void drawKeys(const std::vector<std::string>& words) {
+        list(words, 100, 172, 52, 34, 330);
+        for (int i = 0; i < actions; ++i) {
+            const double y = 172 + 52 * i - 4;
+            if (waiting_ == i) c_.text(Body, refused_.empty() ? "Press a key" : refused_, 480, y, 22, rust);
+            else {
+                const std::string name = shown(settings.keys[i]);
+                const double wide = std::max(38.0, Canvas::textWidth(Body, name, 21) + 24);
+                c_.sprite(wide > 50 ? KeyWide : KeyCap, 480, y - 27, wide, 38, ink);
+                c_.text(Body, name, 480 + wide / 2, y - 1, 21, ink, Align::Centre);
+            }
+        }
+        const std::string left = settings.goofy ? "Your toes" : "Your heels", right = settings.goofy ? "Your heels" : "Your toes";
+        c_.text(Body, left, 580, 172 + 52 * 2 - 4, 20, wash);
+        c_.text(Body, right, 580, 172 + 52 * 3 - 4, 20, wash);
+    }
+};
+
+}  // namespace ui

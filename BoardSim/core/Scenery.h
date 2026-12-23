@@ -1,0 +1,423 @@
+// The mountain around a run, shared by the browser page and Unreal: land, trees, rocks, fences and
+// a chairlift. It reads a course and never changes the ride. Axes and units as in Courses.h.
+// Shapes are lists of triangles, and placements say where each copy stands.
+#pragma once
+#include "Courses.h"
+#include "ShadeMap.h"
+
+namespace board {
+
+struct Shape {
+    struct Vertex { float x, y, z, nx, ny, nz, tone; };  // tone: 0 is ink, 0.8 is bare paper
+    std::vector<Vertex> vertices;
+    std::vector<unsigned> indices;  // wound like the hill, so the same order works in Unreal and three.js
+};
+
+// Turned by yaw about the vertical, from downhill toward the right, then its front end raised by tilt.
+struct Placement { double x, y, z, yaw, scale, tilt; };
+struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are tall firs, 3 young, 4 a twisted pine
+
+// The light that suits a course: which of `daylights`. Banks and jumps want an open sky, so that no
+// rider meets them in shade.
+inline int lightFor(CourseId id) {
+    enum { Morning, Midday, Evening, Snowfall };
+    switch (id) {
+    case CourseId::Park: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
+    case CourseId::LongCarve: case CourseId::Wall: return Evening;
+    case CourseId::TreeRun: return Snowfall;
+    default: return Morning;
+    }
+}
+
+class Scenery {
+public:
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, KindCount };
+
+    static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
+    static constexpr double hillBehind = 25;   // this far behind the start,
+    static constexpr double hillBeyond = 120;  // and this far past the finish. The land takes over there.
+    static constexpr double reach = 222;       // the land's outer edge, to each side
+    static constexpr double farEnd = 270;      // its last row past the finish
+    static constexpr double towerHeight = 9.5, cableApart = 2.1, chairSpeed = 2, chairEvery = 15;
+
+    Shape shapes[KindCount];
+    std::vector<Placement> placements[KindCount];  // the chairs move, so ask chairAt for those
+    std::vector<TreePlace> trees;
+    Shape landMesh, cable;
+
+    explicit Scenery(const Course& c) : course(c) {
+        for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
+        shapes[Tower] = tower();
+        shapes[Chair] = chair();
+        shapes[Fence] = fence();
+        shapes[Marker] = marker();
+        shapes[ShrubBare] = shrub(9, 0.9, 1);
+        shapes[ShrubTuft] = shrub(16, 0.45, 2);
+        buildLand();
+        buildLift();
+        buildFences();
+        plantRun();
+        buildTrees();
+        buildRocks();
+    }
+
+    // The ground everywhere: the hill as ridden, then shoulders to the sides and a drop past the finish.
+    double land(double x, double y) const {
+        const double inX = std::max(-hillBehind, std::min(course.length + hillBeyond, x));
+        const double inY = std::max(-hillSide, std::min(hillSide, y));
+        double z = course.hill(inX, inY);
+        const double out = std::fabs(y) - hillSide;
+        if (out > 0) {
+            const int side = y < 0 ? 0 : 1;
+            const double away = side ? 1 : -1, e = 0.5;
+            // Carry on with whatever slope the hill has at its edge, and flatten it over a few metres.
+            const double slope = (course.hill(inX, inY) - course.hill(inX, inY - away * e)) / e;
+            z += slope * 14 * (1 - std::exp(-out / 14));
+            // Shoulders with gullies cut through them. The left is the high side.
+            const double high = side ? 17 : 34, broad = noise(x / 130, side * 9.0 + 3), gully = noise(x / 42 + out / 90, side * 5.0 + 20);
+            const double steep = std::min(1.0, std::fabs(slope) * 3);  // a bank is already a shoulder
+            z += (1 - 0.6 * steep) * high * smooth(out / 125) * (0.35 + 1.1 * broad) * (1 - 0.5 * (1 - smooth(gully * 2.2)));
+            z += 5.0 * smooth(out / 40) * (noise(x / 24, y / 24) - 0.4);
+        }
+        if (x < inX) z += (inX - x) * 0.25;  // up behind the start
+        const double past = x - inX;
+        if (past > 0) {
+            // Rolls over the edge into the valley, except where a knoll holds out a little longer.
+            const double grade = (course.hill(inX - 1, 0) - course.hill(inX + 1, 0)) / 2;
+            z -= grade * past + 0.0035 * past * past * (0.6 + 0.8 * noise(y / 60, 41));
+        }
+        return z;
+    }
+
+    // Trees, towers and big rocks, for the long shadows in ShadeMap.h.
+    std::vector<Caster> casters() const {
+        std::vector<Caster> all;
+        static const double tall[] = {9.0, 8.4, 7.4, 3.4, 6.0}, wide[] = {1.7, 1.3, 2.0, 0.9, 1.9};
+        int seed = 0;
+        for (const TreePlace& t : trees) all.push_back({Caster::Tree, t.x, t.y, tall[t.kind] * t.scale, wide[t.kind] * t.scale, ++seed});
+        for (const Placement& p : placements[Tower]) all.push_back({Caster::Post, p.x, p.y, towerHeight, 0.3, ++seed});
+        for (int k = RockLow; k <= RockSplit; ++k)
+            for (const Placement& p : placements[k])
+                if (p.scale > 1.4) all.push_back({Caster::Post, p.x, p.y, (k == RockTall ? 1.7 : 0.9) * p.scale, 1.0 * p.scale, ++seed});
+        return all;
+    }
+
+    // The shadows of everything here and of the land itself, out to `side` metres each way.
+    ShadeMap shadows(const Daylight& day, double side = 110) const {
+        ShadeMap map;
+        const double x1 = course.length + farEnd;
+        map.build(-hillBehind, x1, -side, side, std::max(0.25, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        return map;
+    }
+
+    int chairCount() const { return chairs_; }
+
+    // The lift is a loop: up the hill on the far cable, down on the near one.
+    Placement chairAt(int i, double seconds) const {
+        const double leg = liftTo_ - liftFrom_, at = std::fmod(i * chairEvery + seconds * chairSpeed, 2 * leg);
+        const bool up = at < leg;
+        const double x = up ? liftTo_ - at : liftFrom_ + (at - leg);
+        return {x, liftY() + (up ? 0.5 : -0.5) * cableApart, cableAt(x), up ? pi : 0, 1, 0.03 * std::sin(seconds * 1.3 + i * 2.4)};
+    }
+    static constexpr double liftY() { return 55; }
+    double cableAt(double x) const {
+        const double u = (x - liftFrom_) / span_, i = std::floor(std::max(0.0, std::min(double(spans_ - 1), u))), t = u - i;
+        const double a = tops_[size_t(i)], b = tops_[size_t(i) + 1];
+        return a + (b - a) * t - 4 * 1.1 * t * (1 - t);
+    }
+
+private:
+    static constexpr double pi = 3.14159265358979;
+    const Course& course;
+    double liftFrom_ = 0, liftTo_ = 0, span_ = 45;
+    int spans_ = 1, chairs_ = 0;
+
+    // ---------- chance, the same every time ----------
+    static double chance(int a, int b) {
+        unsigned h = unsigned(a) * 374761393u + unsigned(b) * 668265263u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        h = (h ^ (h >> 16)) * 2246822519u;
+        return double((h ^ (h >> 15)) >> 8) / 16777216.0;
+    }
+    static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
+    static double noise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
+        const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
+        const auto at = [&](int a, int b) { return chance(int(i) + a + 5000, int(j) + b + 9000); };
+        return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+    }
+
+    // ---------- shapes ----------
+    // A flat triangle, turned to face the way `out` points.
+    static void face(Shape& s, Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double tone) {
+        Vec3 n = cross(b - c, a - c);
+        if (length(n) < 1e-9) return;
+        if (dot(n, out) < 0) { std::swap(b, c); n = n * -1; }
+        n = n * (1 / length(n));
+        for (const Vec3& p : {a, b, c}) {
+            s.indices.push_back(unsigned(s.vertices.size()));
+            s.vertices.push_back({float(p.x), float(p.y), float(p.z), float(n.x), float(n.y), float(n.z), float(tone)});
+        }
+    }
+    static void quad(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, const Vec3& out, double tone) {
+        face(s, a, b, c, out, tone);
+        face(s, a, c, d, out, tone);
+    }
+    // A bar from a to b with `sides` flat sides, thinning from r0 to r1.
+    static void bar(Shape& s, const Vec3& a, const Vec3& b, double r0, double r1, double tone, int sides = 4) {
+        const Vec3 along = (b - a) * (1 / length(b - a));
+        Vec3 u = cross(along, std::fabs(along.z) > 0.8 ? Vec3{1, 0, 0} : Vec3{0, 0, 1});
+        u = u * (1 / length(u));
+        const Vec3 v = cross(along, u);
+        const auto rim = [&](const Vec3& at, double r, int i) { const double t = (i + 0.5) * 2 * pi / sides; return at + u * (r * std::cos(t)) + v * (r * std::sin(t)); };
+        for (int i = 0; i < sides; ++i) {
+            const Vec3 p = rim(a, r0, i), q = rim(a, r0, i + 1), P = rim(b, r1, i), Q = rim(b, r1, i + 1);
+            quad(s, p, q, Q, P, p + q - a * 2, tone);
+            face(s, b, P, Q, along, tone);
+        }
+    }
+
+    // About 2 m across at scale 1. Broken sides, with snow lying wherever it is flat enough.
+    static Shape rock(int kind) {
+        Shape s;
+        const int n = kind == RockTall ? 7 : 9, rings = 4;
+        const double tall = kind == RockTall ? 1.7 : kind == RockSplit ? 1.15 : 0.8;
+        std::vector<Vec3> ring[rings];
+        for (int k = 0; k < rings; ++k)
+            for (int i = 0; i < n; ++i) {
+                const double t = double(k) / (rings - 1), a = (i + 0.5 * (chance(i + kind * 40, k) - 0.5)) * 2 * pi / n;
+                double r = (1.05 - (kind == RockTall ? 0.45 : 0.28) * t * t) * (0.72 + 0.55 * chance(i, kind * 7 + 3)) * (0.9 + 0.25 * chance(i + 50, k + kind * 9));
+                double z = -0.45 + (tall + 0.45) * t * (0.72 + 0.4 * chance(i / 2 + 9, kind));
+                if (kind == RockSplit && std::cos(a - 0.7) > 0.55) { r *= 0.82; z *= t > 0.5 ? 0.6 : 1; }  // a corner has broken off
+                ring[k].push_back({r * std::cos(a), r * std::sin(a) * 0.8, z});
+            }
+        for (int k = 0; k + 1 < rings; ++k)
+            for (int i = 0; i < n; ++i) {
+                const Vec3 &p = ring[k][size_t(i)], &q = ring[k][size_t((i + 1) % n)], &P = ring[k + 1][size_t(i)], &Q = ring[k + 1][size_t((i + 1) % n)];
+                const Vec3 out{p.x + q.x, p.y + q.y, 0.25};
+                const Vec3 m = cross(Q - p, P - q);  // the two triangles together
+                const bool flat = std::fabs(m.z) > 0.5 * length(m);
+                face(s, p, q, Q, out, flat ? 0.82 : 0.07 + 0.36 * chance(k * 20 + i, kind + 60));
+                face(s, p, Q, P, out, flat ? 0.82 : 0.07 + 0.36 * chance(k * 20 + i + 200, kind + 60));
+            }
+        Vec3 top{0, 0, 0};
+        for (const Vec3& p : ring[rings - 1]) top = top + p * (1.0 / n);
+        top.z += 0.12;
+        for (int i = 0; i < n; ++i) face(s, top, ring[rings - 1][size_t(i)], ring[rings - 1][size_t((i + 1) % n)], {0, 0, 1}, 0.84);
+        return s;
+    }
+
+    // The line runs along x. The cable passes at towerHeight.
+    static Shape tower() {
+        Shape s;
+        const double h = towerHeight, w = cableApart / 2;
+        bar(s, {0, 0, -9}, {0, 0, h - 0.2}, 0.30, 0.19, 0.10, 8);  // deep, for towers raised over a rise
+        bar(s, {0, 0, -1}, {0, 0, 0.45}, 0.55, 0.50, 0.30, 8);                       // footing
+        bar(s, {0, -w - 0.3, h + 0.12}, {0, w + 0.3, h + 0.12}, 0.13, 0.13, 0.08);
+        bar(s, {0, -w * 0.6, h + 0.1}, {0, 0, h - 1.1}, 0.06, 0.08, 0.10);
+        bar(s, {0, w * 0.6, h + 0.1}, {0, 0, h - 1.1}, 0.06, 0.08, 0.10);
+        for (double side : {-w, w}) {
+            bar(s, {-1.1, side, h - 0.06}, {1.1, side, h - 0.06}, 0.06, 0.06, 0.08);
+            for (double x : {-0.9, -0.3, 0.3, 0.9}) bar(s, {x, side - 0.05, h - 0.18}, {x, side + 0.05, h - 0.18}, 0.17, 0.17, 0.04, 6);  // sheaves
+        }
+        for (double z = 1.5; z < h - 1; z += 0.6) bar(s, {-0.34, -0.17, z}, {-0.34, 0.17, z}, 0.022, 0.022, 0.12, 3);  // ladder
+        quad(s, {-0.22, -0.3, 2.6}, {-0.22, 0.3, 2.6}, {-0.22, 0.3, 3.3}, {-0.22, -0.3, 3.3}, {-1, 0, 0}, 0.75);     // number plate, seen from uphill
+        return s;
+    }
+
+    // Hangs from the cable at its origin and faces along x.
+    static Shape chair() {
+        Shape s;
+        bar(s, {0, 0, 0.08}, {-0.12, 0, -1.7}, 0.045, 0.045, 0.06);
+        const double w = 0.95;
+        for (double y : {-w, w}) {
+            bar(s, {-0.12, 0, -1.7}, {-0.18, y, -1.95}, 0.04, 0.04, 0.06);
+            bar(s, {-0.18, y, -1.95}, {-0.12, y, -3.0}, 0.035, 0.035, 0.06);
+            bar(s, {-0.12, y, -3.0}, {0.42, y, -2.95}, 0.035, 0.035, 0.06);
+        }
+        const auto slab = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, double tone) { const Vec3 n = cross(b - a, c - a); quad(s, a, b, c, d, n, tone); quad(s, a, b, c, d, n * -1, tone); };
+        slab({-0.12, -w, -3.0}, {-0.12, w, -3.0}, {0.42, w, -2.95}, {0.42, -w, -2.95}, 0.08);
+        slab({-0.13, -w, -2.95}, {-0.13, w, -2.95}, {-0.2, w, -2.35}, {-0.2, -w, -2.35}, 0.12);
+        return s;
+    }
+
+    // 2.4 m of slatted snow fence along x, a little beaten up.
+    static Shape fence() {
+        Shape s;
+        const double half = 1.2;
+        bar(s, {-half, 0, -0.5}, {-half + 0.04, 0.02, 1.45}, 0.045, 0.04, 0.06);
+        for (double z : {0.35, 1.0}) bar(s, {-half, 0.03, z}, {half, 0.03, z + 0.02}, 0.022, 0.022, 0.10, 3);
+        for (int i = 0; i < 9; ++i) {
+            const double x = -half + 0.22 + i * 0.245, lean = 0.10 * (chance(i, 71) - 0.5);
+            if (i == 6) continue;  // one is missing
+            const double z0 = 0.08 + 0.10 * chance(i, 72), z1 = 1.12 + 0.22 * chance(i, 73), w = 0.045;
+            const Vec3 a{x - w, 0, z0}, b{x + w, 0, z0}, c{x + w + lean, 0, z1}, d{x - w + lean, 0, z1};
+            const double tone = 0.07 + 0.12 * chance(i, 74);
+            quad(s, a, b, c, d, {0, 1, 0}, tone);
+            quad(s, a, b, c, d, {0, -1, 0}, tone);
+        }
+        return s;
+    }
+
+    static Shape marker() {
+        Shape s;
+        bar(s, {0, 0, -0.4}, {0, 0, 1.55}, 0.032, 0.028, 0.10, 5);
+        bar(s, {0, 0, 1.55}, {0, 0, 1.95}, 0.055, 0.05, 0.03, 5);
+        return s;
+    }
+
+    static Shape shrub(int stems, double tall, int seed) {
+        Shape s;
+        for (int i = 0; i < stems; ++i) {
+            const double a = i * 2.4 + chance(i, seed), spread = 0.25 + 0.5 * chance(i, seed + 80), h = tall * (0.6 + 0.6 * chance(i, seed + 81));
+            const Vec3 root{0.12 * std::cos(a), 0.12 * std::sin(a), -0.15}, tip{h * spread * std::cos(a), h * spread * std::sin(a), h};
+            bar(s, root, tip, 0.016, 0.006, 0.06, 3);
+            if (seed == 1) {
+                const Vec3 fork = root + (tip - root) * 0.55;
+                bar(s, fork, fork + Vec3{0.3 * h * std::cos(a + 1.1), 0.3 * h * std::sin(a + 1.1), 0.33 * h}, 0.010, 0.005, 0.06, 3);
+            }
+        }
+        return s;
+    }
+
+    // ---------- land ----------
+    // Coarse steps far from the run, finer beside it. A lip tucked under the hill's edge hides the join.
+    void buildLand() {
+        const double x1 = course.length + hillBeyond, step = std::max(7.0, (course.length + 170) / 110);
+        std::vector<double> xs{-hillBehind - 60, -hillBehind - 30}, sides;
+        const int n = int(std::ceil((x1 + hillBehind) / step));
+        for (int i = 0; i <= n; ++i) xs.push_back(-hillBehind + (x1 + hillBehind) * i / n);
+        for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) xs.push_back(x1 + past);
+        for (double out : {0.0, 3.0, 7.0, 12.0, 18.0, 25.0, 33.0, 42.0, 52.0, 63.0, 75.0, 88.0, 102.0, 117.0, 133.0, 160.0}) sides.push_back(hillSide + out);
+
+        const auto grid = [&](const std::vector<double>& gx, const std::vector<double>& gy, int lipX, int lipY) {
+            const unsigned first = unsigned(landMesh.vertices.size()), row = unsigned(gy.size());
+            for (size_t i = 0; i < gx.size(); ++i)
+                for (size_t j = 0; j < gy.size(); ++j) {
+                    const bool lip = int(i) == lipX || int(j) == lipY;
+                    addLand(gx[i], gy[j], lip ? 0.6 : 0);
+                    if (i && j) {
+                        const unsigned a = first + unsigned(i - 1) * row + unsigned(j - 1);
+                        for (unsigned k : {a, a + 1, a + row, a + 1, a + row + 1, a + row}) landMesh.indices.push_back(k);
+                    }
+                }
+        };
+        std::vector<double> left(sides.rbegin(), sides.rend()), right{hillSide - 0.5}, middle;
+        for (double& y : left) y = -y;
+        left.push_back(-hillSide + 0.5);
+        right.insert(right.end(), sides.begin(), sides.end());
+        grid(xs, left, -1, int(left.size()) - 1);
+        grid(xs, right, -1, 0);
+        for (int j = 0; j <= 12; ++j) middle.push_back(-hillSide + j * hillSide / 6);
+        std::vector<double> after{x1 - 0.5}, before;
+        for (double x : xs) if (x > x1 - 1e-6) after.push_back(x); else if (x < -hillBehind + 1e-6) before.push_back(x);
+        before.push_back(-hillBehind + 0.5);
+        grid(after, middle, 0, -1);
+        grid(before, middle, int(before.size()) - 1, -1);
+    }
+    void addLand(double x, double y, double lower) {
+        const double e = 1.5;
+        const Vec3 up{(land(x - e, y) - land(x + e, y)) / (2 * e), (land(x, y - e) - land(x, y + e)) / (2 * e), 1};
+        const double k = 1 / length(up);
+        landMesh.vertices.push_back({float(x), float(y), float(land(x, y) - lower), float(up.x * k), float(up.y * k), float(k), 0.8f});
+    }
+
+    // ---------- lift ----------
+    std::vector<double> tops_;  // of the towers, where the cable passes
+    void buildLift() {
+        liftFrom_ = -20;
+        const double run = course.length + 100 - liftFrom_;
+        spans_ = std::max(1, int(std::lround(run / 45)));
+        span_ = run / spans_;
+        liftTo_ = liftFrom_ + run;
+        chairs_ = int(2 * run / chairEvery);
+        for (int i = 0; i <= spans_; ++i) tops_.push_back(land(liftFrom_ + i * span_, liftY()) + towerHeight);
+        // Raise the towers on both sides of any rise that a chair would touch.
+        for (double x = liftFrom_; x < liftTo_; x += 1.5) {
+            const double low = land(x, liftY()) + 5 - cableAt(x);
+            const size_t i = size_t((x - liftFrom_) / span_);
+            if (low > 0) { tops_[i] += low; tops_[i + 1] += low; }
+        }
+        for (int i = 0; i <= spans_; ++i) placements[Tower].push_back({liftFrom_ + i * span_, liftY(), tops_[size_t(i)] - towerHeight, 0, 1, 0});
+        for (double side : {-0.5, 0.5}) {
+            const int pieces = spans_ * 6;
+            for (int i = 0; i < pieces; ++i) {
+                const double a = liftFrom_ + run * i / pieces, b = liftFrom_ + run * (i + 1) / pieces, y = liftY() + side * cableApart;
+                bar(cable, {a, y, cableAt(a)}, {b, y, cableAt(b)}, 0.035, 0.035, 0.05, 3);
+            }
+        }
+    }
+
+    // ---------- what stands where ----------
+    void place(Kind kind, double x, double y, double yaw, double scale, double tilt, double sink = 0) {
+        placements[kind].push_back({x, y, land(x, y) - sink, yaw, scale, tilt});
+    }
+
+    // Broken lengths of fence just outside the run, and a marker pole at its edge every so often.
+    void buildFences() {
+        for (int side : {-1, 1}) {
+            for (double x = 6 + 20 * chance(side + 4, 90); x < course.length; ) {
+                const int id = int(x), panels = 5 + int(8 * chance(id, 91));
+                for (int i = 0; i < panels && x < course.length; ++i, x += 2.4) {
+                    const double y = side * (Course::halfWidth + 1.4 + 1.1 * noise(x / 17, side + 60));
+                    const double slope = (land(x + 1.2, y) - land(x - 1.2, y)) / 2.4;
+                    place(Fence, x, y, 0.06 * (chance(int(x * 3), 92) - 0.5), 1, std::atan(slope));
+                }
+                x += 20 + 50 * chance(id, 93);
+            }
+            for (double x = 12; x < course.length; x += 24) place(Marker, x, side * Course::halfWidth, 0, 1, 0.08 * (chance(int(x), 94 + side) - 0.5));
+        }
+    }
+
+    // A tree for every trunk the course has the rider steer round.
+    void plantRun() {
+        int i = 0;
+        for (const Feature& f : course.features) {
+            if (f.kind != Feature::Trunk) continue;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, luck = chance(++i, 950);
+            trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), 0.85 + 0.35 * chance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * chance(i, 953))});
+        }
+    }
+
+    // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
+    void buildTrees() {
+        const double from = -30, to = course.length + 215, across = 160;
+        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / 2000));
+        for (int side : {-1, 1})
+            for (double x = from; x < to; x += cell)
+                for (double out = 0; out < across; out += cell) {
+                    const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
+                    const double tx = x + cell * chance(a, b + 100), off = Course::halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
+                    if (side > 0 && std::fabs(off - liftY()) < 4.5) continue;
+                    if (off > reach - 6) continue;
+                    const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
+                    if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep) * 7)) continue;
+                    const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
+                    const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
+                    trees.push_back({tx, ty, land(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
+                }
+    }
+
+    // Outcrops: a big rock with smaller ones fallen below it. A few lie near the run, most up on the shoulders.
+    void buildRocks() {
+        const int groups = std::min(38, int((course.length + 120) / 14));
+        for (int g = 0; g < groups; ++g) {
+            const int side = chance(g, 800) < 0.55 ? -1 : 1;
+            const double near = chance(g, 801), x = (g + chance(g, 802)) * (course.length + 120) / groups;
+            const double y = Course::halfWidth + (near < 0.4 ? 5 + 12 * chance(g, 803) : 20 + 85 * chance(g, 803));
+            const int count = 2 + int(3 * chance(g, 804));
+            for (int i = 0; i < count; ++i) {
+                const double size = i ? 0.35 + 0.7 * chance(g, 810 + i) : (near < 0.4 ? 1.0 : 1.6) + 1.3 * chance(g, 805);
+                const double rx = x + (i ? 1.2 + 3.5 * chance(g, 820 + i) : 0), ry = side * std::max(Course::halfWidth + 3.0, y + (i ? 5 * (chance(g, 830 + i) - 0.5) : 0));
+                if (side > 0 && std::fabs(ry - liftY()) < 2.5) continue;
+                place(Kind(RockLow + int(3 * chance(g, 840 + i))), rx, ry, 2 * pi * chance(g, 850 + i), size, 0.25 * (chance(g, 860 + i) - 0.5), 0.1 * size);
+            }
+        }
+        const int shrubs = std::min(140, int(course.length / 5));
+        for (int i = 0; i < shrubs; ++i) {
+            const double x = (i + chance(i, 900)) * (course.length + 60) / shrubs, y = Course::halfWidth + 1 + 26 * chance(i, 901) * chance(i, 902);
+            place(chance(i, 903) < 0.5 ? ShrubBare : ShrubTuft, x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 2 * pi * chance(i, 905), 0.7 + 0.7 * chance(i, 906), 0);
+        }
+    }
+};
+
+}  // namespace board
