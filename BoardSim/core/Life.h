@@ -1,6 +1,6 @@
 // Small living things beside the ride, shared by the browser page and Unreal: birds that leave one
-// tree for another, snow that drops off branches, a hare, prints, breath in the cold, people on the
-// lift. It reads the ride and never changes it. Whatever lands or walks goes through Snow.h, so its
+// tree for another, snow that drops off branches, a hare, now and then a bear, prints, breath in the
+// cold, people on the lift. It reads the ride and never changes it. Whatever lands or walks goes through Snow.h, so its
 // marks are real snow. Axes and units as in Courses.h. Standard C++17.
 //
 // Everything here should be missable: rare, small, and off to the side of where the rider looks.
@@ -16,6 +16,7 @@ struct LifeTuning {
     int flocks = 2;                // of small birds near the rider; there is also one crow
     double shedEvery = 9;          // s between lumps of snow that fall by themselves
     double hareEvery = 50;         // s between hares
+    double bearEvery = 110;        // s between bears, on the hills that have them
     double callEvery = 32;         // s between bird calls
     double trailCell = 56;         // m; the hill is split into squares this big,
     double trailChance = 0.5;      // and this share of them has an animal's trail
@@ -51,6 +52,9 @@ public:
         trails_.clear();
         hare_ = {};
         hare_.wait = random(8, 25);
+        bears_.clear();
+        bearPrints_.clear();
+        bearWait_ = random(3, 45);
         lastBrushed_ = {};
         shedWait_ = random(1.5, 4);
         callWait_ = random(6, 20);
@@ -67,6 +71,7 @@ public:
     // The snow is as it was at a saved spot, so some prints in it may be missing.
     void restored() {
         for (Trail& t : trails_) for (Print& p : t.prints) p.pressed = false;
+        for (Print& p : bearPrints_) p.pressed = false;
         lumps_.clear();
     }
 
@@ -93,6 +98,7 @@ public:
         shed(snow, dt);
         moveLumps(snow, dt);
         moveHare(snow, dt);
+        moveBears(snow, dt);
         layTrails(snow, dt);
         puff(s, snow, dt);
         call(dt);
@@ -121,6 +127,11 @@ public:
             dim(from, hare_.pos);
             shadow(from, hare_.pos, snow);
         }
+        for (const Bear& b : bears_) if (away(b.pos.x, b.pos.y, rider_) < 130) {
+            const size_t from = mesh.indices.size();
+            drawBear(b, snow);
+            shadow(from, b.pos + Vec3{0, 0, 0.5 * b.size}, snow);
+        }
         drawPassengers(liftSeconds);
     }
 
@@ -140,6 +151,10 @@ public:
         return best;
     }
     void hareNow() { hare_.wait = 0; }
+    int bearCount() const { return int(bears_.size()); }
+    Vec3 bearPlace() const { return bears_.empty() ? Vec3{} : bears_[0].pos; }
+    int bearDoing() const { return bears_.empty() ? -1 : int(bears_[0].mode); }
+    void bearNow(int doing = -1) { if (bears_.empty()) bearWait_ = 0; bearWish_ = doing; }
 
 private:
     struct Fir { double x = 0, y = 0, z = 0, tall = 0, wide = 0; int kind = 0; bool open = false; };  // open: no tree, only snow to peck about on
@@ -171,6 +186,19 @@ private:
         double yaw = 0, wait = 0, bound = 0, stride = 0, ground = 0, run = 0;
         Fir to;
     };
+    // Bears sit about, nose in the snow, roll on their backs, amble on, and now and then run for the
+    // joy of it. They want nothing from the rider and keep off the way ahead. Cubs follow the first.
+    struct Bear {
+        enum Mode { Sit, Nose, Rest, Roll, Walk, Run } mode = Sit;
+        Vec3 pos;                       // on the snow, under its middle
+        double yaw = 0, aim = 0;        // the way it faces, and wants to
+        double size = 1, tone = 0.08;
+        double wait = 0, speed = 0, step = 0;  // s left of this, m/s, and strides taken
+        double sit = 0, low = 0, over = 0, nose = 0;  // how far into each posture, 0 to 1
+        double look = 0, puff = 0, clock = 0;
+        mutable Vec3 muzzle;            // where it was last drawn
+        bool lively = false, bothered = false;
+    };
     struct Print { double x, y, yaw, halfLong, halfWide, depth; bool pressed = false; };
     struct Trail { int i = 0, j = 0; std::vector<Print> prints; };
 
@@ -183,6 +211,10 @@ private:
     std::vector<Lump> lumps_;
     std::vector<Trail> trails_;
     Hare hare_;
+    std::vector<Bear> bears_;
+    std::vector<Print> bearPrints_;
+    double bearWait_ = 0;
+    int bearWish_ = -1;
     Fir lastBrushed_;
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
@@ -573,13 +605,16 @@ private:
                 trails_.back().j = j;
                 makeTrail(trails_.back());
             }
+        for (Trail& t : trails_) press(t.prints, snow);
+        press(bearPrints_, snow);
+    }
+    void press(std::vector<Print>& prints, Snow& snow) const {
         const double reach = Snow::size * Snow::cell / 2 - 0.4;
-        for (Trail& t : trails_)
-            for (Print& p : t.prints) {
-                const double off = std::max(std::fabs(p.x - rider_.x), std::fabs(p.y - rider_.y));
-                if (off > reach + 0.8) p.pressed = false;  // the snow there has been forgotten
-                else if (off < reach && !p.pressed) { p.pressed = true; snow.print(p.x, p.y, p.yaw, p.halfLong, p.halfWide, p.depth, course); }
-            }
+        for (Print& p : prints) {
+            const double off = std::max(std::fabs(p.x - rider_.x), std::fabs(p.y - rider_.y));
+            if (off > reach + 0.8) p.pressed = false;  // the snow there has been forgotten
+            else if (off < reach && !p.pressed) { p.pressed = true; snow.print(p.x, p.y, p.yaw, p.halfLong, p.halfWide, p.depth, course); }
+        }
     }
 
     // ---------- the hare ----------
@@ -643,6 +678,187 @@ private:
         }
     }
 
+    // ---------- bears ----------
+    // Not where people learn, nor among the park's metal and gates.
+    bool hasBears() const { return course.id != CourseId::BunnyHill && course.id != CourseId::FallingLeaf && course.id != CourseId::Park && course.id != CourseId::BoarderCross; }
+    bool wild(double x, double y) const {
+        if (!clear(x, y) || length(fall(x, y)) > 0.75) return false;
+        return course.mountain ? course.mountain->groomed(x, y) < 0.05 : std::fabs(y - course.trackCentre(x)) > 7;
+    }
+    // Which side of the rider's way it is on, and how far off that line and along it.
+    struct Beside { Vec3 out; double off, along; };
+    Beside beside(const Vec3& at) const {
+        const Vec3 side{-way_.y, way_.x, 0}, d{at.x - rider_.x, at.y - rider_.y, 0};
+        const double off = dot(d, side);
+        return {side * (off < 0 ? -1.0 : 1.0), std::fabs(off), dot(d, way_)};
+    }
+
+    void arrive() {
+        const Vec3 at = rider_ + way_ * (56 + speed_);
+        const Fir t = pickTree(at.x, at.y, 28, [&](const Fir& c) { return c.tall > 4 && away(c.x, c.y, rider_) > 48 && beside({c.x, c.y, 0}).off < 26; });
+        if (t.tall <= 0) return;
+        const double turn = std::atan2(rider_.y - t.y, rider_.x - t.x) + random(-1.3, 1.3), out = t.wide + 1.4;
+        Vec3 spot{t.x + out * std::cos(turn), t.y + out * std::sin(turn), 0};
+        if (!wild(spot.x, spot.y) || beside(spot).off < 6) return;
+        spot.z = ground(spot.x, spot.y);
+        const int cubs = random() < 0.3 ? 1 + int(random() < 0.4) : 0;
+        const double tone = random(0.05, 0.13), yaw = random(-pi, pi);
+        for (int i = 0; i <= cubs; ++i) {
+            Bear b;
+            const double round = yaw + 2.2 * i;
+            b.pos = i ? spot + Vec3{std::cos(round), std::sin(round), 0} * 1.7 : spot;
+            b.pos.z = ground(b.pos.x, b.pos.y);
+            b.yaw = b.aim = i ? random(-pi, pi) : yaw;
+            b.size = i ? random(0.42, 0.5) : random(0.9, 1.1);
+            b.tone = i ? tone + 0.03 : tone;
+            b.lively = !i && random() < 0.4;
+            b.clock = random(0, 50);
+            begin(b, i ? Bear::Sit : random() < 0.6 ? Bear::Sit : random() < 0.4 ? Bear::Roll : Bear::Rest);
+            b.sit = b.mode == Bear::Sit;
+            b.low = b.mode != Bear::Sit;
+            b.over = b.mode == Bear::Roll;
+            bears_.push_back(b);
+        }
+        // The way it came, so that there are tracks to follow to it.
+        bearPrints_.clear();
+        Vec3 p = spot;
+        double back = std::atan2(t.y - spot.y, t.x - spot.x) + (random() < 0.5 ? 1.4 : -1.4), bend = random(-0.05, 0.05);
+        for (int n = 0; n < 90; ++n) {
+            back += bend + 0.08 * std::sin(n * 0.21);
+            p = p + Vec3{std::cos(back), std::sin(back), 0} * 0.34;
+            const double side = n % 2 ? 0.2 : -0.2;
+            leave({p.x - std::sin(back) * side, p.y + std::cos(back) * side, back + pi, 0.15, 0.11, 0.075});
+        }
+    }
+    void leave(const Print& p) {
+        if (!clear(p.x, p.y)) return;
+        if (bearPrints_.size() >= 500) bearPrints_.erase(bearPrints_.begin(), bearPrints_.begin() + 100);
+        bearPrints_.push_back(p);
+    }
+    void begin(Bear& b, Bear::Mode m) {
+        static const double least[] = {9, 4, 12, 5, 5, 4}, most[] = {24, 9, 30, 9, 11, 7};
+        b.mode = m;
+        b.wait = random(least[m], most[m]);
+        const double k = b.size;
+        if (m == Bear::Sit) leave({b.pos.x - 0.4 * k * std::cos(b.yaw), b.pos.y - 0.4 * k * std::sin(b.yaw), b.yaw, 0.38 * k, 0.36 * k, 0.10 * k});
+        if (m == Bear::Rest || m == Bear::Roll) leave({b.pos.x, b.pos.y, b.yaw, 0.85 * k, 0.42 * k, 0.12 * k});
+    }
+
+    void moveBears(Snow& snow, double dt) {
+        if (bears_.empty()) {
+            if (!hasBears() || (bearWait_ -= dt) > 0) return;
+            bearWait_ = 1.5;  // and look again, if there is no good place
+            arrive();
+            return;
+        }
+        const Beside lead = beside(bears_[0].pos);
+        const double off = away(bears_[0].pos.x, bears_[0].pos.y, rider_);
+        if (off > 125 || (lead.along < 0 && off > 60)) {
+            bears_.clear();
+            bearWait_ = tune.bearEvery * random(0.6, 1.6);
+            return;
+        }
+        for (size_t i = 0; i < bears_.size(); ++i) moveBear(bears_[i], i ? &bears_[0] : nullptr, i, snow, dt);
+    }
+
+    void moveBear(Bear& b, const Bear* mother, size_t number, Snow& snow, double dt) {
+        const double k = b.size, near = away(b.pos.x, b.pos.y, rider_);
+        const Beside from = beside(b.pos);
+        const double outward = std::atan2(from.out.y, from.out.x), along = std::atan2(way_.y, way_.x);
+        b.clock += dt;
+        b.wait -= dt;
+        if (mother) {  // keeps close, a little behind, and plays when she stops
+            const double round = mother->yaw + pi + (number % 2 ? 0.55 : -0.7);
+            const Vec3 to = mother->pos + Vec3{std::cos(round), std::sin(round), 0} * (1.9 * mother->size) - b.pos;
+            const double gap = std::hypot(to.x, to.y);
+            if (gap > (b.speed > 0.1 ? 0.5 : 1.6)) {
+                b.aim = std::atan2(to.y, to.x);
+                const Bear::Mode m = gap > 3.5 || mother->mode == Bear::Run ? Bear::Run : Bear::Walk;
+                if (b.mode != m) begin(b, m);
+                b.wait = 1;
+            } else if (b.mode >= Bear::Walk || b.wait <= 0) begin(b, random() < 0.4 ? Bear::Roll : random() < 0.5 ? Bear::Nose : Bear::Sit);
+        } else {
+            const bool ahead = from.along > -2 && from.along < 38 && speed_ > 1.5;
+            if (bearWish_ >= 0) { begin(b, Bear::Mode(bearWish_)); b.aim = outward; bearWish_ = -1; }
+            if (ahead && from.off < 8.5) {  // in the way: moves over, in good time
+                if (b.mode < Bear::Walk) begin(b, Bear::Walk);
+                if (from.along < 2.2 * speed_ && from.off < 6 && b.mode != Bear::Run) begin(b, Bear::Run);
+                b.aim = outward;
+                b.wait = std::max(b.wait, 2.0);
+            } else if (b.lively && ahead && from.along < 30) {  // runs along beside for a while, and off into the trees
+                b.lively = false;
+                begin(b, Bear::Run);
+                b.aim = along + std::remainder(outward - along, 2 * pi) * 0.22;
+            } else if (!b.bothered && near < 14 && b.mode < Bear::Walk && speed_ > 1.5) {  // has had enough of being looked at, or has not noticed
+                b.bothered = true;
+                if (random() < 0.5) { begin(b, Bear::Walk); b.aim = outward + random(-0.5, 0.5); }
+            } else if (b.wait <= 0) {
+                if (b.mode < Bear::Walk) { begin(b, Bear::Walk); b.aim = b.yaw + random(-1.2, 1.2); }
+                else if (b.mode == Bear::Run) begin(b, Bear::Walk);
+                else { const double r = random(); begin(b, r < 0.12 ? Bear::Run : r < 0.42 ? Bear::Nose : r < 0.75 ? Bear::Sit : r < 0.87 ? Bear::Rest : Bear::Roll); }
+            }
+        }
+        // Up first, then off.
+        const auto ease = [&](double& v, double to, double rate) { v += clamp(to - v, -rate * dt, rate * dt); };
+        ease(b.sit, b.mode == Bear::Sit, 1.1);
+        ease(b.low, b.mode == Bear::Rest || b.mode == Bear::Roll, 0.9);
+        ease(b.over, b.mode == Bear::Roll && b.low > 0.7, 0.9);
+        ease(b.nose, b.mode == Bear::Nose, 1.4);
+        const bool up = b.sit + b.low + b.over < 0.35;
+        const double going = !up ? 0 : b.mode == Bear::Run ? 8.2 * (0.45 + 0.55 * k) : b.mode == Bear::Walk ? 1.25 * (0.5 + 0.5 * k) * (mother ? 1.5 : 1) : 0;
+        b.speed += (going - b.speed) * (1 - std::exp(-dt * (going > b.speed ? 1.3 : 2.4)));
+        if (b.speed < 0.03) b.speed = 0;
+        if (b.speed > 0) {
+            // Round the trees and off anything that is not snow.
+            const Vec3 f{std::cos(b.yaw), std::sin(b.yaw), 0}, side{-f.y, f.x, 0};
+            const double see = 1.5 + 0.7 * b.speed;
+            double push = 0;
+            treesNear(b.pos.x + f.x * see, b.pos.y + f.y * see, see + 1, [&](const Fir& t) {
+                const Vec3 d{t.x - b.pos.x, t.y - b.pos.y, 0};
+                const double across = dot(d, side), on = dot(d, f), room = t.wide * 0.8 + 0.6 * k;
+                if (on > -0.3 && std::fabs(across) < room) push += (across > 0 ? -1 : 1) * (1.2 - 0.5 * std::fabs(across) / room);
+            });
+            if (!mother && !wild(b.pos.x + f.x * (see + 1), b.pos.y + f.y * (see + 1)) && b.mode == Bear::Walk && from.off > 8.5) b.aim += 1.5 * dt;
+            const double wander = b.mode == Bear::Walk ? 0.35 * std::sin(b.clock * 0.5) : 0.12 * std::sin(b.clock * 1.3);
+            b.yaw = turnTo(b.yaw, b.aim + wander + clamp(push, -1.4, 1.4), dt * (b.mode == Bear::Run ? 2.2 : 1.3));
+            b.pos = b.pos + f * (b.speed * dt);
+            const Gait g = gait(b);
+            const double before = b.step;
+            b.step += b.speed * dt / g.stride;
+            for (int i = 0; i < 4; ++i) {
+                if (std::floor(b.step + g.at[i]) == std::floor(before + g.at[i])) continue;
+                const double fore = (i % 2 ? 0.5 : -0.55) * k + g.stride * g.down / 2, across = (i < 2 ? -0.19 : 0.19) * k;
+                const Vec3 foot = b.pos + f * fore + side * across;
+                leave({foot.x, foot.y, b.yaw, 0.15 * k, 0.115 * k, (0.07 + 0.05 * g.run) * k});
+                if (near > 45) continue;
+                const Vec3 on{foot.x, foot.y, ground(foot.x, foot.y) + 0.05};
+                const int thrown = g.run > 0.4 ? 7 : 1;
+                for (int n = 0; n < thrown; ++n)
+                    snow.sift(on, f * (b.speed * random(0.1, 0.7)) + side * random(-1, 1) + Vec3{0, 0, random(0.4, 1 + 2.2 * g.run)}, random(0.6e-5, 4e-5) * k);
+                if (g.run > 0.4 && clear(foot.x, foot.y)) snow.land(on, 0.07 * k, f * (b.speed * 0.4) + Vec3{0, 0, 2}, 2e-4 * k, course);
+            }
+        }
+        b.pos.z = ground(b.pos.x, b.pos.y);
+        // It watches whoever is near for a moment, and otherwise looks about.
+        double look = 0.7 * std::sin(std::floor(b.clock / 3.4) * 2.3);
+        if (near < 26 && b.mode != Bear::Run) look = clamp(std::remainder(std::atan2(rider_.y - b.pos.y, rider_.x - b.pos.x) - b.yaw, 2 * pi), -1.25, 1.25);
+        b.look += ((b.mode == Bear::Run ? 0 : look) - b.look) * (1 - std::exp(-2.6 * dt));
+        if (near < 30 && (b.puff += dt) > (b.mode == Bear::Run ? 0.9 : 3.8)) {
+            b.puff = 0;
+            const Vec3 d{std::cos(b.yaw + b.look), std::sin(b.yaw + b.look), 0};
+            for (int n = 0; n < 5; ++n) snow.breath(b.muzzle, d * random(0.6, 1.2) + Vec3{random(-0.2, 0.2), random(-0.2, 0.2), random(0.1, 0.6)});
+        }
+        if (b.mode == Bear::Nose && b.nose > 0.9 && near < 40 && random() < 5 * dt)  // digging for something
+            for (int n = 0; n < 3; ++n) snow.sift(b.muzzle, {random(-0.8, 0.8), random(-0.8, 0.8), random(0.5, 1.6)}, random(0.6e-5, 3e-5));
+    }
+    // Feet in the order left hind, left fore, right hind, right fore: when each comes down in a stride,
+    // and for how much of it it stays there. A walk opens out into a gallop.
+    struct Gait { double run, stride, down, at[4]; };
+    static Gait gait(const Bear& b) {
+        const double r = clamp((b.speed / (0.45 + 0.55 * b.size) - 1.6) / 4, 0, 1);
+        return {r, (1.25 + 2.1 * r) * b.size, 0.64 - 0.34 * r, {0, 0.25 + 0.25 * r, 0.5 - 0.37 * r, 0.75 - 0.12 * r}};
+    }
+
     // ---------- breath ----------
     // Slow at rest, and faster for a while after working hard or falling.
     void puff(const State& s, Snow& snow, double dt) {
@@ -691,10 +907,10 @@ private:
         face(a, b, c, n * -1, tone);
     }
     // A round body along f with u up. `rough` other than 0 breaks it up like a lump of snow.
-    void blob(const Vec3& at, const Vec3& f, const Vec3& u, const Vec3& half, double above, double below, int rough = 0) {
+    void blob(const Vec3& at, const Vec3& f, const Vec3& u, const Vec3& half, double above, double below, int rough = 0, int fine = 1) {
         const Vec3 r = cross(u, f);
         const size_t first = mesh.vertices.size();
-        constexpr int around = 6, rings = 4;
+        const int around = 6 * fine, rings = 4 * fine;
         const auto point = [&](int k, int i) {
             const double a = k * pi / rings, b = (i % around + (k % 2) * 0.5) * 2 * pi / around;
             const double s = rough ? 0.78 + 0.4 * chance(rough, k, k == 0 || k == rings ? 0 : i % around) : 1;
@@ -802,6 +1018,90 @@ private:
             const Vec3 arm = at + f * 0.12 + r * (side * 0.04) - u * 0.05, hand = arm + f * (reach + 0.02) - up * (run ? 0.10 - 0.05 * stretch : 0.07);
             thin(hip + f * 0.04, hip - f * 0.04, paw, 0.66);
             thin(arm + f * 0.02, arm - f * 0.02, hand, 0.66);
+        }
+    }
+
+    void drawBear(const Bear& b, const Snow& snow) {
+        const double k = b.size, c = std::cos(b.yaw), s = std::sin(b.yaw), tone = b.tone, dark = tone * 0.7;
+        const int fine = away(b.pos.x, b.pos.y, rider_) < 40 ? 2 : 1;
+        const Vec3 way{c, s, 0}, flat{-s, c, 0}, up{0, 0, 1};
+        const auto mix = [](const Vec3& a, const Vec3& z, double t) { return a + (z - a) * t; };
+        const auto on = [&](const Vec3& p, double high) { return Vec3{p.x, p.y, ground(p.x, p.y) + snow.heightAt(p.x, p.y) + high}; };
+        const auto lump = [&](const Vec3& a, const Vec3& z, double more, double wide, double tall, double t) {  // a round thing from a to z
+            const Vec3 d = z - a;
+            const double l = std::max(1e-6, length(d));
+            const Vec3 f = d * (1 / l), guess = std::fabs(dot(f, up)) > 0.9 ? way : up, r = cross(guess, f), u = cross(f, r * (1 / length(r)));
+            blob((a + z) * 0.5, f, u, {l / 2 + more * k, wide * k, tall * k}, t, t);
+        };
+        const Gait g = gait(b);
+        const double turn = b.step * 2 * pi, stir = 0.012 * std::sin(b.clock * 1.7);
+        const double sit = b.sit * b.sit * (3 - 2 * b.sit), low = b.low * b.low * (3 - 2 * b.low), over = b.over * b.over * (3 - 2 * b.over);
+
+        // Hips and shoulders, and the back between them.
+        Vec3 hips = on(b.pos - way * (0.52 * k), (0.76 + 0.10 * g.run * std::sin(turn + 2.6)) * k);
+        Vec3 front = on(b.pos + way * (0.48 * k), (0.78 + 0.13 * g.run * std::sin(turn - 0.4) + stir) * k);
+        const Vec3 seat = on(b.pos - way * (0.4 * k), 0.33 * k);
+        hips = mix(hips, seat, sit);
+        front = mix(front, seat + (way * 0.40 + up * (0.78 + stir)) * k, sit);
+        hips = mix(hips, on(b.pos - way * (0.5 * k), 0.30 * k), low);
+        front = mix(front, on(b.pos + way * (0.45 * k), (0.31 + stir) * k), low);
+        const Vec3 spine = front - hips, f = spine * (1 / length(spine)), lean = cross(f, flat), u0 = lean * (1 / length(lean));
+        const double roll = over * (pi + 0.45 * std::sin(b.clock * 2.6));
+        const Vec3 r = flat * std::cos(roll) + u0 * std::sin(roll), u = u0 * std::cos(roll) - flat * std::sin(roll);
+        blob(hips + f * (0.10 * k), f, u, {0.44 * k, 0.35 * k, 0.37 * k}, tone, dark, 0, fine);
+        blob((hips + front) * 0.5 - u * (0.02 * k), f, u, {0.62 * k, (0.36 + 0.03 * sit) * k, 0.38 * k}, tone, dark, 0, fine);
+        blob(front, f, u, {0.36 * k, 0.32 * k, 0.40 * k}, tone, dark, 0, fine);
+        blob(front - f * (0.08 * k) + u * (0.20 * k), f, u, {0.30 * k, 0.19 * k, 0.26 * k}, tone * 1.25, tone);  // the hump
+
+        // Head: carried low when it walks, up when it sits.
+        const double nod = 0.05 * std::sin(turn * 2) * (1 - sit) * std::min(1.0, b.speed);
+        Vec3 head = front + (f * 0.62 + up * (0.10 + nod + 0.06 * g.run)) * k;
+        head = mix(head, front + (way * 0.26 + up * 0.42) * k, sit);
+        head = mix(head, on(front + way * (0.55 * k), 0.19 * k), low * (1 - over));
+        head = mix(head, front + (f * 0.55 - up * 0.02) * k, over);
+        head = mix(head, on(front + way * (0.42 * k), (0.13 + 0.03 * std::sin(b.clock * 7)) * k), b.nose);
+        const double yaw = b.yaw + b.look * (1 - b.nose) * (1 - 0.6 * low), dip = -0.12 - 0.85 * b.nose + 0.1 * sit;
+        const Vec3 d{std::cos(yaw) * std::cos(dip), std::sin(yaw) * std::cos(dip), std::sin(dip)}, hr0{-std::sin(yaw), std::cos(yaw), 0};
+        const double tip = roll * 0.8;
+        const Vec3 hu0 = cross(d, hr0), hr = hr0 * std::cos(tip) + hu0 * std::sin(tip), hu = hu0 * std::cos(tip) - hr0 * std::sin(tip);
+        lump(front + f * (0.12 * k) + u * (0.05 * k), head - d * (0.05 * k), 0.12, 0.21, 0.23, tone);
+        blob(head, d, hu, {0.20 * k, 0.165 * k, 0.165 * k}, tone, tone, 0, fine);
+        blob(head + d * (0.20 * k) - hu * (0.045 * k), d, hu, {0.15 * k, 0.082 * k, 0.075 * k}, 0.36, 0.30);
+        blob(head + d * (0.335 * k) - hu * (0.015 * k), d, hu, {0.028 * k, 0.040 * k, 0.030 * k}, 0.02, 0.02);
+        for (double side : {-1.0, 1.0}) blob(head + hr * (side * 0.12 * k) + hu * (0.145 * k) - d * (0.04 * k), hu, d, {0.062 * k, 0.055 * k, 0.03 * k}, tone * 1.2, tone);
+        b.muzzle = head + d * (0.36 * k);
+
+        for (int i = 0; i < 4; ++i) {
+            const bool fore = i % 2;
+            const double side = i < 2 ? -1 : 1, q = b.step + g.at[i] - std::floor(b.step + g.at[i]);
+            const Vec3 joint = (fore ? front : hips) + r * (side * 0.20 * k) - u * (0.10 * k);
+            // On its feet: the paw stays where it came down until it is lifted.
+            double on_ = 0, lift = 0;
+            if (b.speed > 0) {
+                const double t = q < g.down ? 0 : (q - g.down) / (1 - g.down);
+                on_ = g.stride * g.down * (q < g.down ? 0.5 - q / g.down : t * t * (3 - 2 * t) - 0.5) * std::min(1.0, b.speed / 0.5);
+                lift = std::sin(t * pi) * (0.13 + 0.2 * g.run) * std::min(1.0, b.speed / 0.5) * k;
+            }
+            Vec3 paw = on(b.pos + way * ((fore ? 0.5 : -0.55) * k + on_) + flat * (side * 0.19 * k), 0.05 * k + lift);
+            const double wave = 0.13 * std::sin(b.clock * 3.1 + i * 1.7);
+            paw = mix(paw, fore ? front + (way * 0.34 - up * 0.42 + flat * (side * 0.17)) * k : on(hips + (way * 0.66 + flat * (side * 0.33)) * k, 0.10 * k), sit);
+            paw = mix(paw, on((fore ? front + way * (0.52 * k) : hips + way * (0.18 * k)) + flat * (side * (fore ? 0.17 : 0.40) * k), 0.06 * k), low * (1 - over));
+            paw = mix(paw, joint - u * (0.52 * k) + f * (wave * k) + r * (side * 0.12 * k), over);
+            const double bone = 0.42 * k;
+            Vec3 reach = paw - joint;
+            const double far = std::max(1e-6, length(reach));
+            if (far > 2 * bone * 0.99) { reach = reach * (2 * bone * 0.99 / far); paw = joint + reach; }
+            const double half = length(reach) / 2;
+            Vec3 bend = f * (fore ? -1.0 : 1.0) + r * (side * 0.5 * (sit + low));
+            const Vec3 a = reach * (1 / std::max(1e-6, 2 * half));
+            bend = bend - a * dot(bend, a);
+            bend = bend * (1 / std::max(1e-6, length(bend)));
+            const Vec3 knee = joint + reach * 0.5 + bend * std::sqrt(std::max(0.0, bone * bone - half * half));
+            lump(joint, knee, 0.08, fore ? 0.12 : 0.14, fore ? 0.14 : 0.18, dark);
+            lump(knee, paw, 0.05, 0.085, 0.095, dark);
+            const Vec3 toe = sit > 0.5 && !fore ? way * 0.35 + up * 0.94 : over > 0.5 ? u * -1.0 : way, heel = std::fabs(toe.z) > 0.5 ? way : up;
+            const Vec3 across = cross(heel, toe);
+            blob(paw + toe * (0.05 * k), toe, cross(toe, across * (1 / length(across))), {0.14 * k, 0.095 * k, 0.065 * k}, dark, dark);
         }
     }
 
