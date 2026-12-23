@@ -14,6 +14,7 @@
 #include "Misc/Parse.h"
 #include "RideLook.h"
 #include "RideSound.h"
+#include "SceneryActor.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
 
@@ -274,6 +275,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
+	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
 	Animator.goofy = bGoofy;
 	Animator.posesPerSecond = bOnTwos ? 12.0 : 0.0;
 	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds);

@@ -20,10 +20,9 @@ const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Lande
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
   'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-const NOTES = ['An even, gentle slope.',
-  'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
-  'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
+// Every level in core/Courses.h, in play order. The number is its CourseId.
+const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => ({ id: sim.levelId(i), name: words(sim.levelText(i, 1)), note: words(sim.levelText(i, 3)) }));
+for (const l of LEVELS) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.id = l.id; $('courses').insertBefore(b, $('note')); }
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
@@ -213,6 +212,7 @@ function drawMarks() {
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
+let coat;
 const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
 {
@@ -222,7 +222,7 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   g.setAttribute('skinIndex', new THREE.BufferAttribute(unpack(models.rider.joint, Uint8Array), 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
   const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
-  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ map: paint }));
+  const mesh = new THREE.SkinnedMesh(g, coat = new THREE.MeshLambertMaterial({ map: paint }));
   mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
@@ -239,7 +239,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   press(e.code);
-  if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1);
+  if (/^Digit[1-9]$/.test(e.code)) choose(LEVELS[+e.code[5] - 1].id);
   if (e.code === 'KeyR' || e.code === 'Space') again();
   if (e.code === 'KeyN') nextLesson();
   if (e.code === 'KeyB' && lesson.active) choose(courseId);
@@ -310,8 +310,8 @@ function choose(id) {
   courseId = id;
   const steepness = +$('slope').value;
   buildCourse(id, steepness, sim.load(id, steepness));
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
-  $('note').textContent = NOTES[id];
+  document.querySelectorAll('#courses button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.id === id));
+  $('note').textContent = LEVELS.find(l => l.id === id).note;
   lesson = readLesson(); listLessons(); reset();
 }
 
@@ -383,7 +383,7 @@ function showLesson() {
   }
   write('go', l.failed ? `[${button}] try again   [${skip}] skip   [${free}] ride free` : last ? `[${button}] ride free` : `[${button}] next lesson   [${free}] ride free`);
 }
-document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
+document.querySelectorAll('#courses button').forEach(b => { b.onclick = () => { choose(+b.dataset.id); b.blur(); }; });
 // Stance only changes which way the rider faces and what each side is called.
 function stance() {
   const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
@@ -407,7 +407,7 @@ $('reset').onclick = e => { reset(); e.target.blur(); };
 function draw(s, input, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
-  rider.position.copy(s.pos);
+  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider());
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(input, dt);
   rider.position.addScaledVector(up, -sim.snowSink());
