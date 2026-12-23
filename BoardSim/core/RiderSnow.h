@@ -25,10 +25,11 @@ inline std::vector<board::Limb> limbsOf(const Animator& animator, const board::S
 }
 // Call each frame after Animator::update. Does nothing while the rider is up.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
-    if (s.fall != board::Fall::None) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
+    if (s.fall != board::Fall::None && !animator.movedOn()) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
 }
 // Somebody else, sunk by `sink`, if they are on the fine snow. `was` is theirs to keep.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt, double sink, std::vector<board::Limb>& was) {
+    if (animator.movedOn()) return;
     if (s.fall != board::Fall::None && snow.reaches(s.pos.x, s.pos.y, 1)) snow.tumble(limbsOf(animator, s, sink), was, course, dt);
     else was.clear();
 }

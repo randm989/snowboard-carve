@@ -80,6 +80,7 @@ public:
         before_ = {};
         limbs_.clear();
         airborne_ = false;
+        onFeet_ = 1;
         met_.assign(met_.size(), Met{});
         rides_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
@@ -155,6 +156,9 @@ public:
         if (s.fall == Fall::None) limbs_.clear();
         if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
             sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
+        // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
+        if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
+        else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         sink_ = sink;
         from_ = s.pos;
         fly(course, dt);
@@ -317,6 +321,7 @@ private:
     Vec3 before_;       // last velocity
     Vec3 from_;         // where the board was a step ago, and how deep
     double sink_ = 0;
+    double lay_ = 0, onFeet_ = 1;  // how deep somebody lay, and 0 to 1 how far they have got from there
     double deep_ = 0;   // how deep the ride itself had the board in soft snow a step ago
     bool airborne_ = false;
     std::vector<Limb> limbs_;
