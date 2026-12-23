@@ -96,6 +96,7 @@ class AMountainStream : public AActor
 
 public:
 	AMountainStream();
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	void Show(const board::Mountain& InMountain, UMaterialInterface* Snow);
@@ -126,6 +127,7 @@ private:
 	UProceduralMeshComponent* NewMesh();
 	/** Makes components ahead of need, so that none has to be made while riding. */
 	void FillSpares();
+	void TopUpSpares(FStreamBudget& Budget);
 	void ClearCell(FTreeCell& Cell);
 	void UpdateFar(const FVector2D& Eye, FStreamBudget& Budget);
 
@@ -137,6 +139,16 @@ private:
 	const board::Mountain* Mountain = nullptr;
 	FVector2D LastEye = FVector2D::ZeroVector;
 	bool bPlaced = false;
+
+	/** What was done in the last frame, for the log. */
+	struct FWork
+	{
+		double Seconds = 0.0;
+		int32 Corners = 0, Planted = 0, Cleared = 0, Components = 0;
+	};
+	FWork Did;
+	double Tidied = 0.0, TidyBegan = 0.0; // when unused objects were last thrown away
+	FDelegateHandle BeforeTidy, AfterTidy;
 
 	TArray<TUniquePtr<FGroundTile>> Ground;
 	TMap<FIntPoint, FTreeCell> Cells;
