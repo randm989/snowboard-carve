@@ -63,6 +63,10 @@ public:
         }
         const double cut = std::min(1.0, m.deep / 0.08);
         m.ink = float(0.17 + 0.06 * smooth((cut - 0.15) / 0.3) + 0.22 * smooth((cut - 0.35) / 0.27) + 0.22 * cut * cut);  // as snow.hlsl paints the same depth up close
+        // A trench in deep snow stays a wash, and other people's tracks are quieter than the player's own.
+        const double trench = smooth((m.deep - 0.065) / 0.045), quiet = pressing ? 1.0 : 0.8 + 0.2 * trench;
+        m.ink = float(m.ink * quiet * (1 - 0.45 * trench));
+        if (!pressing) m.deep = float(m.deep * (0.75 + 0.25 * trench));
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
         m.joined = joined;
         m.laid = pressing;
