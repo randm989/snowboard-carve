@@ -1,11 +1,12 @@
-// Test page for BoardSim: input, drawing and feedback only. All physics is in core/BoardSim.h.
+// The game in a browser: input, drawing and feedback only. All physics is in core/BoardSim.h, and
+// the menus and HUD are in core/GameUi.h. Add #tune to the address for the tuning panels.
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
 import mountainBin from 'mountain';
 import { Look } from './look.js';
-import { hear } from './sound.js';
-import { drawFall } from './lookback.js';
+import { hear, volume } from './sound.js';
+import { Ui, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
@@ -19,14 +20,6 @@ const doubles = (address, count) => new Float64Array(sim.memory.buffer, address,
 const words = address => { const b = new Uint8Array(sim.memory.buffer, address); return new TextDecoder().decode(b.subarray(0, b.indexOf(0))); };
 
 const $ = id => document.getElementById(id);
-const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
-const WHY = ['', 'You leaned further than your edge could hold you up.',
-  'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-// Every level in core/Courses.h, in play order. The number is its CourseId.
-const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => ({ id: sim.levelId(i), name: words(sim.levelText(i, 1)), note: words(sim.levelText(i, 3)) }));
-for (const l of LEVELS) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.id = l.id; $('courses').insertBefore(b, $('note')); }
-
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
@@ -66,8 +59,8 @@ function light(i) { // one of the times of day in core/Daylight.h
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
   look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
 }
-$('light').onchange = e => { light(e.target.selectedIndex); // until another path is picked
-  e.target.blur(); };
+$('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); }; // until another course is drawn
+const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -97,7 +90,7 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   return g;
 });
-let courseId = 0, built = ''; // the path picked for free riding, and what the scene shows
+let built = 0; // the course the scene shows, counted by the simulation
 const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
 const MOUNTAIN = mountain.id;
 
@@ -171,18 +164,18 @@ function beside() {
 }
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
-// Draws the course the simulation has just loaded.
-function buildCourse(id, steepness, count) {
-  if (built === id + ',' + steepness) return;
-  built = id + ',' + steepness; look.course = null; // the fine snow under the rider is laid afresh too
+// Draws the course the simulation has made, unless it is already here.
+function buildCourse() {
+  if (built === sim.courseBuilt()) return;
+  built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) return;
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
-  const trees = [];
+  const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
@@ -208,7 +201,7 @@ function flag(x, y) {
 }
 function drawMarks() {
   marks.children.forEach(m => m.geometry.dispose()); marks.clear();
-  const [, , chosen, sx, sy] = spot();
+  const [chosen, sx, sy] = doubles(sim.spot(), 3);
   if (chosen) for (const side of [-1, 1]) strip(sx - 0.15, sx + 0.15, sy + side * 0.9 - 0.17, sy + side * 0.9 + 0.17); // a dab of paint on each side
   for (let i = 0; i < sim.lessonMarkCount(); i++) {
     const [kind, x, y, length, width] = doubles(sim.lessonMark(i), 5), x0 = x - length / 2, x1 = x + length / 2, y0 = y - width / 2, y1 = y + width / 2, w = 0.3;
@@ -236,39 +229,34 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
-function pose(input, dt) {
-  const v = doubles(sim.pose(input.lean, input.left, input.right, input.twist ?? 0, dt), BONES * 7);
+function pose(dt) {
+  const v = doubles(sim.pose(dt), BONES * 7);
   bones.forEach((b, i) => { const k = i * 7; b.position.set(v[k + 1], v[k + 2], -v[k]); b.quaternion.set(-v[k + 4], -v[k + 5], v[k + 3], v[k + 6]); });
 }
 
 // ---------- input ----------
+// Keys go by the names Unreal gives them, as in GameUi's settings.
 const keys = new Set();
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || (e.target.tagName === 'INPUT' && /^(Arrow|Page|Home|End|Tab)/.test(e.code))) return; // a slider that was just moved keeps its own keys
-  keys.add(e.code); usingPad = false;
-  if (e.code === 'Space') e.preventDefault();
+  const name = keyName(e.code);
+  if (!name || e.target.tagName === 'INPUT' || e.metaKey || (e.ctrlKey && !/^Control/.test(e.code))) return; // the browser's own shortcuts
+  e.preventDefault(); keys.add(name);
   if (e.repeat) return;
-  press(e.code);
-  if (/^Digit[0-9]$/.test(e.code)) choose(e.code === 'Digit0' ? MOUNTAIN : LEVELS[+e.code[5] - 1].id);
-  if (e.code === 'KeyM') mountain.togglePanel();
-  if (e.code === 'Space') again();
-  if (e.code === 'KeyR') { if (lesson.passed) nextLesson(); else reset(); }
-  if (e.code === 'KeyF') saveSpot();
-  if (e.code === 'KeyN') nextLesson();
-  if (e.code === 'KeyV' && lastFall) lookBack(!looking);
-  if (e.code === 'KeyB' && lesson.active) choose(courseId);
+  usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
+  if (name === 'Tab') mountain.togglePanel();
+  if (!paused) press(name);
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => keys.delete(keyName(e.code)));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
-const axis = (neg, pos) => ({ neg, pos, value: 0, held: 0 });
-const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL'), keyTwist = axis('KeyQ', 'KeyE');
+const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
+const keyLean = axis(), keyFeet = axis(), keyTwist = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
-function press(code) {
-  for (const a of [keyLean, keyFeet, keyTwist]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+function press(name) {
+  for (const a of [keyLean, keyFeet, keyTwist]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
 function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
@@ -281,172 +269,64 @@ function updateKeys(a, dt, release = +$('ease').value) {
   }
   return a.value;
 }
-let padWas = [], pad = null, usingPad = false, device = 0;
+let pad = null, fakePad = null; // a test can hold the fake one
+function findPad() {
+  const all = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
+  pad = fakePad ?? all.find(p => p.mapping === 'standard') ?? all[0] ?? null;
+}
+// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
+let usingPad = false;
+const device = () => !pad || !usingPad ? 0 : /DualSense|054c|Wireless Controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id) ? 1 : 2;
 function readInput(dt) {
-  pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
   let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
     const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
-    lean = stick(pad.axes[0], lean); twist = stick(pad.axes[2], twist);
+    const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
+    lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    const down = [0, 1, 3, 2, 12].map(i => !!pad.buttons[i]?.pressed), hit = down.map((d, i) => d && !padWas[i]); padWas = down;
-    if (hit[0]) again(); else if (hit[1] && lesson.active) choose(courseId); else if (hit[2]) nextLesson(); else if (hit[3]) { if (lastFall) lookBack(!looking); else saveSpot(); } else if (hit[4]) reset();
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
-  // 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
-  const now = !pad || !usingPad ? 0 : /DualSense|054c|Wireless Controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id) ? 1 : 2;
-  if (now !== device) { device = now; stance(); }
-  $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
   return { lean, left, right, twist };
 }
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
-let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
+let lastFall = 0, paused = true, muted = false;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
-function reset() {
-  stance();
-  mountain.press();
-  if (lesson.active) sim.lessonRetry(); else sim.reset(2);
-  if (startAt && !lesson.active && courseId === MOUNTAIN) sim.startOn(startAt[0], startAt[1], 5);
-  settle();
-}
 function settle() { // the rider has just been put somewhere
-  const s = read(), x = -s.pos.z, y = s.pos.x; up.copy(s.up); camFrom.copy(s.pos);
-  if (startAt && courseId === MOUNTAIN) camDir.copy(s.heading); else camDir.copy(conv(1, 0, sim.hill(x + 1, y) - sim.hill(x, y))).normalize(); // down the hill, even when the board points across
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0;
-  $('msg').hidden = true; saved = ''; drawMarks(); showLesson(); lookBack(looking);
+  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
+  buildCourse();
+  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
+  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
+  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
-// A spot on the hill to go back to, from core/SavedSpot.h. Without one of the player's own, the ride keeps some.
-const spot = () => doubles(sim.spotView(), 6).slice();
-function saveSpot() { if (sim.spotSave()) drawMarks(); }
-function back() { settle(); rideTime = spot()[5]; }
-function showSpot() {
-  const [strength] = spot(); $('spot').hidden = lastFall > 0 || strength <= 0; $('spot').style.opacity = strength;
-  write('spot', words(sim.spotLine()).replace('Cross', '✕'));
-}
-// What the coach says would have saved the last fall, and a look back at it for whoever asks.
-let saved = '', looking = false;
-function lookBack(on) {
-  looking = on;
-  const fallen = lastFall > 0 && sim.coachGlimpses() > 30;
-  $('lookback').hidden = !(on && fallen); document.body.classList.toggle('looking', on && fallen);
-  if (on && fallen) drawFall($('fall'), Array.from({ length: sim.coachGlimpses() }, (_, i) => doubles(sim.coachGlimpse(i), 4).slice()), $('goofy').checked, saved);
-}
-function choose(id) {
-  if (lesson.active) { sim.lessonLeave(); drawMarks(); folded.forEach(p => { p.open = true; }); }
-  courseId = id;
-  const steepness = +$('slope').value;
-  buildCourse(id, steepness, sim.load(id, steepness));
-  document.querySelectorAll('#courses button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.id === id));
-  $('note').textContent = LEVELS.find(l => l.id === id).note;
-  lesson = readLesson(); listLessons(); reset();
-}
-
-// ---------- lessons ----------
-const LESSONS = sim.lessonCount(), KEEP = 'snowboard-lesson-stars', starText = n => '★'.repeat(n);
-let folded = []; // panels that were open before the lesson
-function readLesson() {
-  const v = doubles(sim.lessonView(), 14).slice(), text = i => words(sim.lessonText(i));
-  return { id: v[0], progress: v[1], step: v[2], steps: v[3], active: v[4] > 0, passed: v[5] > 0, failed: v[6] > 0, good: v[7] > 0, stars: v[8], fault: v[9],
-    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4), brief: text(5) };
-}
-let lesson = readLesson();
-try { const kept = JSON.parse(localStorage.getItem(KEEP)) ?? {}; for (let i = 0; i < LESSONS; i++) sim.lessonSetBest(i, Math.max(0, Math.min(3, kept[words(sim.lessonTitle(i))] | 0))); } catch {}
-for (let i = 0; i < LESSONS; i++) {
-  const b = document.createElement('button'), name = document.createElement('span'), stars = document.createElement('span');
-  name.textContent = i + 1 + '. ' + words(sim.lessonTitle(i)); stars.className = 'stars'; b.title = words(sim.lessonTeaches(i));
-  b.append(name, stars); b.onclick = () => { startLesson(i); b.blur(); }; $('list').append(b);
-}
-function listLessons() {
-  let done = 0;
-  [...$('list').children].forEach((b, i) => { const n = sim.lessonBest(i); done += n > 0; b.lastChild.textContent = starText(n); b.lastChild.ariaLabel = n + ' of 3 stars'; b.setAttribute('aria-current', lesson.active && lesson.id === i); });
-  $('tally').textContent = done + ' of ' + LESSONS;
-}
-function startLesson(i) {
-  const panels = [...document.querySelectorAll('.side details')];
-  if (!lesson.active) folded = panels.filter(p => p.open);
-  panels.forEach(p => { p.open = false; });
-  stance(); sim.lessonChoose(i); lesson = readLesson();
-  buildCourse(lesson.course, lesson.steepness, sim.featureCount()); drawMarks(); listLessons(); settle();
-}
-function nextLesson() {
-  if (lesson.active) { if (lesson.id + 1 < LESSONS) startLesson(lesson.id + 1); else choose(courseId); return; }
-  let i = 0; while (i < LESSONS && sim.lessonBest(i)) i++;
-  startLesson(i % LESSONS);
-}
-function again() { if (lesson.passed) nextLesson(); else if (sim.spotBack()) back(); else reset(); }
-
-// Text with controls in square brackets, such as [J], drawn as keycaps.
-function write(id, text) {
-  const e = $(id); if (e.said === text) return; e.said = text;
-  e.replaceChildren(...text.split(/\[(.*?)\]/).map((t, i) => { if (i % 2 === 0) return t; const k = document.createElement('kbd'); k.textContent = t; return k; }));
-}
-function showLesson() {
-  const was = lesson, l = lesson = readLesson();
-  $('card').hidden = !l.active; $('courses').hidden = l.active;
-  for (const [id, side] of [['bandLeft', -1], ['bandRight', 1]]) {
-    // The bars show the trigger, so undo the simulation's trigger curve.
-    const [a, b] = [l.edgeFrom, l.edgeTo].map(v => Math.pow(Math.max(0, v * side) / 1.05, 1 / 1.3) * 100).sort((p, q) => p - q), band = $(id);
-    band.hidden = !(l.active && !l.passed && !l.failed && b > 0); band.style[side < 0 ? 'right' : 'left'] = a + '%'; band.style.width = b - a + '%';
-  }
-  if (l.passed && !was.passed) listLessons();
-  if (!l.active) return;
-  const over = l.passed || l.failed;
-  $('card').className = 'p' + (l.passed ? ' passed' : l.failed ? ' failed' : l.good ? ' good' : '');
-  $('doing').hidden = over; $('after').hidden = !over;
-  if (!over) {
-    write('title', l.id + 1 + '. ' + l.title); write('say', $('learn').checked ? l.say : l.brief); write('fix', l.fix);
-    $('done').style.width = l.progress * 100 + '%';
-    if ($('dots').children.length !== l.steps) $('dots').replaceChildren(...Array.from({ length: l.steps }, () => document.createElement('i')));
-    [...$('dots').children].forEach((d, i) => { d.className = i < l.step ? 'on' : i === l.step ? 'now' : ''; }); $('dots').hidden = l.steps < 2;
-    return;
-  }
-  const [button, skip, free, look] = [['Space', 'N', 'B', 'V'], ['✕', '△', '○', '□'], ['A', 'Y', 'B', 'X']][device], last = l.id + 1 === LESSONS;
-  write('verdict', l.passed ? 'Got it' : l.result); write('result', l.passed ? l.result : ''); write('tip', saved || l.tip);
-  $('won').hidden = !l.passed;
-  if (l.passed && !was.passed) {
-    const rest = document.createElement('i'); rest.textContent = starText(3 - l.stars); $('won').replaceChildren(starText(l.stars), rest); $('won').ariaLabel = l.stars + ' of 3 stars';
-    try { localStorage.setItem(KEEP, JSON.stringify(Object.fromEntries(Array.from({ length: LESSONS }, (_, i) => [words(sim.lessonTitle(i)), sim.lessonBest(i)])))); } catch {}
-  }
-  write('go', l.failed ? `[${button}] ${spot()[1] ? 'back to your spot   [' + (device ? 'D-pad up' : 'R') + '] start again' : 'try again'}   ${saved ? `[${look}] look back   ` : ''}[${skip}] skip   [${free}] ride free` : last ? `[${button}] ride free` : `[${button}] next lesson   [${free}] ride free`);
-}
-document.querySelectorAll('#courses button').forEach(b => { b.onclick = () => { choose(+b.dataset.id); b.blur(); }; });
-// Stance only changes which way the rider faces and what each side is called.
-function stance() {
-  const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
-  sim.rider(goofy ? 1 : 0, $('twos').checked ? 12 : 0); sim.lessonSetup(goofy ? 1 : 0, device);
-  document.querySelectorAll('.leftName').forEach(e => { e.textContent = names[0]; });
-  document.querySelectorAll('.rightName').forEach(e => { e.textContent = names[1]; });
+function applySettings() {
+  const s = ui.settings;
+  volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos] = s.keys;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
   for (const id of ['slope', 'balance', 'bite', 'sidecut', 'tap', 'ease']) $(id + 'V').textContent = $(id).value;
 }
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
-$('slope').onchange = () => { tune(); if (!lesson.active) choose(courseId); }; // a lesson has its own slope
-document.querySelectorAll('summary').forEach(e => { e.onclick = () => e.blur(); });
-const quiet = () => document.body.classList.toggle('quiet', !$('learn').checked);
-$('learn').onchange = e => { quiet(); showLesson(); e.target.blur(); }; quiet();
-$('twos').onchange = e => { stance(); e.target.blur(); };
-$('goofy').onchange = e => { reset(); e.target.blur(); };
-for (let i = 1; i < FALLS.length; i++) for (const side of ['heels', 'toes']) $('show').append(new Option(`${FALLS[i]}, ${side}`, `${i} ${side}`));
-$('show').onchange = e => { // from wherever the rider is
-  const [kind, side] = e.target.value.split(' '), toes = side === 'toes' ? 1 : -1; e.target.selectedIndex = 0; e.target.blur();
-  if (read().fall) reset(); showFall(+kind, toes); };
-const showFall = (kind, toes) => sim.showFall(kind, toes * ($('goofy')?.checked ? -1 : 1));
-$('reset').onclick = e => { reset(); e.target.blur(); };
+$('slope').onchange = () => { tune(); sim.slope(+$('slope').value); settle(); };
+$('reset').onclick = e => { sim.restart(); settle(); e.target.blur(); };
+const showFall = (kind, toes) => { if (read().fall) { sim.restart(); settle(); } sim.showFall(kind, toes); }; // from wherever the rider is
+['washed out', 'over-edged', 'caught edge', 'crumpled', 'collided'].forEach((name, i) => { for (const side of ['heels', 'toes']) $('show').append(new Option(`${name}, ${side}`, `${i + 1} ${side}`)); });
+$('show').onchange = e => { const [kind, side] = e.target.value.split(' '); showFall(+kind, side === 'toes' ? 1 : -1); e.target.selectedIndex = 0; e.target.blur(); };
 
-function draw(s, input, dt) {
+function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
   rider.position.copy(s.pos); coat.color.setScalar(sim.onRider());
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
-  pose(input, dt);
+  pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
 
@@ -457,51 +337,62 @@ function draw(s, input, dt) {
   camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
   camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
-
-  // Gauges, in the direction of travel like the stick.
-  const at = v => 50 + 50 * Math.max(-1, Math.min(1, v));
-  $('lean').style.left = at(s.lean * s.travel / s.maxLean) + '%'; $('want').style.left = at(input.lean) + '%';
-  $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
-  $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
-  $('twist').style.left = at(input.twist ?? 0) + '%';
-  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '') + (Math.abs(s.pile) > 0.4 ? ', snow piling up' : '');
-  $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
-  $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
-  $('time').textContent = lesson.active ? '' : (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
-mountain.onPick = at => { startAt = at; reset(); };
+mountain.onPick = at => { startAt = at; sim.top(); settle(); };
 addEventListener('pagehide', () => mountain.press());
-let hideFound = 0;
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
   mountain.update(x, y); mountain.mark(x, y);
-  if (name) { $('found').textContent = name; $('found').hidden = false; clearTimeout(hideFound); hideFound = setTimeout(() => { $('found').hidden = true; }, 3500); }
+  if (name) ui.found(name);
 }
 
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist ?? 0); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist); acc -= DT; }
   const s = read();
-  if (!s.fall) rideTime += dt;
-  if (s.airborne) jump = s.airTime;
-  if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
-  if (s.fall && !lastFall) { lastFall = s.fall; saved = words(sim.coachLine()); $('why').textContent = FALLS[s.fall]; write('detail', saved || WHY[s.fall]); const [go, view] = [['Space', 'V'], ['✕', '□'], ['A', 'X']][device];
-    write('again', (spot()[1] ? `[${go}] back to your spot   [${device ? 'D-pad up' : 'R'}] from the top` : `[${go}] go again`) + `   [${view}] look back`);
-     lookBack(looking); $('msg').hidden = lesson.active; rumble(1, 1, 350); }
+  if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   hear(doubles(sim.sounds(), 11));
-  if (lesson.active) showLesson();
-  showSpot(); draw(s, input, dt); return s;
+  draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(startAt ? MOUNTAIN : 0);
-if (location.hash.includes('lesson')) nextLesson();
-const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { showFall, spot, saveSpot, mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
+for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
+
+// The menus go first: they say whether the ride moves.
+const QUIET = new Array(11).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+function advance(dt) {
+  findPad(); sim.device(device());
+  const now = ui.step(pad, dt);
+  paused = now.paused;
+  if (now.settingsChanged) applySettings();
+  if (now.placed) settle(); else if (now.marked) drawMarks();
+  if (now.quit) close(); // a browser only allows this for a window that a page opened
+  if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  document.body.style.cursor = paused || location.hash ? '' : 'none';
+}
+function render() { look.render(scene, camera); ui.draw(); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
+
+// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press } or null, and
+// press lists button numbers.
+const setPad = p => {
+  const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
+  if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
+  fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+};
+if (location.hash.includes('manual')) window.rig = {
+  showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
+  status() {
+    const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);
+    return { ...read(), paused, time, finished, course: sim.courseId() + 1, spot: sim.spot() && doubles(sim.spot(), 1)[0] > 0, advice: words(sim.advice()), lesson: { id: lesson, step, progress, passed: !!passed, failed: !!failed, stars } };
+  },
+}; else requestAnimationFrame(frame);

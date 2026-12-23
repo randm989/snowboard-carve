@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
+#include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
 #include "RiderPose.h"
@@ -61,17 +62,22 @@ public:
 	void ReturnToSpot();
 	/** What to say about saved spots, and how strongly. */
 	const board::SavedSpots& GetSpots() const { return *Spots; }
+	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
+	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
-	/** Toes on the left. Changes which way the rider faces, not the physics. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
-	/** Holds each pose for a few frames, like the trailer. The ride itself stays smooth. */
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bOnTwos = false;
-	UPROPERTY(EditAnywhere, Category = "Ride") bool bShowBalancedLean = true;
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
 	board::WholeRide GetWholeRide();
 	void Raise(board::CourseId Id, double Steepness);
+	/** Hands the menus this frame's input and does what they ask for. */
+	void RunMenus(double DeltaSeconds);
+	ui::MenuInput ReadMenuInput();
+	ui::RideView GetRideView() const;
+	void ShowCursor(bool bShow);
+	void StoreSettings() const;
+	/** Nothing moves, sounds or pushes back behind a menu. */
+	void HoldStill();
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -84,6 +90,7 @@ private:
 	board::Coach Coach;
 	TUniquePtr<board::SavedSpots> Spots = MakeUnique<board::SavedSpots>(); // too big to be part of the pawn
 	FDualSensePad DualSense;
+	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
@@ -94,12 +101,15 @@ private:
 	double Accumulator = 0.0;
 	double FallTime = 0.0;
 	double RideTime = 0.0;
+	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
+	bool bCursor = false;
+	bool bOtherPad = false; // an Xbox-style controller has been used
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board

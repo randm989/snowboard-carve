@@ -2,8 +2,9 @@
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
-#include "../core/Lessons.h"
 #include "../core/Daylight.h"
+#include "../core/GameUi.h"
+#include "../core/Lessons.h"
 #include "../core/RiderSnow.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -22,42 +23,96 @@ static Lessons lessons;
 static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
-static double clock_ = 0;  // s of riding
+static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
 static Input hands;       // last asked for
+static std::string advice;             // what would have saved the last fall
+static double slope = 1;               // steepness of a free ride; a lesson has its own
+static int built = 0;                  // counts the courses made, so the page knows when to draw another
+static Vec3 facing;                    // where the camera starts from
+static ui::GameUi menu;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
-EXPORT(load) int load(int id, double steepness) {
-    course = std::make_unique<Course>(CourseId(id), steepness);
+// ---------- what ARiderPawn does in Unreal ----------
+static void raise(CourseId id, double steepness) {
+    static double steep = 0;
+    if (course && course->id == id && steep == steepness) return;
+    steep = steepness;
+    course = std::make_unique<Course>(id, steepness);
     scenery = std::make_unique<Scenery>(*course);
-    return int(course->features.size());
+    ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
     const Ground g = course->sample(x, y);
     const Vec3 along = onPlane(heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), speed);
+    facing = onPlane({1, 0, 0}, g.normal);  // downhill, also when starting sideways
     snow.reset(g.point);
+}
+static void resetRide() {
+    LessonStart from;
+    from.x = 0; from.y = course->startY; from.speed = 2;
+    if (lessons.current() >= 0) {
+        lessons.goofy = menu.settings.goofy;
+        lessons.retry();
+        from = lessons.start();
+        raise(from.course, from.steepness);
+    }
+    place(from.x, from.y, from.heading, from.speed);
     sound.reset();
     coach.reset();
     animator.reset();
     spots.clear();
-    clock_ = 0;
+    clock_ = finish = 0;
+    hands = {};
+    advice.clear();
 }
-EXPORT(reset) void reset(double speed) { place(0, course->startY, {1, 0, 0}, speed); }
+static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 1), slope); resetRide(); }
+static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
+static void returnToSpot() {
+    if (!spots.goBack(wholeRide())) { resetRide(); return; }
+    const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
+    const Vec3 along = onPlane(sim.s.vel, g.normal);
+    facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
+    sound.reset();
+    coach.reset();
+    if (sim.s.pos.x <= course->length) finish = 0;
+    hands = {};
+    advice.clear();
+}
+EXPORT(restart) void restart() { resetRide(); }
+EXPORT(slope) void setSlope(double times) { slope = times; if (lessons.current() < 0) chooseCourse(int(course->id) + 1); }
+EXPORT(top) void top() { resetRide(); }
+EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider stands at a saved spot
+EXPORT(courseBuilt) int courseBuilt() { return built; }
+EXPORT(courseId) int courseId() { return int(course->id); }
+EXPORT(facing) const double* cameraStart() { return &facing.x; }
+// 0 keyboard, 1 PlayStation, 2 Xbox: whichever was touched last.
+EXPORT(device) void setDevice(int which) { lessons.device = Device(which); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
 EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
-    hands = spots.ease({lean, left, right, twist}, 1.0 / 120);
-    sim.step(hands, g, 1.0 / 120);
+    hands = {lean, left, right, twist};
+    const Input eased = spots.ease(hands, 1.0 / 120);
+    const bool up = sim.s.fall == Fall::None;
+    sim.step(eased, g, 1.0 / 120);
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
-    coach.record(sim.s, hands, 1.0 / 120);
+    coach.record(sim.s, eased, 1.0 / 120);
+    if (up && sim.s.fall != Fall::None) {
+        coach.goofy = menu.settings.goofy;
+        coach.device = lessons.device;
+        advice = coach.advise(*course, sim.tune).line;
+    }
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
-    if (sim.s.fall == Fall::None) clock_ += 1.0 / 120;
-    spots.update(wholeRide(), hands, g, *course, 1.0 / 120);
+    if (sim.s.fall == Fall::None) {
+        clock_ += 1.0 / 120;
+        if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
+    }
+    spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
     const double now[] = {sound.caught, sound.landed, sound.fell};
     for (int i = 0; i < 3; ++i) hits[i] = std::max(hits[i], now[i]);
@@ -101,18 +156,6 @@ EXPORT(pole) double* pole(int i) {
     out[0] = p.x; out[1] = p.y; out[2] = p.kind;
     return out;
 }
-EXPORT(levelCount) int countLevels() { return levelCount; }
-EXPORT(levelId) int levelId(int i) { return int(levels[i].id); }  // levels are in play order
-EXPORT(levelText) const char* levelText(int i, int which) {
-    const Level& l = levels[i];
-    return which == 0 ? l.key : which == 1 ? l.name : which == 2 ? l.teaches : l.note;
-}
-EXPORT(sectionCount) int sectionCount() { return int(course->sections.size()); }
-EXPORT(sectionAt) double sectionAt(int i) { return course->sections[size_t(i)].x; }
-EXPORT(sectionText) const char* sectionText(int i, int which) {
-    const Section& s = course->sections[size_t(i)];
-    return which == 0 ? s.name : s.hint;
-}
 EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(featureCount) int featureCount() { return int(course->features.size()); }
 EXPORT(feature) double* feature(int i) {
@@ -154,13 +197,9 @@ EXPORT(state) double* state() {
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
-EXPORT(rider) void setRider(int goofy, double posesPerSecond) {
-    animator.goofy = goofy != 0;
-    animator.posesPerSecond = posesPerSecond;
-}
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
-// Loses the balance on demand, to look at a fall. Side is 1 toward the right edge.
-EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = side; }
+// Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
+EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
     for (int i = 0; i < rider::BoneCount; ++i) {
@@ -171,8 +210,10 @@ EXPORT(restBones) const double* restBones() {
     return bonesOut;
 }
 // Where each bone is now: position, then turn from rest, seven numbers a bone.
-EXPORT(pose) const double* pose(double lean, double left, double right, double twist, double dt) {
-    animator.update(sim.s, {lean, left, right, twist}, sim.tune, dt, false, course.get());
+EXPORT(pose) const double* pose(double dt) {
+    animator.goofy = menu.settings.goofy;
+    animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
+    animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -234,7 +275,7 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
             double worn = w.packed;
             for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
             *p++ = float(m.bare(x, y) + w.height);
-            *p++ = float(std::min(1.0, std::max(worn, 0.35 * m.groomed(x, y))));
+            *p++ = float(std::min(1.0, std::max(worn, Mountain::groomedWash * m.groomed(x, y))));
         }
     }
     return many.data();
@@ -255,59 +296,117 @@ EXPORT(trees) int trees(double x, double y, double from, double to) {
 }
 EXPORT(treeList) const float* treeList() { return many.data(); }
 
-// Lessons. Texts are UTF-8 ending in 0, good until the next call.
-static void placeForLesson(bool build) {
-    const LessonStart at = lessons.start();
-    if (build) load(int(at.course), at.steepness);
-    place(at.x, at.y, at.heading, at.speed);
+// ---------- menus and what is drawn over the ride ----------
+static ui::MenuInput menuIn;
+static bool looking = false;  // back at the fall, for whoever asks
+static std::string words;     // text going either way
+static std::string found;     // a trail come upon for the first time
+static ui::RideView rideView() {
+    ui::RideView v;
+    v.state = &sim.s; v.tune = &sim.tune; v.course = course.get();
+    v.input = hands; v.time = clock_; v.finish = finish;
+    v.lesson = &lessons.view(); v.advice = advice;
+    v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns();
+    v.found = found;
+    return v;
 }
-// Saved spots.
-EXPORT(spotSave) int spotSave() { return spots.save(wholeRide(), hands); }
-EXPORT(spotBack) int spotBack() {  // 0 if there is none
-    if (!spots.goBack(wholeRide())) return 0;
-    sound.reset();
-    coach.reset();
-    return 1;
+EXPORT(uiFound) void uiFound() { found = words; }
+// Room for text from the page, which then calls uiKey or uiStart.
+EXPORT(uiWords) char* uiWords(int size) { words.assign(size_t(size), ' '); return words.data(); }
+// Reads what was saved. A course from 1 or a lesson from 0 goes past the title.
+EXPORT(uiStart) void uiStart(int number, int lesson) {
+    menu.load(words);
+    for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
+    menu.canQuit = false;
+    chooseCourse(number > 0 && number <= levelCount ? number : menu.course());
+    if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
+    const bool ride = number > 0 || lessons.current() >= 0;
+    if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
+    if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
-EXPORT(spotLine) const char* spotLine() { static std::string line; line = spots.line(); return line.c_str(); }
-EXPORT(spotView) double* spotView() {  // how strongly to show the line, whether there is a spot, whether the player chose it, where, the ride's clock
+EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
+EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
+EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
+    menuIn.trigger = trigger;
+    menuIn.hasPad = on != 0; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
+}
+EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x; menuIn.mouseY = y; menuIn.click = click != 0; }
+// One frame of the menus, and what they ask for. Tells the page: hold the ride still, the rider was
+// put somewhere, the marks on the snow changed, the settings changed, quit.
+EXPORT(uiStep) double* uiStep(double dt) {
+    const bool down = sim.s.fall != Fall::None;
+    if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
+    const ui::Commands c = menu.update(menuIn, rideView(), dt);
+    menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    bool placed = true, marked = false;
+    if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
+    else if (c.lesson >= 0) chooseLesson(c.lesson);
+    else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
+    else if (c.back) returnToSpot();
+    else placed = false;
+    if (c.saveSpot) {
+        if (down) looking = !looking;  // there is no balance to save
+        else marked = spots.save(wholeRide(), hands);
+    }
+    const double v[] = {double(menu.paused()), double(placed), double(marked), double(c.settingsChanged), double(c.quit)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(uiSettings) double* uiSettings() {  // those the page itself carries out
+    const ui::Settings& s = menu.settings;
+    const double v[] = {double(s.swapSticks), s.volume, s.rumble};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(uiRideKey) const char* uiRideKey(int action) { return menu.settings.keys[action].c_str(); }
+
+// The last moments before a fall: the rider's lean against the lean the snow was asking for, in
+// ink on the snow, with the coach's advice as dots.
+static void drawLookBack(ui::Canvas& c) {
+    const size_t n = coach.glimpses();
+    if (n < 30) return;
+    const double w = 190, tall = 34, x = c.width - w - 34, middle = 478, heels = menu.settings.goofy ? 1 : -1;
+    const double long_ = coach.glimpse(0).before;
+    std::vector<ui::Point> lean, asked;
+    c.sprite(ui::Panel, x - 58, middle - 72, w + 78, 122, ui::fade(ui::paper, 0.94));
+    c.line(ui::StrokeThin, {x, middle}, {x + w, middle}, 8, ui::fade(ui::wash, 0.4));
+    for (size_t i = 0; i < n; i += 3) {
+        const Glimpse g = coach.glimpse(i);
+        const auto at = [&](double v) { return ui::Point{x + w * (1 - g.before / long_), middle - std::max(-1.0, std::min(1.0, v * heels / 1.2)) * tall}; };
+        lean.push_back(at(g.lean)); asked.push_back(at(g.matched));
+        if (!advice.empty() && i % 9 == 0) c.turned(ui::Dot, at(g.saved), 5, 5, 0, ui::wash);
+    }
+    c.stroke(ui::StrokeFull, asked, 11, ui::fade(ui::rust, 0.85));
+    c.stroke(ui::StrokeFull, lean, 11, ui::ink);
+    c.text(ui::Body, "your lean", x - 40, middle - 46, 15, ui::ink);
+    c.text(ui::Body, "what the snow asked", x + w, middle - 46, 15, ui::rust, ui::Align::Right);
+    c.text(ui::Body, "heels", x - 8, middle - 14, 13, ui::wash, ui::Align::Right);
+    c.text(ui::Body, "toes", x - 8, middle + 24, 13, ui::wash, ui::Align::Right);
+}
+static_assert(sizeof(ui::Vertex) == 8 * sizeof(float), "the page reads vertices as eight floats");
+static ui::Canvas drawn;
+EXPORT(uiDraw) const ui::Vertex* uiDraw(double aspect) {
+    drawn.clear(ui::Canvas::height * aspect);
+    drawn.list = menu.draw(rideView(), aspect);
+    if (looking && !menu.paused() && sim.s.fall != Fall::None) drawLookBack(drawn);
+    return drawn.list.data();
+}
+EXPORT(uiCount) int uiCount() { return int(drawn.list.size()); }
+
+// ---------- for the page's own drawing, and tests ----------
+EXPORT(spot) double* spot() {  // whether the player chose one, and where
     const Vec3 at = spots.place();
-    const double v[] = {spots.strength(), double(spots.any()), double(spots.chosen()), at.x, at.y, clock_};
+    const double v[] = {double(spots.chosen()), at.x, at.y};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
-EXPORT(lessonSetup) void lessonSetup(int goofy, int device) { lessons.goofy = goofy != 0; lessons.device = Device(device); coach.goofy = goofy != 0; coach.device = Device(device); }
-// After a fall: what would have saved it, or nothing.
-EXPORT(coachLine) const char* coachLine() { return coach.advise(*course, sim.tune).line.c_str(); }
-EXPORT(coachGlimpses) int coachGlimpses() { return int(coach.glimpses()); }
-EXPORT(coachGlimpse) double* coachGlimpse(int i) {
-    const Glimpse g = coach.glimpse(size_t(i));
-    const double v[] = {g.before, g.lean, g.matched, g.saved};
+EXPORT(ride) double* ride() {  // time, finish, then the lesson: number, step, progress, passed, failed, stars
+    const LessonView& l = lessons.view();
+    const double v[] = {clock_, finish, double(lessons.current()), double(l.step), l.progress, double(l.passed), double(l.failed), double(l.stars)};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
-EXPORT(lessonChoose) void lessonChoose(int i) { lessons.choose(i); placeForLesson(true); }
-EXPORT(lessonNext) void lessonNext() { lessons.next(); placeForLesson(true); }
-EXPORT(lessonRetry) void lessonRetry() { lessons.retry(); placeForLesson(false); }
-EXPORT(lessonLeave) void lessonLeave() { lessons.leave(); }
-EXPORT(lessonCount) int lessonCount() { return Lessons::Count; }
-EXPORT(lessonTitle) const char* lessonTitle(int i) { return Lessons::titleOf(i); }
-EXPORT(lessonTeaches) const char* lessonTeaches(int i) { return Lessons::teaches(i); }
-EXPORT(lessonBest) int lessonBest(int i) { return lessons.best[i]; }
-EXPORT(lessonSetBest) void lessonSetBest(int i, int stars) { lessons.best[i] = stars; }
-EXPORT(lessonText) const char* lessonText(int which) {
-    const LessonView& v = lessons.view();
-    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip, v.brief};
-    return texts[which];
-}
-EXPORT(lessonView) double* lessonView() {
-    const LessonView& w = lessons.view();
-    const LessonStart at = lessons.start();
-    const double v[] = {double(lessons.current()), w.progress, double(w.step), double(w.steps), double(w.active), double(w.passed),
-                        double(w.failed), double(w.good), double(w.stars), double(w.fault), w.edgeFrom, w.edgeTo, double(at.course), at.steepness};
-    std::copy(std::begin(v), std::end(v), out);
-    return out;
-}
+EXPORT(advice) const char* adviceLine() { return advice.c_str(); }
 EXPORT(lessonMarkCount) int lessonMarkCount() { return lessons.markCount(); }
 EXPORT(lessonMark) double* lessonMark(int i) {
     const LessonMark m = lessons.mark(i);

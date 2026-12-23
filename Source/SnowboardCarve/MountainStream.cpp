@@ -17,11 +17,13 @@ namespace
 	constexpr double JoinSlack = 1.15;			  // and joined again a little further out
 	constexpr double ShadowTile = 32.0;		  // the widest that casts a shadow
 	constexpr double TreeCell = 64.0, TreesIn = 200.0, TreesOut = 240.0;
-	constexpr int32 SquaresInCell = 4, CellsInFar = 4; // each way
-	constexpr double FarTile = 256.0;
+	constexpr int32 SquaresInCell = 4, CellsInFar = 2; // each way
+	constexpr double FarTile = 128.0;
 	constexpr double FarEnd = 1250.0; // the ink pass leaves bare paper beyond 1190 m
 	constexpr double Jump = 100.0;	  // the eye never moves this far in a frame by riding
-	constexpr int32 MeshesAFrame = 2, CellsAFrame = 1;
+	constexpr int32 WorkAFrame = 2400;				  // corners of mesh: two squares of ground, or part of the forest
+	constexpr int32 TreesCost = 900, ClearCost = 900; // what a kind of tree in a cell, and taking a cell down, count as
+	constexpr int32 SpareTreesKept = 10, SpareMeshesKept = 16;
 
 	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
 
@@ -81,7 +83,7 @@ namespace
 				const double X = X0 + I * Cell, Y = Y0 + J * Cell;
 				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
 				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
-				Sheet->Colors.Add(FColor(0, 0, static_cast<uint8>(255.0 * Mountain.packed(X, Y))));
+				Sheet->Colors.Add(FColor(0, 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
 				if (I < Grid && J < Grid)
 				{
 					const int32 A = I * Row + J;
@@ -156,6 +158,27 @@ namespace
 			}
 		}
 		return Sheet;
+	}
+
+	TSharedPtr<FTreePlaces> PlaceTrees(const board::Mountain& Mountain, const FIntPoint& At, int32 KindCount)
+	{
+		const double X0 = (At.X + 0.5) * TreeCell, Y0 = (At.Y + 0.5) * TreeCell;
+		const FVector Origin(X0, Y0, Mountain.bare(X0, Y0));
+		TSharedPtr<FTreePlaces> Places = MakeShared<FTreePlaces>();
+		Places->Origin = Origin * 100.0;
+		Places->Kinds.SetNum(KindCount);
+		for (int32 I = 0; I < SquaresInCell && KindCount > 0; ++I)
+		{
+			for (int32 J = 0; J < SquaresInCell; ++J)
+			{
+				for (const board::Tree& Tree : Mountain.treesIn(At.X * SquaresInCell + I, At.Y * SquaresInCell + J))
+				{
+					const FVector Foot(Tree.x, Tree.y, Mountain.hill(Tree.x, Tree.y));
+					Places->Kinds[FMath::Min<int32>(Tree.kind, KindCount - 1)].Emplace(FRotator(0.0, Tree.turn * 360.0, 0.0), (Foot - Origin) * 100.0, FVector(Tree.size));
+				}
+			}
+		}
+		return Places;
 	}
 
 	int32 ThinAt(double Distance)
@@ -239,6 +262,39 @@ void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
 void AMountainStream::NoteRide(const board::State& State)
 {
 	RiderTracks().note(State);
+}
+
+const std::string& AMountainStream::LookForTrail(const board::State& State)
+{
+	static std::string Latest;
+	static TArray<FString> Found;
+	static bool bRead = false;
+	const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TrailsFound.txt"));
+	if (!bRead)
+	{
+		bRead = true;
+		FFileHelper::LoadFileToStringArray(Found, *File);
+	}
+	const board::Mountain& Mountain = board::theMountain();
+	const int32 Trail = Mountain.nearest(State.pos.x, State.pos.y, 4.0).trail;
+	if (Trail < 0)
+	{
+		return Latest;
+	}
+	const FString Name = UTF8_TO_TCHAR(Mountain.trails[Trail].name.c_str());
+	if (!Found.Contains(Name))
+	{
+		Found.Add(Name);
+		FFileHelper::SaveStringArrayToFile(Found, *File);
+		int32 Hidden = 0, Seen = 0;
+		for (const board::Trail& Each : Mountain.trails)
+		{
+			Hidden += Each.groomed ? 0 : 1;
+			Seen += !Each.groomed && Found.Contains(FString(UTF8_TO_TCHAR(Each.name.c_str()))) ? 1 : 0;
+		}
+		Latest = Mountain.trails[Trail].name + ", found " + std::to_string(Seen) + " of " + std::to_string(Hidden);
+	}
+	return Latest;
 }
 
 void AMountainStream::PressRide()
@@ -359,14 +415,19 @@ void AMountainStream::Follow(const FVector& Eye)
 	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump)
 	{
 		// Asks for all of it, then puts it up.
-		Update(Here, MAX_int32);
+		FStreamBudget Everything;
+		Everything.bAll = true;
+		Update(Here, Everything);
 		WaitForBuilds();
-		Update(Here, MAX_int32);
+		Update(Here, Everything);
+		FillSpares();
 		bPlaced = true;
 	}
 	else
 	{
-		Update(Here, MeshesAFrame);
+		FStreamBudget Frame;
+		Frame.Left = WorkAFrame;
+		Update(Here, Frame);
 	}
 	LastEye = Here;
 }
@@ -380,16 +441,15 @@ void AMountainStream::WaitForBuilds()
 	Running.Reset();
 }
 
-void AMountainStream::Update(const FVector2D& Eye, int32 Budget)
+void AMountainStream::Update(const FVector2D& Eye, FStreamBudget Budget)
 {
 	Running.RemoveAllSwap([](const UE::Tasks::FTask& Task) { return Task.IsCompleted(); });
-	const int32 CellBudget = Budget == MAX_int32 ? Budget : CellsAFrame;
 	for (const TUniquePtr<FGroundTile>& Tile : Ground)
 	{
 		UpdateGround(*Tile, Eye, Budget);
 		ShowGround(*Tile, true);
 	}
-	UpdateTrees(Eye, CellBudget);
+	UpdateTrees(Eye, Budget);
 	UpdateFar(Eye, Budget);
 }
 
@@ -400,29 +460,21 @@ FMountainTask AMountainStream::Launch(TFunction<TSharedPtr<FMountainMesh>()> Mak
 	return Task;
 }
 
-bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Mesh, UMaterialInterface* Material, bool bShadow, int32& Budget)
+bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Mesh, UMaterialInterface* Material, bool bShadow, FStreamBudget& Budget)
 {
-	if (!Task.IsValid() || !Task.IsCompleted() || Budget <= 0)
+	if (!Task.IsValid() || !Task.IsCompleted())
 	{
 		return false;
 	}
-	--Budget;
 	const TSharedPtr<FMountainMesh> Sheet = Task.GetResult();
+	if (!Budget.Take(Sheet->Points.Num()))
+	{
+		return false;
+	}
 	Task = FMountainTask();
 	if (!Mesh)
 	{
-		if (SpareMeshes.IsEmpty())
-		{
-			Mesh = NewObject<UProceduralMeshComponent>(this);
-			Mesh->SetupAttachment(RootComponent);
-			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Mesh->RegisterComponent();
-			Made.Add(Mesh);
-		}
-		else
-		{
-			Mesh = SpareMeshes.Pop();
-		}
+		Mesh = SpareMeshes.IsEmpty() ? NewMesh() : SpareMeshes.Pop();
 	}
 	Mesh->SetCastShadow(bShadow);
 	Mesh->SetRelativeLocation(Sheet->Origin);
@@ -439,6 +491,48 @@ bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Me
 	return true;
 }
 
+UProceduralMeshComponent* AMountainStream::NewMesh()
+{
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+	Mesh->SetupAttachment(RootComponent);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->RegisterComponent();
+	Made.Add(Mesh);
+	return Mesh;
+}
+
+UInstancedStaticMeshComponent* AMountainStream::NewTrees(int32 Kind)
+{
+	// Not the hierarchical kind: that one rebuilds its tree on every change, which can stall a frame.
+	UInstancedStaticMeshComponent* Copies = NewObject<UInstancedStaticMeshComponent>(this);
+	Copies->SetStaticMesh(Kinds[Kind]);
+	Copies->SetupAttachment(RootComponent);
+	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	const int32 End = FMath::CeilToInt32((TreesOut + TreeCell * 1.5) * 100.0); // the far corner of the last cell
+	Copies->SetCullDistances(End, End);
+	Copies->RegisterComponent();
+	Made.Add(Copies);
+	return Copies;
+}
+
+void AMountainStream::FillSpares()
+{
+	while (SpareMeshes.Num() < SpareMeshesKept)
+	{
+		UProceduralMeshComponent* Mesh = NewMesh();
+		Release(Mesh);
+	}
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	{
+		while (SpareTrees[Kind].Num() < SpareTreesKept)
+		{
+			UInstancedStaticMeshComponent* Copies = NewTrees(Kind);
+			Copies->SetVisibility(false);
+			SpareTrees[Kind].Add(Copies);
+		}
+	}
+}
+
 void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
 {
 	if (Mesh)
@@ -449,7 +543,7 @@ void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
 	}
 }
 
-void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int32& Budget)
+void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double Size = FinestTile * (1 << Tile.Level);
 	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : JoinSlack);
@@ -515,7 +609,7 @@ void AMountainStream::DropGround(FGroundTile& Tile)
 	Tile.Inside.Reset();
 }
 
-void AMountainStream::UpdateTrees(const FVector2D& Eye, int32 Budget)
+void AMountainStream::UpdateTrees(const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const FIntPoint Middle(FMath::FloorToInt32(Eye.X / TreeCell), FMath::FloorToInt32(Eye.Y / TreeCell));
 	const int32 Reach = FMath::CeilToInt32(TreesIn / TreeCell);
@@ -528,14 +622,17 @@ void AMountainStream::UpdateTrees(const FVector2D& Eye, int32 Budget)
 			{
 				continue;
 			}
-			if (FTreeCell* Cell = Cells.Find(At))
+			FTreeCell* Cell = Cells.Find(At);
+			if (!Cell)
 			{
-				Cell->bLeaving = false;
+				Cell = &Cells.Add(At);
+				Cell->Placing = UE::Tasks::Launch(UE_SOURCE_LOCATION, [From = Mountain, At, Count = Kinds.Num()] { return PlaceTrees(*From, At, Count); }, UE::Tasks::ETaskPriority::BackgroundNormal);
+				Running.Add(Cell->Placing);
 			}
-			else if (Budget > 0)
+			Cell->bLeaving = false;
+			if (!Cell->bPlanted)
 			{
-				--Budget;
-				PlantCell(At, Cells.Add(At));
+				PlantCell(*Cell, Budget);
 			}
 		}
 	}
@@ -551,7 +648,7 @@ void AMountainStream::UpdateTrees(const FVector2D& Eye, int32 Budget)
 		const FIntPoint Tile(FMath::FloorToInt32(static_cast<double>(At.X) / CellsInFar), FMath::FloorToInt32(static_cast<double>(At.Y) / CellsInFar));
 		const FFarTile* Behind = Far.Find(Tile);
 		const int32 Bit = (At.X - Tile.X * CellsInFar) * CellsInFar + At.Y - Tile.Y * CellsInFar;
-		if (!Behind || (Behind->Thin > 0 && !((Behind->Without >> Bit) & 1u)))
+		if ((!Behind || (Behind->Thin > 0 && !((Behind->Without >> Bit) & 1u))) && Budget.Take(ClearCost))
 		{
 			ClearCell(Cell);
 			It.RemoveCurrent();
@@ -559,51 +656,40 @@ void AMountainStream::UpdateTrees(const FVector2D& Eye, int32 Budget)
 	}
 }
 
-void AMountainStream::PlantCell(const FIntPoint& At, FTreeCell& Cell)
+void AMountainStream::PlantCell(FTreeCell& Cell, FStreamBudget& Budget)
 {
-	const double X0 = (At.X + 0.5) * TreeCell, Y0 = (At.Y + 0.5) * TreeCell;
-	const FVector Origin(X0, Y0, Mountain->bare(X0, Y0));
-	TArray<TArray<FTransform>> Places;
-	Places.SetNum(Kinds.Num());
-	for (int32 I = 0; I < SquaresInCell && !Kinds.IsEmpty(); ++I)
+	if (!Cell.Places)
 	{
-		for (int32 J = 0; J < SquaresInCell; ++J)
+		if (!Cell.Placing.IsValid() || !Cell.Placing.IsCompleted())
 		{
-			for (const board::Tree& Tree : Mountain->treesIn(At.X * SquaresInCell + I, At.Y * SquaresInCell + J))
-			{
-				const FVector Foot(Tree.x, Tree.y, Mountain->hill(Tree.x, Tree.y));
-				Places[FMath::Min<int32>(Tree.kind, Kinds.Num() - 1)].Emplace(FRotator(0.0, Tree.turn * 360.0, 0.0), (Foot - Origin) * 100.0, FVector(Tree.size));
-			}
+			return;
 		}
+		Cell.Places = Cell.Placing.GetResult();
+		Cell.Placing = FTreeTask();
 	}
-	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	for (; Cell.NextKind < Cell.Places->Kinds.Num(); ++Cell.NextKind)
 	{
-		if (Places[Kind].IsEmpty())
+		if (Cell.Places->Kinds[Cell.NextKind].IsEmpty())
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent* Copies;
-		if (SpareTrees[Kind].IsEmpty())
+		if (!Budget.Take(TreesCost))
 		{
-			// Not the hierarchical kind: that one rebuilds its tree on every change, which can stall a frame.
-			Copies = NewObject<UInstancedStaticMeshComponent>(this);
-			Copies->SetStaticMesh(Kinds[Kind]);
-			Copies->SetupAttachment(RootComponent);
-			Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			const int32 End = FMath::CeilToInt32((TreesOut + TreeCell * 1.5) * 100.0); // the far corner of the last cell
-			Copies->SetCullDistances(End, End);
-			Copies->RegisterComponent();
-			Made.Add(Copies);
+			return;
 		}
-		else
-		{
-			Copies = SpareTrees[Kind].Pop();
-		}
-		Copies->SetRelativeLocation(Origin * 100.0);
-		Copies->AddInstances(Places[Kind], false, false);
-		Copies->SetVisibility(true);
-		Cell.Copies.Emplace(Kind, Copies);
+		PlantKind(*Cell.Places, Cell.NextKind, Cell);
 	}
+	Cell.Places.Reset();
+	Cell.bPlanted = true;
+}
+
+void AMountainStream::PlantKind(const FTreePlaces& Places, int32 Kind, FTreeCell& Cell)
+{
+	UInstancedStaticMeshComponent* Copies = SpareTrees[Kind].IsEmpty() ? NewTrees(Kind) : SpareTrees[Kind].Pop();
+	Copies->SetRelativeLocation(Places.Origin);
+	Copies->AddInstances(Places.Kinds[Kind], false, false);
+	Copies->SetVisibility(true);
+	Cell.Copies.Emplace(Kind, Copies);
 }
 
 void AMountainStream::ClearCell(FTreeCell& Cell)
@@ -617,7 +703,7 @@ void AMountainStream::ClearCell(FTreeCell& Cell)
 	Cell.Copies.Reset();
 }
 
-void AMountainStream::UpdateFar(const FVector2D& Eye, int32& Budget)
+void AMountainStream::UpdateFar(const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double SideEnd = board::Mountain::halfWidth + board::Mountain::beyond;
 	for (int32 I = FMath::FloorToInt32(-board::Mountain::beyond / FarTile); I * FarTile < board::Mountain::length + board::Mountain::beyond; ++I)
@@ -650,10 +736,16 @@ void AMountainStream::UpdateFar(const FVector2D& Eye, int32& Budget)
 				continue;
 			}
 			uint32 Without = 0;
+			bool bWaiting = false; // for cells still being planted, so that the tile is made once and not after each
 			for (int32 N = 0; N < CellsInFar * CellsInFar; ++N)
 			{
 				const FTreeCell* Cell = Cells.Find(FIntPoint(I * CellsInFar + N / CellsInFar, J * CellsInFar + N % CellsInFar));
 				Without |= Cell && !Cell->bLeaving ? 1u << N : 0u;
+				bWaiting = bWaiting || (Cell && !Cell->bLeaving && !Cell->bPlanted);
+			}
+			if (bWaiting && !Budget.bAll)
+			{
+				continue;
 			}
 			// Thins a little later than it fills in, so that a tile on the line does not keep changing.
 			const int32 Thin = FMath::Max(ThinAt(FMath::Max(0.0, Distance - 50.0)), FMath::Min(Tile->Thin, ThinAt(Distance)));

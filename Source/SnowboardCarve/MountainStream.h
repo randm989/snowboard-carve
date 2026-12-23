@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "Tracks.h"
 #include "Tasks/Task.h"
+
+#include <string>
 #include "MountainStream.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -35,9 +37,39 @@ struct FGroundTile
 	bool bStale = false; // the snow has changed since the mesh was made
 };
 
+/** The trees of a cell by kind, in centimetres from Origin. */
+struct FTreePlaces
+{
+	FVector Origin = FVector::ZeroVector;
+	TArray<TArray<FTransform>> Kinds;
+};
+
+using FTreeTask = UE::Tasks::TTask<TSharedPtr<FTreePlaces>>;
+
+/** What may still be put up this frame. Only one piece may go over it, so a large one never waits for ever. */
+struct FStreamBudget
+{
+	bool bAll = false; // no limit, after a jump
+	int32 Left = 0;	   // roughly in corners of mesh
+
+	bool Take(int32 Cost)
+	{
+		if (!bAll && Left <= 0)
+		{
+			return false;
+		}
+		Left -= bAll ? 0 : Cost;
+		return true;
+	}
+};
+
 /** A square of real trees near the rider. */
 struct FTreeCell
 {
+	FTreeTask Placing;
+	TSharedPtr<FTreePlaces> Places;								 // until every kind stands
+	int32 NextKind = 0;
+	bool bPlanted = false;
 	TArray<TPair<int32, UInstancedStaticMeshComponent*>> Copies; // with the kind of tree
 	bool bLeaving = false;										 // waiting for the far forest to take over
 };
@@ -73,24 +105,32 @@ public:
 	void Follow(const FVector& Eye);
 	/** Remembers what a step of a ride on the mountain does to the snow. */
 	static void NoteRide(const board::State& State);
+	/** The name of the worn line the rider last came upon for the first time, and how many are found. Kept in Saved/TrailsFound.txt. */
+	static const std::string& LookForTrail(const board::State& State);
 	/** The ride is over: presses it into the snow for good, and keeps that in Saved/MountainTracks.bin. */
 	void PressRide();
 	/** The mountain must not change while pieces of it are being made. */
 	void WaitForBuilds();
 
 private:
-	void Update(const FVector2D& Eye, int32 Budget);
-	void UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int32& Budget);
+	void Update(const FVector2D& Eye, FStreamBudget Budget);
+	void UpdateGround(FGroundTile& Tile, const FVector2D& Eye, FStreamBudget& Budget);
 	void ShowGround(FGroundTile& Tile, bool bShow);
 	void DropGround(FGroundTile& Tile);
 	void Redo(FGroundTile& Tile, const TSet<FIntPoint>& Touched);
-	void UpdateTrees(const FVector2D& Eye, int32 Budget);
-	void PlantCell(const FIntPoint& At, FTreeCell& Cell);
+	void UpdateTrees(const FVector2D& Eye, FStreamBudget& Budget);
+	/** Puts up as much of a cell as the budget allows, one kind of tree at a time. */
+	void PlantCell(FTreeCell& Cell, FStreamBudget& Budget);
+	void PlantKind(const FTreePlaces& Places, int32 Kind, FTreeCell& Cell);
+	UInstancedStaticMeshComponent* NewTrees(int32 Kind);
+	UProceduralMeshComponent* NewMesh();
+	/** Makes components ahead of need, so that none has to be made while riding. */
+	void FillSpares();
 	void ClearCell(FTreeCell& Cell);
-	void UpdateFar(const FVector2D& Eye, int32& Budget);
+	void UpdateFar(const FVector2D& Eye, FStreamBudget& Budget);
 
 	/** Hands the task's mesh to a component once it is ready. False if it is not, or the budget is spent. */
-	bool Collect(FMountainTask& Task, UProceduralMeshComponent*& Mesh, UMaterialInterface* Material, bool bShadow, int32& Budget);
+	bool Collect(FMountainTask& Task, UProceduralMeshComponent*& Mesh, UMaterialInterface* Material, bool bShadow, FStreamBudget& Budget);
 	FMountainTask Launch(TFunction<TSharedPtr<FMountainMesh>()> Make);
 	void Release(UProceduralMeshComponent*& Mesh);
 

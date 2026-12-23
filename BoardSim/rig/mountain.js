@@ -74,7 +74,7 @@ export class MountainView {
     if (!kept) return;
     const at = this.sim.room(kept.length);
     new Uint8Array(this.sim.memory.buffer).set(kept, at);
-    if (this.sim.tracksLoad(at, kept.length) && this.on) { this.clear(); this.show(true); }
+    if (this.sim.tracksLoad(at, kept.length) && this.on) this.show(true);
   }
   // The ride is over: press it into the snow, draw that again and keep it. Says whether any snow changed.
   press() { if (!this.ready) return false; return this.redraw(this.sim.tracksPress()); }
