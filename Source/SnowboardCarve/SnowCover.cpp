@@ -126,7 +126,10 @@ void ASnowCover::Tumble(const rider::Animator& Animator, const board::State& Sta
 void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
 {
 	SendTrack();
-	const FIntPoint Under(FMath::RoundToInt32(State.pos.x), FMath::RoundToInt32(State.pos.y));
+	// More of it lies ahead of the rider, where the camera looks.
+	const double Ahead = 1.4 / FMath::Max(3.0, board::length(State.vel));
+	const FVector2D Middle(State.pos.x + State.vel.x * Ahead, State.pos.y + State.vel.y * Ahead);
+	const FIntPoint Under(FMath::RoundToInt32(Middle.X), FMath::RoundToInt32(Middle.Y));
 	if (Under != PatchAt)
 	{
 		PatchAt = Under;
@@ -137,6 +140,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
 		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
+		Fine->SetVectorParameterValue(TEXT("Middle"), FLinearColor(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), 0.0f));
 		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
 		const double Clear = FMath::Max(0.0, State.pos.z - Course.hill(State.pos.x, State.pos.y));
 		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;

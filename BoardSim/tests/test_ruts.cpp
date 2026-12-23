@@ -1,0 +1,99 @@
+// Whether the board rides on the tracks that are already in the snow.
+//   g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_ruts.cpp -o test_ruts && ./test_ruts
+#include "Pilot.h"
+#include "../core/Snow.h"
+#include "../core/Trails.h"
+#include <cstdio>
+#include <memory>
+using namespace board;
+static int failed = 0;
+#define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+static const double DT = 1.0 / 120;
+
+struct Felt { double least = 9, most = 0, low = 0, high = 0, lean = 0, jolt = 0, speed = 0; State end; };
+// Rides straight down from x, with whatever `lay` has put in the snow, for `metres`.
+template <class Lay> static Felt cross(const Course& c, double x, double y, double speed, double metres, Lay lay, double fore = 0) {
+    auto snow = std::make_unique<Snow>();
+    BoardSim b;
+    Ground g = c.sample(x, y);
+    snow->reset(g.point);
+    lay(*snow);
+    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+    Felt f;
+    for (int i = 0; i < 1200 && b.s.pos.x < x + metres; ++i) {
+        const Ground bare = c.sample(b.s.pos.x, b.s.pos.y);
+        g = snow->under(bare, b.s, b.tune, DT);
+        b.step({0.01, 0, 0, 0, fore != 0 ? foreFor(b.s, bare.surface) : 0}, g, c, DT);
+        snow->step(b.s, b.tune, g, c, DT);
+        if (b.s.pos.x < x + 2) continue;
+        f.least = std::min(f.least, b.s.load / 9.81);
+        f.most = std::max(f.most, b.s.load / 9.81);
+        f.low = std::min(f.low, g.point.z - bare.point.z);
+        f.high = std::max(f.high, g.point.z - bare.point.z);
+        f.lean = std::max(f.lean, std::fabs(b.s.lean));
+        f.jolt = std::max(f.jolt, snow->jolt);
+    }
+    f.speed = length(b.s.vel);
+    f.end = b.s;
+    return f;
+}
+// A straight track through (x, y), `turn` from straight down the hill.
+static auto track(double x, double y, double turn, double wide, double deep) {
+    return [=](Snow& s) { const Vec3 way{std::cos(turn), std::sin(turn), 0}; for (double a = -14; a < 14; a += 0.45) s.groove(Vec3{x, y, 0} + way * a, Vec3{x, y, 0} + way * (a + 0.45), wide, deep, 1); };
+}
+
+int main() {
+    const auto none = [](Snow&) {};
+    {   // Riding fresh snow must not change by a hair: Josh has approved it.
+        for (CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::BoarderCross, CourseId::TreeRun}) {
+            const Course c(id);
+            State end[2];
+            for (int felt = 0; felt < 2; ++felt) {
+                auto snow = std::make_unique<Snow>();
+                BoardSim b;
+                Ground g = c.start();
+                snow->reset(g.point);
+                b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3);
+                Pilot p(c, skills::expert, 4);
+                for (int i = 0; i < 30 * 120 && b.s.fall == Fall::None; ++i) {
+                    g = c.sample(b.s.pos.x, b.s.pos.y);
+                    if (felt) g = snow->under(g, b.s, b.tune, DT);
+                    b.step(p(b.s, DT), g, c, DT);
+                    snow->step(b.s, b.tune, g, c, DT);
+                }
+                end[felt] = b.s;
+            }
+            CHECK(end[0].pos.x == end[1].pos.x && end[0].pos.y == end[1].pos.y && end[0].lean == end[1].lean, "%s: a board turning down fresh snow does not feel its own track (%.0f m)", levelOf(id).name, end[1].pos.x);
+        }
+    }
+    const Course c(CourseId::BunnyHill);
+    const Felt fresh = cross(c, 60, 0, 10, 12, none), square = cross(c, 60, 0, 10, 12, track(66, 0, 1.4, 0.13, 0.08)), slow = cross(c, 60, 0, 4, 12, track(66, 0, 1.4, 0.13, 0.08));
+    const Felt shallow = cross(c, 60, 0, 10, 12, track(66, 0, 1.4, 0.13, 0.015)), slanted = cross(c, 60, 0, 10, 12, track(66, 0, 0.3, 0.13, 0.08));
+    // A dent narrower than the board is long is felt only down to where the board would sink by itself.
+    std::printf("load in g: fresh %.2f to %.2f, over a carve %.2f to %.2f, slowly %.2f to %.2f, a shallow one %.2f to %.2f, slanting %.2f to %.2f\n", fresh.least, fresh.most, square.least, square.most, slow.least, slow.most, shallow.least, shallow.most, slanted.least, slanted.most);
+    CHECK(square.most - square.least > 0.3 && square.end.fall == Fall::None && slanted.end.fall == Fall::None, "crossing a carve is felt, and nobody falls from one");
+    CHECK(slow.most - slow.least < 0.8 * (square.most - square.least) && shallow.most - shallow.least < 0.85 * (square.most - square.least), "less when slower, less when shallower");
+    CHECK(slanted.lean > 1.3 * fresh.lean, "one side of the board on a bank tips the rider: %.3f against %.3f rad", slanted.lean, fresh.lean);
+    CHECK(square.jolt > 0.1 && fresh.jolt == 0, "a controller can tell: %.2f against %.2f", square.jolt, fresh.jolt);
+    const Felt along = cross(c, 60, 0, 8, 10, track(74, 0, 0, 0.30, 0.08));
+    CHECK(along.low < -0.05, "a track as wide as the board lets it down inside: %.1f cm", along.low * 100);
+    {   // Deep snow that somebody has packed is quicker, with nothing in the code that says so.
+        const Course p(CourseId::Powder);
+        double at = 300; while (at < 500 && p.surfaceAt(at, p.trackCentre(at)).depth < 0.3) at += 5;
+        const double y = p.trackCentre(at);
+        const Felt soft = cross(p, at, y, 8, 12, none, -0.5), packed = cross(p, at, y, 8, 12, track(at + 13, y, 0, 0.5, 0.2), -0.5);
+        CHECK(packed.speed > soft.speed + 0.1 && packed.end.fall == Fall::None, "in deep snow a trench is quicker to follow: %.2f against %.2f m/s after 12 m (falls %d %d)", packed.speed, soft.speed, int(packed.end.fall), int(soft.end.fall));
+    }
+    {   // A track laid again after the fine snow moved on is a dent with banks, and laying it twice is the same as once.
+        Snow s; s.reset(c.sample(60, 0).point);
+        track(66, 0, 1.4, 0.13, 0.08)(s);
+        const std::vector<Snow::Cell> once = s.cells;
+        track(66, 0, 1.4, 0.13, 0.08)(s);
+        double low = 0, high = 0, off = 0;
+        for (size_t i = 0; i < once.size(); ++i) { low = std::min(low, double(once[i].height)); high = std::max(high, double(once[i].height)); off = std::max(off, double(std::fabs(once[i].height - s.cells[i].height))); }
+        CHECK(low < -0.07 && high > 0.02 && off < 1e-6, "an older track is laid with its banks, once: %.1f cm deep, %.1f cm up", -low * 100, high * 100);
+        CHECK(std::fabs(s.heapedVolume() + s.packedVolume) < 1e-4, "no snow made or lost by laying it");
+    }
+    std::printf("%d failed\n", failed);
+    return failed != 0;
+}
