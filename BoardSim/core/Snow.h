@@ -292,7 +292,7 @@ private:
             drop(p.x, p.y, shoved / spots);
         }
         settle(s.pos, reach + 0.3);
-        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * carving, half);
+        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * carving, half, away == side ? half : lip);
         return depth;
     }
 
@@ -326,19 +326,22 @@ private:
         }
     }
 
-    // out: how fast the board pushes snow sideways, m/s.
-    void launch(const State& s, const Vec3& right, double away, double out, double half) {
-        const int count = std::min({int(loft_ / clump), 20, maxGrains - int(grains.size())});
+    // out: how fast the board pushes snow sideways, m/s. lip: where that snow comes up, from the
+    // middle of the board toward the edge that is in it.
+    void launch(const State& s, const Vec3& right, double away, double out, double half, double lip) {
+        // Fewer and bigger as the air fills up, so that it never fills and then bursts.
+        const int count = std::min({int(loft_ / clump), 20, (maxGrains - int(grains.size())) / 30});
         if (count <= 0) return;
         const double each = loft_ / count, both = drive_ / (drive_ + out + 1e-9);
         loft_ = 0;
+        const double lipAt = s.edge < 0 ? -lip : lip;
         for (int i = 0; i < count; ++i) {
             // Most of it leaves from under the back foot, where the board bears hardest. A
             // landing throws from the whole length.
             const bool squeezed = random() < both;
             const double u = (!squeezed && random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * tune.boardLength * s.travel;
             const double way = squeezed && random() < 0.5 ? -away : away, push = squeezed ? drive_ * 0.8 : out;
-            throwGrain(s.pos + s.heading * u + right * (way * half) + s.up * 0.03,
+            throwGrain(s.pos + s.heading * u + right * (squeezed ? way * half : lipAt) + s.up * 0.03,
                        right * (way * push * random(0.4, 1.1)) + s.up * (push * random(0.25, 0.95) + random(0.2, 0.7)) + s.vel * random(0.25, 0.65), each);
         }
     }
@@ -381,6 +384,7 @@ private:
     }
 
     static constexpr double clump = 1e-5;  // smallest worth drawing, m^3
+    static constexpr double mistLife = 1.1;  // s; spray.hlsl has it faded away by then
     void throwGrain(const Vec3& pos, const Vec3& vel, double volume) {
         Grain g;
         g.pos = pos;
@@ -388,6 +392,15 @@ private:
         g.volume = volume;
         g.id = ++nextId_;
         grains.push_back(g);
+    }
+    // A clump breaks up as it lands, and fine snow comes down as a dusting.
+    void scatter(const Grain& g) {
+        const int parts = std::max(1, std::min(40, int(g.volume / 4e-6)));
+        const double wide = g.mist() ? 0.25 : 0.5 * std::cbrt(g.volume);
+        for (int i = 0; i < parts; ++i) {
+            const double turn = random(0, 6.2832), away = wide * std::sqrt(random());
+            drop(g.pos.x + std::cos(turn) * away, g.pos.y + std::sin(turn) * away, g.volume / parts);
+        }
     }
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);
@@ -401,8 +414,11 @@ private:
             const double drag = g.mist() ? tune.mistDrag : tune.airDrag, fall = g.mist() ? tune.mistFall * tune.mistDrag : 9.81;
             g.vel = g.vel * std::exp(-drag * dt) + Vec3{0, 0, -fall * dt};
             g.pos = g.pos + g.vel * dt;
-            if (g.pos.z > course.height(g.pos.x, g.pos.y) + heightAt(g.pos.x, g.pos.y)) { ++i; continue; }
-            if (course.surfaceAt(g.pos.x, g.pos.y).loose > 0) drop(g.pos.x, g.pos.y, g.volume); else lostVolume += g.volume;
+            const double top = course.height(g.pos.x, g.pos.y) + heightAt(g.pos.x, g.pos.y);
+            // Fine snow hangs just over the ground until it has faded, or it would blink out.
+            if (g.mist() && g.age < mistLife) { g.pos.z = std::max(g.pos.z, top + 0.02); ++i; continue; }
+            if (!g.mist() && g.pos.z > top) { ++i; continue; }
+            if (course.surfaceAt(g.pos.x, g.pos.y).loose > 0) scatter(g); else lostVolume += g.volume;
             g = grains.back();
             grains.pop_back();
         }
