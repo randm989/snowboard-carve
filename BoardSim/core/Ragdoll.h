@@ -76,6 +76,8 @@ public:
     Vec3 middle() const { return mean([](const Body& b) { return b.pos; }); }
     Vec3 speed() const { return mean([](const Body& b) { return b.vel; }); }
 
+    void shift(const Vec3& by) { for (Body& b : body_) b.pos = b.pos + by; }  // all of it, as it lies
+
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
     Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down

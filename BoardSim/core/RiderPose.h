@@ -65,6 +65,8 @@ public:
     double posesPerSecond = 0;
     // The body gives and the board flexes with the snow. Off for the many riders seen from afar.
     bool lively = true;
+    // Somebody else's ride, moved elsewhere and seen late. A body that falls is not quite the one they see, so it keeps close to theirs.
+    bool guest = false;
     std::array<BonePose, BoneCount> pose;
     // A person's own way of holding themselves, added to what the ride asks for: a tuck, a tired slump,
     // stiff arms, a look over the shoulder. All nothing for the player.
@@ -75,9 +77,9 @@ public:
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
     void reset() {
-        const bool was = lively;
+        const bool was = lively, theirs = guest;
         *this = Animator(goofy, posesPerSecond);
-        lively = was;
+        lively = was; guest = theirs;
     }
     explicit Animator(bool goofy_ = false, double posesPerSecond_ = 0) : goofy(goofy_), posesPerSecond(posesPerSecond_) {
         for (int i = 0; i < BoneCount; ++i) pose[size_t(i)].pos = bones[i].rest;
@@ -125,7 +127,7 @@ public:
             guard_ += dt;
             up_ = Up::Down;
             if (lost && limp) letFly(s, face);
-            if (lost) eased_ = {};
+            if (lost) { eased_ = {}; late_ = 0; }
             now_ = doll_.awake ? loose() : fall(s.fall, fallTime_);
             grounded_ = true;
             if (doll_.awake || (limp && (fallTime_ >= (trunk_ ? 0 : letGo(s.fall)) || (course && atTrunk(s, *course))))) {
@@ -133,6 +135,8 @@ public:
                 tumble(s, course, face, dt);
             }
         } else {
+            // They are up before this body is, so it is quick about the rest.
+            if (guest && fallTime_ >= 0 && (doll_.awake || up_ == Up::Crawling)) { lying_ = doll_.awake ? body(s) : shapeOf(face); late_ = gather; }
             if (!started_ || fallTime_ >= 0) snapTo(wanted);
             fallTime_ = riseTime_ = -1;
             doll_.awake = fell_ = trunk_ = false;
@@ -165,6 +169,7 @@ public:
         handsShare_ = 1 - std::exp(-held / 0.05);
         if (up_ == Up::Crawling) crawl(s, face, held); else if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
+        if (late_ > 0) { late_ -= held; assemble(mix(lying_, shapeOf(face), smooth(1 - late_ / gather)), face, true); }
         if (scarf) hangScarf(s, course, held);
     }
 
@@ -965,6 +970,10 @@ private:
         doll_.rough = (0.5 + 0.5 * std::min(1.0, under.hold)) * (1 + 2 * under.depth) * (s.rising && length(doll_.speed()) > 0.6 ? 2.2 : 1);
         doll_.middleSpeed = s.vel;
         doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
+        if (guest) {
+            const Vec3 off = board::onPlane(s.pos - doll_.middle(), s.up);
+            doll_.shift(unit(off) * (std::max(0.0, length(off) - 0.15) * (1 - std::exp(-dt / 0.25))));
+        }
     }
 
     // The keyed fall, bent by whatever the body is really doing: bracing for the snow, covering
@@ -1054,6 +1063,7 @@ private:
         std::array<Quat, 2> upperArm, foreArm, thigh, shin;
     };
     Shape lying_;
+    double late_ = 0;  // s that a guest still takes to be on their feet
     static constexpr double gather = 0.55;  // s to pull a sprawled body together
 
     Shape body(const board::State& s) const {

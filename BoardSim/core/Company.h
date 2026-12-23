@@ -5,6 +5,7 @@
 #pragma once
 #include "Friends.h"
 #include "Riders.h"
+#include "RiderSnow.h"
 #include <map>
 
 namespace board {
@@ -17,6 +18,7 @@ public:
         rider::Outfit outfit;
         Snow::Wake wake;
         double sink = 0;
+        std::vector<Limb> limbs;  // where a fallen body was in the last picture
         Vec3 head;    // the top of it, as last drawn
         Vec3 before;  // where they were a step ago
     };
@@ -94,16 +96,17 @@ public:
             m.ride.step(now, dt, &course);
             if (!m.ride.here()) continue;
             const State& s = m.ride.state();
-            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); m.before = s.pos; }
+            if (m.ride.moved()) { m.wake = {}; m.limbs.clear(); m.sink = 0; m.body.reset(); m.before = s.pos; }
             const Ground g = course.sample(s.pos.x, s.pos.y);
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
             const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink;  // further off the ride itself says how deep
-            m.sink += (deep - m.sink) * dt / 0.05;
+            if (s.fall != Fall::None && !s.airborne) m.sink += (Snow::lying(g.surface) - m.sink) * dt / 0.25;  // as the player does
+            else m.sink += (deep - m.sink) * dt / 0.05;
             riders.trails.note(track + each.first, s, tuning_, g, near);
         }
     }
     // Once a frame, after Riders::draw, which it adds to. `blend` is how far the frame is between the last two steps.
-    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
+    void draw(Riders& riders, Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
         for (auto& each : all_) {
             Member& m = each.second;
             if (!m.ride.here()) continue;
@@ -111,12 +114,17 @@ public:
             s.pos = m.before + (s.pos - m.before) * blend;
             const double away = length(s.pos - eye);
             m.body.lively = false;  // that is the player's
+            m.body.guest = true;
             m.body.scarf = away < 65;  // further off its ends are too small to see
             m.body.goofy = m.ride.moment().goofy;
             m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
+            rider::tumble(m.body, s, course, snow, dt, m.sink, m.limbs);
             const rider::BonePose& skull = m.body.pose[rider::Head];
             const Vec3 top = skull.pos + skull.turn * Vec3{0, 0, 0.3};
             m.head = s.pos + (s.heading * top.x + cross(s.up, s.heading) * top.y + s.up * top.z) * m.outfit.tall;
+            // Somebody lying down has a back or a board higher than the head, and a name should cover neither.
+            if (s.fall != Fall::None)
+                for (int b = rider::Board; b < rider::ScarfA1; ++b) { const Vec3& p = m.body.pose[size_t(b)].pos; m.head.z = std::max(m.head.z, s.pos.z + s.heading.z * p.x + cross(s.up, s.heading).z * p.y + s.up.z * p.z + 0.3); }
             if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye, m.ride.strength());
         }
     }
