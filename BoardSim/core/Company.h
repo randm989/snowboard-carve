@@ -111,6 +111,7 @@ public:
             s.pos = m.before + (s.pos - m.before) * blend;
             const double away = length(s.pos - eye);
             m.body.lively = false;  // that is the player's
+            m.body.guest = true;
             m.body.scarf = away < 65;  // further off its ends are too small to see
             m.body.goofy = m.ride.moment().goofy;
             m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
