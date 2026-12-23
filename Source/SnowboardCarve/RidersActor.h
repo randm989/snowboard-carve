@@ -28,8 +28,8 @@ public:
 	/** The snow was put back as it was at a saved spot. */
 	void Restored(const board::State& State);
 
-	/** After each step of the ride. True when the player has just ridden into somebody. */
-	bool Step(const board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
+	/** After each step of the ride. True when the player has just ridden into somebody. A brush only tips State a little. */
+	bool Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. */
 	void Draw(board::Snow& Snow, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
 

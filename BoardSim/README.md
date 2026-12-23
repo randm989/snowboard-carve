@@ -160,11 +160,11 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
 ## Other riders
 
-`core/Riders.h` puts other people on the hill. Each rides the same board physics as the player, steered by `core/Pilot.h`, or by `TrailRider` on the mountain's lines through the trees. `Riders::wanted` says how many: about 12 on the bunny hill, 7 to 9 on the groomed runs, 1 or 2 among trees and on the hard levels. On the mountain it follows `terrainAt().crowd`. There is nobody else in a lesson.
+`core/Riders.h` puts other people on the hill. Each rides the same board physics as the player, steered by `core/Pilot.h`, or by `TrailRider` on the mountain's lines through the trees. `Riders::wanted` says how many: about 12 on the bunny hill, 6 to 8 on the groomed runs, 1 or 2 among trees and on the hard levels. On the mountain it follows `terrainAt().crowd`. There is nobody else in a lesson.
 
 A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show off), up to three `Trait`s that push it one way or another, and a `Mood` that comes from energy and confidence, which change as they ride, fall and rest. So a tired beginner sits down often, and a reckless one falls and is nervous for a while. Friends wait for each other, beginners on easy hills may follow a teacher in a line, and people look up, wave or flinch when the player comes close.
 
-Riding into somebody at more than `RidersTuning::hard` sets `struck`, and the host makes it a fall for the player. Somebody who runs into the player only falls themselves, and they all try to keep clear.
+The hill is shared, but a fall should be the player's own doing. People below hear a board coming and leave its way, keep to the other part of the run, and stop only at the sides. A brush tips the player a little (`nudge`). Only riding squarely into somebody, faster than `RidersTuning::firm`, sets `struck`, and the host makes that a fall. Somebody who runs into the player falls alone. After changing any of this, compare finishing with and without people.
 
 They are made to be cheap, so that there can be many. At most `RidersTuning::real` of them, those nearest the player, ride the real physics. The rest glide along the line they mean to ride, with the lean it takes, and now and then fall. Beyond 12 m a figure is made again only with each new pose, twelve times a second. Only somebody who goes down close by gets the loose ragdoll body, and nobody but the player has a hanging scarf.
 

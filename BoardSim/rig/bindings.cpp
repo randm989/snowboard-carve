@@ -159,6 +159,8 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     }
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
+    sim.s.leanRate += riders->nudge;  // brushed by somebody
+    riders->nudge = 0;
     if (riders->struck) {  // riding into somebody ends the ride for both
         riders->struck = false;
         if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
