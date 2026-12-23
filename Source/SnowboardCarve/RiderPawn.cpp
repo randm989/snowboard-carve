@@ -2,9 +2,9 @@
 
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineGlobals.h"
@@ -29,7 +29,9 @@
 #include "RidersActor.h"
 #include "SceneryActor.h"
 #include "SnowCover.h"
+#include "Styling/CoreStyle.h"
 #include "TestCourse.h"
+#include "Widgets/Layout/SBorder.h"
 
 namespace
 {
@@ -84,9 +86,14 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
-	if (Together->HostsAtOnce() || Together->JoinsAtOnce())
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
 		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
+		// Laid over the window, because a few pictures come out before the HUD, and M_Ink replaces the pass that
+		// would draw a camera fade.
+		Cover = SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(FColor(231, 220, 200))).Visibility(EVisibility::HitTestInvisible); // ui::paper
+		Viewport->AddViewportWidgetContent(Cover.ToSharedRef(), 100);
 		CoverStart(0.0);
 	}
 
@@ -120,9 +127,10 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StoreSettings();
 	Together.Reset(); // says goodbye
-	if (CoverLeft > 0.0)
+	if (Cover)
 	{
-		GAreScreenMessagesEnabled = true;
+		CoverLeft = 0.0;
+		CoverStart(0.0);
 	}
 	Film->PutAway();
 	DualSense.Close();
@@ -600,8 +608,18 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 
 void ARiderPawn::CoverStart(double DeltaSeconds)
 {
+	if (!Cover)
+	{
+		return;
+	}
 	if (CoverLeft <= 0.0)
 	{
+		GAreScreenMessagesEnabled = true;
+		if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport())
+		{
+			Viewport->RemoveViewportWidgetContent(Cover.ToSharedRef());
+		}
+		Cover.Reset();
 		return;
 	}
 	const board::Together& Session = Together->Session;
@@ -611,13 +629,8 @@ void ARiderPawn::CoverStart(double DeltaSeconds)
 	{
 		CoverLeft = FMath::Max(0.0, CoverLeft - DeltaSeconds);
 	}
-	GAreScreenMessagesEnabled = CoverLeft <= 0.0; // Unreal writes about its unfinished light across the picture
-	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	if (Player && Player->PlayerCameraManager)
-	{
-		const FLinearColor Paper(FColor(231, 220, 200)); // ui::paper
-		Player->PlayerCameraManager->SetManualCameraFade(static_cast<float>(FMath::Min(1.0, CoverLeft / 0.7)), Paper, false);
-	}
+	GAreScreenMessagesEnabled = false; // Unreal writes about its unfinished light across the picture
+	Cover->SetRenderOpacity(static_cast<float>(FMath::Min(1.0, CoverLeft / 0.7)));
 }
 
 void ARiderPawn::Tick(float DeltaSeconds)

@@ -15,6 +15,7 @@
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
+class SWidget;
 class UCameraComponent;
 class UOpeningFilm;
 class UPoseableMeshComponent;
@@ -130,6 +131,7 @@ private:
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
 	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
 	double CoveredFor = 0.0;
+	TSharedPtr<SWidget> Cover;
 	double WatchTime = 0.0;		// left over from the last frame behind a menu
 	bool bPartWay = false;		// this ride began beside a friend, so it sets no best time
 	double Steepness = 0.0; // of the course that stands
