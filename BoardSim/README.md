@@ -53,6 +53,12 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 The model itself is not in this repository.
 
+## Controller feel
+
+`core/TriggerFeel.h` turns the force on each edge into something an adaptive trigger can play, left trigger for the left edge and right for the right. Holding an edge pushes back, scrubbing chatters at the rate the board slides, and a catch goes hard on the side that is digging in. Nothing to push on means a slack trigger, so air and metal feel empty. It reads the simulation and never changes it.
+
+`core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports.
+
 ## Not modelled yet
 
 Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
@@ -61,6 +67,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_board.cpp -o test_board && ./test_board
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_pose.cpp -o test_pose && ./test_pose
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
 
 ## Browser test page
 

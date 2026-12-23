@@ -2,6 +2,7 @@
 
 #include "BoardSim.h"
 #include "CoreMinimal.h"
+#include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
 #include "KeyAxis.h"
 #include "RiderPose.h"
@@ -29,6 +30,7 @@ class ARiderPawn : public APawn
 public:
 	ARiderPawn();
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	const board::State& GetState() const { return Sim.s; }
@@ -36,6 +38,7 @@ public:
 	double GetMaxLean() const { return Sim.tune.maxLean; }
 	int32 GetCourseNumber() const { return CourseNumber; }
 	double GetRideTime() const { return RideTime; }
+	bool HasDualSense() const { return DualSense.IsConnected(); }
 	double GetFinishTime() const { return FinishTime; }
 
 	/** Toes on the left. Changes which way the rider faces, not the physics. */
@@ -51,10 +54,12 @@ private:
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
-	void Rumble();
+	void SendFeel(double DeltaSeconds);
 
 	board::BoardSim Sim;
 	rider::Animator Animator;
+	board::TriggerFeel Feel;
+	FDualSensePad DualSense;
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;

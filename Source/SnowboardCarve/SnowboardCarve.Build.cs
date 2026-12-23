@@ -9,6 +9,11 @@ public class SnowboardCarve : ModuleRules
 		bUseUnity = false; // a handful of small files
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent" });
 
+		if (Target.Platform == UnrealTargetPlatform.Win64)
+		{
+			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib" }); // the PS5 controller
+		}
+
 		// The board physics and courses are shared with the tests and the browser test page.
 		string BoardSim = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "BoardSim"));
 		PublicIncludePaths.Add(Path.Combine(BoardSim, "core"));
