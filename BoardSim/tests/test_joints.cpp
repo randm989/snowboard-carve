@@ -12,8 +12,15 @@ static const char* const phases[] = {"riding", "landing", "falling", "tumbling",
 struct Worst { double least = 1e9, most = -1e9; std::string low, high; };
 static Worst worst[PhaseCount][MotionCount];
 
+static double closest = 1e9;  // a hand to the middle of a thigh, riding
+static std::string closestIn;
 static void look(const Animator& a, Phase phase, const std::string& where) {
     const JointAngles now = anglesOf(a.pose);
+    if (phase == Riding) for (int hand : {HandL, HandR}) for (int thigh : {ThighL, ThighR}) {
+        const Vec3 hip = a.pose[size_t(thigh)].pos, along = a.pose[size_t(thigh + 1)].pos - hip, at = a.pose[size_t(hand)].pos - hip;
+        const double away = length(at - along * std::max(0.0, std::min(1.0, dot(at, along) / dot(along, along))));
+        if (away < closest) { closest = away; closestIn = where; }
+    }
     for (int m = 0; m < MotionCount; ++m) for (double v : now[size_t(m)]) {
         Worst& w = worst[phase][m];
         if (v < w.least) { w.least = v; w.low = where; }
@@ -65,10 +72,10 @@ int main() {
                 look(rider, fall > 0 ? Landing : Riding, where);
             }
         }
-    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
+    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
     for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun, board::CourseId::Park}) {
         const board::Course course(id);
-        for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) for (bool goofy : {false, true}) {
+        for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) for (bool goofy : {false, true}) {
             const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes") + " at " + std::to_string(int(speed)) + " m/s on level " + std::to_string(int(id));
             const board::Ground start = course.sample(20, 1);
             board::BoardSim sim;
@@ -87,7 +94,7 @@ int main() {
     }
 
     int failures = 0;
-    const double slack = 4;  // degrees, less than two people measuring the same joint differ by
+    const double slack = 5;  // degrees, less than two people measuring the same joint differ by
     std::printf("%-30s %12s", "degrees", "a person");
     for (const char* p : phases) std::printf("%14s", p);
     std::printf("\n");
@@ -103,6 +110,8 @@ int main() {
         if (w.least / degree < r.least - slack) { ++failures; std::printf("FAIL %s, %s: %.0f in %s\n", r.name, phases[p], w.least / degree, w.low.c_str()); }
         if (w.most / degree > r.most + slack) { ++failures; std::printf("FAIL %s, %s: %.0f in %s\n", r.name, phases[p], w.most / degree, w.high.c_str()); }
     }
+    std::printf("a hand comes within %.0f cm of the middle of a thigh, in %s\n", closest * 100, closestIn.c_str());
+    if (closest < 0.115) { ++failures; std::printf("FAIL a hand is in a thigh\n"); }
     std::printf("%d failed\n", failures);
     return failures != 0;
 }

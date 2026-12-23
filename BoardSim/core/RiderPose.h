@@ -146,14 +146,17 @@ public:
         if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) {
             const Shape up = shapeOf(face);
-            assemble(mix(lying_, up, smooth(riseTime_ / gather)), face, true);
+            // A little closer each frame, from wherever the last one got to.
+            const double before = smooth((riseTime_ - dt) / gather), after = smooth(riseTime_ / gather);
+            assemble(mix(lying_, up, clamp((after - before) / std::max(1e-6, 1 - before), 0, 1)), face, true);
             // Halfway between two poses is not always one a body can make, so the joints have a say.
             const Shape half = shapeOf(face);
             const Quat frame = facing(s);
             const auto world = [&](Bone b) { return BonePose{s.pos + frame * pose[size_t(b)].pos, frame * (b == Board ? half.board.turn : pose[size_t(b)].turn)}; };
-            doll_.start(world, world, {}, 1.0 / 60);
+            doll_.start(world, world, {}, 1.0 / 60, 150);
             doll_.awake = false;
-            assemble(body(s), face, true);
+            lying_ = body(s);
+            assemble(lying_, face, true);
         }
         hangScarf(s, held);
     }
@@ -170,7 +173,7 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, strain_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -194,7 +197,8 @@ private:
         const double pace = clamp(speed / 10, 0, 1);
         const double along = dot(s.vel, s.heading) * face, across = dot(s.vel, right) * face, rise = dot(s.vel, s.up);
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
-        const double shaken = clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1);
+        strain_ += (clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1) - strain_) * (1 - std::exp(-dt / 0.12));
+        const double shaken = strain_;
         swing_ += dt * (7 + 5 * shaken);
         // Which way the body is going over, and how much of it to throw the other way: +1 is
         // toppling over the toes. The arms point the player at the side that would save it.
@@ -202,8 +206,11 @@ private:
         topple_ += (over - topple_) * (1 - std::exp(-dt / 0.10));
 
         Figure f;
-        f.boardForward = edge;
-        f.board = {0, 0, std::fabs(std::sin(edge)) * tune.halfWidth};
+        // Ankles in boots, knees and hips can only stand a body so far off a tipped board. Past that,
+        // in the last moments of going over, the falling body takes the board with it.
+        const double tipped = lean + within(edge - lean, -0.95, 0.95);
+        f.boardForward = tipped;
+        f.board = {0, 0, std::fabs(std::sin(tipped)) * tune.halfWidth};
         // Knees take a moment to give, so a landing sinks in rather than snapping down.
         press_ += ((s.airborne ? 0 : clamp(s.load / tune.gravity - 1, -0.6, 3)) - press_) * (1 - std::exp(-dt / 0.06));
         const double press = press_;
@@ -218,7 +225,7 @@ private:
         // Legs: standing easily at rest, lower with speed, edge and load, tucked in the air
         // and reaching for the ground on the way down.
         double crouch = 0.07 + 0.07 * pace + 0.12 * carve + 0.10 * scrape + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
-        if (s.airborne) crouch = 0.24 - 0.14 * smooth(-rise / 4);
+        if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
         const double height = 0.95 - crouch;
 
         // Hips go into the turn further than the chest does, so the body bends over the edge:
@@ -264,7 +271,7 @@ private:
             const bool front = which * ahead > 0;
             Vec3 h{which * (0.36 + 0.06 * pace), 0.16, -0.36};
             if (front) h = h + Vec3{which * 0.06, 0.02, 0.10};
-            h = h + Vec3{0, 0.20, 0.10} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
+            h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
@@ -957,6 +964,7 @@ private:
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
+        if (grounded_) eased_ = {};
         f.hips = f.hips + eased_.pos * 0.85;
         hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn;
         easeLegs(f.hips, hipsTurn, feet, knees);
@@ -993,6 +1001,7 @@ private:
             Vec3 target = middle + chest.turn * aim;
             const double floor = grounded_ ? 0.05 : 0.06;
             target.z = std::max(target.z, floor);
+            for (int k = 0; k < 2; ++k) target = clearOf(target, pose[size_t(k ? ThighR : ThighL)].pos, pose[size_t(k ? CalfR : CalfL)].pos, 0.15);
             const Vec3 from = pose[size_t(upper)].pos;
             const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)}, which);
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
@@ -1077,6 +1086,13 @@ private:
                 hips = hips + unit(gap) * (d - clamp(d, 0.30, (thigh + calf) * 0.985));
             }
         }
+    }
+
+    // A hand rests on a thigh, not in it.
+    static Vec3 clearOf(const Vec3& hand, const Vec3& hip, const Vec3& knee, double room) {
+        const Vec3 along = knee - hip, near = hip + along * clamp(dot(hand - hip, along) / dot(along, along), 0, 1);
+        const double away = length(hand - near);
+        return away < room ? near + unit(hand - near) * room : hand;
     }
 
     // Which way an elbow points with the hand at `reach` from the shoulder, in the chest's axes. As

@@ -30,7 +30,7 @@ public:
 
     // Starts from a pose and the one `dt` before it, given in the world.
     template <class PoseAt>
-    void start(const PoseAt& now, const PoseAt& before, const Vec3& speed, double dt) {
+    void start(const PoseAt& now, const PoseAt& before, const Vec3& speed, double dt, int fitting = 30) {
         for (int i = 0; i < PartCount; ++i) {
             const Bone bone = parts()[i].bone;
             const BonePose a = before(bone), b = now(bone);
@@ -41,7 +41,7 @@ public:
             body_[i].rate = cap(spin(b.turn * a.turn.inverse()) * (1 / dt), 12);
         }
         for (Plane& p : under_) p = {{0, 0, -1e6}, {0, 0, 1}};
-        for (int k = 0; k < 30; ++k) hold();  // a drawn pose does not quite fit the joints
+        for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
         topple = {};
         touched = false;

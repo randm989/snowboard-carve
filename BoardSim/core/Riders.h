@@ -312,6 +312,7 @@ private:
         p.heart = part(p.random(0.45, 1) + 0.2 * (p.nature.nerve - 0.5));
         dress(p);
         p.animator = rider::Animator(p.random() < 0.35, 12);
+        p.animator.lively = false;  // the body's give and the board's flex are for the player
         return made;
     }
     // Clothes say a little about who is in them.
