@@ -61,7 +61,10 @@ private:
         q.y += s.fy * along + s.fx * right;
         return q;
     }
-    void found(const char* name, const Spot& s, double near) { m_.places.push_back({name, s.x, s.y, near}); }
+    // tall: how high up the middle of it is.
+    void found(const char* name, const Spot& s, double near, Place::Kind kind, double pull, double tall, double radius) {
+        m_.places.push_back({name, s.x, s.y, near, m_.bare(s.x, s.y) + tall, radius, pull, kind, -1, false});
+    }
     void open(const Spot& s, double r) { m_.openings_.push_back({s.x, s.y, r}); }
     void put(Thing::Kind kind, const Spot& s, double turn = 0, double scale = 1, double sink = 0, double tilt = 0) {
         m_.things.push_back({kind, s.x, s.y, m_.bare(s.x, s.y) - sink, std::atan2(s.fy, s.fx) + turn, scale, tilt});
@@ -164,7 +167,7 @@ private:
         put(Thing::Skis, s, 0.4);
         block(s, 0.25, 0.25, m_.bare(s.x, s.y) + 1.6);
         open(s, 3);
-        found("Crossed Skis", s, 9);
+        found("Crossed Skis", s, 9, Place::Oddity, 0.5, 0.8, 1);
     }
 
     // What The Creek is named for: a stream under ice beside the line, with a frozen fall halfway.
@@ -188,7 +191,7 @@ private:
             put(Thing::RockSplit, r, side, 1.3, 0.2);
             block(r, 0.9, 0.9, m_.bare(r.x, r.y) + 1.0);
         }
-        found("The Frozen Fall", s, 16);
+        found("The Frozen Fall", s, 16, Place::Ice, 0.8, 1, 9);
     }
 
     // Three firs far older than the rest.
@@ -200,7 +203,7 @@ private:
         const Spot b = shift(s, 9, 6), c = shift(s, 4, -9);
         m_.planted_.push_back({float(b.x), float(b.y), 1.9f, 0.7f, 2});
         m_.planted_.push_back({float(c.x), float(c.y), 1.7f, 0.1f, 1});
-        found("The Old Ones", s, 14);
+        found("The Old Ones", s, 14, Place::Trees, 0.6, 6, 8);
     }
 
     // Two leaning stones with the line between them.
@@ -210,7 +213,7 @@ private:
         boulder(shift(s, 0, -6.4), 0.3, 2.6);
         boulder(shift(s, 0.8, 6.4), 2.2, 2.3);
         open(s, 9);
-        found("The Eye of the Needle", s, 6);
+        found("The Eye of the Needle", s, 6, Place::Rocks, 0.7, 1.5, 5);
     }
 
     void foxDen() {
@@ -221,7 +224,7 @@ private:
         put(Thing::RockLow, shift(s, -1.2, -1.3), 0.6, 1.1, 0.1);
         block(shift(s, -1.2, -1.3), 0.8, 0.8, m_.bare(s.x, s.y) + 0.8);
         put(Thing::Fox, s, 2.4);
-        found("The Sleeping Fox", s, 8);
+        found("The Sleeping Fox", s, 8, Place::Oddity, 0.4, 0.4, 2.5);
     }
 
     // A ring of snowmen in a clearing, all looking at the middle.
@@ -235,7 +238,7 @@ private:
             put(Thing::Snowman, q, a + 3.14159265, 0.85 + 0.3 * grow::chance(i, 4, 91));
             block(q, 0.4, 0.4, m_.bare(q.x, q.y) + 1.3);
         }
-        found("The Quiet Ones", s, 13);
+        found("The Quiet Ones", s, 13, Place::Clearing, 0.8, 0.8, 7);
     }
 
     void lostMitten() {
@@ -243,7 +246,7 @@ private:
         if (!s.good) return;
         put(Thing::Mitten, s, 0.5);
         open(s, 2.5);
-        found("The Lost Mitten", s, 6);
+        found("The Lost Mitten", s, 6, Place::Oddity, 0.3, 0.8, 0.5);
     }
 
     // A door in its frame, on its own in the woods, standing open.
@@ -253,7 +256,7 @@ private:
         put(Thing::Door, s);
         for (double side : {-1.0, 1.0}) block(shift(s, 0, side * 0.95), 0.12, 0.12, m_.bare(s.x, s.y) + 2.3);
         for (int i = -2; i <= 3; ++i) open(shift(s, i * 5, 0), 3.6);
-        found("The Back Door", s, 9);
+        found("The Back Door", s, 9, Place::Oddity, 0.8, 1.1, 1.5);
     }
 
     // A knoll with a bench, and the trees below it cleared for the view.
@@ -267,7 +270,7 @@ private:
         block(bench, 0.3, 0.95, m_.bare(bench.x, bench.y) + 0.5);
         put(Thing::Cairn, cairn);
         block(cairn, 0.4, 0.4, m_.bare(cairn.x, cairn.y) + 1.3);
-        found("The Lookout", s, 11);
+        found("The Lookout", s, 11, Place::View, 0.7, 0.6, 5);
     }
 
     // Dug into the hill, so snow has drifted level with the back of its roof. Yes, you can.
@@ -285,7 +288,7 @@ private:
         block(s, 2.75, 2.9, ground + 2.3, -0.045, surfaces::powder);
         block(shift(s, -0.6, 2.0), 0.3, 0.3, ground + 3.3);  // the chimney
         for (int i = -4; i <= 6; ++i) open(shift(s, i * 5, 0), 7.5);
-        found("Trapper's Hut", s, 17);
+        found("Trapper's Hut", s, 17, Place::Hut, 1, 1.5, 5);
     }
 
     // A gully with walls to turn on. The line runs down the middle of it.
@@ -301,7 +304,7 @@ private:
             return z + (floor - deep + up - z) * in;
         }, [](double, double) { return 0.0; });
         for (int i = 0; i < n; i += 6) m_.openings_.push_back({p[size_t(i)].x, p[size_t(i)].y, 12});
-        found("The Trough", {p[size_t(n / 3)].x, p[size_t(n / 3)].y, 1, 0, true}, 13);
+        found("The Trough", {p[size_t(n / 3)].x, p[size_t(n / 3)].y, 1, 0, true}, 13, Place::Gully, 0.9, 0.5, 14);
     }
 
     // What is left of a lift that nobody remembers.
@@ -316,7 +319,7 @@ private:
         m_.things.push_back({Thing::OldChair, chair.x, chair.y, m_.bare(chair.x, chair.y) + 2.55, std::atan2(s.fy, s.fx) + 0.7, 1, 0.12});  // half sunk in the snow
         block(chair, 0.4, 0.9, m_.bare(chair.x, chair.y) + 0.8);
         for (int i = -4; i <= 4; ++i) open(shift(s, i * 7, 0), 7);
-        found("The Old Lift", s, 18);
+        found("The Old Lift", s, 18, Place::Oddity, 0.8, 4, 8);
     }
 
     void splitRock() {
@@ -325,7 +328,7 @@ private:
         boulder(shift(s, 0, -4.1), 0.2, 3.6);
         boulder(shift(s, 0.5, 4.1), 3.3, 3.8);
         for (int i = -3; i <= 4; ++i) open(shift(s, i * 4, 0), i ? 3.5 : 8);
-        found("Split Rock", s, 12);
+        found("Split Rock", s, 12, Place::Rocks, 0.6, 2, 5);
     }
 
     // An old trunk across a dip, worn flat and icy on top. It starts level with the snow.
@@ -337,7 +340,7 @@ private:
         m_.things.push_back({Thing::Log, s.x, s.y, z0 + 7 * slope, std::atan2(s.fy, s.fx), 1, std::atan(slope)});
         block(s, 7, 0.42, z0 + 7 * slope, slope, mix(surfaces::groomed, surfaces::metal, 0.9));
         for (int i = -5; i <= 5; ++i) open(shift(s, i * 4, 0), 4);
-        found("The Long Log", s, 12);
+        found("The Long Log", s, 12, Place::Oddity, 0.7, 0.5, 7);
     }
 
     // Flat ice, swept for a game that somebody left.
@@ -354,7 +357,7 @@ private:
             for (double side : {-0.9, 0.9}) block(shift(g, 0, side), 0.08, 0.08, level + 0.9);
         }
         open(s, 19);
-        found("Still Pond", s, 16);
+        found("Still Pond", s, 16, Place::Ice, 0.8, 0.3, 13);
     }
 };
 
@@ -366,6 +369,12 @@ inline void Mountain::layPlaces() {
     planted_.clear();
     cut_ = Wear{};
     PlaceMaker(*this).make();
+    for (size_t i = 0; i < trails.size(); ++i) {
+        const Trail& t = trails[i];
+        if (t.groomed || t.points.size() < 20) continue;
+        const Trail::Point p = t.points[8];
+        places.push_back({t.name, p.x, p.y, 4, bare(p.x, p.y) + 1, 5, 0.6, Place::Line, int(i), false});
+    }
 }
 
 }  // namespace board
