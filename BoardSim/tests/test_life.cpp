@@ -68,6 +68,28 @@ int main(int count, char** given) {
         for (int k = 0; k < 40 && ran < 8; ++k) { o.life.hareNow(); o.ride(0.5, 6); if (o.life.hareAbout()) { const Vec3 a = o.life.harePlace(); o.ride(4, 6); if (o.life.hareAbout()) ran = std::max(ran, length(o.life.harePlace() - a)); } }
         CHECK(ran > 8, "a hare runs %.0f m from the rider", ran);
     }
+    // Bears keep off the way ahead, whichever they are doing, and leave tracks. None come to the bunny hill.
+    if (only <= 0) {
+        int came = 0, tries = 0; double nearest = 1e9, farthest = 0; int prints = 0; bool seen[6] = {};
+        for (CourseId id : {CourseId::TreeRun, CourseId::Gully, CourseId::LongCarve, CourseId::Mountain}) for (int k = 0; k < 3; ++k) {
+            Outing o(id); ++tries; o.ride(1 + k, 8); o.life.bearNow(); bool here = false; Vec3 first;
+            for (int i = 0; i < 80; ++i) { o.ride(0.25, 8, 0, 2); if (!o.life.bearCount()) { if (here) break; o.life.bearNow(); continue; }
+                const Vec3 at = o.life.bearPlace(); if (!here) { first = at; ++came; } here = true; seen[o.life.bearDoing()] = true;
+                nearest = std::min(nearest, std::hypot(at.x - o.sim.s.pos.x, at.y - o.sim.s.pos.y)); farthest = std::max(farthest, length(at - first)); }
+            prints = std::max(prints, o.life.printCount());
+        }
+        CHECK(came >= tries * 2 / 3, "a bear can be found on most wild hills: %d of %d", came, tries);
+        CHECK(nearest > 4, "and none comes closer than %.1f m", nearest);
+        CHECK(farthest > 15 && seen[4] && seen[5], "they walk and run, up to %.0f m", farthest);
+        Outing o(CourseId::BunnyHill); o.life.bearNow(); o.ride(20, 8); CHECK(o.life.bearCount() == 0, "none on the bunny hill");
+    }
+    // Riding through the snowman scatters it, and a restart puts it back.
+    if (only <= 0) {
+        Outing o(CourseId::BunnyHill); CHECK(o.life.thingCount() == 1, "a snowman stands by the bunny hill");
+        const Vec3 at = o.life.thingPlace(0); const double off = at.y - o.course.trackCentre(at.x); CHECK(std::fabs(off) > 7, "%.1f m off the middle", off);
+        o.ride(at.x / 8 + 0.1, 8, off); CHECK(o.life.thingCount() == 0 && o.lumps > 6, "riding into it scatters it: %d lumps", o.lumps);
+        o.life.reset(o.sim.s); CHECK(o.life.thingCount() == 1, "and it is back next time");
+    }
     // The ride is the same with all of it going on: Life takes a const State, so there is nothing to test beyond that.
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
