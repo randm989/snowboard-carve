@@ -97,12 +97,14 @@ public:
             if (!m.ride.here()) continue;
             const State& s = m.ride.state();
             if (m.ride.moved()) { m.wake = {}; m.limbs.clear(); m.sink = 0; m.body.reset(); m.before = s.pos; }
-            const Ground g = course.sample(s.pos.x, s.pos.y);
+            Ground g = course.sample(s.pos.x, s.pos.y);
+            g.rut = s.rut;  // of the track they ride in, which they felt themselves
+            g.surface.depth = std::max(0.0, g.surface.depth + std::min(0.0, s.rut));
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
-            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink;  // further off the ride itself says how deep
+            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink + s.rut;  // further off the ride itself says how deep, and no track is drawn that they could lie in
             if (s.fall != Fall::None && !s.airborne) m.sink += (Snow::lying(g.surface) - m.sink) * dt / 0.25;  // as the player does
             else m.sink += (deep - m.sink) * dt / 0.05;
-            riders.trails.note(track + each.first, s, tuning_, g, near);
+            riders.trails.note(Trails::guests + each.first, s, tuning_, g, near);
         }
     }
     // Once a frame, after Riders::draw, which it adds to. `blend` is how far the frame is between the last two steps.
@@ -131,7 +133,6 @@ public:
 
 private:
     static constexpr double apart = 3;     // m between friends who start together
-    static constexpr int track = 1000000;  // clear of the numbers that Riders gives
     std::map<int, Member> all_;
     std::map<int, int> dyes_;
     Tuning tuning_;

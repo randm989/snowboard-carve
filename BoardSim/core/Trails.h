@@ -17,6 +17,8 @@ public:
     static constexpr double seen = 130;      // m; further off a track is thinner than a pixel
     static constexpr size_t longest = 9000;  // marks a rider's track can have, about 4 km
 
+    static constexpr int guests = 1000000;   // friends are numbered from here, clear of the numbers that Riders gives
+
     using Mark = TrackMark;
 
     // One ribbon for all of them, to draw with the material that Life uses. `version` goes up when it changes.
@@ -24,7 +26,11 @@ public:
     int version = 0;
     OldTracks* old = nullptr;  // lines from earlier rides, to draw as well
 
-    void clear() { lines_.clear(); wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version; }
+    // With `keep` the friends' tracks stay: they ride on while the player starts again.
+    void clear(bool keep = false) {
+        lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [keep](const Line& l) { return !keep || l.who < guests; }), lines_.end());
+        wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version;
+    }
     // Their track goes too, once the player is too far off to see it.
     void forget(int who) { if (Line* l = find(who)) l->over = true; }
     // The fine snow was wiped or put back as it was: lay what belongs there again.
@@ -74,6 +80,7 @@ public:
         m.ink = float(m.ink * quiet * (1 - 0.45 * trench));
         if (!pressing) m.deep = float(m.deep * (0.75 + 0.25 * trench));
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
+        m.pos.z -= s.rut;  // on the hill itself, for the ribbon
         m.joined = joined;
         m.laid = pressing;
         l->marks.push_back(m);

@@ -148,7 +148,7 @@ public:
         leaving_.clear();
         events.clear();
         keepLine();
-        trails.clear();
+        trails.clear(true);
         trails.relay();
         alone_ = alone;
         struck = false;

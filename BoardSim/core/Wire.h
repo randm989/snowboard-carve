@@ -103,6 +103,7 @@ public:
     std::vector<Bytes> packets(const Bytes& head, double now) {
         std::vector<Bytes> all;
         size_t next = 0;  // in waiting_
+        int under = 0;    // way there: sent, and not known to have arrived
         const double again = std::max(0.06, 1.3 * trip_ + 3 * uneven_ + 0.02);
         for (;;) {
             Bytes b = head;
@@ -118,11 +119,13 @@ public:
                 loose_.pop_front();
             }
             if (!loose_.empty() && loose_.front().size() + 3 + bare > Link::most) loose_.pop_front();  // too big ever to go
-            for (; next < waiting_.size() && next < size_t(room_); ++next) {
+            // One that is missing holds up only itself. The other side keeps the 32 after it.
+            for (; next < waiting_.size() && next < 33 && under < int(room_); ++next) {
                 Out& o = waiting_[next];
-                if (o.heard || (o.times && !o.passed && now - o.when < again)) continue;
+                if (o.heard) continue;
+                if ((o.times && !o.passed && now - o.when < again)) { ++under; continue; }
                 if (b.size() + o.bytes.size() + 7 > Link::most) break;
-                if (o.times && now - eased_ > trip_) { room_ = std::max(4.0, room_ * 0.7); eased_ = now; }  // the way is crowded
+                if (o.times && now - eased_ > trip_) { room_ = std::max(8.0, room_ * 0.8); eased_ = now; }  // the way is crowded
                 b.push_back(o.last ? Last : Piece);
                 wire::put(b, first_ + uint32_t(next), 4);
                 wire::put(b, o.bytes.size(), 2);
@@ -130,6 +133,7 @@ public:
                 o.when = now;
                 o.passed = false;
                 ++o.times;
+                ++under;
             }
             if (b.size() == bare && (!all.empty() || (!owed_ && now - spoke_ < 0.25))) return all;
             owed_ = false;

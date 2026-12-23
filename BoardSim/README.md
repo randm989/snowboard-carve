@@ -270,7 +270,7 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_names.cpp -o test_names && ./test_names
 
-`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is; `&scarf=1` to `&scarf=7` gives the player another colour. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is; `&scarf=1` to `&scarf=7` gives the player another colour. `stress_together` rides eight whole machines for as long as you like while they quit, crash, lose the network and change hills, and compares the snow after every ride; it takes minutes, so it is not among the quick tests. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
 
 ## The fall coach
 
