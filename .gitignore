@@ -91,3 +91,5 @@ Content/Models/
 Content/Movies/
 Content/SoundPicked/
 models.json
+
+BoardSim/data/private/
