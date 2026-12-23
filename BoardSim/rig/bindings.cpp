@@ -469,6 +469,17 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    // Scripted friends stand in for real ones, to try the menu with.
+    static ui::FriendsView friends;
+    if (friendCount) {
+        static const char* names[] = {"Ada", "Ben", "Cleo", "Dov"};
+        friends = {};
+        friends.ready = true;
+        friends.stage = pretend ? ui::FriendsView::Hosting : ui::FriendsView::Alone;
+        for (const auto& m : company.members()) friends.here.push_back({uint64_t(m.first), names[m.first % 4]});
+        if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
+        v.friends = &friends;
+    }
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }
@@ -509,7 +520,14 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
-    else placed = false;
+    else if (c.friends == ui::Commands::GoTo) {
+        Vec3 at, way;
+        double speed = 0;
+        placed = company.find(int(c.who), at, way, speed);
+        if (placed) { spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+    } else placed = false;
+    if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
+    if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
     if (c.saveSpot) {
         if (down) looking = !looking;  // there is no balance to save
         else marked = spots.save(wholeRide(), hands);

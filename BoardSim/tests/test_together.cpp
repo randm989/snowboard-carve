@@ -70,7 +70,8 @@ struct Machine {
     size_t line = 0;
     double jolt = 0, offset = 0, quiet = 0;
     std::map<int, Vec3> seen, went;
-    bool resting = false;
+    bool resting = false, paused = false;
+    double pressing = 0;  // ms, the longest
 
     explicit Machine(double off) : offset(off) { m.load(file.data(), file.size()); }
     void go(int to) {
@@ -105,10 +106,10 @@ struct Machine {
             go(with.course());
             with.standing(*course);
         }
-        if (course && !resting) {
+        if (course && !resting && !paused) {
             const Input in = number == mountain ? guide.ride(sim.s, sim.tune, dt) : (*pilot)(sim.s, dt);
             sim.step(in, ground(sim.s.pos.x, sim.s.pos.y), dt);
-            with.ride(sim.s, in, false);
+            with.ride(sim.s, in, false, now);
             const bool still = sim.s.fall != Fall::None && length(sim.s.vel) < 0.3;
             if (still || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
         }
@@ -125,7 +126,10 @@ struct Machine {
     }
     void frame(double now) {
         with.step(now);
-        if (with.snowDue(sim.s.pos, !resting)) with.press(m, tracks, sim.s.pos, !resting);
+        if (!with.snowDue(sim.s.pos, !resting)) return;
+        const auto from = std::chrono::steady_clock::now();
+        with.press(m, tracks, sim.s.pos, !resting);
+        pressing = std::max(pressing, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
     }
     // Every cell, to the last bit.
     uint64_t digest() const {
@@ -158,7 +162,7 @@ static void pretend(const Weather& w) {
     ben.with.look(*links[1], now);
     run(0.01);
     CHECK(ben.with.near().empty(), "nobody is found while nobody hosts");
-    host.with.host(*links[0], names[0], bunny, *host.course);
+    host.with.host(*links[0], names[0], bunny, *host.course, now);
     for (int i = 0; i < 6; ++i) { ben.with.look(*links[1], now); run(0.5); }
     ben.with.look(*links[1], now);
     CHECK(ben.with.near().size() == 1 && ben.with.near()[0].name == "Ada", "a host nearby is found by name");
@@ -176,6 +180,14 @@ static void pretend(const Weather& w) {
     dov.with.join(*links[3], 1, names[3], now);
     run(30);
     CHECK(dov.with.together() && dov.with.nameOf(dov.with.me()) == "Dov x" && host.with.people().size() == 4, "one more joins half way");
+    // Ben looks at a menu for a while.
+    ben.paused = true;
+    run(8);
+    CHECK(host.with.company.members().at(ben.with.me()).ride.strength() == 0, "somebody behind a menu fades from the hill");
+    ben.paused = false;
+    run(1.5);
+    const Friend& back = host.with.company.members().at(ben.with.me()).ride;
+    CHECK(back.strength() > 0.9 && !back.guessing() && length(back.state().pos - ben.sim.s.pos) < 10 + 6 * w.delay * 10, "and is back at once after it, %.1f m behind where they are", length(back.state().pos - ben.sim.s.pos));
     // Cleo's connection is cut for long enough to be given up, in the middle of a ride, and Cleo comes back.
     air.cut[3] = true;
     run(30);
@@ -194,7 +206,7 @@ static void pretend(const Weather& w) {
     run(3);
     long bytes = 0; size_t longest = 0;
     for (auto& l : links) { bytes += l->bytes; longest = std::max(longest, l->longest); }
-    std::printf("      %.0f s, %u things pressed, %.1f KB/s sent by the host, longest packet %zu, worst jolt in a step %.1f cm\n", now - 1000, host.with.pressed(), double(links[0]->bytes) / 1024 / (now - 1000), longest, 100 * std::max({host.jolt, ben.jolt, cleo.jolt, dov.jolt}));
+    std::printf("      %.0f s, %u things pressed, %.1f KB/s sent by the host, longest packet %zu, worst jolt in a step %.1f cm, longest press %.1f ms\n", now - 1000, host.with.pressed(), double(links[0]->bytes) / 1024 / (now - 1000), longest, 100 * std::max({host.jolt, ben.jolt, cleo.jolt, dov.jolt}), std::max({host.pressing, ben.pressing, cleo.pressing, dov.pressing}));
     CHECK(host.with.pressed() > 12, "rides were shared (%u)", host.with.pressed());
     for (int i = 1; i < 4; ++i) CHECK(all[size_t(i)]->with.pressed() == host.with.pressed() && all[size_t(i)]->digest() == host.digest(), "%s has the host's snow to the last bit", names[i]);
     CHECK(longest <= Link::most, "no packet is too long");
@@ -214,7 +226,7 @@ static void nonsense() {
     AirLink a(air, 1), b(air, 2), c(air, 3);
     Machine host(0), guest(0);
     host.go(mountain);
-    host.with.host(a, "Host", mountain, *host.course);
+    host.with.host(a, "Host", mountain, *host.course, 0);
     guest.with.join(b, 1, "Guest", 0);
     uint32_t luck = 11;
     const auto any = [&] { luck = luck * 1664525u + 1013904223u; return luck >> 16; };
@@ -277,7 +289,7 @@ static int program(bool hosting, int port, const char* name) {
     Machine me(hosting ? -0.3 : 0.1 * double(name[0] % 5));
     me.most = 1;
     const double begun = clockNow();
-    if (hosting) { me.go(mountain); me.with.host(link, name, mountain, *me.course); }
+    if (hosting) { me.go(mountain); me.with.host(link, name, mountain, *me.course, begun); }
     else me.with.join(link, UdpLink::local(port), name, begun);
     double done = begun, still = 0;
     while (clockNow() - begun < 100) {

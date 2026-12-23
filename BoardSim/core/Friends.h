@@ -21,18 +21,21 @@ namespace board {
 class Voice {
 public:
     static constexpr int every = 8;  // steps between packets: 15 a second, about 1 KB a second
-    // After each step. An empty answer means there is nothing to send yet.
-    std::vector<uint8_t> step(const State& s, const Input& in, bool goofy) {
-        ++tick_;
+    // After each step. An empty answer means there is nothing to send yet. `now` is a clock in seconds that
+    // also runs while the ride does not, behind a menu or in a long frame; without it the steps are the clock.
+    std::vector<uint8_t> step(const State& s, const Input& in, bool goofy, double now = -1) {
+        const double ticks = now < 0 ? tick_ + 1.0 : std::max(tick_ + 1.0, std::floor(now * Moment::perSecond));
+        if (ticks - tick_ > 60) placed_ = true;  // nothing happened meanwhile, so there is no way from there to here
+        tick_ = ticks;
         const bool placed = placed_;
         if (!picker_.pick(s, placed)) return {};
         placed_ = false;
         Moment m;
-        m.tick = tick_ & Moment::longest; m.s = s; m.twist = in.twist; m.goofy = goofy; m.placed = placed;
-        const Moment::Bytes now = m.pack();
-        std::vector<uint8_t> out(now.begin(), now.end());
+        m.tick = uint32_t(uint64_t(tick_) & Moment::longest); m.s = s; m.twist = in.twist; m.goofy = goofy; m.placed = placed;
+        const Moment::Bytes fresh = m.pack();
+        std::vector<uint8_t> out(fresh.begin(), fresh.end());
         if (spoke_) out.insert(out.end(), last_.begin(), last_.end());
-        last_ = now;
+        last_ = fresh;
         spoke_ = true;
         return out;
     }
@@ -41,7 +44,7 @@ public:
 private:
     MomentPicker picker_{every};
     Moment::Bytes last_{};
-    uint32_t tick_ = 0;
+    double tick_ = 0;
     bool spoke_ = false, placed_ = true;
 };
 
@@ -69,13 +72,17 @@ public:
         offs_.push_back(off);
         if (offs_.size() > 90) offs_.pop_front();
         heard_ = now;
-        const bool guessing = !moments_.empty() && play_ > moments_.back().when;
-        const Moment before = guessing ? at(play_) : Moment{};
+        // What comes late can change what is being shown: a guess, or a curve drawn past a moment that was missing.
+        const bool shown = !moments_.empty();
+        const Moment before = shown ? at(play_) : Moment{};
+        const double newestPut = lastPut();
         for (size_t i = 0; i < size; i += Moment::size) add(Moment::unpack(data + i));
-        if (guessing) {
+        if (shown) {
             const Moment after = at(play_);
             const Vec3 gap = before.s.pos - after.s.pos;
-            const bool jumped = length(gap) > 6 || after.s.fall != before.s.fall;
+            const bool put = lastPut() > newestPut;
+            put_ = put_ || put;
+            const bool jumped = put || length(gap) > 6 || after.s.fall != before.s.fall;
             gap_ = jumped ? Vec3{} : gap_ + gap;
             turn_ = jumped ? 0 : turn_ + yawBetween(after.s.heading, before.s.heading);
             lean_ = jumped ? 0 : lean_ + before.s.lean - after.s.lean;
@@ -90,10 +97,14 @@ public:
         if (moments_.empty()) return;
         // Time runs a touch fast or slow to get to the right distance behind, which nobody sees.
         const double want = (now - base_ - delay_) * Moment::perSecond, off = (want - play_) / Moment::perSecond;
+        const double from = play_;
         if (std::fabs(off) > 1) play_ = want;
         else play_ += dt * Moment::perSecond * (1 + std::max(-0.12, std::min(0.12, off * 1.5)));
         const double left = std::exp(-dt / tune.mend);
         gap_ = gap_ * left; turn_ *= left; lean_ *= left; edge_ *= left;
+        bool put = put_;  // somewhere else, by their own doing
+        put_ = false;
+        for (size_t i = 0; i < moments_.size(); ++i) put = put || (moments_[i].when > from && moments_[i].when <= play_ && placed(i));
         while (moments_.size() > 2 && moments_[1].when <= play_) moments_.pop_front();
         const bool flew = shown_.s.airborne;
         const Vec3 was = shown_.s.pos;
@@ -111,7 +122,7 @@ public:
         }
         air_ = s.airborne ? (flew ? air_ + dt : 0) : 0;
         s.airTime = air_;
-        moved_ = length(s.pos - was) > 6;
+        moved_ = put || length(s.pos - was) > 6;
         strength_ = std::max(0.0, std::min(1.0, strength_ + (now - heard_ > tune.lost ? -dt : dt) / 0.8));
     }
 
@@ -133,7 +144,7 @@ private:
     double turn_ = 0, lean_ = 0, edge_ = 0;  // what is left of a wrong guess
     Vec3 gap_;
     Moment shown_;
-    bool moved_ = false;
+    bool moved_ = false, put_ = false;
 
     static double yawBetween(const Vec3& a, const Vec3& b) { return std::remainder(std::atan2(b.y, b.x) - std::atan2(a.y, a.x), 6.283185307179586); }
     double unrolled(uint32_t tick) const {
@@ -151,6 +162,20 @@ private:
         if (at != moments_.begin() && (at - 1)->when == n.when) return;
         moments_.insert(at, n);
         if (moments_.size() > 200) moments_.pop_front();
+    }
+    // When they were last put somewhere, up to what is shown now.
+    double lastPut() const {
+        double when = -1;
+        for (size_t i = 0; i < moments_.size(); ++i) if (moments_[i].when <= play_ && placed(i)) when = moments_[i].when;
+        return when;
+    }
+    // They were put there, and did not ride there from the moment before. When the one that says so is lost,
+    // it shows by being further than they could have gone.
+    bool placed(size_t i) const {
+        if (moments_[i].placed || i == 0) return moments_[i].placed;
+        const Numbered &a = moments_[i - 1], &b = moments_[i];
+        const double seconds = (b.when - a.when) / Moment::perSecond;
+        return length(b.s.pos - a.s.pos) > 1 + 1.5 * std::max(length(a.s.vel), length(b.s.vel)) * seconds;
     }
     void aim() {
         std::vector<double> late(offs_.begin(), offs_.end());
@@ -171,6 +196,7 @@ private:
             const double from = moments_[i].when;
             a.tick = 0;
             b.tick = uint32_t(moments_[i + 1].when - from);
+            b.placed = placed(i + 1);
             return Moment::between(a, b, tick - from);
         }
         // Nothing newer yet: keep turning and slowing as they were, then ease to a halt.

@@ -21,7 +21,7 @@ public:
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
     struct Person { int id; std::string name; };
-    struct Near { uint64_t address; std::string name; int course; double heard; };
+    struct Near { uint64_t address; std::string name; uint32_t self; double heard; };
 
     Company company;                      // the friends, to be stepped and drawn
     std::string note;                     // the last thing that happened, for the player to read
@@ -38,8 +38,10 @@ public:
     double trip() const { return stage_ == Joined && !peers_.empty() ? peers_.begin()->second.wire.trip() : 0; }
 
     // Opens the hill to friends. `standing` is the course that the host is on.
-    void host(Link& link, const std::string& name, int number, const Course& standing) {
+    void host(Link& link, const std::string& name, int number, const Course& standing, double now) {
         leave();
+        now_ = now;
+        self_ = unlikely(now, 0);
         link_ = &link;
         stage_ = Hosting;
         name_ = clean(name);
@@ -64,8 +66,7 @@ public:
         name_ = clean(name);
         started_ = now;
         Peer& p = peers_[address];
-        // Any number that is unlikely to be the same twice, to tell this visit from an earlier one.
-        p.visit = uint32_t(std::fmod(now * 1000.0, 4.0e9)) * 2654435761u ^ uint32_t(address * 40503u) ^ ++visits_;
+        p.visit = unlikely(now, address);
         p.heard = now;
     }
     void leave() {
@@ -90,11 +91,11 @@ public:
         while (link.receive(from, b)) {
             wire::Reader r{b.data(), b.data() + b.size()};
             if (open(r) != Here) continue;
-            const int number = int(r.get(1));
             const std::string name = clean(read(r));
             if (!r.good) continue;
-            const auto n = std::find_if(near_.begin(), near_.end(), [&](const Near& a) { return a.address == from; });
-            if (n == near_.end()) near_.push_back({from, name, number, now}); else *n = {from, name, number, now};
+            // One host can answer from two addresses, when it is this same machine.
+            const auto n = std::find_if(near_.begin(), near_.end(), [&](const Near& a) { return a.self == visit_; });
+            if (n == near_.end()) near_.push_back({from, name, visit_, now}); else n->heard = now;
         }
         near_.erase(std::remove_if(near_.begin(), near_.end(), [&](const Near& a) { return now - a.heard > 4; }), near_.end());
     }
@@ -104,9 +105,9 @@ public:
     // The player was put somewhere: the top, a saved spot, beside a friend. Their last ride is over.
     void placed() { voice_.placed(); if (snow_) snow_->finish(); }
     // After each step of the ride.
-    void ride(const State& s, const Input& in, bool goofy) {
+    void ride(const State& s, const Input& in, bool goofy, double now) {
         if (!together()) return;
-        const Bytes b = voice_.step(s, in, goofy);
+        const Bytes b = voice_.step(s, in, goofy, now);
         if (!b.empty()) tell(uint8_t(me_), b, 0);
         if (snow_) snow_->note(s);
     }
@@ -203,12 +204,14 @@ private:
     std::string name_;
     int me_ = 0, next_ = 1, course_ = 0;
     unsigned turn_ = 0;
-    uint32_t visits_ = 0, print_ = 0;
+    uint32_t visits_ = 0, print_ = 0, self_ = 0;
     uint8_t round_ = 0;               // of the hill, so that nothing from the last one is taken for this one
     bool wrongHill_ = false;
     double now_ = 0, started_ = 0, asked_ = -9, looked_ = -9;
 
     static Bytes head(Kind k, uint32_t visit) { Bytes b; wire::put(b, mark, 2); wire::put(b, version, 2); b.push_back(k); wire::put(b, visit, 4); return b; }
+    // A number that is unlikely to come up twice, to tell one visit from another.
+    uint32_t unlikely(double now, uint64_t address) { return uint32_t(uint64_t(now * 1e6)) * 2654435761u ^ uint32_t(address * 40503u) ^ ++visits_; }
     static void write(Bytes& b, const std::string& s) { b.push_back(uint8_t(s.size())); b.insert(b.end(), s.begin(), s.end()); }
     static std::string read(wire::Reader& r) { const Bytes b = r.take(size_t(r.get(1))); return std::string(b.begin(), b.end()); }
     uint32_t visit_ = 0;              // of the packet being read
@@ -287,8 +290,7 @@ private:
         const int kind = open(r);
         const auto known = peers_.find(from);
         if (kind == Who && stage_ == Hosting && int(people_.size()) < seats) {
-            Bytes here = head(Here, 0);
-            here.push_back(uint8_t(course_));
+            Bytes here = head(Here, self_);
             write(here, name_);
             link_->send(from, here);
         } else if (kind == Hello && stage_ == Hosting) {

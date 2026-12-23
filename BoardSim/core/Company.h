@@ -24,6 +24,19 @@ public:
     void leave(int who) { all_.erase(who); }
     const std::map<int, Member>& members() const { return all_; }
 
+    // For going to a friend: where they are as they are seen here, which way they go and how fast. Where
+    // they have just been is the one place nearby that is sure to be clear.
+    bool find(int who, Vec3& at, Vec3& way, double& speed) const {
+        const auto f = all_.find(who);
+        if (f == all_.end() || !f->second.ride.here()) return false;
+        const State& s = f->second.ride.state();
+        const double fast = std::hypot(s.vel.x, s.vel.y);
+        way = fast > 1 ? Vec3{s.vel.x / fast, s.vel.y / fast, 0} : Vec3{1, 0, 0};
+        at = s.pos - way * std::min(2.5, fast * 0.4);  // just behind, where they have come from
+        speed = std::max(2.0, std::min(12.0, fast));
+        return true;
+    }
+
     // A packet from somebody. `who` is a small number that stays theirs.
     void receive(int who, const uint8_t* data, size_t size, double now) {
         const auto f = all_.find(who);
