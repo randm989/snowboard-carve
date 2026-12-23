@@ -153,7 +153,9 @@ private:
         double a = course_, bend = start;
         const double slew = most_ * 2.2 / std::max(2.0, v_) * step;  // the body needs time to change sides
         size_t from = first_;
+        double stony = 0;  // metres of bare rock on the way: one stone is nothing, a bed of them stops the board
         for (double d = 0; d < reach; d += step) {
+            bool stone = false;
             const double lead = v_ * 0.25, turned = bend * lead;  // aim from where a turn can begin to bite
             const double px = p.x + lead * std::cos(a + turned / 2), py = p.y + lead * std::sin(a + turned / 2);
             const double to = std::atan2(laneNear(px + ahead) + shift - py, ahead) - a - turned;
@@ -179,7 +181,9 @@ private:
                 const double dx = std::max({f.x0 - p.x, p.x - f.x1, 0.0}), dy = std::max({f.y0 - p.y, p.y - f.y1, 0.0}), gap = std::hypot(dx, dy);
                 p.near = std::min(p.near, gap + 0.03 * d);  // further off there is time to do better
                 if (gap < 0.35 && f.kind != Feature::Rock) { p.hit = d; return p; }
+                stone |= gap <= 0;
             }
+            if (stone && (stony += step) > 3) { p.hit = d; return p; }
         }
         return p;
     }
@@ -207,7 +211,8 @@ private:
         lanes_.resize(90);
         for (size_t i = 0; i < lanes_.size(); ++i) lanes_[i] = lane(lanes0_ + double(i));
         first_ = size_t(std::lower_bound(things_.begin(), things_.end(), x_ - longest_ - 2, [](const Feature* f, double at) { return f->x0 < at; }) - things_.begin());
-        aim_ = std::max(4.0, v_ * k_.look * 0.85 * (taking_ ? 0.5 : 1));
+        // Lining up for a jump or a box, it looks further ahead, to come in straight and calm.
+        aim_ = std::max(4.0, v_ * k_.look * 0.85 * (taking_ ? 1.4 : 1));
         most_ = std::min({trees_ > 10 ? 0.06 : 1.0, std::tan(k_.maxEdge) / 9, k_.lateral * g / std::max(4.0, v_ * v_)});
         const double reach = clamp(v_ * k_.look * 3.9, 12, 42);
         Path path = ride(0, reach);
@@ -243,7 +248,7 @@ private:
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;
-            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 1.5 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
+            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
         }
         wantSpeed *= clamp(1.2 - 0.1 * trees, 0.729, 1);
         if (halt) wantSpeed = 0;
@@ -293,7 +298,7 @@ private:
         brake = 0;
         const double over = v_ - wantSpeed;
         double tilt = 0;
-        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 2) && !swerving_) {
+        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4) && !swerving_) {
             const double need = clamp(downHill_ - 0.05 - 0.0045 * v_ * v_ / g + 0.102 * over, 0, 0.8);
             if (over > (braking_ ? -1 : trees_ <= 10 ? 0 : hit_ < 1e8 ? 4 : 99) && need > (braking_ ? 0.03 : 0.07)) {
                 tilt = clamp(0.30 + 0.45 * need, 0.3, k_.maxEdge);

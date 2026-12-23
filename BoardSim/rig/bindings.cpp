@@ -295,6 +295,11 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
     for (size_t k = 0; k < strips.size(); ++k) { out[k * 4] = strips[k].x0; out[k * 4 + 1] = strips[k].x1; out[k * 4 + 2] = strips[k].y0; out[k * 4 + 3] = strips[k].y1; }
     return out;
 }
+EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
+    const PaintStrip d = boxDeck(course->features[size_t(i)]);
+    out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
+    return out;
+}
 // The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
 static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
 EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
@@ -516,6 +521,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
     if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
+EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
@@ -535,6 +541,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
     if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
@@ -688,6 +695,13 @@ EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0
 EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
 EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
 EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowballs, or tells how many roll, how big and where one is, and where the nearest old one lies
+    if (now) life->rollNow();
+    const Vec3 a = life->rollPlace(), b = life->restPlace();
+    const double v[] = {double(life->rolling()), life->rollSize(), a.x, a.y, double(life->rested()), b.x, b.y};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }
 EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any

@@ -32,6 +32,7 @@
 #include "Styling/CoreStyle.h"
 #include "TestCourse.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -87,6 +88,11 @@ void ARiderPawn::BeginPlay()
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	const TSharedPtr<SWindow> Window = Viewport && !GIsEditor ? Viewport->GetWindow() : nullptr;
+	if (Window)
+	{
+		Window->SetTitle(FText::FromString(UTF8_TO_TCHAR(ui::gameName)));
+	}
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
 		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
@@ -227,9 +233,8 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
-	const board::Vec3 Facing = bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal); // downhill, also when starting sideways
-	Watch.restart(Sim.s, Facing, *Course->GetCourse());
-	LeanAim.reset(Facing);
+	Watch.restart(Sim.s, bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
+	LeanAim.reset(bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal));
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
@@ -438,6 +443,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	// Lessons name the controls of whatever was used last.
 	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
+	if (Course && Course->GetRiders())
+	{
+		Course->GetRiders()->SetVisiting(Ui.visiting());
+	}
 	if (Wanted.settingsChanged)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used

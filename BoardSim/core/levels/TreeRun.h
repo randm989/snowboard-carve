@@ -18,7 +18,8 @@ inline Layout treeRun() {
     l.rocks = {{56, 0.05}, {80, 0.03}};
     // Pillows, one to a bend, too low to stop anyone.
     l.mounds = {{120, 1, 14, 5, 0.25}, {170, 1, 14, 5, 0.25}, {218, 1, 14, 5, 0.25}, {261, 1, 14, 5, 0.28}, {338, 1, 14, 5, 0.25}};
-    l.tree(318, 8.2);  // stands across the last straight way down
+    l.tree(318, 8.2);  // these two stand across the last straight ways down
+    l.tree(350, -6.0);
     l.sections = {{0, "Look at the gaps", "Not at the trees."},
                   {80, "Follow the clearing", "Look where it bends next. Your feet will follow."},
                   {225, "Tighter", "Decide two trees ahead."},
