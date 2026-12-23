@@ -38,9 +38,12 @@ export class MountainView {
       return { groomed: !!groomed, riders, name: letters(sim, sim.trailName(i), count),
         points: doubles(sim, sim.trailPoints(i), points * 2).slice() };
     });
-    this.hidden = this.trails.filter(t => !t.groomed).length;
+    const text = at => { const b = new Uint8Array(sim.memory.buffer); return letters(sim, at, b.indexOf(0, at) - at); };
+    this.told = i => text(sim.placeTold(i));
+    this.sights = Array.from({ length: this.ready ? sim.placeCount() : 0 }, (_, i) => { const [x, y] = doubles(sim, sim.place(i), 2); return { x, y, name: text(sim.placeName(i)), line: sim.placeTrail(i) >= 0 }; });
+    this.places = this.sights.filter(p => !p.line);
     this.found = new Set();
-    try { for (const n of JSON.parse(localStorage.getItem(STORE) ?? '[]')) if (this.trails.some(t => t.name === n)) this.found.add(n); } catch { /* storage may be off */ }
+    try { for (const n of JSON.parse(localStorage.getItem(STORE) ?? '[]')) { const i = this.sights.findIndex(p => p.name === n); if (i >= 0) { this.found.add(n); sim.rememberPlace(i); } } } catch { /* storage may be off */ }
 
     // One set of corners for every square, with a rim that hangs down to hide the seams.
     const side = CELLS + 3, index = [];
@@ -149,6 +152,7 @@ export class MountainView {
     const known = this.tiles.get(key(tx, ty, size)); if (known) return known;
     this.built++;
     const step = size / CELLS, side = CELLS + 3; // one spot more all round, for slopes and the rim
+    const iced = this.sim.groundIce(tx - step, ty - step, step, side, side), ice = iced ? floats(this.sim, iced, side * side).slice() : new Float32Array(side * side);
     const g = floats(this.sim, this.sim.ground(tx - step, ty - step, step, side, side), side * side * 2);
     const pos = new Float32Array(side * side * 3), nor = new Float32Array(side * side * 3), worn = new Float32Array(side * side), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
@@ -160,7 +164,7 @@ export class MountainView {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute('worn', new THREE.BufferAttribute(worn, 1)); geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    geo.setAttribute('worn', new THREE.BufferAttribute(worn, 1)); geo.setAttribute('ice', new THREE.BufferAttribute(ice, 1));
     geo.setIndex(this.index);
     const mesh = new THREE.Mesh(geo, this.snow); mesh.receiveShadow = true; mesh.userData = { x: tx, y: ty, size, used: this.frame };
     this.group.add(mesh); this.tiles.set(key(tx, ty, size), mesh);
@@ -205,12 +209,11 @@ export class MountainView {
   // The name of a trail the first time the rider comes upon it, else null.
   discover(x, y) {
     if (!this.on) return null;
-    const i = this.sim.nearTrail(x, y, 4);
-    if (i < 0 || this.found.has(this.trails[i].name)) return null;
-    this.found.add(this.trails[i].name);
+    const i = this.sim.visit(x, y); if (i < 0) return null;
+    this.found.add(this.sights[i].name);
     try { localStorage.setItem(STORE, JSON.stringify([...this.found])); } catch { /* found again next time */ }
     if (this.map) this.paint();
-    return `${this.trails[i].name}, found ${this.found.size} of ${this.hidden}`;
+    return this.told(i);
   }
   togglePanel(open = !this.map) {
     if (!open || !this.on) { this.map?.remove(); this.map = null; return; }
@@ -243,9 +246,22 @@ export class MountainView {
       p.beginPath(); for (let i = 0; i < t.points.length; i += 8) p.lineTo(...this.spot(t.points[i], t.points[i + 1]));
       p.strokeStyle = t.groomed ? '#fffaf0' : '#b8452a'; p.lineWidth = t.groomed ? 7 : 2.5; p.stroke();
     }
+    // Names go where there is room, the lines' own last. One without room keeps only its dot.
     p.lineWidth = 4; p.strokeStyle = '#efe5d2'; p.fillStyle = '#1b1918';
+    const taken = [], write = (name, x, y, font) => {
+      p.font = font; const w = p.measureText(name).width;
+      for (const [dx, dy] of [[9, 5], [-9 - w, 5], [9, 19], [-9 - w, 19], [9, -9], [-9 - w, -9], [-w / 2, 22], [-w / 2, -12]]) {
+        const a = [x + dx, y + dy - 13, x + dx + w, y + dy + 4];
+        if (a[0] < 3 || a[2] > c.width - 3 || taken.some(b => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])) continue;
+        taken.push(a); p.strokeText(name, x + dx, y + dy); p.fillText(name, x + dx, y + dy); return;
+      }
+    };
+    const seen = this.places.filter(t => this.found.has(t.name)).map(t => [t.name, ...this.spot(t.x, t.y)]);
+    for (const [, x, y] of seen) { taken.push([x - 6, y - 6, x + 6, y + 6]); p.beginPath(); p.arc(x, y, 5, 0, 7); p.fill(); }
+    for (const [name, x, y] of seen) write(name, x, y, 'italic 600 14px system-ui');
+    for (const [, x, y] of seen) taken.push([x - 14, y - 9, x + 14, y + 9]); // so that a line's name is not taken for a place's
     for (const t of this.trails) if (!t.groomed && this.found.has(t.name)) {
-      const m = (t.points.length >> 2) * 2, [a, b] = this.spot(t.points[m], t.points[m + 1]); p.strokeText(t.name, a + 6, b); p.fillText(t.name, a + 6, b);
+      const m = (t.points.length >> 2) * 2; write(t.name, ...this.spot(t.points[m], t.points[m + 1]), '600 15px system-ui');
     }
     this.picture = c;
   }

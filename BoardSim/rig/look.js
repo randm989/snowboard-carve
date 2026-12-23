@@ -179,11 +179,12 @@ export class Look {
 
   lay(mx, my) {
     const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
+      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
     }
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
