@@ -130,6 +130,7 @@ void ARiderPawn::ResetRide()
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Animator.reset();
+	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
@@ -250,12 +251,20 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
+		const board::Input Input{RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist};
+		Sim.step(Input, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
+		Coach.record(Sim.s, Input, StepSeconds);
 	}
-	if (Sim.s.fall == board::Fall::None)
+	if (Sim.s.fall != board::Fall::None)
+	{
+		Coach.goofy = bGoofy;
+		Coach.device = Lessons.device;
+		Coach.think(*Course->GetCourse(), Sim.tune, 2); // a little each frame
+	}
+	else
 	{
 		RideTime += DeltaSeconds;
 		if (FinishTime == 0.0 && Sim.s.pos.x > Course->GetCourse()->length)
