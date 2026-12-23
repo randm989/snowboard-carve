@@ -85,17 +85,52 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 
 void ARiderPawn::ChooseCourse(int32 Number)
 {
-	CourseNumber = Number;
-	Course->Build(static_cast<board::CourseId>(Number - 1));
+	Lessons.leave();
+	Raise(static_cast<board::CourseId>(Number - 1), 1.0);
 	ResetRide();
+}
+
+void ARiderPawn::ChooseLesson(int32 Index)
+{
+	Lessons.choose(Index);
+	ResetRide();
+}
+
+void ARiderPawn::NextLesson()
+{
+	Lessons.next();
+	ResetRide();
+}
+
+/** Builds the course unless it already stands. */
+void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
+{
+	const int32 Number = static_cast<int32>(Id) + 1;
+	if (Number != CourseNumber || NewSteepness != Steepness)
+	{
+		CourseNumber = Number;
+		Steepness = NewSteepness;
+		Course->Build(Id, Steepness);
+	}
 }
 
 void ARiderPawn::ResetRide()
 {
-	const board::Ground Start = Course->GetCourse()->sample(0.0, 0.0);
-	Sim.reset(Start.point, board::onPlane({1, 0, 0}, Start.normal), StartSpeed);
+	board::LessonStart From;
+	From.x = 0.0;
+	From.speed = StartSpeed;
+	if (Lessons.current() >= 0)
+	{
+		Lessons.goofy = bGoofy;
+		Lessons.retry();
+		From = Lessons.start();
+		Raise(From.course, From.steepness);
+	}
+	Course->ShowMarks(Lessons);
+	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
+	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
-	LookDirection = ToUnreal(Sim.s.heading);
+	LookDirection = ToUnreal(board::onPlane({1, 0, 0}, Start.normal)).GetSafeNormal(); // downhill, also when starting sideways
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
@@ -128,6 +163,10 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || DualSense.WasJustPressed(dualsense::Triangle))
 	{
 		bGoofy = !bGoofy;
+		if (Lessons.current() >= 0)
+		{
+			ResetRide(); // the lesson's edges change sides
+		}
 	}
 	if (Player->WasInputKeyJustPressed(EKeys::T))
 	{
@@ -173,6 +212,18 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Twist = Stick(EKeys::Gamepad_RightX, DualSense.Get().rightX, TwistKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
+
+	// Lessons name the controls of whatever was used last.
+	const auto Used = [&](const FKey& Key, double Pad) { return FMath::Abs(DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key)) > 0.2; };
+	const dualsense::Pad& Pad = DualSense.Get();
+	if (Used(EKeys::Gamepad_LeftX, Pad.leftX) || Used(EKeys::Gamepad_RightX, Pad.rightX) || Used(EKeys::Gamepad_LeftTriggerAxis, Pad.l2) || Used(EKeys::Gamepad_RightTriggerAxis, Pad.r2))
+	{
+		Lessons.device = DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
+	}
+	else if (LeanKeys.Value != 0.0 || FeetKeys.Value != 0.0 || TwistKeys.Value != 0.0)
+	{
+		Lessons.device = board::Device::Keyboard;
+	}
 }
 
 void ARiderPawn::Tick(float DeltaSeconds)
@@ -189,6 +240,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		int32 First = 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
 		ChooseCourse(FMath::Clamp(First, 1, 4));
+		int32 Lesson = 0; // counted from 1 here, like the courses
+		if (FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson))
+		{
+			ChooseLesson(Lesson - 1);
+		}
 	}
 	ReadInput(DeltaSeconds);
 
@@ -202,6 +258,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
+		Lessons.update(Sim.s, StepSeconds);
 	}
 	if (Sim.s.fall == board::Fall::None)
 	{

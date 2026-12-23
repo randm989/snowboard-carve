@@ -89,14 +89,15 @@ void ATestCourse::BeginPlay()
 	Snow->SetLight(Sun->GetForwardVector() * (-SunLight / UE_PI), SkyLight * SkyOnWhite);
 }
 
-void ATestCourse::Build(board::CourseId Id)
+void ATestCourse::Build(board::CourseId Id, double Steepness)
 {
 	for (USceneComponent* Piece : Pieces)
 	{
 		Piece->DestroyComponent();
 	}
 	Pieces.Reset();
-	Course = MakeUnique<board::Course>(Id);
+	Marks = nullptr;
+	Course = MakeUnique<board::Course>(Id, Steepness);
 	BuildHill();
 	for (const board::Feature& Feature : Course->features)
 	{
@@ -225,6 +226,51 @@ void ATestCourse::BuildTrees()
 	{
 		AddInstances(Kinds[Kind].LoadSynchronous(), Places[Kind]);
 	}
+}
+
+void ATestCourse::ShowMarks(const board::Lessons& Lessons)
+{
+	if (Marks)
+	{
+		Marks->ClearAllMeshSections();
+	}
+	if (Lessons.markCount() == 0)
+	{
+		return;
+	}
+	FSheet Sheet;
+	// A painted band that follows the snow, just above it.
+	const auto Band = [&](double X0, double Y0, double X1, double Y1)
+	{
+		constexpr double Step = 0.5, Above = 0.04;
+		const auto On = [&](double X, double Y) { return ToWorld(X, Y, Course->hill(X, Y) + Above); };
+		const int32 NX = FMath::Max(1, FMath::CeilToInt32((X1 - X0) / Step)), NY = FMath::Max(1, FMath::CeilToInt32((Y1 - Y0) / Step));
+		for (int32 I = 0; I < NX; ++I)
+		{
+			for (int32 J = 0; J < NY; ++J)
+			{
+				const double XA = FMath::Lerp(X0, X1, double(I) / NX), XB = FMath::Lerp(X0, X1, double(I + 1) / NX);
+				const double YA = FMath::Lerp(Y0, Y1, double(J) / NY), YB = FMath::Lerp(Y0, Y1, double(J + 1) / NY);
+				Sheet.FlatTriangle(On(XA, YA), On(XA, YB), On(XB, YA));
+				Sheet.FlatTriangle(On(XA, YB), On(XB, YB), On(XB, YA));
+			}
+		}
+	};
+	for (int32 Index = 0; Index < Lessons.markCount(); ++Index)
+	{
+		const board::LessonMark Mark = Lessons.mark(Index);
+		constexpr double Thick = 0.25;
+		const double X0 = Mark.x - Mark.length / 2, X1 = Mark.x + Mark.length / 2, Y0 = Mark.y - Mark.width / 2, Y1 = Mark.y + Mark.width / 2;
+		Band(X0, Y0, X0 + Thick, Y1);
+		Band(X1 - Thick, Y0, X1, Y1);
+		Band(X0, Y0, X1, Y0 + Thick);
+		Band(X0, Y1 - Thick, X1, Y1);
+	}
+	if (!Marks)
+	{
+		Marks = AddSurface(false);
+	}
+	Sheet.Commit(Marks, URideLook::Material(ELook::Pole, this));
 }
 
 void ATestCourse::BuildPoles()
