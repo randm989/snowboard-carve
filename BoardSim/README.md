@@ -31,7 +31,7 @@ Running along the board's length clears the heap, because the raised tips ride o
 
 ## Balance strength
 
-`Tuning::balance` is the sideways upset a rider can absorb. A rider working their lean or feet is `braced` and has all of it. One who does nothing has only reflexes, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank.
+`Tuning::balance` is the sideways upset a rider can absorb, and the one number to turn for how forgiving riding is. A rider working their lean or feet is `braced` and has all of it. In soft snow they have more, because the snow on both sides of a sunk board steadies it (`cradle`). One who does nothing has only `reflexes`, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank.
 
 ## Surfaces
 
