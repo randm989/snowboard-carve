@@ -51,7 +51,7 @@ private:
 struct FriendTuning {
     double least = 0.09, most = 0.4;  // s behind the newest moment that a friend is drawn
     double guess = 0.35;              // s to carry on a ride that has gone quiet, before it eases to a halt
-    double mend = 0.15;               // s to close the gap when a guess was wrong
+    double mend = 0.15;               // s to close most of the gap when a guess was wrong
     double lost = 4;                  // s of silence before a friend fades from the hill
 };
 
@@ -75,6 +75,7 @@ public:
         // What comes late can change what is being shown: a guess, or a curve drawn past a moment that was missing.
         const bool shown = !moments_.empty();
         const Moment before = shown ? at(play_) : Moment{};
+        const Vec3 went = shown ? pace(before) : Vec3{};
         const double newestPut = lastPut();
         for (size_t i = 0; i < size; i += Moment::size) add(Moment::unpack(data + i));
         if (shown) {
@@ -84,6 +85,7 @@ public:
             put_ = put_ || put;
             const bool jumped = put || length(gap) > 6 || after.s.fall != before.s.fall;
             gap_ = jumped ? Vec3{} : gap_ + gap;
+            closing_ = jumped ? Vec3{} : closing_ + went - pace(after);  // so that they do not change speed at once either
             turn_ = jumped ? 0 : turn_ + yawBetween(after.s.heading, before.s.heading);
             lean_ = jumped ? 0 : lean_ + before.s.lean - after.s.lean;
             edge_ = jumped ? 0 : edge_ + before.s.edge - after.s.edge;
@@ -101,7 +103,12 @@ public:
         if (std::fabs(off) > 1) play_ = want;
         else play_ += dt * Moment::perSecond * (1 + std::max(-0.12, std::min(0.12, off * 1.5)));
         const double left = std::exp(-dt / tune.mend);
-        gap_ = gap_ * left; turn_ *= left; lean_ *= left; edge_ *= left;
+        // The gap closes like a spring that never swings past: it starts and ends gently.
+        const double stiff = 1.6 / tune.mend, soft = std::exp(-stiff * dt);
+        const Vec3 pull = closing_ + gap_ * stiff;
+        gap_ = (gap_ + pull * dt) * soft;
+        closing_ = (closing_ - pull * (stiff * dt)) * soft;
+        turn_ *= left; lean_ *= left; edge_ *= left;
         bool put = put_;  // somewhere else, by their own doing
         put_ = false;
         for (size_t i = 0; i < moments_.size(); ++i) put = put || (moments_[i].when > from && moments_[i].when <= play_ && placed(i));
@@ -142,7 +149,7 @@ private:
     double play_ = 0, base_ = 0, delay_ = 0.15, heard_ = 0, now_ = 0, strength_ = 0, air_ = 0;
     double lift_ = 0;
     double turn_ = 0, lean_ = 0, edge_ = 0;  // what is left of a wrong guess
-    Vec3 gap_;
+    Vec3 gap_, closing_;                     // and how fast that goes, m/s
     Moment shown_;
     bool moved_ = false, put_ = false;
 
@@ -186,20 +193,24 @@ private:
         const double want = std::max(tune.least, std::min(tune.most, usual + 1.6 * Voice::every / Moment::perSecond));
         delay_ += (want - delay_) * (want > delay_ ? 0.3 : 0.04);
     }
+    // How fast what is drawn moves at play_, m/s. That is not quite the speed it carries, least of all in a guess that eases off.
+    Vec3 pace(const Moment& here) const {
+        const Vec3 v = (at(play_ + 1).s.pos - here.s.pos) * double(Moment::perSecond);
+        return length(v) < 60 ? v : here.s.vel;  // else they are put somewhere else just then
+    }
     Moment at(double tick) const {
         size_t i = 0;
         while (i + 1 < moments_.size() && moments_[i + 1].when <= tick) ++i;
         if (tick <= moments_[i].when) return moments_[i];
-        if (i + 1 < moments_.size()) {
+        if (i + 1 < moments_.size() && !placed(i + 1)) {
             // Ticks on both sides of a roll-over, counted from the first.
             Moment a = moments_[i], b = moments_[i + 1];
             const double from = moments_[i].when;
             a.tick = 0;
             b.tick = uint32_t(moments_[i + 1].when - from);
-            b.placed = placed(i + 1);
             return Moment::between(a, b, tick - from);
         }
-        // Nothing newer yet: keep turning and slowing as they were, then ease to a halt.
+        // Nothing newer yet, or they were put somewhere else before the next one came: keep turning and slowing as they were, then ease to a halt.
         Moment m = moments_[i];
         State& s = m.s;
         const double t = (tick - moments_[i].when) / Moment::perSecond, go = t < tune.guess ? t : tune.guess + 0.3 * (1 - std::exp(-(t - tune.guess) / 0.3));

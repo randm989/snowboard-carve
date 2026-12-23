@@ -24,13 +24,14 @@ constexpr int mountain = int(CourseId::Mountain) + 1, bunny = 1;
 struct Air {
     double now = 0;
     Weather weather;
+    unsigned luck = 0;  // another one gives other delays and losses
     std::map<std::pair<uint64_t, uint64_t>, std::unique_ptr<PretendNet>> ways;
     std::map<uint64_t, bool> cut;  // unplugged
     std::vector<uint64_t> all;
     void send(uint64_t from, uint64_t to, const Bytes& b) {
         if (cut[from] || cut[to]) return;
         auto& w = ways[{from, to}];
-        if (!w) w = std::make_unique<PretendNet>(weather, uint32_t(from * 31 + to));
+        if (!w) w = std::make_unique<PretendNet>(weather, uint32_t(from * 31 + to + luck * 1000));
         w->send(b, now);
     }
 };
@@ -72,6 +73,7 @@ struct Machine {
     std::map<int, Vec3> seen, went;
     bool resting = false, paused = false;
     double pressing = 0;  // ms, the longest
+    double longest = 1e9, ridden = 0;  // s that a ride may take, and what this one has
 
     explicit Machine(double off) : offset(off) { m.load(file.data(), file.size()); }
     void go(int to) {
@@ -98,6 +100,7 @@ struct Machine {
         const Ground g = ground(x, y);
         sim.reset(g.point, onPlane(way, g.normal), 5);
         with.placed();
+        ridden = 0;
     }
     Ground ground(double x, double y) const { return number == mountain ? m.sample(x, y) : course->sample(x, y); }
     void step(double now) {
@@ -111,7 +114,8 @@ struct Machine {
             sim.step(in, ground(sim.s.pos.x, sim.s.pos.y), dt);
             with.ride(sim.s, in, false, now);
             const bool still = sim.s.fall != Fall::None && length(sim.s.vel) < 0.3;
-            if (still || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
+            ridden += dt;
+            if (still || ridden > longest || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
         }
         if (course && with.together()) {
             with.company.step(now, dt, *course, *riders, *snow);
@@ -143,10 +147,11 @@ struct Machine {
     }
 };
 
-static void pretend(const Weather& w) {
-    std::printf("Together over the %s connection:\n", w.name);
+static void pretend(const Weather& w, unsigned luck = 0) {
+    std::printf("Together over the %s connection, luck %u:\n", w.name, luck);
     Air air;
     air.weather = w;
+    air.luck = luck;
     std::vector<std::unique_ptr<AirLink>> links;
     std::vector<std::unique_ptr<Machine>> all;
     static const char* names[] = {"Ada", "Ben", "Cleo", "Dov [x]"};
@@ -356,11 +361,13 @@ static int program(bool hosting, int port, const char* name) {
     if (!link.good) return 3;
     Machine me(hosting ? -0.3 : 0.1 * double(name[0] % 5));
     me.most = 1;
+    me.longest = 40;
     const double begun = clockNow();
     if (hosting) { me.go(mountain); me.with.host(link, name, mountain, *me.course, begun); }
     else me.with.join(link, UdpLink::local(port), name, begun);
     double done = begun, still = 0;
-    while (clockNow() - begun < 100) {
+    while (true) {
+        if (clockNow() - begun > 180) return 5;  // stopping half way would only look like different snow
         const double now = clockNow();
         for (; done < now; done += dt) me.step(done);
         me.frame(now);
@@ -377,11 +384,11 @@ static int program(bool hosting, int port, const char* name) {
 }
 static void programs(const char* self) {
     std::printf("Three programs with real packets, 5%% of them thrown away:\n");
-    const std::string base = std::string(self) + " udp ";
-    FILE* p[3] = {::popen((base + "host 47787 Ada").c_str(), "r"), nullptr, nullptr};
+    const std::string base = std::string(self) + " udp ", port = " " + std::to_string(20000 + int(::getpid() % 30000)) + " ";  // so that tests at the same time do not meet
+    FILE* p[3] = {::popen((base + "host" + port + "Ada").c_str(), "r"), nullptr, nullptr};
     std::this_thread::sleep_for(std::chrono::milliseconds(800));
-    p[1] = ::popen((base + "guest 47787 Ben").c_str(), "r");
-    p[2] = ::popen((base + "guest 47787 Cleo").c_str(), "r");
+    p[1] = ::popen((base + "guest" + port + "Ben").c_str(), "r");
+    p[2] = ::popen((base + "guest" + port + "Cleo").c_str(), "r");
     std::string said[3];
     for (int i = 0; i < 3; ++i) {
         char line[200] = "";
@@ -404,7 +411,7 @@ int main(int argc, char** argv) {
     loads();
     nonsense();
     pretend(weathers[1]);
-    pretend(weathers[3]);
+    for (unsigned luck : {0u, 2u, 5u, 8u}) pretend(weathers[3], luck);  // the last three once made friends jump
     if (argc < 2) programs(argv[0]);
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
