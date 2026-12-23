@@ -120,3 +120,10 @@ float StandingLight(TEX, float2 xy, float4 frame)
 	float2 off = abs(at - 0.5) * 2.0;
 	return lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
 }
+
+// What SnowValue gives, for snow in a standing shadow. The shade already takes it halfway to solid ink, so
+// tracks and strokes are drawn more lightly there, or they would run together into blots. open: from StandingLight.
+float InShade(float value, float open)
+{
+	return value + max(0.8 - value, 0.0) * 0.5 * (1.0 - open);
+}
