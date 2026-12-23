@@ -76,8 +76,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
 	float wash = (0.80 + 0.20 * blot) * lerp(0.1, 1.0, sunlit);
 	value -= 0.17 * steep * wash;
-	value += 0.16 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
-	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
+	value += 0.24 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
+	value -= 0.34 * smoothstep(0.02, -0.12, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
