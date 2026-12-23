@@ -124,6 +124,7 @@ int main(int argc, char** argv) {
         if (l.id == CourseId::Park) {
             j.riders.push_back({"on the boxes", skills::expert, false, {}, false});
             j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
+            j.riders.push_back({"round it all", skills::intermediate, false, [](double) { return 15.0; }, false});
         }
         j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
@@ -146,18 +147,23 @@ int main(int argc, char** argv) {
     for (const Job& j : jobs) {
         std::printf("%s (%s, %.0f m): %s\n", j.level->name, j.level->key, j.course.length, j.level->teaches);
         bool any = false;
-        int expert = 0, idle = 0;
+        int expert = 0, idle = 0, leaned = 0, round = 0;
         for (size_t r = 0; r < j.riders.size(); ++r) {
             row(j.riders[r], j.runs[r]);
             for (const Run& a : j.runs[r]) {
                 any |= a.done && j.riders[r].counts;
                 expert += a.done && !std::strcmp(j.riders[r].name, "expert");
                 idle += a.done && !std::strcmp(j.riders[r].name, "hands off");
+                leaned += a.done && !std::strcmp(j.riders[r].name, "no edges");
+                round += a.done && !std::strcmp(j.riders[r].name, "round it all");
             }
         }
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > 1 && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
+        const bool needsEdge = j.level->id == CourseId::Park || j.level->id == CourseId::BoarderCross;
+        if (needsEdge && leaned > 0.5 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }
+        if (round > 0.35 * seeds) { ++failed; std::printf("FAIL  going round the boxes and jumps finishes %d of %d\n", round, seeds); }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     std::printf("\n%d failed\n", failed);

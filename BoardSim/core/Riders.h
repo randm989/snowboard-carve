@@ -323,6 +323,8 @@ private:
             const int i = int(x);
             if (i >= 0 && i < int(t->path.size()) && t->path[size_t(i)] > -1e8f) return double(t->path[size_t(i)]) + p.offset;
         }
+        // In the park rock lies between the boxes, which the run follows, and the jumps: 0 is one and 12 the other.
+        if (course.id == CourseId::Park) return mix(middle(p, x), 6, clamp(p.offset / 12, 0, 1));
         const double wide = std::max(0.5, half(x) - 1.5);
         return middle(p, x) + clamp(p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase), -wide, wide);
     }
@@ -530,8 +532,8 @@ private:
         const double x = p.sim.s.pos.x, room = std::max(0.5, half(x) - 2), v = speedOf(p);
         p.leg = p.random(5, 13);
         if (course.id == CourseId::Park) {  // jumps down the right, boxes down the left
-            p.offsetTo = n.air > 0.35 ? 6 : n.skill > 0.65 ? -6 : p.random() < 0.5 ? 17 : -16;
-            p.swingTo = std::fabs(p.offsetTo) > 7 ? 3 : 0;
+            p.offsetTo = n.air > 0.35 ? 12 : 0;
+            p.swingTo = 0;
         } else {
             p.swingTo = std::min(mix(0.3, 8.5, n.turns) * p.random(0.75, 1.15), 0.7 * room);
             if (n.turns > 0.3 && p.random() < 0.2 * n.nerve) p.swingTo *= 0.3;  // lets it run for a bit

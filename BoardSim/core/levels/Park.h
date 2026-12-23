@@ -1,6 +1,8 @@
 // Flat boards on metal, and quiet landings. Boxes wind down the left, jumps run down the right.
-// Every feature stands on even snow. Between them the hill leans, so a rider must use an edge
-// and then let go of it in time.
+// The first box is wide, low and has only snow round it. After that a bed of bare rock lies right
+// across the run at every box, longer each time, and the boxes and jumps are the ways over it.
+// Between them the hill leans, so a rider must use an edge to get back to the next box and then
+// let go of it in time.
 #pragma once
 #include "../Layout.h"
 
@@ -11,30 +13,38 @@ inline Layout park() {
     l.length = 350;
     l.startY = -6;
     // Easy up to each lip, steeper where the bigger jumps land.
-    l.pitch = {{100, 10}, {129, 6.2}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {206, 6.2}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
-    l.tilt = {{114, 0}, {136, 0.045}, {152, 0}, {197, 0}, {212, -0.045}, {229, 0}};
+    l.pitch = {{100, 10}, {127, 8.2}, {150, 6.5}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {206, 7.5}, {218, 8.2}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
+    l.tilt = {{120, 0}, {136, 0.06}, {152, 0}, {197, 0}, {212, -0.06}, {229, 0}};
     // The line runs over the boxes.
-    l.line = {{0, -6}, {58, -6}, {94, -12}, {119, -12}, {147, -6.5}, {188, -6.5}, {235, -10.5}, {262, -10.5}, {305, -6}};
+    l.line = {{0, -6}, {58, -6}, {94, -12}, {119, -12}, {147, -6.5}, {188, -6.5}, {235, -10.5}, {265, -10.5}, {305, -6}};
     l.half = 8.0;
-    l.box(45, -6, 9, 1.6, 0.3);
-    l.box(109, -12, 9, 2.8, 0.18);
-    l.box(175, -6.5, 10, 2.4, 0.18);
-    l.box(248, -10.5, 11, 1.8, 0.35);
-    l.jump(50, 6, 6, 0.5);
-    l.jump(115, 6, 15, 0.65, 6);
-    l.jump(184, 6, 21, 0.85, 6);
-    l.jump(270, 6, 27, 1.1, 6);
-    // Two poles at every lip and at the near end of every box.
-    l.poles = {{50, 3}, {50, 9}, {115, 2.5}, {115, 9.5}, {184, 2.5}, {184, 9.5}, {270, 2.5}, {270, 9.5},
-               {45, -7.8}, {45, -4.2}, {109, -14.4}, {109, -9.6}, {175, -8.7}, {175, -4.3}, {248, -12.3}, {248, -8.7}};
+    struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
+    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.5, 5, 0}, {109, -12, 9, 4, 115, 15, 0.65, 6, 2.2}, {175, -6.5, 10, 3.6, 184, 21, 0.85, 6, 6.6}, {248, -10.5, 14, 2.6, 270, 27, 1.1, 6, 8.8}}) {
+        const double jumps = 6, side = w.width / 2, lane = w.jumpWide / 2;
+        l.box(w.box, w.y, w.len, w.width, 0.18);
+        l.jump(w.lip, jumps, w.jumpLen, w.jumpHigh, w.jumpWide);
+        // Two poles at every lip and at the near end of every box.
+        for (double s : {-1.0, 1.0}) {
+            l.poles.push_back({w.box, w.y + s * (side + 0.8)});
+            l.poles.push_back({w.lip, jumps + s * (lane + 0.5)});
+        }
+        if (w.rock <= 0) continue;
+        const double from = w.box + 1, to = from + w.rock, edge = 22;
+        l.rockBed(from, to, -edge, w.y - side - 1);
+        l.rockBed(from, to, w.y + side + 1, jumps - lane - 0.2);
+        l.rockBed(from, to, jumps + lane + 0.2, edge);
+        // Trees stand close together past both ends of it.
+        for (double y = edge + 1.5; y < 42; y += 3)
+            for (double s : {-1.0, 1.0})
+                for (double x : {0.0, 5.0}) l.tree(from + x + 1.5 * std::sin(y * 3 + x), s * y);
+    }
     // Trees along both sides show how the hill leans.
-    for (auto [x, y] : {std::pair{104.0, -29.0}, {113, 25}, {117, -26}, {121, -32}, {134, 28}, {139, 23}, {149, -27}, {153, -34}, {166, 27}, {178, -30},
-                        {186, 24}, {191, 30}, {197, -34}, {213, 26}, {217, -29}, {223, -36}, {239, 30}, {246, 24}, {261, -31}, {283, 27}, {290, -27}, {312, 24}})
+    for (auto [x, y] : {std::pair{121.0, -32.0}, {134, 28}, {139, 23}, {149, -27}, {153, -34}, {166, 27}, {197, -34}, {213, 26}, {217, -29}, {223, -36}, {239, 30}, {283, 27}, {290, -27}, {312, 24}})
         l.tree(x, y);
     l.sections = {{0, "Boxes left, jumps right", "Ride metal flat. Any edge slides out."},
-                  {58, "Turn, then flatten", "Finish the turn early. Meet the metal with quiet feet."},
+                  {58, "Over the rocks", "Finish the turn early. Meet the metal with quiet feet."},
                   {118, "The hill leans", "Hold a light edge, then let it go before the box."},
-                  {188, "The other way", "Same again, on the other edge. The last box is narrow."}};
+                  {188, "The other way", "Same again, on the other edge. The last box is long and narrow."}};
     return l;
 }
 

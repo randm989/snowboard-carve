@@ -153,7 +153,9 @@ private:
         double a = course_, bend = start;
         const double slew = most_ * 2.2 / std::max(2.0, v_) * step;  // the body needs time to change sides
         size_t from = first_;
+        double stony = 0;  // metres of bare rock on the way: one stone is nothing, a bed of them stops the board
         for (double d = 0; d < reach; d += step) {
+            bool stone = false;
             const double lead = v_ * 0.25, turned = bend * lead;  // aim from where a turn can begin to bite
             const double px = p.x + lead * std::cos(a + turned / 2), py = p.y + lead * std::sin(a + turned / 2);
             const double to = std::atan2(laneNear(px + ahead) + shift - py, ahead) - a - turned;
@@ -179,7 +181,9 @@ private:
                 const double dx = std::max({f.x0 - p.x, p.x - f.x1, 0.0}), dy = std::max({f.y0 - p.y, p.y - f.y1, 0.0}), gap = std::hypot(dx, dy);
                 p.near = std::min(p.near, gap + 0.03 * d);  // further off there is time to do better
                 if (gap < 0.35 && f.kind != Feature::Rock) { p.hit = d; return p; }
+                stone |= gap <= 0;
             }
+            if (stone && (stony += step) > 3) { p.hit = d; return p; }
         }
         return p;
     }
