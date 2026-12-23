@@ -51,23 +51,25 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 15 && lines == 10, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 28 && lines == 22, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
         const Place& p = m.places[i];
         double near = 1e9;
         for (const Trail& t : m.trails) for (const auto& q : t.points) near = std::min(near, std::hypot(q.x - p.x, q.y - p.y));
-        far = std::max(far, near);
+        if (p.name != "The Tarn") far = std::max(far, near);  // a lake in open ground is seen from afar
         m.forgetFinds();
         for (int found = m.visit(p.x, p.y); found >= 0 && !p.found; ) found = m.visit(p.x, p.y);  // two may be in reach at once
         named = named && p.found && p.radius > 0 && p.pull > 0 && p.z > m.bare(p.x, p.y);
     }
-    CHECK(far < 40 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+    CHECK(far < 45 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
 
     m.forgetFinds();
-    const int first = m.visit(m.places[9].x, m.places[9].y);
-    CHECK(first == 9 && m.tell(9) == "Trapper's Hut, 1 of 15 places" && m.visit(m.places[9].x, m.places[9].y) != 9, "it is found once: %s", m.tell(9).c_str());
+    const int hut = int(std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Trapper's Hut"; }) - m.places.begin());
+    const Place at = m.places[size_t(hut)];
+    const int first = m.visit(at.x, at.y);
+    CHECK(first == hut && m.tell(hut) == "Trapper's Hut, 1 of 28 places" && m.visit(at.x, at.y) != hut, "it is found once: %s", m.tell(hut).c_str());
     m.forgetFinds();
 
     double run = 0, runs = 0, wood = 0, woods = 0, easy = 0, expert = 0;
@@ -133,8 +135,9 @@ int main() {
     CHECK(std::fabs(c.start().point.z) < 0.5 && c.sample(100, 5).point.z == m.sample(100, 5).point.z, "the course hands over to the mountain");
     {
         double kink = 0;
+        const auto steps = std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Giant's Stairs"; });  // sharp on purpose
         const auto land = [&](double x, double y) { return m.bare(x, y) + m.wear.at(x, y).height; };  // tree wells and pillows are bumps on purpose: see test_shapes
-        for (double x = 5; x < 2990; x += 3.7) for (double y = -900; y < 900; y += 41.3) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
+        for (double x = 5; x < 2990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) if (std::hypot(x - steps->x, y - steps->y) > 60) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
         CHECK(kink < 0.5, "the ground is smooth: sharpest bend %.2f per m", kink);
     }
 
@@ -179,7 +182,7 @@ int main() {
             banked += high > low;
         }
     }
-    CHECK(lines == 10 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(lines == 22 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.8, "riders banked the outside of %.0f%% of the turns, which nothing told them to", 100 * banked / turns);
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);

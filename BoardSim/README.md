@@ -51,12 +51,14 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 ## The open mountain
 
-`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, ten lines through the trees, 15 places to find and about 126,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+`core/Mountain.h` is one mountain, 3 km long and 6 km wide, with three groomed runs, 22 worn lines, 28 places to find and about 260,000 trees. The valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
 
 - **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
+- **The shape of the land** follows real mountains. The bowl is what a glacier leaves behind: a steep round headwall cut by chutes, a cornice on its rim, a lake on its floor and two moraines with a canyon between them. Where its open snow ends, wind and drifts let trees grow only in ribbons. In the forest, avalanches have cleared straight strips that end in a fan. `country(x, y)` says how much of a spot belongs to the new country and leaves the valley as it was.
 - **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
 - **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. One ride hardly changes the ground, so `core/OldTracks.h` also keeps the look of the last eight as lines on the snow, each fainter than the next, saved in `Saved/MountainLines.bin`. They are never felt. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
-- **Places to find:** `core/MountainPlaces.h` puts 15 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **Places to find:** `core/MountainPlaces.h` puts 28 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **The map** is a screen of `GameUi`, opened by Tab, down on the d-pad or the pause menu. `Mountain::drops` lists where a ride can start: the top, the groomed runs, the bowl and the lines found so far. The host asks `GameUi::drop` for the start on every restart. `tests/test_map.cpp` checks it.
 - **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
 - **What snowfall and wind leave:** `core/SnowShapes.h` shapes the surface round the trees. Where more than 0.21 m of soft snow lies, branches have kept the snow off the ground below them and a tree stands in a well, up to about 1.7 m deep. Where wind reaches (`windAt`), it has filled the well, dug on its own side and left a drift behind. Pillows lie over buried boulders on steep, deep ground. All of it fades out on groomed runs, on worn lines and where riders pack the snow. Nothing in the ride knows about wells: a slow rider stays in one because of its sides and the soft snow in it. The runs get wells round their trees too, where their snow is deep. The trees near the summit carry frost on the windward side, which is only drawn.
 - **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
@@ -64,14 +66,17 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
 
     g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_map.cpp -o test_map && ./test_map
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_mountain.cpp -o test_mountain && ./test_mountain
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_tracks.cpp -o test_tracks && ./test_tracks
     g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_shapes.cpp -o test_shapes && ./test_shapes
 
+With `beyond` after the file's name, `wear_mountain` keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
+
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
-`Scenery` adds the light, sky, far ridges and what stands at the places here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
+`Scenery` adds the light, sky, far ridges and what stands at the places here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`.
 
 ## Rider pose
 
@@ -94,15 +99,15 @@ The model itself is not in this repository.
 
 ## Camera
 
-`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
+`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits close behind and looks over the rider's head, with the board near the bottom of the picture, so most of what shows is still to come. When trees crowd the way ahead, or the ground hides it from there, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
 
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - A fallen rider stays in the middle. One who hit a tree lies under its branches, where no view reaches, so `thinX`, `thinY` and `thin` name the tree the host should draw thinner.
-- `style` picks one of five cameras. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Steady` is the first camera, kept to compare with.
+- `style` picks one of six cameras, each a pair of `Shot`s: one for open country and one for tight places. `Shot::foot` says how low in the picture the board stands, and the camera tilts to keep it there. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Middle` is the framing before this one and `Steady` the first camera, both kept to compare with.
 
-`tests/test_camera.cpp` watches scripted rides through all five. Add `report` for a table of what each one shows. Run it from the repository root:
+`tests/test_camera.cpp` watches scripted rides through all six, and measures how much of the picture is snow ahead of the board and behind it. Add `report` for a table of what each one shows. Run it from the repository root:
 
-    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
 
 ## Controller feel
 
@@ -180,11 +185,13 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
+In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. Deep snow has a loop of its own, *powder*.
+
 Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, a small hop is quiet, and each kind of fall has its own.
 
 `core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
 
-The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
+The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped. Sounds that may not be shared go in `SourceArt/Sound` under the name of the one they replace. The importer puts them in `Content/SoundPicked`, both folders are ignored by git, and the game uses them where they exist. `SOUNDS=<folder>` does the same for the browser page.
 
 ## Small living things
 

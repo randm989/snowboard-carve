@@ -84,6 +84,12 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value += 0.24 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
 	value -= 0.34 * smoothstep(0.02, -0.12, up.x) * wash;
 
+	// On the open mountain, land that is steeper than the hill, or leans away from the sun more than the hill does, takes a
+	// brushed wash. It is what shows a headwall, a chute or a lip on snow with no trees. It is heavier far off, where the air thins it.
+	float dry = 0.5 * (WASH(float2(xy.y * 0.043, xy.x * 0.006)).g - 0.5); // drags down the hill
+	float form = max(smoothstep(0.02, 0.18, dot(float3(0.17, 0.0, 0.985) - up, toSun) + 0.08 * dry), 0.9 * smoothstep(0.028, 0.075, 1.0 - up.z + 0.03 * dry));
+	value -= (1.0 - oldTracks) * form * (0.13 + 0.36 * smoothstep(40.0, 260.0, away)) * (0.75 + 0.25 * blot);
+
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
 

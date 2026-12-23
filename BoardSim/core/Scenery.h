@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, KindCount };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -362,7 +362,7 @@ private:
     }
 
     // ---------- things at the mountain's places ----------
-    static_assert(int(Goal) - int(OldChair) == int(Thing::Goal) - int(Thing::OldChair));
+    static_assert(int(Piano) - int(OldChair) == int(Thing::Piano) - int(Thing::OldChair));
     static Kind kindOf(Thing::Kind k) {
         if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
         return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
@@ -495,6 +495,176 @@ private:
         bar(goal, {2.4, 0.8, 0.02}, {3.7, 0.1, 0.03}, 0.022, 0.022, 0.12, 4);  // a stick and a puck, left where the game stopped
         bar(goal, {3.7, 0.1, 0.03}, {3.95, 0.16, 0.03}, 0.03, 0.03, 0.08, 4);
         bar(goal, {4.3, 0.35, 0}, {4.3, 0.35, 0.035}, 0.05, 0.05, 0.02, 8);
+        placeFarShapes();
+    }
+    // A flat piece seen from both sides.
+    static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
+        const Vec3 n = cross(b - a, c - a);
+        quad(s, a, b, c, d, n, tone);
+        quad(s, a, b, c, d, n * -1, other);
+    }
+    // What stands in the country beyond the ridges.
+    void placeFarShapes() {
+        // A bush plane, its nose along x. Every part is thin enough to read as metal.
+        Shape& plane = shapes[Plane];
+        bar(plane, {-0.6, 0, 0}, {1.9, 0, -0.05}, 0.72, 0.62, 0.24, 8);
+        bar(plane, {-5.2, 0, 0.42}, {-0.6, 0, 0}, 0.16, 0.72, 0.30, 8);
+        bar(plane, {1.9, 0, -0.05}, {2.6, 0, -0.1}, 0.62, 0.30, 0.10, 8);
+        bar(plane, {2.6, 0, -0.1}, {2.9, 0, -0.12}, 0.12, 0.05, 0.05, 6);
+        slab(plane, {2.72, -0.1, -1.05}, {2.72, 0.12, -1.05}, {2.74, 0.1, 0.0}, {2.74, -0.08, 0.0}, 0.06, 0.06);
+        slab(plane, {2.74, -0.08, -0.2}, {2.74, 0.1, -0.2}, {2.55, 0.35, 0.80}, {2.55, 0.15, 0.82}, 0.06, 0.06);  // bent when it stopped
+        box(plane, {-0.4, -5.1, 0.70}, {1.05, 5.1, 0.84}, 0.16, 0.34);
+        cap(plane, -0.38, 1.0, -4.9, 1.6, 0.95, 0.95, 0.14);
+        for (double y : {-1.0, 1.0}) {
+            bar(plane, {0.3, 0.6 * y, -0.35}, {0.3, 2.9 * y, 0.72}, 0.05, 0.05, 0.10, 4);
+            slab(plane, {0.5, 0.60 * y, 0.05}, {1.2, 0.56 * y, 0.05}, {1.05, 0.54 * y, 0.52}, {0.4, 0.56 * y, 0.55}, 0.03, 0.03);
+            slab(plane, {-0.75, 0.63 * y, 0.08}, {0.25, 0.68 * y, 0.05}, {0.2, 0.60 * y, 0.52}, {-0.6, 0.56 * y, 0.52}, 0.03, 0.03);
+        }
+        slab(plane, {-5.2, 0, 0.4}, {-4.1, 0, 0.5}, {-4.75, 0, 1.85}, {-5.35, 0, 1.9}, 0.12, 0.12);
+        box(plane, {-5.25, -1.7, 0.48}, {-4.5, 1.7, 0.55}, 0.14, 0.5);
+
+        // A pair of ribs that nearly meet overhead, and the skull that goes with them, looking along x.
+        Shape& rib = shapes[Rib];
+        for (double y : {-1.0, 1.0}) {
+            Vec3 last{0, 2.35 * y, -0.5};
+            for (int i = 1; i <= 7; ++i) {
+                const double t = i / 7.0, a = -0.25 + 1.72 * t;
+                const Vec3 now{-0.28 * t * t, 2.62 * std::cos(a) * y + 0.12 * y, 0.35 + 2.75 * std::sin(a)};
+                bar(rib, last, now, 0.17 - 0.013 * (i - 1), 0.17 - 0.013 * i, 0.62 + 0.03 * i, 6);
+                last = now;
+            }
+        }
+        ball(rib, {-0.28, 0, 3.12}, 0.26, 0.20, 0.7, 7);
+        Shape& skull = shapes[Skull];
+        ball(skull, {0, 0, 0.55}, 0.95, 0.80, 0.70, 10);
+        bar(skull, {0.3, 0, 0.55}, {3.6, 0, 0.12}, 0.72, 0.20, 0.72, 8);
+        for (double y : {-1.0, 1.0}) {
+            ball(skull, {0.42, 0.66 * y, 0.62}, 0.24, 0.20, 0.03, 8);
+            bar(skull, {0.1, 0.8 * y, 0.05}, {3.2, 0.62 * y, -0.12}, 0.17, 0.09, 0.66, 5);
+        }
+
+        // Courses of cut snow, the way in facing along x.
+        Shape& igloo = shapes[Igloo];
+        const double big = 1.75;
+        for (int i = 0; i < 6; ++i) for (int j = 0; j < 14; ++j) {
+            const double a = i * 0.262, b = a + 0.25, t = (j + 0.5 * (i % 2)) * 2 * pi / 14, w = 2 * pi / 14 - 0.035 / std::max(0.2, std::cos(a));
+            const auto at = [&](double up, double turn) { return Vec3{big * std::cos(up) * std::cos(turn), big * std::cos(up) * std::sin(turn), big * std::sin(up)}; };
+            quad(igloo, at(a, t), at(a, t + w), at(b, t + w), at(b, t), at((a + b) / 2, t + w / 2), 0.70 + 0.12 * chance(i, j + 40));
+        }
+        ball(igloo, {0, 0, 0}, big * 0.985, big * 0.985, 0.42, 16);  // the joints between the blocks
+        for (int i = 0; i < 5; ++i) {
+            const double a = i * pi / 5, b = a + pi / 5 - 0.04;
+            const auto at = [&](double x, double t, double r) { return Vec3{x, r * std::cos(t), r * std::sin(t)}; };
+            quad(igloo, at(1.3, a, 0.72), at(2.5, a, 0.72), at(2.5, b, 0.72), at(1.3, b, 0.72), at(0, (a + b) / 2, 1), 0.74);
+            quad(igloo, at(2.5, a, 0.72), at(2.5, b, 0.72), at(2.5, b, 0.5), at(2.5, a, 0.5), {1, 0, 0}, 0.66);
+            face(igloo, {2.42, 0, 0}, at(2.42, a, 0.52), at(2.42, b + 0.04, 0.52), {1, 0, 0}, 0.03);
+        }
+
+        // Two poles across the hill, with small flags on a slack line between them.
+        Shape& flags = shapes[Flags];
+        for (double y : {-6.0, 6.0}) bar(flags, {0, y, -0.8}, {0.1, y, 4.2}, 0.07, 0.05, 0.08, 5);
+        Vec3 last{0.1, -6, 4.1};
+        for (int i = 1; i <= 24; ++i) {
+            const double t = i / 24.0;
+            const Vec3 now{0.1, -6 + 12 * t, 4.1 - 5.2 * t * (1 - t)};
+            bar(flags, last, now, 0.012, 0.012, 0.10, 3);
+            const Vec3 blown{0.16 + 0.12 * chance(i, 51), 0.05 * (chance(i, 52) - 0.5), -0.36};
+            if (i % 9 != 5) slab(flags, last + (now - last) * 0.12, last + (now - last) * 0.88, last + (now - last) * 0.88 + blown, last + (now - last) * 0.12 + blown, 0.06 + 0.24 * (i % 4), 0.06 + 0.24 * (i % 4));
+            last = now;
+        }
+
+        // A watchman's cabin on four long legs.
+        Shape& post = shapes[Lookout];
+        for (double x : {-1.0, 1.0}) for (double y : {-1.0, 1.0}) bar(post, {2.2 * x, 2.2 * y, -1.5}, {1.35 * x, 1.35 * y, 9}, 0.17, 0.13, 0.09, 6);
+        for (int i = 0; i < 3; ++i) {
+            const double z0 = 0.6 + i * 2.8, z1 = z0 + 2.6, w0 = 2.03 - i * 0.227, w1 = w0 - 0.21;
+            for (double side : {-1.0, 1.0}) {
+                bar(post, {-w0, side * w0, z0}, {w1, side * w1, z1}, 0.05, 0.05, 0.10, 4);
+                bar(post, {side * w0, w0, z0}, {side * w1, -w1, z1}, 0.05, 0.05, 0.10, 4);
+                bar(post, {-w1, side * w1, z1}, {w1, side * w1, z1}, 0.05, 0.05, 0.10, 4);
+                bar(post, {side * w1, -w1, z1}, {side * w1, w1, z1}, 0.05, 0.05, 0.10, 4);
+            }
+        }
+        box(post, {-2.3, -2.3, 9.0}, {2.3, 2.3, 9.14}, 0.09, 0.6);
+        box(post, {-1.6, -1.6, 9.14}, {1.6, 1.6, 10.1}, 0.16, 0.2);
+        box(post, {-1.5, -1.5, 10.1}, {1.5, 1.5, 10.9}, 0.9, 0.2);  // a lamp is lit
+        for (double x : {-1.55, -0.5, 0.5, 1.55}) for (double y : {-1.55, 1.55}) { bar(post, {x, y, 10.1}, {x, y, 10.95}, 0.05, 0.05, 0.07, 4); bar(post, {y, x, 10.1}, {y, x, 10.95}, 0.05, 0.05, 0.07, 4); }
+        for (double x : {-1.0, 1.0}) {
+            for (double y : {-1.0, 1.0}) bar(post, {2.2 * x, 2.2 * y, 9.1}, {2.2 * x, 2.2 * y, 10.0}, 0.03, 0.03, 0.09, 4);
+            bar(post, {2.2 * x, -2.2, 10.0}, {2.2 * x, 2.2, 10.0}, 0.03, 0.03, 0.09, 4);
+            bar(post, {-2.2, 2.2 * x, 10.0}, {2.2, 2.2 * x, 10.0}, 0.03, 0.03, 0.09, 4);
+        }
+        const Vec3 peak{0, 0, 12.4};
+        for (int i = 0; i < 4; ++i) {
+            const double a = i * pi / 2 + pi / 4, b = a + pi / 2, r = 3.1;
+            const Vec3 p{r * std::cos(a), r * std::sin(a), 10.9}, q{r * std::cos(b), r * std::sin(b), 10.9};
+            face(post, p, q, peak, p + q, 0.8);
+            face(post, p, q, {0, 0, 10.9}, {0, 0, -1}, 0.08);
+        }
+
+        // A bell between two posts, with a rope that hangs within reach.
+        Shape& bell = shapes[Bell];
+        for (double y : {-1.25, 1.25}) { bar(bell, {0, y, -0.8}, {0, y, 3.1}, 0.15, 0.13, 0.09, 6); bar(bell, {0, y * 0.98, 2.2}, {0, y * 0.45, 3.1}, 0.07, 0.07, 0.09, 4); }
+        bar(bell, {0, -1.7, 3.2}, {0, 1.7, 3.2}, 0.15, 0.15, 0.09, 6);
+        cap(bell, -0.2, 0.2, -1.75, 1.75, 3.48, 3.48, 0.2);
+        const double turned[][2] = {{0.12, 3.0}, {0.30, 2.9}, {0.37, 2.6}, {0.41, 2.3}, {0.55, 2.02}, {0.62, 1.95}};
+        for (int i = 0; i < 5; ++i) for (int j = 0; j < 12; ++j) {
+            const auto at = [&](int k, int n) { const double t = n * 2 * pi / 12; return Vec3{turned[k][0] * std::cos(t), turned[k][0] * std::sin(t), turned[k][1]}; };
+            slab(bell, at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), i == 2 ? 0.34 : 0.2, 0.04);
+        }
+        bar(bell, {0, 0, 2.6}, {0.06, 0, 1.86}, 0.03, 0.08, 0.05, 6);
+        bar(bell, {0.06, 0, 1.86}, {0.14, 0.05, 0.75}, 0.018, 0.018, 0.4, 4);
+
+        // What is left of the greatest of them, 5 m across, its top worn level.
+        Shape& stump = shapes[Stump];
+        const int sides = 18;
+        for (int i = 0; i < sides; ++i) {
+            const auto rim = [&](int k, double r, double z) { const double t = k * 2 * pi / sides, w = r * (1 + 0.05 * std::sin(k * 2.1) + 0.03 * std::sin(k * 5.3)); return Vec3{w * std::cos(t), w * std::sin(t), z}; };
+            const int j = (i + 1) % sides;
+            const Vec3 out = rim(i, 1, 0) + rim(j, 1, 0);
+            quad(stump, rim(i, 3.3, -0.8), rim(j, 3.3, -0.8), rim(j, 2.6, 0.5), rim(i, 2.6, 0.5), out, 0.07 + 0.08 * chance(i, 61));
+            quad(stump, rim(i, 2.6, 0.5), rim(j, 2.6, 0.5), rim(j, 2.45, 1.4), rim(i, 2.45, 1.4), out, 0.09 + 0.08 * chance(i, 62));
+            for (int k = 0; k < 5; ++k) quad(stump, rim(i, 2.45 - 0.49 * k, 1.4), rim(j, 2.45 - 0.49 * k, 1.4), rim(j, 1.96 - 0.49 * k, 1.4), rim(i, 1.96 - 0.49 * k, 1.4), {0, 0, 1}, k % 2 ? 0.62 : 0.74);
+        }
+
+        // A fallen giant, rotted out from end to end. It lies along x, and there is room to ride through.
+        Shape& hollow = shapes[Hollow];
+        for (int i = 0; i < 16; ++i) {
+            const double a = -0.55 + i * (pi + 1.1) / 16, b = a + (pi + 1.1) / 16, mid = (a + b) / 2;
+            const auto at = [&](double x, double t, double r) { return Vec3{x, r * std::cos(t), 0.9 + r * std::sin(t)}; };
+            const double x0 = -7.5 - 0.7 * chance(i, 65), x1 = 7.5 + 0.9 * chance(i, 66);
+            quad(hollow, at(x0, a, 2.75), at(x1, a, 2.6), at(x1, b, 2.6), at(x0, b, 2.75), {0, std::cos(mid), std::sin(mid)}, mid > 1.0 && mid < 2.1 ? 0.8 : 0.08 + 0.09 * chance(i, 67));
+            quad(hollow, at(x0, a, 2.25), at(x1, a, 2.15), at(x1, b, 2.15), at(x0, b, 2.25), {0, -std::cos(mid), -std::sin(mid)}, 0.05 + 0.04 * chance(i, 68));
+            quad(hollow, at(x0, a, 2.75), at(x0, b, 2.75), at(x0, b, 2.25), at(x0, a, 2.25), {-1, 0, 0}, 0.45);
+            quad(hollow, at(x1, a, 2.6), at(x1, b, 2.6), at(x1, b, 2.15), at(x1, a, 2.15), {1, 0, 0}, 0.45);
+        }
+        for (int i = 0; i < 5; ++i) bar(hollow, {-5.0 + 2.6 * i, (i % 2 ? 1.6 : -1.6), 2.9}, {-4.4 + 2.6 * i, (i % 2 ? 3.4 : -3.2), 4.0 + 0.6 * chance(i, 69)}, 0.16, 0.03, 0.08, 5);
+
+        // A rowing boat, held where the water froze.
+        Shape& boat = shapes[Boat];
+        const auto side = [](double x) { return 0.72 * std::sqrt(std::max(0.0, 1 - std::pow(std::fabs(x) / 2.1, 2.4))); };
+        for (int i = 0; i < 10; ++i) for (double y : {-1.0, 1.0}) {
+            const double x0 = -2.0 + 0.4 * i, x1 = x0 + 0.4, s0 = 0.55 + 0.05 * x0 * x0, s1 = 0.55 + 0.05 * x1 * x1;
+            slab(boat, {x0, side(x0) * y, s0}, {x1, side(x1) * y, s1}, {x1, 0.62 * side(x1) * y, -0.1}, {x0, 0.62 * side(x0) * y, -0.1}, 0.13, 0.2);
+            quad(boat, {x0, 0.8 * side(x0) * y, 0.27}, {x1, 0.8 * side(x1) * y, 0.27}, {x1, 0, 0.32}, {x0, 0, 0.32}, {0, 0, 1}, 0.8);  // snowed half full
+            bar(boat, {x0, side(x0) * y, s0}, {x1, side(x1) * y, s1}, 0.035, 0.035, 0.07, 4);
+        }
+        for (double x : {-0.8, 0.5}) box(boat, {x - 0.13, -0.68, 0.44}, {x + 0.13, 0.68, 0.49}, 0.12, 0.35);
+        bar(boat, {-0.3, 0.5, 0.52}, {1.3, 1.9, 0.12}, 0.025, 0.025, 0.12, 4);
+        bar(boat, {1.3, 1.9, 0.12}, {1.75, 2.28, 0.04}, 0.07, 0.06, 0.12, 4);
+
+        // An upright piano, the keys facing along x, and a stool.
+        Shape& piano = shapes[Piano];
+        box(piano, {-0.35, -0.78, -0.1}, {0.02, 0.78, 1.28}, 0.05, 0.1);
+        box(piano, {0.02, -0.78, 0.62}, {0.34, 0.78, 0.74}, 0.05, 0.05);
+        box(piano, {0.05, -0.68, 0.74}, {0.33, 0.68, 0.755}, 0.8, 0.88);
+        for (int i = 0; i < 26; ++i) if (i % 7 != 2 && i % 7 != 6) box(piano, {0.05, -0.655 + i * 0.05, 0.755}, {0.21, -0.63 + i * 0.05, 0.775}, 0.02, 0.02);
+        for (double y : {-0.7, 0.7}) bar(piano, {0.28, y, -0.1}, {0.28, y, 0.62}, 0.045, 0.045, 0.06, 5);
+        cap(piano, -0.38, 0.05, -0.82, 0.82, 1.42, 1.42, 0.16);
+        slab(piano, {0.03, -0.28, 0.92}, {0.03, 0.22, 0.92}, {-0.0, 0.22, 1.24}, {-0.0, -0.28, 1.24}, 0.85, 0.85);  // the music still on it
+        bar(piano, {0.95, 0.05, -0.2}, {0.95, 0.05, 0.42}, 0.05, 0.05, 0.08, 5);
+        bar(piano, {0.95, 0.05, 0.42}, {0.95, 0.05, 0.48}, 0.2, 0.2, 0.08, 9);
+        ball(piano, {0.95, 0.05, 0.48}, 0.18, 0.09, 0.8, 9);
     }
 
     // ---------- land ----------

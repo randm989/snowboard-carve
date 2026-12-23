@@ -80,7 +80,7 @@ struct Tuning {
     double leanSpeed = 2.2;       // fastest the rider can move their body, rad/s
     double edgeTime = 0.09;       // ankle response, s
     double comHeight = 1.0;       // m
-    double balance = 0.36;       // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
+    double balance = 0.414;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
     double reflexes = 0.35;       // the same for one who touches nothing
     double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
     double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s

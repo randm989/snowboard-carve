@@ -35,7 +35,7 @@ struct Quiet { double x, y, z, room; };
 
 // Something standing there. Turned by yaw from downhill toward the right, then its front raised by tilt.
 struct Thing {
-    enum Kind { RockLow, RockTall, RockSplit, Tower, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, KindCount };
+    enum Kind { RockLow, RockTall, RockSplit, Tower, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, KindCount };
     Kind kind;
     double x, y, z, yaw, scale, tilt;
 };
