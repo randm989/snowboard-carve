@@ -189,6 +189,7 @@ private:
     board::Input seenInput_;
     double reach_ = 0.4;               // how far the lean can be from balance before it is lost, rad
     double fallen_ = 0, ended_ = 0, riding_ = 0;  // s since
+    double edgeHad_ = 0;
     double danger_ = 0;                // strain, following slowly
     bool newBest_ = false;
     std::string section_, found_;
@@ -230,7 +231,7 @@ private:
         under_.pop_back();
         show(last);
     }
-    void ready() { under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+    void ready() { under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
     void rideCourse(int number, Commands& out) { course_ = number; lesson_ = -1; ready(); out.course = number; out.settingsChanged = true; }
     void rideLesson(int i, Commands& out) { lesson_ = i; chosen_[Lessons] = i; ready(); out.lesson = i; out.settingsChanged = true; }
     void nextLevel(Commands& out) { const int i = (place() + 1) % board::levelCount; chosen_[Levels] = i; rideCourse(int(board::levels[i].id) + 1, out); }
@@ -326,6 +327,7 @@ private:
         fallen_ = down ? fallen_ + dt : 0;
         if (!down) {
             seen_ = s;
+            edgeHad_ = std::max(edgeUnder(s), edgeHad_ * std::exp(-dt / 1.0));  // the most of it lately
             seenInput_ = ride.input;
             const double off = std::fabs(s.lean - s.balancedLean);
             if (s.strain > 0.05 && !s.airborne) reach_ += (std::max(0.08, std::min(1.0, off / s.strain)) - reach_) * (1 - std::exp(-dt / 0.12));
@@ -361,7 +363,7 @@ private:
         if (go) { if (over) again = true; else out.back = true; }
         if (again) out.restart = true;
         if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
-        if (out.restart || out.back) { fallen_ = ended_ = danger_ = riding_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+        if (out.restart || out.back) { fallen_ = ended_ = danger_ = riding_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
     }
 
     static double rise(double v, double from, double to) { const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from))); return t * t * (3 - 2 * t); }
@@ -481,10 +483,18 @@ private:
     // Saved spots say where going back leads.
     std::string retry(const RideView& ride) const { return (ride.note.empty() ? key("cross", "SpaceBar") + " try again" : ride.note) + "    " + key("options", "Escape") + " menu"; }
 
+    // How much of the edge on the side being leaned to is in the snow.
+    static double edgeUnder(const board::State& s) { return std::max(0.0, s.lean < 0 ? -s.edge : s.edge); }
+
     void drawFall(const RideView& ride) {
         const char *head = "Down", *words = "";
         switch (ride.state->fall) {
-        case board::Fall::WashedOut: head = "Washed out"; words = "The edge let go before the lean did."; break;
+        case board::Fall::WashedOut: 
+            head = "Washed out";
+            words = edgeHad_ < 0.08 ? "There was no edge under you to lean on."
+                  : edgeUnder(seen_) < 0.6 * edgeHad_ || seen_.skid > 0.5 ? "The edge let go before the lean did."
+                  : "You leaned further than the edge could hold.";
+            break;
         case board::Fall::OverEdged: head = "Thrown over"; words = "The edge pulled harder than the body was ready for."; break;
         case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The side leading the slide dug in. Keep it lifted with the other edge."; break;
         case board::Fall::Crumpled: head = "Hard landing"; words = "The legs could not soak up the drop."; break;
@@ -702,7 +712,8 @@ private:
         }
         c_.stroke(StrokeFull, side, 13, ink, 0, drawn);
         const double middle = y + 335;
-        const double across = hill.mountain ? 0.105 : 1.7;
+        const double noteTop = y + h - 46 - 28 * double(Canvas::wrap(Body, l.note, 21, w - 84).size() - 1) - 20;
+        const double across = hill.mountain ? std::min(0.105, (noteTop - 14 - middle) / board::Mountain::halfWidth) : 1.7;  // the map ends above the words
         for (const Point& tree : woods_) if (tree.x < hill.length * drawn) c_.sprite(Tree, left + tree.x * sx - 6, middle + tree.y * across - 14, 12, 18, fade(ink, 0.55));
         if (hill.mountain) for (const board::Trail& trail : hill.mountain->trails) {
             if (!trail.groomed) continue;  // the rest are for the rider to find

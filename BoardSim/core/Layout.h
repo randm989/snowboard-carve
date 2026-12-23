@@ -70,8 +70,8 @@ struct Layout {
     Curve pitch{8.0};             // steepness down the hill, degrees; negative is uphill
     Curve line{0.0};              // middle of the ridden line, across the hill
     Curve half{45.0};             // half the width of the ridden line
-    // Across the line the snow is flat out to `flat`, curves up to `half` and carries on straight
-    // from there. The bank is its slope at `half`, for each side.
+    // Across the line the snow is flat out to `flat`, curves up to `half` and rounds off into
+    // a shoulder over the next 12 m or so. The bank is its slope at `half`, for each side.
     Curve flat{0.0}, bankLeft{0.0}, bankRight{0.0};
     Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
     Curve chop{0.0};              // height of small uneven bumps
@@ -86,6 +86,14 @@ struct Layout {
     std::vector<Mound> mounds;
     std::vector<Feature> features;
     std::vector<Section> sections;
+    std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
+
+    // A pair of poles either side of the line at x.
+    void gate(double x) {
+        for (double side : {-1.0, 1.0}) poles.push_back({x, line(x) + side * half(x), Pole::Edge});
+    }
+    // One solid tree, for places where the woods must have one.
+    void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }
 
     // Park pieces. x is the lip of a jump or the near end of a box.
     void box(double x, double y, double len, double width, double h) {

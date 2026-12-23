@@ -1,0 +1,156 @@
+// Sends scripted riders down every level and reports who gets down, how fast, and where they fall.
+//   test_levels             a table row for each level and rider
+//   test_levels <key>       one level, with speed and pitch every 25 m and each fall
+// Fails only if nobody can finish some level.
+#include "Pilot.h"
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <thread>
+using namespace board;
+
+static const double DT = 1.0 / 120, LIMIT = 240;
+static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit"};
+
+struct Rider { const char* name; Skill skill; bool handsOff = false; std::function<double(double)> lane = {}; bool counts = true; };
+struct Run {
+    Fall fall = Fall::None;
+    bool done = false;
+    double t = 0, x = 0, y = 0, top = 0, fallSpeed = 0, fallPitch = 0;
+    double skid = 0, carve = 0, flat = 0, off = 0, ice = 0, air = 0;  // seconds, except off: metre seconds
+    std::vector<double> speed;  // on first reaching each 25 m
+};
+
+static Run ride(const Course& c, const Rider& r, unsigned seed) {
+    // Starts spread a little, as players' do.
+    auto vary = [&, n = seed * 2654435761u + 5u]() mutable { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; };
+    vary();
+    BoardSim b;
+    const Ground at = c.sample(0, c.startY + vary() * std::min(3.0, c.trackHalf(0) * 0.4));
+    b.reset(at.point, onPlane({1, 0.1 * vary(), 0}, at.normal), 2 + vary());
+    PilotOptions o;
+    o.handsOff = r.handsOff;
+    o.lane = r.lane;
+    Pilot pilot(c, r.skill, seed, o);
+    Run out;
+    const State& s = b.s;
+    double before = 0;
+    for (; out.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
+        while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
+        before = length(s.vel);
+        b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), DT);
+        out.top = std::max(out.top, length(s.vel));
+        out.off += std::fabs(s.pos.y - (r.lane ? r.lane(s.pos.x) : c.trackCentre(s.pos.x))) * DT;
+        if (s.airborne) out.air += DT;
+        else (s.skid > 0.5 ? out.skid : std::fabs(s.edge) > 0.12 ? out.carve : out.flat) += DT;
+        if (c.iceAt(s.pos.x, s.pos.y) > 0.3) out.ice += DT;
+    }
+    out.fall = s.fall;
+    out.done = s.fall == Fall::None && s.pos.x >= c.length;
+    out.x = s.pos.x;
+    out.y = s.pos.y;
+    out.fallSpeed = before;
+    out.fallPitch = c.pitchAt(s.pos.x);
+    return out;
+}
+
+static double median(std::vector<double> v) {
+    if (v.empty()) return 0;
+    std::nth_element(v.begin(), v.begin() + long(v.size() / 2), v.end());
+    return v[v.size() / 2];
+}
+
+static void row(const Rider& r, const std::vector<Run>& runs) {
+    std::vector<double> times, falling;
+    std::map<int, int> where;
+    Run sum;
+    double metres = 0, top = 0;
+    int kinds[6] = {}, stuck = 0;
+    for (const Run& a : runs) {
+        if (a.done) times.push_back(a.t);
+        else if (a.fall == Fall::None) ++stuck;
+        else { ++kinds[int(a.fall)]; ++where[int(std::floor(a.x / 25))]; falling.push_back(a.fallSpeed); }
+        sum.t += a.t; sum.skid += a.skid; sum.carve += a.carve; sum.flat += a.flat; sum.off += a.off; sum.ice += a.ice; sum.air += a.air;
+        metres += a.x;
+        top = std::max(top, a.top);
+    }
+    const double n = 100 / std::max(1e-9, sum.t);
+    std::printf("  %-13s %4.0f%% %5.0f %5.1f %5.1f  %3.0f %3.0f %3.0f  %5.1f  %3.0f %3.0f  ", r.name, 100.0 * double(times.size()) / double(runs.size()), median(times),
+                metres / sum.t, top, sum.skid * n, sum.carve * n, sum.flat * n, sum.off / sum.t, sum.ice * n, sum.air * n);
+    std::string text;
+    for (int i = 1; i < 6; ++i) if (kinds[i]) text += std::string(falls[i]) + " " + std::to_string(kinds[i]) + " ";
+    if (stuck) text += "stuck " + std::to_string(stuck);
+    std::printf("%-22s", text.c_str());
+    std::vector<std::pair<int, int>> spots;
+    for (auto& [bin, count] : where) spots.push_back({-count, bin});
+    std::sort(spots.begin(), spots.end());
+    for (size_t i = 0; i < spots.size() && i < 3; ++i) std::printf(" %d-%d:%d", spots[i].second * 25, spots[i].second * 25 + 25, -spots[i].first);
+    if (!falling.empty()) std::printf("  at %.0f m/s", median(falling));
+    std::printf("\n");
+}
+
+static void detail(const Course& c, const std::vector<Rider>& riders, const std::vector<std::vector<Run>>& runs) {
+    std::printf("\n    x  pitch  centre  half  ice ");
+    for (const Rider& r : riders) std::printf(" %12.12s", r.name);
+    std::printf("   (median m/s, riders still up)\n");
+    for (size_t i = 0; 25.0 * double(i) < c.length; ++i) {
+        const double x = 25.0 * double(i), y = c.trackCentre(x);
+        std::printf("%5.0f %6.1f %7.1f %5.1f %4.1f ", x, c.pitchAt(x), y, c.trackHalf(x), c.iceAt(x, y));
+        for (const auto& all : runs) {
+            std::vector<double> v;
+            for (const Run& a : all) if (a.speed.size() > i) v.push_back(a.speed[i]);
+            if (v.empty()) std::printf("            -"); else std::printf("    %5.1f (%2d)", median(v), int(v.size()));
+        }
+        std::printf("\n");
+    }
+    std::printf("\nFalls: rider, seed, kind, x, metres off the middle, m/s, pitch\n");
+    for (size_t r = 0; r < riders.size(); ++r) for (size_t i = 0; i < runs[r].size(); ++i) {
+        const Run& a = runs[r][i];
+        if (!a.done) std::printf("  %-13s %2d %-6s %6.1f %6.1f %5.1f %5.1f\n", riders[r].name, int(i), a.fall == Fall::None ? "stuck" : falls[int(a.fall)], a.x, a.y - c.trackCentre(a.x), a.fallSpeed, a.fallPitch);
+    }
+}
+
+int main(int argc, char** argv) {
+    const int seeds = 20;
+    struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
+    std::vector<Job> jobs;
+    for (const Level& l : levels) {
+        if (argc > 1 && std::strcmp(argv[1], l.key)) continue;
+        Job j{&l, Course(l.id), {{"beginner", skills::beginner}, {"intermediate", skills::intermediate}, {"expert", skills::expert}}, {}};
+        if (l.id == CourseId::Park) {
+            j.riders.push_back({"on the boxes", skills::expert, false, [](double) { return -6.0; }, false});
+            j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
+        }
+        j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
+        j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
+        j.riders.push_back({"hands off", skills::expert, true, {}, false});
+        j.runs.assign(j.riders.size(), std::vector<Run>(seeds));
+        jobs.push_back(std::move(j));
+    }
+    if (jobs.empty()) { std::printf("no level called %s\n", argv[1]); return 2; }
+    struct Task { Job* job; size_t rider; int seed; };
+    std::vector<Task> tasks;
+    for (Job& j : jobs) for (size_t r = 0; r < j.riders.size(); ++r) for (int i = 0; i < seeds; ++i) tasks.push_back({&j, r, i});
+    std::atomic<size_t> next{0};
+    std::vector<std::thread> crew;
+    for (unsigned i = 0; i < std::max(1u, std::thread::hardware_concurrency()); ++i)
+        crew.emplace_back([&] { for (size_t n; (n = next++) < tasks.size();) { const Task& t = tasks[n]; t.job->runs[t.rider][size_t(t.seed)] = ride(t.job->course, t.job->riders[t.rider], unsigned(t.seed)); } });
+    for (std::thread& t : crew) t.join();
+
+    std::printf("  %-13s  done  time  mean   top  skid carve flat  off  ice air  falls                  where, m:count, median speed\n", "rider");
+    int failed = 0;
+    for (const Job& j : jobs) {
+        std::printf("%s (%s, %.0f m): %s\n", j.level->name, j.level->key, j.course.length, j.level->teaches);
+        bool any = false;
+        for (size_t r = 0; r < j.riders.size(); ++r) {
+            row(j.riders[r], j.runs[r]);
+            for (const Run& a : j.runs[r]) any |= a.done && j.riders[r].counts;
+        }
+        if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
+        if (argc > 1) detail(j.course, j.riders, j.runs);
+    }
+    std::printf("\n%d levels nobody can finish\n", failed);
+    return failed != 0;
+}
