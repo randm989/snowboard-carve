@@ -144,9 +144,9 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
-  if (toneAt) { // one tone a face
-    const p = geo.attributes.position, tone = new Float32Array(p.count * 3), mid = (get, i) => (get(i) + get(i + 1) + get(i + 2)) / 3;
-    for (let i = 0; i < p.count; i += 3) tone.fill(toneAt(-mid(k => p.getZ(k), i), mid(k => p.getX(k), i)), i * 3, i * 3 + 9);
+  if (toneAt) {
+    const p = geo.attributes.position, tone = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) tone.fill(toneAt(-p.getZ(i), p.getX(i)), i * 3, i * 3 + 3);
     geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   }
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);

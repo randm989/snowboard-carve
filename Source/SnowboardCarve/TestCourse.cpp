@@ -36,15 +36,15 @@ namespace
 			Triangles.Append({A, AlongY, AlongX, AlongY, Both, AlongX});
 		}
 		/** Tone is for the materials that take their grey from the vertex colour. */
-		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C, uint8 Tone = 0)
+		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C, uint8 Tone = 0) { FlatTriangle(A, B, C, Tone, Tone, Tone); }
+		void FlatTriangle(const FVector& A, const FVector& B, const FVector& C, uint8 ToneA, uint8 ToneB, uint8 ToneC)
 		{
 			const FVector Normal = ((B - C) ^ (A - C)).GetSafeNormal();
 			if (!Normal.IsNearlyZero())
 			{
-				const FColor Shape(Tone, 255, 0);
-				const int32 First = Add(A, Normal, Shape);
-				Add(B, Normal, Shape);
-				Add(C, Normal, Shape);
+				const int32 First = Add(A, Normal, FColor(ToneA, 255, 0));
+				Add(B, Normal, FColor(ToneB, 255, 0));
+				Add(C, Normal, FColor(ToneC, 255, 0));
 				Triangles.Append({First, First + 1, First + 2});
 			}
 		}
@@ -214,10 +214,9 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 		const bool bRim = CI != I || CJ != J || Top < Hill + 1e-6;
 		return ToWorld(X, Y, bRim ? Hill - 0.1 : Top + (bRock ? board::rockLook(Feature, X, Y).rise : 0.005));
 	};
-	const auto ToneOf = [&](const FVector& A, const FVector& B, const FVector& C) -> uint8
+	const auto ToneOf = [&](const FVector& At) -> uint8
 	{
-		const FVector Middle = (A + B + C) / 300.0; // metres
-		return bRock ? static_cast<uint8>(255.0 * board::rockLook(Feature, Middle.X, Middle.Y).tone) : 0;
+		return bRock ? static_cast<uint8>(255.0 * board::rockLook(Feature, At.X / 100.0, At.Y / 100.0).tone) : 0;
 	};
 	FSheet Sheet;
 	for (int32 I = -1; I <= NX; ++I)
@@ -225,8 +224,8 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 		for (int32 J = -1; J <= NY; ++J)
 		{
 			const FVector A = Corner(I, J), AlongY = Corner(I, J + 1), AlongX = Corner(I + 1, J), Both = Corner(I + 1, J + 1);
-			Sheet.FlatTriangle(A, AlongY, AlongX, ToneOf(A, AlongY, AlongX));
-			Sheet.FlatTriangle(AlongY, Both, AlongX, ToneOf(AlongY, Both, AlongX));
+			Sheet.FlatTriangle(A, AlongY, AlongX, ToneOf(A), ToneOf(AlongY), ToneOf(AlongX));
+			Sheet.FlatTriangle(AlongY, Both, AlongX, ToneOf(AlongY), ToneOf(Both), ToneOf(AlongX));
 		}
 	}
 	// A rock carries its own tones, unless the settings name a material for it.
