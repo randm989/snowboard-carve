@@ -340,6 +340,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     animator.holdBack(sim.s, dt);
+    sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
