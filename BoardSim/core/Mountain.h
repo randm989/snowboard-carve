@@ -66,6 +66,15 @@ struct WearTuning {
     double repose = 0.30;     // steepest a packed bank stands, rise over run
 };
 
+// One moment of a ride, as far as the snow is concerned. Small enough to keep, or to send to friends.
+struct Pass {
+    double x = 0, y = 0;    // where the board was
+    double vx = 0, vy = 0;  // and how fast it went, m/s
+    double push = 0;        // side force, g
+    double skid = 0;
+    double moved = 0;       // m since the last one
+};
+
 // What riders have done to the snow. Only ground that has been ridden takes up any room.
 class Wear {
 public:
@@ -109,20 +118,27 @@ public:
         return m;
     }
 
-    // One moment of a ride: presses the snow for the distance covered since the last one, `moved`
-    // metres. Call it with the ride's state every 0.2 m or so.
+    // Whether a ride touches the snow at this moment, and how. `moved` is the distance since the last one.
+    static bool touches(const State& s, double moved, Pass& out) {
+        if (s.airborne || s.fall != Fall::None || moved <= 0 || std::hypot(s.vel.x, s.vel.y) < 0.3) return false;
+        out = {s.pos.x, s.pos.y, s.vel.x, s.vel.y, s.push, s.skid, moved};
+        return true;
+    }
+    // Presses the snow for one moment of a ride. Call it with the ride's state every 0.2 m or so.
     void press(const State& s, double moved) {
-        if (s.airborne || s.fall != Fall::None || moved <= 0) return;
-        const double speed = std::hypot(s.vel.x, s.vel.y);
-        if (speed < 0.3) return;
-        const double fx = s.vel.x / speed, fy = s.vel.y / speed;  // along the track, and to its right
+        Pass p;
+        if (touches(s, moved, p)) press(p);
+    }
+    void press(const Pass& s) {
+        const double speed = std::hypot(s.vx, s.vy);
+        const double fx = s.vx / speed, fy = s.vy / speed;  // along the track, and to its right
         const double rx = -fy, ry = fx;
-        const double share = moved / 0.5;  // the footprint is half a metre long, so a pass adds up to one
+        const double share = s.moved / 0.5;  // the footprint is half a metre long, so a pass adds up to one
         // The board pushes snow the way it presses: away from the centre of the turn.
         const double outward = s.push < 0 ? 1 : -1;  // ground pushes left, so snow goes right
         const double shift = std::min(0.06, tune.push * std::fabs(s.push) + tune.scrape * s.skid * std::min(1.0, speed / 5)) * share;
         for (int i = -2; i <= 2; ++i) {
-            const double v = i * 0.5, x = s.pos.x + rx * v, y = s.pos.y + ry * v;
+            const double v = i * 0.5, x = s.x + rx * v, y = s.y + ry * v;
             const double w = (i == 0 ? 0.4 : i == 1 || i == -1 ? 0.3 : 0.1) * 0.75 * share;
             // The stiff board rides over hollows and shaves bumps along its length.
             const double here = at(x, y).height;
@@ -132,14 +148,15 @@ public:
             add(x, y, -shift * w, 0);
         }
         // It lands beside the track and builds the bank.
-        for (double v : {1.2, 1.7, 2.2, 2.7}) add(s.pos.x + rx * outward * v, s.pos.y + ry * outward * v, shift * 0.25, 0.02 * share);
+        for (double v : {1.2, 1.7, 2.2, 2.7}) add(s.x + rx * outward * v, s.y + ry * outward * v, shift * 0.25, 0.02 * share);
     }
 
     // Lets banks slump to what snow can stand, and rounds off single bumps. For after many passes.
-    void slump(int rounds) {
+    void slump(int rounds) { slump(rounds, keys()); }
+    void slump(int rounds, const std::vector<int64_t>& where) {
         const double limit = tune.repose * cell;
         for (int n = 0; n < rounds; ++n) {
-            for (int64_t key : keys()) {
+            for (int64_t key : where) {
                 const int tx = int(key >> 32), ty = int(int32_t(key & 0xffffffff));
                 for (int j = 0; j < side; ++j) {
                     for (int i = 0; i < side; ++i) {
@@ -166,6 +183,9 @@ public:
         return list;
     }
     const Tile* tile(int64_t key) const { const auto f = tiles_.find(key); return f == tiles_.end() ? nullptr : &f->second; }
+    Tile& tile(int64_t key) { ++changes_; return tiles_[key]; }
+    static int64_t key(int tx, int ty) { return int64_t(uint64_t(uint32_t(tx)) << 32 | uint32_t(ty)); }
+    static int tileOf(double v) { return int(std::floor(v / tileSize)); }
     // Changes whenever snow in the tile does, so drawing knows what to redo.
     uint32_t changes() const { return changes_; }
 
@@ -216,7 +236,6 @@ private:
 
     static int floorDiv(int c) { return c >> 4; }
     static size_t slot(int cx, int cy) { return size_t((cy & (side - 1)) * side + (cx & (side - 1))); }
-    static int64_t key(int tx, int ty) { return int64_t(uint64_t(uint32_t(tx)) << 32 | uint32_t(ty)); }
     const Tile* find(int tx, int ty) const { const auto f = tiles_.find(key(tx, ty)); return f == tiles_.end() ? nullptr : &f->second; }
     Tile* cellAt(int cx, int cy, bool make) {
         const int64_t k = key(floorDiv(cx), floorDiv(cy));
