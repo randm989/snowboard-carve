@@ -13,7 +13,6 @@ bool FMountainTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const board::Mountain& Mountain = board::theMountain();
-	for (int32 Count = 0; Count < 1; ++Count) { for (int32 Count = 0; Count < 1; ++Count) { UE_LOG(LogTemp, Log, TEXT("%d"), Count); } }
 	TestTrue(TEXT("It has trails"), !Mountain.trails.empty());
 	TestTrue(TEXT("It has worn snow"), Mountain.wear.tileCount() > 0);
 	TestTrue(TEXT("It has a forest"), Mountain.treeCount() > 10000);
