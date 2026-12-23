@@ -64,6 +64,12 @@ public:
         hush();
     }
 
+    // The snow is as it was at a saved spot, so some prints in it may be missing.
+    void restored() {
+        for (Trail& t : trails_) for (Print& p : t.prints) p.pressed = false;
+        lumps_.clear();
+    }
+
     // Where the rider breathes out, and which way. Call before update, with the pose just drawn.
     void breathe(const rider::Animator& a, const State& s) {
         const rider::BonePose& head = a.pose[size_t(rider::Head)];
@@ -106,11 +112,13 @@ public:
             const size_t from = mesh.indices.size();
             const Vec3 f{std::cos(l.turn), std::sin(l.turn), 0}, u{-f.y * std::sin(l.roll), f.x * std::sin(l.roll), std::cos(l.roll)};
             blob(l.pos, f, u, {l.radius, l.radius * 0.85, l.radius * 0.8}, 0.93, 0.93, int(l.id));
+            dim(from, l.pos);
             shadow(from, l.pos, snow);
         }
         if (hare_.mode != Hare::Away) {
             const size_t from = mesh.indices.size();
             drawHare(hare_);
+            dim(from, hare_.pos);
             shadow(from, hare_.pos, snow);
         }
         drawPassengers(liftSeconds);
@@ -269,10 +277,12 @@ private:
             f.wait = 1;  // and look again, if there is no tree
             const Vec3 at = rider_ + way_ * (f.crow ? 60.0 : 42.0);
             const Fir t = pickTree(at.x, at.y, 30, [&](const Fir& c) { return holdsBirds(c) && away(c.x, c.y, rider_) > 20; });
-            if (t.tall > 0) { settle(f, t); return; }
+            const double beside = std::fabs((t.x - rider_.x) * way_.y - (t.y - rider_.y) * way_.x);
+            if (t.tall > 0 && (f.crow || beside < 16 || random() < 0.35)) { settle(f, t); return; }
             // An open run: some are down on the snow, off to one side of the way ahead.
-            const double side = random() < 0.5 ? -1 : 1, off = side * random(6, 13);
-            const Vec3 spot = rider_ + way_ * random(38, 50) + Vec3{-way_.y, way_.x, 0} * off;
+            const double side = random() < 0.5 ? -1 : 1, off = side * random(5, 11);
+            const double on = random(38, 50);
+            const Vec3 spot = rider_ + Vec3{on * way_.x, on * way_.y * 0.4 + off, 0};  // a turn seldom keeps going where it points
             if (!f.crow && spot.x < course.length && std::fabs(spot.y) < Course::halfWidth && clear(spot.x, spot.y)) settle(f, {spot.x, spot.y, ground(spot.x, spot.y), 1, 1, 0, true});
             return;
         }
@@ -287,7 +297,7 @@ private:
         }
         if (!busy && !f.leaving) {
             f.calm -= dt;
-            const bool scared = speed_ > 1.5 && off < (f.crow ? 9 : 6) + (f.home.open ? 1.3 : 0.8) * speed_;
+            const bool scared = speed_ > 1.5 && off < (f.home.open ? 11 : f.crow ? 9 : 6) + (f.home.open ? 1.5 : 0.8) * speed_;
             if (scared || (f.calm <= 0 && off < 70)) take(f, scared, snow);
         }
         for (Bird& b : f.birds) moveBird(b, f.crow, f.home.open, snow, dt);
@@ -832,6 +842,14 @@ private:
         }
     }
 
+    double litAt(double x, double y) const { return shade_ ? shade_->at(x, y) : 1; }
+    // Something pale near the ground is no brighter than the snow round it.
+    void dim(size_t from, const Vec3& at) {
+        const Vec3 down = fall(at.x, at.y), normal{down.x, down.y, 1};
+        const double direct = clamp(dot(normal, toSun_) / length(normal) / toSun_.z, 0, 1) * litAt(at.x, at.y);
+        for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone *= float(1 - 0.85 * sun_ * (1 - direct));
+    }
+
     // Lays the shadow of the triangles since `from` on the snow, down the sun's rays.
     void shadow(size_t from, const Vec3& at, const Snow& snow) {
         if (sun_ < 0.2) return;  // no edges to it under cloud
@@ -843,14 +861,13 @@ private:
         }
         const double z = ground(g.x, g.y), off = away(g.x, g.y, rider_);
         if (off > 110 || at.z - z > 60) return;
-        const double lit = shade_ ? shade_->at(g.x, g.y) : 1;
-        if (lit < 0.35) return;
         const Vec3 down = fall(g.x, g.y);
         const Vec3 normal{down.x, down.y, 1};
         const Vec3 on{g.x, g.y, z + snow.heightAt(g.x, g.y) + 0.02 + 0.0015 * off};
         const double facing = dot(normal, toSun_);
-        if (facing < 0.05) return;
-        const double tone = 0.8 * (1 - 0.95 * sun_ * lit);
+        const double direct = facing / length(normal) / toSun_.z;  // against level snow
+        if (facing < 0.05 || sun_ * direct * litAt(g.x, g.y) < 0.15) return;  // that snow is in shade already
+        const double tone = 0.8 * (1 - 0.97 * sun_) / (1 - sun_ + sun_ * direct);
         const size_t to = mesh.indices.size();
         for (size_t i = from; i + 2 < to; i += 3) {
             Vec3 p[3];

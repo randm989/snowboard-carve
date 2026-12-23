@@ -5,10 +5,13 @@
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
 #include "RideSound.h"
+#include "SceneryActor.h"
 #include "Sound/SoundBase.h"
 
 ALife::ALife()
 {
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // like the scenery, which moves the lift
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(RootComponent);
@@ -16,9 +19,15 @@ ALife::ALife()
 	Mesh->SetCastShadow(false);
 }
 
-void ALife::Build(const board::Course& Course, const board::Scenery& Around)
+void ALife::Build(const board::Course& Course, AScenery& InScenery)
 {
-	Life = MakeUnique<board::Life>(Course, Around);
+	if (Scenery != &InScenery)
+	{
+		Scenery = &InScenery;
+		AddTickPrerequisiteActor(Scenery);
+	}
+	Life = MakeUnique<board::Life>(Course, Scenery->GetAround());
+	Life->setLight(board::daylights[Scenery->GetDaylight()], &Scenery->GetShadeMap());
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
@@ -26,11 +35,18 @@ void ALife::Build(const board::Course& Course, const board::Scenery& Around)
 	}
 }
 
-void ALife::SetLight(const board::Daylight& Day, const board::ShadeMap& Shade)
+void ALife::Clear()
+{
+	Life.Reset();
+	Under = nullptr;
+	Mesh->SetVisibility(false);
+}
+
+void ALife::Restored()
 {
 	if (Life)
 	{
-		Life->setLight(Day, &Shade);
+		Life->restored();
 	}
 }
 
@@ -50,9 +66,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 	}
 	Life->breathe(Animator, State);
 	Life->update(State, Snow, DeltaSeconds);
-	// The chairs move twelve times a second, on world time (SceneryActor.cpp), so whoever sits in them does too.
-	Life->draw(Snow, LiftSeconds);
-	Show();
+	Under = &Snow;
 	for (int32 Index = 0; Index < Sounds.Num(); ++Index)
 	{
 		const float Loud = static_cast<float>(Life->heard[Index]) * Volume;
@@ -64,10 +78,21 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 	Life->hush();
 }
 
-void ALife::Show()
+void ALife::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Life && Under)
+	{
+		Life->draw(*Under, Scenery->GetLiftSeconds());
+		Under = nullptr;
+		Show(static_cast<int32>(Life->mesh.vertices.size()));
+	}
+}
+
+/** Sends the triangles to the screen. */
+void ALife::Show(int32 Count)
 {
 	const std::vector<board::Shape::Vertex>& Corners = Life->mesh.vertices;
-	const int32 Count = static_cast<int32>(Corners.size());
 	Mesh->SetVisibility(Count > 0);
 	if (Count == 0)
 	{

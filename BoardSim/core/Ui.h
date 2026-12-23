@@ -1,0 +1,133 @@
+// Ui: everything on the screen as one list of triangles from one picture (Look/ui.png), letters
+// included, so the browser page and Unreal draw exactly the same thing. Standard C++17, no engine
+// dependency. Sizes are for a screen 720 high; the host scales the list to its window.
+#pragma once
+#include "UiAtlas.h"
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
+
+namespace ui {
+
+// Colours are display values, 0..1. The picture is white; its alpha is how much ink there is.
+struct Color { float r = 0, g = 0, b = 0, a = 1; };
+inline Color fade(Color c, double by) { c.a *= float(std::max(0.0, std::min(1.0, by))); return c; }
+inline Color mix(const Color& a, const Color& b, double t) {
+    const float k = float(std::max(0.0, std::min(1.0, t)));
+    return {a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k};
+}
+inline constexpr Color ink{0.105f, 0.098f, 0.094f, 1}, wash{0.36f, 0.33f, 0.30f, 1}, paper{0.905f, 0.862f, 0.785f, 1}, rust{0.74f, 0.23f, 0.12f, 1};
+
+struct Vertex { float x, y, u, v; Color color; };
+struct Point { double x = 0, y = 0; };
+enum class Align { Left, Centre, Right };
+
+class Canvas {
+public:
+    std::vector<Vertex> list;  // three to a triangle
+    double width = 1280;
+    static constexpr double height = 720;
+
+    void clear(double newWidth) { list.clear(); width = newWidth; }
+
+    void quad(Point a, Point b, Point c, Point d, double u0, double v0, double u1, double v1, const Color& color) {
+        const auto at = [&](Point p, double u, double v) { return Vertex{float(p.x), float(p.y), float(u / atlasSize), float(v / atlasSize), color}; };
+        for (const Vertex& v : {at(a, u0, v0), at(b, u1, v0), at(c, u1, v1), at(a, u0, v0), at(c, u1, v1), at(d, u0, v1)}) list.push_back(v);
+    }
+
+    // Fills the rectangle. `flip` mirrors it left to right.
+    void sprite(Sprite which, double x, double y, double w, double h, const Color& color, bool flip = false) {
+        const Rect& r = sprites[which];
+        const double u0 = flip ? r.x + r.w : r.x, u1 = flip ? r.x : r.x + r.w;
+        quad({x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, u0, r.y, u1, r.y + r.h, color);
+    }
+
+    // Centred on a point and turned clockwise, in radians.
+    void turned(Sprite which, Point at, double w, double h, double angle, const Color& color) {
+        const Rect& r = sprites[which];
+        const double c = std::cos(angle), s = std::sin(angle);
+        const auto p = [&](double x, double y) { return Point{at.x + x * w / 2 * c - y * h / 2 * s, at.y + x * w / 2 * s + y * h / 2 * c}; };
+        quad(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), r.x, r.y, r.x + r.w, r.y + r.h, color);
+    }
+
+    // A brush stroke along a path. `from` and `to` pick which part of the stroke's length to use.
+    void stroke(Sprite which, const std::vector<Point>& path, double thick, const Color& color, double from = 0, double to = 1) {
+        if (path.size() < 2) return;
+        const Rect& r = sprites[which];
+        double total = 0, gone = 0;
+        for (size_t i = 1; i < path.size(); ++i) total += std::hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+        if (total <= 0) return;
+        Point lastA, lastB;
+        double lastU = 0;
+        for (size_t i = 0; i < path.size(); ++i) {
+            const Point& before = path[i ? i - 1 : 0];
+            const Point& after = path[std::min(i + 1, path.size() - 1)];
+            const double dx = after.x - before.x, dy = after.y - before.y, d = std::max(1e-6, std::hypot(dx, dy));
+            if (i) gone += std::hypot(path[i].x - before.x, path[i].y - before.y);
+            const double nx = -dy / d * thick / 2, ny = dx / d * thick / 2, u = r.x + r.w * (from + (to - from) * gone / total);
+            const Point a{path[i].x - nx, path[i].y - ny}, b{path[i].x + nx, path[i].y + ny};
+            if (i) quad(lastA, a, b, lastB, lastU, r.y, u, r.y + r.h, color);
+            lastA = a; lastB = b; lastU = u;
+        }
+    }
+    void line(Sprite which, Point a, Point b, double thick, const Color& color, double from = 0, double to = 1) { stroke(which, {a, b}, thick, color, from, to); }
+
+    // Part of a circle; angles run clockwise from straight up.
+    void arc(Sprite which, Point centre, double radius, double fromAngle, double toAngle, double thick, const Color& color) {
+        std::vector<Point> path;
+        const int n = std::max(2, int(std::fabs(toAngle - fromAngle) * 14));
+        for (int i = 0; i <= n; ++i) {
+            const double t = fromAngle + (toAngle - fromAngle) * i / n;
+            path.push_back({centre.x + radius * std::sin(t), centre.y - radius * std::cos(t)});
+        }
+        stroke(which, path, thick, color);
+    }
+
+    static double textWidth(Face face, const std::string& words, double size) {
+        double w = 0;
+        for (char c : words) w += glyph(face, c).advance;
+        return w * size / faces[face].size;
+    }
+
+    // y is the baseline.
+    void text(Face face, const std::string& words, double x, double y, double size, const Color& color, Align align = Align::Left) {
+        const double k = size / faces[face].size;
+        if (align != Align::Left) x -= textWidth(face, words, size) * (align == Align::Centre ? 0.5 : 1);
+        for (char c : words) {
+            const Glyph& g = glyph(face, c);
+            if (g.w > 0) {
+                const double l = x + g.left * k, t = y - g.top * k;
+                quad({l, t}, {l + g.w * k, t}, {l + g.w * k, t + g.h * k}, {l, t + g.h * k}, g.x, g.y, g.x + g.w, g.y + g.h, color);
+            }
+            x += g.advance * k;
+        }
+    }
+
+    static std::vector<std::string> wrap(Face face, const std::string& words, double size, double room) {
+        std::vector<std::string> lines;
+        std::string line, word;
+        const auto put = [&] {
+            if (word.empty()) return;
+            const std::string longer = line.empty() ? word : line + " " + word;
+            if (!line.empty() && textWidth(face, longer, size) > room) { lines.push_back(line); line = word; }
+            else line = longer;
+            word.clear();
+        };
+        for (char c : words) { if (c == ' ') put(); else word += c; }
+        put();
+        if (!line.empty()) lines.push_back(line);
+        return lines;
+    }
+
+    // Returns the baseline after the last line.
+    double paragraph(Face face, const std::string& words, double x, double y, double size, double room, const Color& color, Align align = Align::Left) {
+        for (const std::string& line : wrap(face, words, size, room)) { text(face, line, x, y, size, color, align); y += size * 1.35; }
+        return y;
+    }
+
+private:
+    static const Glyph& glyph(Face face, char c) { return faces[face].glyphs[c >= 32 && c < 127 ? c - 32 : '?' - 32]; }
+};
+
+}  // namespace ui

@@ -30,10 +30,12 @@ def bring(file, home, name, options=None):
     return made
 
 
-def picture(file, home, name, compression):
+def picture(file, home, name, compression, **settings):
     made = bring(file, home, name)
     made.set_editor_property("compression_settings", compression)
     made.set_editor_property("srgb", False)
+    for key, value in settings.items():
+        made.set_editor_property(key, value)
     unreal.EditorAssetLibrary.save_loaded_asset(made)
     return made
 
@@ -82,6 +84,11 @@ P = unreal.MaterialProperty
 RAW = unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP
 noise = picture(os.path.join(HERE, "noise.png"), HOME, "T_Noise", RAW)
 splats = picture(os.path.join(HERE, "splats.png"), HOME, "T_Splats", RAW)
+# The menus and gauges, uncompressed. The smaller copies keep small letters smooth. Always all in
+# memory, because the engine does not know how large the canvas draws it.
+picture(os.path.join(HERE, "ui.png"), HOME, "T_Ui", unreal.TextureCompressionSettings.TC_EDITOR_ICON,
+        lod_group=unreal.TextureGroup.TEXTUREGROUP_UI, mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+        filter=unreal.TextureFilter.TF_TRILINEAR, never_stream=True)
 
 # ---------- the ink pass, in place of the tonemapper so that picture values stay exactly as lit
 ink = material("M_Ink", material_domain=unreal.MaterialDomain.MD_POST_PROCESS, blendable_location=unreal.BlendableLocation.BL_REPLACING_TONEMAPPER)

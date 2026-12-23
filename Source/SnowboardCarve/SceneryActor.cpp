@@ -339,7 +339,7 @@ void AScenery::AddShapes()
 void AScenery::MoveChairs()
 {
 	TArray<FTransform> Places;
-	const double Seconds = GetWorld()->GetTimeSeconds();
+	const double Seconds = LiftSeconds = GetWorld()->GetTimeSeconds();
 	for (int32 Index = 0; Index < Around->chairCount(); ++Index)
 	{
 		Places.Add(ToTransform(Around->chairAt(Index, Seconds)));

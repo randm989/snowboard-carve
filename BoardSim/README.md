@@ -62,7 +62,7 @@ After changing the ground, the trees near lines or the wear, make the file again
 
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
-`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page 0 goes to the mountain and M shows its map.
+`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
 
 ## Rider pose
 
@@ -105,7 +105,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 They use the stick and triggers with a person's delay and errors. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
-## Browser test page
+## Browser page
 
     npm install --no-save three@0.188.0 esbuild
     pip install ziglang==0.17.1
@@ -114,21 +114,35 @@ They use the stick and triggers with a person's delay and errors. How clumsy eac
 
 `models.json` is the packed rider and trees. Like the models themselves, it is not in this repository.
 
+Open the page with `#tune` on the end of its address for the light, the tuning sliders and the sound panel. `#course=3` or `#lesson=2`, counted from 1, goes straight to a ride. `tests/ui_page.mjs` plays it with a manual clock (`#manual`) through the menus and a set of rides, checks each one, and saves a picture of it:
+
+    NODE_PATH=$(npm root -g) node BoardSim/tests/ui_page.mjs board-feel.html pictures
+
+## Menus and HUD
+
+`core/GameUi.h` is every menu and the riding HUD, and `core/Ui.h` turns it into triangles from one picture, `Look/ui.png`. It reads the ride and never changes it. The host passes it keys, pad and mouse, draws the triangles and carries out its `Commands`. In the page that is `rig/bindings.cpp` and `rig/ui.js`.
+
 ## Snow
 
 `core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands. Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
+
+## Small living things
+
+`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey and people on the lift. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
 ## The fall coach
 
 `core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
 
-`glimpse` looks back at the lean the rider had, the lean the ground was asking for, and the lean they would have had with the advice. `tests/test_coach.cpp` takes the advice from hundreds of falls and rides each one again without the coach's help to check that it holds. On the browser page the line shows after every fall, and V (Square on a PS5 controller) opens the look back, which stays off until asked for.
+`glimpse` looks back at the lean the rider had, the lean the ground was asking for, and the lean they would have had with the advice. `tests/test_coach.cpp` takes the advice from hundreds of falls and rides each one again without the coach's help to check that it holds. The line shows after every fall. On the browser page V (Square on a PS5 controller) draws the look back, which stays off until asked for.
 
 ## Lessons
 

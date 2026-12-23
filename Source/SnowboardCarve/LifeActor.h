@@ -5,7 +5,6 @@
 #include "Life.h"
 #include "LifeActor.generated.h"
 
-class ASnowCover;
 class AScenery;
 class UProceduralMeshComponent;
 class USoundBase;
@@ -22,19 +21,27 @@ class ALife : public AActor
 public:
 	ALife();
 
-	/** For a new course. Both must stay until the next Build. */
-	void Build(const board::Course& Course, const board::Scenery& Around);
-	void SetLight(const board::Daylight& Day, const board::ShadeMap& Shade);
-	void Restart(const board::State& State);
+	virtual void Tick(float DeltaSeconds) override;
 
-	/** Once a frame, after posing the rider and before drawing the snow. */
+	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
+	void Build(const board::Course& Course, AScenery& InScenery);
+	void Clear();
+	void Restart(const board::State& State);
+	/** The snow was put back as it was at a saved spot. */
+	void Restored();
+
+	/** Once a frame, after posing the rider and before drawing the snow. It is drawn once the lift has moved. */
 	void Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume);
 
 private:
-	void Show();
+	void Show(int32 Count);
 
 	TUniquePtr<board::Life> Life;
+	const board::Snow* Under = nullptr; // set by Update, until drawn
+	TArray<FVector> Points, Normals;
+	TArray<FColor> Colors;
 
+	UPROPERTY() TObjectPtr<AScenery> Scenery;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Sounds; // in the order of Life::Sound
 };

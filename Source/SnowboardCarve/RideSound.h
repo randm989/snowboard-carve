@@ -34,6 +34,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Caught;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Landed;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Fell;
+
+	/** Small birds taking off, a lump of snow landing, and a bird calling far away. All quiet. */
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flutter;
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flump;
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Call;
 };
 
 /** Plays board::SoundFeel: loops that all run the whole time, as loud as the ride makes them, and hits. */
@@ -50,8 +55,11 @@ public:
 	void Step(const board::State& State, const board::Surface& Under, double DeltaSeconds);
 	/** Once a frame. */
 	void Play();
+	/** How loud everything is now, settings and mute included. */
+	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 
 	bool bMuted = false;
+	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
 
 private:
 	/** Cuts short any hit still ringing. */

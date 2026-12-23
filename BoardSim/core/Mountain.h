@@ -297,6 +297,8 @@ public:
     static constexpr double treeTile = 16;     // trees are looked up by squares of this size
     static constexpr double trunk = 0.3;       // half a trunk's width, as wide as the ones in the courses
 
+    static constexpr double groomedWash = 0.35;
+
     std::vector<Trail> trails;
     Wear wear;
 
@@ -332,6 +334,8 @@ public:
 
     // How firm the snow is: 0 untouched powder, 1 packed or groomed.
     double packed(double x, double y) const { return std::max(groomed(x, y), std::min(1.0, wear.at(x, y).packed)); }
+    // How strongly to draw it. A groomed run is one smooth sheet, so it takes only a light wash.
+    double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), std::min(1.0, wear.at(x, y).packed)); }
     double groomed(double x, double y) const {
         if (groomed_.empty()) return 0;
         const double gx = clampTo((x + beyond) / grid, 0, nx_ - 2), gy = clampTo((y + halfWidth + beyond) / grid, 0, ny_ - 2);
