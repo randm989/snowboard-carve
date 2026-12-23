@@ -106,6 +106,9 @@ public:
         uint32_t did = in.pressed | repeats(in, dt);
         const bool pulled = in.trigger > 0.5 && !pulled_;
         pulled_ = in.trigger > 0.5;
+        // Only a mouse that moves chooses, not one left lying where a menu comes up.
+        const bool stirred = mouse_.x >= 0 && std::hypot(in.mouseX - mouse_.x, in.mouseY - mouse_.y) > 0.5;
+        mouse_ = {in.mouseX, in.mouseY};
         if (screen_ == Film) {
             // Its last moments are empty paper, so the title comes up over them. A film that never starts is passed over.
             stalled_ = in.filmLeft < 0 ? stalled_ + dt : 0;
@@ -132,8 +135,6 @@ public:
         const int before = at;
         if (did & Up) at = (at + n - 1) % n;
         if (did & Down) at = (at + 1) % n;
-        const bool stirred = std::hypot(in.mouseX - mouse_.x, in.mouseY - mouse_.y) > 0.5;
-        mouse_ = {in.mouseX, in.mouseY};
         const int under = rowUnder(mouse_);
         if (under >= 0 && under < n && (stirred || in.click)) at = under;
         if (at != before) moved_ = 0;
@@ -156,6 +157,9 @@ public:
 
     // The player is looking for friends, so the host should be too.
     bool atFriends() const { return screen_ == Friends; }
+
+    // Somebody other than the owner is playing, and what they do should not be kept.
+    bool visiting() const { return visitor_; }
 
     // The controller was touched last, not the keyboard.
     bool onPad() const { return pad_; }
@@ -265,6 +269,7 @@ private:
     board::State seen_;                // from before a fall, so the reading that led to it stays up
     board::Input seenInput_;
     double reach_ = 0.4;               // how far the lean can be from balance before it is lost, rad
+    bool high_ = false;                // the card stands in the sky, clear of a rider who is still up
     double fallen_ = 0, ended_ = 0, riding_ = 0;  // s since
     double edgeHad_ = 0;
     double danger_ = 0;                // strain, following slowly
@@ -510,6 +515,7 @@ private:
         const bool down = s.fall != board::Fall::None, lessonOver = l && (l->passed || l->failed);
         const bool over = lessonOver || (!l && ride.finish > 0);
         if (down && fallen_ <= 0 && !l) ++tumbles_;
+        if ((down || over) && fallen_ <= 0 && ended_ <= 0) high_ = !down;
         fallen_ = down ? fallen_ + dt : 0;
         if (!down) {
             seen_ = s;
@@ -574,7 +580,7 @@ private:
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
         if (settings.view != Settings::Nothing) drawBleed(learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
-        if (learning) drawGauge(ride, l, carded);
+        if (learning) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (!down && ended_ <= 0) {
@@ -642,7 +648,7 @@ private:
         const double w = c_.width;
         const board::State& s = seen_;
         const double way = s.travel, limit = ride.tune ? ride.tune->fallAngle : 1.2;
-        const Point foot{aside ? 170 : std::max(240.0, w / 4), aside ? 520.0 : 652.0};  // clear of the rider, and beside a card for a look at what went wrong
+        const Point foot{aside ? 170 : std::max(200.0, w / 4 - 40), aside ? 520.0 : 652.0};  // clear of the rider, and beside a card for a look at what went wrong
         const auto hold = [&](double v) { return std::max(-limit, std::min(limit, v)); };
         const double lean = hold(s.lean) * way, middle = hold(s.balancedLean) * way;
         const double from = hold(middle - reach_), to = hold(middle + reach_), over = rise(aside ? seen_.strain : danger_, 0.7, 0.95);
@@ -668,10 +674,10 @@ private:
         // A skidding edge is a dry brush, a cutting one is full of ink.
         c_.line(StrokeFull, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 17, fade(s.catching ? rust : ink, 1 - 0.85 * s.skid), 0.02, 0.8);
         if (s.skid > 0.05) c_.line(StrokeDry, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 19, fade(ink, s.skid));
-        drawForeAft({foot.x + 175, foot.y - 58});
+        drawForeAft({foot.x + 155, foot.y - 58});
 
         if (aside) return;
-        const double y = 690, gap = 70, room = 120;
+        const double y = 690, gap = 70, room = std::min(120.0, foot.x - 140);
         const auto side = [&](double q, double weight, const char* name) {
             const Point a{foot.x + q * gap, y};
             c_.line(StrokeThin, a, {a.x + q * room, y}, 12, fade(ink, 0.4));
@@ -689,15 +695,17 @@ private:
     }
     static Point polar(Point from, double r, double angle) { return {from.x + r * std::sin(angle), from.y - r * std::cos(angle)}; }
 
-    // A result stands low on the screen, clear of the rider.
-    void card(const std::string& head, const std::string& words, const std::string& keys, double since, const Color& color = ink) {
+    // A result stands in the sky over a rider on their feet, who is low in the picture, and below one
+    // who is down. Says where its top is.
+    double card(const std::string& head, const std::string& words, const std::string& keys, double since, const Color& color = ink) {
         const double show = rise(since, 0, 0.35), w = std::min(c_.width - 80, 900.0), x = (c_.width - w) / 2;
         const auto lines = balanced(words, 21, w - 90);
-        const double h = 112 + 28 * double(lines.size()), y = 720 - h - 14 + 14 * (1 - show);
+        const double h = 112 + 28 * double(lines.size()), y = high_ ? 24 - 14 * (1 - show) : 720 - h - 14 + 14 * (1 - show);
         sheet(x, y, w, h, show);
         c_.text(ui::Title, head, c_.width / 2, y + 50, 42, fade(color, show), Align::Centre);
         rich(lines, c_.width / 2, y + 82, 21, fade(ink, show), Align::Centre);
         rich(layout(keys, 17, w - 60), c_.width / 2, y + h - 22, 17, fade(wash, show), Align::Centre);
+        return y;
     }
     std::string key(const std::string& onPad, const char* onKeys) const {
         static const std::map<std::string, std::string> xbox = {{"cross", "A"}, {"circle", "B"}, {"square", "X"}, {"triangle", "Y"}, {"options", "Menu"}};
@@ -758,10 +766,10 @@ private:
         const std::string plain = l.failed && ride.state->fall != board::Fall::None ? basics(ride.state->fall) : "";
         if (l.failed) { if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
         const std::string again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        card(l.passed ? "That's it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " leave it for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
+        const double top = card(l.passed ? "That's it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " leave it for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
-            c_.turned(i < l.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, 720 - 14 - 112 - 28.0 * double(balanced(words, 21, std::min(c_.width - 80, 900.0) - 90).size()) + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < l.stars ? rust : wash, show));
+            c_.turned(i < l.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < l.stars ? rust : wash, show));
         }
     }
 

@@ -216,6 +216,32 @@ int main() {
         }
     }
 
+    // A friend who has a go is faster, and the owner's best ride is still there afterwards.
+    {
+        const Course c(CourseId::BunnyHill);
+        Ghosts g;
+        const auto ride = [&](double speed) {
+            g.begin(c);
+            State s;
+            for (int k = 0; s.pos.x <= c.length + 1; ++k) { s.pos.x = k * dt * speed; s.vel = {speed, 0, 0}; g.step(s, {}, false, dt); }
+            g.over();
+        };
+        const auto best = [&] { return g.bests().empty() ? 0 : g.bests().begin()->second.seconds(); };
+        ride(10);
+        const double mine = best();
+        const auto kept = g.save();
+        g.changed = false;
+        g.visit(true);
+        const bool blank = g.bests().empty();
+        ride(20);
+        const double theirs = best();
+        const bool quiet = !g.changed && g.save() == kept;
+        g.visit(false);
+        CHECK(mine > 0 && blank && theirs > 0 && theirs < mine && quiet && best() == mine && g.save() == kept, "a friend's ride of %.1f s leaves the owner's of %.1f s as it was", theirs, mine);
+        ride(20);
+        CHECK(g.changed && best() < mine, "and the owner can still beat it");
+    }
+
     // Going back to a saved spot leaves one unbroken ride.
     {
         Tape t;
