@@ -29,7 +29,7 @@ struct SnowTuning {
     double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double heap = 3.5;            // how firm turned-up snow has set, against untouched snow
-    double gives = 0.05;          // how long the snow takes to let the board down into a rut or lift it out, s
+    double gives = 0.3;           // how far the board runs while a rut lets it down or lifts it out, m
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
@@ -123,7 +123,7 @@ public:
             rides_ *= std::exp(-dt / 0.15);
             tips_ = climbs_ = 0;
         } else {
-            if (rutted || rides_ != 0) bear(s, ride, g, rutted, dt);
+            if (rutted || rides_ != 0) bear(s, ride, g, rutted, std::min(moved, 1.0), dt);
             if (!rutted && std::fabs(rides_) < 1e-4 && std::fabs(tips_) < 1e-4) rides_ = tips_ = climbs_ = 0;
         }
         if (rides_ == 0 && tips_ == 0 && climbs_ == 0) return g;
@@ -427,8 +427,9 @@ private:
     }
 
     // Where the board comes to rest on what it has met.
-    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted, double dt) {
-        if (!rutted) { rides_ *= 0.7; tips_ *= 0.7; trodden_ = 0; return; }
+    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted, double moved, double dt) {
+        const double yields = 1 - std::exp(-moved / tune.gives - dt / 1.0);  // standing still it sinks in slowly
+        if (!rutted) { rides_ -= rides_ * yields; tips_ *= 0.7; trodden_ = 0; return; }
         const Vec3 n = g.normal, along = onPlane(s.heading, n), right = cross(n, along);
         const double half = ride.halfWidth, len = tune.boardLength, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), side = s.edge < 0 ? -1 : 1;
         const double load = carries_;
@@ -476,7 +477,7 @@ private:
             q = clamp(q + clamp(dq, -0.1, 0.1), -0.25, 0.25);
             if (std::fabs(dz) < 1e-5 && std::fabs(dq) < 1e-5) break;
         }
-        rides_ += (clamp(z, -0.6, 0.12) - rides_) * (1 - std::exp(-dt / tune.gives));
+        rides_ += (clamp(z, -0.6, 0.12) - rides_) * yields;
         // More push on one side than there should be turns the board as far as the ankles let it.
         const double moment = (across - over) / push * load * tune.riderMass;
         tips_ += (clamp(moment / tune.ankles, -tune.steep, tune.steep) - tips_) * 0.35;
