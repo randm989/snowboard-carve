@@ -102,6 +102,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Scrub: case Lessons::Steep: { if (v.step == 2) { const Look l = look(s, heel); return {heel, l.angle > 0.5 || l.lean > 0.1 ? 0.14 : 0, l.angle > 0.7 ? follow(l) : 0.02, l.angle > 0.6 ? cap((-1.0 - l.turning) * 0.6, -0.6, 0) * heel : 0}; }
         return brake(s, v.step > 2 ? toe : heel, id == Lessons::Steep ? 0.6 : 0.5); }
     case Lessons::StopBox: return s.pos.x - 20 < 20 ? Want{} : brake(s, heel, 0.55);
+    case Lessons::Slow: return slideAt(s, heel, 2.2);
     case Lessons::Deep: return carve(s, v.step ? toe : heel, 0.62);
     case Lessons::Save: { Want w = carve(s, heel, 0.4); if (v.step == 0 && s.strain < 0.65) w.lean *= 0.3; return w; }
     case Lessons::Catch: { if (v.step == 0) return brake(s, heel, 0.25); return Want{}; }
