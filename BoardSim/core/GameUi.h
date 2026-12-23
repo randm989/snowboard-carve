@@ -40,6 +40,7 @@ struct RideView {
     std::string advice;                          // after a fall: what would have saved it, or empty
     std::string note;                            // a passing remark, such as "Spot saved"
     double noteStrength = 0;                     // 0..1
+    int returns = 0;                             // to a saved spot since the top; such a run sets no best time
 };
 
 struct Commands {
@@ -327,7 +328,7 @@ private:
             }
             if (!l) {
                 double& best = records_[std::string("time.") + level().key];
-                newBest_ = best <= 0 || ride.finish < best;
+                newBest_ = ride.returns == 0 && (best <= 0 || ride.finish < best);
                 if (newBest_) { best = ride.finish; out.settingsChanged = true; }
             }
         }
@@ -383,7 +384,7 @@ private:
         }
         if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, 560, 20, 600, ride.noteStrength);
 
-        if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride.advice);
+        if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
         else if (!l && fallen_ > 0.7) drawFall(ride);
         else if (!l && ended_ > 0) drawFinish(ride);
     }
@@ -461,6 +462,9 @@ private:
     }
     std::string key(const char* onPad, const char* onKeys) const { return std::string("[") + (pad_ ? onPad : onKeys) + "]"; }
 
+    // Saved spots say where going back leads.
+    std::string retry(const RideView& ride) const { return (ride.note.empty() ? key("cross", "SpaceBar") + " try again" : ride.note) + "    " + key("options", "Escape") + " menu"; }
+
     void drawFall(const RideView& ride) {
         const char *head = "Down", *words = "";
         switch (ride.state->fall) {
@@ -471,18 +475,19 @@ private:
         case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks and the sides of boxes stop you dead."; break;
         default: break;
         }
-        card(head, ride.advice.empty() ? words : ride.advice, key("cross", "SpaceBar") + " try again    " + key("options", "Escape") + " menu", fallen_ - 0.7);
+        card(head, ride.advice.empty() ? words : ride.advice, retry(ride), fallen_ - 0.7);
     }
     void drawFinish(const RideView& ride) {
         const double best = record("time.", level().key);
         char t[96];
         if (newBest_) std::snprintf(t, sizeof t, "%.1f s, your best yet", ride.finish);
-        else std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
+        else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
+        else std::snprintf(t, sizeof t, "%.1f s. Ride it top to bottom to set a time.", ride.finish);
         card("Down in one piece", t, key("triangle", "Enter") + " next level    " + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
     }
-    void drawLessonEnd(const board::LessonView& l, const std::string& advice) {
+    void drawLessonEnd(const board::LessonView& l, const RideView& ride) {
         std::string words = l.result;
-        if (l.failed) { if (!advice.empty()) words = advice; else if (*l.tip) words += std::string(" ") + l.tip; }
+        if (l.failed) { if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
         const std::string again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         card(l.passed ? "That's it" : "Not yet", words, l.passed ? key("triangle", "Enter") + " next lesson    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {

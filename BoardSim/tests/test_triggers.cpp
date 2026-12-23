@@ -41,8 +41,14 @@ int main() {
     CHECK(out[0] == 2 && !std::memcmp(out + 22, hard, 11) && !std::memcmp(out + 11, buzz, 11), "PS5 trigger bytes, left and right in their places");
     dualsense::Pad pad;
     CHECK(dualsense::read(in, 64, pad) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == dualsense::Cross, "PS5 sticks, triggers and buttons");
-    in[8] = 0x00;
-    CHECK(dualsense::read(in, 64, pad) && pad.buttons == dualsense::Up, "PS5 D-pad up");
+    in[2] = 255; in[9] = 0x20;
+    CHECK(dualsense::read(in, 64, pad) && pad.leftY == 1 && pad.buttons == (dualsense::Cross | dualsense::Options), "PS5 left stick down, and Options");
+    in[2] = 0; in[9] = 0xDF;
+    const uint32_t up = dualsense::Up, right = dualsense::Right, down = dualsense::Down, left = dualsense::Left;
+    const uint32_t ways[] = {up, up | right, right, right | down, down, down | left, left, left | up, 0};
+    bool turned = true;
+    for (int way = 0; way < 9; ++way) { in[8] = uint8_t(way); turned = turned && dualsense::read(in, 64, pad) && pad.buttons == ways[way]; }
+    CHECK(turned && pad.leftY == -1, "PS5 D-pad, all eight ways and none, and no other button taken for Options");
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }
