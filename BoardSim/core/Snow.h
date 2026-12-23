@@ -160,6 +160,52 @@ public:
         }
     }
 
+    // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
+    // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
+    struct Wake { double loft = 0, drive = 0; Vec3 before; };
+    double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
+        w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
+        w.before = s.vel;
+        if (s.fall != Fall::None || s.airborne || s.load <= 0 || ground.surface.loose <= 0) return 0;
+        if (!reaches(s.pos.x, s.pos.y, 1)) return 0;
+        std::swap(loft_, w.loft);
+        std::swap(drive_, w.drive);
+        const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
+        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground);
+        if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
+        std::swap(loft_, w.loft);
+        std::swap(drive_, w.drive);
+        return deep;
+    }
+    // Whether a spot lies on the fine snow, with `spare` metres to its edge.
+    bool reaches(double x, double y, double spare = 0) const {
+        const double half = size * cell / 2 - spare;
+        return std::fabs(x - centreX_ * cell) < half && std::fabs(y - centreY_ * cell) < half;
+    }
+    // Lays a stretch of an older track again, from a to b: wide metres across, sunk by deep.
+    void groove(const Vec3& a, const Vec3& b, double wide, double deep, double worn) {
+        const double dx = b.x - a.x, dy = b.y - a.y, l = std::max(1e-6, std::hypot(dx, dy)), r = wide / 2 + cell;
+        for (int iy = index(std::min(a.y, b.y) - r); iy <= index(std::max(a.y, b.y) + r); ++iy)
+            for (int ix = index(std::min(a.x, b.x) - r); ix <= index(std::max(a.x, b.x) + r); ++ix) {
+                if (!inside(ix, iy)) continue;
+                const double px = (ix + 0.5) * cell - a.x, py = (iy + 0.5) * cell - a.y, along = clamp((px * dx + py * dy) / l, 0, l);
+                const double off = std::hypot(px - dx / l * along, py - dy / l * along);
+                const double k = clamp((wide / 2 + cell / 2 - off) / cell, 0, 1);
+                if (k <= 0) continue;
+                const double base = -deep * k;
+                if (at(ix, iy).height <= base && at(ix, iy).worn >= worn * k) continue;
+                Cell& e = edit(ix, iy);
+                if (e.height > base) { packedVolume += (e.height - base) * cell * cell; e.height = float(base); }
+                e.worn = float(std::max(double(e.worn), worn * k));
+            }
+    }
+    // A puff thrown by somebody too far off to mark the fine snow.
+    void plume(const Vec3& at, const Vec3& vel, double volume) {
+        if (grains.size() >= size_t(maxGrains) - 3 * spare) return;
+        addedVolume += volume;
+        throwGrain(at, vel, volume);
+    }
+
     // Snow falling from somewhere else, fine enough to hang in the air.
     void sift(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() >= size_t(maxGrains) - spare) return;

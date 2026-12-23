@@ -9,6 +9,7 @@
 #include "../core/Lessons.h"
 #include "../core/Life.h"
 #include "../core/RiderSnow.h"
+#include "../core/Riders.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
@@ -36,6 +37,7 @@ static ui::GameUi menu;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static std::unique_ptr<Life> life;
+static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
@@ -48,10 +50,13 @@ static void raise(CourseId id, double steepness) {
     steep = steepness;
     course = std::make_unique<Course>(id, steepness);
     life.reset();  // these read the scenery
+    riders.reset();
     air.reset();
     scenery = std::make_unique<Scenery>(*course);
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
+    riders = std::make_unique<Riders>(*course);
+    riders->setLight(day, &shade);
     air = std::make_unique<Ambience>(*course, *scenery);
     air->setLight(day);
     ++built;
@@ -77,6 +82,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
+    riders->reset(sim.s, lessons.current() >= 0);
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -91,6 +97,7 @@ static void returnToSpot() {
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
     life->restored();
+    riders->restored(sim.s);
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
     hands = {};
@@ -102,8 +109,9 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     const double y = course->trackCentre(x);
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
     facing = sim.s.heading;
+    riders->reset(sim.s);
 }
-EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); }
+EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
 EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
@@ -134,6 +142,11 @@ EXPORT(step) void step(double lean, double left, double right, double twist) {
         advice = coach.advise(*course, sim.tune).line;
     }
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
+    if (riders->struck) {  // riding into somebody ends the ride for both
+        riders->struck = false;
+        if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
+    }
     if (sim.s.fall == Fall::None) {
         clock_ += 1.0 / 120;
         if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
@@ -289,6 +302,7 @@ EXPORT(startOn) void startOn(int i, int point, double speed) {
     const auto& p = theMountain().trails[size_t(i)].points;
     const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
     place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
+    riders->reset(sim.s);
 }
 // The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
 static std::vector<double> touched;
@@ -488,13 +502,37 @@ EXPORT(beckon) const double* beckoning(double dt) {
     return out;
 }
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);
     life->update(sim.s, snow, dt);
     life->draw(snow, liftSeconds);
 }
+// The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
+EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
+    riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
+    riders->events.clear();  // nobody speaks yet
+}
+EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
+EXPORT(ridersVertexCount) int ridersVertexCount() { return int(riders->mesh.vertices.size()); }
+EXPORT(tracksVersion) int tracksVersion() { return riders->trails.version; }  // goes up when the list below changes
+EXPORT(tracksList) const float* tracksList() {  // made plain, three corners a triangle
+    static std::vector<Shape::Vertex> list;
+    const Shape& m = riders->trails.mesh;
+    list.clear();
+    for (unsigned i : m.indices) list.push_back(m.vertices[i]);
+    return list.empty() ? nullptr : &list[0].x;
+}
+EXPORT(tracksCount) int tracksCount() { return int(riders->trails.mesh.indices.size()); }
+EXPORT(riderCount) int riderCount() { return int(riders->people().size()); }
+EXPORT(rider) const double* riderAt(int i) {  // for tests: place, what they do, speed, id
+    const Riders::Person& p = *riders->people()[size_t(i)];
+    const double v[] = {p.sim.s.pos.x, p.sim.s.pos.y, p.sim.s.pos.z, double(p.doing), length(p.sim.s.vel), double(p.id)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(riderWords) const char* riderWords(int i) { static std::string said; said = riders->people()[size_t(i)]->describe(); return said.c_str(); }
 EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0].x; }  // seven a vertex, three in a row a triangle
 EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
 EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
