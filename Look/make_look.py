@@ -286,6 +286,37 @@ for file in sorted(glob.glob(os.path.join(ART, "others", "SK_Other_*.fbx"))):
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.
 wood = material("M_Tree", used_with_instanced_static_meshes=True)
+# A tree over a fallen rider draws its branches in, so that the rider shows. ARiderPawn says which one.
+shared_path = HOME + "/PC_Look"
+if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
+    shared = unreal.load_asset(shared_path)
+else:
+    shared = tools.create_asset("PC_Look", HOME, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    drawn = unreal.CollectionVectorParameter()
+    drawn.set_editor_property("parameter_name", "DrawnIn")
+    drawn.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    shared.set_editor_property("vector_parameters", [drawn])
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
+
+def minus(owner, a, b):
+    made = node(owner, "Subtract")
+    edit.connect_material_expressions(a, "", made, "A")
+    edit.connect_material_expressions(b, "", made, "B")
+    return made
+
+
+foot = node(wood, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+edit.connect_material_expressions(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), "", foot, "")
+drawn = node(wood, "CollectionParameter", collection=shared, parameter_name="DrawnIn")  # x and y in cm, 1, and how far in
+spot = node(wood, "ComponentMask", r=True, g=True, b=True, a=False)
+edit.connect_material_expressions(drawn, "", spot, "")
+share = node(wood, "ComponentMask", r=False, g=False, b=False, a=True)
+edit.connect_material_expressions(drawn, "", share, "")
+where = node(wood, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+pulled = shader(wood, "return length(Off.xy) < 30.0 ? float3(-0.8 * Share * Reach.xy, 0.0) : float3(0.0, 0.0, 0.0);", F3,
+                Off=minus(wood, foot, spot), Reach=minus(wood, where, foot), Share=share)
+edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
 colour = node(wood, "VertexColor")
 matte(wood, shader(wood, "return 0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare;", F1, Ink=(colour, "R"), Bare=(colour, "B")), "")
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
