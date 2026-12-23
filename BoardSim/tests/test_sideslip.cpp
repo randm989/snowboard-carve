@@ -1,0 +1,120 @@
+// Rides Falling Leaf the way it is taught: the board across the hill all the way down, on one
+// uphill edge, easing and pressing that edge for speed and pointing one end of the board a
+// little downhill to drift. Fails if fewer than 80% get down.
+//   test_sideslip           a row for each start
+//   test_sideslip trace N   what start N does, twice a second
+#include "Courses.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+using namespace board;
+
+static const double DT = 1.0 / 120, LIMIT = 240, DEG = 57.29578;
+static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
+
+struct Slipper {
+    const Course& c;
+    double side;             // 1 stands with the nose to the right and the right edge uphill, -1 the other way
+    double pace, swing;      // m/s down the hill, and how far an end of the board may point downhill, rad
+    double noise;
+    size_t delay;            // steps between something happening and the rider answering it
+    unsigned n;
+    std::deque<State> seen;
+    Input in;
+    double wobble[3] = {};
+
+    double random() { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; }
+
+    static void thumb(double& at, double want, double perSecond) { at += clamp(want - at, -perSecond * DT, perSecond * DT); }
+
+    // How far the nose points downhill from straight across, rad.
+    double nose(const State& s) const { return std::atan2(s.heading.x, side * s.heading.y); }
+
+    Input operator()(const State& now) {
+        seen.push_back(now);
+        if (seen.size() > delay) seen.pop_front();
+        const State& s = seen.front();
+        for (double& w : wobble) w += (-w / 0.4 + noise * random() * 18) * DT;  // slow drift of hands and judgement
+
+        // Where to be: the middle of the open snow a little further down.
+        const double x = s.pos.x, down = s.vel.x, along = dot(s.vel, s.heading);
+        const double off = c.trackCentre(x + 8) - s.pos.y;
+        const bool shelf = c.pitchAt(x + 1) < 8.5;
+
+        // Aim for a sideways speed, and point an end of the board downhill as far as it takes. Always
+        // slower than the slide itself: if the board runs off along its length it is no longer sideslipping.
+        const double fall = std::tan(c.pitchAt(x) / DEG);
+        double drift = side * clamp(0.5 * off, -1.35, 1.35), reach = swing;
+        if (shelf) {  // too flat to slide sideways: let one end run, further round, and never fast
+            const int toOpen = side * off > 0 ? 1 : -1;
+            const int end = std::fabs(off) > 2.5 ? toOpen : s.travel;
+            drift = end == s.travel ? 2.0 * end : 1.35 * end;
+            reach = 1.1;
+        }
+        const double lack = drift - (shelf ? along : side * s.vel.y);
+        double point = std::asin(clamp((0.12 * lack + 0.045 * clamp(lack * 4, -1, 1)) / fall, -std::sin(reach), std::sin(reach)));
+        point += 0.3 * wobble[0];
+
+        // The feet: the edge that holds a steady slide on this slope, more when too fast, and slower
+        // still while the open snow is far to the side.
+        const double want = pace * (1 - 0.4 * clamp((std::fabs(off) - 3) / 5, 0, 1));
+        const double steady = std::pow(std::max(0.0, fall - 0.11) / 0.77 / 1.05, 1 / 1.3);
+        double press = steady + 0.12 * (down - want);
+        if (shelf) press = 0.12 + 0.10 * std::max(0.0, length(s.vel) - 3.5);
+        press = clamp(press + 0.1 * wobble[1], 0.10, 0.8);
+
+        const double turn = clamp(1.6 * (point - nose(s)) + 0.25 * side * s.yawRate, -1, 1);
+        thumb(side > 0 ? in.right : in.left, press, 2.5);
+        thumb(in.twist, -side * turn, 5);
+        thumb(in.lean, clamp(s.balancedLean * s.travel / 0.9 + 0.1 * wobble[2], -1, 1), 4);
+        return in;
+    }
+};
+
+struct Run { State s; double t = 0, top = 0, across = 0, slid = 0; bool done = false; };
+
+static Run ride(const Course& c, unsigned k, bool trace) {
+    unsigned n = k * 2654435761u + 5u;
+    auto vary = [&] { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; };
+    vary();
+    const double side = k % 2 ? -1 : 1;
+    const Ground g = c.sample(0, c.startY + 3 * vary());
+    Slipper rider{c, side, 3.1 + 0.6 * vary(), 0.55 + 0.1 * vary(), 0.4 + 0.2 * vary(), size_t(24 + 6 * vary()), n, {}, {}};
+    BoardSim b;
+    b.reset(g.point, onPlane({0.7 + 0.2 * vary(), side, 0}, g.normal), 1.2 + 0.5 * vary());
+    Run r;
+    const State& s = b.s;
+    for (int i = 0; r.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
+        b.step(rider(s), c.sample(s.pos.x, s.pos.y), DT);
+        r.top = std::max(r.top, length(s.vel));
+        if (std::fabs(rider.nose(s)) < 0.8) r.across += DT;
+        if (s.skid > 0.5) r.slid += DT;
+        if (trace && i % 60 == 0)
+            std::printf("%5.1f s x %5.1f off %5.1f pitch %4.1f | down %4.1f right %4.1f | nose %4.0f edge %5.2f lean %5.2f balance %5.2f | press %.2f twist %5.2f travel %d\n", r.t, s.pos.x,
+                        s.pos.y - c.trackCentre(s.pos.x), c.pitchAt(s.pos.x), s.vel.x, s.vel.y, rider.nose(s) * DEG, s.edge, s.lean, s.balancedLean, std::max(rider.in.left, rider.in.right), rider.in.twist, s.travel);
+    }
+    r.s = s;
+    r.done = s.fall == Fall::None && s.pos.x >= c.length;
+    return r;
+}
+
+int main(int argc, char** argv) {
+    static const char* falls[] = {"stuck", "washed out", "over-edged", "caught an edge", "crumpled", "hit a tree"};
+    const Course c(CourseId::FallingLeaf);
+    if (argc > 2 && !std::strcmp(argv[1], "trace")) { ride(c, unsigned(std::atoi(argv[2])), true); return 0; }
+    const int starts = argc > 1 ? std::atoi(argv[1]) : 24;
+    int done = 0;
+    double time = 0, slowest = 0;
+    for (int k = 0; k < starts; ++k) {
+        const Run r = ride(c, unsigned(k), false);
+        done += r.done;
+        if (r.done) { time += r.t; slowest = std::max(slowest, r.t); }
+        if (starts <= 24 || !r.done)
+            std::printf("  %3d %s edge uphill: %-14s x %4.0f, %5.1f off the middle, %4.0f s, arrives %.1f m/s, top %.1f, board across %.0f%%, sliding %.0f%%\n", k, k % 2 ? "left " : "right",
+                        r.done ? "down" : falls[int(r.s.fall)], r.s.pos.x, r.s.pos.y - c.trackCentre(r.s.pos.x), r.t, length(r.s.vel), r.top, 100 * r.across / r.t, 100 * r.slid / r.t);
+    }
+    const bool ok = done >= 0.8 * starts;
+    std::printf("%s  the sideslipper finishes %d of %d, %.0f s on average, %.0f s at most\n", ok ? "ok   " : "FAIL ", done, starts, time / std::max(1, done), slowest);
+    return ok ? 0 : 1;
+}

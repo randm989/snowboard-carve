@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
         }
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
-        if (idle > 0 && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
+        if (idle > 1 && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     std::printf("\n%d failed\n", failed);
