@@ -12,7 +12,7 @@ namespace rider {
 struct FlexTuning {
     double wobble = 6.5;      // how fast a free end swings, times a second
     double damping = 0.13;    // of a free end. 1 would not swing at all; snow under it adds more
-    double slap = 0.020;      // m of bend per m/s of landing
+    double slap = 2.0;        // how hard the ends are thrown up by a sudden load, m/s^2 for each m/s^2
     double release = 0.018;   // m the ends drop as the camber lets go on leaving the snow
     double pedal = 0.17;      // rad each way from pressing one foot and pulling the other
     double leadIn = 0.12;    // rad of twist per rad/s of edge change: the leading foot goes first
@@ -58,16 +58,18 @@ public:
             const double hard = clamp(1.25 - loose, 0.15, 1);
             rough = tune.chatter * hard * smooth(std::fabs(s.slip) / 4) * std::min(1.0, g) * smooth(std::fabs(s.edge) / 0.15);
         }
-        // Touching down slaps both ends up, the first one to land most. Taking off lets the camber go.
-        if (air_ && !s.airborne) {
-            const double hit = std::min(9.0, std::max(0.0, -board::dot(before_, s.up)));
-            kick(tune.slap * hit * (s.travel > 0 ? 0.8 : 1.1), tune.slap * hit * (s.travel > 0 ? 1.1 : 0.8));
-        } else if (s.airborne && !loose_ && s.airTime > 0.05) {  // not on every ripple
+        // A sudden load throws both ends up, the first one to land most. Deep snow takes longer to
+        // stop the same fall, so there it is a slow bow and not a slap. Taking off lets the camber go.
+        const double load = s.airborne ? 0 : std::min(60.0, s.load);
+        if (!s.airborne) {
+            const double sudden = tune.slap * (load - load_) * dt;
+            end_[0].speed += sudden * (s.travel > 0 ? 0.8 : 1.1);
+            end_[1].speed += sudden * (s.travel > 0 ? 1.1 : 0.8);
+        } else if (!loose_ && s.airTime > 0.05) {  // not on every ripple
             kick(-tune.release, -tune.release);
         }
+        load_ += (load - load_) * (1 - std::exp(-dt / 0.3));
         loose_ = s.airborne && s.airTime > 0.05;
-        air_ = s.airborne;
-        before_ = s.vel;
         edge_ = s.edge;
         // Snow under the board soaks up the swinging, the air does not.
         settle(toNose, toTail, toTwist, s.airborne ? tune.damping * 0.6 : tune.damping, dt);
@@ -86,7 +88,6 @@ public:
         settle(0, 0, 0, tune.damping, dt);
         rock *= std::exp(-dt / 0.10);
         show(0, 0, 0);
-        air_ = false;
     }
 
 private:
@@ -98,10 +99,10 @@ private:
         }
     };
     Spring end_[2], turn_;
-    board::Vec3 before_;
     double lying_ = 0;  // 1 with snow under it
     double edge_ = 0, shake_ = 0;
-    bool air_ = false, loose_ = false;
+    double load_ = 9.81;
+    bool loose_ = false;
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }

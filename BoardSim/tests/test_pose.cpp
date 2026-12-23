@@ -108,6 +108,7 @@ int main() {
         double most = 0, last = 0;
         int swings = 0;
         for (int i = 0; i < 60; ++i) {
+            s.load = tune.gravity + 30 * std::exp(-i * dt / tune.absorbTime);  // 3 m/s of falling, stopped
             rider.update(s, {}, tune, dt);
             const double at = rider.boardFlex().nose;
             most = std::max(most, at);
