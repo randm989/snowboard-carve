@@ -70,11 +70,19 @@ void ARideHUD::DrawHUD()
 	Label(FString::Printf(TEXT("%s   %s%.1f s"), Courses[Rider->GetCourseNumber()], bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), 20.0f * S, 44.0f * S);
 
 	Label(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), X, Y - 28.0f * S);
-	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   T on twos   M mute   H balance marker"), 20.0f * S, 20.0f * S);
+	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   F save spot   Space back to it   R from the top   G stance   T on twos   M mute   H balance marker"), 20.0f * S, 20.0f * S);
 
 	if (Rider->HasDualSense())
 	{
-		Label(TEXT("PS5 controller   left stick lean   L2/R2 feet   right stick twist   Cross restart   Triangle stance"), 20.0f * S, 68.0f * S);
+		Label(TEXT("PS5 controller   left stick lean   L2/R2 feet   right stick twist   Square save spot   Cross back to it   D-pad up from the top   Triangle stance"), 20.0f * S, 68.0f * S);
+	}
+
+	if (const double Shown = Rider->GetSpots().strength(); Shown > 0.0)
+	{
+		const FString Words = UTF8_TO_TCHAR(Rider->GetSpots().line().c_str());
+		float TextW = 0.0f, TextH = 0.0f;
+		GetTextSize(Words, TextW, TextH, nullptr, S);
+		DrawText(Words, Ink.CopyWithNewOpacity(static_cast<float>(Shown)), (Canvas->SizeX - TextW) / 2.0f, Canvas->SizeY * 0.68f, nullptr, S);
 	}
 
 	const TCHAR* Reason = nullptr;

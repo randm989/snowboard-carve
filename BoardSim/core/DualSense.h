@@ -10,7 +10,7 @@ namespace dualsense {
 inline constexpr uint16_t vendor = 0x054C, products[] = {0x0CE6, 0x0DF2};  // standard, Edge
 inline constexpr int inputSize = 64, outputSize = 48;                      // report id included
 
-enum Button : uint32_t { Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80 };
+enum Button : uint32_t { Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, Up = 0x100 };
 
 struct Pad {
     double leftX = 0, rightX = 0;  // -1..1, right is positive
@@ -26,6 +26,7 @@ inline bool read(const uint8_t* report, int size, Pad& pad) {
     pad.l2 = report[5] / 255.0;
     pad.r2 = report[6] / 255.0;
     pad.buttons = report[8] & 0xF0u;
+    if ((report[8] & 0x0F) == 0) pad.buttons |= Up;  // the D-pad is a compass, and 8 is let go
     return true;
 }
 

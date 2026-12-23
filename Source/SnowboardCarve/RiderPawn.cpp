@@ -134,7 +134,47 @@ void ARiderPawn::ResetRide()
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
+	Spots.clear();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
+}
+
+board::WholeRide ARiderPawn::GetWholeRide()
+{
+	return {Sim.s, Course->GetSnow()->GetSnow(), Lessons, Animator, RideTime};
+}
+
+void ARiderPawn::SaveSpot()
+{
+	if (Spots.save(GetWholeRide(), {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}))
+	{
+		const board::Vec3 Place = Spots.place();
+		Course->ShowMarks(Lessons, &Place);
+	}
+}
+
+void ARiderPawn::ReturnToSpot()
+{
+	if (!Spots.goBack(GetWholeRide()))
+	{
+		ResetRide();
+		return;
+	}
+	const board::Ground Ground = Course->GetCourse()->sample(Sim.s.pos.x, Sim.s.pos.y);
+	const FVector Along = ToUnreal(board::onPlane(Sim.s.vel, Ground.normal));
+	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
+	LookDirection = (Along.Size() > 1.0 ? Along : ToUnreal(board::onPlane({1, 0, 0}, Ground.normal))).GetSafeNormal();
+	CameraTime = 0.0;
+	Up = ToUnreal(Sim.s.up);
+	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
+	Course->GetSnow()->Restored();
+	Coach.reset();
+	Feel.reset();
+	Sound->Reset();
+	Accumulator = FallTime = 0.0;
+	if (Sim.s.pos.x <= Course->GetCourse()->length)
+	{
+		FinishTime = 0.0;
+	}
 }
 
 void ARiderPawn::ReadInput(double DeltaSeconds)
@@ -153,9 +193,17 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 			ChooseCourse(Index + 1);
 		}
 	}
-	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || DualSense.WasJustPressed(dualsense::Cross))
+	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Up) || DualSense.WasJustPressed(dualsense::Up))
 	{
 		ResetRide();
+	}
+	if (Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || DualSense.WasJustPressed(dualsense::Cross))
+	{
+		ReturnToSpot();
+	}
+	if (Player->WasInputKeyJustPressed(EKeys::F) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Left) || DualSense.WasJustPressed(dualsense::Square))
+	{
+		SaveSpot();
 	}
 	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || DualSense.WasJustPressed(dualsense::Triangle))
 	{
@@ -254,12 +302,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		const board::Input Input{RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist};
+		const board::Input Input = Spots.ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
 		Sim.step(Input, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
+		Spots.update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 	}
 	if (Sim.s.fall != board::Fall::None)
 	{

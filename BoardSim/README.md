@@ -74,6 +74,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_spots.cpp -o test_spots && ./test_spots
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_coach.cpp -o test_coach && ./test_coach
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_scenery.cpp -o test_scenery && ./test_scenery
 
@@ -117,6 +118,12 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
 `tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
+
+## Saved spots
+
+`core/SavedSpot.h` lets the player save a spot while balanced and go back to it after a fall. Everything returns as it was: the ride, the snow, the pose, the clock and any lesson. Without a spot of the player's own, the ride keeps up to three by itself, each from a calm moment that the rider then stayed up for. After three returns to one of those it gives an earlier one, in case the spot was the problem. Lessons keep none by themselves, because they are short.
+
+For the first moments after a return the saved hands ride on and then give way to the player's, so a stick still held from the fall is not a second fall. `stuck()` is true when the rider has come to rest where the hill pulls less than the snow holds. `tests/test_spots.cpp` checks all of this and sends scripted learners down every level.
 
 ## The ink look
 
