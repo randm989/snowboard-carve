@@ -8,6 +8,7 @@
 #include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
+#include "RideCamera.h"
 #include "RiderPose.h"
 #include "SavedSpot.h"
 #include "RiderPawn.generated.h"
@@ -95,8 +96,7 @@ private:
 	FRideInput RideInput;
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
-	FVector CameraFrom = FVector::ZeroVector;
-	FVector LookDirection = FVector::ForwardVector;
+	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
 	double FallTime = 0.0;
@@ -104,8 +104,6 @@ private:
 	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
-	FVector Astray = FVector::ZeroVector; // how far a fallen body lies from the ride, eased, in centimetres
-	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen

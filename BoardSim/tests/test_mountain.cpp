@@ -48,8 +48,10 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
     sim.reset(g.point, onPlane({c, s, 0}, g.normal), speed);
     return sim;
 }
-static void places(const Course& c, const Mountain& m) {
-    CHECK(m.places.size() == 15, "%zu places to find", m.places.size());
+static void places(const Course& c, Mountain& m) {
+    size_t lines = 0;
+    for (const Place& p : m.places) lines += p.trail >= 0;
+    CHECK(m.places.size() - lines == 15 && lines == 10, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
@@ -57,9 +59,26 @@ static void places(const Course& c, const Mountain& m) {
         double near = 1e9;
         for (const Trail& t : m.trails) for (const auto& q : t.points) near = std::min(near, std::hypot(q.x - p.x, q.y - p.y));
         far = std::max(far, near);
-        named = named && m.placeAt(p.x, p.y) == int(i);
+        m.forgetFinds();
+        for (int found = m.visit(p.x, p.y); found >= 0 && !p.found; ) found = m.visit(p.x, p.y);  // two may be in reach at once
+        named = named && p.found && p.radius > 0 && p.pull > 0 && p.z > m.bare(p.x, p.y);
     }
     CHECK(far < 40 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+
+    m.forgetFinds();
+    const int first = m.visit(m.places[9].x, m.places[9].y);
+    CHECK(first == 9 && m.tell(9) == "Trapper's Hut, 1 of 15 places" && m.visit(m.places[9].x, m.places[9].y) != 9, "it is found once: %s", m.tell(9).c_str());
+    m.forgetFinds();
+
+    double run = 0, runs = 0, wood = 0, woods = 0, easy = 0, expert = 0;
+    for (const Trail& t : m.trails) for (size_t i = 0; i < t.points.size(); i += 40) {
+        const Terrain at = m.terrainAt(t.points[i].x, t.points[i].y);
+        (t.groomed ? run : wood) += at.crowd; (t.groomed ? runs : woods) += 1; (t.groomed ? easy : expert) += at.hard;
+    }
+    CHECK(run / runs > 0.4 && wood / woods < 0.2 && easy / runs + 0.2 < expert / woods, "groomed runs are busy (%.2f) and easy (%.2f), lines are quiet (%.2f) and hard (%.2f)", run / runs, easy / runs, wood / woods, expert / woods);
+    double close = 1e9;
+    for (const Quiet& q : m.quiet) close = std::min(close, m.nearest(q.x, q.y, 200, true).away);
+    CHECK(m.quiet.size() >= 20 && close >= 35, "%zu quiet clearings, the nearest %.0f m from a run or line", m.quiet.size(), close);
 
     const Scenery around(c);
     size_t drawn = 0, empty = 0;
@@ -169,6 +188,10 @@ int main() {
         for (int i = 0; i < 200000; ++i) sum += m.sample(t.points[size_t(i % 800)].x, t.points[size_t(i % 800)].y).point.z;
         const double each = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() / 200000 * 1e6;
         CHECK(each < 10 && sum < 0, "reading the ground on a worn line takes %.2f microseconds", each);
+        const auto again = std::chrono::steady_clock::now();
+        for (int i = 0; i < 20000; ++i) sum += m.terrainAt(t.points[size_t(i % 800)].x, t.points[size_t(i % 800)].y).trees;
+        const double asking = std::chrono::duration<double>(std::chrono::steady_clock::now() - again).count() / 20000 * 1e6;
+        CHECK(asking < 50 && sum != 0, "and asking what the terrain is like %.1f", asking);
     }
     std::printf("\n%d failed\n", failed);
     return failed != 0;

@@ -22,14 +22,14 @@ struct Shot {
 class RideCamera {
 public:
     enum Style { Terrain, Carving, Low, High, Steady, StyleCount };
-    static const char* nameOf(int style) {
+    static const char* nameOf(int which) {
         static const char* names[] = {"Suits the terrain", "Leans with the turn", "Low and close", "High and wide", "Steady"};
-        return names[style];
+        return names[which];
     }
-    static const char* aboutOf(int style) {
+    static const char* aboutOf(int which) {
         static const char* about[] = {"Low in the open, and up and back when trees or bumps crowd the way ahead.", "The same, and it banks a little into each turn.",
             "Always near the snow, for the feel of the edge.", "Always up and back, to plan a line.", "The first camera. It never changes."};
-        return about[style];
+        return about[which];
     }
 
     int style = Terrain;
@@ -38,9 +38,12 @@ public:
     Shot fallen{4.8, 2.6, 0.4, 0.1, 56, 0.55, 0.30};
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
-    // In simulation axes and metres. Roll tips the picture clockwise, degrees.
+    // In simulation axes and metres. Roll leans the camera to the right, degrees.
     Vec3 eye, target;
     double fov = 62, roll = 0;
+    // A rider who hits a tree ends up under its branches, where no view reaches. The host draws the
+    // tree at this spot thinner, by 0 to 1.
+    double thinX = 0, thinY = 0, thin = 0;
     double tightness = 0;      // 0 low to 1 high, as it is now
     double crowd = 0, hidden = 0;  // why: trees ahead, and ground ahead that only the high view sees
 
@@ -59,7 +62,7 @@ public:
         fall_ = s.vel.z;
         aside_ = {};
         swing_ = {};
-        swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = 0;
+        swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = 0;
         speed_ = length(s.vel);
         style_ = style;
         judge(s, course);
@@ -87,12 +90,20 @@ public:
         }
         from_ = pos;
         frame(s, pos, course);
+        const Vec3 lying = pos + body;
+        double worst = 0.3;
+        if (s.fall != Fall::None) nearby(course, lying.x - 3, lying.x + 3, lying.y - 3, lying.y + 3, [&](const Trunk& t) {
+            const double in = over(t, lying);
+            if (in > worst) { worst = in; thinX = t.x; thinY = t.y; }
+        });
+        thin = s.fall == Fall::None ? 0 : thin + ((worst > 0.3 ? 1 : 0) - thin) * (1 - std::exp(-dt / 0.4));
     }
 
     // How much of a line from the eye to a spot is inside trees, in metres of overlap. For tests too.
+    // The thinned tree does not count.
     double blocked(const Vec3& from, const Vec3& to, const Course& course) const {
         double worst = 0;
-        near(course, std::min(from.x, to.x) - 3, std::max(from.x, to.x) + 3, std::min(from.y, to.y) - 3, std::max(from.y, to.y) + 3, [&](const Trunk& t) { worst = std::max(worst, inside(t, from, to, course)); });
+        nearby(course, std::min(from.x, to.x) - 3, std::max(from.x, to.x) + 3, std::min(from.y, to.y) - 3, std::max(from.y, to.y) + 3, [&](const Trunk& t) { if (thin < 0.8 || std::hypot(t.x - thinX, t.y - thinY) > 0.1) worst = std::max(worst, inside(t, from, to, course)); });
         return worst;
     }
 
@@ -121,7 +132,7 @@ private:
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
     static double wrap(double a) { return std::remainder(a, 6.283185307179586); }
 
-    template <class F> void near(const Course& course, double x0, double x1, double y0, double y1, F use) const {
+    template <class F> void nearby(const Course& course, double x0, double x1, double y0, double y1, F use) const {
         if (const Mountain* m = course.mountain) {
             for (int i = Mountain::treeSquare(x0); i <= Mountain::treeSquare(x1); ++i)
                 for (int j = Mountain::treeSquare(y0); j <= Mountain::treeSquare(y1); ++j)
@@ -145,7 +156,7 @@ private:
         const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(18.0, std::min(42.0, v * 3));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 12;
         crowd = 0;
-        near(course, s.pos.x - reach, s.pos.x + reach, s.pos.y - reach, s.pos.y + reach, [&](const Trunk& t) {
+        nearby(course, s.pos.x - reach, s.pos.x + reach, s.pos.y - reach, s.pos.y + reach, [&](const Trunk& t) {
             const double dx = t.x - s.pos.x, dy = t.y - s.pos.y, a = dx * c + dy * n, b = std::fabs(dy * c - dx * n);
             if (a > -5 && a < reach && b < wide) crowd += (1 - b / wide) * std::min(1.0, (a + 5) / 5) * (1 - ease((a / reach - 0.5) * 2));
         });
@@ -194,7 +205,7 @@ private:
 
         // The eye rides over chop that the rider's legs take. It knows how fast the hill drops, so a steady slope leaves no lag.
         fall_ += (s.vel.z - fall_) * (1 - std::exp(-dt / 0.4));
-        const double w = 9;
+        const double w = 7;
         height_.speed += (w * w * (pos.z - height_.at) + 2 * w * (fall_ - height_.speed)) * dt;
         height_.at += height_.speed * dt;
         height_.at = std::max(pos.z - 0.5, std::min(pos.z + 0.5, height_.at));
@@ -235,6 +246,8 @@ private:
         }
         return worst;
     }
+    // How far under a tree's branches a spot is, seen from above.
+    static double over(const Trunk& t, const Vec3& p) { return treeWide * t.size - std::hypot(p.x - t.x, p.y - t.y); }
     // How far round the rider the eye should stand so that no tree is in the way, now and a moment on.
     double swingFor(const Vec3& pos, const Course& course, double soon) const {
         const Shot shot = now();
@@ -242,7 +255,7 @@ private:
         const double most = lying ? 1.9 : 0.75, step = lying ? 0.19 : 0.125;
         const Vec3 later = pos + Vec3{std::cos(yaw_.at), std::sin(yaw_.at), slope_.at} * (speed_ * soon);
         std::vector<Trunk> close;
-        near(course, std::min(pos.x, later.x) - 10, std::max(pos.x, later.x) + 10, std::min(pos.y, later.y) - 10, std::max(pos.y, later.y) + 10, [&](const Trunk& t) { close.push_back(t); });
+        nearby(course, std::min(pos.x, later.x) - 10, std::max(pos.x, later.x) + 10, std::min(pos.y, later.y) - 10, std::max(pos.y, later.y) + 10, [&](const Trunk& t) { if (!lying || over(t, pos) < 0.3) close.push_back(t); });  // the one over a fallen rider is thinned instead
         if (close.empty()) return 0;
         double best = 1e18, swing = 0;
         const int n = int(most / step + 0.5);

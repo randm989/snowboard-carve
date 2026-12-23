@@ -53,6 +53,7 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 - **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
 - **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
 - **Places to find:** `core/MountainPlaces.h` puts 15 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
 - **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
 
 After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
@@ -77,6 +78,18 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
 
 The model itself is not in this repository.
+
+## Camera
+
+`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits four seconds before it comes down, and comes down slowly.
+
+- It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
+- A fallen rider stays in the middle. One who hit a tree lies under its branches, where no view reaches, so `thinX`, `thinY` and `thin` name the tree the host should draw thinner.
+- `style` picks one of five cameras. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Steady` is the first camera, kept to compare with.
+
+`tests/test_camera.cpp` watches scripted rides through all five. Add `report` for a table of what each one shows. Run it from the repository root:
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
 
 ## Controller feel
 

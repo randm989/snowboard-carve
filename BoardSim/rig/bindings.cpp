@@ -7,6 +7,7 @@
 #include "../core/GameUi.h"
 #include "../core/Lessons.h"
 #include "../core/Life.h"
+#include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -32,6 +33,7 @@ static double slope = 1;               // steepness of a free ride; a lesson has
 static int built = 0;                  // counts the courses made, so the page knows when to draw another
 static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
+static RideCamera camera;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static std::unique_ptr<Life> life;
@@ -110,7 +112,17 @@ EXPORT(top) void top() { resetRide(); }
 EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider stands at a saved spot
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
-EXPORT(facing) const double* cameraStart() { return &facing.x; }
+EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); }
+// Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
+// terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
+EXPORT(cameraAt) const double* cameraAt(double dt) {
+    camera.style = menu.settings.camera;
+    const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
+    camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
+    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 // 0 keyboard, 1 PlayStation, 2 Xbox: whichever was touched last.
 EXPORT(device) void setDevice(int which) { lessons.device = Device(which); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
@@ -286,6 +298,7 @@ EXPORT(startOn) void startOn(int i, int point, double speed) {
     const auto& p = theMountain().trails[size_t(i)].points;
     const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
     place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
+    facing = sim.s.heading;
 }
 // The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
 static std::vector<double> touched;
@@ -331,7 +344,10 @@ EXPORT(groundIce) const float* groundIce(double x0, double y0, double step, int 
 EXPORT(placeCount) int placeCount() { return int(theMountain().places.size()); }
 EXPORT(place) const double* placeSpot(int i) { return &theMountain().places[size_t(i)].x; }  // x, y, how near finds it
 EXPORT(placeName) const char* placeName(int i) { return theMountain().places[size_t(i)].name.c_str(); }
-EXPORT(placeAt) int placeAt(double x, double y) { return theMountain().placeAt(x, y); }
+EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)].trail; }  // -1 when it is no line
+EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
+EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
+EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {

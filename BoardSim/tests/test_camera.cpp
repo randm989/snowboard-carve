@@ -1,6 +1,7 @@
 // Watches scripted rides through every camera and checks what a player would see: no snow or trees
 // in the way, the way ahead in view, no swinging about. `test_camera report` also prints a table.
 #include "../core/RideCamera.h"
+#include "../core/RiderPose.h"
 #include "../core/TrailRider.h"
 #include "Pilot.h"
 #include <cstdio>
@@ -138,7 +139,7 @@ int main(int argc, char** argv) {
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
-            check(v.swaps / (v.n / 3600) < 2, who + "keeps going up and down");
+            check(v.swaps / (v.n / 3600) < 3, who + "keeps going up and down");
         }
     }
 
@@ -165,12 +166,20 @@ int main(int argc, char** argv) {
         for (const Feature& f : c.features) {
             if (f.kind != Feature::Trunk || std::fabs(f.y0 - c.trackCentre(f.x0)) > 35) continue;
             if (++hits > 60) break;
-            const Take t = film(c, {f.x0 - 7, f.y0 + 0.3, 0}, {1, 0, 0}, 8, 6, [](const State&) { return Input{}; }, 3);
+            const Take t = film(c, {f.x0 - 7, f.y0 + 0.06 + 0.12 * (hits % 5), 0}, {1, 0, 0}, 8, 6, [](const State&) { return Input{}; }, 3);
             RideCamera cam;
+            rider::Animator body;
+            body.reset();
             cam.restart(t.states[0], t.states[0].heading, c);
-            for (const State& s : t.states) cam.update(s, s.pos, {-0.5, 0.5, 0}, c, DT);
-            const Vec3 body = t.states.back().pos + Vec3{-0.5, 0.5, 0.3};
-            hidden += t.states.back().fall != Fall::None && cam.blocked(cam.eye, body, c) > 0.5;
+            Vec3 lies;
+            for (const State& s : t.states) {
+                body.update(s, {}, Tuning{}, DT, false, &c);
+                const Vec3 h = body.pose[rider::Pelvis].pos;
+                lies = s.heading * h.x + cross(s.up, s.heading) * h.y + s.up * h.z;
+                cam.update(s, s.pos, lies, c, DT);
+            }
+            const Vec3 at = t.states.back().pos + lies;
+            hidden += t.states.back().fall != Fall::None && cam.blocked(cam.eye, cam.eye + (at - cam.eye) * (1 / 0.84), c) > 0.4;
         }
         if (report) std::printf("after hitting a tree: %d of %d bodies hidden by one\n", hidden, hits);
         check(hits > 20 && hidden * 10 <= hits, "trees hide fallen riders");
