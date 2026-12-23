@@ -447,6 +447,8 @@ function tick(dt, input) {
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && (s.strain > 0.6 || s.nose > 0.1)) { rumble(s.catching ? 0.9 : 0.7 * s.nose, Math.min(1, Math.max(0, s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
+  const jolt = sim.snowJolt();
+  if (!s.fall && now > rumbleAt && jolt > 0.15) { rumble(0.5 * jolt, 0.6 * jolt, 60); rumbleAt = now + 50; }
   hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
   draw(s, dt);
 }
@@ -473,6 +475,7 @@ const QUIET = new Array(HEARD).fill(0); QUIET[8] = 1; // no loops, at normal pit
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
+  ui.hold(keys.has(ui.settings.keys[6]));
   const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();

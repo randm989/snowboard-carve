@@ -170,7 +170,17 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (0db0efd). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (575f91a).
 
-## 13. The name
+## 13. Snow with depth
+
+**What.** The board now rides on the tracks that others left. Crossing a carve bumps the rider's weight and tips the board, and in deep snow a trench is quicker to follow. Tracks look like dents too, with a shaded wall, a lit wall and torn lumps along the edge.
+
+**Why.** The designer saw that the snow had no depth: a carve by the rider in front was a grey stripe, and riding over it did nothing. The snow had been written to read the ride and never change it.
+
+**How it works.** No rule says "bump here". The board settles wherever the snow under it pushes back as hard as fresh snow would, so it bridges a narrow cut and drops into a wide one by itself.
+
+**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
+
+## 14. The name
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
 

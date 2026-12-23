@@ -70,6 +70,7 @@ export class Ui {
   point(e) { const k = 720 / innerHeight; this.mouse.x = e.clientX * k; this.mouse.y = e.clientY * k; }
   found(name) { this.write(name); this.sim.uiFound(); }
   key(name) { this.write(name); this.sim.uiKey(); }
+  hold(down) { this.sim.uiHold(down ? 1 : 0); }
 
   // One frame. The simulation carries out what the menus ask, and says what is left for the page.
   step(pad, dt) {
