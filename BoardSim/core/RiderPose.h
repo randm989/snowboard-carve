@@ -96,6 +96,7 @@ public:
         if (rising || climbing) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) poise(upright);
         const Figure wanted = ride(upright, in, tune, face, dt);
+        if (s.fall != board::Fall::None || !started_) pointed_ = s.heading;
         if (rising) {
             if (riseTime_ < 0) {
                 from_ = drawn();
@@ -138,7 +139,7 @@ public:
             doll_.awake = fell_ = trunk_ = false;
             up_ = Up::Down;
             speedWas_ = s.vel;
-            follow(wanted, dt);
+            follow(wanted, turnedBy(s), dt);
             past_[0] = past_[1];
             past_[1] = {shaken(now_), facing(s), dt};
             grounded_ = false;
@@ -212,7 +213,9 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
+    Vec3 pointed_;                     // the board, a frame ago
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -322,14 +325,23 @@ private:
 
         // Turned a little toward travel, more on the heels. In a twist the hips and
         // shoulders go first and the board follows; the shoulders also lead a carved turn.
-        const double lead = clamp(-in.twist, -1, 1);
-        const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid);
+        // With the weight over the front foot the back leg swings the light tail round instead, and all it
+        // has to push against is the rest of the body, so the shoulders go a little the other way.
+        const double light = smooth((s.travel * s.pitchTarget / tune.maxFore - 0.2) / 0.7);
+        lead_ += (clamp(-in.twist, -1, 1) * (1 - 1.4 * light) - lead_) * (1 - std::exp(-dt / 0.05));
+        const double lead = lead_;
+        const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid) * (1 - light);
         f.hipsTurn = ahead * (0.20 + 0.12 * heel - 0.08 * toe) + 0.35 * lead + 0.5 * turning;
         f.chestTurn = ahead * (0.22 + 0.10 * heel) + 0.45 * lead + turning;
 
         // Eyes stay level and look where the rider is going.
         const double want = speed > 0.6 && std::fabs(along) + std::fabs(across) > 0.3 ? std::atan2(along, across) : ahead * pi / 2;
-        const double look = across < 0 && want * ahead < 0 ? ahead * pi / 2 : want;
+        // Sliding back toward the heels they keep to the shoulder they were looking over, until the tail plainly leads.
+        const double look = across < 0 && want * ahead < 0 ? ahead * (pi - pi / 2 * smooth((2 * pi - std::fabs(want) - 3.5) / 0.7)) : want;
+        // Looking further round than a neck goes easily, the shoulders and hips open up that way too.
+        const double round = look - f.hipsTurn - f.chestTurn, further = clamp((round - clamp(round, -0.9, 0.9)) * 0.35, -0.35, 0.35);
+        f.hipsTurn += further;
+        f.chestTurn += further;
         f.headTurn = clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92;
         f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
         f.headSide = -0.5 * (f.hipsSide + f.chestSide);
@@ -375,9 +387,16 @@ private:
         return f;
     }
 
+    // How far the board has swung round since the last frame, to the right.
+    double turnedBy(const board::State& s) {
+        const double by = dot(s.heading, cross(s.up, pointed_));
+        pointed_ = s.heading;
+        return std::fabs(by) < 0.4 ? by : 0;  // further than that it was put somewhere else
+    }
+
     // Each part closes on its target like a weight on a spring. Hips are quick, arms are
     // loose and swing past. The board is never smoothed: it is exactly where the physics says.
-    void follow(const Figure& wanted, double dt) {
+    void follow(const Figure& wanted, double swung, double dt) {
         const auto chase = [&](double* at, double* speed, const double* to, int count, double frequency, double damping) {
             const double w = 2 * pi * frequency;
             const int steps = 1 + int(dt * w * 2);
@@ -395,7 +414,12 @@ private:
         chase(&now_.hips.x, &speed_.hips.x, &t.hips.x, 3, 7, 0.9);
         chase(&now_.hipsForward, &speed_.hipsForward, &t.hipsForward, 3, 6, 0.9);
         chase(&now_.chestForward, &speed_.chestForward, &t.chestForward, 3, 3.6, 0.7);
-        chase(&now_.headForward, &speed_.headForward, &t.headForward, 3, 3.2, 0.85);
+        chase(&now_.headForward, &speed_.headForward, &t.headForward, 2, 3.2, 0.85);
+        // The eyes stay on the run while the board and the shoulders swing about under them.
+        const double look = t.hipsTurn + t.chestTurn + t.headTurn;
+        gaze_ += swung;
+        chase(&gaze_, &gazeSpeed_, &look, 1, 3.2, 0.85);
+        now_.headTurn = clamp(gaze_ - now_.hipsTurn - now_.chestTurn, -1.25, 1.25);
         chase(&now_.left.x, &speed_.left.x, &t.left.x, 6, 2.4, 0.55);
         chase(&now_.knees, &speed_.knees, &t.knees, 1, 4, 1);
     }
@@ -425,6 +449,8 @@ private:
 
     void snapTo(const Figure& f) {
         now_ = f;
+        gaze_ = f.hipsTurn + f.chestTurn + f.headTurn;
+        gazeSpeed_ = 0;
         speed_ = Figure();
         for (int i = 0; i < figureSize; ++i) numbers(speed_)[i] = 0;
     }
