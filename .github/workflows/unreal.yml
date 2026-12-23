@@ -1,0 +1,38 @@
+# Compiles the game in Unreal and runs its automated tests, without graphics. Needs two secrets, EPIC_GHCR_USER and
+# EPIC_GHCR_TOKEN, for Epic's own engine image; until they are set it does nothing.
+name: Unreal
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['Source/**', 'BoardSim/core/**', 'BoardSim/data/**', 'BoardSim/tests/rides*', 'Config/**', '*.uproject', '.github/unreal-check.sh', '.github/workflows/unreal.yml']
+permissions:
+  contents: read
+concurrency:
+  group: unreal-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unreal:
+    name: Unreal build and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      EPIC_GHCR_USER: ${{ secrets.EPIC_GHCR_USER }}
+      EPIC_GHCR_TOKEN: ${{ secrets.EPIC_GHCR_TOKEN }}
+    steps:
+      - if: env.EPIC_GHCR_TOKEN == ''
+        run: echo "::notice::Skipped, because this repository has no access to Epic's engine yet."
+      - if: env.EPIC_GHCR_TOKEN != ''
+        uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - if: env.EPIC_GHCR_TOKEN != ''
+        name: Merge with claude/next
+        run: |
+          git config user.name checks && git config user.email checks@localhost
+          git merge --no-edit origin/claude/next
+      - if: env.EPIC_GHCR_TOKEN != ''
+        name: Make room for the engine
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/lib/jvm /usr/share/miniconda
+          df -h /
+      - if: env.EPIC_GHCR_TOKEN != ''
+        run: bash .github/unreal-check.sh
