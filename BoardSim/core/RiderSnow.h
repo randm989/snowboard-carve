@@ -18,11 +18,19 @@ inline void tumble(const Animator& animator, const board::State& s, const board:
     const Vec3 right = cross(s.up, s.heading);
     std::vector<board::Limb> limbs;
     const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos - s.up * snow.sink + s.heading * p.x + right * p.y + s.up * p.z, radius}); };
-    for (const auto& part : bulk) add(animator.pose[size_t(part.bone)].pos, part.radius);
+    // The board is thin, so its round parts lie on top of its lowest edge, or it would dig a hollow and stand over it.
+    const auto onEdge = [&](const Vec3& p) {
+        const double low = 0.01 + board::Tuning{}.halfWidth * std::fabs((animator.pose[size_t(Board)].turn * Vec3{0, 1, 0}).z);
+        return p + Vec3{0, 0, 0.08 - low};
+    };
+    for (const auto& part : bulk) {
+        const Vec3& p = animator.pose[size_t(part.bone)].pos;
+        add(part.bone == Board || part.bone == BoardNose || part.bone == BoardTail ? onEdge(p) : p, part.radius);
+    }
     // The board is long, so it needs more than its three bones to scrape the snow along its whole length.
     const Vec3& middle = animator.pose[size_t(Board)].pos;
     for (Bone end : {BoardNose, BoardTail})
-        for (double k : {0.33, 0.67}) add(middle + (animator.pose[size_t(end)].pos - middle) * k, 0.08);
+        for (double k : {0.33, 0.67}) add(onEdge(middle + (animator.pose[size_t(end)].pos - middle) * k), 0.08);
     snow.tumble(limbs, course, dt);
 }
 
