@@ -180,12 +180,7 @@ private:
     int spans_ = 1, chairs_ = 0;
 
     // ---------- chance, the same every time ----------
-    static double chance(int a, int b) {
-        unsigned h = unsigned(a) * 374761393u + unsigned(b) * 668265263u;
-        h = (h ^ (h >> 13)) * 1274126177u;
-        h = (h ^ (h >> 16)) * 2246822519u;
-        return double((h ^ (h >> 15)) >> 8) / 16777216.0;
-    }
+    static double chance(int a, int b) { return sameChance(a, b); }
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     static double noise(double x, double y) {  // 0 to 1, smooth, about one hill per unit
         const double i = std::floor(x), j = std::floor(y), u = smooth(x - i), v = smooth(y - j);
@@ -792,8 +787,9 @@ private:
         int i = 0;
         for (const Feature& f : course.features) {
             if (f.kind != Feature::Trunk) continue;
-            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, luck = chance(++i, 950);
-            trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), 0.85 + 0.35 * chance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * chance(i, 953))});
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+            const TrunkLook look = lookOfTrunk(++i);
+            trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), look.size, look.kind});
         }
     }
 

@@ -59,8 +59,9 @@ public:
     // The rider has been put somewhere. `facing` is the way to look until the ride has a direction.
     void restart(const State& s, const Vec3& facing, const Course& course) {
         trunks_.clear();
+        int count = 0;
         if (!course.mountain)
-            for (const Feature& f : course.features) if (f.kind == Feature::Trunk) trunks_.push_back({(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 1.1});
+            for (const Feature& f : course.features) if (f.kind == Feature::Trunk) { const TrunkLook as = lookOfTrunk(++count); trunks_.push_back(drawn((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, as.size, as.kind)); }
         std::sort(trunks_.begin(), trunks_.end(), [](const Trunk& a, const Trunk& b) { return a.x < b.x; });
         const double flat = std::max(1e-6, std::hypot(facing.x, facing.y));
         yaw_ = look_ = {std::atan2(facing.y, facing.x), 0};
@@ -129,6 +130,7 @@ public:
 
 private:
     struct Trunk { double x, y, size; bool pine = false; };
+    static Trunk drawn(double x, double y, double size, int kind) { return {x, y, size * (kind == 3 ? 0.45 : 1), kind == 4}; }  // a young fir is a small one
     // A value that eases to where it is wanted without a jolt or an overshoot.
     struct Spring {
         double at = 0, speed = 0;
@@ -157,7 +159,7 @@ private:
         if (const Mountain* m = course.mountain) {
             for (int i = Mountain::treeSquare(x0); i <= Mountain::treeSquare(x1); ++i)
                 for (int j = Mountain::treeSquare(y0); j <= Mountain::treeSquare(y1); ++j)
-                    for (const Tree& t : m->treesIn(i, j)) use(Trunk{double(t.x), double(t.y), double(t.size) * (t.kind == 3 ? 0.45 : 1), t.kind == 4});
+                    for (const Tree& t : m->treesIn(i, j)) use(drawn(t.x, t.y, t.size, t.kind));
             return;
         }
         for (auto t = std::lower_bound(trunks_.begin(), trunks_.end(), x0, [](const Trunk& a, double x) { return a.x < x; }); t != trunks_.end() && t->x < x1; ++t)
