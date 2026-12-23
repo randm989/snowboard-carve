@@ -1,0 +1,23 @@
+// How a tree changes with distance. It has three shapes, each simpler than the last, and every point of the finer
+// ones knows where it lies on the next. So a tree far off draws its needles in until it is the simpler shape, and
+// only then are the two swapped; close by they grow out again, like strokes added with a fine brush.
+// The swaps are at these shares of the picture's height: 0.30 and 0.12, in make_look.py and rig/main.js.
+
+// size: metres from the middle of the tree to its furthest point, below 0 on the second shape, 0 on the last.
+// away: metres to the camera. zoom: the larger of the two scales in the projection.
+// Returns 0 for the shape as it is, 1 for the next simpler one.
+float DrawnIn(float size, float away, float zoom)
+{
+	float share = zoom * abs(size) / max(away, 0.1);
+	return size > 0.0 ? smoothstep(0.72, 0.33, share) : size < 0.0 ? smoothstep(0.27, 0.13, share) : 0.0;
+}
+
+// A direction that was packed in two numbers.
+float3 Unfolded(float2 p)
+{
+	float3 n = float3(p, 1.0 - abs(p.x) - abs(p.y));
+	float under = max(-n.z, 0.0);
+	n.x += n.x >= 0.0 ? -under : under;
+	n.y += n.y >= 0.0 ? -under : under;
+	return normalize(n);
+}

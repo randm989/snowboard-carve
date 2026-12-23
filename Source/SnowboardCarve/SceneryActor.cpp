@@ -2,7 +2,7 @@
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -303,7 +303,8 @@ void AScenery::DrawEye(const board::Course& Course, const board::State& State, d
 
 UInstancedStaticMeshComponent* AScenery::AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places)
 {
-	UInstancedStaticMeshComponent* Copies = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+	// Not the hierarchical kind: that one changes the shape of a whole group of trees at once, whatever their distances.
+	UInstancedStaticMeshComponent* Copies = NewObject<UInstancedStaticMeshComponent>(this);
 	Copies->SetStaticMesh(Mesh);
 	Copies->SetupAttachment(RootComponent);
 	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
