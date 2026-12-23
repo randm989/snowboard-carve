@@ -5,8 +5,10 @@
 #include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Daylight.h"
+#include "../core/DualSense.h"
 #include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
+#include "../core/Ghosts.h"
 #include "../core/Lessons.h"
 #include "../core/Life.h"
 #include "../core/RideCamera.h"
@@ -16,6 +18,7 @@
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include "../core/Tracks.h"
+#include "pretend.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
@@ -29,9 +32,16 @@ static Lessons lessons;
 static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
+static Ghosts ghosts;
+static Company company;
+static std::unique_ptr<PretendFriends> pretend;
+static int friendCount = 0, friendWeather = 2, scarfWorn = 0;
+static std::function<Input()> scripted;  // who rides instead of the player, if anybody
+static double sinceStart = 0;           // s, for the connection
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
 static bool partway = false;           // the ride began below the top, so it sets no time
 static Input hands;       // last asked for
+static StickLean stick;   // which way they lean
 static std::string advice;             // what would have saved the last fall
 static double slope = 1;               // steepness of a free ride; a lesson has its own
 static int built = 0;                  // counts the courses made, so the page knows when to draw another
@@ -52,6 +62,8 @@ static void raise(CourseId id, double steepness) {
     static double steep = 0;
     if (course && course->id == id && steep == steepness) return;
     steep = steepness;
+    ghosts.over();
+    pretend.reset();
     course = std::make_unique<Course>(id, steepness);
     life.reset();  // these read the scenery
     riders.reset();
@@ -77,11 +89,20 @@ static void resetRide() {
     from.x = 0; from.y = course->startY; from.speed = 2;
     if (lessons.current() >= 0) {
         lessons.goofy = menu.settings.goofy;
+        lessons.stick = &stick;
         lessons.retry();
         from = lessons.start();
         raise(from.course, from.steepness);
     }
+    partway = false;
+    if (const auto* d = menu.drop(); d && course->mountain) {  // picked on the map
+        Vec3 at;
+        theMountain().dropAt(d->trail, d->point, at, from.heading);
+        from.x = at.x; from.y = at.y; from.speed = Mountain::dropSpeed;
+        partway = true;
+    }
     place(from.x, from.y, from.heading, from.speed);
+    if (partway) facing = sim.s.heading;
     sound.reset();
     coach.reset();
     animator.reset();
@@ -89,9 +110,15 @@ static void resetRide() {
     riders->reset(sim.s, lessons.current() >= 0);
     spots.clear();
     clock_ = finish = 0;
-    partway = false;
     hands = {};
     advice.clear();
+    scripted = nullptr;
+    ghosts.begin(*course, lessons.current() < 0 && slope == 1 && !partway);
+    company.clear();
+    if (friendCount && lessons.current() < 0) {
+        pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]);
+        pretend->gather(sim.s);
+    }
 }
 static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 1), slope); resetRide(); }
 static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
@@ -103,6 +130,7 @@ static void returnToSpot() {
     sound.reset();
     life->restored();
     riders->restored(sim.s);
+    ghosts.returned(clock_);
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
     hands = {};
@@ -116,6 +144,7 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     partway = true;
     facing = sim.s.heading;
     riders->reset(sim.s);
+    if (pretend) pretend->gather(sim.s);
 }
 EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
@@ -127,7 +156,7 @@ EXPORT(top) void top() { resetRide(); }
 EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider stands at a saved spot
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
-EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); }
+EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
 // Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
 // terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
 EXPORT(cameraAt) const double* cameraAt(double dt) {
@@ -143,24 +172,50 @@ EXPORT(device) void setDevice(int which) { lessons.device = Device(which); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
+// For films and tests: a scripted rider in the player's place, down the line they are on or the level, until the next start.
+EXPORT(rideItself) void rideItself(double offset) {
+    const Mountain::Near n = course->mountain ? course->mountain->nearest(sim.s.pos.x, sim.s.pos.y, 8) : Mountain::Near{};
+    if (n.trail >= 0) {
+        auto w = std::make_shared<TrailRider>();
+        w->start(course->mountain->trails[size_t(n.trail)], n.point);
+        w->offset = offset;
+        scripted = [w] { return w->ride(sim.s, sim.tune, 1.0 / 120); };
+    } else {
+        PilotOptions o;
+        if (offset != 0) o.lane = [offset](double x) { return course->trackCentre(x) + offset; };
+        auto p = std::make_shared<Pilot>(*course, skills::expert, 9, o);
+        scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
+    }
+}
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
-    hands = {lean, left, right, twist, fore};
+    // The stick's up and down has a wide dead zone, the keys none.
+    stick.onScreen = menu.settings.screenLean;
+    const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
-    sim.step(eased, g, 1.0 / 120);
+    sim.step(eased, g, *course, 1.0 / 120);
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
     if (up && sim.s.fall != Fall::None) {
         coach.goofy = menu.settings.goofy;
         coach.device = lessons.device;
+        coach.stick = &stick;
         advice = coach.advise(*course, sim.tune).line;
     }
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
     sim.s.leanRate += riders->nudge;  // brushed by somebody
     riders->nudge = 0;
+    ghosts.on = menu.settings.ghost;
+    ghosts.step(sim.s, eased, menu.settings.goofy, 1.0 / 120);
+    sinceStart += 1.0 / 120;
+    if (pretend) {
+        pretend->step(sim.s, company, sinceStart, 1.0 / 120);
+        company.step(sinceStart, 1.0 / 120, *course, *riders, snow);
+    }
     if (riders->struck) {  // riding into somebody ends the ride for both
         riders->struck = false;
         if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
@@ -240,8 +295,14 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
     for (size_t k = 0; k < strips.size(); ++k) { out[k * 4] = strips[k].x0; out[k * 4 + 1] = strips[k].x1; out[k * 4 + 2] = strips[k].y0; out[k * 4 + 3] = strips[k].y1; }
     return out;
 }
+EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
+    const PaintStrip d = boxDeck(course->features[size_t(i)]);
+    out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
+    return out;
+}
 // The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
 static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
+EXPORT(giveSignpost) int giveSignpost(const uint8_t* data, int size) { return Scenery::give(Scenery::Signpost, data, size_t(size)); }
 EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
 EXPORT(shapeVertices) const float* shapeVertices(int i) { return &shapeOf(i).vertices[0].x; }  // seven a vertex: position, normal, tone
 EXPORT(shapeVertexCount) int shapeVertexCount(int i) { return int(shapeOf(i).vertices.size()); }
@@ -290,6 +351,8 @@ EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
+    animator.holdBack(sim.s, dt);
+    sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -322,15 +385,10 @@ EXPORT(trail) double* trail(int i) {  // groomed, riders, points, letters in the
 EXPORT(trailName) const char* trailName(int i) { return theMountain().trails[size_t(i)].name.c_str(); }
 EXPORT(trailPoints) const double* trailPoints(int i) { return &theMountain().trails[size_t(i)].points[0].x; }  // x, y
 EXPORT(nearTrail) int nearTrail(double x, double y, double within) { return theMountain().nearest(x, y, within).trail; }
-// Puts the rider on a trail, already moving along it.
-EXPORT(startOn) void startOn(int i, int point, double speed) {
-    const auto& p = theMountain().trails[size_t(i)].points;
-    const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
-    place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
-    facing = sim.s.heading;
-    partway = true;
-    riders->reset(sim.s);
-}
+// For films and tests: rides start on this trail until another start is picked.
+EXPORT(startOn) void startOn(int i, int point) { menu.dropAt(i, point); resetRide(); }
+// The snow under the rider has changed, so they stand on it afresh.
+EXPORT(standAgain) void standAgain() { const Vec3 way = facing; place(sim.s.pos.x, sim.s.pos.y, sim.s.heading, length(sim.s.vel)); facing = way; }
 // The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
 static std::vector<double> touched;
 static int drawAgain() {
@@ -339,14 +397,47 @@ static int drawAgain() {
     tracks.touched.clear();
     return int(touched.size() / 2);
 }
+// The look of the last few rides, kept as a file of its own. 0 when nothing is new.
+EXPORT(linesSave) int linesSave() {
+    riders->keepLine();
+    if (!oldTracks().changed) return 0;
+    oldTracks().changed = false;
+    given = oldTracks().save();
+    return int(given.size());
+}
+EXPORT(linesLoad) int linesLoad(const uint8_t* data, int size) { return oldTracks().load(data, size_t(size)); }
 EXPORT(tracksPress) int tracksPress() { tracks.press(theMountain()); return drawAgain(); }
-EXPORT(tracksClear) int tracksClear() { tracks.clear(theMountain()); return drawAgain(); }
+EXPORT(tracksClear) int tracksClear() { oldTracks().clear(); riders->trails.relay(); tracks.clear(theMountain()); return drawAgain(); }
 EXPORT(tracksTouched) const double* tracksTouched() { return touched.data(); }  // x, y of each
 EXPORT(tracksSave) int tracksSave() { given = tracks.save(theMountain()); return int(given.size()); }  // bytes, at tracksSaved
 EXPORT(tracksSaved) const uint8_t* tracksSaved() { return given.data(); }
 EXPORT(tracksLoad) int tracksLoad(const uint8_t* data, int size) { return tracks.load(theMountain(), data, size_t(size)); }
 // Height and how worn the snow is, two numbers a spot, along y first. With wide steps a narrow
 // trail would slip between the spots, so there the most worn snow nearby counts.
+// The player's best rides, for the page to keep. Saving gives their bytes, at tracksSaved, or 0 when nothing is new.
+EXPORT(ghostsSave) int ghostsSave() { if (!ghosts.changed) return 0; ghosts.changed = false; given = ghosts.save(); return int(given.size()); }
+EXPORT(ghostsOver) void ghostsOver() { ghosts.over(); }  // the page is closing
+EXPORT(ghostsLoad) int ghostsLoad(const uint8_t* data, int size) { return ghosts.load(data, size_t(size)); }
+EXPORT(ghost) const double* ghostNow() {  // for tests: how strongly it shows, and where
+    const Vec3 p = ghosts.state().pos;
+    const double v[] = {ghosts.strength(), p.x, p.y, p.z, double(ghosts.bests().size())};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+// Scripted friends through a pretend connection, one of `weathers`. They come at the next start.
+EXPORT(friends) void friends(int count, int weather) { friendCount = count; for (int i = 0, k = 0; i < count; ++i, ++k) { if (k == scarfWorn) ++k; company.dye(i, k % scarf::dyes); } friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
+// The dyes of core/Scarves.h, and which of them the player wears.
+EXPORT(scarves) const float* scarves() { static float all[scarf::dyes * 3]; for (int i = 0; i < scarf::dyes; ++i) std::copy(scarf::dye[i].worn, scarf::dye[i].worn + 3, all + i * 3); return all; }
+EXPORT(wear) void wear(int color) { scarfWorn = color; }
+EXPORT(worn) int worn() { return friendCount ? scarfWorn : 0; }
+EXPORT(friendAt) const double* friendAt(int i) {  // for tests: where, how late, how strongly
+    const auto m = company.members().find(i);
+    if (m == company.members().end()) return nullptr;
+    const State& s = m->second.ride.state();
+    const double v[] = {s.pos.x, s.pos.y, s.pos.z, m->second.ride.delay(), m->second.ride.strength()};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, int ny) {
     const Mountain& m = theMountain();
     many.resize(size_t(nx) * size_t(ny) * 2);
@@ -358,7 +449,7 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
             const Wear::Mark w = m.wear.at(x, y);
             double worn = w.packed;
             for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
-            *p++ = float(m.bare(x, y) + w.height);
+            *p++ = float(m.bare(x, y) + w.height + (step <= 2 ? m.shapedAt(x, y, w.packed) : 0));
             *p++ = float(std::min(1.0, std::max(worn, Mountain::groomedWash * m.groomed(x, y))));
         }
     }
@@ -407,6 +498,26 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    v.stick = &stick;
+    v.camera = &camera;
+    v.spot = spots.any();
+    // Scripted friends stand in for real ones, to try the menu with.
+    static ui::FriendsView friends;
+    if (friendCount) {
+        static const char* names[] = {"Ada", "Ben", "Cleo", "Dov", "Ines", "Jonah", "Kit"};
+        friends = {};
+        friends.ready = true;
+        friends.stage = pretend ? ui::FriendsView::Hosting : ui::FriendsView::Alone;
+        for (const auto& m : company.members()) {
+            ui::FriendsView::Person p{uint64_t(m.first), names[m.first % 7]};
+            p.color = m.second.outfit.scarf;
+            p.seen = company.spot(m.first, p.head, p.there);
+            friends.here.push_back(p);
+        }
+        friends.color = scarfWorn;
+        if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
+        v.friends = &friends;
+    }
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }
@@ -423,6 +534,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
     if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
+EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
@@ -442,12 +554,20 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
     if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
-    else placed = false;
+    else if (c.friends == ui::Commands::GoTo) {
+        Vec3 at, way;
+        double speed = 0;
+        placed = company.find(int(c.who), at, way, speed);
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+    } else placed = false;
+    if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
+    if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
     if (c.saveSpot) {
         if (down) looking = !looking;  // there is no balance to save
         else marked = spots.save(wholeRide(), hands);
@@ -455,6 +575,26 @@ EXPORT(uiStep) double* uiStep(double dt) {
     const double v[] = {double(menu.paused()), double(placed), double(marked), double(c.settingsChanged), double(c.quit)};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+// The PS5 controller's report for this moment, id first, as Unreal sends it. Slack unless `riding`.
+EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
+    static TriggerFeel feel;
+    static uint8_t report[dualsense::outputSize];
+    static double shake = 0;
+    static bool wasUp = true;
+    const State& s = sim.s;
+    if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
+    feel.update(s, dt);
+    const bool up = s.fall == Fall::None, hard = up && s.catching;
+    shake = wasUp && !up ? 0.35 : shake - dt;
+    wasUp = up;
+    const double nose = noseWarning(s), strong = std::max(hard ? 1.0 : up && s.strain > 0.6 ? std::min(1.0, s.strain - 0.4) : 0.0, 0.3 * nose);
+    TriggerForce left = feel.left, right = feel.right;
+    left.strength *= menu.settings.triggers; right.strength *= menu.settings.triggers;
+    const double k = menu.settings.rumble;
+    if (shake > 0) dualsense::write(left, right, k, k, report);
+    else dualsense::write(left, right, (hard ? strong : 0.7 * nose) * k, strong * k, report);
+    return report;
 }
 EXPORT(uiSettings) double* uiSettings() {  // those the page itself carries out
     const ui::Settings& s = menu.settings;
@@ -539,9 +679,13 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
+    company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
+    ghosts.draw(riders->mesh, {x, y, z}, dt);
     riders->events.clear();  // nobody speaks yet
 }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
+EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows
+EXPORT(ridersCastCount) int ridersCastCount() { return int(riders->cast.vertices.size()); }
 EXPORT(ridersVertexCount) int ridersVertexCount() { return int(riders->mesh.vertices.size()); }
 EXPORT(tracksVersion) int tracksVersion() { return riders->trails.version; }  // goes up when the list below changes
 EXPORT(tracksList) const float* tracksList() {  // made plain, three corners a triangle
@@ -564,7 +708,15 @@ EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0
 EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
 EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
 EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowballs, or tells how many roll, how big and where one is, and where the nearest old one lies
+    if (now) life->rollNow();
+    const Vec3 a = life->rollPlace(), b = life->restPlace();
+    const double v[] = {double(life->rolling()), life->rollSize(), a.x, a.y, double(life->rested()), b.x, b.y};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
+EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }
 EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any
 EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print, -4 a bear, -5 and -6 something left by people; then how many are flying, falling, prints, hares, bears, what it does
     const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : what == -4 ? life->bearPlace() : what < -4 ? life->thingPlace(-5 - what) : life->birdPlace(what);

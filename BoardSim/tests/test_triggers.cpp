@@ -49,6 +49,10 @@ int main() {
     bool turned = true;
     for (int way = 0; way < 9; ++way) { in[8] = uint8_t(way); turned = turned && dualsense::read(in, 64, pad) && pad.buttons == ways[way]; }
     CHECK(turned && pad.leftY == -1, "PS5 D-pad, all eight ways and none, and no other button taken for Options");
+    const uint8_t older[dualsense::inputSize] = {0x01, 255, 128, 0, 128, 0x22, 0x20, 0, 51, 255};
+    CHECK(dualsense::read(older, 64, pad, true) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == (dualsense::Cross | dualsense::Options | right), "PS4 sticks, triggers and buttons");
+    dualsense::writeOlder(1, 0.2, out);
+    CHECK(out[0] == 5 && out[1] == 1 && out[4] == 51 && out[5] == 255, "PS4 rumble bytes");
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

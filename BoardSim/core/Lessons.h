@@ -14,6 +14,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "StickLean.h"
 #include <string>
 
 namespace board {
@@ -73,10 +74,11 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Count };
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Soft, Count };  // stars are kept by number: add new ones at the end
 
     bool goofy = false;
     Device device = Device::Keyboard;
+    const StickLean* stick = nullptr;  // which way the stick leans; without it, sideways is across the board
     int best[Count] = {};      // most stars so far; 0 not passed yet. The host may keep these
 
     static const char* titleOf(int i) { return plan(i).title; }
@@ -94,11 +96,13 @@ public:
     void resume(const Lessons& then) {
         const int misses = misses_;
         const Device hands = device;
+        const StickLean* const how = stick;
         int stars[Count];
         std::copy(std::begin(best), std::end(best), stars);
         *this = then;
         misses_ = misses;
         device = hands;
+        stick = how;
         std::copy(std::begin(stars), std::end(stars), best);
         if (id_ < 0) return;
         filled_ = 0;
@@ -110,7 +114,9 @@ public:
     LessonStart start() const {
         const Plan& p = plan(std::max(0, id_));
         LessonStart at;
+        at.course = p.course;
         at.steepness = p.steepness;
+        at.x = p.x;
         at.speed = p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -194,6 +200,8 @@ private:
         double turning;         // rad/s toward the wanted side
         double twistWay;        // twist that brings the wanted edge uphill
         double backWay;         // twist that points the leading end downhill
+        double back;            // 0 centred, 1 sitting back as far as it goes, below 0 forward
+        double nose;            // how plainly the leading tip can be felt going under, 0 to 1
     };
     struct Step {
         const char* brief;
@@ -216,11 +224,14 @@ private:
         double tooFast, room;   // m/s, m
         int steps;
         Step step[5];
+        CourseId course = CourseId::BunnyHill;
+        double x = 20;          // m down the course where it starts
     };
 
     // Words in braces are filled in for the device, the stance and the way the board is running:
     // {edge} the foot weight this step wants, {other} the opposite one, {lean} leaning toward the
-    // wanted edge, {away} leaning off it, {turn} twisting the board across, {far} on past it, {back} twisting it downhill.
+    // wanted edge, {away} leaning off it, {turn} twisting the board across, {far} on past it, {back} twisting it downhill,
+    // {sit} the control for sitting back, {rise} for coming forward again.
     static const Plan& plan(int i) {
         static constexpr double wide = 0.96;  // rad across the hill that counts as sideways
         static const auto sideways = [](const Seen& v) { return v.uphill && v.across > wide; };
@@ -372,6 +383,19 @@ private:
              {{"Light {edge}. Turn across.", "Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, [](const Seen& v) { return v.uphill ? v.across / 0.9 : 0.0; }, acrossFix, 0.08, 0.24},
               {"Now let go.", "Now take all the weight off your {edge}, and feel what happens.", Heel, 1, true, [](const Seen&) { return 0.0; },
                [](const Seen& v) -> const char* { return v.speed < 3 ? "Too slow to catch. Point it downhill and get some speed." : v.across < 0.7 ? "Get sideways again: {turn}." : "Let go completely, or press your {other}."; }, 0, 0, true}}},
+
+            {"Sit back in deep snow", "Keeping the nose up", "Weight back, nose up. Deep snow carries you as long as you keep moving.",
+             1, 8, false, 20, 150, 2,
+             {{"Sit back {sit}.", "Deep snow. Sit back about halfway: {sit}.", Heel, 0.6, true, [](const Seen& v) { return v.back > 0.25 ? 1.0 : 0.0; },
+               [](const Seen&) -> const char* { return "Sit back before the nose goes under: {sit}."; }},
+              {"Stay back. Float.", "Stay back, stand flat, and let the board float.", Heel, 60, false,
+               [](const Seen& v) { return v.back > 0.15 && v.nose < 0.5 ? v.speed : 0.0; },
+               [](const Seen& v) -> const char* {
+                   return v.nose > 0.15 ? "The nose is going under. Further back: {sit}."
+                        : v.back < 0.25 ? "Sit back again: {sit}."
+                        : v.back > 0.8 && v.speed < 4 ? "All the way back is a brake. Come forward a little: {rise}."
+                        : std::fabs(v.edge) > 0.12 ? "Take the weight off your feet." : nullptr; }, 0, 0, false, true}},
+             CourseId::Powder, 300},
         };
         return plans[std::max(0, std::min(int(Count) - 1, i))];
     }
@@ -415,6 +439,7 @@ private:
         v.turning = s.yawRate * side * (dot(s.vel, s.heading) < 0 ? -1 : 1);
         v.twistWay = dig(dot(right, goal));
         v.backWay = dig(sideDown * s.travel);
+        v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(s);
         return v;
     }
 
@@ -486,7 +511,7 @@ private:
     }
 
     void speak(const Step& step) {
-        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0);
+        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
         if (key != filled_) { filled_ = key; sayText_ = fill(step.say, step.side); briefText_ = fill(step.brief, step.side); if (fix_) fixText_ = fill(fix_, step.side); }
         view_.say = sayText_.c_str();
         view_.brief = briefText_.c_str();
@@ -533,7 +558,7 @@ private:
         if (edge > 0.06 || (std::fabs(m.edge) <= 0.06 && target > 0)) {  // fell toward the edge
             faultSide_ = way;
             if (m.skid > 0.5 && edge > 0.2) return Fault::BrokeLoose;
-            if (ago(lost + 50).edge * way > edge + 0.12) return Fault::LetGoEarly;
+            if (ago(lost + 70).edge * way > edge + 0.12) return Fault::LetGoEarly;
             return edge < 0.25 ? Fault::TooLittleEdge : Fault::TooMuchLean;
         }
         faultSide_ = dig(m.edge);  // thrown away from the edge
@@ -555,7 +580,7 @@ private:
         case Fault::FlatSideways: what = "Sideways on a flat board, the snow tripped you."; tip = "Keep weight on your uphill edge: {edge}."; break;
         case Fault::Idle: what = "Nothing was holding you up when the hill pushed."; tip = "Stay on it: a little lean or edge keeps you ready."; break;
         case Fault::HardLanding: what = "Landed too hard."; tip = "Take it slower."; break;
-        case Fault::NoseUnder: what = "The nose went under the snow."; tip = "Sit back over your rear foot before it gets deep."; break;
+        case Fault::NoseUnder: what = "The nose went under the snow."; tip = "Sit back over your rear foot before it gets deep: {sit}."; break;
         case Fault::HitSomething: what = "You hit something solid."; tip = "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
@@ -569,16 +594,20 @@ private:
 
     // ---------- words ----------
     std::string fill(const char* text, Side side) const {
-        static const char* const names[3][6] = {  // lean left, right, twist left, right, foot left, right
-            {"A", "D", "Q", "E", "J", "L"},
-            {"left stick", "left stick", "right stick", "right stick", "L2", "R2"},
-            {"left stick", "left stick", "right stick", "right stick", "LT", "RT"}};
+        static const char* const names[3][4] = {  // twist left, right, foot left, right
+            {"Q", "E", "J", "L"}, {"right stick", "right stick", "L2", "R2"}, {"right stick", "right stick", "LT", "RT"}};
+        static const StickLean byBoard = [] { StickLean b; b.onScreen = false; return b; }();
+        const StickLean& hand = stick ? *stick : byBoard;
         const char* const* keys = names[int(device)];
         const auto foot = [&](int which) {
-            return std::string(which > 0 ? "heels" : "toes") + " [" + keys[sideOf(Side(which)) > 0 ? 5 : 4] + "]"; };
-        const auto lean = [&](double way) {  // the stick is as seen in the direction of travel
-            return std::string("lean ") + (way * travel_ > 0 ? "right [" : "left [") + keys[way * travel_ > 0 ? 1 : 0] + "]"; };
-        const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 3 : 2] + "]"; };
+            return std::string(which > 0 ? "heels" : "toes") + " [" + keys[sideOf(Side(which)) > 0 ? 3 : 2] + "]"; };
+        const auto lean = [&](double way) {
+            const StickLean::Way to = hand.across(way, travel_);
+            return std::string("lean ") + StickLean::word(to) + " [" + (device == Device::Keyboard ? StickLean::key(to) : "left stick") + "]"; };
+        const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 1 : 0] + "]"; };
+        const auto fore = [&](bool back) { 
+            const StickLean::Way to = hand.along(back, travel_);
+            return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
         const double turn = twistWay_ ? twistWay_ : sideOf(side);
         std::string out;
         for (const char* c = text; *c; ++c) {
@@ -588,7 +617,8 @@ private:
             const bool capital = word[0] < 'a';
             if (capital) word[0] = char(word[0] + 32);
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
-                             : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_) : twist(backWay_);
+                             : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
+                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;

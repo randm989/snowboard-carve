@@ -106,7 +106,7 @@ int main() {
       CHECK(h.drift < 0.5 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
     { auto a = stop(1, 8, 0.25, 0.3, 0.3), b = stop(1, 8, 0.25, 0.6, 0.4); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
     for (double v : {5.0, 11.0}) { auto r = stop(1, v, 0.25, 0.45, 0.35); CHECK(r.s.fall == Fall::None && r.t < 15, "the same stop from %.0f m/s: %s, %.1f s", v, name(r.s.fall), r.t); }
-    { auto r = stop(1, 8, 0.25, 0.45, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto r = stop(1, 8, 0.25, 0.6, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
     { auto turned = [](double lean, double edge, Surface what) {
           BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
           for (int i = 0; i < 120 && b.s.fall == Fall::None; ++i) b.step({-lean, edge, 0, -1}, g, 1.0 / 120);
@@ -128,7 +128,7 @@ int main() {
     { auto r = sideways(5, 8, 10, surfaces::powder), q = sideways(5, 8, 10); CHECK(r.s.fall == Fall::CaughtEdge && r.t < q.t, "powder piles up faster: %s after %.2f s", name(r.s.fall), r.t); }
     { auto r = sideways(5, 8, 3, surfaces::ice()); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
     { auto r = sideways(5, 8, 3, surfaces::metal); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
-    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 8);
+    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 10);
       for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
       CHECK(b.s.fall != Fall::None, "twisting against the wrong edge: %s", name(b.s.fall)); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7); double most = 0;
@@ -153,6 +153,50 @@ int main() {
       for (int i = 0; i < 360 && b.s.fall == Fall::None; ++i) b.step({b.s.balancedLean / 0.9, 0, 0.2}, g, 1.0 / 120);
       CHECK(b.s.fall == Fall::None, "ice, a light edge with lean to match: %s", name(b.s.fall)); }
 
+    std::printf("\nQuick feet\n");
+    { // A held carve, then everything thrown to the other side at once.
+      auto across = [](double speed) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
+          struct { double lean = 9, edge = 9; Fall fall = Fall::None; } r;
+          for (int i = 0; i < 120; ++i) b.step({0.3 * std::min(1.0, i / 20.0), 0, 0.4 * std::min(1.0, i / 20.0)}, g, 1.0 / 120);
+          const double lean = b.s.lean, edge = b.s.edge;
+          for (int i = 1; i <= 180; ++i) {
+              const double hand = std::max(-1.0, 1 - i / 7.0);  // thumbs take about an eighth of a second
+              b.step({0.3 * hand, std::max(0.0, -hand) * 0.4, std::max(0.0, hand) * 0.4}, g, 1.0 / 120);
+              if (r.lean > 8 && b.s.lean < -0.85 * lean) r.lean = i / 120.0;
+              if (r.edge > 8 && b.s.edge < -0.85 * edge) r.edge = i / 120.0;
+          }
+          r.fall = b.s.fall; return r; };
+      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.4 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
+    { // A flat board, a full twist for 0.3 s, with the weight in different places.
+      auto flick = [](double fore) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+          for (int i = 0; i < 60; ++i) b.step({0, 0, 0, 0, fore}, g, 1.0 / 120);
+          for (int i = 0; i < 36; ++i) b.step({0, 0, 0, 1, fore}, g, 1.0 / 120);
+          return std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * DEG; };
+      const double front = flick(1), half = flick(0.5), even = flick(0), back = flick(-1);
+      CHECK(front > 30 && half > 5 && half < front && even < 5 && back <= even, "a twist swings the tail %.0f degrees over the front foot, %.0f half way there, %.0f evenly weighted, %.0f over the back foot", front, half, even, back); }
+    { // On an edge, where a twist works anyway, weight at the back takes some of it away.
+      auto turned = [](double fore) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+          for (int i = 0; i < 60; ++i) b.step({0, 0, 0, 0, fore}, g, 1.0 / 120);
+          for (int i = 0; i < 48; ++i) b.step({0.25, 0, 0.35, 1, fore}, g, 1.0 / 120);
+          return std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * DEG; };
+      const double even = turned(0), back = turned(-1);
+      CHECK(back < 0.8 * even, "on an edge a twist turns %.0f degrees, and %.0f with the weight back", even, back); }
+    { // Ripples three metres long and four centimetres high.
+      auto shake = [](double fore) {
+          BoardSim b; double sum = 0, squares = 0; int n = 0;
+          b.reset({}, {std::cos(8 / DEG), 0, -std::sin(8 / DEG)}, 7);
+          for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) {
+              const double x = b.s.pos.x, dz = -std::tan(8 / DEG) + 0.04 * std::cos(2.1 * x), k = 1 / std::sqrt(1 + dz * dz);
+              b.step({0, 0, 0, 0, fore}, {{-dz * k, 0, k}, {x, 0, -std::tan(8 / DEG) * x + 0.04 / 2.1 * std::sin(2.1 * x)}, surfaces::groomed}, 1.0 / 120);
+              if (i > 90) sum += b.s.load, squares += b.s.load * b.s.load, ++n;
+          }
+          return std::sqrt(squares / n - sum / n * sum / n) / 9.81; };
+      const double even = shake(0), back = shake(-1);
+      CHECK(back < 0.7 * even, "bumps shake the rider %.2f g, and %.2f g with the weight back", even, back); }
+
     std::printf("\nForward and back, and deep snow\n");
     // A second on groomed snow, then soft snow that gets deep over ten metres, on a rolling slope.
     struct Dip { State s; double t, warned, sank; };
@@ -176,7 +220,8 @@ int main() {
     { int up = 0, all = 0; for (double a : {12., 15., 18., 22.}) for (double v : {4., 7., 10., 13.}) { const auto r = deep(a, 0.45, v, foreFor); up += r.s.fall == Fall::None; ++all; }
       CHECK(up == all, "sitting back floats on 12 to 22 degrees from 4 to 13 m/s: %d of %d", up, all); }
     { auto r = deep(15, 0.45, 12, held(-0.5)); CHECK(r.s.sink < 0.15 && r.sank > r.s.sink, "with speed the board planes: %.2f m deep at %.0f m/s", r.s.sink, length(r.s.vel)); }
-    { auto r = deep(8, 0.45, 2.5, held(0)); CHECK(r.s.fall == Fall::None && length(r.s.vel) < 1 && r.s.buried > 0, "slow and centred it only wades to a stop: %s, nose %.2f m under", name(r.s.fall), r.s.buried); }
+    { auto r = deep(5, 0.45, 2.5, held(0)); CHECK(r.s.fall == Fall::None && length(r.s.vel) < 1 && r.s.buried > 0, "slow and centred it only wades to a stop: %s, nose %.2f m under", name(r.s.fall), r.s.buried); }
+    { const auto firm = deep(6, 0, 5, held(0)), soft = deep(6, 0.2, 5, held(0)); CHECK(length(soft.s.vel) > 0.6 * length(firm.s.vel), "medium snow does not stall a rider on 6 degrees: %.1f against %.1f m/s", length(soft.s.vel), length(firm.s.vel)); }
     { auto a = deep(15, 0.3, 10, held(-0.3)), b = deep(15, 0.3, 10, held(-1)); CHECK(length(b.s.vel) < 0.85 * length(a.s.vel), "too far back is a brake: %.1f against %.1f m/s", length(b.s.vel), length(a.s.vel)); }
     { auto r = deep(15, 0.12, 7, held(0)); CHECK(r.s.fall == Fall::None, "a dusting does not need any of it: %s", name(r.s.fall)); }
     { BoardSim a, b; Ground g = slope(15, surfaces::deep); const Vec3 down = onPlane({1, 0, 0}, g.normal); a.reset({}, down, 7); b.reset({}, down * -1, -7);
@@ -233,6 +278,30 @@ int main() {
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
       CHECK(b.s.fall == Fall::Collided && c.sample(b.s.pos.x, b.s.pos.y).point.z < c.hill(b.s.pos.x, b.s.pos.y) + 1, "riding into a tree: %s, and does not end up on top of it", name(b.s.fall)); }
+    { Course c(CourseId::TreeRun); int slides = 0, through = 0; double nose = 0;
+      for (const Feature& tree : c.features) {
+          if (tree.kind != Feature::Trunk || tree.x0 < 15) continue;
+          for (double off : {0.0, -0.45, 0.45}) {
+              const Ground start = c.sample(tree.x0 - 5, (tree.y0 + tree.y1) / 2 + off);
+              BoardSim up, down; up.reset(start.point, onPlane({1, 0, 0}, start.normal), 9); down.reset(start.point, onPlane({1, 0, 0}, start.normal), 9);
+              if (off == 0) {
+                  double most = 0;
+                  for (int i = 0; i < 120 && up.s.fall == Fall::None; ++i) { up.step({}, c.sample(up.s.pos.x, up.s.pos.y), c, 1.0 / 120); most = std::max(most, up.s.pos.x); }
+                  if (up.s.fall == Fall::Collided) nose = std::max(nose, most + up.tune.noseReach - tree.x0);
+              }
+              down.s.fall = Fall::WashedOut; bool in = false;
+              for (int i = 0; i < 480; ++i) {
+                  down.step({}, c.sample(down.s.pos.x, down.s.pos.y), c, 1.0 / 120);
+                  const double dx = std::max({tree.x0 - down.s.pos.x, 0.0, down.s.pos.x - tree.x1}), dy = std::max({tree.y0 - down.s.pos.y, 0.0, down.s.pos.y - tree.y1});
+                  in |= std::hypot(dx, dy) < 0.2;
+              }
+              ++slides; through += in;
+          } }
+      CHECK(nose < 0.1, "the nose stops at the bark of a tree, not inside it: %.2f m in at most", nose);
+      CHECK(through < slides / 50, "a fallen rider does not slide through trees: %d of %d", through, slides); }
+    { Course c(CourseId::Powder); BoardSim b; const Ground start = c.sample(66, 0); b.reset(start.point, onPlane({1, 0, 0}, start.normal), 7); double most = 0;
+      while (b.s.pos.x < 79 && b.s.fall == Fall::None) { const double was = b.s.sink; b.step({0, 0, 0, 0, -0.35}, c.sample(b.s.pos.x, b.s.pos.y), c, 1.0 / 120); most = std::max(most, std::fabs(b.s.sink - was)); }
+      CHECK(b.s.pos.x >= 79 && most < 0.02, "a sunk board runs onto a soft lip without a jump: %.1f cm in a step at most", most * 100); }
     // Rides on key taps like the page: 0.1 a tap, easing back, with 0.15 s to react. Sees only
     // what a player sees: the line ahead, the trees and the balance marker. Never brakes.
     struct Key {

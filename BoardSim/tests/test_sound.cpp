@@ -1,4 +1,5 @@
 #include "../core/Courses.h"
+#include "../core/RiderSnow.h"
 #include "../core/SoundFeel.h"
 #include <cstdio>
 using namespace board;
@@ -42,7 +43,7 @@ int main() {
     auto light = ride(bunny, 0, 6, 2, carve(0.3, 0)), firm = ride(bunny, 0, 8, 2, carve(0.6, 0));
     CHECK(firm.last[S::Hold] > light.last[S::Hold] + 0.2 && firm.last[S::Hold] > 3 * firm.last[S::Glide], "a held edge is louder the firmer it is: %.2f, %.2f", light.last[S::Hold], firm.last[S::Hold]);
     CHECK(firm.last[S::Slipping] + firm.last[S::Biting] < 0.05, "a matched carve settles with no warning");
-    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.3)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.25));
+    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.42)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.65));
     CHECK(over.last[S::Slipping] > 0.4 && over.last[S::Biting] < 0.1, "leaning too far for the edge slips: %.2f", over.last[S::Slipping]);
     CHECK(under.most[S::Biting] > 0.8 && under.most[S::Slipping] < 0.2, "too much edge for the lean bites: %.2f", under.most[S::Biting]);
     CHECK(under.fall != Fall::None && under.hit[S::OverEdged] > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);
@@ -59,7 +60,7 @@ int main() {
       sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11);
       for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
           const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
-          sim.step(t < 0.8 ? stopping(sim.s, t) : Input{sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
+          sim.step(t < 0.8 ? stopping(sim.s, t) : Input{0.3 * sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
           sound.update(sim.s, g.surface, 1.0 / 120);
           if (t > 0.8 && warned < 0 && sound.level[S::Biting] > 0.4) warned = t;
           if (t > 0.8 && tripped < 0 && sim.s.catching) tripped = t;
@@ -91,6 +92,36 @@ int main() {
       SoundFeel sound; State s; s.vel = {8, 0, 0}; int thuds = 0;
       for (int i = 0; i < 180; ++i) { s.catching = i % 30 < 10 && (i < 60 || i > 140); sound.update(s, surfaces::groomed, 1.0 / 120); thuds += sound.hit[S::Caught] > 0; }
       CHECK(thuds == 2, "a stuttering catch thuds once, a later one again: %d", thuds); }
+    { // Every kind of fall, on the real snow. What is heard has to be touching it.
+      const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
+      double thrown = 0;
+      for (int kind = 1; kind <= int(Fall::OverNose); ++kind) for (double speed : {5.0, 11.0}) {
+          Course c(CourseId::LongCarve); BoardSim sim; SoundFeel sound; rider::Animator body; const Input in;
+          const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+          double off = 0, stray = 0, slid = 0, hitAt = -1, metAt = -1; int blows = 0;
+          for (int f = 0; f < 240; ++f) {
+              if (f == 30) sim.s.fall = Fall(kind), sim.s.lean = 0.3;
+              for (int k = 0; k < 2; ++k) {
+                  const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y); sim.step(in, g, 1.0 / 120); sound.update(sim.s, g.surface, 1.0 / 120);
+                  for (int i = S::WashedOut; i <= S::Collided; ++i) if (sound.hit[i] > 0) { ++blows; hitAt = f / 60.0; }
+              }
+              const double loud = sound.level[S::Scrub] + sound.level[S::Glide] + sound.level[S::Hold] + sound.level[S::Slipping] + sound.level[S::Biting] + sound.level[S::Powder];
+              if (f > 30 && off > 0.15) stray = std::max(stray, loud);
+              if (f > 30) slid = std::max(slid, loud);
+              body.update(sim.s, in, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60);
+              const Touching t = rider::touching(body, sim.s, c); sound.touch(t);
+              off = t.board + t.body == 0 ? off + 1.0 / 60 : 0; if (f >= 30) thrown = std::max(thrown, off);
+              if (f >= 30 && metAt < 0 && t.body > 0.5) metAt = f / 60.0;
+          }
+          const bool onTime = kind == int(Fall::Collided) ? hitAt < 0.55 : std::fabs(hitAt - metAt) < 0.04;
+          CHECK(stray < 0.03 && slid > 0.2 && blows == 1 && onTime, "%s at %.0f m/s: silent in the air (%.3f), slides (%.2f), one blow at %.2f s when the body lands at %.2f s", names[kind], speed, stray, slid, hitAt - 0.5, metAt - 0.5);
+      }
+      CHECK(thrown > 0.3, "and some of those falls do leave the snow, for %.2f s", thrown); }
+    { SoundFeel sound; State s; s.vel = {8, 0, 0}; double on[2];
+      for (int k = 0; k < 2; ++k) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, k ? surfaces::powder : surfaces::groomed, 1.0 / 120); on[k] = sound.level[S::Powder]; }
+      CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]);
+      const auto rings = [&](const Surface& g) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, g, 1.0 / 120); return sound.level[S::Hard]; };
+      CHECK(rings(surfaces::deep) == 0 && rings(surfaces::groomed) == 0 && rings(surfaces::ice()) > 0.2, "and never a ring of ice, which has %.2f", rings(surfaces::ice())); }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

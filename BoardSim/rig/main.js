@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
+import signpost from 'signpost';
 import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
-import { MountainView } from './mountain.js';
+import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
 import { RidersView } from './riders.js';
 
@@ -46,10 +47,12 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, // so animals beside the run have one too
+  near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
+if (signpost) { const b = Uint8Array.from(atob(signpost), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); sim.giveSignpost(at, b.length); }
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0;
@@ -86,21 +89,33 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
-const treeInk = new THREE.MeshLambertMaterial({ vertexColors: true });
 // The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
-treeInk.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; varying float vThin;')
+// Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
+const rimed = { value: 0 };
+// `frost` is the tone of a coated branch. A whole tree in it would vanish against the snow, so the simple
+// shapes further off, which have no dark undersides, take a greyer one.
+const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vThin = distance(instanceMatrix[3].xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+vec3 foot = instanceMatrix[3].xyz;
+vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+if (rimed > 0.0) {
+  float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float high = 1.0 - smoothstep(280.0, 760.0, -foot.z - 1000.0 * smoothstep(1000.0, 1500.0, -foot.x) + 260.0 * (own - 0.5));
+  vec3 out3 = normalize(mat3(instanceMatrix) * normal);
+  float windward = dot(out3, vec3(-0.835, 0.0, 0.55)) + 0.35 * out3.y;
+  vColor.rgb = mix(vColor.rgb, vec3(${frost}), high * rimed * smoothstep(-0.05, 0.35, windward));
+}
 #else
 vThin = 0.0;
 #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
-};
+}; m.customProgramCacheKey = () => 'tree' + frost; return m; };
+const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
   const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
@@ -108,7 +123,7 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let built = 0; // the course the scene shows, counted by the simulation
-const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, farInk, conv);
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
@@ -190,6 +205,7 @@ function beside() {
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
+life.mesh.castShadow = true;
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -197,7 +213,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
@@ -209,6 +225,7 @@ function buildCourse() {
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
+    if (kind === KIND.box) { const [a, b, c, d, tone] = doubles(sim.boxDeck(i), 5); sheet(a, b, c, d, 0.4, (x, y) => sim.height(x, y) + 0.02, rockMat, false, () => tone); }
     if (kind === KIND.ramp) { const paint = doubles(sim.lipPaint(i), 12).slice(); for (let k = 0; k < 12; k += 4) sheet(...paint.subarray(k, k + 4), 0.4, (x, y) => sim.height(x, y) + 0.02, dyeMat, false); }
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
@@ -245,6 +262,7 @@ function drawMarks() {
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
 let coat;
+const dye = { value: new THREE.Vector4() }, dyes = new Float32Array(sim.memory.buffer, sim.scarves(), 24).slice(); // its scarf, and with w at 0 as painted
 const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
 {
@@ -255,6 +273,10 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
   const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
   const mesh = new THREE.SkinnedMesh(g, coat = new THREE.MeshLambertMaterial({ map: paint }));
+  // The red of its paint, which is only the scarf, can be dyed another colour in company. M_Rider in Look/make_look.py does the same.
+  coat.onBeforeCompile = s => { s.uniforms.dye = dye; s.fragmentShader = 'uniform vec4 dye;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    float red = clamp((sampledDiffuseColor.r - max(sampledDiffuseColor.g, sampledDiffuseColor.b) * 1.35) * 5.0, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * dye.rgb * sampledDiffuseColor.r / 0.53, red * dye.a);`); };
   mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
@@ -272,7 +294,6 @@ addEventListener('keydown', e => {
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
   usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
-  if (name === 'Tab') mountain.togglePanel();
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -282,7 +303,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
-const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
+const HOLD_AFTER = 0.1, RAMP = 2, CROSS = 10;
 const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
 const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
@@ -318,23 +339,56 @@ function readInput(dt) {
     const stick = (x, other, dead = 0.08) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
     const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
     lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
-    fore = stick(-(pad.axes[l + 1] ?? 0), fore, 0.25); // a wider dead zone, so that leaning to the side does not do it by accident
+    fore = stick(-(pad.axes[l + 1] ?? 0), fore);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
   return { lean, left, right, twist, fore };
 }
+// The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks
+// once which device to use, and only after a click.
+const SONY = [0x0ce6, 0x0df2].map(productId => ({ vendorId: 0x054c, productId }));
+let hid = null, hidLast = '', hidAt = 0;
+async function useHid(device) {
+  if (!device || hid) return;
+  try { if (!device.opened) await device.open(); hid = device; hidLast = ''; } catch (e) { console.warn('controller', e); }
+}
+const ours = d => SONY.some(f => f.vendorId === d.vendorId && f.productId === d.productId);
+navigator.hid?.getDevices().then(all => useHid(all.find(ours))).catch(() => {});
+navigator.hid?.addEventListener('connect', e => { if (ours(e.device)) useHid(e.device); });
+navigator.hid?.addEventListener('disconnect', e => { if (e.device === hid) hid = null; });
+$('feel').onclick = async () => { try { await useHid((await navigator.hid.requestDevice({ filters: SONY }))[0]); } catch (e) { console.warn('controller', e); } $('feel').blur(); };
+function feelPad(riding, dt) {
+  const offer = !hid && navigator.hid && !fakePad && !riding && /054c|dualsense/i.test(pad?.id ?? '');
+  if ($('feel').hidden === !!offer) $('feel').hidden = !offer;
+  const report = new Uint8Array(sim.memory.buffer, sim.padReport(riding ? 1 : 0, dt), 48), now = performance.now();
+  if (!hid || now < hidAt) return;
+  const text = report.join();
+  if (text === hidLast) return;
+  hidLast = text; hidAt = now + 15;
+  hid.sendReport(report[0], report.slice(1)).catch(() => { hid = null; });
+}
+addEventListener('pagehide', () => { hid?.sendReport(2, new Uint8Array(sim.memory.buffer, sim.padReport(0, 0), 48).slice(1)).catch(() => {}); });
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { if (hid) return; const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
+// The best rides, kept from one visit to the next. #friends=3 brings that many scripted friends, and &net=0 to 3
+// says how bad the connection to them is.
+function keepGhosts() {
+  const size = sim.ghostsSave(); if (!size) return;
+  vault('readwrite', s => s.put(new Uint8Array(sim.memory.buffer, sim.tracksSaved(), size).slice(), 'ghosts')).catch(() => {}); // storage may be off
+}
+vault('readonly', s => s.get('ghosts')).then(kept => {
+  if (!kept) return;
+  const at = sim.room(kept.length); new Uint8Array(sim.memory.buffer).set(kept, at); sim.ghostsLoad(at, kept.length);
+}).catch(() => {});
 let lastFall = 0, paused = true, muted = false;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
-  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
+  keepGhosts();
+  if (!sim.returned() && mountain.press()) sim.standAgain(); // the snow under a saved spot stays as it was saved
   buildCourse();
-  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
-  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
   const s = read(); up.copy(s.up); sim.cameraRestart();
   keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
@@ -357,7 +411,7 @@ $('show').onchange = e => { const [kind, side] = e.target.value.split(' '); show
 function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
-  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider());
+  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider()); { const i = sim.worn(); dye.value.set(dyes[i * 3], dyes[i * 3 + 1], dyes[i * 3 + 2], i ? 1 : 0); }
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
@@ -375,16 +429,16 @@ function draw(s, dt) {
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
-let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
-mountain.onPick = at => { startAt = at; sim.top(); settle(); };
-addEventListener('pagehide', () => mountain.press());
+if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
+if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
-  mountain.update(x, y); mountain.mark(x, y);
+  mountain.update(x, y);
   if (name) ui.found(name);
 }
 
-const HEARD = 17; // what sim.sounds() gives: 7 loops, pitch and 9 hits
+const HEARD = 18; // what sim.sounds() gives: 8 loops, pitch and 9 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -415,7 +469,7 @@ function runFilm() {
 }
 
 // The menus go first: they say whether the ride moves.
-const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+const QUIET = new Array(HEARD).fill(0); QUIET[8] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
@@ -425,6 +479,7 @@ function advance(dt) {
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  feelPad(!paused, dt);
   around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
@@ -443,7 +498,7 @@ if (location.hash.includes('manual')) window.rig = {
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
-  look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  look, startAt(trail, at) { sim.startOn(trail, at); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);

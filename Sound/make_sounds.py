@@ -34,14 +34,15 @@ def sway(n, waves, depth):
     return np.exp(depth * x / np.std(x))
 
 
-def grains(n, per_second, seconds, low, high, spread=0.7):
-    """Crystals breaking: short bursts of noise at random times, a few loud and most quiet."""
+def grains(n, per_second, seconds, low, high, spread=0.7, ring=1.0):
+    """Crystals breaking: short bursts of noise at random times, a few loud and most quiet.
+    Each has a note of its own, which in long bursts sounds like stones knocking. `ring` 0 leaves it out."""
     out = np.zeros(n)
     for _ in range(int(per_second * n / RATE)):
         k = int(RATE * seconds * rng.uniform(0.4, 1.6))
         t = np.arange(k) / RATE
         centre = np.exp(rng.uniform(np.log(low), np.log(high)))
-        burst = np.sin(2 * np.pi * centre * t + rng.uniform(0, 6.3)) + 0.8 * rng.standard_normal(k)
+        burst = ring * np.sin(2 * np.pi * centre * t + rng.uniform(0, 6.3)) + 0.8 * rng.standard_normal(k)
         burst *= np.exp(-5 * t / t[-1]) * np.minimum(1, t / 0.0004) * np.exp(spread * rng.standard_normal())
         out[(rng.integers(n) + np.arange(k)) % n] += burst
     return out / np.std(out)
@@ -72,11 +73,12 @@ def loops():
     # An edge dragged across: a loud, coarse rasp that jumps from ridge to ridge.
     ridges = drift(n, 55, 0.45)
     save('scrub', shaped(n, band(350, 3000, 1.5)) * ridges + 0.6 * grains(n, 500, 0.012, 400, 2500) + 0.35 * shaped(n, band(90, 260, 2)) * ridges, 0.19)
-    # The edge letting go: thin and airy, breaking up into loose crumbs.
-    save('slipping', 0.45 * shaped(n, band(3000, 9000, 2)) * drift(n, 9, 0.5) + grains(n, 60, 0.02, 1800, 6000, 1.0), 0.13)
-    # The edge digging in too hard: a low growl of packed snow being crushed.
+    # The edge letting go: airy snow that flutters as it breaks loose. No single crumb stands out.
+    save('slipping', shaped(n, band(1100, 4500, 2)) * drift(n, 12, 0.55) + 0.5 * through(grains(n, 700, 0.012, 1800, 6000, 0.5, 0), band(1500, 6000)), 0.13)
+    # The edge digging in too hard: a low growl of packed snow being crushed. It has to stay soft: with
+    # pitched grains in it the warning sounded like rock chimes.
     growl = 1 + 0.8 * np.sin(2 * np.pi * 26 * np.arange(n) / RATE + 1.2 * shaped(n, lambda f: (f < 6) * (f > 0.2)))
-    save('biting', shaped(n, band(110, 600, 2)) * growl + 0.5 * grains(n, 45, 0.045, 180, 900, 0.8), 0.22)
+    save('biting', shaped(n, band(130, 1300, 1.5)) * growl + 0.6 * through(grains(n, 260, 0.03, 180, 900, 0.5, 0), band(250, 2200)) * growl, 0.18)
     # Ice and metal: hollow scraping with a ring in it.
     ring = lambda f: 0.12 * band(500, 6000, 1)(f) + sum(a / np.sqrt(1 + ((f - c) / w) ** 2) for c, w, a in [(640, 25, 1), (1530, 40, 0.8), (2710, 60, 0.6), (4300, 90, 0.4)])
     save('hard', through(shaped(n, band(400, 6000, 1)) * drift(n, 40, 0.4), ring), 0.14)
@@ -189,13 +191,12 @@ def mountain():
     x = t(0.5)
     save('clapped', 0.8 * thump(x, 210, 95, 0.05) + 0.7 * np.exp(-x / 0.05) * (np.sin(2 * np.pi * 710 * x) + 0.6 * np.sin(2 * np.pi * 1690 * x)) + 0.5 * shaped(len(x), band(900, 5000)) * np.exp(-x / 0.02), 0.14)
 
-    # Falls. What the body does after the first moment differs, so these only cover that moment.
+    # Falls. What the body does after the first moment differs, so these only cover that moment. Each starts as the body meets the snow.
     x = t(1.1)  # washed out: the edge lets go and the rider sits into it, more slide than hit
-    y = np.maximum(0, x - 0.16)
-    save('washed', 0.7 * shaped(len(x), band(900, 5000, 1)) * np.minimum(1, x / 0.05) * np.exp(-x / 0.22) + 0.9 * (x > 0.16) * thump(y, 95, 48, 0.09) + 0.5 * grains(len(x), 220, 0.015, 600, 3000) * np.exp(-x / 0.3), 0.12)
-    x = t(1.2)  # over-edged: a grab, a moment in the air, then the ground
-    y = np.maximum(0, x - 0.34)
-    save('thrown', 0.6 * shaped(len(x), band(250, 1600)) * np.exp(-x / 0.05) + (x > 0.34) * (1.3 * thump(y, 125, 50, 0.1) + 0.7 * shaped(len(x), band(200, 2400, 1)) * np.exp(-y / 0.12)), 0.14)
+    y = np.maximum(0, x - 0.02)
+    save('washed', 0.7 * shaped(len(x), band(900, 5000, 1)) * np.minimum(1, x / 0.05) * np.exp(-x / 0.22) + 0.9 * (x > 0.02) * thump(y, 95, 48, 0.09) + 0.5 * grains(len(x), 220, 0.015, 600, 3000) * np.exp(-x / 0.3), 0.12)
+    x = t(1.2)  # over-edged: thrown up, and this is the ground coming back
+    save('thrown', 0.6 * shaped(len(x), band(250, 1600)) * np.exp(-x / 0.05) + 1.3 * thump(x, 125, 50, 0.1) + 0.7 * shaped(len(x), band(200, 2400, 1)) * np.exp(-x / 0.12), 0.14)
     x = t(0.9)  # a caught edge: straight down, all at once
     save('slammed', 1.6 * thump(x, 160, 46, 0.12) + 1.0 * shaped(len(x), band(300, 3500, 1)) * np.exp(-x / 0.05) + 0.4 * grains(len(x), 260, 0.02, 400, 2500) * np.exp(-x / 0.25), 0.16)
     x = t(1.2)  # crumpled: the legs give, and the snow under them
@@ -206,9 +207,17 @@ def mountain():
     save('knocked', 1.4 * thump(x, 180, 70, 0.07) + 0.9 * np.exp(-x / 0.045) * (np.sin(2 * np.pi * 340 * x) + 0.5 * np.sin(2 * np.pi * 760 * x)) + 0.35 * (x > 0.35) * (1 - np.exp(-y / 0.1)) * np.exp(-y / 0.35) * shaped(len(x), band(700, 4000, 1)), 0.13)
 
 
+def deep():
+    n = 4 * RATE
+    # Deep snow parting round the board: a soft low rush with no edge to it.
+    save('powder', shaped(n, band(180, 1300, 1)) * drift(n, 7, 0.18) + 0.3 * shaped(n, band(60, 200, 2)) * drift(n, 4, 0.2) + 0.3 * grains(n, 350, 0.01, 700, 3000), 0.13)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
 life()
 rng = np.random.default_rng(13)
 mountain()
+rng = np.random.default_rng(17)
+deep()

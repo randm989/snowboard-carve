@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Together.h"
 #include "Tracks.h"
 #include "Tasks/Task.h"
 
@@ -108,8 +109,14 @@ public:
 	static void NoteRide(const board::State& State);
 	/** The name of the worn line the rider last came upon for the first time, and how many are found. Kept in Saved/TrailsFound.txt. */
 	static const std::string& LookForTrail(const board::State& State);
-	/** The ride is over: presses it into the snow for good, and keeps that in Saved/MountainTracks.bin. */
-	void PressRide();
+	/**
+	 * The ride is over: presses it into the snow for good, and keeps that in Saved/MountainTracks.bin.
+	 * With bTogether the ride goes through the session instead, and only what it pressed is kept. After riding
+	 * on a friend's snow it puts the player's own back.
+	 */
+	void PressRide(bool bTogether);
+	/** Presses the friends' finished rides that are due, in the order the host gave them. */
+	void PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding);
 	/** The mountain must not change while pieces of it are being made. */
 	void WaitForBuilds();
 
@@ -119,6 +126,9 @@ private:
 	void ShowGround(FGroundTile& Tile, bool bShow);
 	void DropGround(FGroundTile& Tile);
 	void Redo(FGroundTile& Tile, const TSet<FIntPoint>& Touched);
+	void RedoTouched();
+	void KeepTracks();
+	void GiveBack();
 	void UpdateTrees(const FVector2D& Eye, FStreamBudget& Budget);
 	/** Puts up as much of a cell as the budget allows, one kind of tree at a time. */
 	void PlantCell(FTreeCell& Cell, FStreamBudget& Budget);

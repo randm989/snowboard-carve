@@ -9,7 +9,7 @@
 // Everything here is in the world, in metres. Joints and contacts are solved as positions
 // (extended position-based dynamics), which stays stable however hard the fall is.
 #pragma once
-#include "RiderBones.h"
+#include "JointLimits.h"
 #include <algorithm>
 #include <array>
 
@@ -20,6 +20,7 @@ public:
     enum Part { Deck, Hips, Chest, Skull, UpperL, ForeL, UpperR, ForeR, LegL, ShinL, LegR, ShinR, PartCount };
     enum Group { Trunk, Neckline, Arms, Legs, GroupCount };
     struct Plane { Vec3 point, normal; };
+    static Plane nothing() { return {{0, 0, -1e6}, {0, 0, 1}}; }
     // How hard each group of muscles tries, 0 to 1, and the turn it wants of each part from the one it hangs on.
     struct Muscles {
         std::array<double, GroupCount> effort{};
@@ -30,7 +31,7 @@ public:
 
     // Starts from a pose and the one `dt` before it, given in the world.
     template <class PoseAt>
-    void start(const PoseAt& now, const PoseAt& before, const Vec3& speed, double dt) {
+    void start(const PoseAt& now, const PoseAt& before, const Vec3& speed, double dt, int fitting = 30) {
         for (int i = 0; i < PartCount; ++i) {
             const Bone bone = parts()[i].bone;
             const BonePose a = before(bone), b = now(bone);
@@ -40,20 +41,25 @@ public:
             body_[i].vel = cap((body_[i].pos - (a.pos + a.turn * out)) * (1 / dt), 6) + speed;
             body_[i].rate = cap(spin(b.turn * a.turn.inverse()) * (1 / dt), 12);
         }
-        for (Plane& p : under_) p = {{0, 0, -1e6}, {0, 0, 1}};
-        for (int k = 0; k < 30; ++k) hold();  // a drawn pose does not quite fit the joints
+        under_.fill(nothing());
+        beside_.fill(nothing());
+        for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
-        topple = {};
-        touched = false;
+        topple = middleSpeed = {};
+        touched = blocked = false;
         awake = true;
     }
 
-    // `ground` gives the surface under a point. `middle` is where the ride thinks the rider is:
-    // the body may not stray far from it, because the camera and the snow follow that.
-    template <class GroundAt>
-    void step(const Muscles& muscles, const GroundAt& ground, const Vec3& middle, double dt) {
+    // `ground` gives the surface under a point, and `beside` the side of the nearest trunk. `middle` is
+    // where the ride thinks the rider is: the body may not stray far from it until something is in its way.
+    template <class GroundAt, class BesideAt>
+    void step(const Muscles& muscles, const GroundAt& ground, const BesideAt& beside, const Vec3& middle, double dt) {
         if (dt <= 0) return;
-        for (int i = 0; i < touchCount; ++i) under_[i] = ground(at(touches()[i].part, touches()[i].spot));
+        for (int i = 0; i < touchCount; ++i) {
+            const Vec3 p = at(touches()[i].part, touches()[i].spot);
+            under_[i] = ground(p);
+            beside_[i] = beside(p);
+        }
         const int steps = std::max(1, int(std::ceil(dt * 480 - 1e-6)));
         const double h = dt / steps;
         shock *= std::exp(-dt / 0.18);
@@ -69,10 +75,12 @@ public:
     Vec3 speed() const { return mean([](const Body& b) { return b.vel; }); }
 
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
+    Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
-    static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }
+    bool blocked = false;  // has met something standing in the way, and goes its own way from there
+    static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }  // for the board, the left shin
 
 private:
     struct Body { Vec3 pos, vel, rate; Quat turn; };
@@ -82,16 +90,17 @@ private:
         Vec3 spot;        // in the rest pose
         Group group;
         double strength;  // N m
-        double limit;     // how far it goes from `easy`. For knees and elbows, how far it folds
-        double easy;      // middle of its range, tipped about X
-        bool hinge;
-        Vec3 axis;        // a hinge folds about this
+        Joints kind;      // which of a person's joints, for how far it goes
+        double side;      // 1 left, -1 right
+        Vec3 axis;        // knees and elbows fold about this
+        bool hinge() const { return kind == Joints::Knee || kind == Joints::Elbow; }
     };
     struct Touch { int part; Vec3 spot; double radius, grip; };
-    static constexpr int touchCount = 23, jointCount = 11;
+    static constexpr int touchCount = 29, jointCount = 12;
+    using Pushes = std::array<double, touchCount>;
 
     std::array<Body, PartCount> body_;
-    std::array<Plane, touchCount> under_;
+    std::array<Plane, touchCount> under_, beside_;
 
     static Vec3 half(Bone a, Bone b) { return (bones[a].rest + bones[b].rest) * 0.5; }
     static const std::array<PartInfo, PartCount>& parts() {
@@ -113,17 +122,18 @@ private:
     static const std::array<Joint, jointCount>& joints() {
         static const Vec3 knee{0, 1, 0}, elbow{0, -1, 0};
         static const std::array<Joint, jointCount> list = {{
-            {Hips, Chest, bones[Spine2].rest, Trunk, 170, 0.95, -0.35, false, {}},
-            {Chest, Skull, bones[Neck].rest, Neckline, 26, 0.85, -0.1, false, {}},
-            {Chest, UpperL, bones[UpperArmL].rest, Arms, 60, 1.9, 0.8, false, {}},
-            {Chest, UpperR, bones[UpperArmR].rest, Arms, 60, 1.9, 0.8, false, {}},
-            {UpperL, ForeL, bones[LowerArmL].rest, Arms, 40, 2.35, 0, true, fold(LowerArmL, elbow)},
-            {UpperR, ForeR, bones[LowerArmR].rest, Arms, 40, 2.35, 0, true, fold(LowerArmR, elbow)},
-            {Hips, LegL, bones[ThighL].rest, Legs, 170, 1.35, 0.85, false, {}},
-            {Hips, LegR, bones[ThighR].rest, Legs, 170, 1.35, 0.85, false, {}},
-            {LegL, ShinL, bones[CalfL].rest, Legs, 130, 2.4, 0, true, fold(CalfL, knee)},
-            {LegR, ShinR, bones[CalfR].rest, Legs, 130, 2.4, 0, true, fold(CalfR, knee)},
-            {ShinL, Deck, bones[FootL].rest, Legs, 60, 0.75, 0.15, false, {}},
+            {Hips, Chest, bones[Spine2].rest, Trunk, 170, Joints::Back, 1, {}},
+            {Chest, Skull, bones[Neck].rest, Neckline, 26, Joints::Neck, 1, {}},
+            {Chest, UpperL, bones[UpperArmL].rest, Arms, 60, Joints::Arm, 1, {}},
+            {Chest, UpperR, bones[UpperArmR].rest, Arms, 60, Joints::Arm, -1, {}},
+            {UpperL, ForeL, bones[LowerArmL].rest, Arms, 40, Joints::Elbow, 1, fold(LowerArmL, elbow)},
+            {UpperR, ForeR, bones[LowerArmR].rest, Arms, 40, Joints::Elbow, -1, fold(LowerArmR, elbow)},
+            {Hips, LegL, bones[ThighL].rest, Legs, 170, Joints::Hip, 1, {}},
+            {Hips, LegR, bones[ThighR].rest, Legs, 170, Joints::Hip, -1, {}},
+            {LegL, ShinL, bones[CalfL].rest, Legs, 130, Joints::Knee, 1, fold(CalfL, knee)},
+            {LegR, ShinR, bones[CalfR].rest, Legs, 130, Joints::Knee, -1, fold(CalfR, knee)},
+            {ShinL, Deck, bones[FootL].rest, Legs, 60, Joints::Ankle, 1, {}},
+            {ShinR, Deck, bones[FootR].rest, Legs, 60, Joints::Ankle, -1, {}},  // closes the loop
         }};
         return list;
     }
@@ -140,6 +150,9 @@ private:
             {ShinL, bones[CalfL].rest, 0.07, 0.45}, {ShinR, bones[CalfR].rest, 0.07, 0.45},
             {ShinL, half(CalfL, FootL), 0.07, 0.45}, {ShinR, half(CalfR, FootR), 0.07, 0.45},
             {Skull, {0, 0.08, 1.64}, 0.07, 0.35},
+            // Between the others, so that a trunk does not fit in the gaps.
+            {Deck, {0.30, 0.13, 0}, 0, 0.30}, {Deck, {0.30, -0.13, 0}, 0, 0.30}, {Deck, {-0.30, 0.13, 0}, 0, 0.30}, {Deck, {-0.30, -0.13, 0}, 0, 0.30},
+            {LegL, half(ThighL, CalfL), 0.08, 0.45}, {LegR, half(ThighR, CalfR), 0.08, 0.45},
         }};
         return list;
     }
@@ -156,24 +169,36 @@ private:
         const Vec3 astray = body_[Hips].pos - middle;
         const Vec3 level{astray.x, astray.y, 0};
         const double off = length(level), slack = 0.5;
-        const Vec3 back = off > slack ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off) : Vec3{};
+        // It is held back from going further, but not reeled in: a body thrown past a ride that has stopped
+        // stays where it lands, and is never dragged back up the hill.
+        const Vec3 going{body_[Hips].vel.x - middleSpeed.x, body_[Hips].vel.y - middleSpeed.y, 0};
+        const double closing = off > slack ? -dot(going, level) / off - 0.3 * length(middleSpeed) : 0;
+        const double held = std::max(0.0, std::min(1.0, -closing / 0.5));
+        const Vec3 back = off > slack && !blocked ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off * held) : Vec3{};
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
         for (Body& b : body_) {
-            b.vel = cap(b.vel * (1 - 10 * settled * h) + (Vec3{0, 0, -9.81} + back) * h, 40);
+            // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
+            b.vel = cap(b.vel * (1 - 25 * settled * h) + (Vec3{0, 0, -9.81 * (1 - settled)} + back) * h, 40);
             b.rate = cap(b.rate * (1 - (0.8 + 4 * settled) * h), 22);
             b.pos = b.pos + b.vel * h;
             b.turn = unit(spun(b.rate * h) * b.turn);
         }
-        std::array<double, touchCount> push{}, came{};
-        for (int i = 0; i < touchCount; ++i) came[i] = dot(speedAt(i), under_[i].normal);
-        for (int k = 0; k < 3; ++k) { hold(); land(push, h); }
+        Pushes push{}, came{}, shove{}, met{};
+        for (int i = 0; i < touchCount; ++i) {
+            came[i] = dot(speedAt(i), under_[i].normal);
+            met[i] = dot(speedAt(i), beside_[i].normal);
+        }
+        for (int k = 0; k < 3; ++k) { hold(); land(under_, push, came, h); land(beside_, shove, met, h); }
         for (int i = 0; i < PartCount; ++i) {
             body_[i].vel = (body_[i].pos - old[i].pos) * (1 / h);
             body_[i].rate = spin(body_[i].turn * old[i].turn.inverse()) * (1 / h);
         }
-        for (int i = 0; i < touchCount; ++i) if (push[i] > 0) rub(i, push[i] / h, came[i]);
+        for (int i = 0; i < touchCount; ++i) {
+            if (push[i] > 0) rub(i, under_[i].normal, push[i] / h, came[i]);
+            if (shove[i] > 0) { blocked = true; rub(i, beside_[i].normal, shove[i] / h, met[i]); }
+        }
     }
 
     // Muscles turn each joint toward what is wanted, as fast as their strength allows.
@@ -181,12 +206,25 @@ private:
         for (const Joint& j : joints()) {
             Body &a = body_[j.parent], &b = body_[j.child];
             const double ia = 1 / parts()[j.parent].inertia, ib = 1 / parts()[j.child].inertia;
-            const Vec3 want = cap(spin(a.turn * m.wanted[j.child] * b.turn.inverse()) * 14, 14);
+            const bool second = j.parent == ShinR;  // both feet are on one board, and one ankle steers it
+            const Vec3 want = second ? b.rate - a.rate : cap(spin(a.turn * m.wanted[j.child] * b.turn.inverse()) * 14, 14);
             const double effort = m.effort[j.group];
             // Even a limp joint is stiff enough not to swing like a gate.
             const Vec3 pushed = cap((want - (b.rate - a.rate)) * (1 / (ia + ib)), j.strength * effort * h);
             a.rate = a.rate - pushed * ia;
             b.rate = b.rate + pushed * ib;
+            // Nearing the end of its range it pushes back by itself, more the nearer it is.
+            Vec3 back;
+            if (j.hinge()) {
+                const double bent = folded(j), most = ranges[j.kind == Joints::Knee ? KneeBend : ElbowBend].most * degree;
+                if (bent > 0) back = a.turn * j.axis * (within(bent, 0, most) - bent);
+            } else {
+                const Quat now = a.turn.inverse() * b.turn;
+                back = a.turn * spin(eased(j.kind, now, j.side) * now.inverse());
+            }
+            const Vec3 stiff = cap(back * (60 * h / (ia + ib)), j.strength * h);
+            a.rate = a.rate - stiff * ia;
+            b.rate = b.rate + stiff * ib;
             const Vec3 drag = cap((b.rate - a.rate) * (1 / (ia + ib)), j.strength * 0.05 * h);
             a.rate = a.rate + drag * ia;
             b.rate = b.rate - drag * ib;
@@ -196,21 +234,23 @@ private:
     void hold() {
         for (const Joint& j : joints()) {
             pin(j.parent, j.child, j.spot);
-            if (j.hinge) {
-                const Vec3 a = body_[j.parent].turn * j.axis;
-                twist(j.parent, j.child, cross(a, body_[j.child].turn * j.axis) * 0.5);
-                const Vec3 way = bones[parts()[j.child].bone + 1].rest - bones[parts()[j.child].bone].rest;
-                const Vec3 from = body_[j.parent].turn * way, to = body_[j.child].turn * way;
-                const double bent = std::atan2(dot(cross(from, to), a), dot(from, to));
-                const double over = bent > -0.05 ? std::max(0.0, bent - j.limit) : bent < -2.2 ? bent + 6.2832 - j.limit : bent + 0.05;
-                if (over != 0) twist(j.parent, j.child, a * over);
+            const Quat &a = body_[j.parent].turn, &b = body_[j.child].turn;
+            if (j.hinge()) {
+                const Vec3 axis = a * j.axis;
+                twist(j.parent, j.child, cross(axis, b * j.axis) * 0.5);
+                const double bent = folded(j), most = ranges[j.kind == Joints::Knee ? KneeBend : ElbowBend].most * degree;
+                // Turned past the far end, it is nearer to folding all the way than to going back through straight.
+                const double over = bent > 0 ? std::max(0.0, bent - most) : bent < -1.6 ? bent + 6.2832 - most : bent;
+                if (over != 0) twist(j.parent, j.child, axis * over);
             } else {
-                const Vec3 off = spin((body_[j.parent].turn * about({1, 0, 0}, j.easy)).inverse() * body_[j.child].turn);
-                const double angle = length(off);
-                if (angle > j.limit) twist(j.parent, j.child, body_[j.parent].turn * (about({1, 0, 0}, j.easy) * (off * ((angle - j.limit) / angle))));
+                const Quat now = a.inverse() * b;
+                twist(j.parent, j.child, a * spin(now * stopped(j.kind, now, j.side).inverse()));
             }
         }
-        pin(ShinR, Deck, bones[FootR].rest);  // the second foot closes the loop
+    }
+    double folded(const Joint& j) const {
+        const Quat &a = body_[j.parent].turn, &b = body_[j.child].turn;
+        return foldOf(a * boneWay(parts()[j.parent].bone), b * boneWay(parts()[j.child].bone), a * j.axis);
     }
     // Shares out a turn that is `over` too far from parent to child.
     void twist(int a, int b, const Vec3& over) {
@@ -245,14 +285,16 @@ private:
         return body_[t.part].vel + cross(body_[t.part].rate, at(t.part, t.spot) - body_[t.part].pos);
     }
     // Snow gives a little under a hard landing.
-    void land(std::array<double, touchCount>& push, double h) {
+    void land(const std::array<Plane, touchCount>& planes, Pushes& push, const Pushes& came, double h) {
         const double soft = 4e-6 / (h * h);
         for (int i = 0; i < touchCount; ++i) {
             const Touch& t = touches()[i];
-            const Plane& g = under_[i];
+            const Plane& g = planes[i];
             const Vec3 p = at(t.part, t.spot), arm = p - body_[t.part].pos - g.normal * t.radius;
             double deep = t.radius - dot(p - g.point, g.normal);
-            if (g.normal.z < 0.3) deep = std::min(deep, 0.004);  // eased out of a trunk, not shot out of it
+            // Stopped as fast as it came, but eased out if it was in there already: a trunk, the side of a
+            // box or a drawn pose that reached into the snow must not shoot it out.
+            deep = std::min(deep, std::max(0.0, -came[i]) * 1.5 * h + 0.004 + (g.normal.z < 0.3 ? 0 : 0.05 * deep));
             if (deep <= 0 && push[i] <= 0) continue;
             const double more = std::max(-push[i], (deep - soft * push[i]) / (give(t.part, arm, g.normal) + soft));
             push[i] += more;
@@ -260,9 +302,9 @@ private:
         }
     }
     // Snow drags on whatever slides over it, and swallows the bounce.
-    void rub(int touch, double pressed, double came) {
+    void rub(int touch, const Vec3& n, double pressed, double came) {
         const Touch& t = touches()[touch];
-        const Vec3 n = under_[touch].normal, arm = at(t.part, t.spot) - body_[t.part].pos - n * t.radius;
+        const Vec3 arm = at(t.part, t.spot) - body_[t.part].pos - n * t.radius;
         const auto speed = [&] { return body_[t.part].vel + cross(body_[t.part].rate, arm); };
         const double out = dot(speed(), n), keep = std::max(0.0, -came * 0.12);
         if (out > keep) kick(t.part, arm, n * ((keep - out) / give(t.part, arm, n)));

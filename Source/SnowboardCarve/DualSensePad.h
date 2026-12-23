@@ -4,8 +4,8 @@
 #include "DualSense.h"
 
 /**
- * A PS5 controller on a USB cable, read and driven directly because Unreal does not see one on
- * Windows. Finds it whenever it is plugged in. Does nothing on other platforms.
+ * A PS5 or PS4 controller on a USB cable, read and driven directly because Unreal does not see one
+ * on Windows. Finds it whenever it is plugged in. Does nothing on other platforms.
  */
 class FDualSensePad
 {

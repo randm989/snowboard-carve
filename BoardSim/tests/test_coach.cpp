@@ -25,7 +25,7 @@ static Ride ride(const Course& course, double speed, double seconds, const Playe
         const Input in = player(sim.s, t);
         r.before.push_back(sim);
         r.inputs.push_back(in);
-        sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), DT);
+        sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, DT);
         r.coach.record(sim.s, in, DT);
     }
     r.end = sim;
@@ -44,7 +44,7 @@ static bool holds(const Ride& r, const Course& course, const Advice& a) {
             const double feet = std::max(-1.0, std::min(1.0, in.right - in.left + a.feet));
             in.left = std::max(0.0, -feet); in.right = std::max(0.0, feet);
         }
-        sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), DT);
+        sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, DT);
         if (sim.s.fall != Fall::None) return false;
     }
     return true;

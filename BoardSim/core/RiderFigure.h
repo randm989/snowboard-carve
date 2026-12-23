@@ -3,9 +3,11 @@
 //
 // Clothes are tubes: rings of points round a bone in the rest pose, each carried by one or two
 // bones, joined into a skin. A ring at a joint takes half the turn, so a bent knee stays closed.
-// Tones are plain greys, chosen so that parts which meet differ. The ink pass does the rest.
+// Tones are plain greys, chosen so that parts which meet differ. The ink pass does the rest. Only the
+// scarf of a friend has a colour, from Scarves.h.
 #pragma once
 #include "RiderPose.h"
+#include "Scarves.h"
 #include "Scenery.h"
 
 namespace rider {
@@ -17,13 +19,14 @@ struct Outfit {
     enum Cut { Plain, Baggy, Long, Puffy, CutCount } cut = Plain;
     int pattern = 0;       // 0 plain, 1 a band across the chest, 2 dark shoulders, 3 one pale sleeve
     bool pack = false;     // a rucksack
+    int scarf = -1;        // its dye, or -1 for none
 };
 
 class FigurePainter {
 public:
     FigurePainter(board::Shape& mesh_, const Animator& animator, const board::State& s, const Outfit& outfit, int detail_, double sink)
         : mesh(mesh_), o(outfit), pose(animator.pose), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_),
-          origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
+          hung(animator.scarf), origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
 
     void draw() {
         deck();
@@ -31,6 +34,7 @@ public:
         jacket();
         head();
         if (o.pack && detail > 0) pack();
+        if (o.scarf >= 0) scarf();
         room(used);
     }
 
@@ -61,6 +65,7 @@ private:
     const Outfit& o;
     const std::array<BonePose, BoneCount>& pose;
     const int detail;
+    const bool hung;  // the ends of the scarf move
     const Vec3 origin, ahead, right, up;
     size_t used;  // corners in the list; it is made longer in steps, which is quicker than one by one
 
@@ -142,6 +147,7 @@ private:
             }
         // Dark cloth catches light along its folds, pale cloth has shade in them. Without this both are flat in ink.
         const auto put = [&](int i, int k, double tone) {
+            if (::scarf::dyed(float(tone))) { corner(p[i][k], normals[i][k], ::scarf::lit(float(tone), 1 + 0.45 * std::min(0.0, worn[i][k]))); return; }
             corner(p[i][k], normals[i][k], tone < 0.3 ? tone + 0.24 * std::max(0.0, worn[i][k]) : tone * (1 + 0.45 * std::min(0.0, worn[i][k])));
         };
         const auto three = [&](int i, int k, int j, int l, int g, int m, double tone) {
@@ -307,6 +313,33 @@ private:
         tube(bag, c, [&](int, int) { return cloth; });
     }
 
+    // ---------- scarf ----------
+    // Wound round the neck, a little larger than life so that its colour shows from far away. Its two
+    // ends hang on the bones that Animator::hangScarf moves; without those they are left out.
+    void scarf() {
+        static constexpr Ring wound[] = {
+            {{0, -0.030, 1.440}, 0.165, 0.160, Spine3, Spine3, 0, 1},
+            {{0, -0.026, 1.485}, 0.192, 0.182, Spine3, Neck, 0.3},
+            {{0, -0.018, 1.560}, 0.180, 0.182, Spine3, Neck, 0.7, 2},
+            {{0, -0.008, 1.625}, 0.150, 0.160, Neck, Head, 0.4},
+            {{0, -0.004, 1.655}, 0.118, 0.132, Neck, Head, 0.6, 2}};
+        Cloth c;
+        c.around = pick(4, 6, 10); c.fold = detail == 2 ? 0.05 : 0;
+        const auto cloth = [&](double light) { return double(::scarf::tone(o.scarf, light)); };
+        tube(wound, c, [&](int i, int k) { return cloth(detail == 2 && (i + k) % 3 == 0 ? 0.86 : 1); });
+        if (!hung) return;
+        static constexpr Ring a[] = {
+            {{0.06, -0.14, 1.50}, 0.060, 0.030, Spine3, Spine3}, {{0.06, -0.28, 1.50}, 0.080, 0.018, ScarfA1, ScarfA2, 0.5, 1}, {{0.06, -0.41, 1.50}, 0.086, 0.018, ScarfA2, ScarfA3, 0.5},
+            {{0.06, -0.54, 1.50}, 0.090, 0.018, ScarfA3, ScarfA4, 0.5, 1}, {{0.06, -0.67, 1.50}, 0.092, 0.018, ScarfA4, ScarfA5, 0.5}, {{0.06, -0.82, 1.50}, 0.088, 0.014, ScarfA5, ScarfA5}};
+        static constexpr Ring b[] = {
+            {{-0.05, -0.14, 1.47}, 0.060, 0.030, Spine3, Spine3}, {{-0.05, -0.26, 1.47}, 0.078, 0.018, ScarfB1, ScarfB2, 0.5, 1}, {{-0.05, -0.37, 1.47}, 0.084, 0.018, ScarfB2, ScarfB3, 0.5},
+            {{-0.05, -0.48, 1.47}, 0.088, 0.018, ScarfB3, ScarfB4, 0.5, 1}, {{-0.05, -0.59, 1.47}, 0.090, 0.018, ScarfB4, ScarfB5, 0.5}, {{-0.05, -0.72, 1.47}, 0.086, 0.014, ScarfB5, ScarfB5}};
+        c.around = 4; c.fold = 0; c.v = {0, 0, 1}; c.square = 0.5; c.start = pi / 4;
+        const auto stripes = [&](int i, int) { return cloth(i == 3 ? 0.7 : 1); };
+        tube(a, c, stripes);
+        tube(b, c, stripes);
+    }
+
     // ---------- head ----------
     void head() {
         // A child's head is nearly grown.
@@ -370,6 +403,23 @@ private:
 // detail 2 is for up to about 25 m from the camera, 1 for up to about 70 m, 0 for further.
 inline void drawRider(board::Shape& mesh, const Animator& animator, const board::State& s, const Outfit& outfit, int detail, double sink = 0) {
     FigurePainter(mesh, animator, s, outfit, detail, sink).draw();
+}
+
+// Takes away some of the triangles from `from` on, so that bare paper shows through. `there` is how much stays, 0 to 1.
+inline void thin(board::Shape& mesh, size_t from, double there) {
+    if (there >= 1) return;
+    size_t to = from;
+    for (size_t i = from; i + 2 < mesh.vertices.size(); i += 3) {
+        if (board::grow::chance(int(i - from) / 3, 3, 41) > there) continue;
+        for (size_t k = 0; k < 3; ++k) { mesh.vertices[to] = mesh.vertices[i + k]; mesh.indices[to] = unsigned(to); ++to; }
+    }
+    mesh.vertices.resize(to);
+    mesh.indices.resize(to);
+}
+// How much of somebody to draw who comes so close to the camera that they would fill the picture.
+inline double beforeLens(const board::State& s, const board::Vec3& eye) {
+    const double t = std::max(0.0, std::min(1.0, length(s.pos + s.up * 0.9 - eye) - 1.2));
+    return t * t * (3 - 2 * t);
 }
 
 }  // namespace rider

@@ -30,4 +30,8 @@ inline std::array<PaintStrip, 3> lipPaint(const Feature& f) {
     return {{{lip - band, lip, f.y0 + in, f.y1 - in}, {lip - down, lip - band, f.y0 + in, f.y0 + in + line}, {lip - down, lip - band, f.y1 - in - line, f.y1 - in}}};
 }
 
+// The worn sheet that a board slides on, between the black edges and ends of a box.
+inline PaintStrip boxDeck(const Feature& f) { return {f.x0 + 0.12, f.x1 - 0.12, f.y0 + 0.16, f.y1 - 0.16}; }
+inline constexpr double deckTone = 0.42;  // pale enough for the ink pass to leave it grey
+
 }  // namespace board

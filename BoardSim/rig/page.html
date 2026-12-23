@@ -1,22 +1,26 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snowboard carve</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title></title>
 <style>
 body{margin:0;overflow:hidden;background:#ccc;font:14px/1.4 system-ui,sans-serif;color:#1b1918}canvas{display:block}#ui{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #film{position:fixed;inset:0;background:#d8ccb8}#film video{width:100%;height:100%;object-fit:contain;display:block}
+#feel{position:fixed;right:16px;bottom:16px;margin:0;background:#e6dbc6;color:#1b1918;border:1px solid #1b1918;border-radius:6px;cursor:pointer}
 [hidden]{display:none!important}
 .p{position:fixed;background:#e6dbc6d9;border-radius:8px;padding:12px 14px}button{font:inherit;padding:6px 12px;margin-top:10px}
 #set{right:16px;top:16px;width:220px}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
 #sound{left:16px;bottom:16px;width:290px}.sound{display:grid;grid-template-columns:1fr 60px auto auto;gap:6px;align-items:center;margin-top:4px}.sound button{margin:0;padding:1px 7px;font-size:12px}#sound p{margin:8px 0 0}
 .bar{position:relative;overflow:hidden;height:7px;background:#c4b9a5;border-radius:6px}.bar b{position:absolute;top:0;bottom:0;left:0;background:#4f6b4c}.warns .bar b{background:#b8452a}
 summary{cursor:pointer;font-weight:600}
+#quiet{left:50%;bottom:64px;transform:translateX(-50%);font-size:17px;cursor:pointer}
 </style></head><body>
 <div id="film" hidden><video playsinline></video></div>
 <canvas id="ui"></canvas>
+<div class="p" id="quiet" hidden>Click here or press any key to turn the sound on. A controller alone can't.</div>
+<button id="feel" hidden>Turn on PS5 triggers and rumble</button>
 <details class="p" id="set" open hidden><summary>Tuning</summary>
 <label>Light <select id="light"><option>Morning<option>Midday<option>Evening<option>Snowfall</select></label>
 <label>See a fall <select id="show"><option>Pick one</select></label>
 <label>Steepness ×<span id="slopeV"></span> (restarts)<input type="range" id="slope" min="0.5" max="2" step="0.1" value="1"></label>
-<label>Forgiveness <span id="balanceV"></span><input type="range" id="balance" min="0.15" max="0.8" step="0.05" value="0.35"></label>
+<label>Forgiveness <span id="balanceV"></span><input type="range" id="balance" min="0.15" max="0.8" step="0.002" value="0.476"></label>
 <label>Edge catch bite <span id="biteV"></span><input type="range" id="bite" min="0.5" max="4" step="0.1" value="2.5"></label>
 <label>Turn radius <span id="sidecutV"></span> m<input type="range" id="sidecut" min="5" max="16" step="0.5" value="9"></label>
 <label>Key tap size <span id="tapV"></span><input type="range" id="tap" min="0.04" max="0.25" step="0.01" value="0.1"></label>

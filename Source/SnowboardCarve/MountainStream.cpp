@@ -24,13 +24,14 @@ namespace
 	constexpr int32 SquaresInCell = 4, CellsInFar = 2; // each way
 	constexpr double FarTile = 128.0;
 	constexpr double FarEnd = 1250.0; // the ink pass leaves bare paper beyond 1190 m
+	constexpr double GroundEnd = 1300.0;
 	constexpr double Jump = 100.0;	  // the eye never moves this far in a frame by riding
 	constexpr int32 WorkAFrame = 2400;				  // corners of mesh: two squares of ground, or part of the forest
 	constexpr int32 TreesCost = 900, ClearCost = 900; // what a kind of tree in a cell, and taking a cell down, count as
 	constexpr int32 SpareTreesKept = 10, SpareMeshesKept = 16;
 	constexpr int32 NewCost = 900;	  // making a component
 	constexpr double LongFrame = 0.025; // seconds; longer ones are written to the log with what was done in them
-	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done during a jump
+	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done between rides
 
 	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
 
@@ -275,7 +276,7 @@ void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
 {
 	FCoreUObjectDelegates::GetPreGarbageCollectDelegate().Remove(BeforeTidy);
 	FCoreUObjectDelegates::GetPostGarbageCollect().Remove(AfterTidy);
-	PressRide();
+	PressRide(false);
 	WaitForBuilds();
 	Super::EndPlay(Reason);
 }
@@ -311,15 +312,52 @@ const std::string& AMountainStream::LookForTrail(const board::State& State)
 	return Latest;
 }
 
-void AMountainStream::PressRide()
+// What is on the mountain now: snow that is not in the file yet, or a friend's in place of the player's own.
+static bool bUnkept = false, bBorrowed = false;
+
+void AMountainStream::PressRide(bool bTogether)
 {
+	// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
+	if (GEngine && FPlatformTime::Seconds() - Tidied > TidyAfter)
+	{
+		GEngine->ForceGarbageCollection(true);
+	}
 	board::Tracks& Tracks = RiderTracks();
-	if (Tracks.ride().empty() || !LoadMountain()) // without its file, saving would lose the older tracks
+	if (!bTogether && bBorrowed)
+	{
+		GiveBack();
+		return;
+	}
+	if (!bTogether && !Tracks.ride().empty() && LoadMountain()) // without its file, saving would lose the older tracks
+	{
+		WaitForBuilds();
+		bUnkept |= Tracks.press(board::theMountain());
+		RedoTouched();
+	}
+	if (bUnkept && !bBorrowed)
+	{
+		KeepTracks();
+	}
+}
+
+void AMountainStream::PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding)
+{
+	if (!LoadMountain())
 	{
 		return;
 	}
+	const double Began = FPlatformTime::Seconds();
 	WaitForBuilds();
-	if (!Tracks.press(board::theMountain()))
+	bBorrowed |= Session.guest();
+	bUnkept |= Session.press(board::theMountain(), RiderTracks(), Player, bRiding) && !bBorrowed;
+	RedoTouched();
+	UE_LOG(LogTemp, Display, TEXT("Pressed friends' snow in %.1f ms"), (FPlatformTime::Seconds() - Began) * 1000.0);
+}
+
+void AMountainStream::RedoTouched()
+{
+	board::Tracks& Tracks = RiderTracks();
+	if (Tracks.touched.empty())
 	{
 		return;
 	}
@@ -333,11 +371,32 @@ void AMountainStream::PressRide()
 	{
 		Redo(*Tile, Touched);
 	}
-	const std::vector<uint8_t> Bytes = Tracks.save(board::theMountain());
+}
+
+void AMountainStream::KeepTracks()
+{
+	bUnkept = false;
+	const std::vector<uint8_t> Bytes = RiderTracks().save(board::theMountain());
 	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *TracksFile()))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Could not write %s."), *TracksFile());
 	}
+}
+
+/** The player's own snow again, from the file. */
+void AMountainStream::GiveBack()
+{
+	bBorrowed = false;
+	WaitForBuilds();
+	board::Tracks& Tracks = RiderTracks();
+	Tracks.clear(board::theMountain());
+	TArray<uint8> Bytes;
+	if (FFileHelper::LoadFileToArray(Bytes, *TracksFile(), FILEREAD_Silent) && Tracks.load(board::theMountain(), Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+	{
+		const std::vector<int64_t> Marked = Tracks.changed();
+		Tracks.touched.insert(Tracks.touched.end(), Marked.begin(), Marked.end());
+	}
+	RedoTouched();
 }
 
 /** Marks the squares that hold changed snow to be made again. The old mesh stays up until the new one is ready. */
@@ -443,11 +502,6 @@ void AMountainStream::Follow(const FVector& Eye)
 		Update(Here, Everything);
 		FillSpares();
 		bPlaced = true;
-		// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
-		if (Began - Tidied > TidyAfter && GEngine)
-		{
-			GEngine->ForceGarbageCollection(true);
-		}
 	}
 	else
 	{
@@ -607,6 +661,12 @@ void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
 void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double Size = FinestTile * (1 << Tile.Level);
+	if (Tile.Level == TopLevel && Away(Eye, Tile.At, Size) > GroundEnd) // too far off to be seen
+	{
+		Tile.Building = FMountainTask();
+		DropGround(Tile);
+		return;
+	}
 	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : JoinSlack);
 	if (bSplit)
 	{
@@ -769,9 +829,23 @@ void AMountainStream::ClearCell(FTreeCell& Cell)
 void AMountainStream::UpdateFar(const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double SideEnd = board::Mountain::halfWidth + board::Mountain::beyond;
-	for (int32 I = FMath::FloorToInt32(-board::Mountain::beyond / FarTile); I * FarTile < board::Mountain::length + board::Mountain::beyond; ++I)
+	// Only the part of the mountain in reach, and one tile more, whose trees are taken down.
+	const int32 FirstI = FMath::FloorToInt32(FMath::Max(-board::Mountain::beyond, Eye.X - FarEnd - 2 * FarTile) / FarTile);
+	const int32 FirstJ = FMath::FloorToInt32(FMath::Max(-SideEnd, Eye.Y - FarEnd - 2 * FarTile) / FarTile);
+	const double LastX = FMath::Min(board::Mountain::length + board::Mountain::beyond, Eye.X + FarEnd + 2 * FarTile);
+	const double LastY = FMath::Min(SideEnd, Eye.Y + FarEnd + 2 * FarTile);
+	for (auto It = Far.CreateIterator(); It; ++It) // left behind by a jump
 	{
-		for (int32 J = FMath::FloorToInt32(-SideEnd / FarTile); J * FarTile < SideEnd; ++J)
+		const FIntPoint At = It.Key();
+		if (At.X < FirstI || At.Y < FirstJ || At.X * FarTile >= LastX || At.Y * FarTile >= LastY)
+		{
+			Release(It.Value().Mesh);
+			It.RemoveCurrent();
+		}
+	}
+	for (int32 I = FirstI; I * FarTile < LastX; ++I)
+	{
+		for (int32 J = FirstJ; J * FarTile < LastY; ++J)
 		{
 			const FIntPoint At(I, J);
 			const double Distance = Away(Eye, At, FarTile);

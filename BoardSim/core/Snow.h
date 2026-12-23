@@ -16,7 +16,7 @@ struct SnowTuning {
     double riderMass = 80;        // kg, with the board
     double strength = 266000;     // how fast groomed snow stiffens as it is pressed, N/m^2 per m
     double boardLength = 1.24;    // touching the snow, m
-    double bodySink = 0.12;       // deepest a falling body goes in, m
+    double bodySink = 0.12;       // deepest a falling body digs in below where it lies, m
     double packed = 0.5;          // share of the pressed snow that packs down where it is
     double repose = 0.84;         // steepest a loose heap stands, rise over run
     double carveThrow = 0.35;     // share of pushed snow a fast, clean carve throws
@@ -72,12 +72,16 @@ public:
         grains.clear();
         before_ = {};
         limbs_.clear();
-        sink = sink_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
+        airborne_ = false;
+        sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
         dirtyFrom = 0;
         dirtyTo = size - 1;
     }
+
+    // How far down a body lies in soft snow, m. It spreads its weight wider than a board does.
+    static double lying(const Surface& on) { return 0.5 * on.depth; }
 
     static int index(double v) { return int(std::floor(v / cell)); }
     static int wrap(int i) { return i & (size - 1); }
@@ -87,8 +91,13 @@ public:
     // Call after each BoardSim step, with the same ground and time step.
     void step(const State& s, const Tuning& ride, const Ground& ground, const Course& course, double dt) {
         follow(s.pos);
-        // A board that leaves the snow, or goes down with its rider, comes up out of it over a moment.
-        sink = ground.surface.loose > 0 ? sink * std::exp(-dt / 0.08) : 0;
+        // A board that leaves the snow comes up out of it over a moment. The ride has already moved a
+        // board that was in deep snow down to where it lay. A fallen rider stays in deep snow, and settles.
+        if (s.airborne && !airborne_) sink = std::max(0.0, sink - deep_);
+        airborne_ = s.airborne;
+        deep_ = s.sink;
+        const double rests = s.fall != Fall::None && !s.airborne ? lying(ground.surface) : 0;
+        sink = ground.surface.loose > 0 ? rests + (sink - rests) * std::exp(-dt / (rests > 0 ? 0.25 : 0.08)) : 0;
         // How fast the board is being driven down into the snow. The legs take that up over the
         // same moment that the physics gives them.
         drive_ = s.airborne ? 0 : std::max(-dot(before_, s.up), drive_ * std::exp(-dt / ride.absorbTime));
@@ -245,6 +254,8 @@ private:
     Vec3 before_;       // last velocity
     Vec3 from_;         // where the board was a step ago, and how deep
     double sink_ = 0;
+    double deep_ = 0;   // how deep the ride itself had the board in soft snow a step ago
+    bool airborne_ = false;
     std::vector<Limb> limbs_;
     uint32_t seed_ = 7;
 
@@ -306,6 +317,8 @@ private:
         const Vec3 n = ground.normal;
         // Hard snow and ice hardly give way, but an edge scratches them. A flat base only dulls them.
         const double hard = clamp((0.85 - loose) / 0.35, 0, 1), bite = clamp(std::fabs(tilt) / 0.08, 0, 1);
+        // A tip that has gone under has snow over it, which only opens as the rest of the board comes through.
+        const double front = len / 2 - std::min(0.25, 1.5 * s.buried);
         double moved = 0;
         // A fast skid goes several cells sideways in a step, and would leave a stair of ridges.
         const int parts = std::max(1, std::min(6, int(std::ceil(std::fabs(dot(gone, right)) / cell))));
@@ -316,7 +329,7 @@ private:
                     const double dx = (ix + 0.5) * cell - mid.x, dy = (iy + 0.5) * cell - mid.y;
                     const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
                     const double u = dot(d, along), v = dot(d, right);
-                    if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
+                    if (std::fabs(u) > len / 2 || u * s.travel > front || std::fabs(v) > half + cell / 2) continue;
                     // Nose and tail curve up out of the snow.
                     const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
                     double base = std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
@@ -426,7 +439,9 @@ private:
     void dig(const Limb& limb, Vec3 vel, const Course& course) {
         const Vec3& p = limb.pos;
         const double speed = length(vel), r = limb.radius, hill = course.hill(p.x, p.y);
-        if (p.z - r > hill + heightAt(p.x, p.y) || course.surfaceAt(p.x, p.y).loose <= 0) return;
+        const Surface on = course.surfaceAt(p.x, p.y);
+        if (p.z - r > hill + heightAt(p.x, p.y) || on.loose <= 0) return;
+        const double most = tune.bodySink + lying(on);
         if (speed > 9) vel = vel * (9 / speed);  // a pose can jump, a body cannot
         const double sx = (course.hill(p.x + cell, p.y) - hill) / cell, sy = (course.hill(p.x, p.y + cell) - hill) / cell;
         double moved = 0;
@@ -434,7 +449,7 @@ private:
             for (int ix = index(p.x - r); ix <= index(p.x + r); ++ix) {
                 const double dx = (ix + 0.5) * cell - p.x, dy = (iy + 0.5) * cell - p.y, across = dx * dx + dy * dy;
                 if (across > r * r || !inside(ix, iy)) continue;
-                const double base = std::max(-tune.bodySink, p.z - std::sqrt(r * r - across) - (hill + sx * dx + sy * dy));
+                const double base = std::max(-most, p.z - std::sqrt(r * r - across) - (hill + sx * dx + sy * dy));
                 const double over = at(ix, iy).height - base;
                 if (over <= 0) continue;
                 Cell& c = edit(ix, iy);

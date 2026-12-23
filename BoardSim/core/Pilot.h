@@ -71,13 +71,13 @@ public:
         steer(s);
         ++tick_;
         for (double& w : wander_) w += -w * dt / 0.4 + (random() - 0.5) * std::sqrt(24 * dt / 0.4);  // unit size, 0.4 s long
-        return {hand(lean_, wantLean_ * s.travel + wander_[0] * k_.noise, dt), hand(left_, std::max(0.0, -feet_), dt),
+        return {hand(lean_, wantLean_ + wander_[0] * k_.noise, dt), hand(left_, std::max(0.0, -feet_), dt),
                 hand(right_, std::max(0.0, feet_), dt), hand(twist_, twistWant_, dt),
                 hand(fore_, foreFor(s, c_.surfaceAt(x_ + s.vel.x * 0.3, y_ + s.vel.y * 0.3)), dt)};
     }
 
 private:
-    static constexpr double g = 9.81;
+    static constexpr double g = 9.81, ownMoves = Tuning{}.quickFeet;
     const Course& c_;
     Skill k_;
     PilotOptions o_;
@@ -92,7 +92,7 @@ private:
     double lean_ = 0, left_ = 0, right_ = 0, twist_ = 0, fore_ = 0;               // thumbs
     double wantLean_ = 0, feet_ = 0, twistWant_ = 0;                   // where they are going
     double x_ = 0, y_ = 0, v_ = 0, course_ = 0, across_ = 0, yaw_ = 0;  // where it believes it is
-    double load_ = 9.81, roll_ = 0, leanWas_ = 0;
+    double load_ = 9.81, roll_ = 0, givenWas_ = 0;
     double sideHill_ = 0, downHill_ = 0;                               // slope across and along the way it is going, g
     double ice_ = 0, bend_ = 0, side_ = 1, hit_ = 1e9;
     std::vector<double> lanes_;                                        // the lane, metre by metre from lanes0_
@@ -125,8 +125,11 @@ private:
         const Vec3 down = onPlane({0, 0, -1}, s.up);
         load_ += (clamp(s.load, 4, 25) - load_) * dt / 0.48;  // over bumps it rides the average
         // How fast the body is rolling against the snow, which counts a bank tipping under it too.
-        roll_ = clamp((s.lean - leanWas_) * s.travel / dt, -3, 3);
-        leanWas_ = s.lean;
+        const double moves = ownMoves * (1 - 0.5 * ice_);  // feet slip on ice
+        // Not what it does itself: a quick move of its own feet is over at once and will not carry on.
+        const double given = s.lean - moves * s.leanTarget;
+        roll_ = clamp((given - givenWas_) * s.travel / dt, -3, 3);
+        givenWas_ = given;
         course_ = v_ > 0.8 ? std::atan2(s.vel.y, s.vel.x) : std::atan2(down.y, std::max(0.02, down.x));
         across_ = wrap(std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) - course_);
         const Vec3 way{std::cos(course_), std::sin(course_), 0};
@@ -153,7 +156,9 @@ private:
         double a = course_, bend = start;
         const double slew = most_ * 2.2 / std::max(2.0, v_) * step;  // the body needs time to change sides
         size_t from = first_;
+        double stony = 0;  // metres of bare rock on the way: one stone is nothing, a bed of them stops the board
         for (double d = 0; d < reach; d += step) {
+            bool stone = false;
             const double lead = v_ * 0.25, turned = bend * lead;  // aim from where a turn can begin to bite
             const double px = p.x + lead * std::cos(a + turned / 2), py = p.y + lead * std::sin(a + turned / 2);
             const double to = std::atan2(laneNear(px + ahead) + shift - py, ahead) - a - turned;
@@ -179,7 +184,9 @@ private:
                 const double dx = std::max({f.x0 - p.x, p.x - f.x1, 0.0}), dy = std::max({f.y0 - p.y, p.y - f.y1, 0.0}), gap = std::hypot(dx, dy);
                 p.near = std::min(p.near, gap + 0.03 * d);  // further off there is time to do better
                 if (gap < 0.35 && f.kind != Feature::Rock) { p.hit = d; return p; }
+                stone |= gap <= 0;
             }
+            if (stone && (stony += step) > 3) { p.hit = d; return p; }
         }
         return p;
     }
@@ -207,7 +214,8 @@ private:
         lanes_.resize(90);
         for (size_t i = 0; i < lanes_.size(); ++i) lanes_[i] = lane(lanes0_ + double(i));
         first_ = size_t(std::lower_bound(things_.begin(), things_.end(), x_ - longest_ - 2, [](const Feature* f, double at) { return f->x0 < at; }) - things_.begin());
-        aim_ = std::max(4.0, v_ * k_.look * 0.85 * (taking_ ? 0.5 : 1));
+        // Lining up for a jump or a box, it looks further ahead, to come in straight and calm.
+        aim_ = std::max(4.0, v_ * k_.look * 0.85 * (taking_ ? 1.4 : 1));
         most_ = std::min({trees_ > 10 ? 0.06 : 1.0, std::tan(k_.maxEdge) / 9, k_.lateral * g / std::max(4.0, v_ * v_)});
         const double reach = clamp(v_ * k_.look * 3.9, 12, 42);
         Path path = ride(0, reach);
@@ -243,7 +251,7 @@ private:
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;
-            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 1.5 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
+            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
         }
         wantSpeed *= clamp(1.2 - 0.1 * trees, 0.729, 1);
         if (halt) wantSpeed = 0;
@@ -284,7 +292,10 @@ private:
 
     void steer(const State& s) {
         const double lost = std::fabs(across_) > 1.75 ? 0 : 1;  // going backwards: flatten until it calls the other end the front
-        const double body = s.lean * s.travel + roll_ * (k_.delay + 0.19);
+        const double moves = ownMoves * (1 - 0.5 * ice_);
+        // It sees itself late, but knows what its own hands have asked for since.
+        const double asked = moves * (lean_ * 0.9 - s.leanTarget * s.travel);
+        const double body = s.lean * s.travel + asked + roll_ * (k_.delay + 0.19);
         double edge = edgeFor(bend_ * v_), turn = -across_ * 1.78;  // turn: how fast to swing the board, rad/s
         bool twisting = std::fabs(across_) > 0.3 || (v_ < 3 && std::fabs(across_) > 0.1);
 
@@ -293,7 +304,7 @@ private:
         brake = 0;
         const double over = v_ - wantSpeed;
         double tilt = 0;
-        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 2) && !swerving_) {
+        if (k_.skid && v_ > (halt ? 0.3 : 1.5) && ice_ < 0.5 && !(taking_ && over < 4) && !swerving_) {
             const double need = clamp(downHill_ - 0.05 - 0.0045 * v_ * v_ / g + 0.102 * over, 0, 0.8);
             if (over > (braking_ ? -1 : trees_ <= 10 ? 0 : hit_ < 1e8 ? 4 : 99) && need > (braking_ ? 0.03 : 0.07)) {
                 tilt = clamp(0.30 + 0.45 * need, 0.3, k_.maxEdge);
@@ -319,7 +330,7 @@ private:
         if (twisting) {
             turn = clamp(turn, -k_.swing, k_.swing);
             if (braking_ && v_ > 3) turn += 0.672 * std::sin(s.balancedLean * s.travel) * g / v_;  // the path itself is bending
-            twist = clamp(turn / 3.5 + 0.131 * (turn - yaw_), -1, 1);
+            twist = clamp(turn / 3.5 + 0.35 * (turn - yaw_), -1, 1);
         }
         // Sliding sideways, only the edge behind the slide is safe.
         if (std::fabs(across_) > 0.12 && v_ * std::fabs(std::sin(across_)) > 0.35 && edge * across_ <= 0.15 * std::fabs(across_)) edge = std::copysign(0.15, across_);
@@ -327,7 +338,7 @@ private:
         if (quiet_ || !k_.edges) edge = 0;
         if (quiet_) twist = 0;
 
-        // The body is slow and the feet are quick, so the lean goes first and the edge only follows
+        // The body has the furthest to go, so the lean goes first and the edge only follows
         // as far as the body has come. The same rule puts the board back under a rider who is falling.
         // A board being twisted across pushes with all its grip at once.
         const bool swinging = braking_ && across_ * side_ > -0.1;
@@ -339,7 +350,7 @@ private:
         double& before = told_[tick_ % told_.size()];
         const double was = told_[(tick_ + 1) % told_.size()];
         before = std::atan(pushOf(edge, slide, loose, way));
-        wantLean_ = metal_ ? 0 : (clamp(goal, body - 0.4, body + 0.4) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
+        wantLean_ = metal_ ? 0 : (clamp(goal, body - 0.8, body + 0.8) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
         if (!lost) wantLean_ = clamp(wantLean_, -0.14, 0.14);  // a neutral stick lets the ends swap
         wantLean_ = clamp(wantLean_, -1, 1);
         const double want = edge * s.travel;

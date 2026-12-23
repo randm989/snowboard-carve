@@ -157,7 +157,7 @@ public:
         const char* const go = device_ == Device::Keyboard ? "[Space]" : device_ == Device::PlayStation ? "[Cross]" : "[A]";
         const char* const top = device_ == Device::Keyboard ? "[R]" : "[D-pad up]";
         if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Steady first, then save";
-        if (stuck() || down_ > 0) return any() ? std::string(go) + " back to your spot" : std::string(top) + " from the top";
+        if (stuck() || down_ > 0) return any() ? std::string(go) + " back to your spot" : std::string(top) + " start again";
         return "";
     }
     double strength() const {

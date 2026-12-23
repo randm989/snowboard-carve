@@ -11,7 +11,7 @@ class USoundBase;
 
 /**
  * Birds, snow off the branches, a hare, breath and people on the lift, from BoardSim/core/Life.h. All
- * of it is one small mesh made afresh each frame, with its shadows in it, so nothing here casts any.
+ * of it is one small mesh made afresh each frame. It casts live shadows, as the rider does.
  */
 UCLASS()
 class ALife : public AActor

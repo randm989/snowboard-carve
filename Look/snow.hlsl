@@ -1,5 +1,6 @@
 // How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX and
-// WASH(uv) (the noise texture, filtered) and TRACK(uv) (the heights from Snow.h: metres, wear).
+// WASH(uv) (the noise texture, filtered), TRACK(uv) (the heights from Snow.h: metres, wear) and BRANCH
+// (skip what an if leaves out; reading the heights is a good part of the snow's cost).
 
 // One old track: a rider's line down the hill, wandering between long turns. Returns its ink.
 float OldTrack(float2 xy, float id, float worn)
@@ -43,8 +44,12 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	float inside = 1.0 - smoothstep(0.85, 0.97, max(off.x, off.y));
 	float2 at = xy / reach;
 	float e = cell / reach;
-	float2 here = TRACK(at) * inside;
-	float2 lean = float2(TRACK(at + float2(e, 0.0)).x - TRACK(at - float2(e, 0.0)).x, TRACK(at + float2(0.0, e)).x - TRACK(at - float2(0.0, e)).x) * inside / (2.0 * cell);
+	float2 here = float2(0.0, 0.0), lean = here;
+	BRANCH if (inside > 0.0)
+	{
+		here = TRACK(at) * inside;
+		lean = float2(TRACK(at + float2(e, 0.0)).x - TRACK(at - float2(e, 0.0)).x, TRACK(at + float2(0.0, e)).x - TRACK(at - float2(0.0, e)).x) * inside / (2.0 * cell);
+	}
 
 	float blot = WASH(xy * 0.23).r, grain = WASH(xy * 1.9).b;
 	float value = 0.8;
@@ -79,6 +84,12 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value += 0.24 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
 	value -= 0.34 * smoothstep(0.02, -0.12, up.x) * wash;
 
+	// On the open mountain, land that is steeper than the hill, or leans away from the sun more than the hill does, takes a
+	// brushed wash. It is what shows a headwall, a chute or a lip on snow with no trees. It is heavier far off, where the air thins it.
+	float dry = 0.5 * (WASH(float2(xy.y * 0.043, xy.x * 0.006)).g - 0.5); // drags down the hill
+	float form = max(smoothstep(0.02, 0.18, dot(float3(0.17, 0.0, 0.985) - up, toSun) + 0.08 * dry), 0.9 * smoothstep(0.028, 0.075, 1.0 - up.z + 0.03 * dry));
+	value -= (1.0 - oldTracks) * form * (0.13 + 0.36 * smoothstep(40.0, 260.0, away)) * (0.75 + 0.25 * blot);
+
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
 
@@ -100,14 +111,20 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value += heap * (0.24 * saturate(0.6 - turned * 3.0) + 0.6 * saturate(here.x));
 	// Ice hardly dents. What touched it left a pale, brushed scratch in the dark sheen.
 	value = lerp(value, 0.93, saturate(ice * 1.6) * saturate(here.y * 2.0) * (1.0 - pressed) * (0.35 + 0.65 * smoothstep(0.30, 0.62, drag)));
-	value = max(value, 0.34 - 0.16 * cut); // only a deep cut comes near solid ink
+	// Only a firm cut comes near solid ink. It is narrow. A trench in deep snow is wide and lit from all sides, so
+	// it stays a wash: snow pressed down a hand's width away on every side.
+	float2 hand = float2(0.10 / reach, 0.0);
+	float broad = 0.0;
+	BRANCH if (deep > 0.004) { broad = -max(max(TRACK(at + hand.xy).x, TRACK(at - hand.xy).x), max(TRACK(at + hand.yx).x, TRACK(at - hand.yx).x)); }
+	value = max(value, 0.34 - 0.16 * cut + 0.26 * max(smoothstep(0.065, 0.11, deep), smoothstep(0.02, 0.05, broad)));
 	// The board shades the snow right under and beside it, so that it sits on the hill and does not hover.
 	float touching = length(board);
 	if (touching > 0.01 && away < 1.2)
 	{
 		float2 along = board / touching, off = abs(float2(dot(xy - centre, along), dot(xy - centre, float2(-along.y, along.x))));
 		float gap = length(max(off - float2(0.68, 0.11), 0.0));
-		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap);
+		float above = here.x - TRACK(centre / (1024.0 * cell)).x; // snow standing higher than a board sunk in it is not under it
+		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap) * smoothstep(0.10, 0.04, above);
 	}
 	return clamp(value, 0.06, 1.0);
 }
@@ -118,5 +135,16 @@ float StandingLight(TEX, float2 xy, float4 frame)
 {
 	float2 at = (xy - frame.xy) * frame.zw;
 	float2 off = abs(at - 0.5) * 2.0;
-	return lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
+	// Laid on with a brush: the edge wanders, and dries into streaks down the hill.
+	float brush = WASH(float2(xy.y * 0.21, xy.x * 0.035) + 0.6).g;
+	at += (WASH(xy * 0.13).rg - 0.5) * float2(1.1, 0.5) * frame.zw;
+	float open = lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
+	return lerp(open, 1.0, smoothstep(0.45, 0.85, brush) * lerp(0.48, 0.15, smoothstep(0.7, 0.2, open)));
+}
+
+// What SnowValue gives, for snow in a standing shadow. The shade already takes it halfway to solid ink, so
+// tracks and strokes are drawn more lightly there, or they would run together into blots. open: from StandingLight.
+float InShade(float value, float open)
+{
+	return value + max(0.8 - value, 0.0) * 0.5 * (1.0 - open);
 }

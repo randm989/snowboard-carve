@@ -109,7 +109,7 @@ struct FInk
 	float gain;
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
+	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
 """ + text("sky.hlsl") + text("ink.hlsl") + """
 };
 FInk K;
@@ -152,6 +152,8 @@ SNOW = """
 #undef WASH
 #undef TRACK
 #undef SHADE
+#undef BRANCH
+#define BRANCH [branch]
 #define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
 #define WASH(u) noiseT.Sample(noiseS, u)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
@@ -168,7 +170,7 @@ float3 up = normalize(Up);
 // that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy) * min(1.0, lit) / max(0.01, lit);
+float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
 return float2(paint * open, paint * Shade * (1.0 - open));
 """
 value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
@@ -239,7 +241,7 @@ matte(flat, node(flat, "VectorParameter", parameter_name="Color", default_value=
 
 # ---------- rocks, fences and the lift: the tone is in the vertex colour
 prop = material("M_Prop", used_with_instanced_static_meshes=True)
-matte(prop, node(prop, "VertexColor"), "R")
+matte(prop, node(prop, "VertexColor"), "")  # grey, but for the scarves of friends
 
 # ---------- the models. Their paint is already in the values the ink pass reads, so it is not converted from sRGB.
 MODELS = "/Game/Models"
@@ -271,9 +273,15 @@ def options(kind, data):
 
 coat = picture(os.path.join(ART, "rider", "T_Rider_Ink.png"), MODELS, "T_Rider_Ink", unreal.TextureCompressionSettings.TC_DEFAULT)
 person = material("M_Rider", used_with_skeletal_mesh=True)
-worn = node(person, "Multiply")  # Sunlit is lower while the rider crosses a standing shadow
-edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB", worn, "A")
-edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
+# Sunlit is lower while the rider crosses a standing shadow. The red of the paint, which is only the scarf, takes
+# the colour of Scarf in company, by Dyed. BoardSim/rig/main.js does the same.
+worn = shader(person, """
+float Red = saturate((Paint.r - max(Paint.g, Paint.b) * 1.35) * 5.0);
+return lerp(Paint, Scarf * Paint.r / 0.53, Red * Dyed) * Sunlit;""", F3,
+              Paint=(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB"),
+              Scarf=node(person, "VectorParameter", parameter_name="Scarf", default_value=unreal.LinearColor(0.53, 0.20, 0.10, 1)),
+              Dyed=node(person, "ScalarParameter", parameter_name="Dyed", default_value=0.0),
+              Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0))
 matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
@@ -301,6 +309,13 @@ else:
     drawn.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
     shared.set_editor_property("vector_parameters", [drawn])
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Rimed" for one in known):  # 1 where the trees near the summit are frosted
+    rimed = unreal.CollectionVectorParameter()
+    rimed.set_editor_property("parameter_name", "Rimed")
+    rimed.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    shared.set_editor_property("vector_parameters", known + [rimed])
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
 
 def minus(owner, a, b):
@@ -322,7 +337,17 @@ pulled = shader(wood, "return length(Off.xy) < 30.0 ? float3(-0.8 * Share * Reac
                 Off=minus(wood, foot, spot), Reach=minus(wood, where, foot), Share=share)
 edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
 colour = node(wood, "VertexColor")
-matte(wood, shader(wood, "return 0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare;", F1, Ink=(colour, "R"), Bare=(colour, "B")), "")
+# Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
+rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
+edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
+frost = node(wood, "VertexInterpolator")
+edit.connect_material_expressions(shader(wood, """
+float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
+float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
+return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=node(wood, "VertexNormalWS")), "", frost, "")
+# Far off a white tree would vanish against the snow, so there the frost is greyer.
+matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost);", F1,
+                   Ink=(colour, "R"), Bare=(colour, "B"), Frost=frost, Where=where, Eye=node(wood, "CameraPositionWS")), "")
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
 detail.set_editor_property("import_mesh_lods", True)
 # The share of the screen a tree fills when it drops to each simpler shape. Left to itself, Unreal drops far too early.

@@ -17,8 +17,9 @@ struct FDualSensePad::FDevice
 	OVERLAPPED Reading = {}, Writing = {};
 	uint8 In[dualsense::inputSize] = {}, Out[dualsense::outputSize] = {};
 	bool bReading = false, bWriting = false;
+	const bool bOlder; // a PS4 controller
 
-	explicit FDevice(HANDLE InFile) : File(InFile)
+	FDevice(HANDLE InFile, bool bInOlder) : File(InFile), bOlder(bInOlder)
 	{
 		Reading.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
 		Writing.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
@@ -83,11 +84,11 @@ struct FDualSensePad::FDevice
 		if (FMemory::Memcmp(Out, Report, sizeof(Out)) != 0)
 		{
 			FMemory::Memcpy(Out, Report, sizeof(Out));
-			bWriting = WriteFile(File, Out, sizeof(Out), nullptr, &Writing) || GetLastError() == ERROR_IO_PENDING;
+			bWriting = WriteFile(File, Out, static_cast<DWORD>(bOlder ? dualsense::olderOutputSize : dualsense::outputSize), nullptr, &Writing) || GetLastError() == ERROR_IO_PENDING;
 		}
 	}
 
-	static HANDLE Open()
+	static HANDLE Open(bool& bIsOlder)
 	{
 		GUID Hid;
 		HidD_GetHidGuid(&Hid);
@@ -113,7 +114,7 @@ struct FDualSensePad::FDevice
 			{
 				continue;
 			}
-			if (IsDualSense(File))
+			if (IsPad(File, bIsOlder))
 			{
 				return File;
 			}
@@ -122,11 +123,16 @@ struct FDualSensePad::FDevice
 		return INVALID_HANDLE_VALUE;
 	}
 
-	static bool IsDualSense(HANDLE File)
+	static bool IsPad(HANDLE File, bool& bIsOlder)
 	{
 		HIDD_ATTRIBUTES Who = {};
 		Who.Size = sizeof(Who);
-		if (!HidD_GetAttributes(File, &Who) || Who.VendorID != dualsense::vendor || (Who.ProductID != dualsense::products[0] && Who.ProductID != dualsense::products[1]))
+		if (!HidD_GetAttributes(File, &Who) || Who.VendorID != dualsense::vendor)
+		{
+			return false;
+		}
+		bIsOlder = Who.ProductID == dualsense::olderProducts[0] || Who.ProductID == dualsense::olderProducts[1];
+		if (!bIsOlder && Who.ProductID != dualsense::products[0] && Who.ProductID != dualsense::products[1])
 		{
 			return false;
 		}
@@ -138,7 +144,7 @@ struct FDualSensePad::FDevice
 		HIDP_CAPS Caps = {};
 		const bool bRead = HidP_GetCaps(Data, &Caps) == HIDP_STATUS_SUCCESS;
 		HidD_FreePreparsedData(Data);
-		return bRead && Caps.InputReportByteLength == dualsense::inputSize && Caps.OutputReportByteLength == dualsense::outputSize; // on a cable
+		return bRead && Caps.InputReportByteLength == dualsense::inputSize && Caps.OutputReportByteLength == (bIsOlder ? dualsense::olderOutputSize : dualsense::outputSize); // on a cable
 	}
 };
 
@@ -164,30 +170,31 @@ void FDualSensePad::Read(double DeltaSeconds)
 			return;
 		}
 		Wait = 2.0;
-		const HANDLE File = FDevice::Open();
+		bool bOlder = false;
+		const HANDLE File = FDevice::Open(bOlder);
 		if (File == INVALID_HANDLE_VALUE)
 		{
 			return;
 		}
-		Device = MakeUnique<FDevice>(File);
+		Device = MakeUnique<FDevice>(File, bOlder);
 		if (!Device->StartRead())
 		{
 			Device.Reset();
 			return;
 		}
-		UE_LOG(LogTemp, Display, TEXT("PS5 controller connected"));
+		UE_LOG(LogTemp, Display, TEXT("%s controller connected"), bOlder ? TEXT("PS4") : TEXT("PS5"));
 	}
 	const bool bThere = Device->ReadAll([this](const uint8* Report, int32 Size)
 	{
 		const uint32 Before = Pad.buttons;
-		if (dualsense::read(Report, Size, Pad))
+		if (dualsense::read(Report, Size, Pad, Device->bOlder))
 		{
 			Pressed |= Pad.buttons & ~Before;
 		}
 	});
 	if (!bThere)
 	{
-		UE_LOG(LogTemp, Display, TEXT("PS5 controller disconnected"));
+		UE_LOG(LogTemp, Display, TEXT("PlayStation controller disconnected"));
 		Device.Reset();
 	}
 	if (!bThere || !IsGameInFront())
@@ -201,9 +208,16 @@ void FDualSensePad::Send(const board::TriggerForce& Left, const board::TriggerFo
 {
 	if (Device)
 	{
-		uint8 Report[dualsense::outputSize];
+		uint8 Report[dualsense::outputSize] = {};
 		const bool bFront = IsGameInFront();
-		dualsense::write(bFront ? Left : board::TriggerForce(), bFront ? Right : board::TriggerForce(), bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
+		if (Device->bOlder)
+		{
+			dualsense::writeOlder(bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
+		}
+		else
+		{
+			dualsense::write(bFront ? Left : board::TriggerForce(), bFront ? Right : board::TriggerForce(), bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
+		}
 		Device->Write(Report);
 	}
 }
@@ -212,8 +226,15 @@ void FDualSensePad::Close()
 {
 	if (Device)
 	{
-		uint8 Report[dualsense::outputSize];
-		dualsense::write({}, {}, 0.0, 0.0, Report);
+		uint8 Report[dualsense::outputSize] = {};
+		if (Device->bOlder)
+		{
+			dualsense::writeOlder(0.0, 0.0, Report);
+		}
+		else
+		{
+			dualsense::write({}, {}, 0.0, 0.0, Report);
+		}
 		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);
 		Device->Write(Report);
 		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);

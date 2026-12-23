@@ -19,14 +19,16 @@ struct LifeTuning {
     double bearEvery = 110;        // s between bears, on the hills that have them
     double gustEvery = 26;         // s between gusts that lift snow off the trees
     double callEvery = 32;         // s between bird calls
+    double rollEvery = 11;         // s between snowballs that start down a steep, sunny slope
+    double rollChance = 0.35;      // share of the trailCell squares with old ones, where it is steep and sunny enough
     double trailCell = 56;         // m; the hill is split into squares this big,
     double trailChance = 0.5;      // and this share of them has an animal's trail
 };
 
 class Life {
 public:
-    // Everything to draw, made again by each draw(). Tones as in Scenery.h. It should cast no shadow:
-    // the shadows are in it, laid on the snow.
+    // Everything to draw, made again by each draw(). Tones as in Scenery.h. Let the engine
+    // cast its shadow, like the rider's: one laid on the snow gets an outline and darkens shade twice.
     Shape mesh;
     LifeTuning tune;
 
@@ -44,7 +46,7 @@ public:
         leaveThings();
     }
 
-    // The light the shadows fall in. shade may be null, for full sun everywhere.
+    // The light it all stands in. shade may be null, for full sun everywhere.
     void setLight(const Daylight& day, const ShadeMap* shade) { toSun_ = day.toSun(); sun_ = day.sun; shade_ = shade; }
 
     // The rider has just been put somewhere.
@@ -61,6 +63,8 @@ public:
         shedWait_ = random(1.5, 4);
         callWait_ = random(6, 20);
         gustWait_ = random(5, 20);
+        rollWait_ = rollLuck(2, 7);
+        rollPrints_.clear();
         gustAt_ = 1e9;
         for (Left& t : left_) t.gone = false;
         for (Print& p : playPrints_) p.pressed = false;
@@ -79,6 +83,7 @@ public:
         for (Trail& t : trails_) for (Print& p : t.prints) p.pressed = false;
         for (Print& p : bearPrints_) p.pressed = false;
         for (Print& p : playPrints_) p.pressed = false;
+        for (Print& p : rollPrints_) p.pressed = false;
         lumps_.clear();
     }
 
@@ -103,6 +108,7 @@ public:
         way_ = length(flat) > 1.5 ? flat * (1 / length(flat)) : Vec3{1, 0, 0};
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
         shed(snow, dt);
+        startRoller(dt);
         moveLumps(snow, dt);
         moveHare(snow, dt);
         moveBears(snow, dt);
@@ -113,39 +119,28 @@ public:
         call(dt);
     }
 
-    // Builds `mesh`. snow: for shadows to lie on top of. liftSeconds: the clock the chairs are drawn by.
+    // Builds `mesh`. snow: what the feet stand on. liftSeconds: the clock the chairs are drawn by.
     void draw(const Snow& snow, double liftSeconds) {
         mesh.vertices.clear();
         mesh.indices.clear();
         for (const Flock& f : flocks_) for (const Bird& b : f.birds) if (length(b.pos - rider_) < 140) {
-            const size_t from = mesh.indices.size();
             drawBird(b, f.crow, f.home.open);
-            if (b.mode == Bird::Fly) shadow(from, b.pos, snow);
         }
-        drawHawk(snow);
-        for (const Lump& l : lumps_) if (l.wait <= 0) {
-            const size_t from = mesh.indices.size();
-            const Vec3 f{std::cos(l.turn), std::sin(l.turn), 0}, u{-f.y * std::sin(l.roll), f.x * std::sin(l.roll), std::cos(l.roll)};
-            blob(l.pos, f, u, {l.radius, l.radius * 0.85, l.radius * 0.8}, 0.93, 0.93, int(l.id));
-            dim(from, l.pos);
-            shadow(from, l.pos, snow);
-        }
+        drawHawk();
+        for (const Lump& l : lumps_) if (l.wait <= 0) drawLump(l);
+        for (const Trail& t : trails_) for (const Lump& l : t.balls) if (away(l.pos.x, l.pos.y, rider_) < 45) drawLump(l);
         if (hare_.mode != Hare::Away) {
             const size_t from = mesh.indices.size();
             drawHare(hare_);
             dim(from, hare_.pos);
-            shadow(from, hare_.pos, snow);
         }
         for (const Left& t : left_) if (!t.gone && away(t.pos.x, t.pos.y, rider_) < 130) {
             const size_t from = mesh.indices.size();
             drawThing(t, snow);
             if (t.kind == Left::Snowman) dim(from, t.pos);
-            shadow(from, t.pos + Vec3{0, 0, 0.5}, snow);
         }
         for (const Bear& b : bears_) if (away(b.pos.x, b.pos.y, rider_) < 130) {
-            const size_t from = mesh.indices.size();
             drawBear(b, snow);
-            shadow(from, b.pos + Vec3{0, 0, 0.5 * b.size}, snow);
         }
         drawPassengers(liftSeconds);
         drawSmoke();
@@ -154,6 +149,17 @@ public:
     // For tests.
     int flying() const { int n = 0; for (const Flock& f : flocks_) for (const Bird& b : f.birds) n += b.mode == Bird::Fly; return n; }
     int sitting() const { int n = 0; for (const Flock& f : flocks_) for (const Bird& b : f.birds) n += b.mode == Bird::Sit; return n; }
+    int rolling() const { int n = 0; for (const Lump& l : lumps_) n += l.wait <= 0 && l.grows; return n; }
+    Vec3 rollPlace() const { for (const Lump& l : lumps_) if (l.wait <= 0 && l.grows) return l.pos; return {}; }
+    double rollSize() const { for (const Lump& l : lumps_) if (l.wait <= 0 && l.grows) return l.radius; return 0; }
+    int rested() const { int n = 0; for (const Trail& t : trails_) n += int(t.balls.size()); return n; }
+    Vec3 restPlace() const {  // the nearest snowball that has stopped
+        Vec3 best;
+        double off = 1e9;
+        for (const Trail& t : trails_) for (const Lump& l : t.balls) if (away(l.pos.x, l.pos.y, rider_) < off) { off = away(l.pos.x, l.pos.y, rider_); best = l.pos; }
+        return best;
+    }
+    void rollNow() { rollWait_ = 0; }
     int falling() const { int n = 0; for (const Lump& l : lumps_) n += l.wait <= 0; return n; }
     bool hareAbout() const { return hare_.mode != Hare::Away; }
     Vec3 harePlace() const { return hare_.pos; }
@@ -173,6 +179,11 @@ public:
     int thingCount() const { int n = 0; for (const Left& t : left_) n += !t.gone; return n; }
     Vec3 thingPlace(int i) const { return size_t(i) < left_.size() ? left_[size_t(i)].pos : Vec3{}; }
     void gustNow() { gustWait_ = 0; }
+    void bearTo(double x, double y) {  // the first one, and any cubs with it
+        if (bears_.empty()) return;
+        const Vec3 by{x - bears_[0].pos.x, y - bears_[0].pos.y, 0};
+        for (Bear& b : bears_) { b.pos = b.pos + by; b.pos.z = ground(b.pos.x, b.pos.y); }
+    }
     void bearNow(int doing = -1) { if (bears_.empty()) bearWait_ = 0; bearWish_ = doing; }
 
 private:
@@ -196,6 +207,7 @@ private:
         Vec3 pos, vel;
         double radius = 0, turn = 0, roll = 0, spin = 0, wait = 0, age = 0, marked = 0;
         bool rolling = false;
+        bool grows = false;  // damp enough to pick up the snow it rolls over
         Fir from;  // the tree it is coming down
         uint32_t id = 0;
     };
@@ -221,7 +233,7 @@ private:
     // Left by people: a snowman, a lost mitten put up on a stick where its owner might see it.
     struct Left { enum Kind { Snowman, Mitten } kind; Vec3 pos; double yaw, size; bool gone; };
     struct Print { double x, y, yaw, halfLong, halfWide, depth; bool pressed = false; };
-    struct Trail { int i = 0, j = 0; std::vector<Print> prints; };
+    struct Trail { int i = 0, j = 0; std::vector<Print> prints; std::vector<Lump> balls; };
 
     static constexpr double pi = 3.14159265358979;
     static constexpr double squareSize = 16;
@@ -233,7 +245,8 @@ private:
     std::vector<Trail> trails_;
     Hare hare_;
     std::vector<Bear> bears_;
-    std::vector<Print> bearPrints_;
+    std::vector<Print> bearPrints_, rollPrints_;
+    double rollWait_ = 0;
     double bearWait_ = 0;
     int bearWish_ = -1;
     std::vector<Left> left_;
@@ -245,9 +258,10 @@ private:
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0;
     double shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
-    uint32_t seed_ = 11, nextId_ = 0;
+    uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
+    double rollLuck(double lo, double hi) { rollSeed_ = rollSeed_ * 1664525u + 1013904223u; return lo + (hi - lo) * double(rollSeed_ >> 8) / 16777216.0; }  // its own, so that the birds do not depend on snowballs
     double random(double lo, double hi) { return lo + (hi - lo) * random(); }
     static double chance(int a, int b, int c) {  // the same every time
         uint32_t h = uint32_t(a) * 374761393u + uint32_t(b) * 668265263u + uint32_t(c) * 2147483629u;
@@ -544,20 +558,100 @@ private:
     bool roll(Lump& l, Snow& snow, double dt) {
         const Vec3 down = fall(l.pos.x, l.pos.y);
         const double speed = std::hypot(l.vel.x, l.vel.y);
-        l.vel = l.vel + down * (6.5 * dt) - l.vel * ((1.1 / std::max(0.3, speed) + 0.25) * dt);
+        l.vel = l.vel + down * (6.5 * dt) - l.vel * ((1.1 / std::max(0.3, speed) + (l.grows ? 0.8 : 0.25)) * dt);
         l.vel.z = 0;
         l.pos = l.pos + l.vel * dt;
         l.pos.z = ground(l.pos.x, l.pos.y) + snow.heightAt(l.pos.x, l.pos.y) + l.radius * 0.6;
         l.turn = std::atan2(l.vel.y, l.vel.x) + pi / 2;
         l.roll -= speed / l.radius * dt;
         l.marked += speed * dt;
-        if (l.marked > l.radius * 1.7) {
+        if (l.grows) l.radius = std::min(biggest, l.radius + growth * speed * dt);
+        if (l.marked > l.radius * (l.grows ? apart : 1.7)) {
             l.marked = 0;
-            snow.print(l.pos.x, l.pos.y, std::atan2(l.vel.y, l.vel.x), l.radius * 1.1, l.radius * 0.8, l.radius * 0.45, course);
+            const double yaw = std::atan2(l.vel.y, l.vel.x);
+            if (l.grows) {  // its trail is still there when the rider comes back
+                if (rollPrints_.size() >= 600) rollPrints_.erase(rollPrints_.begin(), rollPrints_.begin() + 100);
+                rollPrints_.push_back(dent(l.pos.x, l.pos.y, yaw, l.radius));
+            } else {
+                snow.print(l.pos.x, l.pos.y, yaw, l.radius * 1.1, l.radius * 0.8, l.radius * 0.45, course);
+            }
         }
-        if (std::hypot(l.vel.x, l.vel.y) > 0.35 && l.age < 7 && away(l.pos.x, l.pos.y, rider_) < 40 && course.featureAt(l.pos.x, l.pos.y) < 0) return false;
+        if (std::hypot(l.vel.x, l.vel.y) > 0.35 && l.age < (l.grows ? 14 : 7) && away(l.pos.x, l.pos.y, rider_) < 40 && course.featureAt(l.pos.x, l.pos.y) < 0) return false;
         snow.rest(l.pos.x, l.pos.y, l.radius, volumeOf(l));
         return true;
+    }
+
+    // ---------- snowballs that start by themselves ----------
+    // Sun loosens the snow on a steep slope. A bit drops off a tree or a hump, rolls, and picks up
+    // more as it goes, until it is too heavy for the slope or the slope ends.
+    // It is never quite round, so it presses hard once a turn and leaves a row of dents.
+    static constexpr double growth = 0.0065, biggest = 0.17;  // m of radius for each metre rolled, and at most
+    static constexpr double apart = 3.0;                      // from one dent to the next, in radii
+    static Print dent(double x, double y, double yaw, double radius) { return {x, y, yaw, radius * 1.15, radius * 0.7, radius * 0.24}; }
+    // Steep, loose, in the sun, and away from where people ride.
+    bool sheds(double x, double y) const {
+        if (sun_ <= 0.05 || x < 5 || x > course.length - 10 || !clear(x, y)) return false;
+        if (course.mountain ? course.mountain->packed(x, y) > 0.1 : std::fabs(y - course.trackCentre(x)) < 0.8 * course.trackHalf(x)) return false;
+        const Vec3 down = fall(x, y);
+        return length(down) > 0.25 && dot(Vec3{down.x, down.y, 1}, toSun_) / std::sqrt(1 + dot(down, down)) > 0.8 * toSun_.z && litAt(x, y) > 0.5;
+    }
+    void startRoller(double dt) {
+        if ((rollWait_ -= dt) > 0) return;
+        rollWait_ = 0.7;  // look again soon, if this is no place for it
+        const double side = rollLuck(0, 1) < 0.5 ? -1 : 1, on = rollLuck(6, 14) + speed_ * 1.2, off = side * rollLuck(4, 11);
+        const double x = rider_.x + way_.x * on - way_.y * off, y = rider_.y + way_.y * on + way_.x * off;
+        if (!sheds(x, y) || lumps_.size() > 18) return;
+        rollWait_ = tune.rollEvery * rollLuck(0.5, 1.6);
+        for (int i = 0, n = 1 + int(rollLuck(0, 2.4)); i < n; ++i) {
+            const uint32_t birds = seed_;
+            dropLump({x + rollLuck(-0.6, 0.6), y + rollLuck(-0.6, 0.6), ground(x, y)}, fall(x, y) * 2.0 + Vec3{rollLuck(-0.2, 0.2), rollLuck(-0.2, 0.2), 0}, rollLuck(0.025, 0.05), i * rollLuck(0.2, 0.9));
+            seed_ = birds;
+            lumps_.back().rolling = lumps_.back().grows = true;
+        }
+    }
+    // Those that came down earlier, the same on every ride: a few side by side, each at the end of its trail.
+    void addRolled(Trail& t) const {
+        for (int k = 0; k < 3; ++k) {
+            const auto luck = [&](int n) { return chance(t.i, t.j, 5000 + int(course.id) * 31 + k * 97 + n); };
+            const double x0 = (t.i + luck(1)) * tune.trailCell, y0 = (t.j + luck(2)) * tune.trailCell;
+            if (luck(0) > tune.rollChance || !sheds(x0, y0)) continue;
+            for (int b = 0, n = 2 + int(luck(3) * 3); b < n; ++b) {
+                Lump l;
+                double x = x0 + 5 * (luck(10 + b) - 0.5), y = y0 + 5 * (luck(20 + b) - 0.5), marked = 0;
+                Vec3 way = fall(x, y);
+                l.radius = 0.03 + 0.03 * luck(30 + b);
+                const double far = 6 + 14 * luck(40 + b);
+                for (double gone = 0; gone < far;) {
+                    const Vec3 down = fall(x, y);
+                    if (length(down) < 0.17 || !clear(x, y)) break;
+                    way = way * 0.7 + down * 0.3;
+                    const double wander = 0.16 * std::sin(gone * (0.7 + 0.6 * luck(70 + b)) + 6 * luck(80 + b));  // and wobbles
+                    way = way + Vec3{-way.y, way.x, 0} * wander;
+                    const double step = 0.3, l1 = 1 / length(way), yaw = std::atan2(way.y, way.x);
+                    for (double s = 0; s < step; s += l.radius * apart - marked, marked = 0) {
+                        if (s + l.radius * apart - marked > step) { marked += step - s; break; }
+                        const double at = s + l.radius * apart - marked;
+                        t.prints.push_back(dent(x + way.x * l1 * at, y + way.y * l1 * at, yaw, l.radius));
+                    }
+                    x += way.x * l1 * step;
+                    y += way.y * l1 * step;
+                    gone += step;
+                    l.radius = std::min(biggest, l.radius + growth * step);
+                    l.turn = yaw + pi / 2;
+                }
+                if (t.prints.empty() || l.radius < 0.06 || !clear(x, y)) continue;
+                l.pos = {x, y, ground(x, y) + l.radius * 0.55};
+                l.roll = 6 * luck(50 + b);
+                l.id = uint32_t(1 + 1000 * luck(60 + b));
+                t.balls.push_back(l);
+            }
+        }
+    }
+    void drawLump(const Lump& l) {
+        const size_t from = mesh.indices.size();
+        const Vec3 f{std::cos(l.turn), std::sin(l.turn), 0}, u{-f.y * std::sin(l.roll), f.x * std::sin(l.roll), std::cos(l.roll)};
+        blob(l.pos, f, u, {l.radius, l.radius * 0.85, l.radius * 0.8}, 0.93, 0.93, int(l.id), l.radius > 0.07 && away(l.pos.x, l.pos.y, rider_) < 15 ? 2 : 1);
+        dim(from, l.pos);
     }
 
     // ---------- prints ----------
@@ -620,19 +714,24 @@ private:
             std::swap(trails_[k], trails_.back());
             trails_.pop_back();
         }
+        bool made = false;  // one square at a time, except at the start: they begin well out of sight
+        const bool first = trails_.empty();
         for (int i = ci - 2; i <= ci + 2; ++i)
             for (int j = cj - 2; j <= cj + 2; ++j) {
-                bool have = false;
+                bool have = made && !first;
                 for (const Trail& t : trails_) have = have || (t.i == i && t.j == j);
                 if (have) continue;
                 trails_.push_back({});
                 trails_.back().i = i;
                 trails_.back().j = j;
                 makeTrail(trails_.back());
+                addRolled(trails_.back());
+                made = true;
             }
         for (Trail& t : trails_) press(t.prints, snow);
         press(bearPrints_, snow);
         press(playPrints_, snow);
+        press(rollPrints_, snow);
     }
     void press(std::vector<Print>& prints, Snow& snow) const {
         const double reach = Snow::size * Snow::cell / 2 - 0.4;
@@ -983,18 +1082,20 @@ private:
     }
 
     // ---------- breath ----------
-    // Slow at rest, and faster for a while after working hard or falling.
+    // Slow at rest, and faster for a while after working hard or falling. Riding leaves it behind: seen
+    // from the back it would drift over the hat and scarf.
     void puff(const State& s, Snow& snow, double dt) {
         const double work = s.fall != Fall::None ? 1 : clamp(length(s.vel) / 16 + 0.5 * std::min(1.0, s.strain), 0, 1);
         effort_ += (work - effort_) * (1 - std::exp(-dt / (work > effort_ ? 5.0 : 14.0)));
         const double every = 3.6 - 1.9 * effort_, out = 0.75, before = breath_;
         breath_ += dt;
         const int puffs = 8;
+        const double seen = clamp((4 - length(s.vel)) / 2.5, 0, 1);
         for (int i = 0; i < puffs; ++i) {
             const double at = out * i / puffs;
             if (before <= at && breath_ > at) {
                 const double strong = 1 - 0.12 * i;
-                for (int k = 0; k < 2; ++k)
+                for (int k = 0; k < 2; ++k) if (random() < seen)
                     snow.breath(mouth_, s.vel * (s.fall == Fall::None ? 0.75 : 0) + facing_ * (1.1 * strong) + Vec3{random(-0.35, 0.35), random(-0.35, 0.35), random(0.4, 1.3)});
             }
         }
@@ -1110,7 +1211,7 @@ private:
 
     // One bird of prey turning slow circles over the valley, below the rider as often as not.
     // Sometimes its shadow slides across the run.
-    void drawHawk(const Snow& snow) {
+    void drawHawk() {
         const double t = clock_, turn = t * 0.21, wide = 38 + 8 * std::sin(t * 0.05);
         const Vec3 middle{hawkAt(rider_.x) + 95, 26 * std::sin(t * 0.031 + 1), 0};
         const Vec3 flat{middle.x + wide * std::cos(turn), middle.y + rider_.y * 0.6 + wide * std::sin(turn), 0};
@@ -1119,9 +1220,7 @@ private:
         const Vec3 f{std::cos(yaw), std::sin(yaw), 0}, in{-std::cos(turn), -std::sin(turn), 0};
         const Vec3 r = in * std::cos(bank) + Vec3{0, 0, -std::sin(bank)}, u = cross(f, r);
         const double beats = std::fmod(t, 17) < 1.6 ? 0.45 * std::sin(t * 2 * pi * 2.1) : 0;
-        const size_t from = mesh.indices.size();
         bird(at, f, r, u, 0.62, 1, 0.13 + beats, 1.15, 0.07, 0.3);
-        shadow(from, at, snow);
     }
     // Keeps up with the ride in long slow slides, so it seems to stay over one place.
     double hawkX_ = 1e9, hawkClock_ = 0;
@@ -1338,36 +1437,6 @@ private:
         const Vec3 down = fall(at.x, at.y), normal{down.x, down.y, 1};
         const double direct = clamp(dot(normal, toSun_) / length(normal) / toSun_.z, 0, 1) * litAt(at.x, at.y);
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone *= float(1 - 0.85 * sun_ * (1 - direct));
-    }
-
-    // Lays the shadow of the triangles since `from` on the snow, down the sun's rays.
-    void shadow(size_t from, const Vec3& at, const Snow& snow) {
-        if (sun_ < 0.2) return;  // no edges to it under cloud
-        // Where the ray through the middle meets the ground.
-        Vec3 g = at;
-        for (int i = 0; i < 5; ++i) {
-            const double high = at.z - ground(g.x, g.y);
-            g = at - toSun_ * (std::max(0.0, high) / toSun_.z);
-        }
-        const double z = ground(g.x, g.y), off = away(g.x, g.y, rider_);
-        if (off > 110 || at.z - z > 60) return;
-        const Vec3 down = fall(g.x, g.y);
-        const Vec3 normal{down.x, down.y, 1};
-        const Vec3 on{g.x, g.y, z + snow.heightAt(g.x, g.y) + 0.02 + 0.0015 * off};
-        const double facing = dot(normal, toSun_);
-        const double direct = facing / length(normal) / toSun_.z;  // against level snow
-        if (facing < 0.05 || sun_ * direct * litAt(g.x, g.y) < 0.15) return;  // that snow is in shade already
-        const double tone = 0.8 * (1 - 0.97 * sun_) / (1 - sun_ + sun_ * direct);
-        const size_t to = mesh.indices.size();
-        for (size_t i = from; i + 2 < to; i += 3) {
-            Vec3 p[3];
-            for (size_t k = 0; k < 3; ++k) {
-                const Shape::Vertex& v = mesh.vertices[mesh.indices[i + k]];
-                const Vec3 q{double(v.x), double(v.y), double(v.z)};
-                p[k] = q - toSun_ * (dot(q - on, normal) / facing);
-            }
-            face(p[0], p[1], p[2], normal, tone);
-        }
     }
 };
 

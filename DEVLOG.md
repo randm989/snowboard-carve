@@ -1,0 +1,193 @@
+# How Heelside was made
+
+Notes for anyone explaining this game on video: what was built, why, and what went wrong on the way. They cover the start of the project on the night of 21 December 2026 up to midday on 23 December, about 38 hours. Add to them as the work goes on (see the end).
+
+**Who did what.** One person designed the game, rode it and judged how it felt. In these notes that is "the designer". Claude, an AI, wrote the code and ran the tests, for much of the time as several sessions working side by side on different parts. The commit history shows this too, so a video can say it plainly.
+
+Codes such as `7a8c934` are commits in this repository. Put one after `https://github.com/randm989/snowboard-carve/commit/` to see that change.
+
+## The short version
+
+Most snowboarding games are about tricks. Heelside is about standing up. The stick leans your body, the two triggers put weight on your heels and toes, and the skill is matching one to the other. Get it wrong and you catch an edge, as real beginners do all day.
+
+- The first rideable version was a plain slope in a web page, about 15 minutes after the idea was described. The first Unreal version ran about two hours after the start.
+- It now has twelve levels in a learning order, 17 short lessons, one open mountain 6 km wide and 3 km long, other riders, and riding together.
+- It runs at roughly 100 frames a second at 1280x720 on a laptop with no separate graphics card.
+
+Three threads run through the story, and any of them could carry a video:
+
+1. **No special cases.** Whenever a rule was faked with a timer or an "if", the designer could feel it. The fix was always to let the physics decide.
+2. **Tests find broken things. Only a person finds bad things.** Scripted riders went down every level again and again and never noticed that a warning sounded like rock chimes.
+3. **The fix often made the next problem.** Boxes got a rule-free physics model, then riders slipped past the boxes. The hill got other people, then the people ruined good runs.
+
+## 1. The idea: matching two inputs
+
+**What.** Left stick: how far the upper body leans. Left trigger and right trigger: weight on the heels or toes. All of them are graded, not on or off.
+
+**Why.** An early worry was that lean and foot weight would be the same input pressed twice. The designer's answer became the core of the game: it is about matching their *strength*.
+
+- Lean hard with too little edge, and the board washes out from under you.
+- Edge hard with too little lean, and you are thrown over the outside of the turn.
+- The right match changes with speed, because the same edge pulls harder when you go faster.
+
+**The physics in one line.** The rider is an upside-down pendulum standing on a board. Gravity, the push of the snow and a limited amount of balance act on it, and falls come out of that sum. Nothing in the code compares the two inputs and decides that you fall.
+
+**Why a web page first.** The physics is one C++ file that knows nothing about any game engine. The same code runs in a browser page, in the tests and in Unreal, so a change to the feel could be ridden within minutes. The designer chose to stay in the browser until it felt right.
+
+**A detail worth showing.** There was no gamepad to hand on the first night, and a key is only on or off. So each key press steps a hidden value up from 0 to 1, and tapping can hold an edge at about a quarter (`03765b6`).
+
+## 2. The first night: learning to stop
+
+This is the best single story in the project. Each version was ridden within minutes, and each fix exposed something else.
+
+1. **There was no way to stop.** The designer tried the most basic move on a real hill: turn the board across the slope and sit back on the heels. The board could not be twisted at all. Twist was added, along with slip angle, an idea from race cars: past a certain angle the edge stops cutting and starts to scrape (`04f9a72`).
+2. **Then you could slide sideways forever on a flat board.** On ice that is right. On snow it should pile up against the side of the board until the edge catches and throws you. So the snow pile was added (`b0c84e1`).
+3. **Then the catch felt like a countdown.** It came about two seconds after the twist, nearly whatever the speed. The designer called it artificially induced rather than physically based. Now snow arrives as fast as the board slides and spills away in its own time. Slowly, you can slide sideways for as long as you like. At 14 km/h you were down in 1.6 seconds, and at 43 km/h in 0.6. No catching speed is written anywhere in the code (`7a8c934`).
+4. **Then twist was a cheat.** It had been made easy on a flat board, so it became a steering button and carving was pointless. In reality, friction holds a flat board. Now holding twist alone for three seconds turns you about 5 degrees, and it needs lean or edge behind it to work (`5323156`).
+5. **And the game was balancing for you.** With hands off, the rider wobbled all the way down a boarder cross course. Now an idle rider goes down at the first bank or bump (`5323156`).
+
+*To show it:* the versions at `b0c84e1` and `7a8c934` side by side, sliding sideways slowly and then fast.
+
+## 3. One rule for snow, ice, metal and rock
+
+**What.** Every surface is four numbers: how it glides, how it scrapes, how well an edge can bite, and how much loose snow a sideways board can plough up. Ice is snow and metal mixed.
+
+**Why.** The designer was most curious about park boxes. They are metal, so trying to carve on one should put you down almost at once, and that must not be a special case.
+
+**How it came out.** An edge cannot bite into metal, so there is nothing to push against. A carve that held on snow put the rider down in 0.6 seconds on a box. The code never asks whether you are on a box (`9e2df23`).
+
+**What went wrong later.** The Park level could be finished without touching a box or using an edge. When the boxes were made the way through, finish rates looked good, but a film of a run showed riders slipping past beside them. The lesson was to measure whether people *use* the thing, not whether they reach the bottom (`b558266`, `add20ac`).
+
+## 4. Moving to Unreal
+
+**What.** The physics went across unchanged. Ten recorded rides were replayed in both versions, and all ended the same way (first draft `24a8c64`, running well at `115231b`).
+
+**What went wrong.**
+
+- The first version ran at 36 to 38 frames a second, with beige snow and a sky that was too dark. Unreal's bounced light and its newest shadows were too heavy for the laptop. Turning them off and fixing the exposure gave about 75.
+- Grooming lines on the snow showed as dots. They followed the true curve of the hill, while the drawn snow is flat between points a metre apart, so half of each line was buried.
+- The name `near` broke the build, because Windows quietly erases that word from C++ code. So does `far`.
+
+## 5. The ink look
+
+**What.** Black ink on warm paper, with a red scarf as the player's only color.
+
+**Why.** It began with a short, calm film made with Kling, an AI video generator, inspired by the ink trailers of Street Fighter IV. The first plan was to limit the film to what a game could draw. The designer turned that around: make the film as beautiful as possible, and let the game chase it. The style also leans on light and shape instead of detailed textures.
+
+**What went wrong with the film.** It took six drafts.
+
+- The first was a set of pretty closeups with no journey. One shot had a board and no rider.
+- The rider went right to left, except in one shot. A hand went into the snow twice, once on each side of a cut.
+- A dramatic flip to a black screen made no sense in a calm film and was dropped.
+- A stitched film loses speed at the joins. After getting up, the rider lost about 40% of their speed across a cut. The joins were retimed, and one soundtrack was laid under the whole film.
+- The final version has 7 long shots where an earlier draft had 15. The rider falls early, improves, and lands at the end the same stop that threw them at the start.
+
+**What went wrong in the game.**
+
+- The board left no visible trail when it glided. The trail was there, but its grey sat just above the level where the ink effect starts to draw (`d5b0804`).
+- Bears, birds and other riders had flat, painted-on shadows. The ink effect drew outlines round them, so they looked like stickers. Real shadows cost almost nothing (`239aeae`).
+- Reading the snow more closely cost about 10 frames a second. Extra look-ups ran on every bit of snow, even where nobody had ridden. Skipping those made the game faster than it had been before (`3547c5a`).
+- A paper-colored fade to hide loading never appeared, because the ink effect replaces the step where Unreal draws fades. A plain layer on top of the window fixed it (`cb4c214`).
+
+## 6. Feeling the edge: triggers, spray and sound
+
+**Why.** After the first ride with a controller, the designer said it was fun but hard, and that much of the game is knowing when you are *close* to losing it.
+
+**What.**
+
+- **Triggers.** A PS5 controller pushes back while an edge holds, chatters when it scrubs and goes hard when it catches. Unreal did not see the controller on Windows at first, so the game talks to it directly over USB (`a14d5e5`).
+- **Snow.** Spray follows the force: off the edge in a carve, wide and low in a skid, both ways from a landing.
+- **Sound.** Gliding, holding and scrubbing each have their own loop. Two warnings start before a fall, one for each kind of mistake.
+
+**What went wrong.**
+
+- A warning sound was built from small pitched knocks. It passed every check, and the designer heard rock chimes. The sounds were made by an AI that can measure sound but not hear it (`641b451`).
+- In a fall, the sliding noise played on while the rider was upside down in the air. The designer's rule was that you should only hear what is touching the snow, so a flip is now just wind until the landing (`0b3011a`).
+- Fast skids gave no warning until the board was already flat, which was too late to act on (`e631c2e`).
+
+The designer then picked seven of the sounds from a set made with ElevenLabs, an AI sound generator. They are not in this repository.
+
+## 7. A body that falls like a person
+
+**What.** There are no recorded animations. The pose is worked out from the physics every frame, so the body always shows what the board is doing.
+
+**What went wrong, in order.**
+
+1. **Impossible joints.** The designer asked for real human limits. Measuring the old version showed that 15 of the 16 joint movements went past what a person can do somewhere, and in some falls an ankle folded all the way round. The limits now come mostly from published medical tables (`eec5ef1`).
+2. **Hands in the wrong place.** Falling forward, the rider threw both hands *behind*. The designer described what people really do: hips back, arms windmilling, and then, once it is lost, hands up to protect the face. That is what the rider does now, and the windmilling also works as a warning that needs no meter (`2aefb1c`).
+3. **Bodies inside trees.** The ride was treated as a single point in the middle of the board, so the nose went 0.8 m into a trunk before anything stopped (`6c0da6f`). An early check said 3 falls in 402 still sank into a trunk. A wider one found 56 in 1,004. The first test had been too narrow, and that had to be corrected.
+4. **Twitching.** About 1 fallen rider in 30 kept twitching, because the snow let go of the body at every tiny shift. It is now about 1 in 500 (`a6a5dd5`).
+
+**The board bends too.** A stiff board looked lifeless, so it now has the arch of a real one. It flattens under weight, bows in a carve and rings after a landing.
+
+## 8. Powder
+
+**What.** You can lean forward and back. In deep powder the nose dives under the snow unless you sit back, a bit like wakeboarding. In medium powder, landings give a little.
+
+**Why it is neat.** All of it follows from one more number for each surface: how deep the soft snow is. There is no landing rule and no timer (`c949102`, `d3d2ccb`).
+
+## 9. Making it fair without making it easy
+
+The designer wants carving to be hard, because that is what makes it rewarding.
+
+- **The first change was too small to feel.** When carving got too hard, the forgiveness number went from 0.35 to 0.36. Scripted riders fell 7 to 19% less on groomed snow, so it looked like progress. A person could hardly notice it (`0836fbd`).
+- **Then 15%, and after another ride 15% more** (`7b31106`, `c60a184`). The browser had been good for finding the rules, but the last tuning needed a controller in the hand and the real game.
+- **Lean moved to the camera.** Sideways in a stop, you had to push the stick to the right while the rider on screen leaned *back*. Now the rider leans where the stick points on the screen. The old way is still there, on a button, to compare during a ride (`bb63a32`).
+
+## 10. Levels, lessons and scripted riders
+
+**What.** Each level is built around one movement and is supposed to be impossible without it. Scripted riders check that: an expert has to finish, and one who does nothing has to fail. The Bunny Hill is the only exception.
+
+**What the scripted riders found.**
+
+- Early on, touching nothing got you down four of the levels every time, *faster* than riding properly.
+- A simulated beginner who followed the lesson text word for word got stuck on 7 of the first 14 lessons, so the wording was rewritten (`e937382`).
+- When other people were added to the hill, the best scripted rider went from always finishing the Bunny Hill to 78%. Now others move out of the way, and a light brush is only a wobble. The rule became that a fall should be your own doing (`73a7247`).
+
+**What the scripted riders got wrong.** For a while they reported that good riders could not finish several levels. The levels were fine. The test rider was bad at riding.
+
+**The interface.** The first version was all bars and numbers. The designer liked them as a learning tool, but wanted the normal view to keep the calm of riding down a mountain. By default there are no gauges now. Ink creeps in from the side you are about to fall toward, and the body, the sound and the triggers tell you the rest.
+
+## 11. The open mountain
+
+**What.** One mountain with three groomed runs and 22 lines through the trees, worn into the snow.
+
+**Why.** The designer loves tree runs where the turns seem carved by the people who came before you.
+
+**How the lines were made.** Nobody drew the banks. Scripted riders went down each line, up to 70 of them, using the same controls and physics as the player. Their boards packed the snow and pushed some to the outside of each turn, and the banks formed by themselves (`13abd1b`). Your own rides wear in lines too, and they are still there next time (`a77df51`).
+
+**Research as detail.** Trees in deep snow stand in wells, because the branches keep the snow off the ground around the trunk. Wind fills the wells and leaves drifts. No rule says you are stuck in one. It is simply a hole with soft snow in it (`2649220`).
+
+There are places to find on the mountain. **Please don't show or list them in a video:** finding them is the point, and the designer hasn't been told what they are.
+
+## 12. Riding together
+
+**What.** One player hosts and others join. Everybody ends up with exactly the same tracks in the snow, because finished rides are pressed in the same order on every computer.
+
+**Why it is simple.** It is not a competitive game, so each computer decides how its own rider rides. Your board never waits for the network, and cheating does not matter.
+
+**What went wrong.** The first try on the laptop failed because Windows had already reserved the network port that was chosen. It now tries several. When two riders did meet, they started inside each other (`3077330`).
+
+Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (0db0efd). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (575f91a).
+
+## 13. The name
+
+It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
+
+## Say this carefully
+
+- **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
+- **Scripted riders are not people.** Their skill levels are guesses. Use their numbers to compare two versions, never as "so many percent of players".
+- **No real beginner** has tried the lessons yet.
+- **The physics numbers were chosen for feel**, not measured on a mountain.
+- **Not everything is made from scratch.** The rider, trees and boulders come from our own scripts. The opening film was made with Kling, the picked board sounds with ElevenLabs, and the signpost model with Tripo, all of them AI tools. Label the film as generated and not as gameplay.
+- **Speeds in frames per second** are from one laptop at 1280x720 and change from version to version.
+
+## Being worked on
+
+- Falls that are physics from the first instant, and getting up from wherever you land.
+- A version that runs without Unreal installed.
+
+## Adding to these notes
+
+When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

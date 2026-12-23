@@ -1,0 +1,61 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameUi.h"
+#include "Together.h"
+
+class FNearbyLink;
+class FSteamLink;
+
+/**
+ * Riding with friends as the menu sees it: who is about, who asks, and carrying out what the player picks.
+ * Goes through Steam, which is not touched until the player opens the Friends menu. With -nearby on the
+ * command line it stays on the home network instead. For trying that out, -friends=host opens the hill at
+ * once and -friends=join goes to the first one found.
+ */
+class FRideTogether
+{
+public:
+	FRideTogether();
+	~FRideTogether();
+
+	/** Once a frame, before the menus. */
+	void Update(bool bAtFriends);
+	const ui::FriendsView& GetView() const { return View; }
+	/** Where the friends are as last drawn, for the names over their heads. */
+	void Locate();
+
+	/** The hill the player is on is opened to friends. */
+	void Host(int32 CourseNumber, const board::Course& Course);
+	void Join(uint64 Who);
+	void Invite(uint64 Who);
+	void Leave();
+
+	/** -friends=host was asked for. */
+	bool HostsAtOnce() const { return bNearby && bHostAtOnce; }
+	/** -friends=join was asked for, and no host has been found yet. */
+	bool JoinsAtOnce() const { return bNearby && bJoinAtOnce; }
+
+	board::Together Session;
+
+private:
+	void Say(const FString& Words);
+	void UpdateNearby(bool bAtFriends);
+	void UpdateSteam(bool bAtFriends);
+	void ShowPeople();
+	void Log();
+
+	ui::FriendsView View;
+	TUniquePtr<FNearbyLink> Nearby;
+#if PLATFORM_WINDOWS
+	TUniquePtr<FSteamLink> Steam;
+#endif
+	TArray<uint64> Asked;
+	FString NearbyExtra; // one more IP to look at
+	FString Name;		 // on the home network
+	uint64 FromSteam = 0; // the lobby that Steam started the game for
+	double SteamTried = -100.0, ListedAt = -100.0, LoggedAt = -100.0;
+	bool bHostAtOnce = false, bJoinAtOnce = false;
+	bool bNearby = false;
+	bool bEntering = false; // on the way into a lobby
+};

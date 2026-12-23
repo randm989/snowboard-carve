@@ -10,10 +10,12 @@
 #include "Lessons.h"
 #include "RideCamera.h"
 #include "RiderPose.h"
+#include "RideTogether.h"
 #include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
+class SWidget;
 class UCameraComponent;
 class UOpeningFilm;
 class UPoseableMeshComponent;
@@ -22,11 +24,11 @@ class URideSoundPlayer;
 /** What the player is asking for, after keyboard and gamepad are combined. */
 struct FRideInput
 {
-	double Lean = 0.0;	// -1..1, left/right in the direction of travel
+	double Lean = 0.0;	// -1..1, the lean stick to the right
 	double Left = 0.0;	// 0..1, foot weight on the board's left side
 	double Right = 0.0; // 0..1, foot weight on the board's right side
 	double Twist = 0.0; // -1..1, turning the board under the rider
-	double Fore = 0.0;	// -1..1, weight over the end that leads, or back from it
+	double Fore = 0.0;	// -1..1, and up
 
 	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore}; }
 };
@@ -61,6 +63,8 @@ public:
 	void NextLesson();
 	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Just behind a friend, going their way. Does nothing if they are not to be seen. */
+	void GoToFriend(int32 Who);
 	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
 	void SaveSpot();
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
@@ -77,6 +81,13 @@ public:
 
 private:
 	board::WholeRide GetWholeRide();
+	void StartFrom(const board::LessonStart& From);
+	/** Friends' news, and a new hill if the host has picked one. */
+	void MeetFriends();
+	void DoWithFriends(const ui::Commands& Wanted);
+	bool IsTogether() const;
+	/** Friends ride on while this player looks at a menu. */
+	void WatchFriends(double DeltaSeconds);
 	void Raise(board::CourseId Id, double Steepness);
 	/** Hands the menus this frame's input and does what they ask for. */
 	void RunMenus(double DeltaSeconds);
@@ -88,6 +99,8 @@ private:
 	void MixFilm();
 	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */
 	void HoldStill(double DeltaSeconds);
+	/** Paper over the picture until the game is lit and, for a guest, the host's hill is there. */
+	void CoverStart(double DeltaSeconds);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -103,6 +116,8 @@ private:
 	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
+	board::StickLean LeanAim;	// turns the stick into a lean for the rider
+	board::Input Hands;			// what the rider was last asked for
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
@@ -114,6 +129,13 @@ private:
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	bool bFellBefore = false;
+	TUniquePtr<FRideTogether> Together;
+	uint32 HillTurn = 0;		// the last pick of the host that was followed
+	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
+	double CoveredFor = 0.0;
+	TSharedPtr<SWidget> Cover;
+	double WatchTime = 0.0;		// left over from the last frame behind a menu
+	bool bPartWay = false;		// this ride began beside a friend, so it sets no best time
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 	bool bCursor = false;

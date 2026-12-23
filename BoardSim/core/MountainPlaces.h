@@ -26,6 +26,20 @@ public:
         splitRock();
         log();
         pond();
+        plane();
+        bones();
+        igloo();
+        flags();
+        steps();
+        tarn();
+        watch();
+        bell();
+        stump();
+        hollow();
+        council();
+        boat();
+        piano();
+        signposts();
     }
 
 private:
@@ -74,7 +88,36 @@ private:
     }
     void boulder(const Spot& s, double turn, double scale) {
         put(Thing::RockTall, s, turn, scale, 0.15 * scale);
-        block(s, 0.75 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
+        block(s, 0.85 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
+    }
+
+    // Where two ways part, in the snow between them, with its boards across the hill.
+    void signposts() {
+        fork("Long Way Home", "East Ridge");
+        fork("Slow Sunday", "The Long Quiet");
+        fork("Slow Sunday", "Owl Light");
+    }
+    void fork(const char* run, const char* leaving) {
+        const Trail *a = nullptr, *b = nullptr;
+        for (const Trail& t : m_.trails) { if (t.name == run) a = &t; if (t.name == leaving) b = &t; }
+        if (!a || !b) return;
+        for (const Trail::Point& p : b->points) {
+            const Trail::Point* near_ = &a->points[0];
+            for (const Trail::Point& q : a->points) if (std::hypot(q.x - p.x, q.y - p.y) < std::hypot(near_->x - p.x, near_->y - p.y)) near_ = &q;
+            // Just off the edge of the run, on the side where the other way leaves.
+            const double gap = std::hypot(p.x - near_->x, p.y - near_->y);
+            Spot s;
+            double out = 2;
+            for (; out < gap - 3.5; out += 0.5) {
+                s.x = near_->x + (p.x - near_->x) * out / gap; s.y = near_->y + (p.y - near_->y) * out / gap;
+                if (m_.groomed(s.x, s.y) < 0.02 && m_.nearest(s.x, s.y, 50).away > 3.5) break;
+            }
+            if (out >= gap - 3.5) continue;
+            open(s, 6);
+            put(Thing::Signpost, s, 0, 1, 0.05);
+            block(s, 0.15, 0.15, m_.bare(s.x, s.y) + 2.1);
+            return;
+        }
     }
 
     // Reshapes the ground within r metres. shape(along, right, z) gives the new height there, and ice how icy it is.
@@ -358,6 +401,167 @@ private:
         }
         open(s, 19);
         found("Still Pond", s, 16, Place::Ice, 0.8, 0.3, 13);
+    }
+
+    // ---------- in the bowl ----------
+    // It came down in soft snow, and whoever was in it walked away.
+    void plane() {
+        const Spot s = beside("Big Empty", 0.62, 26);
+        if (!s.good) return;
+        put(Thing::Plane, s, 0.5, 1.15, -0.55, -0.16);
+        Spot body = s;
+        const double a = std::atan2(s.fy, s.fx) + 0.5;
+        body.fx = std::cos(a);
+        body.fy = std::sin(a);
+        const double z = m_.bare(s.x, s.y);
+        block(shift(body, -1, 0), 4, 0.75, z + 1.3);
+        block(shift(body, 0.4, 0), 0.8, 5.6, z + 1.6);
+        open(s, 10);
+        found("Mail Plane", s, 14, Place::Oddity, 0.9, 1, 6);
+    }
+
+    // Something lay down in the canyon a very long time ago. The line goes through it.
+    void bones() {
+        const Spot s = beside("The Narrows", 0.42, 0);
+        if (!s.good) return;
+        for (int i = 0; i < 8; ++i) {
+            const double scale = 2.2 - 0.07 * (i - 3) * (i - 3);
+            const Spot r = shift(s, -15 + i * 4.2, 0);
+            put(Thing::Rib, r, 0.05 * (grow::chance(i, 5, 92) - 0.5), scale, 0.3);
+            for (double side : {-1.0, 1.0}) block(shift(r, 0, side * 2.7 * scale), 0.35, 0.35, m_.bare(r.x, r.y) + 3);
+        }
+        const Spot head = shift(s, 23, -7.5);
+        put(Thing::Skull, head, 0.35, 1.7, 0.2);
+        block(shift(head, 1.5, 0.4), 3, 1.3, m_.bare(head.x, head.y) + 1.6);
+        open(s, 14);
+        open(shift(s, 22, -5), 8);
+        found("The Long Sleeper", s, 13, Place::Oddity, 1, 4, 12);
+    }
+
+    void igloo() {
+        const Spot s = downhill(beside("Skyline", 0.72, 18));
+        if (!s.good) return;
+        put(Thing::Igloo, s, 0, 1.15, 0.15);
+        block(s, 1.7, 1.7, m_.bare(s.x, s.y) + 1.9);
+        open(s, 8);
+        found("The Igloo", s, 11, Place::Hut, 0.7, 1, 3);
+    }
+
+    // Strung across the top of the headwall. You ride out under them.
+    void flags() {
+        const Spot s = beside("Overhang", 0.09, 0);
+        if (!s.good) return;
+        put(Thing::Flags, s, 0, 1.25);
+        for (double side : {-7.5, 7.5}) block(shift(s, 0, side), 0.12, 0.12, m_.bare(s.x, s.y) + 5);
+        found("The Flags", s, 9, Place::View, 0.6, 3, 7);
+    }
+
+    // Four ledges, one below the other, each with a short drop to the next.
+    void steps() {
+        const Spot s = downhill(beside("Skyline", 0.40, -24));
+        if (!s.good) return;
+        const double z0 = m_.bare(s.x, s.y), fall = (m_.bare(s.x - 14 * s.fx, s.y - 14 * s.fy) - m_.bare(s.x + 14 * s.fx, s.y + 14 * s.fy)) / 28;
+        cut(s, 34, [&](double u, double v, double z) {
+            const double t = (u + 22) / 11, part = t - std::floor(t), down = std::floor(t) + grow::ease((part - 0.80) / 0.17);  // ledge, edge, ledge
+            const double tread = z0 - fall * (down * 11 - 22) - 0.05 * 11 * std::min(part, 0.8);
+            return z + (tread - z) * grow::ease((14 - std::fabs(v)) / 5) * grow::ease((u + 26) / 5) * grow::ease((25 - u) / 5);
+        });
+        for (int i = -2; i <= 3; ++i) open(shift(s, i * 11, 0), 12);
+        found("Giant's Stairs", shift(s, -4, 0), 14, Place::Gully, 0.7, 0.4, 14);
+    }
+
+    // The lake that lies in the floor of every such bowl, behind the dam of rubble the ice left.
+    void tarn() {
+        const Spot s = downhill({1310, -1985, 1, 0, true});
+        const double level = m_.bare(s.x, s.y) - 1.2;
+        const auto out = [](double u, double v) { return std::hypot(u / 34, v / 44) + 0.05 * std::sin(3 * std::atan2(v, u) + 1) + 0.03 * std::sin(5 * std::atan2(v, u)); };
+        cut(s, 92, [&](double u, double v, double z) { return z + (level - z) * grow::ease((2.0 - out(u, v)) / 0.92); },
+            [&](double u, double v) { return grow::ease((1.0 - out(u, v)) / 0.05) * (0.55 + 0.45 * grow::ease(0.5 + 1.2 * grow::noise(u / 9, v / 14, 94))); });  // blown clear in places
+        for (int i = 0; i < 5; ++i) { const Spot r = shift(s, 40 + 7 * grow::chance(i, 7, 95), -34 + 15 * i); boulder(r, i * 1.3, 0.9 + 0.9 * grow::chance(i, 8, 95)); }
+        found("The Tarn", s, 40, Place::Ice, 0.8, 0.3, 40);
+    }
+
+    // On the pass, where somebody used to keep watch both ways. The lamp is lit.
+    void watch() {
+        const Spot s = beside("The Smuggler", 0.60, -20);
+        if (!s.good) return;
+        put(Thing::Lookout, s, 0.3, 1, 0.3);
+        const double a = std::atan2(s.fy, s.fx) + 0.3;
+        for (double u : {-2.1, 2.1}) for (double v : {-2.1, 2.1}) block({s.x + u * std::cos(a) - v * std::sin(a), s.y + u * std::sin(a) + v * std::cos(a), s.fx, s.fy, true}, 0.3, 0.3, m_.bare(s.x, s.y) + 6);
+        open(s, 9);
+        found("The Night Watch", s, 16, Place::View, 0.9, 9, 6);
+    }
+
+    // ---------- among the giants ----------
+    void bell() {
+        const Spot s = beside("Cathedral", 0.48, 16);
+        if (!s.good) return;
+        put(Thing::Bell, s, 0, 1.2);
+        for (double side : {-1.5, 1.5}) block(shift(s, 0, side), 0.2, 0.2, m_.bare(s.x, s.y) + 3.5);
+        for (int i = -2; i <= 2; ++i) open(shift(s, i * 5, 0), i ? 5 : 9);
+        found("The Bell", s, 11, Place::Clearing, 0.8, 2, 3);
+    }
+
+    // The greatest of them was cut long ago. Snow has drifted up its back, so you can ride over it.
+    void stump() {
+        const Spot s = downhill(beside("The Long Quiet", 0.52, 20));
+        if (!s.good) return;
+        const double top = m_.bare(s.x, s.y) + 1.15;
+        put(Thing::Stump, s, 0, 1, 0.25);
+        cut(s, 20, [&](double u, double v, double z) { return u > -1.9 ? z : z + (top - 0.02 - (u + 1.9) * 0.05 - z) * grow::ease((4 - std::fabs(v)) / 2.4) * grow::ease((u + 14) / 11); });
+        block(s, 2.0, 2.0, top, 0, surfaces::groomed);
+        for (int i = -4; i <= 5; ++i) open(shift(s, i * 5, 0), 7);
+        found("The Round Table", s, 13, Place::Trees, 0.8, 1, 4);
+    }
+
+    // The fallen giant beside the fast line. Ride in at one end and out at the other.
+    void hollow() {
+        const Spot s = downhill(beside("Slipstream", 0.55, 15));
+        if (!s.good) return;
+        const Spot a = shift(s, -8, 0), b = shift(s, 8, 0);
+        const double za = m_.bare(a.x, a.y), zb = m_.bare(b.x, b.y), slope = (zb - za) / 16;
+        cut(s, 16, [&](double u, double v, double z) { return z + ((za + zb) / 2 + slope * u - z) * grow::ease((4 - std::fabs(v)) / 1.5) * grow::ease((13 - std::fabs(u)) / 4); });
+        m_.things.push_back({Thing::Hollow, s.x, s.y, (za + zb) / 2 - 0.35, std::atan2(s.fy, s.fx), 1.15, std::atan(slope)});
+        for (double side : {-2.85, 2.85}) block(shift(s, 0, side), 8.4, 0.32, (za + zb) / 2 + 3, slope);
+        for (int i = -5; i <= 6; ++i) open(shift(s, i * 5, 0), 5.5);
+        found("The Hollow Giant", s, 13, Place::Trees, 0.9, 1.5, 7);
+    }
+
+    // Tall stones in a ring, one of them fallen.
+    void council() {
+        const Spot s = beside("Owl Light", 0.45, 22);
+        if (!s.good) return;
+        for (int i = 0; i < 9; ++i) {
+            const double a = i * 6.2831853 / 9 + 0.35;
+            const Spot q = shift(s, 8 * std::cos(a), 8 * std::sin(a));
+            if (i == 6) { put(Thing::RockLow, q, a, 1.5, 0.2); block(q, 1.2, 1.1, m_.bare(q.x, q.y) + 0.7); }
+            else boulder(q, a, 1.5 + 0.5 * grow::chance(i, 6, 93));
+        }
+        open(s, 13);
+        found("The Council", s, 14, Place::Rocks, 0.8, 1.2, 9);
+    }
+
+    void boat() {
+        const Spot s = downhill(beside("Low Tide", 0.55, 24));
+        if (!s.good) return;
+        const double level = m_.bare(s.x, s.y) - 0.6;
+        const auto out = [](double u, double v) { return std::hypot(u / 11, v / 14) + 0.06 * std::sin(3 * std::atan2(v, u)); };
+        cut(s, 28, [&](double u, double v, double z) { return z + (level - z) * grow::ease((1.9 - out(u, v)) / 0.85); },
+            [&](double u, double v) { return grow::ease((1.0 - out(u, v)) / 0.12); });
+        const Spot b = shift(s, 1.5, -4);
+        put(Thing::Boat, b, 0.9, 1.2);
+        block(b, 1.6, 1.3, level + 0.7);
+        open(s, 19);
+        found("Low Water", s, 16, Place::Ice, 0.7, 0.3, 12);
+    }
+
+    void piano() {
+        const Spot s = beside("Root and Branch", 0.5, 11);
+        if (!s.good) return;
+        put(Thing::Piano, s, -0.6, 1.1);
+        block(s, 0.5, 0.9, m_.bare(s.x, s.y) + 1.3);
+        open(s, 7);
+        found("The Recital", s, 9, Place::Oddity, 0.7, 0.8, 1.6);
     }
 };
 

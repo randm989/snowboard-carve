@@ -14,9 +14,12 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MeshDescription.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "Scarves.h"
 #include "SnowCover.h"
 #include "StaticMeshAttributes.h"
 
@@ -60,7 +63,9 @@ namespace
 			Description.CreateTriangle(Group, Triangle);
 		}
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
-		Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Ink")));
+		FStaticMaterial Slot(Material, TEXT("Ink"));
+		Slot.UVChannelData = FMeshUVChannelInfo(1.0f); // a packaged game complains without it
+		Mesh->GetStaticMaterials().Add(Slot);
 		UStaticMesh::FBuildMeshDescriptionsParams Params;
 		Params.bFastBuild = true; // the only way outside the editor
 		Params.bBuildSimpleCollision = false;
@@ -153,6 +158,16 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		Piece->DestroyComponent();
 	}
 	Pieces.Reset();
+	if (!Around) // the first time
+	{
+		// A model that is kept out of the repository. Without it the sign is the plain one from Scenery.h.
+		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/private/signpost.shape"));
+		TArray<uint8> Sign;
+		if (FFileHelper::LoadFileToArray(Sign, *File, FILEREAD_Silent) && !board::Scenery::give(board::Scenery::Signpost, Sign.GetData(), static_cast<size_t>(Sign.Num())))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not use %s. The signs are the plain ones."), *File);
+		}
+	}
 	Around = MakeUnique<board::Scenery>(Course);
 	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 	if (!Course.mountain) // which brings its own
@@ -239,7 +254,7 @@ void AScenery::SendShade()
 	Snow->SetShade(Shade, FVector2D(Map.x0, Map.y0), FVector2D(1.0 / (Map.columns * Map.cell), 1.0 / (Map.rows * Map.cell)));
 }
 
-void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
+void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const
 {
 	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
 	if (!Coat && Figure->GetMaterial(0))
@@ -248,7 +263,18 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
 	}
 	if (Coat)
 	{
+		// The board, the clothes, the scarf and the rest are separate slots of the same paint.
+		for (int32 Slot = 1; Slot < Figure->GetNumMaterials(); ++Slot)
+		{
+			if (Figure->GetMaterial(Slot) != Coat)
+			{
+				Figure->SetMaterial(Slot, Coat);
+			}
+		}
 		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(board::daylights[Light].onRider(Map.at(At.X, At.Y))));
+		const float* Dye = scarf::of(Scarf).worn;
+		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
+		Coat->SetScalarParameterValue(TEXT("Dyed"), Scarf > 0 ? 1.0f : 0.0f); // the first is as it is painted
 	}
 }
 

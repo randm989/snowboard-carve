@@ -48,8 +48,15 @@ namespace
 				Triangles.Append({First, First + 1, First + 2});
 			}
 		}
-		void Commit(UProceduralMeshComponent* Mesh, UMaterialInterface* Material) const
+		void Commit(UProceduralMeshComponent* Mesh, UMaterialInterface* Material)
 		{
+			if (Material && Material == GetDefault<URideLook>()->Prop.Get()) // it shows the colour as it is, and only red holds the tone here
+			{
+				for (FColor& Color : Colors)
+				{
+					Color = FColor(Color.R, Color.R, Color.R);
+				}
+			}
 			const int32 Section = Mesh->GetNumSections();
 			Mesh->CreateMeshSection(Section, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 			Mesh->SetMaterial(Section, Material);
@@ -134,11 +141,19 @@ void ATestCourse::NoteRide(const board::State& State)
 	}
 }
 
-void ATestCourse::PressRide()
+void ATestCourse::PressRide(bool bTogether)
 {
 	if (Stream)
 	{
-		Stream->PressRide();
+		Stream->PressRide(bTogether);
+	}
+}
+
+void ATestCourse::PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding)
+{
+	if (Stream)
+	{
+		Stream->PressTogether(Session, Player, bRiding);
 	}
 }
 
@@ -219,24 +234,38 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	UMaterialInterface* Toned = Look->Rock.IsNull() ? Look->Prop.LoadSynchronous() : nullptr;
 	UMaterialInterface* Material = bRock ? (Toned ? Toned : URideLook::Material(ELook::Rock, this)) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
 	Sheet.Commit(AddSurface(true), Material);
-	if (Feature.kind != board::Feature::Ramp)
-	{
-		return;
-	}
-	FSheet Dye;
-	for (const board::PaintStrip& Painted : board::lipPaint(Feature))
+	// Paint lies just above the shape.
+	const auto Paint = [&](FSheet& On, const board::PaintStrip& Painted, uint8 Tone)
 	{
 		constexpr double Above = 0.02;
-		const auto On = [&](double X, double Y) { return ToWorld(X, Y, Course->height(X, Y) + Above); };
+		const auto At = [&](double X, double Y) { return ToWorld(X, Y, Course->height(X, Y) + Above); };
 		const int32 Steps = FMath::CeilToInt32((Painted.x1 - Painted.x0) / 0.4);
 		for (int32 I = 0; I < Steps; ++I)
 		{
 			const double XA = FMath::Lerp(Painted.x0, Painted.x1, double(I) / Steps), XB = FMath::Lerp(Painted.x0, Painted.x1, double(I + 1) / Steps);
-			Dye.FlatTriangle(On(XA, Painted.y0), On(XA, Painted.y1), On(XB, Painted.y0));
-			Dye.FlatTriangle(On(XA, Painted.y1), On(XB, Painted.y1), On(XB, Painted.y0));
+			On.FlatTriangle(At(XA, Painted.y0), At(XA, Painted.y1), At(XB, Painted.y0), Tone);
+			On.FlatTriangle(At(XA, Painted.y1), At(XB, Painted.y1), At(XB, Painted.y0), Tone);
+		}
+	};
+	if (Feature.kind == board::Feature::Box)
+	{
+		// A material named for metal in the settings covers the whole box instead.
+		if (UMaterialInterface* Grey = Look->Metal.IsNull() ? Look->Prop.LoadSynchronous() : nullptr)
+		{
+			FSheet Deck;
+			Paint(Deck, board::boxDeck(Feature), static_cast<uint8>(255.0 * board::deckTone));
+			Deck.Commit(AddSurface(false), Grey);
 		}
 	}
-	Dye.Commit(AddSurface(false), URideLook::Material(ELook::Pole, this));
+	else if (Feature.kind == board::Feature::Ramp)
+	{
+		FSheet Dye;
+		for (const board::PaintStrip& Painted : board::lipPaint(Feature))
+		{
+			Paint(Dye, Painted, 0);
+		}
+		Dye.Commit(AddSurface(false), URideLook::Material(ELook::Pole, this));
+	}
 }
 
 UHierarchicalInstancedStaticMeshComponent* ATestCourse::AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places)
