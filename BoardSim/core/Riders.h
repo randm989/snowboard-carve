@@ -9,6 +9,7 @@
 // They read the player and steer away. They touch the player's ride only through `struck`, which
 // says that the player rode into somebody.
 #pragma once
+#include "Ghost.h"
 #include "Pilot.h"
 #include "RiderFigure.h"
 #include "TrailRider.h"
@@ -67,6 +68,7 @@ public:
     RidersTuning tune;
     Shape mesh;       // everybody, made again by each draw(). Shadows are in it, so it should cast none.
     Trails trails;    // everybody's tracks, the player's too
+    Ghost ghost;      // the player's best ride down this course, drawn with everybody else
     bool struck = false;  // the player rode into somebody: the host makes it a fall and clears this
     static constexpr int player = 0;  // in trails
 
@@ -120,7 +122,7 @@ public:
         }
     };
 
-    explicit Riders(const Course& c) : course(c), luck_(90210u + 7919u * uint32_t(c.id)) {}
+    explicit Riders(const Course& c) : ghost(c), course(c), luck_(90210u + 7919u * uint32_t(c.id)) {}
 
     void setLight(const Daylight& day, const ShadeMap* shade) { day_ = day; shade_ = shade; }
     const std::vector<std::unique_ptr<Person>>& people() const { return people_; }
@@ -135,6 +137,7 @@ public:
         pace_ = 7;
         look_ = 0;
         me_ = s;
+        ghost.reset(s, !alone && s.pos.x < 5);  // a ride begun part way down is not timed
         if (alone) return;
         const int count = wanted();
         const bool top = s.pos.x < 25;
@@ -148,6 +151,7 @@ public:
     void restored(const State& s) {
         me_ = s;
         trails.relay();
+        ghost.spoil();
         struck = false;
         for (size_t i = 0; i < people_.size();) if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) drop(i); else ++i;
     }
@@ -156,6 +160,8 @@ public:
     void step(const State& s, const Tuning& ride, const Ground& ground, Snow& snow, double dt) {
         me_ = s;
         trails.note(player, s, ride, ground, true);
+        ghost.step(s, dt);
+        late_ = dt;
         if (alone_) return;
         pace_ += (length(s.vel) - pace_) * dt / 8;
         if ((look_ -= dt) <= 0) { look_ = 0.1; notice(); }
@@ -188,6 +194,7 @@ public:
             else if (away < 12) { paint(p, s, away, snow); p.drawn.clear(); }
             else again(p, s, away, snow);
         }
+        ghost.draw(mesh, me_.pos, eye, way, dt, (1 - blend) * late_);
     }
 
 private:
@@ -199,6 +206,7 @@ private:
     Shape cast_;
     std::vector<double> nearest_;
     bool alone_ = false;
+    double late_ = 0;  // s a step takes
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
     int next_ = 1;
     uint32_t luck_;

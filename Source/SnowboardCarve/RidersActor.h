@@ -28,6 +28,9 @@ public:
 	/** The snow was put back as it was at a saved spot. */
 	void Restored(const board::State& State);
 
+	/** The player's best ride down this course, drawn with the others. Null until there is a course. */
+	board::Ghost* GetGhost() { return Riders ? &Riders->ghost : nullptr; }
+
 	/** After each step of the ride. True when the player has just ridden into somebody. */
 	bool Step(const board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. */

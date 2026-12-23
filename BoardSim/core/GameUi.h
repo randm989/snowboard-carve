@@ -45,6 +45,7 @@ struct RideView {
     double noteStrength = 0;                     // 0..1
     std::string found;                           // a place come upon for the first time, until the next one
     int returns = 0;                             // to a saved spot since the top; such a run sets no best time
+    double split = 0, splitAge = 1e9;            // at the last split: s behind the ghost, ahead when negative, and s since
 };
 
 struct Commands {
@@ -146,9 +147,13 @@ public:
         return c_.list;
     }
 
+    // The best ride down a course, as board::Ghost packs it. Empty when there is none.
+    const std::string& ghost(const std::string& levelKey) const { static const std::string none; const auto g = ghosts_.find(levelKey); return g == ghosts_.end() ? none : g->second; }
+    void keepGhost(const std::string& levelKey, const std::string& packed) { ghosts_[levelKey] = packed; }
+
     int stars(int lesson) const { return int(record("star.", board::Lessons::titleOf(lesson))); }
 
-    // Settings, best times and stars as text, for the host to keep.
+    // Settings, best times, ghosts and stars as text, for the host to keep.
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
@@ -157,6 +162,7 @@ public:
         put("course", course_); put("lesson", lesson_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
         for (const auto& r : records_) put(r.first, r.second);
+        for (const auto& g : ghosts_) all += "ghost." + g.first + "=" + g.second + "\n";
         return all;
     }
     void load(const std::string& text) {
@@ -168,6 +174,7 @@ public:
             const size_t cut = line.find('=');
             if (cut == std::string::npos) continue;
             const std::string name = line.substr(0, cut), word = line.substr(cut + 1);
+            if (name.rfind("ghost.", 0) == 0) { ghosts_[name.substr(6)] = word; continue; }
             const double v = std::atof(word.c_str());
             const auto share = [&] { return std::max(0.0, std::min(1.0, v)); };
             if (name == "view") settings.view = std::max(0, std::min(int(Settings::ViewCount) - 1, int(v)));
@@ -200,6 +207,7 @@ private:
     std::string refused_;              // why the last key was not taken
     int course_ = 1, lesson_ = -1;     // what is being ridden
     std::map<std::string, double> records_;
+    std::map<std::string, std::string> ghosts_;
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
@@ -443,10 +451,19 @@ private:
         const double remark = learning ? 170 : 560;  // clear of the gauge
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), w / 2, remark, 20, 600, 1 - rise(cameraSince_, 2, 2.5));
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, remark, 20, 600, ride.noteStrength);
+        else if (!l && !down && ended_ <= 0 && ride.splitAge < 2.6 && settings.view != Settings::Nothing)
+            strip(against(ride.split), w / 2, remark, 22, 600, rise(ride.splitAge, 0, 0.2) * (1 - rise(ride.splitAge, 2, 2.6)));
 
         if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7) drawFall(ride);
+    }
+
+    static std::string against(double behind) {
+        char t[48];
+        if (std::fabs(behind) < 0.05) return "Level with your ghost";
+        std::snprintf(t, sizeof t, "%.1f s %s your ghost", std::fabs(behind), behind < 0 ? "ahead of" : "behind");
+        return t;
     }
 
     // Ink creeping in on the side the rider is about to go down. Late, and gone again after a save.

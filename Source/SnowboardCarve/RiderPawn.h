@@ -81,6 +81,8 @@ private:
 	ui::RideView GetRideView() const;
 	void ShowCursor(bool bShow);
 	void StoreSettings() const;
+	/** Stores a ride that has just become the one to race against. */
+	void KeepGhost();
 	/** Sets the film's sound against the mountain's, and puts it away once it has faded. */
 	void MixFilm();
 	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */

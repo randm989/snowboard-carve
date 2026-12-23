@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, moments, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), ghost, menus, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -92,6 +92,20 @@ if (asked('film')) {
     await step(page, 200); check((await left(page))[0] === 1, 'a film that will not play is given a few seconds');
     await step(page, 250); check((await left(page))[2] === 1, 'then passed over'); await page.close();
   }
+}
+
+if (asked('ghost')) {
+  const page = await open({ hash: '&course=1' });
+  const idle = '() => ({})', wide = '(s, t) => ({ lean: 0.11 * (s.lean > 0 ? -1 : 1) })', home = '(s, t) => s.finished || s.fall';
+  const first = await ride(page, idle, home); await step(page, 60);
+  const text = await saved(page);
+  check(first.finished > 0 && /^ghost\.bunny-hill=1 /m.test(text), 'a ride to the bottom leaves a ghost');
+  await press(page, 'Space', 1); await ride(page, wide, '(s, t) => t > 5'); await shot(page, 'ghost');
+  await ride(page, wide, '(s, t) => s.pos.z < -100.5'); await step(page, 20); await shot(page, 'ghost-split');
+  await page.close();
+  const later = await open({ hash: '&course=1', saved: text });
+  check((await saved(later)).includes(/^ghost\.bunny-hill=.*$/m.exec(text)[0]), 'which is there on the next visit');
+  await later.close();
 }
 
 if (asked('menus')) {

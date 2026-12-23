@@ -61,6 +61,7 @@ static void raise(CourseId id, double steepness) {
     life->setLight(day, &shade);
     riders = std::make_unique<Riders>(*course);
     riders->setLight(day, &shade);
+    riders->ghost.load(menu.ghost(levelOf(id).key));
     air = std::make_unique<Ambience>(*course, *scenery);
     air->setLight(day);
     ++built;
@@ -86,6 +87,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
+    riders->ghost.goofy = menu.settings.goofy;
     riders->reset(sim.s, lessons.current() >= 0);
     spots.clear();
     clock_ = finish = 0;
@@ -405,6 +407,7 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    v.split = riders->ghost.split(); v.splitAge = riders->ghost.splitAge();
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }
@@ -433,11 +436,19 @@ EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; 
 EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
 EXPORT(uiFilmSound) double uiFilmSound() { return menu.filmSound(); }
 EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x; menuIn.mouseY = y; menuIn.click = click != 0; }
+// Hands a ride worth racing to the menus, which save it with everything else.
+static bool keepGhost() {
+    if (!riders->ghost.fresh) return false;
+    riders->ghost.fresh = false;
+    menu.keepGhost(levelOf(course->id).key, riders->ghost.pack());
+    return true;
+}
 // One frame of the menus, and what they ask for. Tells the page: hold the ride still, the rider was
 // put somewhere, the marks on the snow changed, the settings changed, quit.
 EXPORT(uiStep) double* uiStep(double dt) {
     const bool down = sim.s.fall != Fall::None;
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
+    const bool ghost = keepGhost();  // before anything can start another ride
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
     bool placed = true, marked = false;
@@ -450,7 +461,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
         if (down) looking = !looking;  // there is no balance to save
         else marked = spots.save(wholeRide(), hands);
     }
-    const double v[] = {double(menu.paused()), double(placed), double(marked), double(c.settingsChanged), double(c.quit)};
+    const double v[] = {double(menu.paused()), double(placed), double(marked), double(c.settingsChanged || ghost), double(c.quit)};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

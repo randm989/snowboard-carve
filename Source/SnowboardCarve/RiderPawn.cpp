@@ -144,6 +144,10 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 		Steepness = NewSteepness;
 		Sound->Forget();
 		Course->Build(Id, Steepness);
+		if (board::Ghost* Ghost = Course->GetRiders()->GetGhost())
+		{
+			Ghost->load(Ui.ghost(board::levelOf(Id).key));
+		}
 		Sound->Surround(*Course->GetCourse(), *Course->GetScenery());
 	}
 }
@@ -172,6 +176,10 @@ void ARiderPawn::ResetRide()
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
+	if (board::Ghost* Ghost = Course->GetRiders()->GetGhost())
+	{
+		Ghost->goofy = Ui.settings.goofy;
+	}
 	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0);
 	Animator.reset();
 	Coach.reset();
@@ -265,6 +273,11 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.noteStrength = Spots->strength();
 	View.returns = Spots->returns();
 	View.found = FoundTrail;
+	if (const board::Ghost* Ghost = Course->GetRiders()->GetGhost())
+	{
+		View.split = Ghost->split();
+		View.splitAge = Ghost->splitAge();
+	}
 	return View;
 }
 
@@ -278,6 +291,7 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 {
 	// Lessons name the controls of whatever was used last.
 	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
+	KeepGhost(); // before anything can start another ride
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
 	if (Wanted.settingsChanged)
 	{
@@ -308,6 +322,18 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
 	}
 	ShowCursor(Ui.paused());
+}
+
+void ARiderPawn::KeepGhost()
+{
+	board::Ghost* Ghost = Course->GetRiders()->GetGhost();
+	if (!Ghost || !Ghost->fresh)
+	{
+		return;
+	}
+	Ghost->fresh = false;
+	Ui.keepGhost(board::levelOf(Course->GetCourse()->id).key, Ghost->pack());
+	StoreSettings();
 }
 
 void ARiderPawn::ShowCursor(bool bShow)

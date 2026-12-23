@@ -164,6 +164,14 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
+## The ghost
+
+`core/Ghost.h` keeps the player's best ride down each course and rides it again beside them, as a pale figure without a shadow. It is recorded at 15 moments a second as where the rider was and how they stood, not as inputs, so a change to the physics does not spoil it. A change to the course does, and then the old ghost is refused. It thins to nothing where it would stand in the player.
+
+A ride counts from the top to the finish without a fall or a return to a saved spot, and replaces the ghost only when it is faster. At each quarter of the course the HUD says how far ahead or behind the player is. `Riders` owns the ghost and draws it. When `fresh` is set the host passes `pack()` to `GameUi::keepGhost`, which saves it with the settings, about 65 KB for a minute. Lessons and the open mountain have none.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ghost.cpp -o test_ghost && ./test_ghost
+
 ## The fall coach
 
 `core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
