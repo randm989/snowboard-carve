@@ -147,6 +147,7 @@ public:
         if (posesPerSecond > 0 && wait_ > 0) return;
         const double held = posesPerSecond > 0 ? 1 / posesPerSecond : dt;
         wait_ = posesPerSecond > 0 ? std::max(0.0, wait_ + held) : 0;
+        handsShare_ = 1 - std::exp(-held / 0.05);
         if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) {
             const Shape up = shapeOf(face);
@@ -185,6 +186,8 @@ private:
     BodyGive give_;
     BonePose eased_;  // how far the hips were moved to give the leg joints room
     Vec3 deckSpeed_, upWas_{0, 0, 1};
+    std::array<Vec3, 2> aside_;  // how far each hand is held off the thighs and the snow
+    double handsShare_ = 1;      // how much of that a hand catches up with before the next pose
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -302,7 +305,7 @@ private:
                                               : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * round, 0.14 + 0.28 * high};
             h = h + (circling - h) * std::fabs(topple_);
             if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
-            h = h + (Vec3{which * 0.30 + ahead * 0.12, 0.18 + 0.20 * round, 0.18 + 0.26 * high} - h) * diving;
+            h = h + (Vec3{which * 0.36 + ahead * 0.08, 0.30 + 0.16 * round, 0.16 + 0.26 * high} - h) * diving;  // clear of the shoulder all the way round
             // Then the hands go up before the face, or down behind to meet the snow.
             h = h + ((topple_ > 0 ? Vec3{which * 0.19, 0.42, 0.24 + 0.04 * which} : Vec3{which * 0.46, -0.20, -0.34}) - h) * guard;
             h.z += 0.008 * std::sin(clock_ * 1.7);
@@ -1041,8 +1044,17 @@ private:
             Vec3 target = middle + chest.turn * aim;
             const double floor = grounded_ ? 0.05 : 0.06;
             target.z = std::max(target.z, floor);
-            for (int k = 0; k < 2; ++k) target = clearOf(target, pose[size_t(k ? ThighR : ThighL)].pos, pose[size_t(k ? CalfR : CalfL)].pos, 0.15);
             const Vec3 from = pose[size_t(upper)].pos;
+            const auto offThighs = [&](Vec3 at) {
+                for (int k = 0; k < 4; ++k) at = clearOf(at, pose[size_t(k % 2 ? ThighR : ThighL)].pos, pose[size_t(k % 2 ? CalfR : CalfL)].pos, 0.15, from);
+                return at;
+            };
+            target = offThighs(target);
+            // Over a few frames, so that a hand swinging fast past a thigh goes round it and does not jump.
+            Vec3& aside = aside_[size_t(i)];
+            const Vec3 needed = target - (middle + chest.turn * aim);
+            aside = grounded_ ? needed : aside + (needed - aside) * handsShare_;
+            target = offThighs(middle + chest.turn * aim + aside);
             const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)}, which);
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
@@ -1128,11 +1140,15 @@ private:
         }
     }
 
-    // A hand rests on a thigh, not in it.
-    static Vec3 clearOf(const Vec3& hand, const Vec3& hip, const Vec3& knee, double room) {
+    // A hand rests on a thigh, not in it. The arm comes from the shoulder, so a hand asked for inside or
+    // under the thigh lies on that side, and slides off it instead of flipping from one side to the other.
+    static Vec3 clearOf(const Vec3& hand, const Vec3& hip, const Vec3& knee, double room, const Vec3& shoulder) {
         const Vec3 along = knee - hip, near = hip + along * clamp(dot(hand - hip, along) / dot(along, along), 0, 1);
-        const double away = length(hand - near);
-        return away < room ? near + unit(hand - near) * room : hand;
+        const Vec3 side = shoulder - near, over = unit(side - along * (dot(side, along) / dot(along, along)));
+        Vec3 off = hand - near;
+        const double high = dot(off, over), aside = length(off - over * high), top = std::sqrt(std::max(0.0, room * room - aside * aside));
+        if (high < top) off = off + over * ((top - high) * smooth((room + 0.10 - aside) / 0.10));
+        return near + (length(off) < room ? unit(off) * room : off);
     }
 
     // Which way an elbow points with the hand at `reach` from the shoulder, in the chest's axes. As
