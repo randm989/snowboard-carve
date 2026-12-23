@@ -48,6 +48,7 @@ private:
 	TUniquePtr<board::Riders> Riders;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
 	void KeepGhosts();
+	void KeepLines();
 	void KeepNew();
 	int32 TrackVersion = -1;
 	TArray<FVector> Points, Normals; // kept only to save making them again
