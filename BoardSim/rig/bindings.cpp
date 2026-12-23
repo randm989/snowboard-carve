@@ -300,8 +300,9 @@ EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
     out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
     return out;
 }
-// The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
-static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
+// The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable, then the trees that are made and not modelled.
+static const std::vector<Shape>& madeTrees() { static const std::vector<Shape> made = {Scenery::madeTree(5), Scenery::madeTree(6)}; return made; }
+static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : i == Scenery::KindCount + 1 ? scenery->cable : madeTrees()[i - Scenery::KindCount - 2]; }
 EXPORT(giveSignpost) int giveSignpost(const uint8_t* data, int size) { return Scenery::give(Scenery::Signpost, data, size_t(size)); }
 EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
 EXPORT(shapeVertices) const float* shapeVertices(int i) { return &shapeOf(i).vertices[0].x; }  // seven a vertex: position, normal, tone

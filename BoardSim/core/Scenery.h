@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, KindCount = Own + 40 };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -72,6 +72,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
+        Mountain::eachArea([this](const auto& area) { area.template things<Scenery>(shapes + int(Own) - int(Thing::Own)); });  // so that its own numbers fit
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
@@ -171,6 +172,13 @@ public:
         return a + (b - a) * t - 4 * 1.1 * t * (1 - t);
     }
 
+    // The trees that are made here and not modelled: 5 a burnt trunk, 6 a birch.
+    static Shape madeTree(int kind) {
+        Shape s;
+        if (kind == 5) burntTree(s); else birch(s);
+        return s;
+    }
+
 private:
     static constexpr double pi = 3.14159265358979;
     const Course& course;
@@ -193,6 +201,7 @@ private:
         return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
     }
 
+public:
     // ---------- shapes ----------
     // A flat triangle, turned to face the way `out` points.
     static void face(Shape& s, Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double tone) {
@@ -523,6 +532,32 @@ private:
         quad(s, a, b, c, d, n, tone);
         quad(s, a, b, c, d, n * -1, other);
     }
+    // Trees that lost everything but the trunk and a few stubs, with snow stuck to one side.
+    static void burntTree(Shape& s) {
+        const Vec3 p[] = {{0, 0, -0.4}, {0.05, 0.02, 2.6}, {0.0, 0.1, 5.2}, {0.12, 0.05, 7.4}};
+        const double r[] = {0.24, 0.17, 0.11, 0.03};
+        for (int i = 0; i < 3; ++i) bar(s, p[i], p[i + 1], r[i], r[i + 1], 0.02, 6);
+        for (int i = 0; i < 6; ++i) {
+            const double z = 2.1 + 0.8 * i, a = i * 2.4, l = 0.9 - 0.1 * i;
+            bar(s, {0.03, 0.05, z}, {0.03 + l * std::cos(a), 0.05 + l * std::sin(a), z + 0.12}, 0.045, 0.012, 0.03, 3);
+        }
+    }
+    // Bare for the winter: a pale trunk with dark marks, and thin dark twigs reaching up.
+    static void birch(Shape& s) {
+        const Vec3 p[] = {{0, 0, -0.4}, {0.06, -0.03, 1.4}, {0.02, 0.06, 3.0}, {0.12, 0.0, 4.8}, {0.1, 0.1, 7.6}};
+        const double r[] = {0.15, 0.125, 0.10, 0.07, 0.015};
+        for (int i = 0; i < 4; ++i) {
+            bar(s, p[i], p[i + 1], r[i], r[i + 1], i == 3 ? 0.12 : 0.62, 6);
+            if (i < 3) for (int k = 0; k < 2; ++k) { const double t = 0.3 + 0.45 * k; const Vec3 at = p[i] + (p[i + 1] - p[i]) * t; bar(s, at, at + (p[i + 1] - p[i]) * 0.07, r[i] * 1.03, r[i] * 1.03, 0.03, 6); }
+        }
+        for (int i = 0; i < 9; ++i) {
+            const double z = 2.6 + 0.45 * i, a = i * 2.4, l = 1.5 - 0.1 * i;
+            const Vec3 from{0.07, 0.03, z}, mid{0.07 + 0.55 * l * std::cos(a), 0.03 + 0.55 * l * std::sin(a), z + 0.75 * l};
+            bar(s, from, mid, 0.035, 0.02, 0.10, 3);
+            bar(s, mid, mid + Vec3{0.35 * l * std::cos(a + 0.5), 0.35 * l * std::sin(a + 0.5), 0.55 * l}, 0.02, 0.006, 0.08, 3);
+        }
+    }
+
     // What stands in the country beyond the ridges.
     void placeFarShapes() {
         // A post with arrow boards that point to both sides, along y.

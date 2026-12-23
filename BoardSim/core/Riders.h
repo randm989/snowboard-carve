@@ -311,7 +311,13 @@ private:
         const auto& t = course.mountain->trails[size_t(p.trail)].points;  // x always goes down the hill
         const auto after = std::lower_bound(t.begin(), t.end(), x, [](const Trail::Point& a, double at) { return a.x < at; });
         if (after == t.begin()) return t.front().y;
-        if (after == t.end()) return t.back().y;
+        if (after == t.end()) {  // onto the run that carries on from here
+            for (const Trail& next : course.mountain->trails) if (next.groomed && std::hypot(next.points.front().x - t.back().x, next.points.front().y - t.back().y) < 40) {
+                const auto on = std::lower_bound(next.points.begin(), next.points.end(), x, [](const Trail::Point& a, double at) { return a.x < at; });
+                return on == next.points.end() ? next.points.back().y : on->y;
+            }
+            return t.back().y;
+        }
         const auto &a = *(after - 1), &b = *after;
         return a.y + (b.y - a.y) * (x - a.x) / std::max(1e-6, b.x - a.x);
     }

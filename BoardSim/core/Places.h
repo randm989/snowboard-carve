@@ -35,7 +35,7 @@ struct Quiet { double x, y, z, room; };
 
 // Something standing there. Turned by yaw from downhill toward the right, then its front raised by tilt.
 struct Thing {
-    enum Kind { RockLow, RockTall, RockSplit, Tower, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, KindCount };
+    enum Kind { RockLow, RockTall, RockSplit, Tower, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, KindCount = Own + 40 };  // from Own on, ten for each of the areas in Areas.h
     Kind kind;
     double x, y, z, yaw, scale, tilt;
 };

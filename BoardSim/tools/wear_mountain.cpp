@@ -1,5 +1,7 @@
 // Finds the mountain's trails and wears them in with scripted riders, then saves both.
 //   g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+// With "lower" after the file's name it keeps the upper mountain and makes everything below the shelf again,
+// or with "lower 2" only the runs there and the lines of the second area in Areas.h.
 // To change only the country beyond the ridges, give it a file with just the valley's twelve trails, as
 // 03cd51f had, and "beyond": the valley's snow then stays exactly as it is.
 #include "../core/TrailRider.h"
@@ -35,6 +37,12 @@ static Run ride(Mountain& m, const Trail& t, double offset, double boldness, boo
     return r;
 }
 
+static void lower(Mountain& m, int only) {
+    m.planLower();
+    int n = 0;
+    Mountain::eachArea([&](const auto& area) { if (++n == only || !only) m.planArea(area); });
+}
+
 int main(int argc, char** argv) {
     const auto begun = std::chrono::steady_clock::now();
     const auto clock = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count(); };
@@ -50,7 +58,16 @@ int main(int argc, char** argv) {
         first = m.trails.size();
         if (first != 12) { std::printf("it has more than the valley's trails already\n"); return 1; }
         m.planBeyond();
-    } else m.plan();
+    } else if (argc > 2 && std::string(argv[2]) == "lower") {
+        std::vector<uint8_t> data(1 << 26);
+        FILE* f = std::fopen(argv[1], "rb");
+        data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
+        if (f) std::fclose(f);
+        if (!m.load(data.data(), data.size())) { std::printf("no mountain in %s\n", argv[1]); return 1; }
+        m.forgetLower();
+        first = m.trails.size();
+        lower(m, argc > 3 ? std::atoi(argv[3]) : 0);
+    } else { m.plan(); lower(m, 0); }
     std::printf("planned in %.1f s: %zu trails, %zu trees\n", clock(), m.trails.size(), m.treeCount());
     const auto show = [&](const char* when, const Trail& t, const Run& r) {
         std::printf("  %s: %3.0f%% %-11s %5.1f s, average %4.1f, top %4.1f m/s, %4.1f m off at worst, %.1f s in the air\n", when, r.reached * 100, falls[int(r.fall)], r.seconds, r.reached * double(t.points.size()) / r.seconds, r.fastest, r.worst, r.air);
