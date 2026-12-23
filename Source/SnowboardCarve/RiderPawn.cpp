@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineGlobals.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
@@ -397,7 +398,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), static_cast<double>(FMath::Max(Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis), Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis))));
 	In.filmLeft = Film->GetSecondsLeft();
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
-	In.hasPad = DualSense.IsConnected() || bOtherPad;
+	In.hasPad = DualSense.IsConnected() || bOtherPad || FSlateApplication::Get().IsGamepadAttached(); // also one that has not been touched yet
 	In.xbox = !DualSense.IsConnected();
 
 	float MouseX = 0.0f, MouseY = 0.0f;

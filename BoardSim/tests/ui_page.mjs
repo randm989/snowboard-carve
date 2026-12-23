@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, newcomer, friend, ghost, friends, moments, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), notice, menus, newcomer, friend, ghost, friends, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -18,15 +18,18 @@ const whole = readFileSync(html), server = createServer((_, answer) => answer.wr
 await new Promise(ready => server.once('listening', ready));
 const browser = await chromium.launch();
 // `saved` is what an earlier visit left, `hash` goes on the address after #manual.
-async function open({ hash = '', saved = 'met=1\n', width = 1280, height = 720 } = {}) {
+// `notice` leaves the word about gamepads up, which otherwise is read and put away.
+async function open({ notice = false, hash = '', saved = 'met=1\n', width = 1280, height = 720 } = {}) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => check(false, 'page error: ' + e.message));
   if (saved) await page.addInitScript(text => { if (!localStorage.getItem('snowboard-carve')) localStorage.setItem('snowboard-carve', text); }, saved);
   await page.goto(`http://127.0.0.1:${server.address().port}/#manual` + hash);
   await page.waitForFunction('window.rig', null, { timeout: 120000 });
   await page.evaluate(() => rig.step(2));
+  if (!hash && !notice) await read(page);
   return page;
 }
+const read = async page => { await step(page, 40); await press(page, 'k', 45); };
 const step = (page, frames = 1) => page.evaluate(n => rig.step(n), frames);
 const press = async (page, key, frames = 20) => { await page.keyboard.press(key); return step(page, frames); };
 const down = async (page, rows, frames = 2) => { for (let i = 0; i < rows; i++) await press(page, 'ArrowDown', frames); };
@@ -96,7 +99,7 @@ if (asked('film')) {
     await step(page, 30); await shot(page, 'film-into-title');
     let l = await left(page); check(l[0] > 0 && l[0] < 1 && l[1] > l[0], 'its end fades into the title, the sound last');
     await step(page, 150); l = await left(page); check(l[0] === 0 && l[1] === 0 && l[2] === 1, 'and then it is put away');
-    let s = await press(page, 'Enter'); check(!s.paused, 'the title works after it');
+    await shot(page, 'film-into-notice'); await read(page); let s = await press(page, 'Enter'); check(!s.paused, 'the title works after it');
     await page.close();
     const skips = { 'a key': p => p.keyboard.press('k'), 'a click': p => p.mouse.click(900, 300), 'a button': p => tap(p, 1, 0), 'a trigger': p => p.evaluate(() => { rig.pad({ right: 1 }); rig.step(); rig.pad({}); }) };
     for (const [name, how] of Object.entries(skips)) {
@@ -110,6 +113,22 @@ if (asked('film')) {
     await step(page, 200); check((await left(page))[0] === 1, 'a film that will not play is given a few seconds');
     await step(page, 250); check((await left(page))[2] === 1, 'then passed over'); await page.close();
   }
+}
+
+// The word about gamepads: once for everybody, then only without one, and never for long.
+if (asked('notice')) {
+  const up = async page => { const s = await press(page, 'Enter', 5); return s.paused; }; // on the title this would start the ride
+  let page = await open({ saved: '', notice: true });
+  await step(page, 60); await shot(page, 'notice-keys'); await step(page, 600);
+  check(await up(page), 'the first time it waits to be read'); await step(page, 45); await shot(page, 'notice-title');
+  check((await saved(page)).includes('told=1') && (await saved(page)).includes('met=0'), 'having read it is kept, and nobody has ridden yet');
+  await page.close();
+  page = await open({ saved: 'met=1\n', notice: true }); await page.evaluate(() => rig.pad({})); await step(page, 90); await shot(page, 'notice-pad');
+  let s = await tap(page, 0, 10); check(s.paused, 'with a gamepad too, and the button only puts it away'); s = await tap(page, 0, 10); check(!s.paused, 'the next one rides'); await page.close();
+  page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await step(page, 60); check(await up(page), 'later it still comes without a gamepad'); await page.close();
+  page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await step(page, 420); check(!await up(page), 'but goes by itself'); await page.close();
+  page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await page.evaluate(() => rig.pad({})); await step(page, 5); check(!await up(page), 'and with one it is not there'); await page.close();
+  page = await open({ hash: '&course=1', saved: 'met=1\n' }); await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter', 60); check(!await up(page), 'nor after a ride'); await page.close();
 }
 
 if (asked('menus')) {
@@ -162,7 +181,7 @@ if (asked('menus')) {
   // Another level from the pause menu, which the title then offers first.
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
-  await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
+  await page.reload(); await page.waitForFunction('window.rig'); await read(page);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
   await press(page, 'Escape'); await down(page, 6); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
