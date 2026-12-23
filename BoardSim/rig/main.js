@@ -55,8 +55,9 @@ scene.add(sun, sun.target);
 if (signpost) { const b = Uint8Array.from(atob(signpost), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); sim.giveSignpost(at, b.length); }
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
-let lightId = 0;
+let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
 function shadows() { // of the land and the trees, which never move
+  shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
@@ -395,6 +396,7 @@ function settle() { // the rider has just been put somewhere
 function applySettings() {
   const s = ui.settings;
   volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  look.shared.steps.value = sim.snowSteps(); if (shadedAt >= 0 && shadedAt !== sim.lightLevel()) shadows();
   [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg] = s.keys;
 }
 function tune() {
@@ -483,7 +485,7 @@ function advance(dt) {
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { look.render(scene, camera); ui.draw(); }
