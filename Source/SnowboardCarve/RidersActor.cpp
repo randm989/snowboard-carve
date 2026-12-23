@@ -1,8 +1,15 @@
 #include "RidersActor.h"
 
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
 #include "SceneryActor.h"
+
+static FString GhostsFile()
+{
+	return FPaths::ProjectSavedDir() / TEXT("BestRides.bin");
+}
 
 ARiders::ARiders()
 {
@@ -19,6 +26,16 @@ ARiders::ARiders()
 
 void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 {
+	if (!Ghosts)
+	{
+		Ghosts = MakeUnique<board::Ghosts>();
+		TArray<uint8> Bytes;
+		if (FFileHelper::LoadFileToArray(Bytes, *GhostsFile(), FILEREAD_Silent) && !Ghosts->load(Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not read %s. Your best rides start afresh."), *GhostsFile());
+		}
+	}
+	Hill = &Course;
 	Riders = MakeUnique<board::Riders>(Course);
 	Riders->setLight(board::daylights[Scenery.GetDaylight()], &Scenery.GetShadeMap());
 	TrackVersion = -1;
@@ -26,6 +43,8 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 
 void ARiders::Clear()
 {
+	KeepGhosts(); // while the course they were ridden on still stands
+	Hill = nullptr;
 	Riders.Reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
@@ -36,15 +55,60 @@ void ARiders::Restart(const board::State& State, bool bAlone)
 	if (Riders)
 	{
 		Riders->reset(State, bAlone);
+		Ghosts->begin(*Hill, !bAlone);
+		KeepNew();
 	}
 }
 
-void ARiders::Restored(const board::State& State)
+void ARiders::Restored(const board::State& State, double RideSeconds)
 {
 	if (Riders)
 	{
 		Riders->restored(State);
+		Ghosts->returned(RideSeconds);
 	}
+}
+
+void ARiders::StepGhost(const board::State& State, const board::Input& Input, bool bGoofy, bool bShow, double StepSeconds)
+{
+	if (Ghosts)
+	{
+		Ghosts->on = bShow;
+		Ghosts->step(State, Input, bGoofy, StepSeconds);
+	}
+}
+
+/** The ride is over: keep it if it is the best yet. */
+void ARiders::KeepGhosts()
+{
+	if (Ghosts)
+	{
+		Ghosts->over();
+		KeepNew();
+	}
+}
+
+void ARiders::KeepNew()
+{
+	if (!Ghosts->changed)
+	{
+		return;
+	}
+	Ghosts->changed = false;
+	const std::vector<uint8_t> Bytes = Ghosts->save();
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *GhostsFile()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not write %s."), *GhostsFile());
+	}
+}
+
+void ARiders::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Hill)
+	{
+		KeepGhosts();
+	}
+	Super::EndPlay(Reason);
 }
 
 bool ARiders::Step(const board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds)
@@ -66,6 +130,7 @@ void ARiders::Draw(board::Snow& Snow, const FVector& Eye, const FVector& Way, do
 		return;
 	}
 	Riders->draw(Snow, {Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, {Way.X, Way.Y, Way.Z}, DeltaSeconds, Blend);
+	Ghosts->draw(Riders->mesh, {Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, DeltaSeconds, Blend);
 	Riders->events.clear(); // voices will be chosen from these
 	Show(People, Riders->mesh, PeopleRoom);
 	if (TrackVersion != Riders->trails.version)

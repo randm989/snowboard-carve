@@ -55,6 +55,9 @@ public:
         return true;
     }
 
+    // Tiles that hold marks, for whoever draws them.
+    std::vector<int64_t> changed() const { std::vector<int64_t> all; for (const auto& b : before_) all.push_back(b.first); return all; }
+
     // What the player changed, tile by tile. Two bytes a cell, as in Wear::save.
     std::vector<uint8_t> save(const Mountain& m) const {
         std::vector<uint8_t> tiles;

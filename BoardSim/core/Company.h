@@ -1,0 +1,83 @@
+// The friends on the hill as the player sees them: their bodies, their tracks and the snow they move, all
+// worked out here from the moments they send (Friends.h). Drawn with the other riders, in the same ink;
+// the red scarf stays the player's own. They pass through each other, since each machine sees the
+// others a little late and could never agree on who hit whom. Standard C++17.
+#pragma once
+#include "Friends.h"
+#include "Riders.h"
+#include <map>
+
+namespace board {
+
+class Company {
+public:
+    struct Member {
+        Friend ride;
+        rider::Animator body;
+        rider::Outfit outfit;
+        Snow::Wake wake;
+        double sink = 0;
+    };
+
+    void clear() { all_.clear(); }
+    void leave(int who) { all_.erase(who); }
+    const std::map<int, Member>& members() const { return all_; }
+
+    // A packet from somebody. `who` is a small number that stays theirs.
+    void receive(int who, const uint8_t* data, size_t size, double now) {
+        const auto f = all_.find(who);
+        Member& m = f != all_.end() ? f->second : all_[who];
+        if (f == all_.end()) m.outfit = clothes(who);
+        m.ride.receive(data, size, now);
+    }
+
+    // After each step of the player's ride. Before Riders::step or after, it makes no difference.
+    void step(double now, double dt, const Course& course, Riders& riders, Snow& snow) {
+        for (auto& each : all_) {
+            Member& m = each.second;
+            m.ride.step(now, dt, &course);
+            if (!m.ride.here()) continue;
+            const State& s = m.ride.state();
+            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); }
+            const Ground g = course.sample(s.pos.x, s.pos.y);
+            const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
+            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : 0;
+            m.sink += (deep - m.sink) * dt / 0.05;
+            riders.trails.note(track + each.first, s, tuning_, g, near);
+        }
+    }
+    // Once a frame, after Riders::draw, which it adds to.
+    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt) {
+        for (auto& each : all_) {
+            Member& m = each.second;
+            if (!m.ride.here()) continue;
+            const State& s = m.ride.state();
+            const double away = length(s.pos - eye);
+            m.body.goofy = m.ride.moment().goofy;
+            m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
+            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye);
+        }
+    }
+
+private:
+    static constexpr int track = 1000000;  // clear of the numbers that Riders gives
+    std::map<int, Member> all_;
+    Tuning tuning_;
+
+    // Told apart by shape and by light and dark, as there is no colour to do it with.
+    static rider::Outfit clothes(int who) {
+        using O = rider::Outfit;
+        static const O sets[] = {
+            {1.00, 1.00, 0.62, 0.08, 0.06, 0.10, O::Beanie, O::Baggy, 0, false},
+            {0.95, 0.95, 0.07, 0.45, 0.62, 0.55, O::Helmet, O::Plain, 1, true},
+            {1.04, 1.06, 0.30, 0.10, 0.62, 0.06, O::Pompom, O::Puffy, 2, false},
+            {0.97, 0.98, 0.10, 0.62, 0.30, 0.30, O::Hood, O::Long, 3, false},
+            {1.02, 1.00, 0.68, 0.30, 0.10, 0.06, O::Helmet, O::Puffy, 1, false},
+            {0.93, 0.94, 0.20, 0.20, 0.66, 0.45, O::Pompom, O::Baggy, 0, true},
+            {1.03, 1.04, 0.45, 0.06, 0.06, 0.62, O::Hood, O::Baggy, 2, true},
+        };
+        return sets[size_t(who % 7 + 7) % 7];
+    }
+};
+
+}  // namespace board

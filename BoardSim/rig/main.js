@@ -8,7 +8,7 @@ import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
-import { MountainView } from './mountain.js';
+import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
 import { RidersView } from './riders.js';
 
@@ -326,9 +326,20 @@ let rumbleAt = 0;
 function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
+// The best rides, kept from one visit to the next. #friends=3 brings that many scripted friends, and &net=0 to 3
+// says how bad the connection to them is.
+function keepGhosts() {
+  const size = sim.ghostsSave(); if (!size) return;
+  vault('readwrite', s => s.put(new Uint8Array(sim.memory.buffer, sim.tracksSaved(), size).slice(), 'ghosts')).catch(() => {}); // storage may be off
+}
+vault('readonly', s => s.get('ghosts')).then(kept => {
+  if (!kept) return;
+  const at = sim.room(kept.length); new Uint8Array(sim.memory.buffer).set(kept, at); sim.ghostsLoad(at, kept.length);
+}).catch(() => {});
 let lastFall = 0, paused = true, muted = false;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
+  keepGhosts();
   if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
@@ -375,7 +386,8 @@ function draw(s, dt) {
 const wanted = new URLSearchParams(location.hash.slice(1));
 let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
 mountain.onPick = at => { startAt = at; sim.top(); settle(); };
-addEventListener('pagehide', () => mountain.press());
+if (wanted.has('friends')) { sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
   mountain.update(x, y); mountain.mark(x, y);

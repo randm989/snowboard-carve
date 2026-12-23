@@ -175,8 +175,12 @@ public:
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
-            if (seen) paint(p, s, away, snow);
+            if (seen) paint(p.animator, p.outfit, p.sink, s, away, snow);
         }
+    }
+    // Somebody from elsewhere, such as a friend on another machine, in the same ink and with a shadow. After draw().
+    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye) {
+        paint(body, outfit, sink, s, length(s.pos - eye), snow);
     }
 
 private:
@@ -871,24 +875,24 @@ private:
 
     // ---------- drawing ----------
     double ground(double x, double y) const { return course.hill(x, y); }
-    void paint(const Person& p, const State& s, double away, const Snow& snow) {
+    void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow) {
         const int detail = away < 24 ? 2 : away < 65 ? 1 : 0;
         const size_t from = mesh.vertices.size();
-        rider::drawRider(mesh, p.animator, s, p.outfit, detail, p.sink - 0.025);
+        rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
-        if (away < 95) shadow(p, s, snow, lit, away < 14 ? 1 : 0);
+        if (away < 95) shadow(body, outfit, sink, s, snow, lit, away < 14 ? 1 : 0);
     }
     // Down the sun's rays onto the snow, from a simpler figure than the one that is seen.
-    void shadow(const Person& p, const State& s, const Snow& snow, double lit, int detail) {
+    void shadow(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, const Snow& snow, double lit, int detail) {
         if (day_.sun < 0.2 || lit < 0.4) return;
         const Vec3 sun = day_.toSun(), up = s.up, normal{up.x / up.z, up.y / up.z, 1};
         const double facing = dot(normal, sun), direct = facing / length(normal) / sun.z;
         if (facing < 0.05) return;
         cast_.vertices.clear();
         cast_.indices.clear();
-        rider::drawRider(cast_, p.animator, s, p.outfit, detail, p.sink - 0.025);
+        rider::drawRider(cast_, body, s, outfit, detail, sink - 0.025);
         const double z = ground(s.pos.x, s.pos.y);
         const Vec3 on{s.pos.x, s.pos.y, z + snow.heightAt(s.pos.x, s.pos.y) + 0.02 + 0.0015 * flat(s.pos - me_.pos)};
         const float tone = float(0.8 * (1 - 0.97 * day_.sun) / (1 - day_.sun + day_.sun * direct));
