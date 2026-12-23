@@ -41,6 +41,7 @@ static double sinceStart = 0;           // s, for the connection
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
 static bool partway = false;           // the ride began below the top, so it sets no time
 static Input hands;       // last asked for
+static StickLean stick;   // which way they lean
 static std::string advice;             // what would have saved the last fall
 static double slope = 1;               // steepness of a free ride; a lesson has its own
 static int built = 0;                  // counts the courses made, so the page knows when to draw another
@@ -88,6 +89,7 @@ static void resetRide() {
     from.x = 0; from.y = course->startY; from.speed = 2;
     if (lessons.current() >= 0) {
         lessons.goofy = menu.settings.goofy;
+        lessons.stick = &stick;
         lessons.retry();
         from = lessons.start();
         raise(from.course, from.steepness);
@@ -154,7 +156,7 @@ EXPORT(top) void top() { resetRide(); }
 EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider stands at a saved spot
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
-EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); }
+EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
 // Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
 // terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
 EXPORT(cameraAt) const double* cameraAt(double dt) {
@@ -187,7 +189,10 @@ EXPORT(rideItself) void rideItself(double offset) {
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
-    hands = scripted ? scripted() : Input{lean, left, right, twist, fore};
+    // The stick's up and down has a wide dead zone, the keys none.
+    stick.onScreen = menu.settings.screenLean;
+    const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     sim.step(eased, g, *course, 1.0 / 120);
@@ -197,6 +202,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     if (up && sim.s.fall != Fall::None) {
         coach.goofy = menu.settings.goofy;
         coach.device = lessons.device;
+        coach.stick = &stick;
         advice = coach.advise(*course, sim.tune).line;
     }
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
@@ -482,6 +488,7 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    v.stick = &stick;
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {

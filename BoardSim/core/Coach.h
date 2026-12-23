@@ -14,6 +14,7 @@
 #pragma once
 #include "Courses.h"
 #include "Lessons.h"
+#include "StickLean.h"
 #include <string>
 #include <vector>
 
@@ -41,6 +42,7 @@ class Coach {
 public:
     bool goofy = false;
     Device device = Device::Keyboard;
+    const StickLean* stick = nullptr;  // which way the stick leans; without it, sideways is across the board
 
     void reset() { count_ = 0; fallen_ = false; begin(); }
 
@@ -206,18 +208,23 @@ private:
     // "less lean over your heels [L2]". Naming the side they were already on reads more plainly.
     std::string part(bool body, double change, double was) const {
         const char* feet[3][2] = {{"J", "L"}, {"L2", "R2"}, {"LT", "RT"}};
-        const char* stick[3][2] = {{"A", "D"}, {"left stick", "left stick"}, {"left stick", "left stick"}};
         const bool less = was * change < 0 && std::fabs(was) > 0.7 * std::fabs(change);
         const bool right = less != (change > 0);  // the side of the board that is named
-        const char* key = body ? stick[int(device)][right == (end_.travel > 0)] : feet[int(device)][right];
+        const char* key = !body ? feet[int(device)][right] : device != Device::Keyboard ? "left stick"
+                          : StickLean::key(stick ? stick->across(right ? 1 : -1, end_.travel) : right == (end_.travel > 0) ? StickLean::Right : StickLean::Left);
         return std::string(less ? "less " : "more ") + (body ? "lean over" : "weight on") + " your " + (right == goofy ? "heels" : "toes") + " [" + key + "]";
+    }
+
+    std::string back() const {
+        const StickLean::Way to = stick ? stick->along(true, end_.travel) : StickLean::Down;
+        return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to);
     }
 
     void say() {
         const double size = std::max(std::fabs(advice_.lean), std::fabs(advice_.feet));
         if (advice_.kind == Advice::Fore) {
             const double more = -advice_.fore;
-            advice_.line = std::string("Sitting ") + (more < 0.12 ? "a touch" : more < 0.3 ? "a little" : "much") + " further back " + (device == Device::Keyboard ? "[S]" : "[left stick] down") + " would have kept the nose up.";
+            advice_.line = std::string("Sitting ") + (more < 0.12 ? "a touch" : more < 0.3 ? "a little" : "much") + " further back " + back() + " would have kept the nose up.";
             return;
         }
         std::string text = size < 0.12 ? "A touch " : size < 0.3 ? "A little " : "A lot ";

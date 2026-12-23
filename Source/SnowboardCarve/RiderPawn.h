@@ -24,11 +24,11 @@ class URideSoundPlayer;
 /** What the player is asking for, after keyboard and gamepad are combined. */
 struct FRideInput
 {
-	double Lean = 0.0;	// -1..1, left/right in the direction of travel
+	double Lean = 0.0;	// -1..1, the lean stick to the right
 	double Left = 0.0;	// 0..1, foot weight on the board's left side
 	double Right = 0.0; // 0..1, foot weight on the board's right side
 	double Twist = 0.0; // -1..1, turning the board under the rider
-	double Fore = 0.0;	// -1..1, weight over the end that leads, or back from it
+	double Fore = 0.0;	// -1..1, and up
 
 	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore}; }
 };
@@ -116,6 +116,8 @@ private:
 	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
+	board::StickLean LeanAim;	// turns the stick into a lean for the rider
+	board::Input Hands;			// what the rider was last asked for
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
