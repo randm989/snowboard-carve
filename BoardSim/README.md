@@ -173,6 +173,10 @@ Or one by one:
 
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/crowded.cpp -o crowded && ./crowded 40
 
+`tracked.cpp` rides them on fresh snow and on snow carved up by earlier tries and by other people: `g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/tracked.cpp -o tracked && ./tracked 40 bunny-hill`.
+
+`getup.cpp` lets riders get up where they fell and go on, and drops fallen riders at spots all over each run: `g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/getup.cpp -o getup && ./getup 16 160`.
+
 They ride with `core/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
 `compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.

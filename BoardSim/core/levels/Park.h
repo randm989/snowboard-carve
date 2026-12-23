@@ -16,7 +16,7 @@ inline Layout park() {
     l.pitch = {{60, 10}, {76, 7.5}, {100, 7.5}, {123, 9.3}, {130, 9.3}, {150, 6.5}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {202, 9.6}, {218, 9.6}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
     l.tilt = {{120, 0}, {134, 0.06}, {148, 0}, {197, 0}, {209, -0.068}, {223, 0}};
     // The line runs over the boxes, and straight up to each for 20 m or more.
-    l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -6}};
+    l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -9}};
     l.half = 8.0;
     struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
     for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.5, 5, 0}, {109, -12, 9, 4, 115, 15, 0.65, 6, 2.2}, {175, -6, 10, 3.6, 184, 21, 0.85, 6, 6.6}, {248, -11, 14, 3, 270, 27, 1.1, 6, 8.8}}) {
@@ -38,6 +38,9 @@ inline Layout park() {
             for (double s : {-1.0, 1.0})
                 for (double x : {0.0, 5.0}) l.tree(from + x + 1.5 * std::sin(y * 3 + x), s * y);
     }
+    // Trees part the two ways below the last rocks. The hill carries a flat board there, and rock
+    // alone does not stop a fast one.
+    for (int i = 0; i < 14; ++i) l.tree(271 + 2.5 * (i % 3), -7 + 0.65 * i);
     // Trees along both sides show how the hill leans.
     for (auto [x, y] : {std::pair{121.0, -32.0}, {134, 28}, {139, 23}, {149, -27}, {153, -34}, {166, 27}, {197, -34}, {213, 26}, {217, -29}, {223, -36}, {239, 30}, {283, 27}, {290, -27}, {312, 24}})
         l.tree(x, y);
