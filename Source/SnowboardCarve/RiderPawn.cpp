@@ -13,6 +13,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "RideLook.h"
+#include "RideSound.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
 
@@ -34,6 +35,8 @@ ARiderPawn::ARiderPawn()
 	Figure->SetupAttachment(RootComponent);
 	Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Figure->SetBoundsScale(3.0f); // a fall carries the rider well outside the standing pose
+
+	Sound = CreateDefaultSubobject<URideSoundPlayer>(TEXT("Sound"));
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
@@ -98,6 +101,7 @@ void ARiderPawn::ResetRide()
 	Course->GetSnow()->Restart(Sim.s);
 	Animator.reset();
 	Feel.reset();
+	Sound->Reset();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 
@@ -128,6 +132,10 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	if (Player->WasInputKeyJustPressed(EKeys::T))
 	{
 		bOnTwos = !bOnTwos;
+	}
+	if (Player->WasInputKeyJustPressed(EKeys::M))
+	{
+		Sound->bMuted = !Sound->bMuted;
 	}
 	if (Player->WasInputKeyJustPressed(EKeys::H))
 	{
@@ -193,6 +201,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
 		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
+		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 	}
 	if (Sim.s.fall == board::Fall::None)
 	{
@@ -229,6 +238,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
+	Sound->Play();
 	MoveCamera(Position, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());

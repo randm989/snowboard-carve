@@ -11,6 +11,7 @@
 class ATestCourse;
 class UCameraComponent;
 class UPoseableMeshComponent;
+class URideSoundPlayer;
 
 /** What the player is asking for, after keyboard and gamepad are combined. */
 struct FRideInput
@@ -77,4 +78,5 @@ private:
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY() TObjectPtr<URideSoundPlayer> Sound;
 };
