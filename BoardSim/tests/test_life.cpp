@@ -90,6 +90,23 @@ int main(int count, char** given) {
         o.ride(at.x / 8 + 0.1, 8, off); CHECK(o.life.thingCount() == 0 && o.lumps > 6, "riding into it scatters it: %d lumps", o.lumps);
         o.life.reset(o.sim.s); CHECK(o.life.thingCount() == 1, "and it is back next time");
     }
+    // Snowballs start on steep, sunny snow, grow as they roll and leave a trail. Flat and packed ground has none.
+    if (only <= 0) {
+        int rolled = 0, old = 0, dented = 0; double small = 1, big = 0;
+        for (CourseId id : {CourseId::Wall, CourseId::Gully, CourseId::Mountain}) {
+            Outing o(id); o.ride(id == CourseId::Mountain ? 40 : 10, 9, id == CourseId::Mountain ? 30 : 0);
+            for (int k = 0; k < 40; ++k) {
+                if (!o.life.rolling()) { o.life.rollNow(); o.ride(0.05, 0); if (!o.life.rolling()) { o.ride(0.5, 8, id == CourseId::Mountain ? 30 : 0); continue; } ++rolled; }
+                const Vec3 a = o.life.rollPlace(); small = std::min(small, o.life.rollSize()); o.ride(1.5, 0); big = std::max(big, o.life.rollSize());
+                double low = 0; for (double x = -0.5; x < 1; x += 0.04) for (double y = -0.5; y < 0.5; y += 0.04) low = std::min(low, o.snow->heightAt(a.x + x, a.y + y)); dented += low < -0.004;
+            }
+            old += o.life.rested();
+        }
+        CHECK(rolled > 2 && dented > 5 && big > small + 0.02, "%d snowballs roll, mark the snow and grow from %.1f to %.1f cm", rolled, small * 100, big * 100);
+        CHECK(old > 5, "%d lie where they came to rest", old);
+        Outing o(CourseId::BunnyHill); o.ride(5, 5); for (int k = 0; k < 20; ++k) { o.life.rollNow(); o.ride(0.5, 5); }
+        CHECK(o.life.rolling() == 0, "none on the bunny hill");
+    }
     // The ride is the same with all of it going on: Life takes a const State, so there is nothing to test beyond that.
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;
