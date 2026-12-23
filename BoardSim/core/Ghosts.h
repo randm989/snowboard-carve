@@ -80,7 +80,7 @@ public:
         if (playing_) {
             time_ += dt;
             shown_ = playing_->play(time_);
-            Moment::settle(shown_.s, *course_);
+            shown_.settle(*course_);
             airTime_ = shown_.s.airborne ? airTime_ + dt : 0;
             shown_.s.airTime = airTime_;
             const double left = playing_->ends() - time_, away = length(shown_.s.pos - me_);

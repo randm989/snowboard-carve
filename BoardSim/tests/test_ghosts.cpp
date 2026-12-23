@@ -52,8 +52,9 @@ int main() {
         std::vector<double> off;
         Vec3 last;
         for (size_t k = 0; k + 12 < truth.size(); ++k) {
-            State s = tape.play(double(k) / 120).s;
-            Moment::settle(s, c);
+            Moment shown = tape.play(double(k) / 120);
+            shown.settle(c);
+            const State& s = shown.s;
             const double d = length(s.pos - truth[k].pos);
             off.push_back(d); sum += d; most = std::max(most, d);
             if (truth[k].fall == Fall::None) { lean = std::max(lean, std::fabs(s.lean - truth[k].lean)); turn = std::max(turn, degrees(s.heading, truth[k].heading)); }

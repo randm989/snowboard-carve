@@ -104,9 +104,9 @@ public:
         s.lean += lean_;
         s.edge += edge_;
         if (course) {  // onto the ground as it is here, but not up the side of a box in one frame
-            State down = s;
-            Moment::settle(down, *course);
-            lift_ += (down.pos.z - s.pos.z - lift_) * (1 - std::exp(-dt / 0.08));
+            Moment down = shown_;
+            down.settle(*course);
+            lift_ += (down.s.pos.z - s.pos.z - lift_) * (1 - std::exp(-dt / 0.08));
             s.pos.z += lift_;
         }
         air_ = s.airborne ? (flew ? air_ + dt : 0) : 0;
@@ -323,10 +323,10 @@ private:
     static void put(std::vector<uint8_t>& out, uint32_t v, int bytes) { for (int i = 0; i < bytes; ++i) out.push_back(uint8_t(v >> (8 * i))); }
     // The snow, the rides that are still under way, and the numbers already given out.
     void greet(const std::vector<uint8_t>& snow) {
-        std::vector<uint8_t> marks = {Marks, me_, 0, 0};
-        put(marks, next_ + 1, 4);
-        marks.insert(marks.end(), snow.begin(), snow.end());
-        welcome.push_back(std::move(marks));
+        std::vector<uint8_t> all = {Marks, me_, 0, 0};
+        put(all, next_ + 1, 4);
+        all.insert(all.end(), snow.begin(), snow.end());
+        welcome.push_back(std::move(all));
         for (const auto& r : rides_)
             for (size_t i = 0; i < r.second.size(); i += piece) {
                 std::vector<uint8_t> m = {Piece, r.first.first};

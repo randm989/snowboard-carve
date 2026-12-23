@@ -20,6 +20,7 @@ struct Moment {
     double twist = 0;    // the shoulders lead a twist, so the body needs it too
     bool goofy = false;
     bool placed = false; // the rider was put here, and did not ride here from the moment before
+    bool leaving = false; // about to take off, where the ground may already be falling away. Worked out, not sent
 
     using Bytes = std::array<uint8_t, size>;
 
@@ -90,7 +91,10 @@ struct Moment {
         Moment m = a;  // falls and jumps begin at the moment that says so
         m.tick = uint32_t(tick);
         State& s = m.s;
-        const State &p = a.s, &q = b.s;
+        const State& p = a.s;
+        State q = b.s;
+        // On soft snow the place is that of its surface, and in the air that of the board. It changes over at take-off.
+        if (q.airborne && !p.airborne) { q.pos = q.pos + p.up * p.sink; q.sink = p.sink; m.leaving = true; }
         s.pos = p.pos * (2 * u3 - 3 * u2 + 1) + p.vel * (t * (u3 - 2 * u2 + u)) + q.pos * (3 * u2 - 2 * u3) + q.vel * (t * (u3 - u2));
         const auto mix = [u](double from, double to) { return from + (to - from) * u; };
         s.vel = p.vel * (1 - u) + q.vel * u;
@@ -115,8 +119,8 @@ struct Moment {
     }
 
     // Puts a riding board on the ground as it is here and now, in case the snow has changed since.
-    static void settle(State& s, const Course& course) {
-        if (s.airborne || s.fall != Fall::None) return;
+    void settle(const Course& course) {
+        if (leaving || s.airborne || s.fall != Fall::None) return;
         const double z = course.height(s.pos.x, s.pos.y);
         if (std::fabs(z - s.pos.z) < 0.25) s.pos.z = z;
     }

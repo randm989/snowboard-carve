@@ -150,11 +150,8 @@ public:
             if (b[0] == SharedSnow::marks) {
                 newest_ = asking_.empty() ? 0 : asking_.front();
                 if (!asking_.empty()) asking_.pop_front();
-                const auto p = peers_.find(newest_);
-                if (p != peers_.end()) p->second.snow = true;
             }
-            const auto p = peers_.find(newest_);
-            if (p != peers_.end()) p->second.wire.sendSurely(snowy(b));
+            for (auto& p : peers_) if (p.second.id == newest_) { p.second.snow = true; p.second.wire.sendSurely(snowy(b)); }
         }
         snow_->welcome.clear();
         return any;
@@ -200,8 +197,8 @@ private:
     std::vector<Person> people_;
     std::vector<Near> near_;
     std::unique_ptr<SharedSnow> snow_;
-    std::deque<uint64_t> asking_;     // who is waiting for the snow, in order
-    uint64_t newest_ = 0;
+    std::deque<int> asking_;          // who is waiting for the snow, in order
+    int newest_ = 0;
     Voice voice_;
     std::string name_;
     int me_ = 0, next_ = 1, course_ = 0;
@@ -239,10 +236,10 @@ private:
             snow_ = std::make_unique<SharedSnow>(uint8_t(me_));
             snow_->host = stage_ == Hosting;
             if (stage_ != Hosting) snow_->join();
-            else for (auto& p : peers_) if (p.second.in) greet(p.first);
+            else for (auto& p : peers_) if (p.second.in) greet(p.second.id);
         }
     }
-    void greet(uint64_t who) { asking_.push_back(who); snow_->invite(); }
+    void greet(int who) { asking_.push_back(who); snow_->invite(); }
 
     Bytes hill() const {
         Bytes b = {Hill, round_, uint8_t(course_), uint8_t(snow_ != nullptr)};
@@ -334,7 +331,7 @@ private:
         }
     }
     void admit(uint64_t address, const std::string& name) {
-        while (next_ > 255 || next_ == 0 || std::any_of(people_.begin(), people_.end(), [&](const Person& p) { return p.id == next_; })) next_ = next_ % 255 + 1;
+        while (next_ > 255 || next_ == 0 || std::any_of(people_.begin(), people_.end(), [&](const Person& p) { return p.id == next_; }) || std::count(asking_.begin(), asking_.end(), next_)) next_ = next_ % 255 + 1;
         Peer& p = peers_[address];
         p.visit = visit_;
         p.id = next_++;
@@ -343,7 +340,7 @@ private:
         people_.push_back({p.id, name});
         for (auto& q : peers_) q.second.wire.sendSurely(list());
         p.wire.sendSurely(hill());
-        if (snow_) greet(address);
+        if (snow_) greet(p.id);
         say(name + " is here");
     }
     // What has to arrive. False for something that makes no sense.
