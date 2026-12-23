@@ -179,6 +179,12 @@ if (asked('menus')) {
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape twice goes back to the ride');
   await shot(page, 'ride-learning-goofy');
 
+  // The switches for changes that are not settled yet.
+  const trials = () => page.evaluate(() => [0, 1, 2].map(i => rig.sim.uiTrial(i)).join(''));
+  await press(page, '1', 10); check(await trials() === '011', '1 switches a new change off while riding'); await shot(page, 'switched-off');
+  await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter', 40); await shot(page, 'new-changes');
+  await press(page, 'Enter', 5); check(await trials() === '111', 'and the pause menu switches it on again');
+  await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
   // Another level from the pause menu, which the title then offers first.
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');

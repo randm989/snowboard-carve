@@ -1474,7 +1474,7 @@ private:
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         c_.paragraph(Body, said, 100, 560, 23, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feels off? Switch one off and ride the same bit again. They are all on when the game starts") + (pad_ ? "." : ". While riding, [1], [2] and [3] do the same."), 100, 628, 19, c_.width - 200, wash);
+        c_.paragraph(Body, std::string("Something feels off? Switch one off and ride the same bit again. They are all on when the game starts") + (pad_ ? "." : ". While riding, the keys 1, 2 and 3 do the same."), 100, 628, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {
