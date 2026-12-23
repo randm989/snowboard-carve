@@ -43,7 +43,7 @@ public:
         for (Plane& p : under_) p = {{0, 0, -1e6}, {0, 0, 1}};
         for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
-        topple = {};
+        topple = middleSpeed = {};
         touched = false;
         awake = true;
     }
@@ -69,6 +69,7 @@ public:
     Vec3 speed() const { return mean([](const Body& b) { return b.vel; }); }
 
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
+    Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
@@ -157,7 +158,12 @@ private:
         const Vec3 astray = body_[Hips].pos - middle;
         const Vec3 level{astray.x, astray.y, 0};
         const double off = length(level), slack = 0.5;
-        const Vec3 back = off > slack ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off) : Vec3{};
+        // It is held back from going further, but not reeled in: a body thrown past a ride that has stopped
+        // stays where it lands, and is never dragged back up the hill.
+        const Vec3 going{body_[Hips].vel.x - middleSpeed.x, body_[Hips].vel.y - middleSpeed.y, 0};
+        const double closing = off > slack ? -dot(going, level) / off - 0.3 * length(middleSpeed) : 0;
+        const double held = std::max(0.0, std::min(1.0, -closing / 0.5));
+        const Vec3 back = off > slack ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off * held) : Vec3{};
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
@@ -169,7 +175,7 @@ private:
         }
         std::array<double, touchCount> push{}, came{};
         for (int i = 0; i < touchCount; ++i) came[i] = dot(speedAt(i), under_[i].normal);
-        for (int k = 0; k < 3; ++k) { hold(); land(push, h); }
+        for (int k = 0; k < 3; ++k) { hold(); land(push, came, h); }
         for (int i = 0; i < PartCount; ++i) {
             body_[i].vel = (body_[i].pos - old[i].pos) * (1 / h);
             body_[i].rate = spin(body_[i].turn * old[i].turn.inverse()) * (1 / h);
@@ -261,14 +267,16 @@ private:
         return body_[t.part].vel + cross(body_[t.part].rate, at(t.part, t.spot) - body_[t.part].pos);
     }
     // Snow gives a little under a hard landing.
-    void land(std::array<double, touchCount>& push, double h) {
+    void land(std::array<double, touchCount>& push, const std::array<double, touchCount>& came, double h) {
         const double soft = 4e-6 / (h * h);
         for (int i = 0; i < touchCount; ++i) {
             const Touch& t = touches()[i];
             const Plane& g = under_[i];
             const Vec3 p = at(t.part, t.spot), arm = p - body_[t.part].pos - g.normal * t.radius;
             double deep = t.radius - dot(p - g.point, g.normal);
-            if (g.normal.z < 0.3) deep = std::min(deep, 0.004);  // eased out of a trunk, not shot out of it
+            // Stopped as fast as it came, but eased out if it was in there already: a trunk, the side of a
+            // box or a drawn pose that reached into the snow must not shoot it out.
+            deep = std::min(deep, std::max(0.0, -came[i]) * 1.5 * h + 0.004 + (g.normal.z < 0.3 ? 0 : 0.05 * deep));
             if (deep <= 0 && push[i] <= 0) continue;
             const double more = std::max(-push[i], (deep - soft * push[i]) / (give(t.part, arm, g.normal) + soft));
             push[i] += more;
