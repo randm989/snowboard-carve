@@ -7,9 +7,11 @@
 //   slipping  leaning further than the edge holds, or the edge starting to break loose
 //   biting    the edge or a heap of snow pushing harder than the lean can match, or a fast skid
 //             about to lose the edge that keeps it from tripping
-// Deep snow has a sound of its own, which takes over from gliding and holding.
+// Deep snow has a sound of its own, which takes over from gliding and holding. Snow packing down
+// under a board that goes deeper is Sinking, and a tail swung round the front foot is Sweeping.
 // In the air only the wind is left. In a fall the board and the body are heard only while they are
-// on the snow: the host says so with touch().
+// on the snow: the host says so with touch(). Hands, knees and the ends of the board are each heard
+// as they come down on it, in a tumble as well as on the way up again.
 #pragma once
 #include "BoardSim.h"
 #include <iterator>
@@ -21,11 +23,14 @@ struct Touching {
     double board = 1, body = 0;            // 0 clear of it, 1 on it
     double boardSpeed = 0, bodySpeed = 0;  // along the snow, m/s
     double into = 0;                       // how fast the body is going down into the snow, m/s
+    enum Part { HandL, HandR, KneeL, KneeR, Nose, Tail, PartCount };
+    double gap[PartCount] = {};            // from each to the snow, m
+    bool kneeling = false;                 // on hands and knees, where each gap counts from how that part rests
 };
 
 class SoundFeel {
 public:
-    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, LoopCount };
+    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, Dragging, Sinking, Sweeping, LoopCount };
     double level[LoopCount] = {};  // 0..1
     double pitch = 1;              // playback speed for the loops that come from the board
 
@@ -34,7 +39,9 @@ public:
     // Each kind of fall has its own, heard when the body meets the snow, in the order of Fall. A body
     // that is thrown up and lands again is Puffed.
     // Going over the nose is Puffed and OverEdged together.
-    enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, HitCount };
+    // Crossed is a track in the snow going by underneath. Patted, Knelt and SetDown are a hand, a knee
+    // and the board of a fallen rider meeting the snow.
+    enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, Crossed, Patted, Knelt, SetDown, HitCount };
     double hit[HitCount] = {};
 
     double halfway = 0.3;      // side force at which holding is half as loud as it ever gets, g
@@ -46,13 +53,31 @@ public:
     double warnUp = 0.08;      // the same for a warning as it grows, so a twitch passes unheard, s
     double warnDown = 0.3;     // and as it fades, so that a wobble is one warning and not many, s
     double rest = 0.6;         // least time from one Caught to the next, s
+    double close = 0.06;       // how near the snow a part that stops coming down has met it, m
 
     void reset() { *this = SoundFeel{}; }
 
     // Once a frame, after the pose. Without it a fallen rider is taken to be on the snow throughout.
-    void touch(const Touching& t) { touching_ = t; told_ = true; }
+    void touch(const Touching& t) {
+        // A pose may be held for a twelfth of a second, so speeds are taken from one change to the next.
+        const bool moved = sinceTouch_ > 0.1 || !std::equal(std::begin(t.gap), std::end(t.gap), std::begin(touching_.gap), [](double a, double b) { return std::fabs(a - b) < 1e-3; });
+        if (!wasUp_ && told_ && moved && sinceTouch_ > 0) {
+            for (int i = 0; i < Touching::PartCount; ++i) {
+                const double fell = watched_ && t.kneeling == touching_.kneeling ? (touching_.gap[i] - t.gap[i]) / sinceTouch_ : 0;
+                if (fell < 0.4 * coming_[i] && coming_[i] > 0.3 && std::min(t.gap[i], touching_.gap[i]) < close) met_[i] = std::max(met_[i], coming_[i]), coming_[i] = 0;
+                else coming_[i] = std::max(fell, fell > 0 ? 0.7 * coming_[i] : 0.0);
+            }
+            watched_ = true;
+        }
+        if (moved) sinceTouch_ = 0;
+        const Touching before = touching_;
+        touching_ = t;
+        if (!moved) std::copy(std::begin(before.gap), std::end(before.gap), touching_.gap);
+        told_ = true;
+    }
 
-    void update(const State& s, const Surface& under, double dt) {
+    // `rut` is Snow::jolt, how hard a track in the snow is knocking the board, 0 to 1.
+    void update(const State& s, const Surface& under, double dt, double rut = 0) {
         std::fill(std::begin(hit), std::end(hit), 0.0);
         const bool up = s.fall == Fall::None;
         const double speed = length(s.vel), force = std::fabs(s.sideForce);
@@ -70,6 +95,10 @@ public:
             const double deep = snow * rise(under.loose, 1.0, 1.4);
             want[Powder] = deep * std::min(1.0, want[Glide] + want[Hold]);
             want[Glide] *= 1 - deep; want[Hold] *= 1 - deep;
+            want[Sinking] = snow * rise(under.loose, 0.9, 1.4) * rise(s.plunge, 0.02, 0.45);
+            // Turning faster than the ride is curving: that is the leg swinging the tail over the snow.
+            const double swung = std::fabs(s.yawRate - s.sideForce * 9.81 / std::max(2.0, speed));
+            want[Sweeping] = snow * rise(swung, 1.4, 4.5);
             want[Hard] = solid * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
 
             // Which way the rider is out of balance: past the lean the ground supports, or short of it.
@@ -88,9 +117,11 @@ public:
             // Snow running over a buried nose drags like a catch does, and louder as it goes under.
             want[Biting] = std::max(std::max(s.catching ? 1.0 : 0.0, 0.9 * rise(noseWarning(s), 0.1, 0.8)), std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
         } else if (!up && told_) {
-            want[Scrub] = std::max(0.8 * touching_.body * rise(touching_.bodySpeed, 0.2, 7), 0.6 * touching_.board * rise(touching_.boardSpeed, 0.2, 7));
+            // Clothes over snow, soft, and the hard board. Rolling over is slow, but not silent.
+            want[Dragging] = 0.9 * touching_.body * std::pow(std::min(1.0, std::max(0.0, touching_.bodySpeed - 0.15) / 6), 0.6);
+            want[Scrub] = 0.6 * touching_.board * rise(touching_.boardSpeed, 0.2, 7);
         } else if (!s.airborne) {
-            want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
+            want[Dragging] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
         edge_ = s.edge;
         const auto toward = [&](double time) { return 1 - std::exp(-dt / time); };
@@ -109,7 +140,13 @@ public:
             hit[Puffed] = hard * deep;
             hit[Landed] = hard * std::max(0.0, snow - deep);
             hit[Clapped] = hard * solid;
+            sinceCrossed_ = 0;  // a landing covers the track it lands on
         }
+        // A track knocks once with the nose and once with the tail. It is heard at the top of each knock.
+        sinceCrossed_ += dt;
+        if (rut < rut_ && rising_ && rut_ > 0.07 && up && !s.airborne && sinceCrossed_ > 0.07) hit[Crossed] = std::min(0.7, 0.1 + 1.2 * (rut_ - 0.07)), sinceCrossed_ = 0;
+        rising_ = rut > rut_ || (rut == rut_ && rising_);
+        rut_ = rut;
         if (!up && wasUp_) awaited_ = true, clear_ = 0, thrownAt_ = speed;
         if (!up) {
             // A trunk is hit there and then. Anything else is heard as the body comes down.
@@ -117,7 +154,18 @@ public:
             else if (!awaited_ && told_ && touching_.body > 0.5 && clear_ > 0.12) hit[Puffed] = std::min(1.0, falling_ / 5);
             if (touching_.body < 0.2) clear_ += dt, falling_ = std::max(0.0, touching_.into);
             else if (touching_.body > 0.5) clear_ = 0;
-        } else awaited_ = false;
+            for (int i = 0; i < Touching::PartCount; ++i) {
+                const int kind = i <= Touching::HandR ? Patted : i <= Touching::KneeR ? Knelt : SetDown;
+                since_[i] += dt;
+                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], std::min(1.0, 0.12 + met_[i] / 7)), since_[i] = 0;
+                met_[i] = 0;
+            }
+        } else {
+            awaited_ = watched_ = false;
+            std::fill(std::begin(coming_), std::end(coming_), 0.0);
+            std::fill(std::begin(met_), std::end(met_), 0.0);
+        }
+        sinceTouch_ += dt;
         if (up && s.airborne) falling_ = -dot(s.vel, s.up), airTime_ = s.airTime;
         wasUp_ = up; wasCatching_ = s.catching; wasAirborne_ = s.airborne;
     }
@@ -131,6 +179,9 @@ private:
     Touching touching_;
     double clear_ = 0, thrownAt_ = 0;  // how long the body has been off the snow, s, and the speed it fell at
     bool told_ = false, awaited_ = false;
+    double sinceTouch_ = 0, coming_[Touching::PartCount] = {}, met_[Touching::PartCount] = {}, since_[Touching::PartCount] = {};  // each part: how fast it is coming down, and how fast it just met the snow, m/s
+    bool watched_ = false, rising_ = false;
+    double rut_ = 0, sinceCrossed_ = 1e9;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;

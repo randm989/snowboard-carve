@@ -27,6 +27,12 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Scrub;
 	/** Deep snow, in place of gliding and holding. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Powder;
+	/** A fallen body sliding or rolling. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Dragging;
+	/** Deep snow packing down as the board goes deeper into it. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Sinking;
+	/** The tail swung round the front foot. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Sweeping;
 	/** Ice and metal. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hard;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Wind;
@@ -41,6 +47,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Landed;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Puffed;
 	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Clapped;
+
+	/** A track in the snow going by under the board. */
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Crossed;
+	/** A hand, a knee and the board of a fallen rider meeting the snow, tumbling or getting up. */
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Patted;
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Knelt;
+	UPROPERTY(Config, EditAnywhere, Category = "Hits") TSoftObjectPtr<USoundBase> Setdown;
 
 	/** One for each kind of fall, in the order of board::Fall. */
 	UPROPERTY(Config, EditAnywhere, Category = "Falls") TSoftObjectPtr<USoundBase> Washed;
@@ -88,8 +101,8 @@ public:
 	void Reset();
 	/** Once a frame, after the pose: what of a fallen rider is on the snow. */
 	void Touch(const board::Touching& Touching) { Feel.touch(Touching); }
-	/** After each step of the simulation. */
-	void Step(const board::State& State, const board::Surface& Under, double DeltaSeconds);
+	/** After each step of the simulation. Rut is board::Snow::jolt. */
+	void Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
 	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
 	/** How loud everything is now, settings and mute included. */

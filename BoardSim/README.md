@@ -197,7 +197,9 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
-In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. Deep snow has a loop of its own, *powder*.
+In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
+
+Deep snow has a loop of its own, *powder*, and *sinking* while the board goes deeper (`State::plunge`). *Sweeping* is the tail swung round the front foot: turning faster than the ride is curving. *Crossed* is a track going by underneath, once for each knock. For that, pass `Snow::jolt` as the last argument of `update`.
 
 Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, a small hop is quiet, and each kind of fall has its own.
 
