@@ -263,6 +263,14 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf
 	}
 	if (Coat)
 	{
+		// The board, the clothes, the scarf and the rest are separate slots of the same paint.
+		for (int32 Slot = 1; Slot < Figure->GetNumMaterials(); ++Slot)
+		{
+			if (Figure->GetMaterial(Slot) != Coat)
+			{
+				Figure->SetMaterial(Slot, Coat);
+			}
+		}
 		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(board::daylights[Light].onRider(Map.at(At.X, At.Y))));
 		const float* Dye = scarf::of(Scarf).worn;
 		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
