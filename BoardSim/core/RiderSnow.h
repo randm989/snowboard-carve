@@ -14,7 +14,7 @@ inline constexpr struct { Bone bone; double radius; } bulk[] = {
 
 // Call each frame after Animator::update. Does nothing while the rider is up.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
-    if (s.fall == board::Fall::None) return;
+    if (s.fall == board::Fall::None || animator.movedOn()) return;
     const Vec3 right = cross(s.up, s.heading);
     std::vector<board::Limb> limbs;
     const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos - s.up * snow.sink + s.heading * p.x + right * p.y + s.up * p.z, radius}); };

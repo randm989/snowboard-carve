@@ -201,6 +201,8 @@ public:
     Figure figure() const { return shaken(now_); }
     const Ragdoll& ragdoll() const { return doll_; }
     const BoardFlex& boardFlex() const { return flex_; }
+    // holdBack has just moved the ride to where the rider gets up, so until the next update `pose` is not where the ride is.
+    bool movedOn() const { return up_ == Up::Crawling && upTime_ == 0; }
 
 private:
     static constexpr double pi = 3.14159265358979;
