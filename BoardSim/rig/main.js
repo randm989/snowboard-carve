@@ -296,7 +296,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
-const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
+const HOLD_AFTER = 0.1, RAMP = 2, CROSS = 10;
 const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
 const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis();
 const limit = v => Math.max(-1, Math.min(1, v));

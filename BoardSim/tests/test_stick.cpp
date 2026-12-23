@@ -42,6 +42,12 @@ int main() {
         CHECK(stick.across(1, 1) == StickLean::Right && stick.across(1, -1) == StickLean::Left && stick.along(true, -1) == StickLean::Down, "the older way names the board's own sides");
     }
 
+    for (double turned : {-50.0, 50.0}) {  // the tail swung out: up is still onto the front foot, not a fall down the hill
+        BoardSim b = across(turned / DEG); StickLean stick; stick.reset({1, 0, 0});
+        const Input up = stick.aim({0, 0, 0, 0, 0.9}, b.s, wide, DT);
+        CHECK(up.fore > 0.8 && std::fabs(up.lean) < 0.1, "board %3.0f degrees: pushing up puts the weight on the front foot (%.2f) and leans to no side (%.2f)", turned, up.fore, up.lean);
+    }
+
     std::printf("\nOn the hill\n");
     {   // a stick held to the side through a turn, both ways
         double end[2][2];
@@ -71,6 +77,19 @@ int main() {
             b.step({in.lean, side < 0 ? edge : 0, side > 0 ? edge : 0, in.twist, in.fore}, {b.s.up, b.s.pos, surfaces::groomed}, DT);
         }
         CHECK(b.s.fall == Fall::None && length(b.s.vel) <= 0.4, "a stop from %2.0f m/s on the %s edge, pulling back: %.1f s and %.0f m", speed, side > 0 ? "right" : "left", i * DT, b.s.pos.x);
+    }
+    for (const double speed : {5.0, 8.0}) {  // stick held up, the tail flicked from side to side twice a second, the edge let off as the board comes through
+        BoardSim b = across(0, speed); StickLean stick; stick.reset({1, 0, 0});
+        double hand = 0, swung = 0; int i = 0, flicks = 0;
+        for (; i < 720 && b.s.fall == Fall::None; ++i) {
+            const double way = i / 60 % 2 ? -1 : 1, turned = std::atan2(b.s.heading.y, b.s.heading.x) * DEG;
+            if (i > 0 && i % 60 == 0) swung += std::fabs(turned), ++flicks;
+            const double slides = std::asin(std::max(-1.0, std::min(1.0, b.s.slip / std::max(1.0, length(b.s.vel))))) * DEG, wanted = std::max(-1.0, std::min(1.0, -slides / 30));
+            hand += std::max(-0.14, std::min(0.14, wanted - hand));
+            const Input in = stick.aim({0.25 * hand, 0, 0, std::max(-1.0, std::min(1.0, (way * 45 - turned) / 20)), 0.95}, b.s, wide, DT);
+            b.step({in.lean, std::max(0.0, -hand) * 0.35, std::max(0.0, hand) * 0.35, in.twist, in.fore}, {b.s.up, b.s.pos, surfaces::groomed}, DT);
+        }
+        CHECK(b.s.fall == Fall::None && swung / flicks > 30, "flicking the tail every half second at %.0f m/s: %.0f degrees to each side, %s", speed, swung / flicks, b.s.fall == Fall::None ? "still up" : "down");
     }
     {   // the way the ride is going against what the camera shows
         double worst = 0, sum = 0; int n = 0;
@@ -106,8 +125,8 @@ int main() {
             b.step({0.3 * std::min(1.0, i / 20.0) * b.s.travel, 0, edge, turned < 1.25 ? 1.0 : 0, 0}, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
             if (i % 2) eye.update(b.s, b.s.pos, {}, c, 2 * DT);
             const Vec3 look = eye.target - eye.eye;
-            StickLean copy = stick; const Input up = copy.aim({0, 0, 0, 0, 1}, b.s, 0, 0);
-            const double shown = turned + std::atan2(up.lean * b.s.travel, up.fore * b.s.travel);
+            StickLean copy = stick; const Input back = copy.aim({0, 0, 0, 0, -1}, b.s, 0, 0);
+            const double shown = turned + std::atan2(-back.lean * b.s.travel, -back.fore * b.s.travel);
             worst = std::max(worst, std::fabs(std::remainder(shown - std::atan2(look.y, look.x), 6.283185307)) * DEG);
         }
         CHECK(b.s.fall == Fall::None && worst < 25, "stopping from %.0f m/s they differ by %.0f degrees at most", speed, worst);

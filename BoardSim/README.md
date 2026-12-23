@@ -21,6 +21,10 @@ The matching lean depends on speed as well as edge, because the same edge pulls 
 
 `Input::twist` is one foot pushing while the other pulls. It has to beat the friction under the base, so on a flat board on snow it does almost nothing. Lean and an uphill edge put weight behind it and lift the base clear, and then it pivots the board. An edge that is cutting resists it. On slippery metal the same sums let a flat board spin.
 
+Where the weight sits along the board changes that. Over the front foot, the tail comes off the snow and the back leg swings it round, so neither the base nor the edge holds it: a flick turns the board about 60 degrees in 0.3 s, on a flat board too. Let the edge off as the board comes through straight, or it catches. Over the back foot a twist does about half of what it does evenly weighted, but the raised nose meets bumps first and takes about half of them. `BoardSim::overFoot` says how far the weight has gone, and it moves with the stick, never in a step.
+
+The body and the feet are quick (`leanSpeed`, `edgeTime`, `quickFeet`). The board weighs next to nothing beside the rider, so most of a change of lean is the feet sliding it to the other side: about 0.2 s for the edge and 0.3 s for the body. What the rider can absorb (`balance`) has nothing to do with it.
+
 The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
@@ -117,7 +121,7 @@ The model itself is not in this repository.
 
 ## Forward and back, and soft snow
 
-`core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. The older way, across the board, is a setting, and V or Triangle changes it during a ride. `tests/test_stick.cpp` checks both.
+`core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. Pushing up goes to the front foot for as long as the board points within about 60 degrees of that way, so the tail can be flicked about with the stick held up. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. The older way, across the board, is a setting, and V or Triangle changes it during a ride. `tests/test_stick.cpp` checks both.
 
 `Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
 

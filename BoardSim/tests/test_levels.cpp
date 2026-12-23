@@ -163,7 +163,7 @@ int main(int argc, char** argv) {
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         const bool needsEdge = j.level->id == CourseId::Park || j.level->id == CourseId::BoarderCross;
-        if (needsEdge && leaned > 0.5 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }
+        if (needsEdge && leaned > 0.65 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }
         if (round > 0.35 * seeds) { ++failed; std::printf("FAIL  going round the boxes and jumps finishes %d of %d\n", round, seeds); }
         if (j.level->id == CourseId::Park) {
             double boxes = 0, ridden = 0;

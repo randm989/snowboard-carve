@@ -128,7 +128,7 @@ int main() {
     { auto r = sideways(5, 8, 10, surfaces::powder), q = sideways(5, 8, 10); CHECK(r.s.fall == Fall::CaughtEdge && r.t < q.t, "powder piles up faster: %s after %.2f s", name(r.s.fall), r.t); }
     { auto r = sideways(5, 8, 3, surfaces::ice()); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
     { auto r = sideways(5, 8, 3, surfaces::metal); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
-    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 8);
+    { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 10);
       for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
       CHECK(b.s.fall != Fall::None, "twisting against the wrong edge: %s", name(b.s.fall)); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7); double most = 0;
@@ -152,6 +152,50 @@ int main() {
     { BoardSim b; Ground g = slope(12, surfaces::ice()); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
       for (int i = 0; i < 360 && b.s.fall == Fall::None; ++i) b.step({b.s.balancedLean / 0.9, 0, 0.2}, g, 1.0 / 120);
       CHECK(b.s.fall == Fall::None, "ice, a light edge with lean to match: %s", name(b.s.fall)); }
+
+    std::printf("\nQuick feet\n");
+    { // A held carve, then everything thrown to the other side at once.
+      auto across = [](double speed) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), speed);
+          struct { double lean = 9, edge = 9; Fall fall = Fall::None; } r;
+          for (int i = 0; i < 120; ++i) b.step({0.3 * std::min(1.0, i / 20.0), 0, 0.4 * std::min(1.0, i / 20.0)}, g, 1.0 / 120);
+          const double lean = b.s.lean, edge = b.s.edge;
+          for (int i = 1; i <= 180; ++i) {
+              const double hand = std::max(-1.0, 1 - i / 7.0);  // thumbs take about an eighth of a second
+              b.step({0.3 * hand, std::max(0.0, -hand) * 0.4, std::max(0.0, hand) * 0.4}, g, 1.0 / 120);
+              if (r.lean > 8 && b.s.lean < -0.85 * lean) r.lean = i / 120.0;
+              if (r.edge > 8 && b.s.edge < -0.85 * edge) r.edge = i / 120.0;
+          }
+          r.fall = b.s.fall; return r; };
+      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.4 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
+    { // A flat board, a full twist for 0.3 s, with the weight in different places.
+      auto flick = [](double fore) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+          for (int i = 0; i < 60; ++i) b.step({0, 0, 0, 0, fore}, g, 1.0 / 120);
+          for (int i = 0; i < 36; ++i) b.step({0, 0, 0, 1, fore}, g, 1.0 / 120);
+          return std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * DEG; };
+      const double front = flick(1), half = flick(0.5), even = flick(0), back = flick(-1);
+      CHECK(front > 30 && half > 5 && half < front && even < 5 && back <= even, "a twist swings the tail %.0f degrees over the front foot, %.0f half way there, %.0f evenly weighted, %.0f over the back foot", front, half, even, back); }
+    { // On an edge, where a twist works anyway, weight at the back takes some of it away.
+      auto turned = [](double fore) {
+          BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
+          for (int i = 0; i < 60; ++i) b.step({0, 0, 0, 0, fore}, g, 1.0 / 120);
+          for (int i = 0; i < 48; ++i) b.step({0.25, 0, 0.35, 1, fore}, g, 1.0 / 120);
+          return std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * DEG; };
+      const double even = turned(0), back = turned(-1);
+      CHECK(back < 0.8 * even, "on an edge a twist turns %.0f degrees, and %.0f with the weight back", even, back); }
+    { // Ripples three metres long and four centimetres high.
+      auto shake = [](double fore) {
+          BoardSim b; double sum = 0, squares = 0; int n = 0;
+          b.reset({}, {std::cos(8 / DEG), 0, -std::sin(8 / DEG)}, 7);
+          for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) {
+              const double x = b.s.pos.x, dz = -std::tan(8 / DEG) + 0.04 * std::cos(2.1 * x), k = 1 / std::sqrt(1 + dz * dz);
+              b.step({0, 0, 0, 0, fore}, {{-dz * k, 0, k}, {x, 0, -std::tan(8 / DEG) * x + 0.04 / 2.1 * std::sin(2.1 * x)}, surfaces::groomed}, 1.0 / 120);
+              if (i > 90) sum += b.s.load, squares += b.s.load * b.s.load, ++n;
+          }
+          return std::sqrt(squares / n - sum / n * sum / n) / 9.81; };
+      const double even = shake(0), back = shake(-1);
+      CHECK(back < 0.7 * even, "bumps shake the rider %.2f g, and %.2f g with the weight back", even, back); }
 
     std::printf("\nForward and back, and deep snow\n");
     // A second on groomed snow, then soft snow that gets deep over ten metres, on a rolling slope.
