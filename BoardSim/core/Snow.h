@@ -80,7 +80,7 @@ public:
         before_ = {};
         limbs_.clear();
         airborne_ = false;
-        met_.fill({});
+        met_.assign(met_.size(), Met{});
         rides_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
@@ -386,7 +386,7 @@ private:
     // just before the board gets there, and kept for as long as it stays under it.
     struct Met { int x = 1 << 30, y = 0; uint32_t pass = 0; float height = 0; };
     static constexpr int metSize = 64;  // cells each way, more than the board and its margin
-    std::array<Met, size_t(metSize) * metSize> met_{};
+    std::vector<Met> met_ = std::vector<Met>(size_t(metSize) * metSize);  // not inside the object, which Unreal wants small
     uint32_t pass_ = 0;
     Vec3 metAt_;
     double rides_ = 0;   // how far above or below the untouched snow the board rests, m

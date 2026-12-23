@@ -167,7 +167,7 @@ private:
     }
     void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade, double left) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
-        const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser far away, but higher than this and Ink draws an outline round it
+        const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser flat away, but higher than this and Ink draws an outline round it
         // Which side of the track is toward the sun, from -1 to 1. That wall is in shade, and the other is lit.
         const double level = std::max(1e-6, std::hypot(sun.x, sun.y)), facing = (-dy * sun.x + dx * sun.y) / (l * level);
         // Across the track: the bank, the shaded or lit wall, the floor, and the same again. Each place, how much
@@ -175,9 +175,9 @@ private:
         struct Strip { double at, floor, wall; };
         static constexpr Strip cut[] = {{-1.5, 0, 0}, {-1.05, 0, 1}, {-0.6, 1, 1}, {0.0, 1, 0}, {0.6, 1, -1}, {1.05, 0, -1}, {1.5, 0, 0}};
         static constexpr Strip band[] = {{-1, 1, 0}, {1, 1, 0}};
-        const bool near = off < 60 && std::min(a.wide, b.wide) > 0.0022 * off;
-        const Strip* strips = near ? cut : band;
-        const unsigned count = near ? 7 : 2;
+        const bool relieved = off < 60 && std::min(a.wide, b.wide) > 0.0022 * off;
+        const Strip* strips = relieved ? cut : band;
+        const unsigned count = relieved ? 7 : 2;
         const auto corner = [&](const Mark& m, const Strip& strip) {
             // Never so thin that it breaks up into dots.
             const double half = std::max(double(m.wide), 0.0022 * off) / 2 * strip.at, px = -dy / l * half, py = dx / l * half;
@@ -187,9 +187,9 @@ private:
             const double snowy = (1 - share + share * std::min(direct, 1.0) * lit) / (1 - share + share * direct);
             // The fine snow lets its own track go over its last metres, and this one comes up there.
             const double close = std::max(std::fabs(m.pos.x - centre_.x), std::fabs(m.pos.y - centre_.y)), up = 0.6 + 0.4 * smooth((close - 17.4) / 2.5);
-            const double thin = std::min(1.0, double(m.wide) / std::max(double(m.wide), 0.0022 * off)), far = near ? smooth((off - 35) / 25) : 1;
+            const double thin = std::min(1.0, double(m.wide) / std::max(double(m.wide), 0.0022 * off)), flat = relieved ? smooth((off - 35) / 25) : 1;
             const double relief = -strip.wall * facing * lit * std::min(1.0, m.deep / 0.04);  // below 0 in shade
-            const double inked = strip.floor * (0.45 + 0.55 * far) * double(m.ink) - (1 - far) * relief * (relief < 0 ? 0.45 : 0.22);
+            const double inked = strip.floor * (0.45 + 0.55 * flat) * double(m.ink) - (1 - flat) * relief * (relief < 0 ? 0.45 : 0.22);
             mesh.vertices.push_back({float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
                                      float(0.8 * snowy * (1 - inked * left * up * fade * (0.4 + 0.6 * thin)))});
         };
