@@ -56,6 +56,7 @@ inline Surface mix(const Surface& a, const Surface& b, double t) {
 namespace surfaces {
 inline constexpr Surface groomed{};
 inline constexpr Surface powder{0.06, 0.14, 0.8, 1.4};
+inline constexpr Surface medium{0.06, 0.14, 0.75, 1.4, 0.2};  // soft enough to land in, too shallow to lose the nose in
 inline constexpr Surface deep{0.06, 0.14, 0.7, 1.4, 0.5};  // powder that nobody has packed down
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
@@ -128,7 +129,8 @@ struct Tuning {
     // Soft snow. Planing is what 0.36 m^2 of base gets from throwing 130 kg/m^3 of snow downward,
     // with a rider of 80 kg. The rest is chosen for feel.
     double bearing = 1.0;         // load that sinks the board half way through soft snow, in g
-    double sinkTime = 0.25;       // how fast the board finds its depth, s
+    double squeeze = 1.0;         // what it takes to press snow together, in g per m/s
+    double sinkTime = 0.25;       // how fast the board tips when the snow gives more at one end, s
     double padArm = 0.36;         // board centre to the middle of its front or back half, m
     double planing = 0.060;       // lift for each radian the board is tipped up against the snow, in g per (m/s)^2
     double tipHeight = 0.10;      // how far the nose and tail are raised, m
@@ -171,6 +173,8 @@ struct State {
     double push = 0;          // sideForce averaged over the last moments, in g
     double catchImpulse = 0;  // recent speed lost to a leading edge, m/s, signed
     double sink = 0;          // how deep the middle of the board is in soft snow, m
+    double plunge = 0;        // how fast it is going deeper, m/s
+    double lift = 0;          // share of the load carried by planing, in g
     double trim = 0;          // how far the board is tipped nose up in it, rad
     double buried = 0;        // snow over the tip that leads, m
     double nosePush = 0;      // how hard that snow holds the board back, in g
@@ -212,13 +216,12 @@ private:
 
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
-            if (height <= 0) s.airborne = false;
+            if (height <= 0) s.airborne = false, s.sink = std::min(-height, ground.surface.depth);
         } else if (height > 0.10) {
             leaveGround();
         }
         if (!s.airborne) {
-            const double closing = -dot(s.vel, n);  // positive into the ground
-            const double raw = -dot(gravity, n) + closing / dt;
+            const double raw = support(ground.surface, -dot(gravity, n), -dot(s.vel, n), dt);
             if (s.load < 0) s.load = -dot(gravity, n);
             s.load += (raw - s.load) * (1 - std::exp(-dt / tune.absorbTime));
             if (s.load <= 0) leaveGround();
@@ -337,6 +340,26 @@ private:
         if (std::max(std::fabs(s.lean), std::fabs(s.pitch)) > tune.fallAngle) s.fall = cause();
     }
 
+    // What the ground pushes back with, m/s^2, against `pressing` and against the speed `closing` at
+    // which the rider arrives. Something firm stops them at once and the legs do the rest. Soft
+    // snow lets the board go down into it, pushing back harder the more of it is squeezed, and
+    // against being thrown aside, so the deeper it is the longer and gentler the stop. Then it
+    // lifts the rider back up to where it carries them. With no depth the two are the same.
+    double support(const Surface& under, double pressing, double closing, double dt) {
+        const double g = tune.gravity, most = under.depth;
+        const double down = s.plunge + closing, from = std::min(s.sink, most);
+        const double aside = down > 0 ? g * (tune.squeeze + tune.planing * (down + length(s.vel))) : 0;  // it pushes, but does not hold on
+        // Solved for where the board is at the end of the step, so that no snow is too stiff for it.
+        const double a = down + (pressing - s.lift * g) * dt + from / dt + aside * dt * from / dt;
+        const double b = 1 / dt + aside, k = tune.bearing * g * dt;
+        double to = 0;
+        if (a > 0) { const double q = a + b * most + k; to = 2 * a * most / (q + std::sqrt(q * q - 4 * a * b * most)); }
+        const double before = s.plunge;
+        s.plunge = (to - from) / dt;
+        s.sink = to;
+        return pressing + (before + closing - s.plunge) / dt;
+    }
+
     void moveFeet(const Input& in, double dt) {
         const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
         const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
@@ -349,8 +372,8 @@ private:
         s.pitchTarget += clamp(clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, -tune.foreSpeed * dt, tune.foreSpeed * dt);
     }
 
-    // Soft snow under the board. Each half sinks until the snow under it carries its share of the
-    // load, and it firms up toward whatever lies below. Moving, a board that is tipped up is also
+    // Soft snow under the board. `support` finds how deep the middle of it goes. Here the half that
+    // carries more goes deeper than the other. Moving, a board that is tipped up is also
     // lifted, so it planes, and the raised tip that leads is lifted most. Once that tip is under,
     // snow runs over the top of it instead, which holds it back and presses it deeper.
     // Returns the drag of getting through the snow, m/s^2.
@@ -360,7 +383,7 @@ private:
         double& lead = noseLeads ? s.noseSink : s.tailSink;
         double& rear = noseLeads ? s.tailSink : s.noseSink;
         const double most = under.depth;
-        lead = std::min(lead, most); rear = std::min(rear, most);
+        const double tipped = lead - rear;
         const double up = (rear - lead) / (2 * tune.padArm);  // tipped up toward where it is going
         s.buried = std::max(0.0, lead - up * tune.padArm / 2 - tune.tipHeight);
         const double over = smooth(s.buried / 0.12);
@@ -371,13 +394,15 @@ private:
         const double liftRear = tune.planing * fast * 0.5 * up * wet;
         // Where the feet press, as a share of the way to the leading half.
         const double toLead = clamp((s.press + tune.frontFoot * s.pitchTarget / tune.maxFore) / tune.padArm, -1, 1) * (noseLeads ? 1 : -1);
-        const auto settle = [&](double& depth, double carries, double lift) {
+        const auto rests = [&](double carries, double lift) {
             const double left = std::max(0.0, carries - lift);
-            depth += (most * left / (tune.bearing / 2 + left) - depth) * (1 - std::exp(-dt / tune.sinkTime));
+            return most * left / (tune.bearing / 2 + left);
         };
-        settle(lead, weight * (1 + toLead) / 2, liftLead);
-        settle(rear, weight * (1 - toLead) / 2, liftRear);
-        s.sink = (lead + rear) / 2;
+        const double tips = rests(weight * (1 + toLead) / 2, liftLead) - rests(weight * (1 - toLead) / 2, liftRear);
+        const double apart = clamp(tipped + (tips - tipped) * (1 - std::exp(-dt / tune.sinkTime)), -2 * s.sink, 2 * s.sink);
+        lead = std::min(most, s.sink + apart / 2);
+        rear = std::min(most, s.sink - apart / 2);
+        s.lift = std::min(liftLead, weight * (1 + toLead) / 2) + std::min(liftRear, weight * (1 - toLead) / 2);  // neither half can lift the other's share
         s.trim = (s.tailSink - s.noseSink) / (2 * tune.padArm);
         // Pressing a trench takes work, and lift leans back by as much as the board is tipped.
         const double lift = clamp(liftRear + std::max(0.0, liftLead), 0, weight);
@@ -417,6 +442,9 @@ private:
         s.airborne = true;
         s.airTime = 0;
         s.load = 0;
+        s.vel = s.vel - s.up * s.plunge;
+        s.pos = s.pos - s.up * s.sink;
+        s.plunge = s.lift = 0;
         s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = 0;
         s.noseSink = s.tailSink = s.sink = s.trim = s.buried = s.nosePush = s.foreStrain = 0;
         s.catching = false;
@@ -456,7 +484,6 @@ private:
     void slide(const Vec3& downhill, double load, const Ground& ground, const Vec3& n, double dt) {
         const double speed = length(s.vel);
         const double drag = (tune.slideFriction + tune.bearing * ground.surface.depth) * load * dt;  // deep snow stops a body sooner
-       
         s.vel = speed > drag ? s.vel * (1 - drag / speed) + downhill * dt : Vec3{};
         s.strain = s.sideForce = s.foreStrain = s.nosePush = 0;
         s.catching = false;
@@ -468,6 +495,11 @@ private:
         s.pos = s.pos - n * dot(s.pos - ground.point, n);
     }
 };
+
+// How plainly the nose can be felt going under, 0 to 1. It comes well before the fall.
+inline double noseWarning(const State& s) {
+    return s.fall != Fall::None ? 0 : std::min(1.0, s.buried * length(s.vel));
+}
 
 // Where a rider who knows this snow keeps their weight, as Input::fore: centred on anything firm,
 // further back the deeper it is, and right back once the nose starts to go under. For scripted riders.

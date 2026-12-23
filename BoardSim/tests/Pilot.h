@@ -65,7 +65,8 @@ public:
         ++tick_;
         for (double& w : wander_) w += -w * dt / 0.4 + (random() - 0.5) * std::sqrt(24 * dt / 0.4);  // unit size, 0.4 s long
         return {hand(lean_, wantLean_ * s.travel + wander_[0] * k_.noise, dt), hand(left_, std::max(0.0, -feet_), dt),
-                hand(right_, std::max(0.0, feet_), dt), hand(twist_, twistWant_, dt)};
+                hand(right_, std::max(0.0, feet_), dt), hand(twist_, twistWant_, dt),
+                hand(fore_, foreFor(s, c_.surfaceAt(x_ + s.vel.x * 0.3, y_ + s.vel.y * 0.3)), dt)};
     }
 
 private:
@@ -81,7 +82,7 @@ private:
     std::vector<double> told_;  // sideways push it expected from its own feet, over the last moments
     size_t tick_ = 0;
     double wander_[3] = {};
-    double lean_ = 0, left_ = 0, right_ = 0, twist_ = 0;               // thumbs
+    double lean_ = 0, left_ = 0, right_ = 0, twist_ = 0, fore_ = 0;               // thumbs
     double wantLean_ = 0, feet_ = 0, twistWant_ = 0;                   // where they are going
     double x_ = 0, y_ = 0, v_ = 0, course_ = 0, across_ = 0, yaw_ = 0;  // where it believes it is
     double load_ = 9.81, roll_ = 0, leanWas_ = 0;

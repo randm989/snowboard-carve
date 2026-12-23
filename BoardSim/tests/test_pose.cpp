@@ -89,8 +89,8 @@ int main() {
         else for (double z : {middle, half, nose}) check(std::fabs(z) < 0.016, where + ": the sole is " + std::to_string(z * 1000) + " mm off the snow");
     }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
-    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
-    for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {
+    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
+    for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) {
         const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes");
         board::State s;
         board::Tuning tune;
@@ -112,10 +112,10 @@ int main() {
     }
     // Real falls at speed on real ground, bumps, banks and trees included. The body lands on the
     // snow, stays with the ride, ends up still, and is the same every time.
-    std::array<std::array<Vec3, 4>, 11> shapes{};
+    std::array<std::array<Vec3, 4>, 13> shapes{};
     for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun, board::CourseId::Park}) {
         const board::Course course(id);
-        for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
+        for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
             const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes") + " at " + std::to_string(int(speed)) + " m/s on level " + std::to_string(int(id));
             const board::Ground start = course.sample(20, 1);
             board::BoardSim sim;
@@ -151,7 +151,7 @@ int main() {
         }
     }
     // Each kind has to read as itself, both ways. A crumple or a collision goes the same way from either edge.
-    for (int side : {0, 1}) for (int a = 1; a <= 5; ++a) for (int b = a + 1; b <= 5; ++b) {
+    for (int side : {0, 1}) for (int a = 1; a <= 6; ++a) for (int b = a + 1; b <= 6; ++b) {
         double apart = 0;
         for (size_t i = 0; i < 4; ++i) apart += length(shapes[size_t(a * 2 + side - 1)][i] - shapes[size_t(b * 2 + side - 1)][i]);
         check(apart > 0.8, std::string(names[a]) + " and " + names[b] + " look alike: " + std::to_string(apart));

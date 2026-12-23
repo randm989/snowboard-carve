@@ -13,8 +13,8 @@ inline constexpr int inputSize = 64, outputSize = 48;                      // re
 enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, Options = 0x2000 };
 
 struct Pad {
-    double leftX = 0, leftY = 0, rightX = 0;  // -1..1, right and down are positive
-    double l2 = 0, r2 = 0;                    // 0..1
+    double leftX = 0, leftY = 0, rightX = 0, rightY = 0;  // -1..1, right and down are positive
+    double l2 = 0, r2 = 0;                                // 0..1
     uint32_t buttons = 0;
 };
 
@@ -24,6 +24,7 @@ inline bool read(const uint8_t* report, int size, Pad& pad) {
     pad.leftX = stick(report[1]);
     pad.leftY = stick(report[2]);
     pad.rightX = stick(report[3]);
+    pad.rightY = stick(report[4]);
     pad.l2 = report[5] / 255.0;
     pad.r2 = report[6] / 255.0;
     // The D-pad comes as a direction, clockwise from up, with 8 for none.

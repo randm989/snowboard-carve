@@ -12,6 +12,7 @@
 #include "levels/LongCarve.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
+#include "levels/Powder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
 #include "levels/Wall.h"
@@ -19,7 +20,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder };
 
 struct Level {
     CourseId id;
@@ -41,6 +42,7 @@ inline constexpr Level levels[] = {
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Too steep to point it straight down. Scrub speed in every turn.", levels_::wall},
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes down the left, jumps down the right. Ride metal flat.", levels_::park},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow, small bumps, and trees that close in further down.", levels_::treeRun},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with rollers between them. The blue bank is icy.", levels_::boarderCross},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "One long run from the summit to the lodge.", levels_::topToBottom},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "Three kilometres of open mountain. Follow worn snow into the trees.", levels_::openMountain},

@@ -235,6 +235,7 @@ private:
         double depth = std::sqrt(2 * force * slope / (strength * len));
         if (depth >= width * slope) depth = force / (strength * len * width) + width / 2 * slope;
         depth = std::min(depth, 0.30);
+        if (ground.surface.depth > 0) depth = std::max(depth, s.sink);  // deep snow, where the ride itself says how far
 
         const double slip = dot(s.vel, right), speed = length(s.vel);
         const double half = width / 2, reach = std::hypot(len / 2, half) + 0.05;
@@ -248,7 +249,7 @@ private:
                 if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
                 // Nose and tail curve up out of the snow.
                 const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
-                const double base = -depth + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
+                const double base = std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
                 const double over = at(ix, iy).height - base;
                 if (over <= 0 || !inside(ix, iy)) continue;
                 Cell& c = edit(ix, iy);
@@ -266,7 +267,7 @@ private:
         // The base pushes snow away from the edge that is in it, and a skidding board pushes it
         // the way it slides. A landing squeezes it out on both sides.
         const double carving = smooth(speed / 10) * smooth(std::fabs(tilt) / 0.4);
-        const double thrown = std::min(0.8, tune.carveThrow * carving + tune.shoveThrow * smooth(std::hypot(slip, drive_) / 4));
+        const double thrown = std::min(0.8, tune.carveThrow * carving + tune.shoveThrow * smooth(std::hypot(slip, drive_) / 4) + 0.5 * bow(s));
         const double away = std::fabs(slip) > 0.3 ? (slip < 0 ? -1 : 1) : -side;
         loft_ += moved * thrown;
         const double shoved = moved * (1 - thrown);
@@ -281,9 +282,12 @@ private:
             drop(p.x, p.y, shoved / spots);
         }
         settle(s.pos, reach + 0.3);
-        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * carving, half);
+        launch(s, right, away, std::fabs(slip) * 1.15 + speed * 0.22 * std::max(carving, bow(s)), half);
         return depth;
     }
+
+    // How much the leading tip throws up as it ploughs through deep snow, 0 to 1.
+    static double bow(const State& s) { return smooth(length(s.vel) / 9) * std::max(0.4 * smooth(4 * s.sink), smooth(s.buried / 0.05)); }
 
     void drop(double x, double y, double volume) {
         const int ix = index(x), iy = index(y);
@@ -325,8 +329,9 @@ private:
             // Most of it leaves from under the back foot, where the board bears hardest. A
             // landing throws from the whole length.
             const bool squeezed = random() < both;
-            const double u = (!squeezed && random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * tune.boardLength * s.travel;
-            const double way = squeezed && random() < 0.5 ? -away : away, push = squeezed ? drive_ * 0.8 : out;
+            const bool ahead = random() < bow(s);  // over the front of the board, into the rider's face
+            const double u = (ahead ? random(0.35, 0.55) : !squeezed && random() < 0.7 ? random(-0.5, 0.0) : random(-0.5, 0.5)) * tune.boardLength * s.travel;
+            const double way = (squeezed || ahead) && random() < 0.5 ? -away : away, push = squeezed ? drive_ * 0.8 : out;
             throwGrain(s.pos + s.heading * u + right * (way * half) + s.up * 0.03,
                        right * (way * push * random(0.4, 1.1)) + s.up * (push * random(0.25, 0.95) + random(0.2, 0.7)) + s.vel * random(0.25, 0.65), each);
         }

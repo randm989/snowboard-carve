@@ -24,7 +24,7 @@ inline int lightFor(CourseId id) {
     switch (id) {
     case CourseId::Park: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
     case CourseId::LongCarve: case CourseId::Wall: return Evening;
-    case CourseId::TreeRun: return Snowfall;
+    case CourseId::TreeRun: case CourseId::Powder: return Snowfall;
     default: return Morning;
     }
 }

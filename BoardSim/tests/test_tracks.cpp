@@ -51,10 +51,11 @@ int main() {
     Mountain m;
     if (!m.load(data.data(), data.size())) { std::printf("FAIL  the saved mountain loads\n"); return 1; }
 
-    struct Result { Down first, last; double once = 0, five = 0, all = 0; int most = 0; };
+    struct Result { Down first, last; double once = 0, five = 0, all = 0; int falls = 0; };
     std::vector<size_t> lines;
     for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed) lines.push_back(i);
     std::vector<Result> own(lines.size()), more(lines.size());  // a new line in untouched snow, and more rides on a worn one
+    const int rides = 20;
     std::vector<std::thread> crew;
     for (size_t w = 0; w < 4; ++w)
         crew.emplace_back([&, w] {
@@ -64,11 +65,10 @@ int main() {
                 if (job % 2 == 0) mine.wear = Wear{};
                 Tracks tracks;
                 Result& r = (job % 2 == 0 ? own : more)[job / 2];
-                const int rides = 20;
                 for (int n = 0; n < rides; ++n) {
                     r.last = ride(mine, t, 1.2 * (grow::chance(n, 1, 7) - 0.5), tracks);
                     if (n == 0) r.first = r.last;
-                    r.most = std::max(r.most, r.last.falls);
+                    r.falls += r.last.falls;
                     tracks.press(mine);
                     if (n == 0) r.once = packedAlong(mine, t);
                     if (n == 4) r.five = packedAlong(mine, t);
@@ -81,8 +81,9 @@ int main() {
         const Result &o = own[i], &p = more[i];
         const char* name = m.trails[lines[i]].name.c_str();
         CHECK(o.once > 0.08 && o.five > 0.3 && o.five > o.once, "%s from untouched snow: packed %.2f after one ride, %.2f after five, %.2f after twenty", name, o.once, o.five, o.all);
-        const double allowed = 3 * std::max(1.0, double(m.trails[lines[i]].points.size()) / 1500);  // a longer line has more places to fall
-        CHECK(o.most <= allowed && p.most <= allowed, "  and stays rideable: at most %d falls on a new line, %d on the old one; %.0f s then %.0f s", o.most, p.most, p.first.seconds, p.last.seconds);
+        const double allowed = 2.2 * std::max(1.0, double(m.trails[lines[i]].points.size()) / 1500);  // a longer line has more places to fall
+        const double fresh = double(o.falls) / rides, old = double(p.falls) / rides;
+        CHECK(fresh <= allowed && old <= allowed, "  and stays rideable: %.2f falls a ride on a new line, %.2f on the old one; %.0f s then %.0f s", fresh, old, p.first.seconds, p.last.seconds);
     }
 
     // One ride, saved and laid on a fresh mountain.

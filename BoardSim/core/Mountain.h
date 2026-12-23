@@ -344,12 +344,16 @@ public:
     double packed(double x, double y) const { return std::max(groomed(x, y), std::min(1.0, wear.at(x, y).packed)); }
     // How strongly to draw it. A groomed run is one smooth sheet, so it takes only a light wash.
     double shown(double x, double y) const { return std::max(groomedWash * groomed(x, y), std::min(1.0, wear.at(x, y).packed)); }
-    double groomed(double x, double y) const {
-        if (groomed_.empty()) return 0;
+    double groomed(double x, double y) const { return onGrid(groomed_, x, y); }
+    // How much soft snow has gathered at a spot, m, before anybody packs it. None while the first
+    // riders are still wearing the lines in.
+    double depthAt(double x, double y) const { return onGrid(deep_, x, y); }
+    double onGrid(const std::vector<float>& map, double x, double y) const {
+        if (map.empty()) return 0;
         const double gx = clampTo((x + beyond) / grid, 0, nx_ - 2), gy = clampTo((y + halfWidth + beyond) / grid, 0, ny_ - 2);
         const int ix = int(gx), iy = int(gy);
         const double u = gx - ix, v = gy - iy;
-        const float* a = &groomed_[size_t(ix) * size_t(ny_) + size_t(iy)];
+        const float* a = &map[size_t(ix) * size_t(ny_) + size_t(iy)];
         const float* b = a + ny_;
         return (double(a[0]) * (1 - v) + double(a[1]) * v) * (1 - u) + (double(b[0]) * (1 - v) + double(b[1]) * v) * u;
     }
@@ -433,7 +437,9 @@ public:
     Surface surfaceAt(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) return s->surface;
         if (trunkAt(x, y)) return surfaces::rock;
-        return mix(mix(surfaces::powder, surfaces::groomed, packed(x, y)), surfaces::ice(), iceAt(x, y));
+        Surface loose = surfaces::powder;
+        if (const double d = depthAt(x, y); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
+        return mix(mix(loose, surfaces::groomed, packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
     Ground sample(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) {
@@ -515,6 +521,7 @@ public:
         }
         if (!wear.load(at, end)) return false;
         settle();
+        gatherSnow();
         return true;
     }
 
@@ -524,7 +531,7 @@ private:
     static constexpr int treeOffX = int(beyond / treeTile), treeOffY = int((halfWidth + beyond) / treeTile);
     static constexpr int treeNX = int((length + 2 * beyond) / treeTile), treeNY = int((2 * halfWidth + 2 * beyond) / treeTile);
     int nx_ = 0, ny_ = 0;
-    std::vector<float> base_, groomed_;
+    std::vector<float> base_, groomed_, deep_;
     std::vector<std::vector<Tree>> trees_;
     Wear cut_;  // the same kind of map as the wear: height cut or filled for a place, and ice in place of packed snow
     std::vector<Opening> openings_;
@@ -593,6 +600,39 @@ private:
         findQuiet();
     }
     static double groomedHalf(double x) { return 13 + 5 * grow::noise(x / 210, 7.7, 51) + 16 * grow::ease((90 - x) / 90) + 25 * grow::ease((x - (length - 160)) / 120); }
+
+    // Where soft snow lies. Off the groomed runs and the worn lines there is enough nearly everywhere
+    // to land softly in, less where it is steep and slides off. Well away from them, in hollows and
+    // on slopes that are neither flat nor steep, it gets deep enough to lose the nose in. Places
+    // people look for keep clear of it, and it thickens slowly, so nobody drops into it.
+    void gatherSnow() {
+        std::vector<float> away(base_.size(), 99);  // from anything that is kept or worn firm, m
+        const auto keepOff = [&](double x, double y, double room) {
+            const double reach = room + 16;
+            const int r = int(reach / grid) + 1, ci = int((x + beyond) / grid), cj = int((y + halfWidth + beyond) / grid);
+            for (int i = std::max(0, ci - r); i <= std::min(nx_ - 1, ci + r); ++i)
+                for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
+                    float& a = away[size_t(i) * size_t(ny_) + size_t(j)];
+                    a = std::min(a, float(std::hypot(xAt(i) - x, yAt(j) - y) - room));
+                }
+        };
+        for (const Trail& t : trails)
+            for (size_t p = 0; p < t.points.size(); p += 2) keepOff(t.points[p].x, t.points[p].y, t.groomed ? groomedHalf(t.points[p].x) + 5 : 3.5);
+        for (const Place& p : places)
+            if (p.trail < 0) for (double up : {0.0, 9.0, 18.0, 25.0}) keepOff(p.x - up, p.y, up == 0 ? p.near : 5);
+        deep_.assign(base_.size(), 0);
+        for (int i = 2; i < nx_ - 2; ++i)
+            for (int j = 2; j < ny_ - 2; ++j) {
+                const auto z = [&](int a, int b) { return double(base_[size_t(i + a) * size_t(ny_) + size_t(j + b)]); };
+                const double off = double(away[size_t(i) * size_t(ny_) + size_t(j)]), clear = grow::ease(off / 5);
+                if (clear <= 0) continue;
+                const double steep = std::hypot(z(2, 0) - z(-2, 0), z(0, 2) - z(0, -2)) / (4 * grid);
+                const double hollow = z(2, 0) + z(-2, 0) + z(0, 2) + z(0, -2) - 4 * z(0, 0);  // m, positive in a dip
+                const double stays = 1 - 0.8 * grow::ease((steep - 0.42) / 0.2), gathers = grow::ease((steep - 0.08) / 0.14) * grow::ease((off - 4) / 12);
+                const double most = 0.20 + 0.32 * grow::noise(xAt(i) / 85, yAt(j) / 65, 81) + 0.12 * std::max(-1.0, std::min(1.0, hollow / 1.5));
+                deep_[size_t(i) * size_t(ny_) + size_t(j)] = float((surfaces::medium.depth + std::max(0.0, std::min(0.5, most) - surfaces::medium.depth) * gathers) * stays * clear);
+            }
+    }
 
     void findQuiet() {
         quiet.clear();

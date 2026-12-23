@@ -31,7 +31,7 @@ Running along the board's length clears the heap, because the raised tips ride o
 
 ## Balance strength
 
-`Tuning::balance` is the sideways upset a rider can absorb. A rider working their lean or feet is `braced` and has all of it. One who does nothing has only reflexes, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank. Bumps that are square to the board do not upset anyone yet, because there is no fore and aft balance.
+`Tuning::balance` is the sideways upset a rider can absorb. A rider working their lean or feet is `braced` and has all of it. One who does nothing has only reflexes, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank.
 
 ## Surfaces
 
@@ -72,7 +72,7 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 
 - **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
 - **The board** has camber at rest and springs back to it in the air. Weight presses it flat, and on edge it bows by the sidecut's depth times how steeply it is tipped, so its whole curved side meets the snow. `Figure::flex` is that bend in metres. The nose and tail bones turn about the middle, and the model is weighted to them in proportion to distance, which makes an even curve. `boardCamber` and `boardContact` must match the model.
-- **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps the five telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way. Once still, the rider breathes, then lifts the head to look about.
+- **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps them telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way, over the nose rolls with it into something soft. Once still, the rider breathes, then lifts the head to look about.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 - **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
 
@@ -98,9 +98,23 @@ The model itself is not in this repository.
 
 `core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports.
 
+## Forward and back, and soft snow
+
+`Input::fore` leans the rider over the end that leads (1) or back from it (-1): left stick up and down with a wide dead zone, or W and S. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
+
+`Surface::depth` is how much soft snow lies over something firm. Everything below follows from it, and with a depth of 0 the ride is exactly what it was without it.
+
+- **Landing:** `support()` lets the board go down into the snow, which pushes back harder the more of it is squeezed and the faster it has to be thrown aside. So a landing in deeper snow is longer and softer, and lifts the rider back up afterwards. A 2 m drop crumples the rider on packed snow and is fine in half a metre of powder. Nothing in the code knows what a landing is.
+- **Planing:** each half of the board sinks by the weight on it. A board tipped nose up is lifted by the snow it throws down, more the faster it goes, so slow riding wades and fast riding floats.
+- **The nose:** weight forward sinks the leading half. Once snow runs over the raised tip it drags, by speed and by how deep the tip is, and the rider goes over it: `Fall::OverNose`. In 0.2 m (`surfaces::medium`) a centred rider does not lose the nose. In 0.3 m and more they usually do unless they sit back, and sitting too far back is a brake.
+- **Warnings:** `noseWarning()` is felt well before the fall, as spray over the nose, a dragging sound, slow drumming in both triggers and the arms going back.
+- `foreFor()` is where a scripted rider should keep their weight.
+
+"Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
+
 ## Not modelled yet
 
-Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
+Rock that pitches you forward when the board stops dead on it, board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
 
 ## Tests
 
