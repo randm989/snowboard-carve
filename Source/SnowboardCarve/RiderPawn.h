@@ -98,6 +98,8 @@ private:
 	void MixFilm();
 	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */
 	void HoldStill(double DeltaSeconds);
+	/** Paper over the picture until the game is lit and, for a guest, the host's hill is there. */
+	void CoverStart(double DeltaSeconds);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
@@ -126,6 +128,8 @@ private:
 	bool bFellBefore = false;
 	TUniquePtr<FRideTogether> Together;
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
+	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
+	double CoveredFor = 0.0;
 	double WatchTime = 0.0;		// left over from the last frame behind a menu
 	bool bPartWay = false;		// this ride began beside a friend, so it sets no best time
 	double Steepness = 0.0; // of the course that stands

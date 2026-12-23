@@ -31,6 +31,8 @@ public:
 
 	/** -friends=host was asked for. */
 	bool HostsAtOnce() const { return bNearby && bHostAtOnce; }
+	/** -friends=join was asked for, and no host has been found yet. */
+	bool JoinsAtOnce() const { return bNearby && bJoinAtOnce; }
 
 	board::Together Session;
 

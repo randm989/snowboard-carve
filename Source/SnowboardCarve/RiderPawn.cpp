@@ -2,9 +2,12 @@
 
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "EngineGlobals.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
@@ -81,6 +84,11 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
+	if (Together->HostsAtOnce() || Together->JoinsAtOnce())
+	{
+		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
+		CoverStart(0.0);
+	}
 
 	FString Saved;
 	if (FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
@@ -112,6 +120,10 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StoreSettings();
 	Together.Reset(); // says goodbye
+	if (CoverLeft > 0.0)
+	{
+		GAreScreenMessagesEnabled = true;
+	}
 	Film->PutAway();
 	DualSense.Close();
 	Super::EndPlay(Reason);
@@ -586,9 +598,32 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
 }
 
+void ARiderPawn::CoverStart(double DeltaSeconds)
+{
+	if (CoverLeft <= 0.0)
+	{
+		return;
+	}
+	const board::Together& Session = Together->Session;
+	const bool bOnTheWay = Together->JoinsAtOnce() || Session.stage() == board::Together::Joining || (Session.stage() == board::Together::Joined && Session.course() == 0);
+	CoveredFor += DeltaSeconds;
+	if (Course && (!bOnTheWay || CoveredFor > 12.0)) // nobody may be there to join
+	{
+		CoverLeft = FMath::Max(0.0, CoverLeft - DeltaSeconds);
+	}
+	GAreScreenMessagesEnabled = CoverLeft <= 0.0; // Unreal writes about its unfinished light across the picture
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (Player && Player->PlayerCameraManager)
+	{
+		const FLinearColor Paper(FColor(231, 220, 200)); // ui::paper
+		Player->PlayerCameraManager->SetManualCameraFade(static_cast<float>(FMath::Min(1.0, CoverLeft / 0.7)), Paper, false);
+	}
+}
+
 void ARiderPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	CoverStart(FMath::Min(DeltaSeconds, 0.05f));
 	if (!Course)
 	{
 		TActorIterator<ATestCourse> Found(GetWorld());
