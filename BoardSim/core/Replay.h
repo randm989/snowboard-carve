@@ -1,5 +1,5 @@
 // A ride as a list of small moments, to play back or to send to somebody. A moment is everything that
-// RiderPose.h needs to draw a rider, in 32 bytes, and ten a second are enough: what lies between two of
+// RiderPose.h needs to draw a rider, in 34 bytes, and ten a second are enough: what lies between two of
 // them is a curve through both places at both speeds. A friend's ride over a network and your own
 // ride from yesterday are the same moments, so Ghosts.h and Friends.h both read them. Standard C++17.
 #pragma once
@@ -11,7 +11,7 @@
 namespace board {
 
 struct Moment {
-    static constexpr size_t size = 32;    // bytes
+    static constexpr size_t size = 34;    // bytes
     static constexpr int perSecond = 120; // ticks, the steps of the simulation
     static constexpr uint32_t longest = 0xffffff;  // ticks that fit, nearly 39 hours
 
@@ -31,7 +31,7 @@ struct Moment {
         for (double v : {s.pos.x, s.pos.y, s.pos.z}) put(p, whole(v * 100, 0x7fffff), 3);
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
-        for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127})
+        for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200})
             put(p, whole(v, 127), 1);
         for (double v : {s.skid * 255, s.strain * 100, s.load * 2.5}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
         return b;
@@ -63,6 +63,8 @@ struct Moment {
         s.yawRate = take(p, 1) / 20.0;
         s.sideForce = take(p, 1) / 32.0;
         m.twist = take(p, 1) / 127.0;
+        s.pitch = take(p, 1) / leanSteps;
+        s.press = take(p, 1) / 200.0;
         s.skid = *p++ / 255.0;
         s.strain = *p++ / 100.0;
         s.load = *p++ / 2.5;
@@ -94,6 +96,8 @@ struct Moment {
         s.up = s.up * (1 / length(s.up));
         s.heading = turned(p.heading, q.heading, u, s.up);
         s.lean = mix(p.lean, q.lean);
+        s.pitch = mix(p.pitch, q.pitch);
+        s.press = mix(p.press, q.press);
         s.edge = mix(p.edge, q.edge);
         s.balancedLean = mix(p.balancedLean, q.balancedLean);
         s.yawRate = mix(p.yawRate, q.yawRate);

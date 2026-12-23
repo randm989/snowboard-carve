@@ -62,7 +62,7 @@ int main() {
         }
         std::sort(off.begin(), off.end());
         const double usual = off[off.size() * 99 / 100];
-        std::printf("      %-14s %4.0f s, %3.0f KB: off by %.1f cm on average, 99%% within %.1f, most %.1f; lean %.1f deg, heading %.1f deg\n", levels[i].key, double(truth.size()) / 120, double(tape.moments.size()) * 32 / 1024, sum / double(off.size()) * 100, usual * 100, most * 100, lean * 57.3, turn);
+        std::printf("      %-14s %4.0f s, %3.0f KB: off by %.1f cm on average, 99%% within %.1f, most %.1f; lean %.1f deg, heading %.1f deg\n", levels[i].key, double(truth.size()) / 120, double(tape.moments.size() * Moment::size) / 1024, sum / double(off.size()) * 100, usual * 100, most * 100, lean * 57.3, turn);
         CHECK(usual < 0.05 && most < 0.3 && jump < 0.15, "%s plays back smoothly and in the right place", levels[i].key);
     }
 

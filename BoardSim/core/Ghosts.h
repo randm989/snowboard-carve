@@ -102,6 +102,7 @@ public:
         State s = shown_.s;
         if (blend < 1 && length(s.pos - before_) < 1) s.pos = before_ + (s.pos - before_) * blend;
         animator_.goofy = shown_.goofy;
+        animator_.scarf = animator_.lively = false;  // those are the player's
         animator_.update(s, {0, 0, 0, shown_.twist}, tuning_, dt);
         const double away = length(s.pos - me_), far = length(s.pos - eye);
         const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo)));
@@ -124,7 +125,7 @@ public:
     double strength() const { return playing_ ? strength_ : 0; }
     const std::map<std::string, Best>& bests() const { return bests_; }
 
-    // Every best ride, for the host to keep: about 19 KB for each minute of riding.
+    // Every best ride, for the host to keep: about 20 KB for each minute of riding.
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> out = {'G', 'H', 'O', '1'};
         for (const auto& b : bests_) {

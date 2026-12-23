@@ -49,6 +49,8 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 - **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
 - **The board** has camber at rest and springs back to it in the air. Weight presses it flat, and on edge it bows by the sidecut's depth times how steeply it is tipped, so its whole curved side meets the snow. `Figure::flex` is that bend in metres. The nose and tail bones turn about the middle, and the model is weighted to them in proportion to distance, which makes an even curve. `boardCamber` and `boardContact` must match the model.
+- **The board is springy:** `core/BoardFlex.h` moves the nose, the tail and the twist each on their own, on top of `Figure::flex`. A sudden load slaps the ends up and they ring for about half a second, bumps lift the end that is on them, `State::press` bends the end that is stood on and rocks the board onto it, `Input::twist` twists it between the feet, and a skid makes it chatter, most on ice.
+- **The body gives:** `core/BodyGive.h` hangs the hips, back, head and arms on springs driven by `State::load` and by the bumps under the board, so a landing goes through the legs, folds the back and then swings the arms. It reads the forces and not the landing, so snow that stops a fall slowly looks soft by itself. Neither file changes the ride. Set `Animator::lively` to false for other riders, which skips both.
 - **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps the five telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way. Once still, the rider breathes, then lifts the head to look about.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 - **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
@@ -150,6 +152,8 @@ A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show of
 
 Riding into somebody at more than `RidersTuning::hard` sets `struck`, and the host makes it a fall for the player. Somebody who runs into the player only falls themselves, and they all try to keep clear.
 
+They are made to be cheap, so that there can be many. At most `RidersTuning::real` of them, those nearest the player, ride the real physics. The rest glide along the line they mean to ride, with the lean it takes, and now and then fall. Beyond 12 m a figure is made again only with each new pose, twelve times a second. Only somebody who goes down close by gets the loose ragdoll body, and nobody but the player has a hanging scarf.
+
 `Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
 
 `core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles, like Life. Three levels of detail go by distance.
@@ -162,7 +166,7 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 
 ## Your best ride, and riding with friends
 
-`core/Replay.h` keeps a ride as moments of 32 bytes, ten a second, about 19 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.
+`core/Replay.h` keeps a ride as moments of 34 bytes, ten a second, about 20 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.
 
 `core/Ghosts.h` keeps the player's best ride down each level and along each line on the mountain, and rides it again as a pale figure. It comes out a moment ahead wherever the player crosses its path, waits for nobody and thins away when close or far off. The furthest ride is the best, then the quickest. There is no clock and no score, and "Your best ride" in Settings turns it off. A ride is dropped when its course has changed shape since. The host keeps `save()` whenever `changed` is set.
 
