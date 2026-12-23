@@ -30,6 +30,7 @@ enum Pad : uint32_t { Cross = 1, Circle = 2, Square = 4, Triangle = 8, Up = 16, 
 struct MenuInput {
     std::vector<std::string> keys;
     uint32_t pressed = 0, held = 0;       // Pad bits
+    bool holding = false;                 // the key for getting up and starting again is down
     double stickX = 0, stickY = 0;        // left stick, right and down positive
     double trigger = 0;                   // the harder pressed of the two, 0..1
     bool hasPad = false, xbox = false;    // xbox: its buttons are A, B, X and Y
@@ -84,6 +85,7 @@ struct Commands {
     int course = 0;               // ride this one freely, from 1 in the order of CourseId; 0 for no change
     int lesson = -1;              // run this one, from 0; -1 for no change
     bool restart = false;         // from the top, or the start of the lesson
+    bool getUp = false;           // off the snow, where they lie
     bool back = false;            // to the saved spot, or as restart when there is none
     bool saveSpot = false, quit = false;
     bool settingsChanged = false; // apply `settings` and store `save()`
@@ -318,6 +320,8 @@ private:
     bool high_ = false;                // the card stands in the sky, clear of a rider who is still up
     double fallen_ = 0, ended_ = 0, riding_ = 0;  // s since
     double edgeHad_ = 0;
+    static constexpr double holdFor = 0.55;  // s
+    double holding_ = 0;               // how long that button has been down in this ride
     double danger_ = 0;                // strain, following slowly
     bool newBest_ = false;
     std::string section_, found_;
@@ -448,7 +452,7 @@ private:
         case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
         case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
         case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Your best ride", "Lean", "Keyboard keys", "Back"};
-        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Start again", "Lean forward", "Lean back", "Put them all back", "Back"};
+        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Put them all back", "Back"};
         default: return {""};
         }
     }
@@ -595,7 +599,7 @@ private:
         if (in.keys.empty()) return;
         const std::string key = in.keys.front();
         if (key == "Escape") { waiting_ = -1; return; }
-        for (const char* taken : {"SpaceBar", "Enter", "Tab", "F", "M", "P", "C", "V", "LeftMouseButton", "RightMouseButton"})
+        for (const char* taken : {"SpaceBar", "BackSpace", "Enter", "Tab", "F", "M", "P", "C", "V", "LeftMouseButton", "RightMouseButton"})
             if (key == taken) { refused_ = shown(key) + " is already used"; return; }
         for (std::string& other : settings.keys) if (other == key) other = settings.keys[waiting_];  // they swap
         settings.keys[waiting_] = key;
@@ -647,14 +651,21 @@ private:
         if (words != section_) { section_ = words; sectionSince_ = 0; }
         if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
 
-        const bool go = (in.pressed & Cross) || has(in, "SpaceBar"), onward = (in.pressed & Triangle) || has(in, "Enter");
-        const bool again = (in.pressed & Up) || has(in, settings.keys[int(Action::Restart)].c_str());
+        const bool confirm = (in.pressed & Cross) || has(in, "SpaceBar"), onward = (in.pressed & Triangle) || has(in, "Enter");
+        // Pressed, the rider gets up where they lie. Held, it is back to the spot or the start.
+        const bool press = (in.pressed & Circle) || has(in, settings.keys[int(Action::Restart)].c_str());
+        if (press) { holding_ = 1e-3; if (down && !s.rising) out.getUp = true; }
+        else if (holding_ > 0) holding_ = (in.held & Circle) || in.holding ? holding_ + dt : 0;
+        const bool held = holding_ >= holdFor;
+        if (held) holding_ = 0;
+        bool again = (in.pressed & Up) || has(in, "BackSpace");
         if (over && ended_ > 0.4 && onward) {
             if (!l && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
         }
         if (!l && !over && fallen_ > 0.7 && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
-        if (go || again) { askWhere(out, again || over); if (screen_ != Ride) return; }
+        if (over && (confirm || held)) again = true;
+        if (held || again) { askWhere(out, again); if (screen_ != Ride) return; }
         if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }
         // Another camera, without leaving the ride.
@@ -711,12 +722,12 @@ private:
         const double side = w - 200, remark = learning ? 560 : 650;  // clear of the rider, who stands low in the middle
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), side, remark, 20, 320, 1 - rise(cameraSince_, 2, 2.5));
         else if (leanSince_ < 2.5) strip(std::string("Lean: ") + leanName(), side, remark, 20, 320, 1 - rise(leanSince_, 2, 2.5));
-        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, side, remark, 20, 320, ride.noteStrength);
+        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 
         if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
-        else if (!l && fallen_ > 0.7) drawFall(ride);
+        else if (!l && fallen_ > 0.7 && !ride.state->rising) drawFall(ride);
     }
 
     static Color dyeOf(int color) { const float* c = scarf::of(color).shown; return {c[0], c[1], c[2], 1}; }
@@ -874,7 +885,14 @@ private:
     }
 
     // Saved spots say where going back leads.
-    std::string retry(const RideView& ride) const { return (ride.note.empty() ? key("cross", "SpaceBar") + " try again" : ride.note) + "    " + key("options", "Escape") + " menu"; }
+    std::string retry(const RideView& ride) const { return getUpKey() + " get up    " + (ride.note.empty() ? "Hold " + getUpKey() + " try again" : note(ride)) + "    " + key("options", "Escape") + " menu"; }
+    std::string getUpKey() const { return key("circle", settings.keys[int(Action::Restart)].c_str()); }
+    // The notes know only the key it is by default.
+    std::string note(const RideView& ride) const {
+        std::string words = ride.note;
+        const size_t at = words.find("[R]");
+        return at == std::string::npos ? words : words.replace(at, 3, getUpKey());
+    }
 
     // How much of the edge on the side being leaned to is in the snow.
     static double edgeUnder(const board::State& s) { return std::max(0.0, s.lean < 0 ? -s.edge : s.edge); }
@@ -1312,7 +1330,7 @@ private:
             c_.paragraph(Body, way.end, x, 518, 18, each - 30, wash, Align::Centre);
         }
         const std::string left = settings.goofy ? "Toes" : "Heels", right = settings.goofy ? "Heels" : "Toes";
-        rich(layout(left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + (!pad_ ? "[Q] [E]" : settings.swapSticks ? "[left stick]" : "[right stick]") + "    After a fall " + key("cross", "SpaceBar"), 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
+        rich(layout(left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + (!pad_ ? "[Q] [E]" : settings.swapSticks ? "[left stick]" : "[right stick]") + "    Get up " + getUpKey(), 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
     }
 
     // The run from the side, and from above with the start on the left.
