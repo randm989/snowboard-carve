@@ -1,8 +1,8 @@
 // How one clump of flying snow is painted. Shared like ink.hlsl.
-// Most clumps are flecks of white paint. Every fifth is the fine snow that hangs, a soft wash, and
-// some of the rest are ink droplets.
+// Most clumps are flecks of white paint. Every fifth is the fine snow that hangs, a soft wash of white
+// with a little shade in it, and some of the rest are ink droplets.
 
-float ClumpInk(float id) { return fmod(id, 5.0) < 1.0 ? (fmod(id, 3.0) < 2.0 ? 0.38 : 1.0) : fmod(id, 7.0) < 1.0 ? 0.08 : 1.0; }
+float ClumpInk(float id) { return fmod(id, 5.0) < 1.0 ? (fmod(id, 3.0) < 1.0 ? 0.50 : 1.0) : fmod(id, 7.0) < 1.0 ? 0.08 : 1.0; }
 
 // volume in litres, age in seconds. Returns length in metres, opacity, and column and row in splats.png.
 float4 Clump(float volume, float age, float id)
