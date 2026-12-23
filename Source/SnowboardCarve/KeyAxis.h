@@ -20,7 +20,7 @@ struct FKeyAxis
 		Held = 0.0;
 	}
 
-	void Update(bool bNegative, bool bPositive, double DeltaSeconds, double Release)
+	void Update(bool bNegative, bool bPositive, double DeltaSeconds, double Release, double Quickness = 1.0)
 	{
 		const int32 Direction = (bPositive ? 1 : 0) - (bNegative ? 1 : 0);
 		if (Direction != 0)
@@ -28,7 +28,7 @@ struct FKeyAxis
 			Held += DeltaSeconds;
 			if (Held > HoldAfter)
 			{
-				const double Rate = Value * Direction < 0.0 ? Cross : Ramp; // changing sides is quick
+				const double Rate = Value * Direction < 0.0 ? Cross * (Quickness < 1.0 ? 0.5 : 1.0) : Ramp * Quickness; // changing sides is quick
 				Value = FMath::Clamp(Value + Direction * Rate * DeltaSeconds, -1.0, 1.0);
 			}
 			return;

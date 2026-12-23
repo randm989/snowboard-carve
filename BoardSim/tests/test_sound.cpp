@@ -148,7 +148,7 @@ int main() {
     { // Getting up: hands, knees and board come down one after the other, whether poses are held or not, and nothing is hit in one that lies still.
       for (double held : {0.0, 12.0}) for (int kind : {1, 3, 6}) {
           Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8);
-          int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0, high[2] = {}; bool up = false, kneels = false, fours = false;  // whether a knee comes down at all: one who lies on them already has them there
+          double pat = 0; int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0, high[2] = {}; bool up = false, kneels = false, fours = false;  // whether a knee comes down at all: one who lies on them already has them there
           for (int f = 0, late = 0; f < 1000 && late < 60; ++f) {
               if (f == 30) sim.s.fall = Fall(kind);
               if (f == 300) sim.s.rising = true;
@@ -157,7 +157,7 @@ int main() {
                   const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y); sim.step({}, g, 1.0 / 120); sound.update(sim.s, g.surface, 1.0 / 120);
                   const double soft[] = {sound.hit[S::Patted], sound.hit[S::Knelt], sound.hit[S::SetDown]};
                   const int n = (soft[0] > 0) + (soft[1] > 0) + (soft[2] > 0);
-                  if (up) after += n; else if (f > 300) { hands += soft[0] > 0; knees += soft[1] > 0; for (double v : soft) loud = std::max(loud, v); } else if (f > 240) lying += n;
+                  if (up) after += n; else if (f > 300) { hands += soft[0] > 0; pat = std::max(pat, soft[0]); knees += soft[1] > 0; for (double v : soft) loud = std::max(loud, v); } else if (f > 240) lying += n;
               }
               if (f > 300) rolled = std::max(rolled, sound.level[S::Dragging]);
               body.update(sim.s, {}, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60);
@@ -165,7 +165,7 @@ int main() {
               if (t.kneeling != fours) fours = t.kneeling, high[0] = high[1] = 0;  // gaps count from elsewhere now
               if (f > 300 && sim.s.fall != Fall::None) for (int i : {0, 1}) { const double gap = t.gap[Touching::KneeL + i]; high[i] = std::max(high[i], gap); if (high[i] > 0.1 && gap < 0.02) kneels = true; }
           }
-          CHECK(up && hands >= 3 && hands < 16 && (knees >= 1 || !kneels) && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, knees, loud, rolled, lying, after);
+          CHECK(up && hands >= 3 && hands < 16 && (knees >= 1 || !kneels) && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
       } }
     std::printf("\n%d failed\n", failed);
     return failed != 0;

@@ -1,6 +1,7 @@
 // Rides every lesson with simulated players. Each sees the ride 0.15 s late, and works either a
 // controller that moves smoothly or keys that are tapped, so a lesson that passes here can be ridden.
 #include "../core/Lessons.h"
+#include "../core/RiderPose.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -21,9 +22,10 @@ static Look look(const State& s, double side) {
     return {s.edge * side, s.lean * side, s.balancedLean * side, std::atan2(side * s.heading.y, s.heading.x), s.yawRate * side, length(s.vel)};
 }
 // What the player is trying for, toward `side`. Edge is a trigger amount, lean a body angle over full lean.
-struct Want { double side = 1, edge = 0, lean = 0, twist = 0, fore = 0; };
+struct Want { double side = 1, edge = 0, lean = 0, twist = 0, fore = 0; bool up = false; };
 using Pilot = std::function<Want(const State&, const LessonView&, double heel, double t)>;
 
+static double cap(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
 struct Hands {
     bool keys; std::mt19937 rng; double shaky;
     double v[4] = {}, wait[4] = {}, wobble[4] = {};
@@ -53,16 +55,27 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
     BoardSim b; b.reset(g.point, onPlane(at.heading, g.normal), at.speed);
     Hands hands{keys, std::mt19937(seed), shaky};
     State seen[19]; for (auto& s : seen) s = b.s;
+    rider::Animator figure(goofy); int lying = 0;
     Result r;
     const double heel = goofy ? 1 : -1;
     int i = 0, since = 0; std::string shown;
-    if (stumble) {  // rides two seconds, falls, gets up in the same place and stands there for six
+    if (stumble) {  // rides two seconds, falls, really gets up and stands there for six
         for (int n = 0; n < 240; ++n) { b.step({}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120); }
-        b.s.fall = Fall::WashedOut; lessons.update(b.s, 1.0 / 120);
-        const Ground here = course.sample(b.s.pos.x, b.s.pos.y);
-        b.reset(here.point, onPlane({1, 0, 0}, here.normal), 0);
-        for (int n = 0; n < 720; ++n) lessons.update(b.s, 1.0 / 120);
-        for (int n = 0; n < 1200 && length(b.s.vel) < at.speed; ++n) { b.step({}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120); }
+        rider::Animator body(goofy);
+        int lay = 0;
+        for (int n = 0; n < 3600 && (lay == 0 || b.s.fall != Fall::None); ++n) {
+            b.step(lay ? Input{} : Input{1, 0, 0, 0, 0}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120);
+            if (b.s.fall != Fall::None && ++lay == 90) b.s.rising = true;
+            lessons.update(b.s, 1.0 / 120);
+            body.update(b.s, {}, b.tune, 1.0 / 120, false, &course); body.holdBack(b.s, 1.0 / 120);
+        }
+        for (int n = 0; n < 720; ++n) { b.step({}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120); }
+        // Off again: a light uphill edge, and the nose brought round.
+        for (int n = 0; n < 2400 && (length(b.s.vel) < at.speed || std::fabs(b.s.heading.y) > 0.2) && lessons.running(); ++n) {
+            const double up = cross(b.s.up, b.s.heading).z > 0 ? 1 : -1, off = std::atan2(b.s.heading.y * b.s.travel, b.s.heading.x * b.s.travel);
+            const double press = std::fabs(off) > 0.4 ? 0.25 : 0;
+            b.step({0, up < 0 ? press : 0, up > 0 ? press : 0, std::fabs(off) > 0.1 ? cap(-off * 1.5, -0.9, 0.9) : 0, 0}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120);
+        }
         for (auto& past : seen) past = b.s;
     }
     for (; i < patience * 120 && lessons.running(); ++i) {
@@ -71,6 +84,12 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
         const double feet = hands.move(0, w.edge * w.side, 1 / 120.0), lean = hands.move(1, w.lean * w.side * b.s.travel, 1 / 120.0), twist = hands.move(2, w.twist, 1 / 120.0);
         const double fore = id >= Lessons::Soft ? hands.move(3, w.fore, 1 / 120.0) : 0;
         b.step({lean, std::max(0.0, -feet), std::max(0.0, feet), twist, fore}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120);
+        if (id == Lessons::GetUp) {
+            lying = b.s.fall == Fall::None ? 0 : lying + 1;
+            if (w.up && lying > 60) b.s.rising = true;
+            if (lying > 15 * 120 && !w.up) break;  // nobody is going to get up
+            figure.update(b.s, {}, b.tune, 1.0 / 120, false, &course); figure.holdBack(b.s, 1.0 / 120);
+        }
         const int was = lessons.view().step;
         lessons.update(b.s, 1.0 / 120);
         if (shown != lessons.view().fix) {
@@ -85,7 +104,6 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
 }
 
 // ---------- a player who can ride ----------
-static double cap(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
 static double turnTo(const Look& l, double angle, double side) { const double e = angle - l.angle - 0.3 * l.turning;  // lets go before it gets there
     return std::fabs(e) < 0.08 ? 0 : cap(e * 2.5, -1, 1) * side; }
 static double follow(const Look& l) { return l.balanced / 0.9; }  // lean the way the marker says
@@ -130,6 +148,10 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
         if (soon > 0.3) { w.edge = 0.2; w.lean = follow(l); }
         return w; }
     case Lessons::Light: { Want w; if (v.step == 3) w = {heel, 0.25, 0.25, heel}; if (v.step > 0) w.fore = -0.8; return w; }
+    case Lessons::GetUp: { if (v.step == 0) return {heel, 0, -0.8, 0};
+        if (v.step == 1) { Want w; w.up = true; return w; }
+        const double hill = cross(s.up, s.heading).z > 0 ? 1 : -1, off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) + 0.2 * s.yawRate;
+        return {hill, std::fabs(off) > 0.4 ? 0.25 : 0, 0, std::fabs(off) > 0.15 ? cap(-off * 1.5, -0.9, 0.9) : 0}; }
     default: return {};
     }
 }
@@ -202,6 +224,7 @@ private:
         const double soft = has(t, "gently") || has(t, "ightly") || has(t, "too little") ? 0.7 : has(t, "hard") ? 1.6 : 1;
         if (has(t, "Ease off") || has(t, "all the weight") || has(t, "Let both go") || has(t, "flat and") || has(t, "Hands off") || has(t, "ease off")) { press *= has(t, "Ease") ? 0.4 : 0; if (!has(t, "Ease") || has(t, "tand up")) lean = 0; }
         if (has(t, "Come up") || has(t, "p to flat")) press = lean = 0;
+        if (has(t, "Let everything go")) press = lean = back = 0;
         if (foot && !has(t, "ase off")) press = foot * cap(usualPress * soft, 0, 0.95);
         if (has(t, "[S]") && !upright(t)) back = usualBack;
         if (has(t, "front foot")) back = -std::min(1.0, 0.45 + usualBack);
@@ -224,12 +247,17 @@ static int lesson(int id, unsigned seed, bool goofy, bool keys, int most, std::s
     for (int go = 1; go <= most; ++go) {
         const LessonStart at = lessons.start(); const Course course(at.course, at.steepness);
         const Ground g = course.sample(at.x, at.y);
-        BoardSim b; b.reset(g.point, onPlane(at.heading, g.normal), at.speed); who.start(); stick.reset(onPlane({1, 0, 0}, g.normal)); Hands hands{keys, std::mt19937(seed), 0};
+        BoardSim b; b.reset(g.point, onPlane(at.heading, g.normal), at.speed); who.start(); rider::Animator body(goofy); int lay = 0; stick.reset(onPlane({1, 0, 0}, g.normal)); Hands hands{keys, std::mt19937(seed), 0};
         for (int i = 0; i < 90 * 120 && lessons.running(); ++i) {
             Input in = who.act(lessons.view(), std::acos(std::min(1.0, std::fabs(b.s.heading.x))), 1 / 120.0);
             if (keys) { const double feet = hands.move(0, in.right - in.left, 1 / 120.0); in = {hands.move(1, in.lean, 1 / 120.0), std::max(0.0, -feet), std::max(0.0, feet), hands.move(2, in.twist, 1 / 120.0), id >= Lessons::Soft || screen ? hands.move(3, in.fore, 1 / 120.0) : 0}; }
             in = stick.aim(in, b.s, 0, 1 / 120.0);
             b.step(in, course.sample(b.s.pos.x, b.s.pos.y), course, 1 / 120.0);
+            if (id == Lessons::GetUp) {
+                lay = b.s.fall == Fall::None ? 0 : lay + 1;
+                if (lay > 60 + int(seed) * 3 && std::string(lessons.view().say).find("[R]") != std::string::npos) b.s.rising = true;  // reads it, then presses
+                body.update(b.s, in, b.tune, 1 / 120.0, false, &course); body.holdBack(b.s, 1 / 120.0);
+            }
             lessons.update(b.s, 1 / 120.0);
             if (std::getenv("TRACE") && i % 60 == 0) std::printf("%d %5.1f st%d p%.2f x%5.1f v%4.1f ang%4.0f edge%5.2f lean%5.2f bal%5.2f str%.2f skid%.2f in %.2f %.2f %.2f  %s\n", go, i / 120.0, lessons.view().step, lessons.view().progress, b.s.pos.x - at.x, length(b.s.vel), std::atan2(b.s.heading.y, b.s.heading.x) * 57.3, b.s.edge, b.s.lean, b.s.balancedLean, b.s.strain, b.s.skid, in.right - in.left, in.lean, in.twist, lessons.view().fix);
         }
@@ -296,6 +324,11 @@ int main(int argc, char** argv) {
             int passed = 0;
             for (unsigned seed = 1; seed <= 10; ++seed) passed += attempt(id, [id](const State& s, const LessonView& v, double heel, double t) { Want w = rideSkill(id, s, v, heel, t); w.fore = 0; return w; }, false, false, seed).view.passed;
             CHECK(passed == 0, "%-25s ridden evenly weighted: %d of 10 pass", Lessons::titleOf(id), passed);
+        }
+        for (int id : {int(Lessons::HoldHeel), int(Lessons::HoldToe)}) {
+            int passed = 0;
+            for (unsigned seed = 1; seed <= 10; ++seed) passed += attempt(id, [id](const State& s, const LessonView& v, double heel, double t) { Want w = rideSkill(id, s, v, heel, t); w.lean = 0; return w; }, false, false, seed).view.passed;
+            CHECK(passed == 0, "%-25s held without leaning: %d of 10 pass", Lessons::titleOf(id), passed);
         }
         for (int id : {int(Lessons::HoldHeel), int(Lessons::Link), int(Lessons::Flick), int(Lessons::Catch)}) {
             int passed = 0; std::string why;

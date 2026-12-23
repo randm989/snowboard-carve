@@ -101,6 +101,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	void Show(const board::Mountain& InMountain, UMaterialInterface* Snow);
+	/** The widest square of ground that casts a shadow, in metres. Those that stand follow at once. */
+	void SetShadowTile(double Size);
 	/** Takes everything down. */
 	void Hide();
 	/** Call once a frame. A jump to somewhere else builds all of it at once. */
@@ -125,6 +127,7 @@ private:
 	void UpdateGround(FGroundTile& Tile, const FVector2D& Eye, FStreamBudget& Budget);
 	void ShowGround(FGroundTile& Tile, bool bShow);
 	void DropGround(FGroundTile& Tile);
+	void ShadeGround(FGroundTile& Tile);
 	void Redo(FGroundTile& Tile, const TSet<FIntPoint>& Touched);
 	void RedoTouched();
 	void KeepTracks();
@@ -149,6 +152,7 @@ private:
 	const board::Mountain* Mountain = nullptr;
 	FVector2D LastEye = FVector2D::ZeroVector;
 	bool bPlaced = false;
+	double ShadowTile = 32.0; // of the first of board::lightLevels
 
 	/** What was done in the last frame, for the log. */
 	struct FWork

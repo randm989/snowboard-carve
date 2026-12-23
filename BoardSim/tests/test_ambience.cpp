@@ -1,4 +1,4 @@
-#include "../core/Ambience.h"
+#include "../core/Nearby.h"
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -33,10 +33,11 @@ struct Outing {
 
 int main() {
     using A = Ambience;
+    bool loaded = false;
     if (FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb")) {
         std::vector<uint8_t> all; uint8_t part[65536];
         for (size_t n; (n = std::fread(part, 1, sizeof part, f)) > 0;) all.insert(all.end(), part, part + n);
-        std::fclose(f); theMountain().load(all.data(), all.size());
+        std::fclose(f); theMountain().load(all.data(), all.size()); loaded = true;
     }
     for (const Level& l : levels) {
         Outing o(l.id); o.air.music = 1; o.ride(0, 120, o.course.length / 120);
@@ -65,6 +66,47 @@ int main() {
       o.air.music = 1; o.ride(20, 200, 0, true);
       CHECK(o.said[A::Pluck] > 5 && o.said[A::Clack] + o.said[A::Peck] + o.said[A::Rumble] == 0 && o.mean[A::Breeze] > 0.05, "in a menu only wind and music: %d notes", o.said[A::Pluck]);
       CHECK(o.lowest >= 0.49 && o.highest <= 3.6, "notes from %.2f to %.2f times the string", o.lowest, o.highest); }
+    if (loaded) {  // Standing still in different places: a ridge, a hollow at the same height, deep in the trees, and a tree well with the open deep snow beside it.
+      Outing o(CourseId::Mountain); const Course& c = o.course; const Mountain& m = theMountain();
+      const auto stands = [&](double x, double y) { double wide = 0; for (int i = 0; i < 8; ++i) wide += c.hill(x + 80 * std::cos(i * 0.785398), y + 80 * std::sin(i * 0.785398)) / 8; return c.hill(x, y) - wide; };
+      const auto trees = [&](double x, double y) { size_t n = 0; for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) n += m.treesIn(Mountain::treeSquare(x) + i, Mountain::treeSquare(y) + j).size(); return n; };
+      Vec3 ridge, hollow; double top = 0, low = 0;
+      for (double x = 300; x < 1500; x += 20) for (double y = -900; y <= 900; y += 20) if (trees(x, y) <= 2) { const double e = stands(x, y); if (e > top) top = e, ridge = {x, y, 0}; if (e < low) low = e, hollow = {x, y, 0}; }
+      Vec3 well; double deepest = 0;
+      for (double x = 600; x < 1500; x += 16) for (double y = -600; y < 600; y += 16) for (const Tree& t : m.treesIn(Mountain::treeSquare(x), Mountain::treeSquare(y)))
+          for (int k = 0; k < 4; ++k) { const double a = double(t.x) + 0.8 * std::cos(k * 1.5708), b = double(t.y) + 0.8 * std::sin(k * 1.5708); double rim = 0; for (int i = 0; i < 8; ++i) rim += c.hill(a + 2 * std::cos(i * 0.785398), b + 2 * std::sin(i * 0.785398)) / 8; if (rim - c.hill(a, b) > deepest) deepest = rim - c.hill(a, b), well = {a, b, 0}; }
+      struct Place { double breeze, pines, cutoff, muffled, woods; int sifts; };
+      const auto still = [&](const Vec3& p) { for (int& n : o.said) n = 0; const double y = p.y - c.trackCentre(p.x); o.ride(p.x, 5, 0, false, y); for (int& n : o.said) n = 0; o.ride(p.x, 90, 0, false, y); return Place{o.mean[A::Breeze], o.mean[A::Pines], o.air.cutoff, o.air.muffled, o.air.woods, o.said[A::Sift]}; };
+      const Place r = still(ridge), h = still(hollow), w = still(well);
+      CHECK(r.breeze > 2 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
+      CHECK(w.muffled > 0.6 && w.cutoff < 4000 && w.breeze + w.pines < 0.5 * r.breeze && r.cutoff > 2 * w.cutoff, "a well %.1f m deep is quiet and dull: %.2f, nothing above %.0f Hz, against %.0f on the ridge", deepest, w.breeze + w.pines, w.cutoff, r.cutoff);
+      CHECK(w.woods < 0.3 || (w.sifts >= 2 && w.sifts <= 16), "snow slides off a branch now and then: %d times in 90 s", w.sifts); }
+    { // Somebody rides past, from behind on the left to ahead, 4 m off, and falls. Then a crowd.
+      Outing o(CourseId::LongCarve); Ambience& air = o.air; State me; me.pos = {200, 0, 0}; me.vel = {4, 0, 0};
+      double most = 0, far = 0, step = 0, was = 0, left = 0; int falls = 0; double side = 0;
+      for (int i = 0; i < 60 * 20; ++i) {
+          const double x = -60 + i / 60.0 * 10; Other they; they.id = 3; they.pos = me.pos + Vec3{x, -4, 0}; they.vel = {10, 0, 0}; they.down = i > 480;
+          air.hear({they}); air.update(me, o.board, 0, false, 1.0 / 60);
+          double loud = 0; for (const auto& p : air.passing) loud += p.loud;
+          if (std::fabs(x) < 3) most = std::max(most, loud), left = air.passing[0].pan;
+          if (std::fabs(x) > 50) far = std::max(far, loud);
+          step = std::max(step, std::fabs(loud - was)); was = loud;
+          for (const auto& h : air.heard) if (h.what == A::Tumbled) ++falls, side = h.pan;
+          air.heard.clear();
+      }
+      CHECK(most > 0.15 && far < 0.01 && std::fabs(left) > 0.3 && step < 0.05, "a rider going by swells to %.2f on one side (%.2f) and fades to %.3f, with no jumps (%.3f)", most, left, far, step);
+      CHECK(falls == 1 && side * left > 0, "their fall is heard once, from the same side: %d", falls);
+      double jump = 0; double before[A::passers] = {}; int ids[A::passers] = {-1, -1, -1};
+      for (int i = 0; i < 60 * 20; ++i) {
+          std::vector<Other> all;
+          for (int k = 0; k < 12; ++k) { Other they; they.id = k; const double a = k * 0.52 + i / 60.0 * (0.2 + 0.05 * k); they.pos = me.pos + Vec3{std::cos(a), std::sin(a), 0} * (6 + 5 * std::sin(i / 90.0 + k)); they.vel = {6, 0, 0}; all.push_back(they); }
+          air.hear(all); air.update(me, o.board, 0, false, 1.0 / 60); air.heard.clear();
+          for (int k = 0; k < A::passers; ++k) { if (air.passing[k].id != ids[k]) jump = std::max(jump, before[k]); ids[k] = air.passing[k].id; before[k] = air.passing[k].loud; for (int q = 0; q < k; ++q) if (ids[k] >= 0 && ids[k] == ids[q]) jump = 9; }
+      }
+      CHECK(jump < 0.02, "in a crowd a loop is silent before it goes to somebody else: %.3f", jump);
+      air.hear({}); for (int i = 0; i < 120; ++i) air.update(me, o.board, 0, true, 1.0 / 60);
+      double loud = 0; for (const auto& p : air.passing) loud += p.loud;
+      CHECK(loud < 0.01, "and nobody is left behind"); }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

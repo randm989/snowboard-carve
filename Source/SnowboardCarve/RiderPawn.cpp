@@ -3,6 +3,7 @@
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/SkeletalMesh.h"
@@ -12,6 +13,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerInput.h"
+#include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -25,6 +27,7 @@
 #include "MountainStream.h"
 #include "LifeActor.h"
 #include "OpeningFilm.h"
+#include "RHI.h"
 #include "RideLook.h"
 #include "RideSound.h"
 #include "RidersActor.h"
@@ -109,6 +112,7 @@ void ARiderPawn::BeginPlay()
 	{
 		Ui.load(TCHAR_TO_UTF8(*Saved));
 	}
+	LightPick->start(Ui.autoLight);
 	for (int32 Index = 0; Index < board::Lessons::Count; ++Index)
 	{
 		Lessons.best[Index] = Ui.stars(Index);
@@ -181,6 +185,8 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 		CourseNumber = Number;
 		Steepness = NewSteepness;
 		Sound->Forget();
+		TendLight(); // first, so that the shadows are worked out once
+		LightPick->built();
 		Course->Build(Id, Steepness);
 		Sound->Surround(*Course->GetCourse(), *Course->GetScenery());
 	}
@@ -188,6 +194,7 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 
 void ARiderPawn::ResetRide()
 {
+	TendLight();
 	board::LessonStart From;
 	From.x = 0.0;
 	From.y = Course->GetCourse()->startY;
@@ -521,6 +528,20 @@ void ARiderPawn::StoreSettings() const
 	}
 }
 
+void ARiderPawn::TendLight()
+{
+	int32 Wanted = Ui.settings.light;
+	FParse::Value(FCommandLine::Get(), TEXT("lightlevel="), Wanted); // 1 to 3, to look at one
+	const double Took = LightPick->measured();
+	LightPick->choose(Wanted);
+	if (LightPick->take())
+	{
+		UE_LOG(LogTemp, Display, TEXT("The light is now %d, %s. Before that a picture took the graphics %.1f ms (0 if not measured)."), LightPick->level() + 1, UTF8_TO_TCHAR(board::lightLevels[LightPick->level()].name), Took);
+	}
+	Ui.autoLight = LightPick->automatic();
+	Course->SetLightLevel(LightPick->level());
+}
+
 void ARiderPawn::MixFilm()
 {
 	Sound->Loudness = static_cast<float>(Ui.settings.volume);
@@ -608,7 +629,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 		{
 			Axis.Press(1);
 		}
-		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release);
+		Axis.Update(Player->IsInputKeyDown(Negative), Player->IsInputKeyDown(Positive), DeltaSeconds, Release, Ui.trials().on[board::Trials::Weight] ? 1.0 : 0.8);
 	};
 	const auto Chosen = [&](ui::Action Action) { return FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str()))); };
 	Keys(LeanKeys, Chosen(ui::Action::LeanLeft), Chosen(ui::Action::LeanRight), KeyRelease);
@@ -726,10 +747,12 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MixFilm();
 	if (Ui.paused())
 	{
+		TendLight();
 		HoldStill(DeltaSeconds);
 		WatchFriends(DeltaSeconds);
 		return;
 	}
+	LightPick->feed(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), DeltaSeconds);
 	ReadInput(DeltaSeconds);
 
 	const double Now = FPlatformTime::Seconds();
@@ -740,6 +763,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
+		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.sample(Sim.s.pos.x, Sim.s.pos.y), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
@@ -820,6 +844,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
+	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());

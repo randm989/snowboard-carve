@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "FeaturePaint.h"
 #include "LifeActor.h"
+#include "LightLevel.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
@@ -103,6 +104,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		if (!Stream)
 		{
 			Stream = GetWorld()->SpawnActor<AMountainStream>();
+			Stream->SetShadowTile(ShadowTile);
 		}
 		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
 		BuildPoles();
@@ -123,6 +125,17 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	Scenery->Build(*Course, Snow);
 	Life->Build(*Course, *Scenery);
 	Riders->Build(*Course, *Scenery);
+}
+
+void ATestCourse::SetLightLevel(int32 Number)
+{
+	Number = FMath::Clamp(Number, 0, board::lightLevelCount - 1);
+	Scenery->SetLevel(Number);
+	ShadowTile = board::lightLevels[Number].shadowTile;
+	if (Stream)
+	{
+		Stream->SetShadowTile(ShadowTile);
+	}
 }
 
 void ATestCourse::Follow(const FVector& Eye)

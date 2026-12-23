@@ -53,6 +53,7 @@ public:
     double warnUp = 0.08;      // the same for a warning as it grows, so a twitch passes unheard, s
     double warnDown = 0.3;     // and as it fades, so that a wobble is one warning and not many, s
     double rest = 0.6;         // least time from one Caught to the next, s
+    double gentle = 0.5;       // how loud a hand is while getting up, against the same hand in a tumble
     double close = 0.06;       // how near the snow a part that stops coming down has met it, m
 
     void reset() { *this = SoundFeel{}; }
@@ -158,7 +159,7 @@ public:
             for (int i = 0; i < Touching::PartCount; ++i) {
                 const int kind = i <= Touching::HandR ? Patted : i <= Touching::KneeR ? Knelt : SetDown;
                 since_[i] += dt;
-                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], std::min(1.0, 0.12 + met_[i] / 7)), since_[i] = 0;
+                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], std::min(1.0, 0.12 + met_[i] / 7) * (kind == Patted && s.rising ? gentle : 1)), since_[i] = 0;
                 met_[i] = 0;
             }
         } else {

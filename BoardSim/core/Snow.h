@@ -113,7 +113,9 @@ public:
         const double moved = std::hypot(gone.x, gone.y), was = rides_;
         jolt *= std::exp(-dt / 0.08);
         const bool rutted = meet(s, ride);  // always, or on leaving a rock the board would feel its own track
-        if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
+        if (!felt) {
+            rides_ = tips_ = climbs_ = jolt = 0;
+        } else if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
             rides_ *= std::exp(-dt / 0.15);
             tips_ = climbs_ = 0;
         } else {
@@ -135,6 +137,7 @@ public:
         g.normal = tilted * (1 / length(tilted));
         return g;
     }
+    bool felt = true;  // see Trials.h
     double jolt = 0;  // how hard the last rut knocked, 0 to 1, for a controller's rumble
 
     // Call after each BoardSim step, with the same ground and time step.
@@ -675,6 +678,7 @@ private:
             const double turn = random(0, 6.2832), away = wide * std::sqrt(random());
             drop(g.pos.x + std::cos(turn) * away, g.pos.y + std::sin(turn) * away, g.volume / parts);
         }
+        if (!g.mist()) settle(g.pos, wide + 3 * cell);  // or clump upon clump grows into spikes
     }
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);

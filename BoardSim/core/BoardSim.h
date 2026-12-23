@@ -105,6 +105,7 @@ struct Tuning {
     double baseDrag = 3.2;        // how much sideways friction under a flat base resists a twist
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
     double tailFlick = 0.7;       // how much faster than twistRate the back leg swings a tail that carries no weight
+    double lightTail = 1;         // how far weight on the front foot frees the tail for that
     double heavyTail = 0.5;       // share of a twist lost with all the weight on the back foot
     double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
     double pileSpill = 0.6;       // time for a pile to spill away by itself, s
@@ -341,7 +342,7 @@ private:
         // snow and the leg swings it round the foot that stands, so neither the base nor the edge
         // holds it there and the leg needs nothing else to push on. A raised nose can't be thrown
         // about like that, and all the weight is on the tail that would have to slide.
-        const double front = overFoot(1), back = overFoot(-1);
+        const double front = tune.lightTail * overFoot(1), back = overFoot(-1);
         const double behind = (evenly + (1 - evenly) * front) * (1 - tune.heavyTail * back) * (1 + tune.tailFlick * front);
         const double drag = tune.baseDrag * under.scrape * (1 - 0.8 * onEdge) * (1 - front);
         const double pivot = sign(twist) * std::max(0.0, std::fabs(twist) * behind - drag) * tune.twistRate
