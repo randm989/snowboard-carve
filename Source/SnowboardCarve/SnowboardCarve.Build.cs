@@ -7,7 +7,7 @@ public class SnowboardCarve : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false; // a handful of small files
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "MediaAssets" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "RenderCore", "MediaAssets" });
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
