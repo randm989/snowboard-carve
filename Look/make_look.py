@@ -127,7 +127,7 @@ out = shader(ink, INK, F3,
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
 finish(ink)
 
-# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill.
+# ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, blue is snow packed by riders.
 snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
 where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
@@ -146,7 +146,7 @@ SNOW = """
 #define SHADE(u) shadeT.Sample(shadeS, u).r
 struct FSnow
 {
-""" + text("snow.hlsl") + """
+""" + text("snow.hlsl") + text("worn.hlsl") + """
 };
 FSnow K;
 float3 up = normalize(Up);
@@ -154,10 +154,10 @@ float3 up = normalize(Up);
 // Standing shadows take away only the sun's share. The engine lights this as if they were not there.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float stood = min(1.0, direct * K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy)) + Shade);
-return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds) * stood / max(0.01, lit);
+return (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds) * stood / max(0.01, lit);
 """
 value = shader(snow, SNOW, F1, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
-               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"), Seconds=node(snow, "Time"),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
 edit.connect_material_property(value, "", P.MP_BASE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)

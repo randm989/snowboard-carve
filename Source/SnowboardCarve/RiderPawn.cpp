@@ -145,7 +145,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return;
 	}
-	const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::Hyphen};
+	const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::Hyphen, EKeys::Equals};
 	for (int32 Index = 0; Index < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), board::levelCount); ++Index)
 	{
 		if (Player->WasInputKeyJustPressed(Numbers[Index]))
@@ -305,6 +305,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	SendFeel(DeltaSeconds);
 	Sound->Play();
 	MoveCamera(Position, DeltaSeconds);
+	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }

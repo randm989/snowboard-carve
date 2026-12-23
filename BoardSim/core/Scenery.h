@@ -53,6 +53,7 @@ public:
         shapes[Marker] = marker();
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
+        if (c.mountain) return;  // it has its own ground and forest, and needs only the light
         buildLand();
         buildLift();
         buildFences();
@@ -105,6 +106,11 @@ public:
     // The shadows of everything here and of the land itself, out to `side` metres each way.
     ShadeMap shadows(const Daylight& day, double side = 110) const {
         ShadeMap map;
+        if (course.mountain) {  // too big for one map: full sun here, and its near trees cast live shadows
+            map.columns = map.rows = 2;
+            map.light.assign(4, 255);
+            return map;
+        }
         const double x1 = course.length + farEnd;
         map.build(-hillBehind, x1, -side, side, std::max(0.25, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
         return map;

@@ -13,6 +13,14 @@ int main() {
     for (int id = 0; id < levelCount; ++id) {
         const Course course{CourseId(id)};
         const Scenery s(course), again(course);
+        if (course.mountain) {  // light only: it brings its own ground and forest
+            size_t things = s.trees.size() + s.landMesh.vertices.size() + s.cable.vertices.size() + size_t(s.chairCount());
+            for (const auto& list : s.placements) things += list.size();
+            const ShadeMap map = s.shadows(daylights[0]);
+            check(things == 0, id, "scenery stands on the open mountain");
+            check(map.at(1000, 0) == 1 && map.at(0, 0) == 1 && map.light.size() == size_t(map.columns) * size_t(map.rows), id, "the open mountain is not in full sun");
+            continue;
+        }
         size_t props = 0;
         bool outside = true, onLand = true, same = s.trees.size() == again.trees.size();
         for (int k = 0; k < Scenery::KindCount; ++k) {

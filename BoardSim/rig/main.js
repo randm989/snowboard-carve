@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
+import mountainBin from 'mountain';
 import { Look } from './look.js';
 import { hear } from './sound.js';
 import { drawFall } from './lookback.js';
+import { MountainView } from './mountain.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -20,7 +22,7 @@ const $ = id => document.getElementById(id);
 const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees and the sides of boxes stop you dead.'];
+  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
 // Every level in core/Courses.h, in play order. The number is its CourseId.
 const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => ({ id: sim.levelId(i), name: words(sim.levelText(i, 1)), note: words(sim.levelText(i, 3)) }));
 for (const l of LEVELS) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.id = l.id; $('courses').insertBefore(b, $('note')); }
@@ -96,6 +98,8 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let courseId = 0, built = ''; // the path picked for free riding, and what the scene shows
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
@@ -155,7 +159,7 @@ function stand(mesh, address, count) {
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
-function mountain() {
+function beside() {
   const kinds = sim.shapeKinds();
   for (let i = 0; i < kinds; i++) {
     const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
@@ -165,13 +169,16 @@ function mountain() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
-function runLift(seconds) { stand(chairs, sim.chairs(seconds), chairs.count); }
+function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has just loaded.
 function buildCourse(id, steepness, count) {
   if (built === id + ',' + steepness) return;
   built = id + ',' + steepness; look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
+  const open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; look.shared.hole.value.x = 1e9; chairs = null;
+  light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  if (open) return;
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
@@ -183,7 +190,7 @@ function buildCourse(id, steepness, count) {
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
-  forest(trees); mountain(); light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  forest(trees); beside();
   for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
 }
 
@@ -240,8 +247,9 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
   press(e.code);
-  if (/^Digit[1-9]$/.test(e.code)) choose(LEVELS[+e.code[5] - 1].id);
+  if (/^Digit[0-9]$/.test(e.code)) choose(e.code === 'Digit0' ? MOUNTAIN : LEVELS[+e.code[5] - 1].id);
   if (e.code === 'KeyR' || e.code === 'Space') again();
+  if (e.code === 'KeyM') mountain.togglePanel();
   if (e.code === 'KeyN') nextLesson();
   if (e.code === 'KeyV' && lastFall) lookBack(!looking);
   if (e.code === 'KeyB' && lesson.active) choose(courseId);
@@ -299,11 +307,12 @@ const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), cam
 function reset() {
   stance();
   if (lesson.active) sim.lessonRetry(); else sim.reset(2);
+  if (startAt && !lesson.active && courseId === MOUNTAIN) sim.startOn(startAt[0], startAt[1], 5);
   settle();
 }
 function settle() { // the rider has just been put somewhere
   const s = read(), x = -s.pos.z, y = s.pos.x; up.copy(s.up); camFrom.copy(s.pos);
-  camDir.copy(conv(1, 0, sim.hill(x + 1, y) - sim.hill(x, y))).normalize(); // down the hill, even when the board points across
+  if (startAt && courseId === MOUNTAIN) camDir.copy(s.heading); else camDir.copy(conv(1, 0, sim.hill(x + 1, y) - sim.hill(x, y))).normalize(); // down the hill, even when the board points across
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0;
   $('msg').hidden = true; saved = ''; showLesson(); lookBack(looking);
 }
@@ -421,7 +430,7 @@ function draw(s, input, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(input, dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera); runLift(performance.now() / 1000);
+  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
@@ -443,6 +452,16 @@ function draw(s, input, dt) {
   $('time').textContent = lesson.active ? '' : (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
 }
 
+// #trail=2 starts on that trail, and &at=100 that many metres along it.
+const wanted = new URLSearchParams(location.hash.slice(1));
+let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
+let hideFound = 0;
+function lookAround(s) {
+  const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
+  mountain.update(x, y); mountain.mark(x, y);
+  if (name) { $('found').textContent = name; $('found').hidden = false; clearTimeout(hideFound); hideFound = setTimeout(() => { $('found').hidden = true; }, 3500); }
+}
+
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -459,8 +478,8 @@ function tick(dt, input) {
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(0);
+addEventListener('resize', resize); resize(); tune(); choose(startAt ? MOUNTAIN : 0);
 if (location.hash.includes('lesson')) nextLesson();
 const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

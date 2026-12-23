@@ -2,6 +2,7 @@
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
 #include "SceneryActor.h"
 #include "SnowCover.h"
@@ -72,7 +73,26 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Pieces.Reset();
 	Marks = nullptr;
+	if (Stream)
+	{
+		Stream->Hide(); // before anything can change the mountain
+	}
+	if (Id == board::CourseId::Mountain)
+	{
+		LoadMountain();
+	}
 	Course = MakeUnique<board::Course>(Id, Steepness);
+	if (Course->mountain)
+	{
+		if (!Stream)
+		{
+			Stream = GetWorld()->SpawnActor<AMountainStream>();
+		}
+		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
+		BuildPoles();
+		Scenery->Build(*Course, Snow); // only the light
+		return;
+	}
 	BuildHill();
 	for (const board::Feature& Feature : Course->features)
 	{
@@ -83,6 +103,14 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	BuildPoles();
 	Scenery->Build(*Course, Snow);
+}
+
+void ATestCourse::Follow(const FVector& Eye)
+{
+	if (Stream)
+	{
+		Stream->Follow(Eye);
+	}
 }
 
 UProceduralMeshComponent* ATestCourse::AddSurface(bool bShadow)
