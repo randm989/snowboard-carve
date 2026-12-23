@@ -5,6 +5,7 @@
 #include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Daylight.h"
+#include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
 #include "../core/Lessons.h"
 #include "../core/Life.h"
@@ -228,6 +229,13 @@ EXPORT(feature) double* feature(int i) {
     const Feature& f = course->features[size_t(i)];
     const double v[] = {double(f.kind), f.x0, f.x1, f.y0, f.y1, f.height};
     std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(rockTone) double toneOfRock(int i, double x, double y) { return rockLook(course->features[size_t(i)], x, y).tone; }
+EXPORT(rockRise) double riseOfRock(int i, double x, double y) { return rockLook(course->features[size_t(i)], x, y).rise; }
+EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0, y1
+    const auto strips = lipPaint(course->features[size_t(i)]);
+    for (size_t k = 0; k < strips.size(); ++k) { out[k * 4] = strips[k].x0; out[k * 4 + 1] = strips[k].x1; out[k * 4 + 2] = strips[k].y0; out[k * 4 + 3] = strips[k].y1; }
     return out;
 }
 // The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
