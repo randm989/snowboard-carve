@@ -143,9 +143,9 @@ EXPORT(device) void setDevice(int which) { lessons.device = Device(which); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
     sim.tune.balance = balance; sim.tune.catchGrip = catchGrip; sim.tune.sidecut = sidecut;
 }
-EXPORT(step) void step(double lean, double left, double right, double twist) {
+EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
-    hands = {lean, left, right, twist};
+    hands = {lean, left, right, twist, fore};
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     sim.step(eased, g, 1.0 / 120);
@@ -267,7 +267,7 @@ EXPORT(state) double* state() {
     const double v[] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.up.x, s.up.y, s.up.z,
                         s.edge, s.lean, length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
                         double(s.catching), sim.tune.maxLean, double(s.airborne), s.airTime, s.load / sim.tune.gravity,
-                        g.surface.hold, s.slipAngle, s.skid, s.pile};
+                        g.surface.hold, s.slipAngle, s.skid, s.pile, s.pitch, s.trim, s.sink, s.buried, noseWarning(s), g.surface.depth};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -466,7 +466,7 @@ EXPORT(uiRideKey) const char* uiRideKey(int action) { return menu.settings.keys[
 // ink on the snow, with the coach's advice as dots.
 static void drawLookBack(ui::Canvas& c) {
     const size_t n = coach.glimpses();
-    if (n < 30) return;
+    if (n < 30 || sim.s.fall == Fall::OverNose) return;  // its story is along the board, not across it
     const double w = 190, tall = 34, x = c.width - w - 34, middle = 478, heels = menu.settings.goofy ? 1 : -1;
     const double long_ = coach.glimpse(0).before;
     std::vector<ui::Point> lean, asked;

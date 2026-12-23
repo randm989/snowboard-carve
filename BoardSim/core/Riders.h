@@ -218,6 +218,7 @@ private:
         case CourseId::LongCarve: return 0.35;
         case CourseId::TopToBottom: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
+        case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: return 0.65;
         case CourseId::Wall: return 0.75;
         case CourseId::TreeRun: return 0.85;
@@ -235,7 +236,7 @@ private:
         case CourseId::Park: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
         case CourseId::Gully: case CourseId::Wall: n = 3; break;
-        case CourseId::BoarderCross: n = 2; break;
+        case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
         case CourseId::TreeRun: n = 1; break;
         case CourseId::Mountain: {
             double busy = 0;

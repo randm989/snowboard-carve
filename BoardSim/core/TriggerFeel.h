@@ -6,6 +6,7 @@
 //   holding    the edge pushes back, harder the more it carries
 //   scrubbing  the push gives way to a chatter, faster the faster the board slides
 //   catching   the side that is digging in goes hard at once, pressed or not
+//   nose under both sides drum slowly, harder the deeper it goes
 //   caught     both sides jolt with the speed that was lost, then go limp
 // In the air, on metal and in a tumble there is nothing to push on, so the triggers are slack.
 #pragma once
@@ -40,6 +41,17 @@ public:
             jolt_ *= std::exp(-dt / 0.15);
             return;
         }
+        edges(s);
+        // Snow running over a buried nose pulls at both feet at once: a slow, heavy drumming that
+        // nothing else has, harder the deeper it goes.
+        const double nose = noseWarning(s);
+        if (nose > 0.08 && !s.catching)
+            for (TriggerForce* foot : {&left, &right})
+                if (0.25 + 0.75 * nose > foot->strength) *foot = {TriggerForce::Chatter, 0.25 + 0.75 * nose, 9 + 9 * nose};
+    }
+
+private:
+    void edges(const State& s) {
         const double force = std::fabs(s.sideForce);
         if (s.airborne || force < 0.01) return;
 
@@ -54,7 +66,6 @@ public:
         else pressed = {TriggerForce::Push, holdLimit * force / (force + halfway), 0};
     }
 
-private:
     double jolt_ = 0;
     bool wasUp_ = true;
     TriggerForce& side(double way) { return way < 0 ? left : right; }

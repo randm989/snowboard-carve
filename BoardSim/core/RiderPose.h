@@ -230,6 +230,17 @@ private:
         f.chestSide = 0.05 * ahead * pace - 0.10 * ahead * scrape;
         f.knees = 0.35 + 0.2 * heel - 0.12 * toe;
 
+        // Along the board: the hips slide over the foot that takes the weight, and the body follows
+        // less. In deep snow the board tips up under it, and the leading arm comes up to help.
+        const double along_ = clamp(s.pitch * face, -0.8, 0.8), sitting = smooth(-along_ * ahead / 0.25);
+        f.boardSide = -s.trim * face;
+        f.hips.x += 0.85 * std::sin(along_) * height;
+        f.hips.z -= 0.07 * smooth(std::fabs(along_) / 0.3);
+        f.hipsSide += 0.45 * along_;
+        f.chestSide += 0.35 * along_;
+        // The nose going under: arms thrown back, away from it.
+        const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
+
         // Turned a little toward travel, more on the heels. In a twist the hips and
         // shoulders go first and the board follows; the shoulders also lead a carved turn.
         const double lead = clamp(-in.twist, -1, 1);
@@ -261,6 +272,8 @@ private:
             // Flung clear of the body, up behind or straight out in front, so it reads from the camera.
             const Vec3 thrown = topple_ > 0 ? Vec3{which * 0.34, -0.50, 0.04} : Vec3{which * 0.24, 0.50, 0.30};
             h = h + (thrown + Vec3{0, 0.05 * std::cos(phase), 0.07 * std::sin(phase)} - h) * std::fabs(topple_);
+            if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
+            h = h + (Vec3{which * 0.30 - ahead * 0.34, 0.02 + 0.06 * std::cos(phase), 0.34 + 0.08 * std::sin(phase)} - h) * diving;
             h.z += 0.008 * std::sin(clock_ * 1.7);
             (i ? f.right : f.left) = h;
         }
@@ -492,6 +505,24 @@ private:
             rest.board = {0, 0.06, 0.14}; rest.boardForward = 1.35; rest.left = {0.44, 0.10, 0.22};
             return play(from_, {{0.16, pitch}, {0.38, over}, {0.54, flat, true}, {0.85, rest, true}, {1.3, rest}}, t);
         }
+        case board::Fall::OverNose: {
+            // The nose is stuck and the rest swings up over it: head first over the end of the
+            // board, tail in the air, and down on the back in soft snow beyond.
+            Figure tip, over, land;
+            tip.board = {ahead_ * 0.05, 0, -0.02}; tip.boardSide = ahead_ * 0.40;
+            tip.hips = {ahead_ * 0.48, 0.02, 0.80}; tip.hipsSide = ahead_ * 0.85; tip.chestSide = ahead_ * 0.20;
+            tip.left = {ahead_ * 0.40 + 0.16, 0.20, 0.30}; tip.right = {ahead_ * 0.40 - 0.16, 0.24, 0.36};  // reaching for the snow ahead
+            tip.headSide = -ahead_ * 0.45;
+            over.board = {ahead_ * 0.42, -0.02, 0.62}; over.boardSide = ahead_ * 1.55;
+            over.hips = {ahead_ * 1.02, 0.02, 0.70}; over.hipsSide = ahead_ * 1.85; over.chestSide = ahead_ * 0.25; over.chestForward = 0.35;
+            over.left = {ahead_ * 0.22 + 0.20, 0.30, 0.40}; over.right = {ahead_ * 0.22 - 0.20, 0.30, 0.40};
+            land = supine();
+            land.yaw = ahead_ * 1.35; land.hips = land.hips + Vec3{ahead_ * 1.25, 0.3, 0.02}; land.board = {ahead_ * 0.90, 0.60, 0.70};
+            land.left = {0.62, 0.05, 0.10}; land.right = {-0.62, 0.05, 0.16};  // spread out, winded
+            Figure rest = land;
+            rest.board.z = 0.18;
+            return play(from_, {{0.20, tip}, {0.44, over}, {0.68, land, true}, {1.2, rest}}, t);
+        }
         default: return from_;
         }
     }
@@ -526,6 +557,7 @@ private:
         case board::Fall::CaughtEdge: return 0.10;
         case board::Fall::Crumpled: return 0.13;
         case board::Fall::Collided: return 0.33;
+        case board::Fall::OverNose: return 0.40;
         default: return 0;
         }
     }
@@ -543,6 +575,7 @@ private:
         case board::Fall::OverEdged: return {0.4, 0, 0.7, 0.9};     // thrown over: tucks and rolls out
         case board::Fall::CaughtEdge: return {1.0, 0.13, 0.8, 0.1}; // no warning: the hands are always late
         case board::Fall::Crumpled: return {0.7, 0, 0.2, 0.15};     // legs gone: catches the snow either side
+        case board::Fall::OverNose: return {0.8, 0.10, 0.25, 0.7};  // tips over slowly into something soft: rolls with it
         default: return {0.5, 0, 1.0, 0.4};                         // sees it coming: covers up all the way
         }
     }
