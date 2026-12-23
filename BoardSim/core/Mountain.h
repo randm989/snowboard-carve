@@ -296,6 +296,7 @@ class Mountain {
 public:
     static constexpr double length = 3000, halfWidth = 1000;
     static constexpr double beyond = 160;      // ground past every edge, m
+    static constexpr double treeRoom = 1.3;    // from a worn way to the nearest trunk
     static constexpr double treeTile = 16;     // trees are looked up by squares of this size
     static constexpr double trunk = 0.3;       // half a trunk's width, as wide as the ones in the courses
 
@@ -661,12 +662,19 @@ private:
         }
     }
 
+    // Whether riders have worn a way close by. Where a line really goes is up to them, and a tree in
+    // the middle of it would catch everybody.
+    bool ridden(double x, double y) const {
+        for (int i = 0; i < 8; ++i) if (wear.at(x + treeRoom * std::cos(i * 0.7854), y + treeRoom * std::sin(i * 0.7854)).packed > 0.1) return true;
+        return wear.at(x, y).packed > 0.1;
+    }
     void plantTrees() {
         trees_.assign(size_t(treeNX) * size_t(treeNY), {});
         const auto put = [&](double x, double y, uint32_t luck) {
             const int i = treeSquare(x) + treeOffX, j = treeSquare(y) + treeOffY;
             if (i < 0 || j < 0 || i >= treeNX || j >= treeNY) return;
             for (const Opening& o : openings_) if (std::fabs(o.x - x) < o.r && std::fabs(o.y - y) < o.r && std::hypot(o.x - x, o.y - y) < o.r) return;
+            if (ridden(x, y)) return;
             Tree t;
             t.x = float(x);
             t.y = float(y);

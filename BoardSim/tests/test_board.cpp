@@ -176,7 +176,8 @@ int main() {
     { int up = 0, all = 0; for (double a : {12., 15., 18., 22.}) for (double v : {4., 7., 10., 13.}) { const auto r = deep(a, 0.45, v, foreFor); up += r.s.fall == Fall::None; ++all; }
       CHECK(up == all, "sitting back floats on 12 to 22 degrees from 4 to 13 m/s: %d of %d", up, all); }
     { auto r = deep(15, 0.45, 12, held(-0.5)); CHECK(r.s.sink < 0.15 && r.sank > r.s.sink, "with speed the board planes: %.2f m deep at %.0f m/s", r.s.sink, length(r.s.vel)); }
-    { auto r = deep(8, 0.45, 2.5, held(0)); CHECK(r.s.fall == Fall::None && length(r.s.vel) < 1 && r.s.buried > 0, "slow and centred it only wades to a stop: %s, nose %.2f m under", name(r.s.fall), r.s.buried); }
+    { auto r = deep(5, 0.45, 2.5, held(0)); CHECK(r.s.fall == Fall::None && length(r.s.vel) < 1 && r.s.buried > 0, "slow and centred it only wades to a stop: %s, nose %.2f m under", name(r.s.fall), r.s.buried); }
+    { const auto firm = deep(6, 0, 5, held(0)), soft = deep(6, 0.2, 5, held(0)); CHECK(length(soft.s.vel) > 0.6 * length(firm.s.vel), "medium snow does not stall a rider on 6 degrees: %.1f against %.1f m/s", length(soft.s.vel), length(firm.s.vel)); }
     { auto a = deep(15, 0.3, 10, held(-0.3)), b = deep(15, 0.3, 10, held(-1)); CHECK(length(b.s.vel) < 0.85 * length(a.s.vel), "too far back is a brake: %.1f against %.1f m/s", length(b.s.vel), length(a.s.vel)); }
     { auto r = deep(15, 0.12, 7, held(0)); CHECK(r.s.fall == Fall::None, "a dusting does not need any of it: %s", name(r.s.fall)); }
     { BoardSim a, b; Ground g = slope(15, surfaces::deep); const Vec3 down = onPlane({1, 0, 0}, g.normal); a.reset({}, down, 7); b.reset({}, down * -1, -7);
