@@ -27,8 +27,9 @@ inline RockLook rockLook(const Feature& f, double x, double y) {
         }
     const double whole = ease((second - first) / 0.22);  // 0 in a crack
     const double wave = std::sin(x * 4.1 + 1.7 * std::sin(y * 2.3)) * 0.6 + std::sin(y * 5.3 + 1.3 * std::sin(x * 3.1 + 2)) * 0.4;
-    const double top = ease((0.5 * wave + 0.9 * stone - 0.55 - 0.3 * low) / 0.25) * whole, drift = ease((low + 0.2 * wave - 0.80) / 0.16);
-    const double bare = (0.06 + 0.22 * stone) * (0.35 + 0.65 * whole), snow = std::max(top, drift);
+    const double face = ease(0.3 - 2.2 * u);  // the uphill side, which riders see: left barer, or the rock would look like a hole
+    const double top = ease((0.5 * wave + 0.9 * stone - 0.32 - 0.3 * low - 0.55 * face) / 0.25) * whole, drift = ease((low + 0.2 * wave * (1 - face) - 0.80 - 0.18 * face) / 0.16);
+    const double bare = (0.10 + 0.24 * stone) * (0.35 + 0.65 * whole), snow = std::max(top, drift);
     return {(0.03 + 0.12 * stone) * whole * std::sqrt(1 - low), bare + (0.84 - bare) * snow};
 }
 
