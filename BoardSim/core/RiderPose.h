@@ -121,13 +121,14 @@ public:
                 tumble(s, course, face, dt);
             }
         } else {
-            if (!started_ || fallTime_ >= 0) snapTo(wanted);
+            if (!started_ || fallTime_ >= 0) snapTo(wanted); else keepUpright(s, face);
             fallTime_ = riseTime_ = -1;
             doll_.awake = fell_ = false;
             follow(wanted, dt);
             grounded_ = false;
         }
         started_ = true;
+        upWas_ = s.up;
         const bool riding = !rising && s.fall == board::Fall::None;
         if (!riding || !lively) give_ = {};
         if (rising || !lively) {
@@ -183,7 +184,7 @@ private:
     BoardFlex flex_;
     BodyGive give_;
     BonePose eased_;  // how far the hips were moved to give the leg joints room
-    Vec3 deckSpeed_;
+    Vec3 deckSpeed_, upWas_{0, 0, 1};
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -322,6 +323,17 @@ private:
         f.hips.z += 0.004 * still * std::sin(clock_ * 1.7 + 0.6);
         for (int i = 0; i < figureSize; ++i) numbers(f)[i] += numbers(manner)[i];
         return f;
+    }
+
+    // The rider's frame tips with the snow, all at once over the side of a rock. The board goes with it,
+    // but the body has weight and stays as it was in the world, and only then finds its new balance.
+    void keepUpright(const board::State& s, double face) {
+        const double roll = -std::asin(clamp(dot(s.up, cross(upWas_, s.heading)), -0.7, 0.7)) * face;
+        const double pitch = std::asin(clamp(dot(upWas_, s.heading), -0.7, 0.7)) * face;
+        const Vec3 h = now_.hips;
+        now_.hips = {h.x + h.z * std::sin(pitch), h.y * std::cos(roll) + h.z * std::sin(roll), h.z * std::cos(roll) * std::cos(pitch) - h.y * std::sin(roll) - h.x * std::sin(pitch)};
+        now_.hipsForward += roll;
+        now_.hipsSide += pitch;
     }
 
     // Each part closes on its target like a weight on a spring. Hips are quick, arms are
