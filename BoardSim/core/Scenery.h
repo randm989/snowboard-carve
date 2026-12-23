@@ -179,18 +179,18 @@ private:
     // About 2 m across at scale 1. Broken sides, with snow lying wherever it is flat enough.
     static Shape rock(int kind) {
         Shape s;
-        const int n = kind == RockTall ? 7 : 9, levels = 4;
+        const int n = kind == RockTall ? 7 : 9, rings = 4;
         const double tall = kind == RockTall ? 1.7 : kind == RockSplit ? 1.15 : 0.8;
-        std::vector<Vec3> ring[levels];
-        for (int k = 0; k < levels; ++k)
+        std::vector<Vec3> ring[rings];
+        for (int k = 0; k < rings; ++k)
             for (int i = 0; i < n; ++i) {
-                const double t = double(k) / (levels - 1), a = (i + 0.5 * (chance(i + kind * 40, k) - 0.5)) * 2 * pi / n;
+                const double t = double(k) / (rings - 1), a = (i + 0.5 * (chance(i + kind * 40, k) - 0.5)) * 2 * pi / n;
                 double r = (1.05 - (kind == RockTall ? 0.45 : 0.28) * t * t) * (0.72 + 0.55 * chance(i, kind * 7 + 3)) * (0.9 + 0.25 * chance(i + 50, k + kind * 9));
                 double z = -0.45 + (tall + 0.45) * t * (0.72 + 0.4 * chance(i / 2 + 9, kind));
                 if (kind == RockSplit && std::cos(a - 0.7) > 0.55) { r *= 0.82; z *= t > 0.5 ? 0.6 : 1; }  // a corner has broken off
                 ring[k].push_back({r * std::cos(a), r * std::sin(a) * 0.8, z});
             }
-        for (int k = 0; k + 1 < levels; ++k)
+        for (int k = 0; k + 1 < rings; ++k)
             for (int i = 0; i < n; ++i) {
                 const Vec3 &p = ring[k][size_t(i)], &q = ring[k][size_t((i + 1) % n)], &P = ring[k + 1][size_t(i)], &Q = ring[k + 1][size_t((i + 1) % n)];
                 const Vec3 out{p.x + q.x, p.y + q.y, 0.25};
@@ -200,9 +200,9 @@ private:
                 face(s, p, Q, P, out, flat ? 0.82 : 0.07 + 0.36 * chance(k * 20 + i + 200, kind + 60));
             }
         Vec3 top{0, 0, 0};
-        for (const Vec3& p : ring[levels - 1]) top = top + p * (1.0 / n);
+        for (const Vec3& p : ring[rings - 1]) top = top + p * (1.0 / n);
         top.z += 0.12;
-        for (int i = 0; i < n; ++i) face(s, top, ring[levels - 1][size_t(i)], ring[levels - 1][size_t((i + 1) % n)], {0, 0, 1}, 0.84);
+        for (int i = 0; i < n; ++i) face(s, top, ring[rings - 1][size_t(i)], ring[rings - 1][size_t((i + 1) % n)], {0, 0, 1}, 0.84);
         return s;
     }
 

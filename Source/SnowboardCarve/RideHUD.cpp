@@ -65,12 +65,12 @@ void ARideHUD::DrawHUD()
 		const TCHAR* Snow = FMath::Abs(State.pile) > 0.4 ? TEXT(", snow piling up") : TEXT("");
 		Label(FString::Printf(TEXT("%.0f deg slip%s%s"), FMath::RadiansToDegrees(State.slipAngle), Edge, Snow), RightX, Y - 28.0f * S);
 	}
-	const TCHAR* Courses[] = {TEXT(""), TEXT("Bunny hill"), TEXT("Park"), TEXT("Tree run"), TEXT("Boarder cross")};
+	const FString Name = UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(Rider->GetCourseNumber() - 1)).name);
 	const bool bFinished = Rider->GetFinishTime() > 0.0;
-	Label(FString::Printf(TEXT("%s   %s%.1f s"), Courses[Rider->GetCourseNumber()], bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), 20.0f * S, 44.0f * S);
+	Label(FString::Printf(TEXT("%s   %s%.1f s"), *Name, bFinished ? TEXT("finished in ") : TEXT(""), bFinished ? Rider->GetFinishTime() : Rider->GetRideTime()), 20.0f * S, 44.0f * S);
 
 	Label(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), X, Y - 28.0f * S);
-	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   T on twos   M mute   H balance marker"), 20.0f * S, 20.0f * S);
+	Label(TEXT("1-9, 0, - course   A/D lean   J/L feet   Q/E twist   R restart   G stance   T on twos   M mute   H balance marker"), 20.0f * S, 20.0f * S);
 
 	if (Rider->HasDualSense())
 	{
