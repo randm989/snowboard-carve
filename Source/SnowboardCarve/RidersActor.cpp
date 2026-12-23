@@ -228,8 +228,9 @@ void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, in
 		const board::Shape::Vertex& Corner = Shape.vertices[Shape.indices[Index < Count ? Index : 0]];
 		Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
 		Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
-		const uint8 Tone = static_cast<uint8>(255.0f * FMath::Clamp(Corner.tone, 0.0f, 1.0f));
-		Colors[Index] = FColor(Tone, Tone, Tone);
+		float Paint[3];
+		scarf::color(Corner.tone, Paint);
+		Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
 	}
 	if (!bGrown)
 	{

@@ -241,7 +241,7 @@ matte(flat, node(flat, "VectorParameter", parameter_name="Color", default_value=
 
 # ---------- rocks, fences and the lift: the tone is in the vertex colour
 prop = material("M_Prop", used_with_instanced_static_meshes=True)
-matte(prop, node(prop, "VertexColor"), "R")
+matte(prop, node(prop, "VertexColor"), "")  # grey, but for the scarves of friends
 
 # ---------- the models. Their paint is already in the values the ink pass reads, so it is not converted from sRGB.
 MODELS = "/Game/Models"
@@ -273,9 +273,15 @@ def options(kind, data):
 
 coat = picture(os.path.join(ART, "rider", "T_Rider_Ink.png"), MODELS, "T_Rider_Ink", unreal.TextureCompressionSettings.TC_DEFAULT)
 person = material("M_Rider", used_with_skeletal_mesh=True)
-worn = node(person, "Multiply")  # Sunlit is lower while the rider crosses a standing shadow
-edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB", worn, "A")
-edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
+# Sunlit is lower while the rider crosses a standing shadow. The red of the paint, which is only the scarf, takes
+# the colour of Scarf in company, by Dyed. BoardSim/rig/main.js does the same.
+worn = shader(person, """
+float Red = saturate((Paint.r - max(Paint.g, Paint.b) * 1.35) * 5.0);
+return lerp(Paint, Scarf * Paint.r / 0.53, Red * Dyed) * Sunlit;""", F3,
+              Paint=(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB"),
+              Scarf=node(person, "VectorParameter", parameter_name="Scarf", default_value=unreal.LinearColor(0.53, 0.20, 0.10, 1)),
+              Dyed=node(person, "ScalarParameter", parameter_name="Dyed", default_value=0.0),
+              Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0))
 matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 

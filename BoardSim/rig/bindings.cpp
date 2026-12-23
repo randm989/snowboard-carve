@@ -35,7 +35,7 @@ static SavedSpots spots;
 static Ghosts ghosts;
 static Company company;
 static std::unique_ptr<PretendFriends> pretend;
-static int friendCount = 0, friendWeather = 2;
+static int friendCount = 0, friendWeather = 2, scarfWorn = 0;
 static std::function<Input()> scripted;  // who rides instead of the player, if anybody
 static double sinceStart = 0;           // s, for the connection
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
@@ -424,7 +424,11 @@ EXPORT(ghost) const double* ghostNow() {  // for tests: how strongly it shows, a
     return out;
 }
 // Scripted friends through a pretend connection, one of `weathers`. They come at the next start.
-EXPORT(friends) void friends(int count, int weather) { friendCount = count; friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
+EXPORT(friends) void friends(int count, int weather) { friendCount = count; for (int i = 0, k = 0; i < count; ++i, ++k) { if (k == scarfWorn) ++k; company.dye(i, k % scarf::dyes); } friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
+// The dyes of core/Scarves.h, and which of them the player wears.
+EXPORT(scarves) const float* scarves() { static float all[scarf::dyes * 3]; for (int i = 0; i < scarf::dyes; ++i) std::copy(scarf::dye[i].worn, scarf::dye[i].worn + 3, all + i * 3); return all; }
+EXPORT(wear) void wear(int color) { scarfWorn = color; }
+EXPORT(worn) int worn() { return friendCount ? scarfWorn : 0; }
 EXPORT(friendAt) const double* friendAt(int i) {  // for tests: where, how late, how strongly
     const auto m = company.members().find(i);
     if (m == company.members().end()) return nullptr;
@@ -494,14 +498,22 @@ static ui::RideView rideView() {
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     v.stick = &stick;
+    v.camera = &camera;
+    v.spot = spots.any();
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {
-        static const char* names[] = {"Ada", "Ben", "Cleo", "Dov"};
+        static const char* names[] = {"Ada", "Ben", "Cleo", "Dov", "Ines", "Jonah", "Kit"};
         friends = {};
         friends.ready = true;
         friends.stage = pretend ? ui::FriendsView::Hosting : ui::FriendsView::Alone;
-        for (const auto& m : company.members()) friends.here.push_back({uint64_t(m.first), names[m.first % 4]});
+        for (const auto& m : company.members()) {
+            ui::FriendsView::Person p{uint64_t(m.first), names[m.first % 7]};
+            p.color = m.second.outfit.scarf;
+            p.seen = company.spot(m.first, p.head, p.there);
+            friends.here.push_back(p);
+        }
+        friends.color = scarfWorn;
         if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
         v.friends = &friends;
     }

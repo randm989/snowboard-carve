@@ -260,6 +260,7 @@ function drawMarks() {
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
 let coat;
+const dye = { value: new THREE.Vector4() }, dyes = new Float32Array(sim.memory.buffer, sim.scarves(), 24).slice(); // its scarf, and with w at 0 as painted
 const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
 {
@@ -270,6 +271,10 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
   const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
   const mesh = new THREE.SkinnedMesh(g, coat = new THREE.MeshLambertMaterial({ map: paint }));
+  // The red of its paint, which is only the scarf, can be dyed another colour in company. M_Rider in Look/make_look.py does the same.
+  coat.onBeforeCompile = s => { s.uniforms.dye = dye; s.fragmentShader = 'uniform vec4 dye;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    float red = clamp((sampledDiffuseColor.r - max(sampledDiffuseColor.g, sampledDiffuseColor.b) * 1.35) * 5.0, 0.0, 1.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * dye.rgb * sampledDiffuseColor.r / 0.53, red * dye.a);`); };
   mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
@@ -404,7 +409,7 @@ $('show').onchange = e => { const [kind, side] = e.target.value.split(' '); show
 function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
-  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider());
+  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider()); { const i = sim.worn(); dye.value.set(dyes[i * 3], dyes[i * 3 + 1], dyes[i * 3 + 2], i ? 1 : 0); }
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
@@ -423,7 +428,7 @@ function draw(s, dt) {
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
-if (wanted.has('friends')) { sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);

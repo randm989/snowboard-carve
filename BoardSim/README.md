@@ -209,11 +209,11 @@ A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show of
 
 The hill is shared, but a fall should be the player's own doing. People below hear a board coming and leave its way, keep to the other part of the run, and stop only at the sides. A brush tips the player a little (`nudge`). Only riding squarely into somebody, faster than `RidersTuning::firm`, sets `struck`, and the host makes that a fall. Somebody who runs into the player falls alone. After changing any of this, compare finishing with and without people.
 
-They are made to be cheap, so that there can be many. At most `RidersTuning::real` of them, those nearest the player, ride the real physics. The rest glide along the line they mean to ride, with the lean it takes, and now and then fall. Beyond 12 m a figure is made again only with each new pose, twelve times a second. Only somebody who goes down close by gets the loose ragdoll body, and nobody but the player has a hanging scarf.
+They are made to be cheap, so that there can be many. At most `RidersTuning::real` of them, those nearest the player, ride the real physics. The rest glide along the line they mean to ride, with the lean it takes, and now and then fall. Beyond 12 m a figure is made again only with each new pose, twelve times a second. Only somebody who goes down close by gets the loose ragdoll body, and nobody but the player and friends has a hanging scarf.
 
 `Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
 
-`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures are one list of triangles, with three levels of detail by distance. It casts no shadow. Within `RidersTuning::live` metres of the camera a plainer body in the same pose, in `Riders::cast`, casts a live one and is never seen itself. Further off, a flat shadow is laid in the first list, which costs no shadow map.
+`core/RiderFigure.h` draws them, in ink and greys only, because colour is for the scarves of the player and friends. The figures are one list of triangles, with three levels of detail by distance. It casts no shadow. Within `RidersTuning::live` metres of the camera a plainer body in the same pose, in `Riders::cast`, casts a live one and is never seen itself. Further off, a flat shadow is laid in the first list, which costs no shadow map.
 
 `core/Trails.h` keeps everybody's tracks, the player's too, for the whole ride. Near the player they are pressed into `Snow`; further off they are a thin ribbon on the ground.
 
@@ -229,6 +229,8 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 
 `core/Friends.h` is what a network has to carry. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way or has just been put somewhere. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders, and `beside` finds each a clear place of their own at the start or next to a friend. Friends pass through each other.
 
+In company everybody wears a scarf of a different colour, the same on every machine. The host hands them out and keeps the red one that everybody wears alone. `core/Scarves.h` lists the eight. A friend's corners carry the dye in their tone, the player's own scarf is dyed by its material, and `Look/ink.hlsl` lets those strong colours through. `GameUi::drawNames` writes a small name over each friend, also behind trees, and at the edge of the picture with an arrow for somebody outside it. The map shows friends too. The reset goes through `GameUi::askWhere`: with a friend on the hill it asks whether to go next to one of them, to the last spot or to the top, and alone it goes straight back.
+
 `core/Together.h` is the session. One player hosts and everybody else talks only to the host, who picks the hill. Each machine is believed about its own rider, so nobody waits for anybody. `core/Wire.h` sends again whatever has to arrive. Packets go through a `Link`; Unreal has one for Steam (`SteamLink`) and one for the home network (`NearbyLink`), and `RideTogether` ties them to the Friends menu. Raise `Together::version` when the messages or the riding change, so that old and new copies do not meet.
 
 Steam is not touched until the Friends menu is opened. Until the game has its own Steam ID it uses 480, Valve's example game, so friends see "Spacewar". Joining is by invitation: both players open Friends, the host picks "Ride with friends" and then the friend's name, and the friend picks "Join". `Ride.bat -nearby` uses the home network instead, where whoever hosts shows up by name; `-nearby=192.168.1.20` also looks at that address, and `-name=` sets the name. `RideTwo.bat` starts two copies on one computer that find each other.
@@ -236,8 +238,9 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_together.cpp -o test_together && ./test_together
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ghosts.cpp -o test_ghosts && ./test_ghosts
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_names.cpp -o test_names && ./test_names
 
-`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is; `&scarf=1` to `&scarf=7` gives the player another colour. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
 
 ## The fall coach
 

@@ -1064,7 +1064,10 @@ private:
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
-        for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
+        for (size_t i = from; i < mesh.vertices.size(); ++i) {
+            float& tone = mesh.vertices[i].tone;
+            tone = scarf::dyed(tone) ? scarf::lit(tone, light) : float(mix(double(tone) * light, 0.7, fade));  // a scarf is there to be found by
+        }
         rider::thin(mesh, from, there);  // the shadow stays
         if (away < tune.live) stand(body, outfit, sink, s, away < 14 ? 1 : 0);
         else if (away < 95) shadow(body, outfit, sink, s, snow, lit, 0, detail == 0 ? from : size_t(-1));

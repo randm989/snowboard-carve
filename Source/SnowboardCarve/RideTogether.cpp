@@ -175,13 +175,17 @@ void FRideTogether::ShowPeople()
 {
 	View.stage = bEntering ? static_cast<int>(ui::FriendsView::Joining) : static_cast<int>(Session.stage());
 	View.here.clear();
+	View.color = Session.color();
 	for (const board::Together::Person& Each : Session.people())
 	{
 		if (Each.id != Session.me())
 		{
-			View.here.push_back({static_cast<uint64_t>(Each.id), Each.name});
+			ui::FriendsView::Person Friend{static_cast<uint64_t>(Each.id), Each.name};
+			Friend.color = Each.color;
+			View.here.push_back(Friend);
 		}
 	}
+	Locate();
 	if (Session.wrongHill())
 	{
 		View.hint = "This hill is not quite the same as the host's. Do you both have the same version of the game?";
@@ -189,6 +193,14 @@ void FRideTogether::ShowPeople()
 	const double Since = FPlatformTime::Seconds() - Session.noted;
 	View.news = Session.note;
 	View.newsStrength = FMath::Clamp(5.0 - Since, 0.0, 1.0);
+}
+
+void FRideTogether::Locate()
+{
+	for (ui::FriendsView::Person& Friend : View.here)
+	{
+		Friend.seen = Session.company.spot(static_cast<int>(Friend.id), Friend.head, Friend.there);
+	}
 }
 
 void FRideTogether::Host(int32 CourseNumber, const board::Course& Course)

@@ -185,6 +185,18 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     dov.with.join(*links[3], 1, names[3], now);
     run(30);
     CHECK(dov.with.together() && dov.with.nameOf(dov.with.me()) == "Dov x" && host.with.people().size() == 4, "one more joins half way");
+    const auto colors = [&](const char* when) {
+        bool same = true, apart = true;
+        for (auto& a : all) for (const Together::Person& p : a->with.people()) {
+            for (auto& b : all) for (const Together::Person& q : b->with.people()) same = same && (p.id != q.id || p.color == q.color);
+            for (const Together::Person& q : a->with.people()) apart = apart && (p.id == q.id || p.color != q.color);
+            const auto drawn = a->with.company.members().find(p.id);
+            same = same && (drawn == a->with.company.members().end() || drawn->second.outfit.scarf == p.color);
+        }
+        CHECK(same && apart, "%s, all have a scarf of their own, the same as everybody sees it", when);
+    };
+    colors("with four");
+    CHECK(host.with.color() == 0 && ben.with.color() > 0, "the host keeps the red one");
     // Ben looks at a menu for a while.
     ben.paused = true;
     run(8);
@@ -202,6 +214,7 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     cleo.with.join(*links[2], 1, names[2], now);
     run(10);
     CHECK(cleo.with.together() && host.with.people().size() == 4 && length(host.sim.s.pos - was) > 0, "and can come back");
+    colors("after somebody has come back");
     for (int i = 0; i < 60; ++i) {
         run(10);
         bool done = true;

@@ -1,6 +1,6 @@
 // The friends on the hill as the player sees them: their bodies, their tracks and the snow they move, all
 // worked out here from the moments they send (Friends.h). Drawn with the other riders, in the same ink;
-// the red scarf stays the player's own. They pass through each other, since each machine sees the
+// only their scarves are coloured, a different one for each (Scarves.h). They pass through each other, since each machine sees the
 // others a little late and could never agree on who hit whom. Standard C++17.
 #pragma once
 #include "Friends.h"
@@ -17,11 +17,26 @@ public:
         rider::Outfit outfit;
         Snow::Wake wake;
         double sink = 0;
+        Vec3 head;    // the top of it, as last drawn
         Vec3 before;  // where they were a step ago
     };
 
     void clear() { all_.clear(); }
     void leave(int who) { all_.erase(who); }
+    // The colour somebody goes by, from Scarves.h. It can be told before they turn up.
+    void dye(int who, int color) {
+        dyes_[who] = color;
+        const auto f = all_.find(who);
+        if (f != all_.end()) f->second.outfit.scarf = color;
+    }
+    // Where to write a name over somebody, if they can be seen here at all. `there` is how much of them shows, 0 to 1.
+    bool spot(int who, Vec3& head, double& there) const {
+        const auto f = all_.find(who);
+        if (f == all_.end() || !f->second.ride.here()) return false;
+        head = length(f->second.head - f->second.ride.state().pos) < 5 ? f->second.head : f->second.ride.state().pos + Vec3{0, 0, 1.9};
+        there = f->second.ride.strength();
+        return true;
+    }
     const std::map<int, Member>& members() const { return all_; }
 
     // For going to a friend: where they are as they are seen here, which way they go and how fast. Where
@@ -67,7 +82,7 @@ public:
     void receive(int who, const uint8_t* data, size_t size, double now) {
         const auto f = all_.find(who);
         Member& m = f != all_.end() ? f->second : all_[who];
-        if (f == all_.end()) m.outfit = clothes(who);
+        if (f == all_.end()) { m.outfit = clothes(who); const auto d = dyes_.find(who); m.outfit.scarf = d != dyes_.end() ? d->second : -1; }
         m.ride.receive(data, size, now);
     }
 
@@ -95,9 +110,13 @@ public:
             State s = m.ride.state();
             s.pos = m.before + (s.pos - m.before) * blend;
             const double away = length(s.pos - eye);
-            m.body.scarf = m.body.lively = false;  // those are the player's
+            m.body.lively = false;  // that is the player's
+            m.body.scarf = away < 65;  // further off its ends are too small to see
             m.body.goofy = m.ride.moment().goofy;
             m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
+            const rider::BonePose& skull = m.body.pose[rider::Head];
+            const Vec3 top = skull.pos + skull.turn * Vec3{0, 0, 0.3};
+            m.head = s.pos + (s.heading * top.x + cross(s.up, s.heading) * top.y + s.up * top.z) * m.outfit.tall;
             if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye, m.ride.strength());
         }
     }
@@ -106,9 +125,10 @@ private:
     static constexpr double apart = 3;     // m between friends who start together
     static constexpr int track = 1000000;  // clear of the numbers that Riders gives
     std::map<int, Member> all_;
+    std::map<int, int> dyes_;
     Tuning tuning_;
 
-    // Told apart by shape and by light and dark, as there is no colour to do it with.
+    // Told apart by shape and by light and dark too, not only by the scarf.
     static rider::Outfit clothes(int who) {
         using O = rider::Outfit;
         static const O sets[] = {

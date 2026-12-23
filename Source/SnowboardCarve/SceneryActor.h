@@ -37,7 +37,7 @@ public:
 	/** One of board::daylights. */
 	void SetDaylight(int32 Number);
 	/** Darkens a rider standing in a shadow from the shade map. At is in metres. */
-	void ShadeRider(UMeshComponent* Figure, const FVector& At) const;
+	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const;
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
 	int32 GetDaylight() const { return Light; }
