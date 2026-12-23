@@ -265,6 +265,11 @@ EXPORT(room) uint8_t* room(int size) { given.assign(size_t(size), 0); return giv
 EXPORT(mountainLoad) int mountainLoad(const uint8_t* data, int size) {
     const bool good = theMountain().load(data, size_t(size));
     given = {};
+    if (course && course->mountain) {  // begun before the mountain was here, so what stands on it is missing
+        course = nullptr;
+        raise(CourseId::Mountain, slope);
+        resetRide();
+    }
     return good;
 }
 EXPORT(trailCount) int trailCount() { return int(theMountain().trails.size()); }
@@ -315,6 +320,21 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
     }
     return many.data();
 }
+// How icy the snow is at the same spots, or 0 when none of it is.
+EXPORT(groundIce) const float* groundIce(double x0, double y0, double step, int nx, int ny) {
+    static std::vector<float> ice;
+    ice.assign(size_t(nx) * size_t(ny), 0);
+    bool any = false;
+    for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) if (const double k = theMountain().iceAt(x0 + i * step, y0 + j * step); k > 0) { ice[size_t(i) * size_t(ny) + size_t(j)] = float(k); any = true; }
+    return any ? ice.data() : nullptr;
+}
+EXPORT(placeCount) int placeCount() { return int(theMountain().places.size()); }
+EXPORT(place) const double* placeSpot(int i) { return &theMountain().places[size_t(i)].x; }  // x, y, how near finds it
+EXPORT(placeName) const char* placeName(int i) { return theMountain().places[size_t(i)].name.c_str(); }
+EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)].trail; }  // -1 when it is no line
+EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
+EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
+EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {

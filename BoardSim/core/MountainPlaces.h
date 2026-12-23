@@ -1,0 +1,380 @@
+// Lays out the places to find on the open mountain. Included by Mountain.h.
+//
+// Each place hangs on a trail, so that somebody riding it can come across it, and nearly all stand a
+// little to the side. Ground is only ever cut or filled here; the ride knows nothing of places.
+#pragma once
+
+namespace board {
+
+class PlaceMaker {
+public:
+    explicit PlaceMaker(Mountain& m) : m_(m) {}
+
+    void make() {
+        crossedSkis();
+        frozenCreek();
+        oldOne();
+        needle();
+        foxDen();
+        quietOnes();
+        lostMitten();
+        backDoor();
+        lookout();
+        hut();
+        trough();
+        oldLift();
+        splitRock();
+        log();
+        pond();
+    }
+
+private:
+    Mountain& m_;
+    struct Spot { double x = 0, y = 0, fx = 1, fy = 0; bool good = false; };  // and which way the trail heads there
+
+    // A spot beside a trail: share of its length, and metres to its right.
+    Spot beside(const char* trail, double share, double right) const {
+        for (const Trail& t : m_.trails) {
+            if (t.name != trail) continue;
+            const int n = int(t.points.size()), i = std::max(12, std::min(n - 13, int(share * n)));
+            const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i + 12)];
+            Spot s;
+            const double l = std::hypot(b.x - a.x, b.y - a.y);
+            s.fx = (b.x - a.x) / l;
+            s.fy = (b.y - a.y) / l;
+            s.x = (a.x + b.x) / 2 - s.fy * right;  // the trail's middle, without its weave
+            s.y = (a.y + b.y) / 2 + s.fx * right;
+            s.good = true;
+            return s;
+        }
+        return {};
+    }
+    // The same spot, facing straight down the hill.
+    Spot downhill(Spot s) const {
+        const double e = 6, dx = m_.bare(s.x - e, s.y) - m_.bare(s.x + e, s.y), dy = m_.bare(s.x, s.y - e) - m_.bare(s.x, s.y + e), l = std::hypot(dx, dy);
+        if (l > 1e-6) { s.fx = dx / l; s.fy = dy / l; }
+        return s;
+    }
+    static Spot shift(const Spot& s, double along, double right) {
+        Spot q = s;
+        q.x += s.fx * along - s.fy * right;
+        q.y += s.fy * along + s.fx * right;
+        return q;
+    }
+    // tall: how high up the middle of it is.
+    void found(const char* name, const Spot& s, double near, Place::Kind kind, double pull, double tall, double radius) {
+        m_.places.push_back({name, s.x, s.y, near, m_.bare(s.x, s.y) + tall, radius, pull, kind, -1, false});
+    }
+    void open(const Spot& s, double r) { m_.openings_.push_back({s.x, s.y, r}); }
+    void put(Thing::Kind kind, const Spot& s, double turn = 0, double scale = 1, double sink = 0, double tilt = 0) {
+        m_.things.push_back({kind, s.x, s.y, m_.bare(s.x, s.y) - sink, std::atan2(s.fy, s.fx) + turn, scale, tilt});
+    }
+    void block(const Spot& s, double halfLong, double halfWide, double top, double slope = 0, const Surface& surface = surfaces::rock) {
+        m_.solids.push_back({s.x, s.y, s.fx, s.fy, halfLong, halfWide, top, slope, surface});
+    }
+    void boulder(const Spot& s, double turn, double scale) {
+        put(Thing::RockTall, s, turn, scale, 0.15 * scale);
+        block(s, 0.75 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
+    }
+
+    // Reshapes the ground within r metres. shape(along, right, z) gives the new height there, and ice how icy it is.
+    template <class F, class I> void cut(const Spot& s, double r, F shape, I ice) {
+        const double cell = Wear::cell;
+        for (int i = int(std::floor((s.x - r) / cell)); i <= int((s.x + r) / cell) + 1; ++i)
+            for (int j = int(std::floor((s.y - r) / cell)); j <= int((s.y + r) / cell) + 1; ++j) {
+                const double x = (i + 0.5) * cell, y = (j + 0.5) * cell, dx = x - s.x, dy = y - s.y;
+                if (std::hypot(dx, dy) > r) continue;
+                const double u = dx * s.fx + dy * s.fy, v = dy * s.fx - dx * s.fy, z = plain(x, y, i, j);
+                set(i, j, shape(u, v, z) - z, ice(u, v));
+            }
+    }
+    template <class F> void cut(const Spot& s, double r, F shape) { cut(s, r, shape, [](double, double) { return 0.0; }); }
+    // The ground as it is so far, in the middle of a cell.
+    double plain(double x, double y, int i, int j) const {
+        const Wear& cut = m_.cut_;
+        const Wear::Tile* t = cut.tile(Wear::key(i >> 4, j >> 4));
+        return m_.grown(x, y) + (t ? double(t->height[Wear::slot(i, j)]) : 0);
+    }
+    void set(int i, int j, double more, double ice) {
+        if (std::fabs(more) < 1e-4 && ice <= 0) return;
+        Wear::Tile& t = m_.cut_.tile(Wear::key(i >> 4, j >> 4));
+        t.height[Wear::slot(i, j)] += float(more);
+        t.packed[Wear::slot(i, j)] = std::max(t.packed[Wear::slot(i, j)], float(ice));
+    }
+
+    // A channel along a path of points a metre apart. shape(off, i, floor, z) gives the new height `off`
+    // metres to the side of point i, where the ground along the middle is `floor`.
+    template <class F, class I> void channel(const std::vector<Trail::Point>& path, double r, F shape, I ice) {
+        struct Hit { double off = 1e9; int i = 0; };
+        std::unordered_map<int64_t, Hit> hits;
+        std::vector<double> floor;
+        for (int i = 0; i < int(path.size()); ++i) {
+            double sum = 0;
+            int n = 0;
+            for (int k = std::max(0, i - 6); k <= std::min(int(path.size()) - 1, i + 6); ++k, ++n) sum += m_.bare(path[size_t(k)].x, path[size_t(k)].y);
+            floor.push_back(sum / n);
+        }
+        const double cell = Wear::cell;
+        for (int n = 0; n < int(path.size()); ++n) {
+            const Trail::Point& p = path[size_t(n)];
+            for (int i = int(std::floor((p.x - r) / cell)); i <= int((p.x + r) / cell) + 1; ++i)
+                for (int j = int(std::floor((p.y - r) / cell)); j <= int((p.y + r) / cell) + 1; ++j) {
+                    const double off = std::hypot((i + 0.5) * cell - p.x, (j + 0.5) * cell - p.y);
+                    if (off > r) continue;
+                    Hit& h = hits[Wear::key(i, j)];
+                    if (off < h.off) h = {off, n};
+                }
+        }
+        for (const auto& h : hits) {
+            const int i = int(h.first >> 32), j = int(int32_t(h.first & 0xffffffff));
+            const double x = (i + 0.5) * cell, y = (j + 0.5) * cell, z = plain(x, y, i, j);
+            // Measured from the path itself, not its points, or the walls would ripple.
+            double off = h.second.off, at = h.second.i;
+            for (int n = std::max(0, h.second.i - 1); n <= std::min(int(path.size()) - 2, h.second.i); ++n) {
+                const Trail::Point &a = path[size_t(n)], &b = path[size_t(n + 1)];
+                const double ux = b.x - a.x, uy = b.y - a.y, t = std::max(0.0, std::min(1.0, ((x - a.x) * ux + (y - a.y) * uy) / (ux * ux + uy * uy))), d = std::hypot(a.x + ux * t - x, a.y + uy * t - y);
+                if (d < off) { off = d; at = n + t; }
+            }
+            const size_t n = std::min(path.size() - 2, size_t(at));
+            const double deep = floor[n] + (floor[n + 1] - floor[n]) * (at - double(n));
+            set(i, j, shape(off, at, deep, z) - z, ice(off, at));
+        }
+    }
+    // Part of a trail without its weave, moved to the right.
+    std::vector<Trail::Point> path(const char* trail, double from, double to, double right) const {
+        std::vector<Trail::Point> out;
+        for (const Trail& t : m_.trails) {
+            if (t.name != trail) continue;
+            const int n = int(t.points.size()), round = 30;
+            for (int i = std::max(round, int(from * n)); i < std::min(n - round, int(to * n)); ++i) {
+                Trail::Point p{0, 0};
+                for (int k = -round; k <= round; ++k) { p.x += t.points[size_t(i + k)].x / (2 * round + 1); p.y += t.points[size_t(i + k)].y / (2 * round + 1); }
+                const Trail::Point &a = t.points[size_t(i - round)], &b = t.points[size_t(i + round)];
+                const double l = std::hypot(b.x - a.x, b.y - a.y);
+                p.x -= (b.y - a.y) / l * right;
+                p.y += (b.x - a.x) / l * right;
+                if (out.empty() || std::hypot(p.x - out.back().x, p.y - out.back().y) >= 0.9) out.push_back(p);
+            }
+        }
+        return out;
+    }
+
+    // ---------- the places ----------
+    // Somebody left their skis at the top of the first line.
+    void crossedSkis() {
+        const Spot s = beside("First Tracks", 0.06, 7);
+        if (!s.good) return;
+        put(Thing::Skis, s, 0.4);
+        block(s, 0.25, 0.25, m_.bare(s.x, s.y) + 1.6);
+        open(s, 3);
+        found("Crossed Skis", s, 9, Place::Oddity, 0.5, 0.8, 1);
+    }
+
+    // What The Creek is named for: a stream under ice beside the line, with a frozen fall halfway.
+    void frozenCreek() {
+        const std::vector<Trail::Point> p = path("The Creek", 0.22, 0.52, 15);
+        if (p.size() < 60) return;
+        const int n = int(p.size()), fall = n / 2;
+        const auto ends = [n](double i) { return grow::ease(i / 14.0) * grow::ease((n - 1 - i) / 14.0); };
+        channel(p, 5.5, [&](double off, double i, double floor, double z) {
+            const double deep = 0.55 + 1.35 * grow::ease((i - fall) / 1.6) * grow::ease((fall + 60 - i) / 50.0), wall = grow::ease((off - 1.5) / 2.6);
+            return z + (floor - deep - z) * (1 - wall) * ends(i);
+        }, [&](double off, double i) { return grow::ease((2.1 - off) / 0.8) * ends(i); });
+        for (int i = 0; i < n; i += 4) m_.openings_.push_back({p[size_t(i)].x, p[size_t(i)].y, 4.2});
+        Spot s{p[size_t(fall)].x, p[size_t(fall)].y, 1, 0, true};
+        const Trail::Point& q = p[size_t(fall + 6)];
+        const double l = std::hypot(q.x - s.x, q.y - s.y);
+        s.fx = (q.x - s.x) / l;
+        s.fy = (q.y - s.y) / l;
+        for (double side : {-1.0, 1.0}) {
+            const Spot r = shift(s, 0.8, side * 3.5);
+            put(Thing::RockSplit, r, side, 1.3, 0.2);
+            block(r, 0.9, 0.9, m_.bare(r.x, r.y) + 1.0);
+        }
+        found("The Frozen Fall", s, 16, Place::Ice, 0.8, 1, 9);
+    }
+
+    // Three firs far older than the rest.
+    void oldOne() {
+        const Spot s = beside("Old Growth", 0.46, 15);
+        if (!s.good) return;
+        open(s, 13);
+        m_.planted_.push_back({float(s.x), float(s.y), 2.5f, 0.3f, 0});
+        const Spot b = shift(s, 9, 6), c = shift(s, 4, -9);
+        m_.planted_.push_back({float(b.x), float(b.y), 1.9f, 0.7f, 2});
+        m_.planted_.push_back({float(c.x), float(c.y), 1.7f, 0.1f, 1});
+        found("The Old Ones", s, 14, Place::Trees, 0.6, 6, 8);
+    }
+
+    // Two leaning stones with the line between them.
+    void needle() {
+        const Spot s = beside("Needle Thread", 0.52, 0);
+        if (!s.good) return;
+        boulder(shift(s, 0, -6.4), 0.3, 2.6);
+        boulder(shift(s, 0.8, 6.4), 2.2, 2.3);
+        open(s, 9);
+        found("The Eye of the Needle", s, 6, Place::Rocks, 0.7, 1.5, 5);
+    }
+
+    void foxDen() {
+        const Spot s = beside("Fox Path", 0.42, 9);
+        if (!s.good) return;
+        open(s, 5);
+        boulder(shift(s, -1.6, 1.8), 1.0, 1.4);
+        put(Thing::RockLow, shift(s, -1.2, -1.3), 0.6, 1.1, 0.1);
+        block(shift(s, -1.2, -1.3), 0.8, 0.8, m_.bare(s.x, s.y) + 0.8);
+        put(Thing::Fox, s, 2.4);
+        found("The Sleeping Fox", s, 8, Place::Oddity, 0.4, 0.4, 2.5);
+    }
+
+    // A ring of snowmen in a clearing, all looking at the middle.
+    void quietOnes() {
+        const Spot s = beside("Whisper", 0.5, 21);
+        if (!s.good) return;
+        open(s, 11);
+        for (int i = 0; i < 7; ++i) {
+            const double a = i * 6.2831853 / 7 + 0.2;
+            Spot q = shift(s, 6 * std::cos(a), 6 * std::sin(a));
+            put(Thing::Snowman, q, a + 3.14159265, 0.85 + 0.3 * grow::chance(i, 4, 91));
+            block(q, 0.4, 0.4, m_.bare(q.x, q.y) + 1.3);
+        }
+        found("The Quiet Ones", s, 13, Place::Clearing, 0.8, 0.8, 7);
+    }
+
+    void lostMitten() {
+        const Spot s = beside("Lost Mitten", 0.55, 4.6);
+        if (!s.good) return;
+        put(Thing::Mitten, s, 0.5);
+        open(s, 2.5);
+        found("The Lost Mitten", s, 6, Place::Oddity, 0.3, 0.8, 0.5);
+    }
+
+    // A door in its frame, on its own in the woods, standing open.
+    void backDoor() {
+        const Spot s = beside("Back Door", 0.62, 9);
+        if (!s.good) return;
+        put(Thing::Door, s);
+        for (double side : {-1.0, 1.0}) block(shift(s, 0, side * 0.95), 0.12, 0.12, m_.bare(s.x, s.y) + 2.3);
+        for (int i = -2; i <= 3; ++i) open(shift(s, i * 5, 0), 3.6);
+        found("The Back Door", s, 9, Place::Oddity, 0.8, 1.1, 1.5);
+    }
+
+    // A knoll with a bench, and the trees below it cleared for the view.
+    void lookout() {
+        const Spot s = downhill(beside("The Trapline", 0.2, -17));
+        if (!s.good) return;
+        cut(s, 20, [](double u, double v, double z) { return z + 2.2 * grow::ease((17 - std::hypot(u, v * 1.1)) / 13); });
+        for (int i = 0; i <= 9; ++i) open(shift(s, i * 14, 0), 9 + 2.2 * i);
+        const Spot bench = shift(s, 1.5, 0), cairn = shift(s, 0.5, -3.2);
+        put(Thing::Bench, bench);
+        block(bench, 0.3, 0.95, m_.bare(bench.x, bench.y) + 0.5);
+        put(Thing::Cairn, cairn);
+        block(cairn, 0.4, 0.4, m_.bare(cairn.x, cairn.y) + 1.3);
+        found("The Lookout", s, 11, Place::View, 0.7, 0.6, 5);
+    }
+
+    // Dug into the hill, so snow has drifted level with the back of its roof. Yes, you can.
+    void hut() {
+        const Spot s = downhill(beside("The Trapline", 0.36, 19));
+        if (!s.good) return;
+        const Spot front = shift(s, 2.4, 0);
+        const double ground = m_.bare(front.x, front.y) - 0.35, back = ground + 2.42;
+        cut(s, 22, [&](double u, double v, double z) {
+            const double wide = grow::ease((5.5 - std::fabs(v)) / 3);
+            if (u < -2.3) return z + (back + (-2.3 - u) * 0.06 - z) * wide * grow::ease((u + 17) / 13);     // the drift
+            return z + (ground - 0.2 * std::max(0.0, u - 3.2) - z) * grow::ease((4.5 - std::fabs(v)) / 2) * grow::ease((14 - u) / 8);  // level floor and doorstep, then down with the hill
+        });
+        m_.things.push_back({Thing::Hut, s.x, s.y, ground, std::atan2(s.fy, s.fx), 1, 0});
+        block(s, 2.75, 2.9, ground + 2.3, -0.045, surfaces::powder);
+        block(shift(s, -0.6, 2.0), 0.3, 0.3, ground + 3.3);  // the chimney
+        for (int i = -4; i <= 6; ++i) open(shift(s, i * 5, 0), 7.5);
+        found("Trapper's Hut", s, 17, Place::Hut, 1, 1.5, 5);
+    }
+
+    // A gully with walls to turn on. The line runs down the middle of it.
+    void trough() {
+        const std::vector<Trail::Point> p = path("The Trapline", 0.45, 0.53, 0);
+        if (p.size() < 60) return;
+        const int n = int(p.size());
+        channel(p, 17, [&](double off, double i, double floor, double z) {
+            const double wall = std::max(0.0, off - 2.5), deep = 2.6, rise = 2.6 + 0.9;
+            // A quarter of a circle, less its last steep part, then a rounded top and back to the hill.
+            const double up = wall < 8 ? rise * (wall / 8) * (wall / 8) : rise - 0.35 * grow::ease((wall - 8) / 4);
+            const double in = grow::ease(i / 24.0) * grow::ease((n - 1 - i) / 24.0) * grow::ease((17 - off) / 6);
+            return z + (floor - deep + up - z) * in;
+        }, [](double, double) { return 0.0; });
+        for (int i = 0; i < n; i += 6) m_.openings_.push_back({p[size_t(i)].x, p[size_t(i)].y, 12});
+        found("The Trough", {p[size_t(n / 3)].x, p[size_t(n / 3)].y, 1, 0, true}, 13, Place::Gully, 0.9, 0.5, 14);
+    }
+
+    // What is left of a lift that nobody remembers.
+    void oldLift() {
+        const Spot s = downhill(beside("The Trapline", 0.72, -16));
+        if (!s.good) return;
+        const Spot a = shift(s, -14, 1), b = shift(s, 16, -1);
+        put(Thing::Tower, a, 0.1, 0.8, 0.6, 0.13);
+        put(Thing::Tower, b, -0.2, 0.8, 1.4, -0.09);
+        for (const Spot& t : {a, b}) block(t, 0.35, 0.35, m_.bare(t.x, t.y) + 6);
+        const Spot chair = shift(s, 4, 0.6);
+        m_.things.push_back({Thing::OldChair, chair.x, chair.y, m_.bare(chair.x, chair.y) + 2.55, std::atan2(s.fy, s.fx) + 0.7, 1, 0.12});  // half sunk in the snow
+        block(chair, 0.4, 0.9, m_.bare(chair.x, chair.y) + 0.8);
+        for (int i = -4; i <= 4; ++i) open(shift(s, i * 7, 0), 7);
+        found("The Old Lift", s, 18, Place::Oddity, 0.8, 4, 8);
+    }
+
+    void splitRock() {
+        const Spot s = beside("Far Side", 0.16, 14);
+        if (!s.good) return;
+        boulder(shift(s, 0, -4.1), 0.2, 3.6);
+        boulder(shift(s, 0.5, 4.1), 3.3, 3.8);
+        for (int i = -3; i <= 4; ++i) open(shift(s, i * 4, 0), i ? 3.5 : 8);
+        found("Split Rock", s, 12, Place::Rocks, 0.6, 2, 5);
+    }
+
+    // An old trunk across a dip, worn flat and icy on top. It starts level with the snow.
+    void log() {
+        const Spot s = downhill(beside("Far Side", 0.5, 12));
+        if (!s.good) return;
+        const Spot a = shift(s, -7, 0), b = shift(s, 7, 0);
+        const double z0 = m_.bare(a.x, a.y) + 0.02, slope = std::max(-0.5, (m_.bare(b.x, b.y) + 0.9 - z0) / 14);
+        m_.things.push_back({Thing::Log, s.x, s.y, z0 + 7 * slope, std::atan2(s.fy, s.fx), 1, std::atan(slope)});
+        block(s, 7, 0.42, z0 + 7 * slope, slope, mix(surfaces::groomed, surfaces::metal, 0.9));
+        for (int i = -5; i <= 5; ++i) open(shift(s, i * 4, 0), 4);
+        found("The Long Log", s, 12, Place::Oddity, 0.7, 0.5, 7);
+    }
+
+    // Flat ice, swept for a game that somebody left.
+    void pond() {
+        const Spot s = downhill(beside("Far Side", 0.72, 24));
+        if (!s.good) return;
+        const double level = m_.bare(s.x, s.y) - 0.5;
+        const auto out = [](double u, double v) { return std::hypot(u / 13, v / 10); };
+        cut(s, 26, [&](double u, double v, double z) { return z + (level - z) * grow::ease((1.9 - out(u, v)) / 0.85); },
+            [&](double u, double v) { return grow::ease((1.0 - out(u, v)) / 0.12); });
+        for (double end : {-1.0, 1.0}) {
+            const Spot g = shift(s, end * 9, 0);
+            put(Thing::Goal, g, end > 0 ? 3.14159265 : 0);
+            for (double side : {-0.9, 0.9}) block(shift(g, 0, side), 0.08, 0.08, level + 0.9);
+        }
+        open(s, 19);
+        found("Still Pond", s, 16, Place::Ice, 0.8, 0.3, 13);
+    }
+};
+
+inline void Mountain::layPlaces() {
+    places.clear();
+    things.clear();
+    solids.clear();
+    openings_.clear();
+    planted_.clear();
+    cut_ = Wear{};
+    PlaceMaker(*this).make();
+    for (size_t i = 0; i < trails.size(); ++i) {
+        const Trail& t = trails[i];
+        if (t.groomed || t.points.size() < 20) continue;
+        const Trail::Point p = t.points[8];
+        places.push_back({t.name, p.x, p.y, 4, bare(p.x, p.y) + 1, 5, 0.6, Place::Line, int(i), false});
+    }
+}
+
+}  // namespace board
