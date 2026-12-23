@@ -29,8 +29,7 @@ struct SnowTuning {
     double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double heap = 3.5;            // how firm turned-up snow has set, against untouched snow
-    double ankles = 1400;         // how firmly the feet keep the board level across a rut, N m per rad
-    double steadies = 0.4;       // over how long the load counts that settles the board in a rut, s
+    double ankles = 700;          // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
@@ -82,7 +81,7 @@ public:
         limbs_.clear();
         airborne_ = false;
         met_.assign(met_.size(), Met{});
-        rides_ = tips_ = climbs_ = bears_ = jolt = 0;
+        rides_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
@@ -117,7 +116,7 @@ public:
             rides_ *= std::exp(-dt / 0.15);
             tips_ = climbs_ = 0;
         } else {
-            if (rutted || rides_ != 0) bear(s, ride, g, rutted, dt);
+            if (rutted || rides_ != 0) bear(s, ride, g, rutted);
             if (!rutted && std::fabs(rides_) < 1e-4 && std::fabs(tips_) < 1e-4) rides_ = tips_ = climbs_ = 0;
         }
         if (rides_ == 0 && tips_ == 0 && climbs_ == 0) return g;
@@ -133,7 +132,6 @@ public:
         const Vec3 way = speed > 0.01 ? onPlane(s.vel, n) * (1 / speed) : Vec3{}, right = cross(n, s.heading);
         const Vec3 tilted = n - way * climbs_ - right * tips_;
         g.normal = tilted * (1 / length(tilted));
-        g.tilt = g.normal - n;
         return g;
     }
     double jolt = 0;  // how hard the last rut knocked, 0 to 1, for a controller's rumble
@@ -395,7 +393,6 @@ private:
     double rides_ = 0;   // how far above or below the untouched snow the board rests, m
     double tips_ = 0;    // how far it is tilted, up to its right
     double climbs_ = 0;  // slope of its path
-    double bears_ = 0;   // how hard it has been pressing lately, m/s^2; 0 for not known
     Met& met(int ix, int iy) { return met_[size_t(iy & (metSize - 1)) * metSize + size_t(ix & (metSize - 1))]; }
 
     // Notes the snow about to come under the board. Returns whether any of it has been marked.
@@ -422,15 +419,11 @@ private:
     }
 
     // Where the board comes to rest on what it has met.
-    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted, double dt) {
-        if (!rutted) { rides_ *= 0.7; tips_ *= 0.7; bears_ = 0; return; }
+    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted) {
+        if (!rutted) { rides_ *= 0.7; tips_ *= 0.7; return; }
         const Vec3 n = g.normal, along = onPlane(s.heading, n), right = cross(n, along);
         const double half = ride.halfWidth, len = tune.boardLength, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), side = s.edge < 0 ? -1 : 1;
-        // The load over the last moment. The load right now comes from the very path that is worked out here, and
-        // the two would set each other shaking.
-        const double presses = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
-        bears_ = bears_ > 0 ? bears_ + (presses - bears_) * (1 - std::exp(-dt / tune.steadies)) : presses;
-        const double load = bears_;
+        const double load = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
         const double depth = std::max(0.004, sinks(s, 2 * half, load, g.surface, rides_));
         struct Spot { double u, v, base, snow, holds; };
         std::array<Spot, 512> spots;

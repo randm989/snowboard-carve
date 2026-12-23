@@ -70,7 +70,6 @@ struct Ground {
     Vec3 point{0, 0, 0};
     Surface surface;
     double rut = 0;  // how far tracks in the snow put `point` above or below the hill itself, m
-    Vec3 tilt{0, 0, 0};  // and how far they turn `normal` from the hill's
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
@@ -176,7 +175,6 @@ struct State {
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
     double steady = 0;        // 1 just after getting up: the rider stands on the uphill edge until the player takes over
     // Telemetry for camera, animation, rumble and tuning.
-    Vec3 tilt{0, 0, 0};       // how far that track tilts the ground
     double rut = 0;           // how far a track under the board puts it above or below the hill itself, m
     double sideForce = 0;     // ground force toward the board's right, in g
     double balancedLean = 0;  // lean that would need no balancing effort, rad
@@ -270,10 +268,10 @@ private:
             s.load += (raw - s.load) * (1 - std::exp(-dt / (tune.absorbTime * (1 + tune.noseSoaks * overFoot(-1) * bump))));
             if (s.load <= 0) leaveGround();
         }
-        if (s.airborne) { s.tilt = {}; fly(in, gravity, dt); return; }
+        if (s.airborne) { fly(in, gravity, dt); return; }
 
         standOn(n);
-        follow(n, ground.tilt);
+        s.vel = onPlane(s.vel, n);
         const Vec3 downhill = onPlane(gravity, n);
         const double load = s.load;
         if (s.fall != Fall::None) { slide(downhill, load, ground, n, dt); return; }
@@ -532,18 +530,6 @@ private:
         s.pitch += s.pitchRate * dt;
         turn(dt);
         if (std::max(std::fabs(s.lean), std::fabs(s.pitch)) > tune.fallAngle) s.fall = cause();
-    }
-
-    // Keeps to the snow as it turns under the board. What a turn of the hill itself takes out of the speed
-    // is gone, as in any knock. A track is snow that gives and legs that bend, so its small ups and downs
-    // turn the board's way and take nothing: else following one would soon bring the board to a halt.
-    void follow(const Vec3& n, const Vec3& tilt) {
-        const Vec3 turned = tilt - s.tilt, was = s.vel;
-        s.tilt = tilt;
-        s.vel = onPlane(was, n);
-        if (dot(turned, turned) == 0) return;
-        const double hit = dot(was, n - turned), now = length(s.vel);
-        if (now > 0.1) s.vel = s.vel * (std::sqrt(std::max(now * now, dot(was, was) - hit * hit)) / now);
     }
 
     void collide(double dt) {
