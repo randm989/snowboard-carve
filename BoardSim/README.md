@@ -143,6 +143,11 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 ## Tests
 
+    BoardSim/check.sh              # every test at once; skips those that passed before with exactly the same code
+    BoardSim/check.sh board pose   # only these
+
+Or one by one:
+
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_board.cpp -o test_board && ./test_board
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_levels.cpp -o test_levels && ./test_levels
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_sideslip.cpp -o test_sideslip && ./test_sideslip
@@ -164,9 +169,21 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
+`compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.
+
+    BoardSim/compare.sh origin/claude/next    # that against the files as they are now
+    BoardSim/compare.sh --switch weight       # a new change switched off against on
+
 ## Opening film
 
 A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.
+
+## Switches for new changes
+
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1, 2 and 3 while riding. They are not saved, and riding with friends they are always on.
+
+- **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, and for the tracks `Snow::felt`.
 
 ## Browser page
 
@@ -203,7 +220,7 @@ Deep snow has a loop of its own, *powder*, and *sinking* while the board goes de
 
 Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, a small hop is quiet, and each kind of fall has its own.
 
-`core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
+`core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. On the open mountain the wind is stronger on ridges and weaker in hollows. Deep in the trees it stays up in the tops, and now and then a little snow slides off a branch close by. Snow swallows sound: in deep snow, and most of all down in a tree well, everything is quieter and `cutoff` drops, the frequency for a low-pass filter over the beds and voices. Other riders and friends are heard from where they are: call `hear(nearby(riders, friends))` (`Nearby.h`) before each `update` and play the three loops in `passing`, each with its own side, speed and cutoff. Their falls and landings are voices. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped. Sounds that may not be shared go in `SourceArt/Sound` under the name of the one they replace. The importer puts them in `Content/SoundPicked`, both folders are ignored by git, and the game uses them where they exist. `SOUNDS=<folder>` does the same for the browser page.
 
@@ -262,11 +279,11 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 
 ## Lessons
 
-`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. The last lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
 
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
-`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
+`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. It also has a simulated beginner do literally what the words say. `TRACE=1 ./test_lessons 8` prints one ride.
 
 ## Saved spots
 
@@ -280,7 +297,11 @@ For the first moments after a return the saved hands ride on and then give way t
 
 ## Light and shadow
 
-`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. It takes well under a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
+`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. At the first light level it takes about a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
+
+`core/LightLevel.h` lists three light levels, from what a laptop with built-in graphics gets to what a strong card can do: finer standing shadows, live ones that reach further, long low shadows across the snow. The player picks one in Settings, or leaves it to `LightChooser`, which goes by how long the graphics take over a picture. A change stops the game for a moment, so it waits for a restart, a new course or a menu. In Unreal `-lightlevel=1` to `3` forces one, and the log says when it changes. The page cannot time its graphics, so automatic is always the first level there. What each level costs is a guess until it has been measured on a strong card.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_light.cpp -o test_light && ./test_light
 
 ## Using it in Unreal
 

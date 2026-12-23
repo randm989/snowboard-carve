@@ -1,0 +1,138 @@
+// The switches in Trials.h: each really puts back the old way, any mix of them rides, falls and gets up,
+// and the menu, the keys and company set them.
+//   BoardSim/check.sh trials
+#include "../core/GameUi.h"
+#include "../core/RiderPose.h"
+#include "../core/Snow.h"
+#include "Pilot.h"
+#include "rides.h"
+#include <cstdio>
+using namespace board;
+
+static int failed = 0;
+#define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+static const double DT = 1.0 / 120;
+
+// The reference rides from before the quick weight shift. They go when that switch does.
+static const Ride slowFeet[] = {
+#include "rides_slow_feet.inc"
+};
+
+struct Host {
+    Course hill{CourseId::BunnyHill};
+    BoardSim sim;
+    StickLean stick;
+    Snow snow;
+    rider::Animator animator;
+    double knock = 0;   // most that tracks moved the ground, m
+
+    Host() { const Ground g = hill.sample(60, 0); sim.reset(g.point, onPlane({1, 0, 0}, g.normal), 7); snow.reset(g.point); stick.reset({1, 0, 0}); }
+    void step(const Trials& t, const Input& in) {
+        t.apply(sim, stick, snow, animator);
+        const Ground g = snow.under(hill.sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, DT);
+        knock = std::max(knock, std::fabs(g.rut));
+        sim.step(in, g, hill, DT);
+        snow.step(sim.s, sim.tune, g, hill, DT);
+    }
+    void draw() { animator.update(sim.s, {}, sim.tune, 1.0 / 60, false, &hill); animator.holdBack(sim.s, 1.0 / 60); }
+    bool sound() const {
+        for (const auto& b : animator.pose) if (!std::isfinite(b.pos.x + b.pos.y + b.pos.z + b.turn.w) || length(b.pos) > 6) return false;
+        return std::isfinite(length(sim.s.pos) + length(sim.s.vel) + sim.s.lean);
+    }
+};
+static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i) t.on[i] = !(bits >> i & 1); return t; }
+
+int main() {
+    // ---------- the feet ----------
+    Trials all = mixed(0), slow = mixed(1 << Trials::Weight);
+    Tuning now, before;
+    all.ride(now);
+    slow.ride(before);
+    int same = 0, old = 0, count = 0;
+    for (const Ride& r : rides) { const BoardSim a = play(r), b = play(r, now); same += a.s.pos.x == b.s.pos.x && a.s.pos.y == b.s.pos.y && a.s.fall == b.s.fall; ++count; }
+    CHECK(same == count, "with everything on, %d of %d reference rides are the game's own to the last bit", same, count);
+    count = 0;
+    for (const Ride& r : slowFeet) {
+        const BoardSim a = play(r, before);
+        const bool good = std::fabs(a.s.pos.x - r.endX) < 0.01 && std::fabs(a.s.pos.y - r.endY) < 0.01 && a.s.fall == r.fall;
+        if (!good) std::printf("      %s: ends at %.3f, %.3f, not %.3f, %.3f\n", r.name, a.s.pos.x, a.s.pos.y, r.endX, r.endY);
+        old += good; ++count;
+    }
+    CHECK(old == count, "without the quick weight shift, %d of %d old reference rides end where they used to", old, count);
+
+    // ---------- tracks ----------
+    for (int off = 0; off < 2; ++off) {
+        Host h;
+        const Trials t = mixed(off << Trials::Tracks);
+        for (int k = 0; k < 8; ++k) { const double x = 64 + 2 * k; h.snow.groove(h.hill.sample(x, -3).point, h.hill.sample(x, 3).point, 0.3, 0.09, 1); }
+        for (int i = 0; i < 240; ++i) h.step(t, {});
+        CHECK(off ? h.knock == 0 : h.knock > 0.01, "tracks %s: the ground under the board moved by up to %.1f cm", off ? "off" : "on", h.knock * 100);
+    }
+
+    // ---------- every mix: ride, fall, get up ----------
+    for (int bits = 0; bits < 1 << Trials::Count; ++bits) {
+        const Trials t = mixed(bits);
+        int up = 0, tries = 0;
+        bool sound = true;
+        for (int kind = 0; kind < 4; ++kind) for (int wait : {4, 200}) {  // asking to get up while still falling, and once down
+            Host h;
+            int down = -1;
+            bool stood = false;
+            const double side = kind & 1 ? -1 : 1, lean = kind & 2 ? 1 : 0.1;
+            for (int i = 0; i < 60 * 20 && !stood; ++i) {
+                for (int k = 0; k < 2; ++k) h.step(t, down >= 0 || i < 30 ? Input{} : Input{lean * side, side < 0 || lean > 0.5 ? 0.0 : 1.0, side < 0 && lean < 0.5 ? 1.0 : 0.0});
+                if (h.sim.s.fall != Fall::None && down < 0) down = i;
+                if (down >= 0 && i == down + wait) h.sim.s.rising = true;
+                h.draw();
+                sound = sound && h.sound();
+                stood = down >= 0 && i > down + wait && h.sim.s.fall == Fall::None;
+            }
+            ++tries;
+            up += stood;
+        }
+        std::string name;
+        for (int i = 0; i < Trials::Count; ++i) if (!t.on[i]) name += std::string(name.empty() ? "without " : " or ") + Trials::about(i).key;
+        CHECK(up == tries && sound, "%s: %d of %d fell and got up again", name.empty() ? "everything on" : name.c_str(), up, tries);
+    }
+    {
+        Host h;
+        Pilot pilot(h.hill, skills::expert, 3);
+        bool sound = true;
+        for (int i = 0; i < 120 * 20; ++i) { h.step(mixed((i / 37) % 8), pilot(h.sim.s, DT)); if (i % 2) h.draw(); sound = sound && h.sound(); }
+        CHECK(sound, "switching all the time while riding breaks nothing");
+    }
+
+    // ---------- the menu ----------
+    State state;
+    const Course hill(CourseId::BunnyHill);
+    ui::FriendsView friends;
+    ui::RideView view;
+    view.state = &state; view.course = &hill; view.friends = &friends;
+    ui::GameUi menu;
+    const int out = Trials().off();  // whatever is not ready yet starts switched off
+    const auto step = [&](uint32_t pad, const char* key = nullptr) { ui::MenuInput in; in.hasPad = !key; in.pressed = pad; if (key) in.keys = {key}; return menu.update(in, view, 1.0 / 60); };
+    menu.startRide(1);
+    for (int i = 0; i < 60; ++i) step(0);
+    CHECK(menu.trials().off() == out, "they start as the game is meant to be");
+    step(0, "One");
+    CHECK(!menu.trials().on[Trials::Weight] && !menu.paused(), "1 switches the first while riding");
+    step(0, "One");
+    CHECK(menu.trials().off() == out, "and back");
+    step(ui::Options);
+    step(ui::Up); step(ui::Up); step(ui::Cross);  // round to the last row, and "New changes" above it
+    step(ui::Down); step(ui::Cross);
+    CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "and the pause menu switches the second");
+    menu.draw(view, 16.0 / 9);
+    friends.stage = ui::FriendsView::Hosting;
+    step(0);
+    CHECK(menu.trials().off() == out, "in company they are as they start");
+    friends.stage = ui::FriendsView::Alone;
+    step(0);
+    CHECK(menu.trials().off() == out + 1, "and alone again they are as they were");
+    ui::GameUi later;
+    later.load(menu.save());
+    CHECK(later.trials().off() == out, "the next start of the game has them as they were made");
+
+    std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
+    return failed != 0;
+}

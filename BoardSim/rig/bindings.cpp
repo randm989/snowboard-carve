@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/Ambience.h"
+#include "../core/Nearby.h"
 #include "../core/Beckon.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
@@ -188,6 +189,7 @@ EXPORT(rideItself) void rideItself(double offset) {
     }
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
+    menu.trials().apply(sim, stick, snow, animator);
     const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -235,14 +237,18 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then ea
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
 }
-// The mountain around the ride: the loudness of each bed, where the lift is, how many voices, then each: which, loud, pan, pitch.
+// The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
+// nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[5 + 16 * 4];
+    static double said[6 + Ambience::passers * 4 + 16 * 4];
     air->music = menu.settings.music;
+    air->hear(nearby(riders.get(), &company));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
     for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
     *p++ = air->liftPan;
+    *p++ = air->cutoff;
+    for (const Ambience::Passing& a : air->passing) for (double v : {a.loud * Ambience::passingGain, a.pan, a.pitch, a.cutoff}) *p++ = v;
     *p++ = double(air->heard.size());
     for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
     air->heard.clear();
@@ -528,7 +534,8 @@ EXPORT(uiWords) char* uiWords(int size) { words.assign(size_t(size), ' '); retur
 EXPORT(uiStart) void uiStart(int number, int lesson) {
     menu.load(words);
     for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
-    menu.canQuit = false;
+    menu.canQuit = menu.canTime = false;
+    menu.autoLight = 0;
     chooseCourse(number > 0 && number <= levelCount ? number : menu.course());
     if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
     const bool ride = number > 0 || lessons.current() >= 0;
@@ -544,6 +551,7 @@ EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, doub
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
 // The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
+EXPORT(uiTrial) int uiTrial(int i) { return menu.trials().on[i]; }  // whether this new change is on, by Trials::Which
 EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
 EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
 EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
@@ -605,6 +613,8 @@ EXPORT(uiSettings) double* uiSettings() {  // those the page itself carries out
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+EXPORT(lightLevel) int lightLevel() { return menu.lightLevel(); }  // from 0, in core/LightLevel.h
+EXPORT(snowSteps) int snowSteps() { return lightLevels[menu.lightLevel()].snowSteps; }  // for the snow's shader
 EXPORT(uiRideKey) const char* uiRideKey(int action) { return menu.settings.keys[action].c_str(); }
 
 // The last moments before a fall: the rider's lean against the lean the snow was asking for, in
@@ -672,7 +682,7 @@ EXPORT(beckon) const double* beckoning(double dt) {
     return out;
 }
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(day, 110, lightLevels[menu.lightLevel()].shadeCell); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);

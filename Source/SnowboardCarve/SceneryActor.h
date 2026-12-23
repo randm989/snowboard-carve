@@ -36,6 +36,8 @@ public:
 	void Build(const board::Course& Course, ASnowCover* InSnow);
 	/** One of board::daylights. */
 	void SetDaylight(int32 Number);
+	/** How much work goes into shadows: one of board::lightLevels. A change stops the game for a moment. */
+	void SetLevel(int32 Number);
 	/** Darkens a rider standing in a shadow from the shade map. At is in metres. */
 	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const;
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
@@ -58,6 +60,8 @@ private:
 	board::ShadeMap Map;
 	board::Beckon Beckon;
 	int32 Light = 0;
+	int32 LightLevel = 0;	// the constructor sets the sun up for the first one
+	bool bShadeOld = false; // the shade map was made for another level
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;
 	double LiftSeconds = 0.0;

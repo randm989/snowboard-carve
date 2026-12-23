@@ -35,6 +35,7 @@ inline constexpr Skill noEdges{"no edges", 0.12, 0.012, 6.0, 0.85, 0.80, 12.0, 1
 struct PilotOptions {
     std::function<double(double)> lane;  // y to ride at x, instead of the middle of the line
     bool handsOff = false;               // touches nothing
+    double quickFeet = Tuning{}.quickFeet;  // of the ride it is given, as it knows its own feet
     double speed = 0;                    // instead of the skill's own, m/s
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
@@ -77,7 +78,7 @@ public:
     }
 
 private:
-    static constexpr double g = 9.81, ownMoves = Tuning{}.quickFeet;
+    static constexpr double g = 9.81;
     const Course& c_;
     Skill k_;
     PilotOptions o_;
@@ -125,7 +126,7 @@ private:
         const Vec3 down = onPlane({0, 0, -1}, s.up);
         load_ += (clamp(s.load, 4, 25) - load_) * dt / 0.48;  // over bumps it rides the average
         // How fast the body is rolling against the snow, which counts a bank tipping under it too.
-        const double moves = ownMoves * (1 - 0.5 * ice_);  // feet slip on ice
+        const double moves = o_.quickFeet * (1 - 0.5 * ice_);  // feet slip on ice
         // Not what it does itself: a quick move of its own feet is over at once and will not carry on.
         const double given = s.lean - moves * s.leanTarget;
         roll_ = clamp((given - givenWas_) * s.travel / dt, -3, 3);
@@ -292,7 +293,7 @@ private:
 
     void steer(const State& s) {
         const double lost = std::fabs(across_) > 1.75 ? 0 : 1;  // going backwards: flatten until it calls the other end the front
-        const double moves = ownMoves * (1 - 0.5 * ice_);
+        const double moves = o_.quickFeet * (1 - 0.5 * ice_);
         // It sees itself late, but knows what its own hands have asked for since.
         const double asked = moves * (lean_ * 0.9 - s.leanTarget * s.travel);
         const double body = s.lean * s.travel + asked + roll_ * (k_.delay + 0.19);
@@ -330,7 +331,7 @@ private:
         if (twisting) {
             turn = clamp(turn, -k_.swing, k_.swing);
             if (braking_ && v_ > 3) turn += 0.672 * std::sin(s.balancedLean * s.travel) * g / v_;  // the path itself is bending
-            twist = clamp(turn / 3.5 + 0.35 * (turn - yaw_), -1, 1);
+            twist = clamp(turn / 3.5 + (o_.quickFeet > 0 ? 0.35 : 0.131) * (turn - yaw_), -1, 1);
         }
         // Sliding sideways, only the edge behind the slide is safe.
         if (std::fabs(across_) > 0.12 && v_ * std::fabs(std::sin(across_)) > 0.35 && edge * across_ <= 0.15 * std::fabs(across_)) edge = std::copysign(0.15, across_);
@@ -350,7 +351,8 @@ private:
         double& before = told_[tick_ % told_.size()];
         const double was = told_[(tick_ + 1) % told_.size()];
         before = std::atan(pushOf(edge, slide, loose, way));
-        wantLean_ = metal_ ? 0 : (clamp(goal, body - 0.8, body + 0.8) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
+        const double reach = o_.quickFeet > 0 ? 0.8 : 0.4;
+        wantLean_ = metal_ ? 0 : (clamp(goal, body - reach, body + reach) + 0.3 * clamp(s.balancedLean * s.travel - was, -0.3, 0.3)) / 0.9;
         if (!lost) wantLean_ = clamp(wantLean_, -0.14, 0.14);  // a neutral stick lets the ends swap
         wantLean_ = clamp(wantLean_, -1, 1);
         const double want = edge * s.travel;
