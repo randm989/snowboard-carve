@@ -113,6 +113,7 @@ public:
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
             }
             fallTime_ += dt * pace_;
+            guard_ += dt;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
             if ((limp || doll_.awake) && fallTime_ >= letGo(s.fall)) {
@@ -175,7 +176,7 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, strain_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -201,11 +202,21 @@ private:
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
         strain_ += (clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1) - strain_) * (1 - std::exp(-dt / 0.12));
         const double shaken = strain_;
-        swing_ += dt * (7 + 5 * shaken);
-        // Which way the body is going over, and how much of it to throw the other way: +1 is
-        // toppling over the toes. The arms point the player at the side that would save it.
+        // The fight for balance. The feet are bolted down, so no step can save it: it is up to the
+        // hips and arms. topple_ is which way the body is going over, +1 is over the toes, and how
+        // near its limit it is. Going forward the hips shoot back while the hands and head go out in
+        // front, and the arms circle the way the body is falling, which turns the body the other way.
         const double over = std::tanh((s.lean - s.balancedLean) * face / 0.08) * shaken;
         topple_ += (over - topple_) * (1 - std::exp(-dt / 0.10));
+        const double forward = std::max(0.0, topple_), backward = std::max(0.0, -topple_);
+        swing_ += dt * (7 + 7 * shaken) * (topple_ > 0 ? -1 : 1);
+        // Past saving: strained beyond the limit, still going over, and less than half a second from
+        // down. From then on it is about the landing. People start to move their hands about 0.12 s
+        // after they are caught out (first muscle activity in released forward falls, pmc.ncbi.nlm.nih.gov/articles/PMC7054927).
+        const double going = s.leanRate * face * (topple_ > 0 ? 1 : -1), left = (1.2 - std::fabs(s.lean)) / std::max(0.01, going);
+        const bool lost = !s.airborne && s.strain > 1 && going > 0 && lean * topple_ > 0 && left < 0.45;
+        guard_ = lost ? guard_ + dt : std::max(0.0, std::min(guard_, 0.4) - 2 * dt);
+        const double guard = guarding();
 
         Figure f;
         // Ankles in boots, knees and hips can only stand a body so far off a tipped board. Past that,
@@ -248,8 +259,10 @@ private:
         f.hips.z -= 0.07 * smooth(std::fabs(along_) / 0.3);
         f.hipsSide += 0.45 * along_;
         f.chestSide += 0.35 * along_;
-        // The nose going under: arms thrown back, away from it.
+        // The nose going under is a fall forward along the board, and is fought the same way.
         const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
+        f.hips.x -= 0.12 * ahead * diving;
+        f.chestSide += 0.25 * ahead * diving;
 
         // Turned a little toward travel, more on the heels. In a twist the hips and
         // shoulders go first and the board follows; the shoulders also lead a carved turn.
@@ -277,21 +290,26 @@ private:
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
-            const double phase = swing_ + (i ? 2.4 : 0);
-            h = h + Vec3{which * 0.10, 0.09 * std::cos(phase), 0.26 + 0.12 * std::sin(phase)} * shaken;
-            // Flung clear of the body, up behind or straight out in front, so it reads from the camera.
-            const Vec3 thrown = topple_ > 0 ? Vec3{which * 0.34, -0.50, 0.04} : Vec3{which * 0.24, 0.50, 0.30};
-            h = h + (thrown + Vec3{0, 0.05 * std::cos(phase), 0.07 * std::sin(phase)} - h) * std::fabs(topple_);
+            const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
+            h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
+            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}
+                                              : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * round, 0.14 + 0.28 * high};
+            h = h + (circling - h) * std::fabs(topple_);
             if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
-            h = h + (Vec3{which * 0.30 - ahead * 0.34, 0.02 + 0.06 * std::cos(phase), 0.34 + 0.08 * std::sin(phase)} - h) * diving;
+            h = h + (Vec3{which * 0.30 + ahead * 0.12, 0.18 + 0.20 * round, 0.18 + 0.26 * high} - h) * diving;
+            // Then the hands go up before the face, or down behind to meet the snow.
+            h = h + ((topple_ > 0 ? Vec3{which * 0.19, 0.42, 0.24 + 0.04 * which} : Vec3{which * 0.46, -0.20, -0.34}) - h) * guard;
             h.z += 0.008 * std::sin(clock_ * 1.7);
             (i ? f.right : f.left) = h;
         }
         const double sway = shaken * std::sin(swing_ * 0.8);
         f.chestForward += 0.10 * sway;
         f.chestSide += 0.08 * shaken * std::cos(swing_ * 0.6);
-        f.hips.y -= 0.035 * sway + 0.05 * topple_;
-        f.chestForward -= 0.22 * topple_;
+        f.hips.y += -0.035 * sway - 0.17 * forward + 0.06 * backward;
+        f.hips.z -= 0.04 * forward;
+        f.hipsForward += 0.35 * forward;
+        f.chestForward += 0.35 * forward + 0.22 * backward + 0.15 * guard;
+        f.headForward += topple_ > 0 ? -0.25 * forward : 0.6 * guard;  // eyes up going forward, chin in going back
 
         // Standing still: slow breathing.
         const double still = 1 - smooth(speed / 1.5);
@@ -430,10 +448,10 @@ private:
             }
             Figure sit = seated(), hip = seated();
             sit.board = {0, 0.12, 0.08}; sit.boardForward = -0.60; sit.hips = {-0.02, -0.42, 0.40}; sit.hipsForward = -0.35;
-            sit.chestForward = 0.55; sit.left = {0.40, 0.42, 0.02}; sit.right = {-0.40, -0.28, -0.30};
+            sit.chestForward = 0.55; sit.left = {0.44, -0.20, -0.30}; sit.right = {-0.42, -0.28, -0.30};
             hip.board = {0.05, 0.30, 0.13}; hip.boardForward = -1.05; hip.hips = {-0.05, -0.48, 0.14}; hip.hipsForward = -0.72;
             hip.hipsSide = -0.25; hip.chestForward = 0.42; hip.chestSide = 0.15; hip.headForward = 0.15;
-            hip.left = {0.40, 0.36, 0.08}; hip.right = {-0.44, -0.36, -0.44};
+            hip.left = {0.46, -0.16, -0.36}; hip.right = {-0.44, -0.36, -0.44};
             Figure slid = hip;
             slid.board.y += 0.06; slid.left = {0.32, 0.30, -0.22};
             return play(from_, {{0.28, sit}, {0.50, hip, true}, {1.3, slid}}, t);
@@ -469,7 +487,7 @@ private:
             Figure plank = toes ? prone() : supine(), flat = plank, whip = plank;
             plank.board = {0, 0, 0.10}; plank.boardForward = side_ * 0.80;
             plank.hips = {0, side_ * 0.62, 0.52}; plank.hipsForward = side_ * 1.05; plank.chestForward = side_ * -0.15;
-            plank.left = {0.42, toes ? 0.10 : 0.25, 0.42}; plank.right = {-0.42, toes ? 0.10 : 0.25, 0.42};
+            plank.left = toes ? Vec3{0.24, 0.42, 0.20} : Vec3{0.42, 0.25, 0.42}; plank.right = toes ? Vec3{-0.22, 0.42, 0.26} : Vec3{-0.42, 0.25, 0.42};
             plank.headForward = side_ * -0.35;
             flat.hips.y = side_ * 0.84; flat.board.y = side_ * 0.02; flat.headForward = side_ * -0.45; flat.chestForward = side_ * -0.20;
             whip.hips.y = side_ * 0.84;
@@ -571,22 +589,23 @@ private:
         default: return 0;
         }
     }
+    // How far the hands have got on their way to break the fall, 0 to 1.
+    double guarding() const { return smooth((guard_ - 0.12) / 0.20); }
 
     // What each kind of fall leaves time for. This is what keeps them telling apart once they tumble.
     struct Instinct {
         double brace;  // hands out to the snow on the way down
-        double late;   // s before the hands react
         double cover;  // arms over the head while still moving
         double curl;   // knees and chin in, to roll with it
     };
     static Instinct instinct(board::Fall kind) {
         switch (kind) {
-        case board::Fall::WashedOut: return {0.9, 0, 0.15, 0};      // seen coming: sits into it on a hand
-        case board::Fall::OverEdged: return {0.4, 0, 0.7, 0.9};     // thrown over: tucks and rolls out
-        case board::Fall::CaughtEdge: return {1.0, 0.13, 0.8, 0.1}; // no warning: the hands are always late
-        case board::Fall::Crumpled: return {0.7, 0, 0.2, 0.15};     // legs gone: catches the snow either side
-        case board::Fall::OverNose: return {0.8, 0.10, 0.25, 0.7};  // tips over slowly into something soft: rolls with it
-        default: return {0.5, 0, 1.0, 0.4};                         // sees it coming: covers up all the way
+        case board::Fall::WashedOut: return {0.9, 0.15, 0};      // seen coming: sits into it on a hand
+        case board::Fall::OverEdged: return {0.4, 0.7, 0.9};     // thrown over: tucks and rolls out
+        case board::Fall::CaughtEdge: return {1.0, 0.8, 0.1}; // no warning: the hands are always late
+        case board::Fall::Crumpled: return {0.7, 0.2, 0.15};     // legs gone: catches the snow either side
+        case board::Fall::OverNose: return {0.8, 0.25, 0.7};  // tips over slowly into something soft: rolls with it
+        default: return {0.5, 1.0, 0.4};                         // sees it coming: covers up all the way
         }
     }
 
@@ -685,12 +704,14 @@ private:
         const auto toward = [](Vec3& hand, const Vec3& to, double share) { hand = hand + (to - hand) * clamp(share, 0, 1); };
 
         // Bracing: hands to where the chest is about to land, elbows ready to give.
-        const double brace = doll_.touched ? 0 : will.brace * smooth((fallTime_ - will.late) / 0.10) * smooth((0.6 - onBack) / 0.5);
-        const double coming = doll_.touched ? 0 : will.brace * smooth((fallTime_ - will.late) / 0.10) * smooth((onBack - 0.2) / 0.5);
+        // A chest still upright comes down the way it leans out from the board, on its front or on its back.
+        const double ready = doll_.touched ? 0 : will.brace * guarding();
+        const double backward = smooth((onBack - 0.7 * dot(middle - s.pos, front) / std::max(0.2, length(middle - s.pos)) + 0.1) / 0.4);
+        const double brace = ready * (1 - backward), coming = ready * backward;
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             Vec3& hand = i ? f.right : f.left;
-            Vec3 land = middle + front * 0.22 + chest * Vec3{which * 0.27, 0, 0.12} + going * 0.05;
+            Vec3 land = middle + front * 0.28 + chest * Vec3{which * 0.22, 0, 0.18} + going * 0.05;
             land = land - s.up * (dot(land - s.pos, s.up) - 0.06);
             Vec3 there = chest.inverse() * (land - middle);
             there.y = std::max(there.y, 0.08);
