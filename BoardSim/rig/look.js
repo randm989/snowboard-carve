@@ -39,7 +39,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() } };
 
     this.snow = this.snowMaterial(false);
     const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
@@ -121,14 +121,14 @@ export class Look {
       s.vertexShader = `attribute float ice; varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r;` : ''}`);
-      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole; uniform vec3 toSun; uniform vec4 shadeFrame; ${HLSL}
+      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define TRACK(u) texture2D(track, u).rg
         ${snowSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
         .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r * StandingLight(0.0, vXY, shadeFrame) + reflectedLight.indirectDiffuse.r) / 0.98;
-          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun) * min(1.0, lit));
+          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds) * min(1.0, lit));
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
@@ -193,7 +193,7 @@ export class Look {
       for (let row = this.from; row <= this.to; row++) this.track.addUpdateRange(row * SIZE * 4, SIZE * 4); // three.js counts four numbers a texel here, whatever the format
       this.track.needsUpdate = true; this.from = SIZE; this.to = -1;
     }
-    const u = this.ink.uniforms; u.seconds.value = performance.now() / 1000; u.ends.value.set(camera.near, camera.far);
+    const u = this.ink.uniforms; u.seconds.value = this.shared.seconds.value = performance.now() / 1000; u.ends.value.set(camera.near, camera.far);
     const e = camera.matrixWorld.elements, h = Math.tan(camera.fov * Math.PI / 360), way = (v, i, k) => v.set(-e[i + 2], e[i], e[i + 1]).multiplyScalar(k); // onto the simulation's axes
     camera.updateMatrixWorld(); way(u.ahead.value, 8, -1); way(u.across.value, 0, h * camera.aspect); way(u.upward.value, 4, h);
     const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = u.seconds.value; f.eye.value.set(-c.z, c.x, c.y);

@@ -154,10 +154,10 @@ float3 up = normalize(Up);
 // Standing shadows take away only the sun's share. The engine lights this as if they were not there.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float stood = min(1.0, direct * K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy)) + Shade);
-return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun)) * stood / max(0.01, lit);
+return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds) * stood / max(0.01, lit);
 """
 value = shader(snow, SNOW, F1, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
-               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"), Seconds=node(snow, "Time"),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
 edit.connect_material_property(value, "", P.MP_BASE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
