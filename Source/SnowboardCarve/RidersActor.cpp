@@ -21,12 +21,15 @@ ARiders::ARiders()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	People = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("People"));
 	Tracks = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Tracks"));
-	for (UProceduralMeshComponent* Mesh : {People.Get(), Tracks.Get()})
+	Cast = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Cast"));
+	for (UProceduralMeshComponent* Mesh : {People.Get(), Tracks.Get(), Cast.Get()})
 	{
 		Mesh->SetupAttachment(RootComponent);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetCastShadow(false);
 	}
+	Cast->SetHiddenInGame(true);
+	Cast->SetCastHiddenShadow(true);
 }
 
 void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
@@ -64,6 +67,7 @@ void ARiders::Clear()
 	Riders.Reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
+	Cast->SetCastShadow(false);
 }
 
 void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree)
@@ -186,6 +190,8 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Riders->events.clear(); // voices will be chosen from these
 	Show(People, Riders->mesh, PeopleRoom);
+	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
+	Show(Cast, Riders->cast, CastRoom);
 	if (TrackVersion != Riders->trails.version)
 	{
 		TrackVersion = Riders->trails.version;

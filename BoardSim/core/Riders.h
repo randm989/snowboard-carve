@@ -50,6 +50,7 @@ struct RidersTuning {
     double firm = 5.5, firmEasy = 8;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
     double room = 5;                  // m that people try to leave beside the player's way
+    double live = 30;                 // m from the camera within which shadows are cast and not laid flat
     double crowd = 1;                 // times as many people
     double close = 50, closeBehind = 22;  // m within which people ride for real, and at most how many of them.
     int real = 10;                        // The rest glide along their line, which costs next to nothing
@@ -68,7 +69,9 @@ public:
     std::vector<Event> events;
 
     RidersTuning tune;
-    Shape mesh;       // everybody, made again by each draw(). Shadows are in it, so it should cast none.
+    // Everybody, made again by each draw(). It should cast no shadow itself: those near the camera get theirs
+    // from `cast`, simpler bodies that are never seen, and those further off have a flat one in `mesh`.
+    Shape mesh, cast;
     Trails trails;    // everybody's tracks, the player's too
     bool struck = false;  // the player rode into somebody: the host makes it a fall and clears this
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
@@ -103,7 +106,7 @@ public:
         double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0, scrub = 0, aside = 0, dodge = 0;
         bool wantsStop = false, passed = false, met = false, waited = false, flying = false;
         int tick = 0;                      // steps until the ground is looked at again
-        std::vector<Shape::Vertex> drawn;  // how they looked at the last pose, for those further off
+        std::vector<Shape::Vertex> drawn, drawnCast;  // how they looked at the last pose, for those further off
         Vec3 drawnAt, drawnHand;
         double drawnAge = 0, left = 0;  // s since they were let go
         bool seen = false;         // in the last picture
@@ -189,6 +192,8 @@ public:
         trails.update(me_.pos, snow, day_, shade_, dt);
         mesh.vertices.clear();
         mesh.indices.clear();
+        cast.vertices.clear();
+        cast.indices.clear();
         for (auto& each : people_) {
             Person& p = *each;
             State s = p.sim.s;
@@ -203,7 +208,10 @@ public:
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
-            if (!seen) p.drawn.clear();
+            if (!seen) {
+                p.drawn.clear();
+                if (away < 15) stand(p.animator, p.outfit, p.sink, s, 0);  // just out of the picture, but its shadow may reach in
+            }
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
         }
@@ -232,7 +240,7 @@ private:
     Daylight day_ = daylights[0];
     const ShadeMap* shade_ = nullptr;
     State me_;
-    Shape cast_;
+    Shape flat_;
     std::vector<double> nearest_;
     bool alone_ = false;
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
@@ -1022,23 +1030,29 @@ private:
     void again(Person& p, const State& s, double away, const Snow& snow) {
         const Vec3 hand = p.animator.pose[rider::Head].pos;
         const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z;
-        const size_t from = mesh.vertices.size();
+        const size_t from = mesh.vertices.size(), under = cast.vertices.size();
         if (p.drawn.empty() || (posed && (away < 65 || p.drawnAge > 0.15))) {
             paint(p.animator, p.outfit, p.sink, s, away, snow);
             p.drawn.assign(mesh.vertices.begin() + long(from), mesh.vertices.end());
+            p.drawnCast.assign(cast.vertices.begin() + long(under), cast.vertices.end());
             p.drawnAt = s.pos;
             p.drawnHand = hand;
             p.drawnAge = 0;
             return;
         }
         const Vec3 by = s.pos - p.drawnAt;
+        moved(mesh, p.drawn, by);
+        moved(cast, p.drawnCast, by);
+    }
+    static void moved(Shape& to, const std::vector<Shape::Vertex>& kept, const Vec3& by) {
         const float x = float(by.x), y = float(by.y), z = float(by.z);
-        mesh.vertices.insert(mesh.vertices.end(), p.drawn.begin(), p.drawn.end());
-        mesh.indices.resize(mesh.vertices.size());
-        for (size_t i = from; i < mesh.vertices.size(); ++i) {
-            Shape::Vertex& v = mesh.vertices[i];
+        const size_t from = to.vertices.size();
+        to.vertices.insert(to.vertices.end(), kept.begin(), kept.end());
+        to.indices.resize(to.vertices.size());
+        for (size_t i = from; i < to.vertices.size(); ++i) {
+            Shape::Vertex& v = to.vertices[i];
             v.x += x, v.y += y, v.z += z;
-            mesh.indices[i] = unsigned(i);
+            to.indices[i] = unsigned(i);
         }
     }
     void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow, double there = 1) {
@@ -1049,31 +1063,47 @@ private:
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
         rider::thin(mesh, from, there);  // the shadow stays
-        if (away < 95) shadow(body, outfit, sink, s, snow, lit, away < 14 ? 1 : 0, detail == 0 ? from : size_t(-1));
+        if (away < tune.live) stand(body, outfit, sink, s, away < 14 ? 1 : 0);
+        else if (away < 95) shadow(body, outfit, sink, s, snow, lit, 0, detail == 0 ? from : size_t(-1));
     }
-    // Down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
+    // A plain body in the same pose, only to cast a shadow. It stands a little down the sun's rays from the
+    // one that is seen: the shadow falls in the same place, and none of it lands on the figure's own lit side.
+    void stand(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, int detail) {
+        if (day_.sun < 0.2) return;
+        const size_t from = cast.vertices.size();
+        rider::drawRider(cast, body, s, outfit, detail, sink - 0.025);
+        const Vec3 sun = day_.toSun(), n = s.up;
+        const double z = ground(s.pos.x, s.pos.y), facing = std::max(0.05, dot(n, sun));
+        for (size_t i = from; i < cast.vertices.size(); ++i) {
+            Shape::Vertex& v = cast.vertices[i];
+            const double high = (v.x - s.pos.x) * n.x + (v.y - s.pos.y) * n.y + (v.z - z) * n.z;
+            const double back = clamp(0.5 * high / facing, 0, 0.14);  // never into the snow
+            v.x -= float(sun.x * back), v.y -= float(sun.y * back), v.z -= float(sun.z * back);
+        }
+    }
+    // For those further off: down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
     // one, which starts at `from`, when it is as simple.
     void shadow(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, const Snow& snow, double lit, int detail, size_t from) {
         if (day_.sun < 0.2 || lit < 0.4) return;
         const Vec3 sun = day_.toSun(), up = s.up, normal{up.x / up.z, up.y / up.z, 1};
         const double facing = dot(normal, sun), direct = facing / length(normal) / sun.z;
         if (facing < 0.05) return;
-        cast_.vertices.clear();
-        cast_.indices.clear();
-        if (from < mesh.vertices.size()) cast_.vertices.assign(mesh.vertices.begin() + long(from), mesh.vertices.end());
-        else rider::drawRider(cast_, body, s, outfit, detail, sink - 0.025);
+        flat_.vertices.clear();
+        flat_.indices.clear();
+        if (from < mesh.vertices.size()) flat_.vertices.assign(mesh.vertices.begin() + long(from), mesh.vertices.end());
+        else rider::drawRider(flat_, body, s, outfit, detail, sink - 0.025);
         const double z = ground(s.pos.x, s.pos.y);
         const Vec3 on{s.pos.x, s.pos.y, z + snow.heightAt(s.pos.x, s.pos.y) + 0.02 + 0.0015 * flat(s.pos - me_.pos)};
         const float tone = float(0.8 * (1 - 0.97 * day_.sun) / (1 - day_.sun + day_.sun * direct));
         const Vec3 n = normal * (1 / length(normal));
         const size_t first = mesh.vertices.size();
-        mesh.vertices.resize(first + cast_.vertices.size());
-        mesh.indices.resize(first + cast_.vertices.size());
+        mesh.vertices.resize(first + flat_.vertices.size());
+        mesh.indices.resize(first + flat_.vertices.size());
         size_t at = first;
-        for (size_t i = 0; i + 2 < cast_.vertices.size(); i += 3) {
+        for (size_t i = 0; i + 2 < flat_.vertices.size(); i += 3) {
             Vec3 q[3];
             for (size_t k = 0; k < 3; ++k) {
-                const Shape::Vertex& v = cast_.vertices[i + k];
+                const Shape::Vertex& v = flat_.vertices[i + k];
                 const Vec3 a{double(v.x), double(v.y), double(v.z)};
                 q[k] = a - sun * (std::max(-0.1, dot(a - on, normal)) / facing);
             }

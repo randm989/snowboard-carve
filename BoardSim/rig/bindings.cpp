@@ -655,6 +655,8 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
     riders->events.clear();  // nobody speaks yet
 }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
+EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows
+EXPORT(ridersCastCount) int ridersCastCount() { return int(riders->cast.vertices.size()); }
 EXPORT(ridersVertexCount) int ridersVertexCount() { return int(riders->mesh.vertices.size()); }
 EXPORT(tracksVersion) int tracksVersion() { return riders->trails.version; }  // goes up when the list below changes
 EXPORT(tracksList) const float* tracksList() {  // made plain, three corners a triangle

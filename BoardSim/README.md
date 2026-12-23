@@ -202,7 +202,7 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 `Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
 
-`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles. Three levels of detail go by distance.
+`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures are one list of triangles, with three levels of detail by distance. It casts no shadow. Within `RidersTuning::live` metres of the camera a plainer body in the same pose, in `Riders::cast`, casts a live one and is never seen itself. Further off, a flat shadow is laid in the first list, which costs no shadow map.
 
 `core/Trails.h` keeps everybody's tracks, the player's too, for the whole ride. Near the player they are pressed into `Snow`; further off they are a thin ribbon on the ground.
 

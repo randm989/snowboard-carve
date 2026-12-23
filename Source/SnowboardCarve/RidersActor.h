@@ -11,8 +11,8 @@ class AScenery;
 class UProceduralMeshComponent;
 
 /**
- * The other people on the hill, from BoardSim/core/Riders.h: one mesh made afresh each frame with their
- * shadows in it, and another with everybody's tracks, which changes only now and then. The ghost of the
+ * The other people on the hill, from BoardSim/core/Riders.h: one mesh made afresh each frame, plainer
+ * unseen bodies that cast the shadows of those nearby, and another mesh with everybody's tracks, which changes only now and then. The ghost of the
  * player's own best ride, from BoardSim/core/Ghosts.h, is in the first of them.
  */
 UCLASS()
@@ -56,7 +56,8 @@ private:
 
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
 
-	int32 PeopleRoom = 0, TrackRoom = 0; // corners each mesh has room for
+	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera
 };
