@@ -6,7 +6,8 @@ import models from 'models';
 import signpost from 'signpost';
 import mountainBin from 'mountain';
 import filmUrl from 'film';
-import { Look } from './look.js';
+import { Look, HLSL } from './look.js';
+import growSource from '../../Look/grow.hlsl';
 import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
@@ -103,10 +104,19 @@ const thinned = { value: new THREE.Vector3() };
 const rimed = { value: 0 };
 // `frost` is the tone of a coated branch. A whole tree in it would vanish against the snow, so the simple
 // shapes further off, which have no dark undersides, take a greyer one.
-const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+// `grows`: the shape draws in to the next simpler one with distance, by Look/grow.hlsl.
+const treeMaterial = (frost, grows) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
   s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin; varying vec3 vLimb;')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin; varying vec3 vLimb;' + (grows ? `
+attribute vec4 growTo, growLook;
+#undef saturate
+${HLSL} ${growSource}` : ''))
+    .replace('#include <beginnormal_vertex>', grows ? `vec3 middle_ = instanceMatrix[3].xyz + instanceMatrix[1].xyz * abs(growTo.w) * 0.85;
+float in_ = DrawnIn(growTo.w * length(instanceMatrix[1].xyz), distance(middle_, cameraPosition), max(projectionMatrix[0][0], projectionMatrix[1][1]));
+vec3 unfolded = Unfolded(growLook.xy), objectNormal = normalize(mix(normal, vec3(unfolded.y, unfolded.z, -unfolded.x), in_));
+vColor.rgb = mix(vColor.rgb, vec3(0.04 + 0.5 * (1.0 - growLook.z) + 0.25 * growLook.w), in_);` : '#include <beginnormal_vertex>')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
+${grows ? 'transformed += growTo.xyz * in_;' : ''}
 vLimb = position;
 #ifdef USE_INSTANCING
 vec3 foot = instanceMatrix[3].xyz;
@@ -129,14 +139,22 @@ if (vThin > 0.0) { // a dry brush: broken strokes along the branches, that stay 
   float dry = mix(mix(DRY(vec2(0.0)), DRY(vec2(1.0, 0.0)), f.x), mix(DRY(vec2(0.0, 1.0)), DRY(vec2(1.0)), f.x), f.y);
   if (dry < vThin * 0.84) discard;
 }`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
-}; m.customProgramCacheKey = () => 'tree' + frost; return m; };
-const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
-const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
-  const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
+}; m.customProgramCacheKey = () => 'tree' + frost + !!grows; return m; };
+const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5'), growInk = treeMaterial('1.25', true);
+const TREES = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'], SWAPS = [0.30, 0.12]; // the shares of the picture where a tree changes shape
+const treeShape = (name, level) => {
+  const m = models.trees[`${name}_${level}`], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  if (m.grow) { // for every point: the way to its place on the next simpler shape, the tree's size, and its normal and ink there
+    const w = unpack(m.grow, Int16Array), n = w.length / 8, to = new Float32Array(n * 4), seen = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const [x, y, z, size, ...rest] = Array.from(w.subarray(i * 8, i * 8 + 8), v => v / 3000); to.set([y, z, -x, size], i * 4); seen.set(rest, i * 4); }
+    g.setAttribute('growTo', new THREE.BufferAttribute(to, 4)); g.setAttribute('growLook', new THREE.BufferAttribute(seen, 4));
+  }
   return g;
-}).concat([2, 3].map(k => shape(sim.shapeKinds() + k))); // and those made in code
+};
+const treeLevels = models.trees.SM_Fir_Tall_2 ? TREES.map(name => [0, 1, 2].map(level => treeShape(name, level))) : []; // older packs have no third shape
+const treeShapes = TREES.map(name => treeShape(name, 1)).concat([2, 3].map(k => shape(sim.shapeKinds() + k))); // and those made in code
 let built = 0; // the course the scene shows, counted by the simulation
 const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, farInk, conv);
 const MOUNTAIN = mountain.id;
@@ -173,11 +191,31 @@ function pole(x, y, color) {
 }
 
 // Trees on the run come from the course, the rest from core/Scenery.h. Each is x, y, z, yaw, scale, kind.
+const groves = []; // trees that change shape with distance: their places, and a mesh for each shape
+function sortTrees() {
+  const zoom = Math.max(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5]), eye = camera.position;
+  for (const { meshes, all, size } of groves) {
+    const counts = [0, 0, 0];
+    for (let i = 0; i < all.length; i += 16) {
+      const k = Math.hypot(all[i + 4], all[i + 5], all[i + 6]) * size, share = zoom * k / Math.hypot(all[i + 12] - eye.x, all[i + 13] + 0.85 * k - eye.y, all[i + 14] - eye.z);
+      const level = share > SWAPS[0] ? 0 : share > SWAPS[1] ? 1 : 2, to = meshes[level].instanceMatrix.array, at = counts[level]++ * 16;
+      for (let j = 0; j < 16; j++) to[at + j] = all[i + j];
+    }
+    meshes.forEach((mesh, level) => { mesh.count = counts[level]; mesh.instanceMatrix.needsUpdate = true; });
+  }
+}
 function forest(places) {
+  groves.length = 0;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   treeShapes.forEach((shape, kind) => {
     const mine = places.filter(p => p[5] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
     mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, m.compose(conv(x, y, z), q.setFromAxisAngle(WORLD_UP, -yaw), new THREE.Vector3(k, k, k))));
+    if (treeLevels[kind]) {
+      const meshes = treeLevels[kind].map(g => new THREE.InstancedMesh(g, growInk, mine.length));
+      for (const one of meshes) { one.frustumCulled = false; world.add(one); }
+      groves.push({ meshes, all: mesh.instanceMatrix.array, size: treeLevels[kind][0].attributes.growTo.getW(0) });
+      return;
+    }
     mesh.frustumCulled = false; world.add(mesh); // their shadows are in the shade map
   });
 }
@@ -227,7 +265,7 @@ function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chair
 function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
-  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
+  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
@@ -502,7 +540,7 @@ function advance(dt) {
   around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
-function render() { look.render(scene, camera); ui.draw(); }
+function render() { sortTrees(); look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
 // With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and
@@ -513,7 +551,7 @@ const setPad = p => {
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
-  showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
