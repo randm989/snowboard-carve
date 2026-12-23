@@ -592,7 +592,9 @@ private:
         plantTrees();
         findQuiet();
     }
+public:
     static double groomedHalf(double x) { return 13 + 5 * grow::noise(x / 210, 7.7, 51) + 16 * grow::ease((90 - x) / 90) + 25 * grow::ease((x - (length - 160)) / 120); }
+private:
 
     void findQuiet() {
         quiet.clear();

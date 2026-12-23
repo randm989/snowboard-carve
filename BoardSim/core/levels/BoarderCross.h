@@ -12,9 +12,11 @@ inline Layout boarderCross() {
     l.half = 9.0;
     l.bankLeft = l.bankRight = 0.504;
     l.marked = true;
-    l.rollers = {{92, 3, 8, 0.4}, {202, 3, 8, 0.4}, {312, 3, 8, 0.4}};
-    l.patches = {{236, 272, -45, 45, surfaces::ice(), 0.6}};
-    l.sections = {{0, "Into the bank", "Let the bank turn you."}, {230, "Icy bank", "Stay high and light."}};
+    l.rollers = {{92, 3, 10, 0.2}, {202, 3, 10, 0.2}, {312, 3, 10, 0.2}};
+    l.patches = {{236, 262, -45, 45, surfaces::ice(), 0.6}};
+    l.sections = {{0, "Into the bank", "Let the bank turn you."}, {75, "Bumps", "Change edges over the bumps, before the next bank."},
+                  {200, "Icy bank", "Set your edge before the grey ice, then hold it still."},
+                  {285, "Keep the beat", "Bank, bumps, bank. Start each turn a little early."}};
     return l;
 }
 

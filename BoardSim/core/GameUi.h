@@ -27,7 +27,7 @@ struct MenuInput {
     uint32_t pressed = 0, held = 0;       // Pad bits
     double stickX = 0, stickY = 0;        // left stick, right and down positive
     double trigger = 0;                   // the harder pressed of the two, 0..1
-    bool hasPad = false;
+    bool hasPad = false, xbox = false;    // xbox: its buttons are A, B, X and Y
     double mouseX = -1, mouseY = -1;      // in the 720-high picture
     bool click = false;
     double filmLeft = -1;                 // s of the opening film still to run, or -1 while none is running
@@ -80,6 +80,7 @@ public:
         const bool lostPad = pad_ && !in.hasPad;
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
         if (!in.keys.empty() || !in.hasPad) pad_ = false;
+        xbox_ = in.xbox;
         uint32_t did = in.pressed | repeats(in, dt);
         const bool pulled = in.trigger > 0.5 && !pulled_;
         pulled_ = in.trigger > 0.5;
@@ -203,6 +204,7 @@ private:
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
+    bool xbox_ = false;
     bool pulled_ = false;              // a trigger was down
     bool pad_ = false;                 // which kind of button to show
     Point mouse_{-1, -1};
@@ -379,10 +381,10 @@ private:
 
         const board::Section* here = ride.course && !l ? ride.course->sectionAt(s.pos.x) : nullptr;
         const std::string words = here && here->hint ? here->hint : "";
-        if (words != section_) { section_ = words; sectionSince_ = 0; }
-        sectionSince_ += dt;
         if (ride.found != found_) { found_ = ride.found; foundSince_ = 0; }
         foundSince_ += dt;
+        if (words != section_) { section_ = words; sectionSince_ = 0; }
+        if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
 
         const bool go = (in.pressed & Cross) || has(in, "SpaceBar"), onward = (in.pressed & Triangle) || has(in, "Enter");
         bool again = (in.pressed & Up) || has(in, settings.keys[int(Action::Restart)].c_str());
@@ -397,10 +399,15 @@ private:
         cameraSince_ += dt;
         const int turn = (in.pressed & Right) || has(in, "C") ? 1 : in.pressed & Left ? -1 : 0;
         if (turn) { nextCamera(turn); cameraSince_ = 0; out.settingsChanged = true; }
-        if (out.restart || out.back) { fallen_ = ended_ = danger_ = riding_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+        if (out.restart || out.back) { fallen_ = ended_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+        if (out.restart) riding_ = 0;  // a return to a spot needs no second look at the level's name
     }
 
     static double rise(double v, double from, double to) { const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from))); return t * t * (3 - 2 * t); }
+
+    // The level's name, or that of a place just found, has the sky to itself.
+    bool named() const { return riding_ < 4.5; }
+    bool finding() const { return !found_.empty() && foundSince_ < 4; }
 
     void drawRide(const RideView& ride) {
         if (!ride.state) return;
@@ -416,11 +423,11 @@ private:
             std::string words;
             double show = 1;
             if (l) words = *l->fix ? l->fix : learning ? l->say : l->brief;
-            else if (riding_ < 4.5) show = rise(riding_, 0.2, 0.7) * (1 - rise(riding_, 3.5, 4.5));
+            else if (named()) show = rise(riding_, 0.2, 0.7) * (1 - rise(riding_, 3.5, 4.5));
             else if (!section_.empty()) { words = section_; show = rise(sectionSince_, 0, 0.4) * (1 - rise(sectionSince_, 4.5, 5.5)); }
             if (settings.view == Settings::Nothing && !l) show = 0;
-            if (!found_.empty() && foundSince_ < 4) c_.text(ui::Title, found_, w / 2, 96, 46, fade(rust, rise(foundSince_, 0, 0.4) * (1 - rise(foundSince_, 3.2, 4))), Align::Centre);
-            else if (!l && riding_ < 4.5) c_.text(ui::Title, level().name, w / 2, 96, 62, fade(ink, show), Align::Centre);
+            if (finding()) c_.text(ui::Title, found_, w / 2, 96, 46, fade(rust, rise(foundSince_, 0, 0.4) * (1 - rise(foundSince_, 3.2, 4))), Align::Centre);
+            else if (!l && named()) c_.text(ui::Title, level().name, w / 2, 96, 62, fade(ink, show), Align::Centre);
             else if (!words.empty() && show > 0) strip(words, w / 2, 62, 22, std::min(w - 80, 760.0), show * (l && l->good && !*l->fix && !learning ? 0.75 : 1));
             if (l && l->steps > 1) {
                 for (int i = 0; i < l->steps; ++i) {
@@ -433,12 +440,13 @@ private:
                 if (l->progress > 0.01) c_.line(StrokeFull, {w / 2 - 120, 122}, {w / 2 - 120 + 240 * l->progress, 122}, 12, rust, 0, 0.75);
             }
         }
-        if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), w / 2, 600, 20, 600, 1 - rise(cameraSince_, 2, 2.5));
-        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, 560, 20, 600, ride.noteStrength);
+        const double remark = learning ? 170 : 560;  // clear of the gauge
+        if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), w / 2, remark, 20, 600, 1 - rise(cameraSince_, 2, 2.5));
+        else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, remark, 20, 600, ride.noteStrength);
 
         if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
+        else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7) drawFall(ride);
-        else if (!l && ended_ > 0) drawFinish(ride);
     }
 
     // Ink creeping in on the side the rider is about to go down. Late, and gone again after a save.
@@ -513,7 +521,11 @@ private:
         rich(lines, c_.width / 2, y + 82, 21, fade(ink, show), Align::Centre);
         rich(layout(keys, 17, w - 60), c_.width / 2, y + h - 22, 17, fade(wash, show), Align::Centre);
     }
-    std::string key(const char* onPad, const char* onKeys) const { return std::string("[") + (pad_ ? onPad : onKeys) + "]"; }
+    std::string key(const std::string& onPad, const char* onKeys) const {
+        static const std::map<std::string, std::string> xbox = {{"cross", "A"}, {"circle", "B"}, {"square", "X"}, {"triangle", "Y"}, {"options", "Menu"}};
+        const auto other = xbox.find(onPad);
+        return "[" + (!pad_ ? onKeys : xbox_ && other != xbox.end() ? other->second : onPad) + "]";
+    }
 
     // Saved spots say where going back leads.
     std::string retry(const RideView& ride) const { return (ride.note.empty() ? key("cross", "SpaceBar") + " try again" : ride.note) + "    " + key("options", "Escape") + " menu"; }
@@ -829,8 +841,8 @@ private:
             }
         }
         const std::string left = settings.goofy ? "Your toes" : "Your heels", right = settings.goofy ? "Your heels" : "Your toes";
-        c_.text(Body, left, 580, 172 + 52 * 2 - 4, 20, wash);
-        c_.text(Body, right, 580, 172 + 52 * 3 - 4, 20, wash);
+        c_.text(Body, left, 740, 172 + 52 * 2 - 4, 20, wash);
+        c_.text(Body, right, 740, 172 + 52 * 3 - 4, 20, wash);
     }
 };
 

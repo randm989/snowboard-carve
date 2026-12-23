@@ -65,6 +65,8 @@ function start() {
 }
 // Browsers allow sound only after a key or click. A gamepad does not count.
 for (const e of ['keydown', 'pointerdown']) addEventListener(e, start);
+// A hidden page draws no frames, so nothing would turn the loops down.
+document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });
 export function volume(v) { loudness = v; if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02); }
 
 const rows = LOOPS.map(l => {

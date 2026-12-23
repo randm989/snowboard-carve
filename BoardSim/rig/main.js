@@ -7,9 +7,10 @@ import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
-import { Ui, keyName } from './ui.js';
+import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
 import { LifeView } from './life.js';
+import { RidersView } from './riders.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -69,7 +70,7 @@ const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
-const metalMat = grey(0.12), rockMat = grey(0.2);
+const metalMat = grey(0.12), dyeMat = grey(0.08), rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const world = new THREE.Group(); scene.add(world);
 
 // A packed model: whole numbers, `scale` to the metre, on the simulation's axes.
@@ -111,7 +112,7 @@ const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
-function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
+function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
   const pos = [], ice = [], idx = [], rim = skirt ? 1 : 0;
   for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
@@ -128,6 +129,11 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
+  if (toneAt) { // one tone a face
+    const p = geo.attributes.position, tone = new Float32Array(p.count * 3), mid = (get, i) => (get(i) + get(i + 1) + get(i + 2)) / 3;
+    for (let i = 0; i < p.count; i += 3) tone.fill(toneAt(-mid(k => p.getZ(k), i), mid(k => p.getX(k), i)), i * 3, i * 3 + 9);
+    geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  }
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
 }
 
@@ -183,7 +189,7 @@ function beside() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
-const life = new LifeView(sim, scene, propInk);
+const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -202,7 +208,8 @@ function buildCourse() {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
-    sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
+    sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
+    if (kind === KIND.ramp) { const paint = doubles(sim.lipPaint(i), 12).slice(); for (let k = 0; k < 12; k += 4) sheet(...paint.subarray(k, k + 4), 0.4, (x, y) => sim.height(x, y) + 0.02, dyeMat, false); }
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
   forest(trees); beside();
@@ -269,7 +276,9 @@ addEventListener('keydown', e => {
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
-addEventListener('blur', () => keys.clear());
+function away() { keys.clear(); if (!paused) ui.key('Escape'); } // nobody is at the controls, so hold the ride
+addEventListener('blur', away);
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
@@ -296,9 +305,9 @@ function findPad() {
   const all = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
   pad = fakePad ?? all.find(p => p.mapping === 'standard') ?? all[0] ?? null;
 }
-// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
+// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last.
 let usingPad = false;
-const device = () => !pad || !usingPad ? 0 : /DualSense|054c|Wireless Controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id) ? 1 : 2;
+const device = () => !pad || !usingPad ? 0 : isXbox(pad) ? 2 : 1;
 function readInput(dt) {
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
@@ -359,6 +368,7 @@ function draw(s, dt) {
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);
   if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
+  others.update(dt, camera);
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
@@ -419,17 +429,18 @@ function advance(dt) {
 function render() { look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
-// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press } or null, and
+// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and
 // press lists button numbers.
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
   showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
+  others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
   look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {

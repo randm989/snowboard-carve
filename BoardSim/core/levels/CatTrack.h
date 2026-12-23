@@ -1,4 +1,5 @@
-// Quiet feet: a narrow, almost flat road where a lazy edge catches.
+// Quiet feet: a narrow, almost flat road that leans to one side, then the other. A flat board
+// slides off its low side; a light uphill edge, held, stays on.
 #pragma once
 #include "../Layout.h"
 
@@ -6,16 +7,32 @@ namespace board::levels_ {
 
 inline Layout catTrack() {
     Layout l;
-    l.length = 420;
-    l.pitch = {{0, 7}, {30, 5}, {200, 4.5}, {300, 6}, {420, 5}};
-    l.line = {{0, 0}, {70, 14}, {150, -12}, {230, 16}, {320, -10}, {420, 0}};
-    l.half = 5.0;
+    l.length = 440;
+    l.pitch = {{0, 7}, {40, 5.8}, {440, 5.5}};
+    l.line = {{0, 0}, {60, 0}, {115, -3}, {175, -3}, {245, 3}, {310, 3}, {385, -3}, {440, 0}};
+    l.half = {{0, 7}, {50, 7}, {110, 5.5}, {235, 5}, {440, 4.7}};
     l.flat = 3.0;
-    l.bankLeft = 0.5;
-    l.bankRight = 0.3;
+    // Leans right, left, then right again and further, with level road between. Snow is heaped on
+    // the high side and drops away on the low side.
+    struct Lean { double from, full, until, to, slope; };
+    std::vector<Curve::Key> tilt = {{0, 0}}, left = {{0, 0.05}}, right = {{0, 0.05}};
+    for (const Lean& n : {Lean{50, 90, 130, 170, 0.035}, Lean{185, 230, 270, 315, -0.06}, Lean{325, 375, 420, 465, 0.075}}) {
+        for (const Curve::Key& k : {Curve::Key{n.from, 0}, Curve::Key{n.full, 1}, Curve::Key{n.until, 1}, Curve::Key{n.to, 0}}) {
+            tilt.push_back({k.x, k.value * n.slope});
+            (n.slope > 0 ? left : right).push_back({k.x, 0.05 + 0.35 * k.value});
+            (n.slope > 0 ? right : left).push_back({k.x, 0.05 - (0.05 + 4 * std::fabs(n.slope)) * k.value});
+        }
+        // Poles along the low edge.
+        for (double x = n.from + 15; x < std::min(n.to, l.length); x += 12) l.poles.push_back({x, l.line(x) + (n.slope > 0 ? 1 : -1) * l.half(x)});
+    }
+    l.tilt = tilt;
+    l.bankLeft = left;
+    l.bankRight = right;
     l.woods = 0.9;
-    l.sections = {{0, "Quiet feet", "Hardly any edge. Tiny corrections, early."},
-                  {200, "Hold the edge", "The road leans. Stay on the uphill edge the whole way."}};
+    l.sections = {{0, "Quiet feet", "Stand tall and look far down the road."},
+                  {45, "It leans right", "A light left edge, held. Don't let the board go flat."},
+                  {180, "Now left", "Change to a light right edge and hold it."},
+                  {320, "The long lean", "Left edge again, a little firmer, all the way."}};
     return l;
 }
 

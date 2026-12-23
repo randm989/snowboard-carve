@@ -11,7 +11,7 @@ class USkeletalMesh;
 class UStaticMesh;
 class UTexture2D;
 
-enum class ELook : uint8 { Metal, Rock, Pole };
+enum class ELook : uint8 { Metal, Rock, Pole, Mark };
 
 /**
  * Every material and model in the game, in Project Settings > Game > Ride Look. Metal, Rock and

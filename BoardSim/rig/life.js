@@ -13,10 +13,13 @@ export class LifeView {
     for (const name of ['position', 'normal', 'color']) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(this.room * 3), 3).setUsage(THREE.DynamicDrawUsage));
   }
   update(dt, liftSeconds) {
-    const { sim } = this; sim.lifeUpdate(dt, liftSeconds);
-    const n = sim.lifeVertexCount(); if (n > this.room) this.grow(n);
+    this.sim.lifeUpdate(dt, liftSeconds); this.show(this.sim.lifeVertexCount(), this.sim.lifeVertices());
+  }
+  // n corners from the simulation, seven numbers each.
+  show(n, from) {
+    const { sim } = this; if (n > this.room) this.grow(n);
     const g = this.mesh.geometry; this.mesh.visible = n > 0; g.setDrawRange(0, n); if (!n) return;
-    const v = new Float32Array(sim.memory.buffer, sim.lifeVertices(), n * 7), parts = ['position', 'normal', 'color'].map(k => g.attributes[k]), [p, m, c] = parts.map(a => a.array);
+    const v = new Float32Array(sim.memory.buffer, from, n * 7), parts = ['position', 'normal', 'color'].map(k => g.attributes[k]), [p, m, c] = parts.map(a => a.array);
     for (let i = 0, a = 0, b = 0; i < n; i++, a += 7, b += 3) {
       p[b] = v[a + 1]; p[b + 1] = v[a + 2]; p[b + 2] = -v[a]; m[b] = v[a + 4]; m[b + 1] = v[a + 5]; m[b + 2] = -v[a + 3]; c[b] = c[b + 1] = c[b + 2] = v[a + 6];
     }

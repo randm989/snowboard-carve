@@ -6,13 +6,17 @@ namespace board::levels_ {
 
 inline Layout gully() {
     Layout l;
-    l.length = 460;
-    l.pitch = {{0, 7}, {40, 9}, {300, 10}, {460, 8}};
-    l.line = {{0, 0}, {80, 10}, {170, -12}, {260, 12}, {350, -12}, {460, 0}};
-    l.half = 11.0;
-    l.bankLeft = l.bankRight = {{0, 0.2}, {60, 0.6}, {400, 0.75}, {460, 0.3}};
-    l.woods = 0.7;
-    l.sections = {{0, "Drop in", "Ride up the wall, turn at the top, let it bring you back."}};
+    l.length = 440;
+    l.pitch = {{0, 6}, {40, 7.5}, {220, 7.5}, {270, 8.5}, {396, 8.5}, {440, 6}};
+    // Three broad bends between low walls, then five tight ones between high walls.
+    l.line = {{0, 0}, {35, 0}, {95, 7}, {160, -8}, {220, 10}, {264, -12}, {308, 12}, {352, -12}, {396, 12}, {440, 0}};
+    l.half = {{0, 8}, {110, 8}, {220, 9.5}, {308, 11}};
+    l.flat = {{0, 0}, {110, 0}, {220, 5}};
+    l.bankLeft = l.bankRight = {{0, 0.35}, {220, 0.35}, {308, 0.6}, {396, 0.6}, {440, 0.3}};
+    l.woods = 1.0;
+    l.sections = {{0, "Low walls", "Ride up the wall. Turn at the top. Let it bring you back."},
+                  {130, "Wall to wall", "Change edge in the middle, while the snow is level."},
+                  {225, "High walls", "Quicker now. Bend your knees and lean in off each wall."}};
     return l;
 }
 
