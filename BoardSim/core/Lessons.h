@@ -74,7 +74,7 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Soft, Flick, Light, Trees, Count };  // stars are kept by number: add new ones at the end
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Soft, Flick, Light, Trees, GetUp, Count };  // stars are kept by number: add new ones at the end
 
     bool goofy = false;
     Device device = Device::Keyboard;
@@ -138,12 +138,14 @@ public:
         const Seen v = see(s, sideOf(step->side));
         travel_ = s.travel;
         twistWay_ = v.twistWay;
+        if (v.across > 0.3) hillSide_ = v.uphill ? sideOf(step->side) : -sideOf(step->side);
         if (v.across > 0.2) backWay_ = v.backWay;  // nearly straight, the word would flip back and forth
         remember(s, dt);
         time_ += dt;
         if (!placed_) { from_ = s.pos; placed_ = true; }
 
         if (s.fall != Fall::None) {
+            if (id_ == GetUp) { lying(s, dt); return; }
             if (step->wantsFall && s.fall == Fall::CaughtEdge) { pass(); return; }
             fail(blame(s));
             fell_ = true;
@@ -221,6 +223,7 @@ private:
         double edgeFrom = 0, edgeTo = 0;    // the edge to aim for, rad
         bool wantsFall = false;
         bool early = false;                 // `fix` has something to say before the step stops counting
+        bool fallen = false;                // starts lying in the snow, and is done once the rider stands
     };
     struct Plan {
         const char* title;
@@ -240,7 +243,8 @@ private:
     // {edge} the foot weight this step wants, {other} the opposite one, {lean} leaning toward the
     // wanted edge, {away} leaning off it, {turn} twisting the board across, {far} on past it, {back} twisting it downhill,
     // {sit} the control for sitting back, {rise} for coming forward again,
-    // {front} for standing on the front foot, which stays the same while the tail swings.
+    // {front} for standing on the front foot, which stays the same while the tail swings, {up} for getting up,
+    // {hill} the foot weight on the uphill side, whichever that is.
     static const Plan& plan(int i) {
         static constexpr double wide = 0.96;  // rad across the hill that counts as sideways
         static const auto sideways = [](const Seen& v) { return v.uphill && v.across > wide; };
@@ -262,6 +266,12 @@ private:
             return v.edge < 0 ? "Other edge. Press your {edge}."
                  : v.skid >= 0.4 ? "The edge broke loose. Ease off and let the board point where it is going."
                  : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : v.turning <= 0.03 ? "More weight on your {edge}. It hardly turns yet." : nullptr; };
+        // The same, with a body that leans as far as the edge pulls. That match is what holding an edge is.
+        static const auto held = [](const Seen& v) { return carve(v) > 0 && v.lean > 0.08 && std::fabs(v.lean - v.balanced) < 0.16 ? 1.0 : 0.0; };
+        static const auto heldFix = [](const Seen& v) -> const char* {
+            if (const char* first = carveFix(v)) return first;
+            return v.target < std::max(0.1, v.balanced - 0.1) ? "The edge holds, but you stand upright. Lean with it: {lean}."
+                 : v.target > v.balanced + 0.1 ? "More lean than the edge needs. More weight on your {edge}, or come up a little." : nullptr; };
         static const auto flat = [](const Seen& v) { return std::fabs(v.edge) < 0.08 && std::fabs(v.lean - v.balanced) < 0.2 ? 1.0 : 0.0; };
         static const auto flatFix = [](const Seen& v) -> const char* { return std::fabs(v.edge) >= 0.08 ? "Take the weight off your feet." : "Stand back up straight."; };
         // Down to walking pace while the edge scrapes. Coming to rest counts too.
@@ -331,12 +341,12 @@ private:
 
             {"Hold a heel edge", "Matching lean to edge", "The edge pulls, your lean answers. When they match it feels like nothing.",
              1, 4.5, false, 13, 90, 2,
-             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Heel, 2, true, carve, carveFix, 0.18, 0.45},
+             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Heel, 2, true, held, heldFix, 0.18, 0.45},
               {"Let both go.", "Let both go together and ride away flat.", Heel, 0.6, true, flat, flatFix}}},
 
             {"Hold a toe edge", "Matching lean to edge", "Both edges work the same way. Now you can turn either way.",
              1, 4.5, false, 13, 90, 2,
-             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Toe, 2, true, carve, carveFix, 0.18, 0.45},
+             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Toe, 2, true, held, heldFix, 0.18, 0.45},
               {"Let both go.", "Let both go together and ride away flat.", Toe, 0.6, true, flat, flatFix}}},
 
             {"Garland", "Starting and ending a turn on one edge", "In and out of the same edge, whenever you like. Next, change edges in the middle.",
@@ -450,6 +460,17 @@ private:
               {"Light {edge}. Quick {turn}.", "Other side. {Lean} and lightly press your {edge}, then flick the tail out: {turn}.", Toe, 0, false, flickOut, flickOutFix, 0.08, 0.3},
               {"Straight, and out: {back}.", "Flick it straight: {back}. Stand flat and ride out between the trees.", Toe, 15, false, [](const Seen& v) { return v.across < 0.4 ? v.speed : 0.0; }, flickBackFix}},
              CourseId::TreeRun, 62, -2},
+
+            {"Fall and get up", "Falling is part of it", "Down and up again, wherever you land. Now falling costs you a few seconds, not the run.",
+             2, 0, true, 14, 170, 3,
+             {{"Let yourself fall: {away}.", "Everybody falls. Lean out over the hill and let it happen: {away}.", Heel, 1, true, [](const Seen&) { return 0.0; },
+               [](const Seen&) -> const char* { return "Further out, until you go: {away}."; }, 0, 0, true},
+              {"Let go. Get up {up}.", "Let everything go, then press {up} once to get up where you lie. Holding it starts you over instead.", Heel, 0, false, nullptr, nullptr, 0, 0, false, false, true},
+              {"Light {hill}, {back}.", "You stand on your uphill edge. Lightly press your {hill}, then point the board downhill and ride away: {back}.", Heel, 5, false,
+               [](const Seen& v) { return v.across < 0.8 ? v.speed : 0.0; },
+               [](const Seen& v) -> const char* {
+                   const double hill = v.uphill ? v.edge : -v.edge;
+                   return v.across < 0.8 ? nullptr : hill < 0.06 ? "Lightly press your {hill}, or the downhill side catches." : hill > 0.4 ? "Lighter on your {hill}, so the nose can drop." : "Point it downhill: {back}."; }}}},
         };
         return plans[std::max(0, std::min(int(Count) - 1, i))];
     }
@@ -490,6 +511,21 @@ private:
         speak(plan(id_).step[view_.step]);
     }
 
+    // In the lesson on getting up a fall is never the end of it, at any step.
+    void lying(const State& s, double dt) {
+        const Plan& p = plan(id_);
+        int down = 0;
+        while (!p.step[down].fallen) ++down;
+        if (view_.step != down) { view_.step = down; view_.progress = done_ = off_ = fixFor_ = 0; fix_ = nullptr; fixText_.clear(); }
+        view_.good = s.rising;
+        standing_ = true;
+        logged_ = 0;
+        fixFor_ += dt;
+        const char* say = s.rising ? "Good. That takes a moment, and turns the board below you first." : nullptr;
+        if (say != fix_) { fix_ = say; fixText_ = say ? say : ""; }
+        speak(p.step[down]);
+    }
+
     Seen see(const State& s, double side) const {
         const Vec3 right = cross(s.up, s.heading);
         const Vec3 fall = onPlane({0, 0, -1}, s.up);
@@ -512,6 +548,7 @@ private:
     }
 
     double worthNow(const Step& step, const Seen& v, double down) const {
+        if (step.fallen) return 1;  // standing again
         if (id_ != StopBox) return step.worth(v);
         return down > boxFrom && v.speed < 0.5 ? 1 : 0;
     }
@@ -557,7 +594,9 @@ private:
             else if (missing > 0.05 && s.strain < 1.1) want = pull > 0 ? "A little more lean: {lean}." : "A little more lean: {away}.";
             else if (s.strain > 0.85) want = v.edge * pull < 0.05 ? "Leaning too far. Come up a little." : v.edge > 0 ? "Too much pull. Ease off your {edge}." : "Too much pull. Ease off your {other}.";
         }
-        if (!want && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
+        // Up again on a board that lies across the hill: it has to point down before anything else can work.
+        if (!want && standing_ && time_ > 0 && !plan(id_).across && v.across > 0.7 && v.speed < 1) want = "To get going, lightly press your {hill}, then point the board downhill: {back}.";
+        if (!want && (step.fix || id_ == StopBox) && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
         // Advice fades once the lesson has been passed, so nobody comes to lean on it.
         if (!warned && best[id_] > 0) patience *= 2.5;
         // The opening words need time to be read and tried. In Save, waiting is what makes you fall.
@@ -584,7 +623,7 @@ private:
     }
 
     void speak(const Step& step) {
-        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
+        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (hillSide_ > 0 ? 4 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
         if (key != filled_) { filled_ = key; sayText_ = fill(step.say, step.side); briefText_ = fill(step.brief, step.side); if (fix_) fixText_ = fill(fix_, step.side); }
         view_.say = sayText_.c_str();
         view_.brief = briefText_.c_str();
@@ -694,7 +733,7 @@ private:
             if (capital) word[0] = char(word[0] + 32);
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
-                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : twist(backWay_);
+                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;
@@ -705,7 +744,7 @@ private:
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
 
     int id_ = -1, misses_ = 0, travel_ = 1, filled_ = 0;
-    double twistWay_ = 0, backWay_ = 0, faultSide_ = 0;
+    double twistWay_ = 0, backWay_ = 0, faultSide_ = 0, hillSide_ = 1;
     LessonView view_;
     double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0, stepFor_ = 0;
     bool placed_ = false, urgent_ = false, fell_ = false, standing_ = false;
