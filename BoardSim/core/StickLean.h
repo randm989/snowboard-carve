@@ -17,6 +17,8 @@ public:
     enum Way { Up, Right, Down, Left };
     bool onScreen = true;  // false: sideways is always across the board and up is always its leading end
 
+    bool keepsFront = true;  // see Trials.h
+
     void reset(const Vec3& facing) {
         const double k = std::hypot(facing.x, facing.y);
         way_ = k > 1e-6 ? Vec3{facing.x / k, facing.y / k, 0} : Vec3{1, 0, 0};
@@ -34,7 +36,7 @@ public:
             // Forward is onto the front foot for as long as the board points anywhere near that way.
             // So the weight stays there while the tail swings about, rather than falling down the hill.
             const double lies = dot(ahead, lead), t = std::max(0.0, std::min(1.0, (lies - 0.2) / 0.35));
-            const double foot = asked.fore > 0 ? t * t * (3 - 2 * t) : 0;
+            const double foot = keepsFront && asked.fore > 0 ? t * t * (3 - 2 * t) : 0;
             const double side = asked.lean * dot(aside, over) + asked.fore * dot(ahead, over) * (1 - foot);
             asked.fore = clamp(asked.lean * dot(aside, lead) + asked.fore * (lies + (1 - lies) * foot));
             asked.lean = clamp(side);

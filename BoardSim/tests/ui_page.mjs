@@ -129,7 +129,7 @@ if (asked('notice')) {
   page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await step(page, 60); check(await up(page), 'later it still comes without a gamepad'); await page.close();
   page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await step(page, 420); check(!await up(page), 'but goes by itself'); await page.close();
   page = await open({ saved: 'met=1\ntold=1\n', notice: true }); await page.evaluate(() => rig.pad({})); await step(page, 5); check(!await up(page), 'and with one it is not there'); await page.close();
-  page = await open({ hash: '&course=1', saved: 'met=1\n' }); await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter', 60); check(!await up(page), 'nor after a ride'); await page.close();
+  page = await open({ hash: '&course=1', saved: 'met=1\n' }); await press(page, 'Escape'); await down(page, 7); await press(page, 'Enter', 60); check(!await up(page), 'nor after a ride'); await page.close();
 }
 
 if (asked('menus')) {
@@ -179,13 +179,19 @@ if (asked('menus')) {
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape twice goes back to the ride');
   await shot(page, 'ride-learning-goofy');
 
+  // The switches for changes that are not settled yet.
+  const trials = () => page.evaluate(() => [0, 1, 2].map(i => rig.sim.uiTrial(i)).join(''));
+  await press(page, '1', 10); check(await trials() === '011', '1 switches a new change off while riding'); await shot(page, 'switched-off');
+  await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter', 40); await shot(page, 'new-changes');
+  await press(page, 'Enter', 5); check(await trials() === '111', 'and the pause menu switches it on again');
+  await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
   // Another level from the pause menu, which the title then offers first.
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await read(page);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
-  await press(page, 'Escape'); await down(page, 6); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
+  await press(page, 'Escape'); await down(page, 7); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
   await page.close();
 }
 
@@ -224,7 +230,7 @@ if (asked('friend')) {
   let s = await press(page, 'Enter', 5); check(s.lesson.id === 0 && !s.paused, 'a friend starts with the first lesson');
   s = await ride(page, '(s, t) => ({})', '(s, t) => s.lesson.passed', 30); await unplug(page); await step(page, 40);
   s = await press(page, 'Enter', 5); check(s.lesson.id === 5, 'and goes on as a newcomer does'); check(mine(await saved(page)), 'while what is kept stays the owner\'s');
-  await press(page, 'Escape'); await down(page, 6); s = await press(page, 'Enter', 5); check(s.paused && s.course === 3, 'the title is the owner\'s again'); check(mine(await saved(page)), 'with their times, stars and stance');
+  await press(page, 'Escape'); await down(page, 7); s = await press(page, 'Enter', 5); check(s.paused && s.course === 3, 'the title is the owner\'s again'); check(mine(await saved(page)), 'with their times, stars and stance');
   await page.close();
 }
 

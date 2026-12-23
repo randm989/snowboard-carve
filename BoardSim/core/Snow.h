@@ -117,7 +117,9 @@ public:
         const double weighs = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
         carries_ = carries_ > 0 ? carries_ + (weighs - carries_) * (1 - std::exp(-dt / 0.15)) : weighs;
         const bool rutted = meet(s, ride);  // always, or on leaving a rock the board would feel its own track
-        if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
+        if (!felt) {
+            rides_ = tips_ = climbs_ = jolt = 0;
+        } else if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
             rides_ *= std::exp(-dt / 0.15);
             tips_ = climbs_ = 0;
         } else {
@@ -139,6 +141,7 @@ public:
         g.normal = tilted * (1 / length(tilted));
         return g;
     }
+    bool felt = true;  // see Trials.h
     double jolt = 0;  // how hard the last rut knocked, 0 to 1, for a controller's rumble
 
     // Call after each BoardSim step, with the same ground and time step.

@@ -1,0 +1,53 @@
+// Changes to the ride that are not settled yet, each with a switch, so that one can be taken out while
+// playing to see whether it is what feels wrong. Standard C++17, no engine dependency.
+//
+// All on is the game as it is meant to be: whoever makes a change makes it the default, and `apply` here
+// puts back how it was before. To add one, add it to `Which` and to `list`, and undo it in `apply`. Once it is
+// approved, take those three lines out again, along with whatever only the old way needed.
+//
+// The menu ("New changes" when paused, or 1, 2 and 3 while riding) and the tests find them by themselves.
+// They are not saved, and in company they are all on, so that everybody rides the same.
+#pragma once
+#include "BoardSim.h"
+#include "StickLean.h"
+
+namespace board {
+
+struct Trials {
+    enum Which { Weight, Falls, Tracks, Count };
+    struct About { const char* key; const char* name; const char* on; const char* off; };
+    static const About& about(int i) {
+        static const About list[] = {
+            {"weight", "Quick weight shift", "Edge to edge in a third of a second, and weight on the front foot swings the tail.", "The slower feet and body from before."},
+            {"falls", "Physical falls", "The body is loose from the first moment of a fall.", "Each kind of fall starts the same way, and the body goes loose after that. Getting up is the same."},
+            {"tracks", "Tracks you can feel", "Riding over a track knocks the board, and a trench guides it.", "Tracks look the same, but the board does not feel them."},
+        };
+        return list[i];
+    }
+    static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
+
+    bool on[Count] = {true, true, true};
+    int off() const { int n = 0; for (bool b : on) n += !b; return n; }
+
+    // Before each step of the player's ride. Only touches what these changes brought.
+    template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator) const {
+        ride(sim.tune);
+        stick.keepsFront = on[Weight];
+        animator.looseAtOnce = on[Falls];
+        snow.felt = on[Tracks];
+    }
+    void ride(Tuning& t) const {
+        const Tuning now;
+        const bool w = on[Weight];
+        t.leanSpeed = w ? now.leanSpeed : 2.2;
+        t.quickFeet = w ? now.quickFeet : 0;
+        t.edgeTime = w ? now.edgeTime : 0.09;
+        t.edgeSpeed = w ? now.edgeSpeed : 1e9;
+        t.lightTail = w ? now.lightTail : 0;
+        t.heavyTail = w ? now.heavyTail : 0;
+        t.noseGive = w ? now.noseGive : 0;
+        t.noseSoaks = w ? now.noseSoaks : 0;
+    }
+};
+
+}  // namespace board

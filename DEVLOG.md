@@ -148,6 +148,10 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 
 **The interface.** The first version was all bars and numbers. The designer liked them as a learning tool, but wanted the normal view to keep the calm of riding down a mountain. By default there are no gauges now. Ink creeps in from the side you are about to fall toward, and the body, the sound and the triggers tell you the rest.
 
+**One switch for each new change.** Three changes to the ride arrived within hours of each other: quicker feet, falls that are physics throughout, and tracks that the board feels. When something is off, which one is it? Each now has a switch in the pause menu that puts back how it was before, and the switch goes away once the designer approves the change (`7888abb`). A test proves that "off" really is the old ride: the old reference rides still end where they used to.
+
+**The first comparison paid for itself.** A new script sends the same riders down every level before and after a change (`fe093f5`). Its first runs showed good riders at about half their speed once tracks could be felt. It was no fault in the script: a board following a thin carve, with nobody touching the controls, went from 8 m/s to under 1 in 16 metres. Every test of the tracks had passed, because none of them followed a carve for long.
+
 ## 11. The open mountain
 
 **What.** One mountain with three groomed runs and 22 lines through the trees, worn into the snow.
