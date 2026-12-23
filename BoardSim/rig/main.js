@@ -341,7 +341,7 @@ function readInput(dt) {
     lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
     fore = stick(-(pad.axes[l + 1] ?? 0), fore);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
+    if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 1, 2, 3].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
   return { lean, left, right, twist, fore };
 }
