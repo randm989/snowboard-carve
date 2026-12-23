@@ -219,6 +219,74 @@ static void pretend(const Weather& w) {
     CHECK(ben.with.stage() == Together::Alone && ben.with.note == "The host has gone home", "when the host leaves, all are on their own again");
 }
 
+// Everybody has room of their own where they are put.
+static void places() {
+    std::printf("Places at the start:\n");
+    const auto apart = [](const Course& c, const Vec3& at, const Vec3& way, bool& clear) {
+        const Company nobody;
+        std::vector<Vec3> all;
+        double least = 1e9;
+        for (int seat = 0; seat < Together::seats; ++seat) {
+            const Vec3 p = nobody.beside(c, at, way, seat);
+            if (seat) clear = clear && c.clear(p.x, p.y, 1);
+            for (const Vec3& q : all) least = std::min(least, std::hypot(p.x - q.x, p.y - q.y));
+            all.push_back(p);
+        }
+        return least;
+    };
+    for (int i = 0; i < levelCount; ++i) {
+        const Course c(levels[i].id);
+        bool clear = true;
+        const double least = apart(c, {0, c.startY, 0}, {1, 0, 0}, clear);
+        CHECK(least > 2 && clear, "%s: eight start %.1f m apart, clear of everything", levels[i].name, least);
+    }
+    const Course c(CourseId::Mountain);
+    int tried = 0, good = 0;
+    for (const Trail& t : c.mountain->trails) for (size_t i = 0; i + 6 < t.points.size(); i += 50) {
+        const auto &a = t.points[i], &b = t.points[i + 6];
+        const Company nobody;
+        const Vec3 way{b.x - a.x, b.y - a.y, 0}, p = nobody.beside(c, {a.x, a.y, 0}, way, 0), q = nobody.beside(c, {a.x, a.y, 0}, way, 1);
+        ++tried;
+        good += std::hypot(p.x - q.x, p.y - q.y) > 2 && c.clear(q.x, q.y, 1);
+    }
+    CHECK(good > tried * 0.97, "beside a friend there is a clear place at %d of %d spots along the mountain's lines", good, tried);
+
+    // A friend is seen standing at the start.
+    Company one;
+    BoardSim sim;
+    const Course hill(CourseId::BunnyHill);
+    sim.reset(hill.start().point, onPlane({1, 0, 0}, hill.start().normal), 0);
+    Riders riders(hill);
+    Snow snow;
+    Voice voice;
+    for (int k = 0; k < 240; ++k) {
+        const auto b = voice.step(sim.s, {}, false);
+        if (!b.empty()) one.receive(3, b.data(), b.size(), k * dt);
+        one.step(k * dt, dt, hill, riders, snow);
+    }
+    Vec3 at, way;
+    double speed = 0;
+    const bool found = one.find(3, at, way, speed);
+    const Vec3 p = one.beside(hill, at, way, 0);
+    CHECK(found && std::hypot(p.x - sim.s.pos.x, p.y - sim.s.pos.y) > 2, "going to a friend who stands still ends beside them, not in them");
+}
+
+// Somebody who falls and starts again on the same line finds their own tracks there.
+static void again() {
+    SharedSnow snow(1);
+    snow.host = true;
+    Mountain& m = theMountain();
+    Tracks tracks;
+    State s;
+    s.pos = {100, 0, m.height(100, 0)};
+    for (int k = 0; k < 600; ++k) { s.pos.x += 0.05; s.vel = {6, 0, 0}; s.push = 0.5; snow.note(s); }
+    snow.finish();
+    const Vec3 start{100, 0, 0};
+    CHECK(!snow.due(start, true) && snow.due(start, false), "a finished ride waits while somebody rides there, but not when they have just been put there");
+    CHECK(snow.press(m, tracks, start, false) && snow.pressed() == 1, "and is in the snow at the new start");
+    tracks.clear(m);
+}
+
 // What a stranger might send does no harm.
 static void nonsense() {
     Air air;
@@ -331,6 +399,8 @@ int main(int argc, char** argv) {
     if (f) std::fclose(f);
     theMountain().load(file.data(), file.size());
     if (argc > 4 && !std::strcmp(argv[1], "udp")) return program(!std::strcmp(argv[2], "host"), std::atoi(argv[3]), argv[4]);
+    places();
+    again();
     loads();
     nonsense();
     pretend(weathers[1]);

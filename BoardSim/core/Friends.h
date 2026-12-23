@@ -70,7 +70,7 @@ public:
         const double off = now - tick / Moment::perSecond;
         if (offs_.empty()) { play_ = tick - tune.least * Moment::perSecond; }
         offs_.push_back(off);
-        if (offs_.size() > 90) offs_.pop_front();
+        if (offs_.size() > 60) offs_.pop_front();
         heard_ = now;
         // What comes late can change what is being shown: a guess, or a curve drawn past a moment that was missing.
         const bool shown = !moments_.empty();
@@ -184,7 +184,7 @@ private:
         const double usual = late[size_t(double(late.size() - 1) * 0.95)] - base_;
         // Two packets apart, since a lost one is made good by the next.
         const double want = std::max(tune.least, std::min(tune.most, usual + 1.6 * Voice::every / Moment::perSecond));
-        delay_ += (want - delay_) * (want > delay_ ? 0.3 : 0.02);
+        delay_ += (want - delay_) * (want > delay_ ? 0.3 : 0.04);
     }
     Moment at(double tick) const {
         size_t i = 0;

@@ -2,6 +2,21 @@
 
 #include "IPAddress.h"
 
+TUniquePtr<FNearbyLink> FNearbyLink::OpenHost(const FString& Extra)
+{
+	for (const int32 Port : HostPorts)
+	{
+		if (TUniquePtr<FNearbyLink> Link = Open(Port, Extra))
+		{
+			UE_LOG(LogTemp, Display, TEXT("Riding together: hosting on port %d"), Port);
+			return Link;
+		}
+		UE_LOG(LogTemp, Display, TEXT("Riding together: port %d cannot be had"), Port);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("Riding together: no port opens, so nobody can join over the home network"));
+	return nullptr;
+}
+
 TUniquePtr<FNearbyLink> FNearbyLink::Open(int32 Port, const FString& Extra)
 {
 	ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
@@ -50,11 +65,14 @@ void FNearbyLink::send(uint64_t To, const board::Bytes& Packet)
 		SendTo(static_cast<uint32>(To >> 16), static_cast<int32>(To & 0xffff), Packet);
 		return;
 	}
-	SendTo(0xffffffff, HostPort, Packet);
-	SendTo(0x7f000001, HostPort, Packet); // another copy on this computer
-	if (ExtraIp != 0)
+	for (const int32 Port : HostPorts)
 	{
-		SendTo(ExtraIp, HostPort, Packet);
+		SendTo(0xffffffff, Port, Packet);
+		SendTo(0x7f000001, Port, Packet); // another copy on this computer
+		if (ExtraIp != 0)
+		{
+			SendTo(ExtraIp, Port, Packet);
+		}
 	}
 }
 

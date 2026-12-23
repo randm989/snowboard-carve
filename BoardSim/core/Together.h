@@ -169,6 +169,8 @@ public:
     // For a guest, once the host's hill stands here.
     void standing(const Course& c) { if (guest()) wrongHill_ = print_ != Ghosts::fingerprint(c); }
 
+    // The player's place among those here, for Company::beside.
+    int seat() const { for (size_t i = 0; i < people_.size(); ++i) if (people_[i].id == me_) return int(i); return 0; }
     std::string nameOf(int id) const { for (const Person& p : people_) if (p.id == id) return p.name; return ""; }
     // Letters that the menus can draw.
     static std::string clean(const std::string& s) {

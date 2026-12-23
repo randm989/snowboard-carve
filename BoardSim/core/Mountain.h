@@ -375,6 +375,16 @@ public:
                     if (std::fabs(x - double(t.x)) < half(t) && std::fabs(y - double(t.y)) < half(t)) return &t;
         return nullptr;
     }
+    // Whether nothing solid is within `room` metres of a spot.
+    bool clear(double x, double y, double room) const {
+        const double reach = room + 1;
+        for (int i = treeSquare(x - reach); i <= treeSquare(x + reach); ++i)
+            for (int j = treeSquare(y - reach); j <= treeSquare(y + reach); ++j)
+                for (const Tree& t : treesIn(i, j)) if (std::hypot(double(t.x) - x, double(t.y) - y) < room + half(t)) return false;
+        if (solidAt(x, y)) return false;
+        for (int i = 0; i < 8; ++i) if (solidAt(x + room * std::cos(i * 0.785398), y + room * std::sin(i * 0.785398))) return false;
+        return true;
+    }
     size_t treeCount() const { size_t n = 0; for (const auto& t : trees_) n += t.size(); return n; }
 
     // The thing that stands out of the snow at a spot, if any.

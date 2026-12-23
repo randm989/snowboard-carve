@@ -138,6 +138,14 @@ public:
         return found;
     }
 
+    // Whether nothing stands on the snow within `room` metres of a spot.
+    bool clear(double x, double y, double room) const {
+        if (mountain) return mountain->clear(x, y, room);
+        for (const Feature& f : features) if (x > f.x0 - room && x < f.x1 + room && y > f.y0 - room && y < f.y1 + room) return false;
+        for (const Pole& p : poles) if (std::hypot(p.x - x, p.y - y) < room) return false;
+        return true;
+    }
+
     double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
 
     Surface surfaceAt(double x, double y) const {

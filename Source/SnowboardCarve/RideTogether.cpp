@@ -87,7 +87,8 @@ void FRideTogether::UpdateNearby(bool bAtFriends)
 		Session.look(*Nearby, FPlatformTime::Seconds());
 	}
 	View.ready = true;
-	View.hint = "On the home network. Friends who have opened their hill show up here.";
+	View.hint = Nearby || !bLooking ? "On the home network. Friends who have opened their hill show up here."
+		: "Windows does not let the game onto the home network, so friends cannot be found.";
 	View.asking.clear();
 	for (const board::Together::Near& Each : Session.nearby())
 	{
@@ -196,10 +197,10 @@ void FRideTogether::Host(int32 CourseNumber, const board::Course& Course)
 	const double Now = FPlatformTime::Seconds();
 	if (bNearby)
 	{
-		Nearby = FNearbyLink::Open(FNearbyLink::HostPort, NearbyExtra);
+		Nearby = FNearbyLink::OpenHost(NearbyExtra);
 		if (!Nearby)
 		{
-			Say(TEXT("Another copy on this computer already hosts"));
+			Say(TEXT("Windows would not open a way in for friends"));
 			return;
 		}
 		Session.host(*Nearby, TCHAR_TO_UTF8(*Name), CourseNumber, Course, Now);

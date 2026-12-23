@@ -525,7 +525,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
         Vec3 at, way;
         double speed = 0;
         placed = company.find(int(c.who), at, way, speed);
-        if (placed) { spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
     } else placed = false;
     if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
     if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }

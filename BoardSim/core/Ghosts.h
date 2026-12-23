@@ -17,6 +17,7 @@ struct GhostTuning {
     double wait = 4;        // s before it can come out again
     double fade = 0.8;      // s to come and go
     double close = 2.5;     // m within which it has thinned away, so it never hides the player
+    double aside = 1;       // m to the side of the player, as seen, that it keeps while it rides the same line
     double least = 8;       // s of riding worth keeping
 };
 
@@ -105,6 +106,7 @@ public:
         animator_.scarf = animator_.lively = false;  // those are the player's
         animator_.update(s, {0, 0, 0, shown_.twist}, tuning_, dt);
         const double away = length(s.pos - me_), far = length(s.pos - eye);
+        stepAside(s, eye, dt);
         const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo)));
         if (there <= 0) return;
         const size_t from = mesh.vertices.size();
@@ -195,6 +197,7 @@ private:
     std::map<std::string, uint32_t> prints_;  // what the ground was like when each was ridden
     const Tape* playing_ = nullptr;
     double time_ = 0, strength_ = 0, rest_ = 0, airTime_ = 0;
+    double aside_ = 0, side_ = 0;  // how far it is drawn from its own line, and on which side of the player
     Moment shown_;
     Vec3 me_, before_;
     rider::Animator animator_;
@@ -213,7 +216,27 @@ private:
         return o;
     }
 
-    void stop() { playing_ = nullptr; strength_ = airTime_ = rest_ = 0; leaving_ = false; }
+    void stop() { playing_ = nullptr; strength_ = airTime_ = rest_ = aside_ = side_ = 0; leaving_ = false; }
+
+    // On the player's own line the player would hide it, so it is drawn a little to one side of there.
+    void stepAside(State& s, const Vec3& eye, double dt) {
+        const double mx = me_.x - eye.x, my = me_.y - eye.y, near = std::hypot(mx, my);
+        if (near < 0.5) return;
+        const Vec3 across{-my / near, mx / near, 0};
+        const double off = dot(s.pos - eye, across), ahead = ((s.pos.x - eye.x) * mx + (s.pos.y - eye.y) * my) / near;
+        const double wide = std::min(3.0, tune.aside * ahead / near);
+        if (side_ == 0) side_ = off < 0 ? -1 : 1;
+        else if (off * side_ < -0.6) side_ = -side_;
+        const auto clear = [&](double by) { return course_->clear(s.pos.x + across.x * by, s.pos.y + across.y * by, 0.5); };
+        double want = ahead > near ? side_ * std::max(0.0, wide - off * side_) : 0;
+        if (want != 0 && !clear(want)) want = 0;
+        aside_ = strength_ < 0.05 ? want : aside_ + (want - aside_) * (1 - std::exp(-dt / 0.4));
+        if (std::fabs(aside_) < 0.01) return;
+        const Vec3 to = s.pos + across * aside_;
+        if (!s.airborne) s.pos.z += course_->hill(to.x, to.y) - course_->hill(s.pos.x, s.pos.y);
+        s.pos.x = to.x;
+        s.pos.y = to.y;
+    }
 
 
     // ---------- keeping the best ----------
@@ -294,7 +317,7 @@ private:
         before_ = shown_.s.pos;
         animator_.reset();
         leaving_ = false;
-        strength_ = 0;
+        strength_ = aside_ = side_ = 0;
     }
 };
 

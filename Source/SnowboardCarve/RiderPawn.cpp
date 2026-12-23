@@ -172,6 +172,12 @@ void ARiderPawn::ResetRide()
 		From = Lessons.start();
 		Raise(From.course, From.steepness);
 	}
+	else if (IsTogether())
+	{
+		const board::Vec3 Place = Together->Session.company.beside(*Course->GetCourse(), {From.x, From.y, 0.0}, From.heading, Together->Session.seat());
+		From.x = Place.x;
+		From.y = Place.y;
+	}
 	bPartWay = false;
 	StartFrom(From);
 }
@@ -180,6 +186,11 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 {
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
+	const board::Vec3 Place{From.x, From.y, 0.0};
+	if (Course->GetCourse()->mountain && Together->Session.snowDue(Place, false))
+	{
+		Course->PressTogether(Together->Session, Place, false); // also what lies right here, now that nobody rides on it
+	}
 	Course->ShowMarks(Lessons);
 	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
@@ -212,6 +223,7 @@ void ARiderPawn::GoToFriend(int32 Who)
 	board::Vec3 At;
 	if (Together->Session.company.find(Who, At, From.heading, From.speed))
 	{
+		At = Together->Session.company.beside(*Course->GetCourse(), At, From.heading, 0);
 		From.x = At.x;
 		From.y = At.y;
 		bPartWay = true;
@@ -231,10 +243,21 @@ void ARiderPawn::MeetFriends()
 		Session.standing(*Course->GetCourse());
 		Ui.startRide(CourseNumber);
 	}
-	const board::Vec3& Place = Sim.s.pos;
-	if (Course->GetCourse()->mountain && Session.snowDue(Place, true))
+	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here.
+	const bool bJustPlaced = RideTime < 1.0 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
+	board::Vec3& Place = Sim.s.pos;
+	const board::Mountain* Mountain = Course->GetCourse()->mountain;
+	if (Mountain && Session.snowDue(Place, !bJustPlaced))
 	{
-		Course->PressTogether(Session, Place, true);
+		const double Before = Mountain->height(Place.x, Place.y);
+		Course->PressTogether(Session, Place, !bJustPlaced);
+		const double Moved = Mountain->height(Place.x, Place.y) - Before;
+		if (bJustPlaced && Moved != 0.0)
+		{
+			Place.z += Moved;
+			PreviousPosition = ToUnreal(Place);
+			Course->GetSnow()->Restart(Sim.s);
+		}
 	}
 }
 

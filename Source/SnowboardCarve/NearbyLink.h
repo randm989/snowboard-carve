@@ -9,9 +9,14 @@
 class FNearbyLink : public board::Link
 {
 public:
-	static constexpr int32 HostPort = 47787;
+	/**
+	 * Hosts take the first of these that opens, and whoever looks for one asks at all of them. They are far
+	 * apart because Windows keeps whole ranges for itself, others on each computer.
+	 */
+	static constexpr int32 HostPorts[] = {27787, 17787, 37787, 47787};
 
-	/** Null if the port is taken. A port of 0 takes any. Extra is one more IP to look for hosts at, for networks that do not pass a call to everybody on. */
+	static TUniquePtr<FNearbyLink> OpenHost(const FString& Extra);
+	/** Null if the port cannot be had. A port of 0 takes any. Extra is one more IP to look for hosts at, for networks that do not pass a call to everybody on. */
 	static TUniquePtr<FNearbyLink> Open(int32 Port, const FString& Extra);
 
 	virtual void send(uint64_t To, const board::Bytes& Packet) override;

@@ -37,6 +37,32 @@ public:
         return true;
     }
 
+    // A place of the player's own at or beside `at`, facing `way`: a few metres from everybody in sight, with
+    // clear snow around it and ahead. Friends who start together do not see each other yet, so each counts
+    // to their own `seat`, the same on every machine.
+    Vec3 beside(const Course& c, const Vec3& at, const Vec3& way, int seat) const {
+        const double long_ = std::hypot(way.x, way.y);
+        const Vec3 on = long_ > 0 ? Vec3{way.x / long_, way.y / long_, 0} : Vec3{1, 0, 0}, across{-on.y, on.x, 0};
+        const double level = c.hill(at.x, at.y);
+        std::vector<Vec3> places;
+        for (int row = 0; row < 8 && int(places.size()) < seat + 16; ++row)
+            for (int i = 0; i < 5; ++i) {
+                const double side = (i % 2 ? 1 : -1) * apart * ((i + 1) / 2) + (row % 2 ? apart / 2 : 0);
+                const Vec3 p = at + on * (row * 5.0) + across * side;
+                bool good = c.clear(p.x, p.y, 1.2) && std::fabs(c.hill(p.x, p.y) - level) < 0.5 * std::hypot(side, row * 5.0) + 0.1;
+                if (!c.mountain) good = good && std::fabs(p.y - c.trackCentre(p.x)) < c.trackHalf(p.x) - 1;
+                for (double d = 2; d <= 6; d += 2) good = good && c.clear(p.x + on.x * d, p.y + on.y * d, 0.8);
+                if (good || (row == 0 && i == 0)) places.push_back(p);
+            }
+        for (size_t i = 0; i < places.size(); ++i) {
+            const Vec3& p = places[(size_t(seat) + i) % places.size()];
+            bool taken = false;
+            for (const auto& m : all_) if (m.second.ride.here()) { const Vec3& o = m.second.ride.state().pos; taken = taken || std::hypot(o.x - p.x, o.y - p.y) < 2; }
+            if (!taken) return p;
+        }
+        return at;
+    }
+
     // A packet from somebody. `who` is a small number that stays theirs.
     void receive(int who, const uint8_t* data, size_t size, double now) {
         const auto f = all_.find(who);
@@ -77,6 +103,7 @@ public:
     }
 
 private:
+    static constexpr double apart = 3;     // m between friends who start together
     static constexpr int track = 1000000;  // clear of the numbers that Riders gives
     std::map<int, Member> all_;
     Tuning tuning_;
