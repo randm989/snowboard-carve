@@ -44,9 +44,13 @@ int main() {
       const double deep = s.sink; jump = 0; for (int i = 0; i < 6; ++i) go(1);
       CHECK(deep > 0.08 && b.s.airborne && jump < 0.03, "a board leaving deep snow is not dropped by it: %.1f cm deep, %.1f cm at a step", deep * 100, jump * 100);
       b.s = State(); g = c.sample(300, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); for (int i = 0; i < 90; ++i) go(0);
-      b.s.fall = Fall::OverNose; rider::Animator a; for (int i = 0; i < 480; ++i) { go(0); a.update(b.s, {}, b.tune, 1.0 / 120, false, &c); rider::tumble(a, b.s, c, s, 1.0 / 120); least = std::min(least, s.sink); }
-      const Vec3 hips = b.s.pos + b.s.heading * a.pose[rider::Pelvis].pos.x + cross(b.s.up, b.s.heading) * a.pose[rider::Pelvis].pos.y + b.s.up * (a.pose[rider::Pelvis].pos.z - s.sink); over = hips.z - c.hill(hips.x, hips.y);
-      CHECK(least > 0.08 && over < 0.05 && s.heightAt(hips.x, hips.y) < over - 0.05, "a fallen rider lies in deep snow: hips %+.2f m from its top, in a hollow of %.2f", over, s.heightAt(hips.x, hips.y)); }
+      b.s.fall = Fall::OverNose; rider::Animator a; for (int i = 0; i < 480; ++i) { go(0); a.update(b.s, {}, b.tune, 1.0 / 120, false, &c); a.holdBack(b.s, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); least = std::min(least, s.sink); }
+      Vec3 low; over = 1;  // whichever part of the body lies deepest: thrown over the nose, one may come to rest kneeling
+      for (rider::Bone part : {rider::Pelvis, rider::Spine3, rider::Head}) {
+          const Vec3 at = a.pose[part].pos, w = b.s.pos + b.s.heading * at.x + cross(b.s.up, b.s.heading) * at.y + b.s.up * (at.z - s.sink);
+          if (w.z - c.hill(w.x, w.y) < over) low = w, over = w.z - c.hill(w.x, w.y);
+      }
+      CHECK(least > 0.08 && over < 0.05 && s.heightAt(low.x, low.y) < over - 0.05, "a fallen rider lies in deep snow: %+.2f m from its top, in a hollow of %.2f", over, s.heightAt(low.x, low.y)); }
     double bankL = 0, bankR = 0; for (double a = 0.0; a < 0.4; a += 0.02) { bankL = std::max(bankL, beside(deep, 0.9, -a)); bankR = std::max(bankR, beside(left, 0.9, a)); }
     CHECK(bankL > 0.005 && bankR > 0.005, "a carve leaves a bank on the outside of the turn: %.1f cm right turn, %.1f cm left turn", bankL * 100, bankR * 100);
     auto stop = ride(CourseId::BunnyHill, 0, 8, 2.5, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });

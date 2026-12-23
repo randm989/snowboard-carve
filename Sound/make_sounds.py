@@ -34,14 +34,15 @@ def sway(n, waves, depth):
     return np.exp(depth * x / np.std(x))
 
 
-def grains(n, per_second, seconds, low, high, spread=0.7):
-    """Crystals breaking: short bursts of noise at random times, a few loud and most quiet."""
+def grains(n, per_second, seconds, low, high, spread=0.7, ring=1.0):
+    """Crystals breaking: short bursts of noise at random times, a few loud and most quiet.
+    Each has a note of its own, which in long bursts sounds like stones knocking. `ring` 0 leaves it out."""
     out = np.zeros(n)
     for _ in range(int(per_second * n / RATE)):
         k = int(RATE * seconds * rng.uniform(0.4, 1.6))
         t = np.arange(k) / RATE
         centre = np.exp(rng.uniform(np.log(low), np.log(high)))
-        burst = np.sin(2 * np.pi * centre * t + rng.uniform(0, 6.3)) + 0.8 * rng.standard_normal(k)
+        burst = ring * np.sin(2 * np.pi * centre * t + rng.uniform(0, 6.3)) + 0.8 * rng.standard_normal(k)
         burst *= np.exp(-5 * t / t[-1]) * np.minimum(1, t / 0.0004) * np.exp(spread * rng.standard_normal())
         out[(rng.integers(n) + np.arange(k)) % n] += burst
     return out / np.std(out)
@@ -72,11 +73,12 @@ def loops():
     # An edge dragged across: a loud, coarse rasp that jumps from ridge to ridge.
     ridges = drift(n, 55, 0.45)
     save('scrub', shaped(n, band(350, 3000, 1.5)) * ridges + 0.6 * grains(n, 500, 0.012, 400, 2500) + 0.35 * shaped(n, band(90, 260, 2)) * ridges, 0.19)
-    # The edge letting go: thin and airy, breaking up into loose crumbs.
-    save('slipping', 0.45 * shaped(n, band(3000, 9000, 2)) * drift(n, 9, 0.5) + grains(n, 60, 0.02, 1800, 6000, 1.0), 0.13)
-    # The edge digging in too hard: a low growl of packed snow being crushed.
+    # The edge letting go: airy snow that flutters as it breaks loose. No single crumb stands out.
+    save('slipping', shaped(n, band(1100, 4500, 2)) * drift(n, 12, 0.55) + 0.5 * through(grains(n, 700, 0.012, 1800, 6000, 0.5, 0), band(1500, 6000)), 0.13)
+    # The edge digging in too hard: a low growl of packed snow being crushed. It has to stay soft: with
+    # pitched grains in it the warning sounded like rock chimes.
     growl = 1 + 0.8 * np.sin(2 * np.pi * 26 * np.arange(n) / RATE + 1.2 * shaped(n, lambda f: (f < 6) * (f > 0.2)))
-    save('biting', shaped(n, band(110, 600, 2)) * growl + 0.5 * grains(n, 45, 0.045, 180, 900, 0.8), 0.22)
+    save('biting', shaped(n, band(130, 1300, 1.5)) * growl + 0.6 * through(grains(n, 260, 0.03, 180, 900, 0.5, 0), band(250, 2200)) * growl, 0.18)
     # Ice and metal: hollow scraping with a ring in it.
     ring = lambda f: 0.12 * band(500, 6000, 1)(f) + sum(a / np.sqrt(1 + ((f - c) / w) ** 2) for c, w, a in [(640, 25, 1), (1530, 40, 0.8), (2710, 60, 0.6), (4300, 90, 0.4)])
     save('hard', through(shaped(n, band(400, 6000, 1)) * drift(n, 40, 0.4), ring), 0.14)

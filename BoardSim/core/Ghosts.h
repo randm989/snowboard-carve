@@ -61,6 +61,16 @@ public:
         course_ = nullptr;
         stop();
     }
+    // Somebody else has a go, or the owner is back. A visitor starts with no best rides, and theirs
+    // are forgotten when they go. Ends the ride there is, so call it before the next begin().
+    void visit(bool now) {
+        if (now == visiting_) return;
+        over();
+        visiting_ = now;
+        std::swap(bests_, others_);
+        std::swap(prints_, otherPrints_);
+        if (!now) { others_.clear(); otherPrints_.clear(); }
+    }
     // Back at a saved spot, `seconds` into the ride.
     void returned(double seconds) {
         now_.tape.rewind(seconds);
@@ -121,13 +131,14 @@ public:
     double strength() const { return playing_ ? strength_ : 0; }
     const std::map<std::string, Best>& bests() const { return bests_; }
 
-    // Every best ride, for the host to keep: about 20 KB for each minute of riding.
+    // Every best ride of the owner's, for the host to keep: about 20 KB for each minute of riding.
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> out = {'G', 'H', 'O', '2'};
-        for (const auto& b : bests_) {
+        const auto& prints = visiting_ ? otherPrints_ : prints_;
+        for (const auto& b : visiting_ ? others_ : bests_) {
             put32(out, uint32_t(b.first.size()));
             out.insert(out.end(), b.first.begin(), b.first.end());
-            put32(out, prints_.at(b.first));
+            put32(out, prints.at(b.first));
             out.push_back(uint8_t((b.second.finished ? 1 : 0) | (b.second.whole ? 2 : 0)));
             put32(out, uint32_t(std::lround(b.second.reach)));
             put32(out, uint32_t(b.second.tape.moments.size()));
@@ -160,8 +171,8 @@ public:
             prints[name] = print;
         }
         stop();
-        bests_ = std::move(all);
-        prints_ = std::move(prints);
+        (visiting_ ? others_ : bests_) = std::move(all);
+        (visiting_ ? otherPrints_ : prints_) = std::move(prints);
         return true;
     }
 
@@ -189,6 +200,9 @@ private:
     Best now_;
     std::map<std::string, Best> bests_;
     std::map<std::string, uint32_t> prints_;  // what the ground was like when each was ridden
+    bool visiting_ = false;
+    std::map<std::string, Best> others_;  // the owner's, while somebody visits
+    std::map<std::string, uint32_t> otherPrints_;
     const Tape* playing_ = nullptr;
     double time_ = 0, strength_ = 0, rest_ = 0, airTime_ = 0;
     double aside_ = 0, side_ = 0;  // how far it is drawn from its own line, and on which side of the player
@@ -254,7 +268,7 @@ private:
         if (was != bests_.end() && playing_ == &was->second.tape) stop();
         bests_[name] = std::move(b);
         prints_[name] = print_;
-        changed = true;
+        if (!visiting_) changed = true;
     }
     // On the mountain every line in the trees has a best ride of its own, cut from wherever the player went.
     void lines(size_t last) {

@@ -45,7 +45,7 @@ inline constexpr Level levels[] = {
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
-    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "Three kilometres of open mountain. Follow worn snow into the trees.", levels_::openMountain},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {
@@ -85,6 +85,13 @@ public:
                 if (bins_.size() <= b) bins_.resize(b + 1);
                 bins_[b].push_back(int(i));
             }
+        // The runs' trees stand close together, out of the wind.
+        shapes_.cover(0, -halfWidth - 5, length + 80, halfWidth + 5);
+        if (!mountain)
+            for (const Feature& f : features) {
+                const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+                if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
+            }
         // Height lost by each metre, so that the pitch can be in degrees.
         drop_.push_back(0);
         for (int i = 0; i < int(length) + 400; ++i) {
@@ -112,7 +119,7 @@ public:
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
             if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
-        return z;
+        return z + shapes_.at(x, y);
     }
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
@@ -162,7 +169,11 @@ public:
     Surface surfaceAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
         const int f = featureAt(x, y);
-        if (f >= 0) return features[size_t(f)].surface;
+        return f >= 0 ? features[size_t(f)].surface : snowAt(x, y);
+    }
+    // The snow itself, whatever stands on it.
+    Surface snowAt(double x, double y) const {
+        if (mountain) return mountain->surfaceAt(x, y);
         Surface s = l_.snow;
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
         return s;
@@ -191,6 +202,7 @@ private:
     static constexpr double pi = 3.14159265358979;
     Layout l_;
     double steepness_;
+    SnowShapes shapes_;
     std::vector<double> drop_;
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }

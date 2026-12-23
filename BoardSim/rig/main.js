@@ -87,21 +87,33 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
-const treeInk = new THREE.MeshLambertMaterial({ vertexColors: true });
 // The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
-treeInk.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; varying float vThin;')
+// Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
+const rimed = { value: 0 };
+// `frost` is the tone of a coated branch. A whole tree in it would vanish against the snow, so the simple
+// shapes further off, which have no dark undersides, take a greyer one.
+const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vThin = distance(instanceMatrix[3].xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+vec3 foot = instanceMatrix[3].xyz;
+vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+if (rimed > 0.0) {
+  float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float high = 1.0 - smoothstep(280.0, 760.0, -foot.z - 1000.0 * smoothstep(1000.0, 1500.0, -foot.x) + 260.0 * (own - 0.5));
+  vec3 out3 = normalize(mat3(instanceMatrix) * normal);
+  float windward = dot(out3, vec3(-0.835, 0.0, 0.55)) + 0.35 * out3.y;
+  vColor.rgb = mix(vColor.rgb, vec3(${frost}), high * rimed * smoothstep(-0.05, 0.35, windward));
+}
 #else
 vThin = 0.0;
 #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
-};
+}; m.customProgramCacheKey = () => 'tree' + frost; return m; };
+const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
   const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
@@ -109,7 +121,7 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let built = 0; // the course the scene shows, counted by the simulation
-const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, farInk, conv);
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
@@ -199,7 +211,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
@@ -211,6 +223,7 @@ function buildCourse() {
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
+    if (kind === KIND.box) { const [a, b, c, d, tone] = doubles(sim.boxDeck(i), 5); sheet(a, b, c, d, 0.4, (x, y) => sim.height(x, y) + 0.02, rockMat, false, () => tone); }
     if (kind === KIND.ramp) { const paint = doubles(sim.lipPaint(i), 12).slice(); for (let k = 0; k < 12; k += 4) sheet(...paint.subarray(k, k + 4), 0.4, (x, y) => sim.height(x, y) + 0.02, dyeMat, false); }
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
@@ -274,7 +287,6 @@ addEventListener('keydown', e => {
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
   usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
-  if (name === 'Tab') mountain.togglePanel();
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -320,7 +332,7 @@ function readInput(dt) {
     const stick = (x, other, dead = 0.08) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
     const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
     lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
-    fore = stick(-(pad.axes[l + 1] ?? 0), fore, 0.25); // a wider dead zone, so that leaning to the side does not do it by accident
+    fore = stick(-(pad.axes[l + 1] ?? 0), fore);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
@@ -368,10 +380,8 @@ let lastFall = 0, paused = true, muted = false;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
   keepGhosts();
-  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
+  if (!sim.returned() && mountain.press()) sim.standAgain(); // the snow under a saved spot stays as it was saved
   buildCourse();
-  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
-  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
   const s = read(); up.copy(s.up); sim.cameraRestart();
   keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
@@ -412,13 +422,12 @@ function draw(s, dt) {
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
-let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
-mountain.onPick = at => { startAt = at; sim.top(); settle(); };
+if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
-  mountain.update(x, y); mountain.mark(x, y);
+  mountain.update(x, y);
   if (name) ui.found(name);
 }
 
@@ -483,7 +492,7 @@ if (location.hash.includes('manual')) window.rig = {
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
-  look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  look, startAt(trail, at) { sim.startOn(trail, at); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);

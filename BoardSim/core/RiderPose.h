@@ -228,7 +228,7 @@ private:
     bool below_ = false;        // the board is, of the head
     Vec3 home_, start_, end_;   // where the board will stand, and the way it points as the rider lies and as they stand
     struct Planted { Vec3 at, from; double swing = 1; };
-    std::array<Quat, 4> arms_;      // upper and lower, left and right, as last drawn on the way up, seen from the chest
+    std::array<Quat, 4> arms_;      // upper from the chest and lower from the upper, left and right, as last drawn on the way up
     std::array<Planted, 2> plant_;  // hands on the snow, in the world
     Vec3 speedWas_;       // of the ride before the fall
     struct Stem { double x, y, radius; };
@@ -769,13 +769,14 @@ private:
                 return rider::unit(spun(cap(spin(to * from.inverse()) * (1 - std::exp(-dt / 0.06)), 10 * dt)) * from);
             };
             for (size_t i = 0; i < 2; ++i) {
-                b.upperArm[i] = ease(b.chest * arms_[i], b.upperArm[i]);
-                b.foreArm[i] = ease(b.chest * arms_[i + 2], b.foreArm[i]);
+                const Quat upper = b.chest * ease(arms_[i], b.chest.inverse() * b.upperArm[i]);
+                b.foreArm[i] = upper * ease(arms_[i + 2], b.upperArm[i].inverse() * b.foreArm[i]);
+                b.upperArm[i] = upper;
             }
             assemble(b, face);
         }
         const Quat back = pose[Spine3].turn.inverse();
-        arms_ = {back * pose[UpperArmL].turn, back * pose[UpperArmR].turn, back * pose[LowerArmL].turn, back * pose[LowerArmR].turn};
+        arms_ = {back * pose[UpperArmL].turn, back * pose[UpperArmR].turn, pose[UpperArmL].turn.inverse() * pose[LowerArmL].turn, pose[UpperArmR].turn.inverse() * pose[LowerArmR].turn};
     }
 
     // ---------- tumbling ----------
@@ -1099,7 +1100,7 @@ private:
             m.elbow[i] = way(a.elbow[i], b.elbow[i]);
             m.knee[i] = way(a.knee[i], b.knee[i]);
             m.upperArm[i] = between(a.upperArm[i], b.upperArm[i], share);
-            m.foreArm[i] = between(a.foreArm[i], b.foreArm[i], share);
+            m.foreArm[i] = m.upperArm[i] * between(a.upperArm[i].inverse() * a.foreArm[i], b.upperArm[i].inverse() * b.foreArm[i], share);  // the elbow stays one a person has
             m.thigh[i] = between(a.thigh[i], b.thigh[i], share);
             m.shin[i] = between(a.shin[i], b.shin[i], share);
         }

@@ -2,6 +2,8 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace board {
@@ -99,6 +101,18 @@ struct Layout {
     void box(double x, double y, double len, double width, double h) {
         features.push_back({Feature::Lead, x - 6, x, y - width / 2 - 0.4, y + width / 2 + 0.4, h + 0.02, surfaces::groomed});
         features.push_back({Feature::Box, x + 0.15, x + 0.15 + len, y - width / 2, y + width / 2, h, surfaces::metal});
+    }
+    // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over
+    // three or four, so boxes and jumps are the ways over.
+    void rockBed(double x0, double x1, double y0, double y1) {
+        const int along = std::max(1, int((x1 - x0) / 2.2 + 0.5)), across = std::max(1, int((y1 - y0) / 1.9 + 0.5));
+        const double len = (x1 - x0) / along, wide = (y1 - y0) / across;
+        for (int j = 0; j < across; ++j)
+            for (int i = 0; i < along; ++i) {
+                const double u = std::sin(37.0 * j + 11.0 * i + y0), v = std::sin(23.0 * i + 5.0 * j + x0);  // uneven, but the same every time
+                const double x = x0 + (i + 0.5) * len + 0.35 * u, y = y0 + (j + 0.5) * wide, a = len * (0.5 + 0.06 * v), b = wide * (0.5 + 0.05 * u);
+                features.push_back({Feature::Rock, x - a, x + a, std::max(y0, y - b), std::min(y1, y + b), 0.15 + 0.03 * v, surfaces::rock});
+            }
     }
     void jump(double x, double y, double len, double h, double width = 5, const Surface& on = surfaces::groomed) {
         features.push_back({Feature::Ramp, x - len, x, y - width / 2, y + width / 2, h, on});

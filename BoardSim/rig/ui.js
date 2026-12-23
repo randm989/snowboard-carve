@@ -51,6 +51,7 @@ export class Ui {
     const from = name => +(new RegExp(name + '=(\\d+)').exec(location.hash)?.[1] ?? 0); // #course=3 or #lesson=2, from 1
     this.write(saved ?? ''); sim.uiStart(from('course'), from('lesson') - 1);
     this.readSettings();
+    document.title = this.text(sim.uiName());
   }
 
   // Text for the simulation, left where it will look for it, and text from it.

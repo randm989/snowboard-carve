@@ -24,6 +24,7 @@ namespace
 	constexpr int32 SquaresInCell = 4, CellsInFar = 2; // each way
 	constexpr double FarTile = 128.0;
 	constexpr double FarEnd = 1250.0; // the ink pass leaves bare paper beyond 1190 m
+	constexpr double GroundEnd = 1300.0;
 	constexpr double Jump = 100.0;	  // the eye never moves this far in a frame by riding
 	constexpr int32 WorkAFrame = 2400;				  // corners of mesh: two squares of ground, or part of the forest
 	constexpr int32 TreesCost = 900, ClearCost = 900; // what a kind of tree in a cell, and taking a cell down, count as
@@ -660,6 +661,12 @@ void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
 void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double Size = FinestTile * (1 << Tile.Level);
+	if (Tile.Level == TopLevel && Away(Eye, Tile.At, Size) > GroundEnd) // too far off to be seen
+	{
+		Tile.Building = FMountainTask();
+		DropGround(Tile);
+		return;
+	}
 	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : JoinSlack);
 	if (bSplit)
 	{
@@ -822,9 +829,23 @@ void AMountainStream::ClearCell(FTreeCell& Cell)
 void AMountainStream::UpdateFar(const FVector2D& Eye, FStreamBudget& Budget)
 {
 	const double SideEnd = board::Mountain::halfWidth + board::Mountain::beyond;
-	for (int32 I = FMath::FloorToInt32(-board::Mountain::beyond / FarTile); I * FarTile < board::Mountain::length + board::Mountain::beyond; ++I)
+	// Only the part of the mountain in reach, and one tile more, whose trees are taken down.
+	const int32 FirstI = FMath::FloorToInt32(FMath::Max(-board::Mountain::beyond, Eye.X - FarEnd - 2 * FarTile) / FarTile);
+	const int32 FirstJ = FMath::FloorToInt32(FMath::Max(-SideEnd, Eye.Y - FarEnd - 2 * FarTile) / FarTile);
+	const double LastX = FMath::Min(board::Mountain::length + board::Mountain::beyond, Eye.X + FarEnd + 2 * FarTile);
+	const double LastY = FMath::Min(SideEnd, Eye.Y + FarEnd + 2 * FarTile);
+	for (auto It = Far.CreateIterator(); It; ++It) // left behind by a jump
 	{
-		for (int32 J = FMath::FloorToInt32(-SideEnd / FarTile); J * FarTile < SideEnd; ++J)
+		const FIntPoint At = It.Key();
+		if (At.X < FirstI || At.Y < FirstJ || At.X * FarTile >= LastX || At.Y * FarTile >= LastY)
+		{
+			Release(It.Value().Mesh);
+			It.RemoveCurrent();
+		}
+	}
+	for (int32 I = FirstI; I * FarTile < LastX; ++I)
+	{
+		for (int32 J = FirstJ; J * FarTile < LastY; ++J)
 		{
 			const FIntPoint At(I, J);
 			const double Distance = Away(Eye, At, FarTile);

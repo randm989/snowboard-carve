@@ -99,6 +99,14 @@ void ARiders::StepGhost(const board::State& State, const board::Input& Input, bo
 	}
 }
 
+void ARiders::SetVisiting(bool bVisiting)
+{
+	if (Ghosts)
+	{
+		Ghosts->visit(bVisiting);
+	}
+}
+
 /** Keeps the lines of the last few rides on the mountain, the one that has just ended too. */
 void ARiders::KeepLines()
 {
