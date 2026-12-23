@@ -94,7 +94,15 @@ static void resetRide() {
         from = lessons.start();
         raise(from.course, from.steepness);
     }
+    partway = false;
+    if (const auto* d = menu.drop(); d && course->mountain) {  // picked on the map
+        Vec3 at;
+        theMountain().dropAt(d->trail, d->point, at, from.heading);
+        from.x = at.x; from.y = at.y; from.speed = Mountain::dropSpeed;
+        partway = true;
+    }
     place(from.x, from.y, from.heading, from.speed);
+    if (partway) facing = sim.s.heading;
     sound.reset();
     coach.reset();
     animator.reset();
@@ -102,11 +110,10 @@ static void resetRide() {
     riders->reset(sim.s, lessons.current() >= 0);
     spots.clear();
     clock_ = finish = 0;
-    partway = false;
     hands = {};
     advice.clear();
     scripted = nullptr;
-    ghosts.begin(*course, lessons.current() < 0 && slope == 1);
+    ghosts.begin(*course, lessons.current() < 0 && slope == 1 && !partway);
     company.clear();
     if (friendCount && lessons.current() < 0) {
         pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]);
@@ -372,16 +379,10 @@ EXPORT(trail) double* trail(int i) {  // groomed, riders, points, letters in the
 EXPORT(trailName) const char* trailName(int i) { return theMountain().trails[size_t(i)].name.c_str(); }
 EXPORT(trailPoints) const double* trailPoints(int i) { return &theMountain().trails[size_t(i)].points[0].x; }  // x, y
 EXPORT(nearTrail) int nearTrail(double x, double y, double within) { return theMountain().nearest(x, y, within).trail; }
-// Puts the rider on a trail, already moving along it.
-EXPORT(startOn) void startOn(int i, int point, double speed) {
-    const auto& p = theMountain().trails[size_t(i)].points;
-    const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
-    place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
-    facing = sim.s.heading;
-    partway = true;
-    riders->reset(sim.s);
-    if (pretend) pretend->gather(sim.s);
-}
+// For films and tests: rides start on this trail until another start is picked.
+EXPORT(startOn) void startOn(int i, int point) { menu.dropAt(i, point); resetRide(); }
+// The snow under the rider has changed, so they stand on it afresh.
+EXPORT(standAgain) void standAgain() { const Vec3 way = facing; place(sim.s.pos.x, sim.s.pos.y, sim.s.heading, length(sim.s.vel)); facing = way; }
 // The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
 static std::vector<double> touched;
 static int drawAgain() {
@@ -438,7 +439,7 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
             const Wear::Mark w = m.wear.at(x, y);
             double worn = w.packed;
             for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
-            *p++ = float(m.bare(x, y) + w.height);
+            *p++ = float(m.bare(x, y) + w.height + (step <= 2 ? m.shapedAt(x, y, w.packed) : 0));
             *p++ = float(std::min(1.0, std::max(worn, Mountain::groomedWash * m.groomed(x, y))));
         }
     }
