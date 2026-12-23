@@ -300,7 +300,7 @@ private:
         const double fast = board::lowAt(speed);
         careful_ = started_ ? careful_ + (fast - careful_) * (1 - std::exp(-dt / 0.5)) : fast;
         const double low = careful_;
-        double crouch = 0.04 + 0.24 * low + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
+        double crouch = 0.04 + 0.32 * low + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
         if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
         const double height = 0.95 - crouch;
 
@@ -958,7 +958,7 @@ private:
             boardUp = std::min(boardUp, dot(p - ground(p).point, s.up));
         }
         // Once held it stays held, or a small shift would let go of it and make it twitch.
-        const bool down = doll_.settled > 0.5 || (boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 1.5)));
+        const bool down = doll_.settled > 0.5 || (boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 0.9)));
         doll_.settled = down && length(s.vel) < (doll_.settled > 0.5 ? 0.3 : 0.05) && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
