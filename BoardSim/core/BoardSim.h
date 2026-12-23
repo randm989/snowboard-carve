@@ -175,6 +175,7 @@ struct State {
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
     double steady = 0;        // 1 just after getting up: the rider stands on the uphill edge until the player takes over
     // Telemetry for camera, animation, rumble and tuning.
+    double rut = 0;           // how far a track under the board puts it above or below the hill itself, m
     double sideForce = 0;     // ground force toward the board's right, in g
     double balancedLean = 0;  // lean that would need no balancing effort, rad
     double strain = 0;        // 0 balanced, 1 at the limit of what the rider can absorb
@@ -215,6 +216,7 @@ public:
         const int sub = 2;
         const Input hands = s.steady > 0 ? steadied(in, dt) : in;
         for (int i = 0; i < sub; ++i) advance(hands, g, dt / sub);
+        s.rut = s.airborne ? 0 : g.rut;
     }
 
     // The same on a hill that can be asked its height anywhere, so that the nose and a fallen

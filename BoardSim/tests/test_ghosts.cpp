@@ -53,7 +53,7 @@ int main() {
         Vec3 last;
         for (size_t k = 0; k + 12 < truth.size(); ++k) {
             Moment shown = tape.play(double(k) / 120);
-            shown.settle(c);
+            shown.settle(c, false);
             const State& s = shown.s;
             const double d = length(s.pos - truth[k].pos);
             off.push_back(d); sum += d; most = std::max(most, d);

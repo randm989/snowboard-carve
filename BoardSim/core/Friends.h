@@ -123,7 +123,7 @@ public:
         s.edge += edge_;
         if (course) {  // onto the ground as it is here, but not up the side of a box in one frame
             Moment down = shown_;
-            down.settle(*course);
+            down.settle(*course, true);
             lift_ += (down.s.pos.z - s.pos.z - lift_) * (1 - std::exp(-dt / 0.08));
             s.pos.z += lift_;
         }

@@ -29,7 +29,8 @@ struct Moment {
         uint8_t* p = b.data();
         put(p, tick, 3);
         *p++ = uint8_t(int(s.fall) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | s.rising << 7);
-        for (double v : {s.pos.x, s.pos.y, s.pos.z}) put(p, whole(v * 100, 0x7fffff), 3);
+        for (double v : {s.pos.x, s.pos.y}) put(p, whole(v * 100, 0x7fffff), 3);
+        put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | whole(s.rut * rutSteps, 31) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
         for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
@@ -49,7 +50,10 @@ struct Moment {
         m.goofy = flags >> 5 & 1;
         m.placed = flags >> 6 & 1;
         s.rising = s.fall != Fall::None && flags >> 7 & 1;
-        for (double* v : {&s.pos.x, &s.pos.y, &s.pos.z}) *v = take(p, 3) / 100.0;
+        for (double* v : {&s.pos.x, &s.pos.y}) *v = take(p, 3) / 100.0;
+        const int up = take(p, 3), low = up & 0x3ffff;
+        s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
+        s.rut = (up - (low >= 0x20000 ? low - 0x40000 : low)) / 0x40000 / rutSteps;
         for (double* v : {&s.vel.x, &s.vel.y, &s.vel.z}) *v = take(p, 2) / 100.0;
         const double yaw = take(p, 2) / turnSteps;
         s.up.x = take(p, 1) / 127.0;
@@ -107,6 +111,7 @@ struct Moment {
         s.press = mix(p.press, q.press);
         s.trim = mix(p.trim, q.trim);
         s.sink = mix(p.sink, q.sink);
+        s.rut = mix(p.rut, q.rut);
         s.edge = mix(p.edge, q.edge);
         s.balancedLean = mix(p.balancedLean, q.balancedLean);
         s.yawRate = mix(p.yawRate, q.yawRate);
@@ -119,11 +124,12 @@ struct Moment {
         return m;
     }
 
-    // Puts a riding board on the ground as it is here and now, in case the snow has changed since.
-    void settle(const Course& course) {
+    // Puts a riding board on the ground as it is here and now, in case the snow has changed since. `tracks`
+    // says that the track it rode in is there as well.
+    void settle(const Course& course, bool tracks) {
         if (leaving || s.airborne || s.fall != Fall::None) return;
         const double z = course.height(s.pos.x, s.pos.y);
-        if (std::fabs(z - s.pos.z) < 0.25) s.pos.z = z;
+        if (std::fabs(z - (s.pos.z - s.rut)) < 0.25) s.pos.z = z + (tracks ? s.rut : 0);
     }
 
     // Part of the way round from one heading to another, along a board whose base faces `up`.
@@ -144,7 +150,7 @@ struct Moment {
     }
 
 private:
-    static constexpr double turnSteps = 0x7fff / 3.14159265358979, leanSteps = 80, edgeSteps = 105;
+    static constexpr double turnSteps = 0x7fff / 3.14159265358979, leanSteps = 80, edgeSteps = 105, rutSteps = 50;
 };
 
 // Says which steps of a ride are worth keeping: one every so often, and any at which something starts.

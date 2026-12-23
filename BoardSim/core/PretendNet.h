@@ -15,6 +15,7 @@ struct Weather {
     double loss;    // share that never arrives
     double spike;   // chance that a packet starts a stall
     double stall;   // s that one lasts
+    double twice = 0;  // chance that a packet comes a second time
 };
 inline constexpr Weather weathers[] = {
     {"same house", 0.004, 0.004, 0, 0, 0},
@@ -69,6 +70,7 @@ private:
         bytes += long(p.bytes.size());
         if (random() < weather.spike) stalled_ = now + weather.stall;
         if (random() < weather.loss) { ++lost; return; }
+        if (weather.twice > 0 && random() < weather.twice) air_.emplace(now + weather.delay + 4 * weather.jitter * random(), p);
         const double r = random();
         air_.emplace(std::max(now, stalled_) + weather.delay + weather.jitter * r * r, std::move(p));
     }

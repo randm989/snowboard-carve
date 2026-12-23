@@ -230,7 +230,8 @@ public:
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
     struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
-    // They are not knocked about by ruts, which keeps them cheap.
+    // The hill's other riders are not knocked about by ruts, which keeps them cheap. A friend is, on their
+    // own machine, and `ground.rut` says how far.
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
@@ -241,7 +242,7 @@ public:
         std::swap(loft_, w.loft);
         std::swap(drive_, w.drive);
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
-        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, 0);
+        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, ground.rut * ground.normal.z);
         w.from = s.pos;
         w.down = true;
         if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
