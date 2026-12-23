@@ -214,7 +214,7 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -293,9 +293,14 @@ private:
         const double bow = std::min(sidecut * std::fabs(std::tan(clamp(edge, -1.2, 1.2))), 0.05) * (1 - s.skid) * clamp(weight, 0, 1.5);
         f.flex = std::min(boardCamber * smooth(weight / 0.8) + 1.2 * bow + 0.018 * clamp(press, 0, 2) * (1 - carve), 0.075);
 
-        // Legs: standing easily at rest, lower with speed, edge and load, tucked in the air
+        // Legs: standing easily when slow. The faster it goes the lower and more careful the stance, which
+        // people get from ankles, knees and hips rather than from bending over at the waist. An edge
+        // and a load lower it further, though less when it is low already. Tucked in the air
         // and reaching for the ground on the way down.
-        double crouch = 0.07 + 0.07 * pace + 0.12 * carve + 0.10 * scrape + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
+        const double fast = board::lowAt(speed);
+        careful_ = started_ ? careful_ + (fast - careful_) * (1 - std::exp(-dt / 0.5)) : fast;
+        const double low = careful_;
+        double crouch = 0.04 + 0.24 * low + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
         if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
         const double height = 0.95 - crouch;
 
@@ -303,11 +308,11 @@ private:
         // sitting back over the heels, or knees and hips driven over the toes.
         const double hipLean = lean * 1.05;
         f.hips = {0.03 * ahead * pace, std::sin(hipLean) * height - 0.04 - 0.15 * heel - 0.05 * crouch + 0.05 * toe, std::cos(hipLean) * height};
-        f.hipsForward = lean * 0.85 + 0.12 + 1.1 * crouch + 0.10 * heel - 0.22 * toe;
-        f.chestForward = 0.10 + 1.0 * crouch - lean * 0.45 + 0.30 * heel - 0.16 * toe;
+        f.hipsForward = lean * 0.85 + 0.12 + 1.1 * crouch + 0.06 * low + 0.10 * heel - 0.22 * toe;
+        f.chestForward = 0.10 + 1.0 * crouch - 0.10 * low - lean * 0.45 + 0.30 * heel - 0.16 * toe;
         f.hipsSide = 0.05 * ahead * pace;
         f.chestSide = 0.05 * ahead * pace - 0.10 * ahead * scrape;
-        f.knees = 0.35 + 0.2 * heel - 0.12 * toe;
+        f.knees = 0.35 + 0.10 * low + 0.2 * heel - 0.12 * toe;
 
         // Along the board: the hips slide over the foot that takes the weight, and the body follows
         // less. In deep snow the board tips up under it, and the leading arm comes up to help.
@@ -342,7 +347,7 @@ private:
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             const bool front = which * ahead > 0;
-            Vec3 h{which * (0.36 + 0.06 * pace), 0.16, -0.36};
+            Vec3 h{which * (0.36 + 0.06 * pace + 0.08 * low), 0.16 + 0.06 * low, -0.36 + 0.08 * low};  // out over the nose and tail when it is fast
             if (front) h = h + Vec3{which * 0.06, 0.02, 0.10};
             h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
@@ -961,6 +966,10 @@ private:
         const Vec3 level = lean - s.up * dot(lean, s.up);
         const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
         doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended * (1 - doll_.settled));
+        // Squatting on a board that slides on is no fall: the feet go out from under them, further to the side they are off to.
+        const double squatting = smooth((-dot(lean, s.up) - 0.2) / 0.2) * smooth((hipsUp - 0.36) / 0.1) * smooth((fallTime_ - 0.5) / 0.3);
+        const Vec3 off = length(level) > 0.05 ? unit(level) : unit(front - s.up * dot(front, s.up));
+        doll_.topple = doll_.topple + off * (9 * squatting * (1 - doll_.settled));
         if (s.rising) { doll_.settled = 0; doll_.topple = {}; }
         // Deep snow holds a body back and ice hardly does. Getting up, they dig in to stop.
         const board::Surface under = course ? course->sample(hips.x, hips.y).surface : board::Surface{};
