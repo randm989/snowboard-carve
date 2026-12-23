@@ -83,6 +83,22 @@ void ASnowCover::SetLight(const FVector& Sun, float Shade)
 	}
 }
 
+void ASnowCover::SetSteps(int32 Count)
+{
+	if (Count == Steps)
+	{
+		return;
+	}
+	Steps = Count;
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("Steps"), static_cast<float>(Steps));
+		}
+	}
+}
+
 void ASnowCover::ShowOldTracks(bool bShow)
 {
 	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})

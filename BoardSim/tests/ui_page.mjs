@@ -143,7 +143,11 @@ if (asked('menus')) {
   await down(page, 4); await step(page, 60); await shot(page, 'levels-park');
   await down(page, 2); await step(page, 60); await shot(page, 'levels-top-to-bottom');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
-  await down(page, 10); await step(page, 20); await shot(page, 'settings-lean'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'keys');
+  await down(page, 10); await step(page, 20); await shot(page, 'settings-lean');
+  await down(page, 1); await press(page, 'Enter', 20); await press(page, 'Enter', 20); await shot(page, 'settings-light');
+  check((await saved(page)).includes('light=2') && await page.evaluate(() => rig.look.shared.steps.value === 10 && rig.sim.lightLevel() === 1), 'the light setting reaches the snow');
+  await press(page, 'ArrowLeft'); await press(page, 'ArrowLeft'); check((await saved(page)).includes('light=0') && await page.evaluate(() => rig.look.shared.steps.value === 0), 'and Automatic is the first level here');
+  await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');

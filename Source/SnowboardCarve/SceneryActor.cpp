@@ -10,7 +10,9 @@
 #include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "LightLevel.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -35,6 +37,29 @@ namespace
 	{
 		return FTransform(FRotator(FMath::RadiansToDegrees(Place.tilt), FMath::RadiansToDegrees(Place.yaw), 0.0), ToWorld(Place.x, Place.y, Place.z), FVector(Place.scale));
 	}
+
+	/** Changes one of the engine's own settings. An empty value puts back what it was before the first change, and does nothing if there was none. */
+	void Turn(const TCHAR* Name, const FString& Value)
+	{
+		static TMap<FString, FString> Before;
+		const FString* Was = Before.Find(Name);
+		if (Value.IsEmpty() && !Was)
+		{
+			return;
+		}
+		IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name);
+		if (!Variable)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("This engine has no %s. The light goes without it."), Name);
+			return;
+		}
+		if (!Was)
+		{
+			Was = &Before.Add(Name, Variable->GetString());
+		}
+		const FString To = Value.IsEmpty() ? *Was : Value;
+		Variable->Set(*To, ECVF_SetByCode); // anything less loses to Config/DefaultEngine.ini
+	}
 }
 
 AScenery::AScenery()
@@ -49,6 +74,7 @@ AScenery::AScenery()
 	Sun->SetupAttachment(RootComponent);
 	Sun->SetMobility(EComponentMobility::Movable);
 	// Live shadow maps, used when virtual ones are off. Only the rider and features near them need one.
+	// These are the first of board::lightLevels; SetLevel changes them.
 	Sun->SetDynamicShadowDistanceMovableLight(6000.0f);
 	Sun->SetDynamicShadowCascades(2);
 	Sun->SetCascadeDistributionExponent(2.5f);
@@ -137,6 +163,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
 		AddTrees();
 	}
+	Snow->SetSteps(board::lightLevels[LightLevel].snowSteps);
 	int32 Number = board::lightFor(Course.id);
 	FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
 	SetDaylight(Number);
@@ -169,6 +196,28 @@ void AScenery::SetDaylight(int32 Number)
 	SendShade();
 }
 
+void AScenery::SetLevel(int32 Number)
+{
+	Number = FMath::Clamp(Number, 0, board::lightLevelCount - 1);
+	if (Number == LightLevel)
+	{
+		return; // on a laptop always, so nothing below is touched there
+	}
+	LightLevel = Number;
+	const board::LightLevel& To = board::lightLevels[Number];
+	const board::LightLevel& First = board::lightLevels[0];
+	Sun->SetDynamicShadowDistanceMovableLight(static_cast<float>(To.shadowReach * 100.0));
+	Sun->SetDynamicShadowCascades(To.cascades);
+	Turn(TEXT("r.Shadow.MaxCSMResolution"), To.shadowTexels > 0 ? FString::FromInt(To.shadowTexels) : FString());
+	Turn(TEXT("r.ScreenPercentage"), To.screenPercentage != First.screenPercentage ? FString::SanitizeFloat(To.screenPercentage) : FString());
+	Turn(TEXT("r.Shadow.Virtual.Enable"), To.virtualShadows ? FString(TEXT("1")) : FString());
+	if (Snow)
+	{
+		Snow->SetSteps(To.snowSteps);
+	}
+	bShadeOld = true; // made again in Tick, unless a new course does it first
+}
+
 /** The standing shadows, as a texture with its smaller sizes, so that far ones do not shimmer. */
 void AScenery::SendShade()
 {
@@ -176,7 +225,8 @@ void AScenery::SendShade()
 	{
 		return;
 	}
-	Map = Around->shadows(board::daylights[Light]);
+	bShadeOld = false;
+	Map = Around->shadows(board::daylights[Light], 110.0, board::lightLevels[LightLevel].shadeCell);
 	int32 Wide = Map.columns, High = Map.rows;
 	Shade = UTexture2D::CreateTransient(Wide, High, PF_G8);
 	Shade->SRGB = false;
@@ -378,6 +428,10 @@ void AScenery::AddTrees()
 void AScenery::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bShadeOld)
+	{
+		SendShade();
+	}
 	ChairWait -= DeltaSeconds;
 	if (Around && Chairs && ChairWait <= 0.0f)
 	{

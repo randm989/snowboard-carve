@@ -21,7 +21,6 @@ namespace
 	constexpr int32 TopLevel = 5, Grid = 32;  // the widest tile is 512 m; each is this many cells across
 	constexpr double Detail = 1.5;			  // a tile is split when it is closer than this many of its widths
 	constexpr double JoinSlack = 1.15;			  // and joined again a little further out
-	constexpr double ShadowTile = 32.0;		  // the widest that casts a shadow
 	constexpr double TreeCell = 64.0, TreesIn = 200.0, TreesOut = 240.0;
 	constexpr int32 SquaresInCell = 4, CellsInFar = 2; // each way
 	constexpr double FarTile = 128.0;
@@ -501,6 +500,31 @@ void AMountainStream::Show(const board::Mountain& InMountain, UMaterialInterface
 		}
 	}
 	bPlaced = false;
+}
+
+void AMountainStream::SetShadowTile(double Size)
+{
+	if (Size == ShadowTile)
+	{
+		return;
+	}
+	ShadowTile = Size;
+	for (const TUniquePtr<FGroundTile>& Tile : Ground)
+	{
+		ShadeGround(*Tile);
+	}
+}
+
+void AMountainStream::ShadeGround(FGroundTile& Tile)
+{
+	if (Tile.Mesh)
+	{
+		Tile.Mesh->SetCastShadow(FinestTile * (1 << Tile.Level) <= ShadowTile);
+	}
+	for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+	{
+		ShadeGround(*Part);
+	}
 }
 
 void AMountainStream::Hide()

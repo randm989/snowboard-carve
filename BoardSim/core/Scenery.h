@@ -143,8 +143,10 @@ public:
         return all;
     }
 
-    // The shadows of everything here and of the land itself, out to `side` metres each way.
-    ShadeMap shadows(const Daylight& day, double side = 110) const {
+    // The shadows of everything here and of the land itself, out to `side` metres each way. `cell` is how fine they
+    // are, in metres. A long course gets wider ones, so that a graphics card can hold the map: 8192 a side is
+    // the least they all take.
+    ShadeMap shadows(const Daylight& day, double side = 110, double cell = 0.25) const {
         ShadeMap map;
         if (course.mountain) {  // too big for one map: full sun here, and its near trees cast live shadows
             map.columns = map.rows = 2;
@@ -152,7 +154,7 @@ public:
             return map;
         }
         const double x1 = course.length + farEnd;
-        map.build(-hillBehind, x1, -side, side, std::max(0.25, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        map.build(-hillBehind, x1, -side, side, std::max(cell, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
         return map;
     }
 

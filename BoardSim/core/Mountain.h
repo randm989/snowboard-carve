@@ -350,7 +350,7 @@ public:
                     } else other = giants[size_t(i)] + giantsShape(x, y);
                     h = h * (1 - there) + other * there;
                 }
-                if (const double down = lower(x); down > 0) areasAt(x, y, [&](const auto& area, double share) { h += down * share * area.shape(x, y) * (1 - 0.75 * grow::ease((x - (length - 230)) / 170)); });  // even at the bottom
+                if (const double down = lower(x); down > 0) areasAt(x, y, [&](const auto& area, double share) { h += down * share * area.shape(x, y); });
                 if (x > shelf) h += 100 * grow::ease((std::fabs(y) - 2620 - 60 * grow::noise(x / 300, y > 0 ? 6 : 4, 26)) / 380) * lower(x);
                 base_[size_t(i) * size_t(ny_) + size_t(j)] = float(h);
             }
@@ -1290,7 +1290,7 @@ inline void Mountain::forgetLower() {
 inline void Mountain::planLower() {
     TrailFinder finder(*this);
     // Two groomed runs carry on from the ones above, each between two areas or through one.
-    finder.find({"Homeward", true, 0, shelf - 10, length - 10, -1, -1, finder.end("Long Way Home").y, 30, 0, 0.15, 0, 0, {{3700, 40}, {4500, -60}, {5300, 50}}});
+    finder.find({"Homeward", true, 0, shelf - 10, length - 40, -1, -1, finder.end("Long Way Home").y, 30, 0, 0.15, 0, 0, {{3700, 40}, {4500, -60}, {5300, 50}}});
     finder.find({"Last Light", true, 0, shelf - 10, length - 10, -1, -1, finder.end("Slow Sunday").y, 2150, 0, 0.15, 0, 0, {{3800, 2250}, {4700, 1950}, {5400, 2200}}});
     finder.done();
 }

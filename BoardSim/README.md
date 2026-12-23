@@ -78,7 +78,7 @@ After changing the ground, the trees near lines or the wear, make the file again
     g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_shapes.cpp -o test_shapes && ./test_shapes
 
-With `lower` after the file's name, `wear_mountain` keeps the upper half as it is and makes everything below the shelf again, which takes about three minutes. A plain run makes the whole mountain. With `beyond`, `wear_mountain` keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
+With `lower` after the file's name, `wear_mountain` keeps the upper half as it is and makes everything below the shelf again, which takes about three minutes. A plain run makes the whole mountain. With `beyond`, it keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
 
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
@@ -298,7 +298,11 @@ For the first moments after a return the saved hands ride on and then give way t
 
 ## Light and shadow
 
-`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. It takes well under a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
+`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. At the first light level it takes about a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
+
+`core/LightLevel.h` lists three light levels, from what a laptop with built-in graphics gets to what a strong card can do: finer standing shadows, live ones that reach further, long low shadows across the snow. The player picks one in Settings, or leaves it to `LightChooser`, which goes by how long the graphics take over a picture. A change stops the game for a moment, so it waits for a restart, a new course or a menu. In Unreal `-lightlevel=1` to `3` forces one, and the log says when it changes. The page cannot time its graphics, so automatic is always the first level there. What each level costs is a guess until it has been measured on a strong card.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_light.cpp -o test_light && ./test_light
 
 ## Using it in Unreal
 
