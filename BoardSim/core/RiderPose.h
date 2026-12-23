@@ -18,6 +18,7 @@
 #include "BoardSim.h"
 #include "BodyGive.h"
 #include "Courses.h"
+#include "JointLimits.h"
 #include "Ragdoll.h"
 #include "RiderBones.h"
 #include <array>
@@ -90,7 +91,7 @@ public:
         const Figure wanted = ride(upright, in, tune, face, dt);
         if (rising) {
             if (riseTime_ < 0) {
-                from_ = shaken(now_);
+                from_ = drawn();
                 riseTime_ = started_ ? 0 : 0.25;  // already sitting if nothing came before
                 if (doll_.awake) from_ = lying();
                 doll_.awake = false;
@@ -103,7 +104,7 @@ public:
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
             if (fallTime_ < 0) {
-                from_ = shaken(now_); fallTime_ = 0; still_ = 0; fell_ = false;
+                from_ = drawn(); fallTime_ = 0; still_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
@@ -145,6 +146,13 @@ public:
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) {
             const Shape up = shapeOf(face);
             assemble(mix(lying_, up, smooth(riseTime_ / gather)), face, true);
+            // Halfway between two poses is not always one a body can make, so the joints have a say.
+            const Shape half = shapeOf(face);
+            const Quat frame = facing(s);
+            const auto world = [&](Bone b) { return BonePose{s.pos + frame * pose[size_t(b)].pos, frame * (b == Board ? half.board.turn : pose[size_t(b)].turn)}; };
+            doll_.start(world, world, {}, 1.0 / 60);
+            doll_.awake = false;
+            assemble(body(s), face, true);
         }
         hangScarf(s, held);
     }
@@ -167,6 +175,7 @@ private:
     Ragdoll doll_;
     BoardFlex flex_;
     BodyGive give_;
+    BonePose eased_;  // how far the hips were moved to give the leg joints room
     Vec3 deckSpeed_;
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
@@ -305,6 +314,15 @@ private:
         f.headSide += g.headSide;
         f.left = f.left + g.left; f.right = f.right + g.right;
         f.knees += 0.5 * std::max(0.0, -g.hips.z);
+        return f;
+    }
+
+    // The pose as it was last drawn, with the hips where the joints let them be.
+    Figure drawn() const {
+        Figure f = shaken(now_);
+        const Trunk hips = leaningOf(eased_.turn * tilt(f.hipsForward, f.hipsSide, f.hipsTurn));
+        f.hips = f.hips + eased_.pos;
+        f.hipsForward = hips.bend; f.hipsSide = hips.side; f.hipsTurn = hips.turn;
         return f;
     }
 
@@ -580,7 +598,9 @@ private:
         const auto held = pose;
         aim.hips.z += 5; aim.board.z += 5;
         grounded_ = false;
+        eased_ = {};
         solve(aim, face);
+        eased_ = {};
         grounded_ = true;
         const Quat turned = face < 0 ? about({0, 0, 1}, pi) : Quat{};
         const auto turnOf = [&](int part) {
@@ -672,6 +692,7 @@ private:
         BonePose hips, board;  // the board turned as if its nose were at the left foot
         Quat chest, head;
         std::array<Vec3, 2> hand, elbow, knee;
+        std::array<Quat, 2> upperArm, foreArm, thigh, shin;
     };
     Shape lying_;
     static constexpr double gather = 0.55;  // s to pull a sprawled body together
@@ -687,6 +708,10 @@ private:
         b.hand = {at(Ragdoll::ForeL, HandL), at(Ragdoll::ForeR, HandR)};
         b.elbow = {at(Ragdoll::ForeL, LowerArmL), at(Ragdoll::ForeR, LowerArmR)};
         b.knee = {at(Ragdoll::ShinL, CalfL), at(Ragdoll::ShinR, CalfR)};
+        b.upperArm = {out * doll_.turn(Ragdoll::UpperL), out * doll_.turn(Ragdoll::UpperR)};
+        b.foreArm = {out * doll_.turn(Ragdoll::ForeL), out * doll_.turn(Ragdoll::ForeR)};
+        b.thigh = {out * doll_.turn(Ragdoll::LegL), out * doll_.turn(Ragdoll::LegR)};
+        b.shin = {out * doll_.turn(Ragdoll::ShinL), out * doll_.turn(Ragdoll::ShinR)};
         return b;
     }
     Shape shapeOf(double face) const {
@@ -698,6 +723,10 @@ private:
         b.hand = {pose[HandL].pos, pose[HandR].pos};
         b.elbow = {pose[LowerArmL].pos, pose[LowerArmR].pos};
         b.knee = {pose[CalfL].pos, pose[CalfR].pos};
+        b.upperArm = {pose[UpperArmL].turn, pose[UpperArmR].turn};
+        b.foreArm = {pose[LowerArmL].turn, pose[LowerArmR].turn};
+        b.thigh = {pose[ThighL].turn, pose[ThighR].turn};
+        b.shin = {pose[CalfL].turn, pose[CalfR].turn};
         return b;
     }
     static Shape mix(const Shape& a, const Shape& b, double share) {
@@ -711,6 +740,10 @@ private:
             m.hand[i] = way(a.hand[i], b.hand[i]);
             m.elbow[i] = way(a.elbow[i], b.elbow[i]);
             m.knee[i] = way(a.knee[i], b.knee[i]);
+            m.upperArm[i] = between(a.upperArm[i], b.upperArm[i], share);
+            m.foreArm[i] = between(a.foreArm[i], b.foreArm[i], share);
+            m.thigh[i] = between(a.thigh[i], b.thigh[i], share);
+            m.shin[i] = between(a.shin[i], b.shin[i], share);
         }
         return m;
     }
@@ -742,14 +775,21 @@ private:
             const double which = i ? -1 : 1;
             const size_t at = size_t(i);
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
-            put(foot, bend(leg, i ? CalfR : CalfL, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            const Bone shin = i ? CalfR : CalfL;
+            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            // Turned about its own length as the body has it, which a nearly straight leg does not show.
+            for (const auto& [bone, turn] : {std::pair{leg, b.thigh[at]}, std::pair{shin, b.shin[at]}})
+                pose[size_t(bone)].turn = arc(turn * boneWay(bone), pose[size_t(bone)].turn * boneWay(bone)) * turn;
             const Bone collar = i ? ClavicleR : ClavicleL, upper = i ? UpperArmR : UpperArmL, lower = i ? LowerArmR : LowerArmL, hand = i ? HandR : HandL;
             const Vec3 aim = chest.turn.inverse() * (b.hand[at] - chest.pos) - Vec3{0, 0.03, 0.10};
-            const double raised = clamp((aim.z + 0.05) * 0.9, -0.05, 0.4), reach = clamp((aim.y - 0.1) * 0.6, -0.25, 0.3);
-            carry(collar, about({0, 1, 0}, -which * raised) * about({0, 0, 1}, which * reach));
+            const double hitch = clamp((aim.z + 0.05) * 0.4, -0.05, 0.15), reach = clamp((aim.y - 0.1) * 0.3, -0.12, 0.15);
+            carry(collar, about({0, 1, 0}, -which * hitch) * about({0, 0, 1}, which * reach));
             carry(upper);
-            const Vec3 from = pose[size_t(upper)].pos, wrist = bend(upper, lower, hand, from, b.hand[at], b.elbow[at] - from, {0, -1, 0}, upperArm, foreArm);
-            put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
+            const Vec3 elbow = pose[size_t(upper)].pos + b.upperArm[at] * boneWay(upper);
+            put(upper, pose[size_t(upper)].pos, b.upperArm[at]);
+            put(lower, elbow, b.foreArm[at]);
+            put(hand, elbow + b.foreArm[at] * boneWay(lower), b.foreArm[at] * about({1, 0, 0}, 0.12));
+            easeArm(upper, which, true);
         }
         if (!lift) return;
         double low = 0;
@@ -774,6 +814,12 @@ private:
     }
 
     // ---------- solving ----------
+    // The shortest turn from one direction to another.
+    static Quat arc(const Vec3& a, const Vec3& b) {
+        const Vec3 u = unit(a), v = unit(b), c = cross(u, v);
+        const double w = 1 + dot(u, v), size = std::sqrt(dot(c, c) + w * w);
+        return size < 1e-6 ? Quat{} : Quat{c.x / size, c.y / size, c.z / size, w / size};
+    }
     // The turn that carries one pair of directions onto another.
     static Quat turnBetween(const Vec3& fromDir, const Vec3& fromPole, const Vec3& toDir, const Vec3& toPole) {
         const auto frame = [](const Vec3& dir, const Vec3& pole) {
@@ -822,7 +868,9 @@ private:
     // Two bones from `from` to `to`, bent toward `pole`. Returns where the end really got to.
     Vec3 bend(Bone upper, Bone lower, Bone end, const Vec3& from, Vec3 to, const Vec3& pole, const Vec3& restPole, double a, double b) {
         const Vec3 way = unit(to - from);
-        const double d = clamp(length(to - from), std::fabs(a - b) + 0.02, (a + b) * 0.998);
+        // Folded as far as it goes, a limb still has some length.
+        const double most = ranges[upper == ThighL || upper == ThighR ? KneeBend : ElbowBend].most * degree;
+        const double d = clamp(length(to - from), std::sqrt(a * a + b * b + 2 * a * b * std::cos(most)), (a + b) * 0.998);
         to = from + way * d;
         const Vec3 out = unit(pole - way * dot(pole, way));
         const double x = (a * a - b * b + d * d) / (2 * d);
@@ -834,7 +882,7 @@ private:
 
     void solve(Figure f, double face) {
         Quat boardTurn = tilt(f.boardForward, f.boardSide, f.boardTurn);
-        const Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
+        Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
         // Pressed on one end, the board rolls onto the curve that end is bent into.
         const double rock = flex_.rock * face;
         if (std::fabs(rock) > 1e-4) {
@@ -866,25 +914,38 @@ private:
             if (grounded_) liftBoard();
         }
 
+        std::array<Vec3, 2> knees;
+        for (size_t i = 0; i < 2; ++i) {
+            const double which = i ? -1 : 1;
+            knees[i] = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
+        }
+        const std::array<BonePose, 2> feet = {{{ankle(FootL), boardTurn * seat(FootL, f.flex, face).turn}, {ankle(FootR), boardTurn * seat(FootR, f.flex, face).turn}}};
+        // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
+        const Vec3 asked = f.hips;
+        const Quat askedTurn = hipsTurn;
+        if (!grounded_) { f.hips = f.hips + eased_.pos * 0.85; hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn; }
+        easeLegs(f.hips, hipsTurn, feet, knees);
+        eased_ = grounded_ ? BonePose{} : BonePose{f.hips - asked, hipsTurn * askedTurn.inverse()};
+
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);
         bendBoard({f.board, boardTurn}, f.flex, face);
         put(Pelvis, f.hips, hipsTurn);
 
-        const Quat third = tilt(f.chestForward / 3, f.chestSide / 3, f.chestTurn / 3);
+        const Trunk back = leaningOf(eased(Joints::Back, tilt(f.chestForward, f.chestSide, f.chestTurn), 1));
+        const Trunk neck = leaningOf(eased(Joints::Neck, tilt(f.headForward, f.headSide, f.headTurn), 1));
+        const Quat third = tilt(back.bend / 3, back.side / 3, back.turn / 3);
         carry(Spine1, third);
         carry(Spine2, third);
         carry(Spine3, third);
-        carry(Neck, tilt(f.headForward * 0.4, f.headSide * 0.4, f.headTurn * 0.35));
-        carry(Head, tilt(f.headForward * 0.6, f.headSide * 0.6, f.headTurn * 0.65));
-
+        carry(Neck, tilt(neck.bend * 0.4, neck.side * 0.4, neck.turn * 0.35));
+        carry(Head, tilt(neck.bend * 0.6, neck.side * 0.6, neck.turn * 0.65));
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             // Legs.
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
-            const Vec3 kneeWay = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
-            const Vec3 ankleAt = bend(leg, i ? CalfR : CalfL, foot, hip(leg), ankle(foot), kneeWay, {0, 1, 0}, thigh, calf);
-            put(foot, ankleAt, boardTurn * seat(foot, f.flex, face).turn);
+            const Vec3 ankleAt = bend(leg, i ? CalfR : CalfL, foot, hip(leg), feet[size_t(i)].pos, knees[size_t(i)], {0, 1, 0}, thigh, calf);
+            put(foot, ankleAt, feet[size_t(i)].turn);
 
             // Arms. The shoulder rises and reaches a little with the hand.
             const Bone collar = i ? ClavicleR : ClavicleL, upper = i ? UpperArmR : UpperArmL, lower = i ? LowerArmR : LowerArmL, hand = i ? HandR : HandL;
@@ -897,14 +958,16 @@ private:
             Vec3 target = middle + chest.turn * aim;
             const double floor = grounded_ ? 0.05 : 0.06;
             target.z = std::max(target.z, floor);
-            const Vec3 elbowWay = chest.turn * Vec3{which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)};
-            Vec3 from = pose[size_t(upper)].pos;
+            const Vec3 from = pose[size_t(upper)].pos;
+            const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)}, which);
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
+            easeArm(upper, which);
             // An elbow under the snow is swung up out of it.
             if (pose[size_t(lower)].pos.z < 0.05) {
                 bend(upper, lower, hand, from, wrist, elbowWay + Vec3{0, 0, 3}, {0, -1, 0}, upperArm, foreArm);
                 pose[size_t(hand)].turn = pose[size_t(lower)].turn * about({1, 0, 0}, 0.12);
+                easeArm(upper, which);
             }
         }
 
@@ -912,7 +975,7 @@ private:
             const Vec3 crown = pose[Head].pos + pose[Head].turn * Vec3{0, 0.02, 0.12};
             const double low = std::min({0.0, crown.z - 0.13, pose[Spine3].pos.z - 0.12, pose[CalfL].pos.z - 0.06, pose[CalfR].pos.z - 0.06});
             for (int b = Pelvis; b < ScarfA1; ++b) if (b != FootL && b != FootR) pose[size_t(b)].pos.z -= low;
-            if (low < -1e-3) refit(boardTurn);
+            if (low < -1e-3) refit(knees);
         }
 
         const Quat round = about({0, 0, 1}, f.yaw + (face < 0 ? pi : 0));
@@ -921,12 +984,81 @@ private:
     }
 
     // After the body is lifted, the legs are bent again to meet the board.
-    void refit(const Quat& boardTurn) {
+    void refit(const std::array<Vec3, 2>& knees) {
         for (int i = 0; i < 2; ++i) {
             const Bone leg = i ? ThighR : ThighL, foot = i ? FootR : FootL;
-            const Vec3 pole = boardTurn * Vec3{i ? -0.3 : 0.3, 1, 0.25};
-            pose[size_t(foot)].pos = bend(leg, i ? CalfR : CalfL, foot, pose[size_t(leg)].pos, pose[size_t(foot)].pos, pole, {0, 1, 0}, thigh, calf);
+            pose[size_t(foot)].pos = bend(leg, i ? CalfR : CalfL, foot, pose[size_t(leg)].pos, pose[size_t(foot)].pos, knees[size_t(i)], {0, 1, 0}, thigh, calf);
         }
+    }
+
+    // ---------- keeping to what joints can do ----------
+    // The feet are bolted down, so where a hip or an ankle would go too far it is the hips that move
+    // and turn, and the knees that point another way, until every joint has enough room.
+    void easeLegs(Vec3& hips, Quat& hipsTurn, const std::array<BonePose, 2>& feet, std::array<Vec3, 2>& knees) {
+        struct Room { double least, most; };
+        std::array<std::array<Room, 6>, 2> room{};
+        for (int pass = 0; pass < 20; ++pass) {
+            Vec3 move;
+            Quat turned;
+            bool easy = true;
+            for (size_t i = 0; i < 2; ++i) {
+                const double side = i ? -1 : 1;
+                const Bone leg = i ? ThighR : ThighL, shin = i ? CalfR : CalfL, foot = i ? FootR : FootL;
+                const Vec3 from = hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest);
+                bend(leg, shin, foot, from, feet[i].pos, knees[i], {0, 1, 0}, thigh, calf);
+                const Quat upper = pose[size_t(leg)].turn;
+                const Swing h = swingOf(hipsTurn.inverse() * upper, boneWay(leg), side);
+                const Ankle a = ankleOf(pose[size_t(shin)].turn.inverse() * feet[i].turn, shin, side);
+                const double angle[6] = {h.bend, h.out, h.turn, a.bend, a.roll, a.turn};
+                static constexpr Motion of[6] = {HipBend, HipOut, HipTurn, AnkleBend, AnkleRoll, AnkleTurn};
+                double to[6];
+                for (size_t k = 0; k < 6; ++k) {
+                    const double least = ranges[of[k]].least * degree, most = ranges[of[k]].most * degree;
+                    if (pass == 0) {  // how much of its range each may use, more the harder it is asked
+                        const double soft = within(angle[k], least, most);
+                        room[i][k] = {std::min(soft, 0.8 * least), std::max(soft, 0.8 * most)};
+                    }
+                    to[k] = stopped(angle[k], room[i][k].least, room[i][k].most);
+                    if (std::fabs(to[k] - angle[k]) > 1e-3) easy = false;
+                }
+                // The hip: tip the pelvis after the thigh.
+                const Quat wanted = upper * swung({to[0], to[1], (h.turn + to[2]) / 2}, boneWay(leg), side).inverse();
+                turned = between({}, wanted * hipsTurn.inverse(), 0.5) * turned;
+                // The ankle: stand the shin up, and bring the hip along.
+                const Vec3 stand = about({0, 0, 1}, -side * toesOut) * (standing(to[3], to[4], side) * Vec3{0, 0, 1});
+                const Vec3 knee = pose[size_t(shin)].pos, better = feet[i].pos + feet[i].turn * stand * calf;
+                move = move + (better - knee) * 0.7;
+                // Turning, at the hip or the shin: swing the knee round.
+                const Vec3 way = unit(feet[i].pos - from);
+                const double swing = side * ((to[2] - h.turn) - (to[5] - a.turn)) * 0.5;
+                knees[i] = about(way, swing) * unit(knees[i] + (better - knee) * 2);
+            }
+            if (easy) break;
+            hips = hips + move * 0.5;
+            hipsTurn = turned * hipsTurn;
+            for (int k = 0; k < 2; ++k) for (size_t i = 0; i < 2; ++i) {  // legs only reach so far
+                const Vec3 gap = feet[i].pos - hips - hipsTurn * (bones[i ? ThighR : ThighL].rest - bones[Pelvis].rest);
+                const double d = length(gap);
+                hips = hips + unit(gap) * (d - clamp(d, 0.30, (thigh + calf) * 0.985));
+            }
+        }
+    }
+
+    // Which way an elbow points with the hand at `reach` from the shoulder, in the chest's axes. As
+    // `liked`, unless a shoulder can't turn that far: reaching behind, it swings round to where it can.
+    static Vec3 elbowFor(const Vec3& reach, const Vec3& liked, double side) {
+        const Vec3 way = unit(reach), like = unit(liked - way * dot(liked, way));
+        const Vec3 plain = raisedTo(std::acos(clamp(-way.z, -1, 1)), std::atan2(way.y, way.x * side), side) * Vec3{0, -1, 0};
+        return like + plain * (2 * smooth((0.2 - dot(like, plain)) / 1.2));
+    }
+
+    // An arm asked to go further than a shoulder lets it stops short, and the hand with it.
+    void easeArm(Bone upper, double side, bool only = false) {
+        const Bone lower = Bone(upper + 1), hand = Bone(upper + 2);
+        const Quat chest = pose[Spine3].turn, was = pose[size_t(upper)].turn;
+        const Quat turn = chest.inverse() * was, now = chest * (only ? stopped(Joints::Arm, turn, side) : eased(Joints::Arm, turn, side)), by = now * was.inverse();
+        const Vec3 from = pose[size_t(upper)].pos;
+        for (Bone b : {upper, lower, hand}) put(b, from + by * (pose[size_t(b)].pos - from), by * pose[size_t(b)].turn);
     }
 
     // ---------- scarf ----------

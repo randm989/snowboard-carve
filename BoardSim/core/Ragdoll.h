@@ -9,7 +9,7 @@
 // Everything here is in the world, in metres. Joints and contacts are solved as positions
 // (extended position-based dynamics), which stays stable however hard the fall is.
 #pragma once
-#include "RiderBones.h"
+#include "JointLimits.h"
 #include <algorithm>
 #include <array>
 
@@ -72,7 +72,7 @@ public:
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
-    static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }
+    static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }  // for the board, the left shin
 
 private:
     struct Body { Vec3 pos, vel, rate; Quat turn; };
@@ -82,13 +82,13 @@ private:
         Vec3 spot;        // in the rest pose
         Group group;
         double strength;  // N m
-        double limit;     // how far it goes from `easy`. For knees and elbows, how far it folds
-        double easy;      // middle of its range, tipped about X
-        bool hinge;
-        Vec3 axis;        // a hinge folds about this
+        Joints kind;      // which of a person's joints, for how far it goes
+        double side;      // 1 left, -1 right
+        Vec3 axis;        // knees and elbows fold about this
+        bool hinge() const { return kind == Joints::Knee || kind == Joints::Elbow; }
     };
     struct Touch { int part; Vec3 spot; double radius, grip; };
-    static constexpr int touchCount = 23, jointCount = 11;
+    static constexpr int touchCount = 23, jointCount = 12;
 
     std::array<Body, PartCount> body_;
     std::array<Plane, touchCount> under_;
@@ -113,17 +113,18 @@ private:
     static const std::array<Joint, jointCount>& joints() {
         static const Vec3 knee{0, 1, 0}, elbow{0, -1, 0};
         static const std::array<Joint, jointCount> list = {{
-            {Hips, Chest, bones[Spine2].rest, Trunk, 170, 0.95, -0.35, false, {}},
-            {Chest, Skull, bones[Neck].rest, Neckline, 26, 0.85, -0.1, false, {}},
-            {Chest, UpperL, bones[UpperArmL].rest, Arms, 60, 1.9, 0.8, false, {}},
-            {Chest, UpperR, bones[UpperArmR].rest, Arms, 60, 1.9, 0.8, false, {}},
-            {UpperL, ForeL, bones[LowerArmL].rest, Arms, 40, 2.35, 0, true, fold(LowerArmL, elbow)},
-            {UpperR, ForeR, bones[LowerArmR].rest, Arms, 40, 2.35, 0, true, fold(LowerArmR, elbow)},
-            {Hips, LegL, bones[ThighL].rest, Legs, 170, 1.35, 0.85, false, {}},
-            {Hips, LegR, bones[ThighR].rest, Legs, 170, 1.35, 0.85, false, {}},
-            {LegL, ShinL, bones[CalfL].rest, Legs, 130, 2.4, 0, true, fold(CalfL, knee)},
-            {LegR, ShinR, bones[CalfR].rest, Legs, 130, 2.4, 0, true, fold(CalfR, knee)},
-            {ShinL, Deck, bones[FootL].rest, Legs, 60, 0.75, 0.15, false, {}},
+            {Hips, Chest, bones[Spine2].rest, Trunk, 170, Joints::Back, 1, {}},
+            {Chest, Skull, bones[Neck].rest, Neckline, 26, Joints::Neck, 1, {}},
+            {Chest, UpperL, bones[UpperArmL].rest, Arms, 60, Joints::Arm, 1, {}},
+            {Chest, UpperR, bones[UpperArmR].rest, Arms, 60, Joints::Arm, -1, {}},
+            {UpperL, ForeL, bones[LowerArmL].rest, Arms, 40, Joints::Elbow, 1, fold(LowerArmL, elbow)},
+            {UpperR, ForeR, bones[LowerArmR].rest, Arms, 40, Joints::Elbow, -1, fold(LowerArmR, elbow)},
+            {Hips, LegL, bones[ThighL].rest, Legs, 170, Joints::Hip, 1, {}},
+            {Hips, LegR, bones[ThighR].rest, Legs, 170, Joints::Hip, -1, {}},
+            {LegL, ShinL, bones[CalfL].rest, Legs, 130, Joints::Knee, 1, fold(CalfL, knee)},
+            {LegR, ShinR, bones[CalfR].rest, Legs, 130, Joints::Knee, -1, fold(CalfR, knee)},
+            {ShinL, Deck, bones[FootL].rest, Legs, 60, Joints::Ankle, 1, {}},
+            {ShinR, Deck, bones[FootR].rest, Legs, 60, Joints::Ankle, -1, {}},  // closes the loop
         }};
         return list;
     }
@@ -181,12 +182,25 @@ private:
         for (const Joint& j : joints()) {
             Body &a = body_[j.parent], &b = body_[j.child];
             const double ia = 1 / parts()[j.parent].inertia, ib = 1 / parts()[j.child].inertia;
-            const Vec3 want = cap(spin(a.turn * m.wanted[j.child] * b.turn.inverse()) * 14, 14);
+            const bool second = j.parent == ShinR;  // both feet are on one board, and one ankle steers it
+            const Vec3 want = second ? b.rate - a.rate : cap(spin(a.turn * m.wanted[j.child] * b.turn.inverse()) * 14, 14);
             const double effort = m.effort[j.group];
             // Even a limp joint is stiff enough not to swing like a gate.
             const Vec3 pushed = cap((want - (b.rate - a.rate)) * (1 / (ia + ib)), j.strength * effort * h);
             a.rate = a.rate - pushed * ia;
             b.rate = b.rate + pushed * ib;
+            // Nearing the end of its range it pushes back by itself, more the nearer it is.
+            Vec3 back;
+            if (j.hinge()) {
+                const double bent = folded(j), most = ranges[j.kind == Joints::Knee ? KneeBend : ElbowBend].most * degree;
+                if (bent > 0) back = a.turn * j.axis * (within(bent, 0, most) - bent);
+            } else {
+                const Quat now = a.turn.inverse() * b.turn;
+                back = a.turn * spin(eased(j.kind, now, j.side) * now.inverse());
+            }
+            const Vec3 stiff = cap(back * (60 * h / (ia + ib)), j.strength * h);
+            a.rate = a.rate - stiff * ia;
+            b.rate = b.rate + stiff * ib;
             const Vec3 drag = cap((b.rate - a.rate) * (1 / (ia + ib)), j.strength * 0.05 * h);
             a.rate = a.rate + drag * ia;
             b.rate = b.rate - drag * ib;
@@ -196,21 +210,23 @@ private:
     void hold() {
         for (const Joint& j : joints()) {
             pin(j.parent, j.child, j.spot);
-            if (j.hinge) {
-                const Vec3 a = body_[j.parent].turn * j.axis;
-                twist(j.parent, j.child, cross(a, body_[j.child].turn * j.axis) * 0.5);
-                const Vec3 way = bones[parts()[j.child].bone + 1].rest - bones[parts()[j.child].bone].rest;
-                const Vec3 from = body_[j.parent].turn * way, to = body_[j.child].turn * way;
-                const double bent = std::atan2(dot(cross(from, to), a), dot(from, to));
-                const double over = bent > -0.05 ? std::max(0.0, bent - j.limit) : bent < -2.2 ? bent + 6.2832 - j.limit : bent + 0.05;
-                if (over != 0) twist(j.parent, j.child, a * over);
+            const Quat &a = body_[j.parent].turn, &b = body_[j.child].turn;
+            if (j.hinge()) {
+                const Vec3 axis = a * j.axis;
+                twist(j.parent, j.child, cross(axis, b * j.axis) * 0.5);
+                const double bent = folded(j), most = ranges[j.kind == Joints::Knee ? KneeBend : ElbowBend].most * degree;
+                // Turned past the far end, it is nearer to folding all the way than to going back through straight.
+                const double over = bent > 0 ? std::max(0.0, bent - most) : bent < -1.6 ? bent + 6.2832 - most : bent;
+                if (over != 0) twist(j.parent, j.child, axis * over);
             } else {
-                const Vec3 off = spin((body_[j.parent].turn * about({1, 0, 0}, j.easy)).inverse() * body_[j.child].turn);
-                const double angle = length(off);
-                if (angle > j.limit) twist(j.parent, j.child, body_[j.parent].turn * (about({1, 0, 0}, j.easy) * (off * ((angle - j.limit) / angle))));
+                const Quat now = a.inverse() * b;
+                twist(j.parent, j.child, a * spin(now * stopped(j.kind, now, j.side).inverse()));
             }
         }
-        pin(ShinR, Deck, bones[FootR].rest);  // the second foot closes the loop
+    }
+    double folded(const Joint& j) const {
+        const Quat &a = body_[j.parent].turn, &b = body_[j.child].turn;
+        return foldOf(a * boneWay(parts()[j.parent].bone), b * boneWay(parts()[j.child].bone), a * j.axis);
     }
     // Shares out a turn that is `over` too far from parent to child.
     void twist(int a, int b, const Vec3& over) {
