@@ -92,6 +92,7 @@ public:
         if (rising) {
             if (riseTime_ < 0) {
                 from_ = drawn();
+                eased_ = {};
                 riseTime_ = started_ ? 0 : 0.25;  // already sitting if nothing came before
                 if (doll_.awake) from_ = lying();
                 doll_.awake = false;
@@ -104,7 +105,7 @@ public:
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
             if (fallTime_ < 0) {
-                from_ = drawn(); fallTime_ = 0; still_ = 0; fell_ = false;
+                from_ = drawn(); eased_ = {}; fallTime_ = 0; still_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
@@ -956,9 +957,10 @@ private:
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
-        if (!grounded_) { f.hips = f.hips + eased_.pos * 0.85; hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn; }
+        f.hips = f.hips + eased_.pos * 0.85;
+        hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn;
         easeLegs(f.hips, hipsTurn, feet, knees);
-        eased_ = grounded_ ? BonePose{} : BonePose{f.hips - asked, hipsTurn * askedTurn.inverse()};
+        eased_ = {f.hips - asked, hipsTurn * askedTurn.inverse()};
 
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);
