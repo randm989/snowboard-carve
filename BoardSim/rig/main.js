@@ -298,7 +298,7 @@ function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vi
 let lastFall = 0, paused = true, muted = false;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function settle() { // the rider has just been put somewhere
-  mountain.press();
+  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
   if (chosen) sim.startOn(startAt[0], startAt[1], 5);

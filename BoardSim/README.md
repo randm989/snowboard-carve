@@ -62,7 +62,7 @@ After changing the ground, the trees near lines or the wear, make the file again
 
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
-`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page 0 goes to the mountain and M shows its map.
+`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
 
 ## Rider pose
 
