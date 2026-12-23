@@ -60,6 +60,7 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 - **Places to find:** `core/MountainPlaces.h` puts 28 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
 - **The map** is a screen of `GameUi`, opened by Tab, down on the d-pad or the pause menu. `Mountain::drops` lists where a ride can start: the top, the groomed runs, the bowl and the lines found so far. The host asks `GameUi::drop` for the start on every restart. `tests/test_map.cpp` checks it.
 - **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
+- **What snowfall and wind leave:** `core/SnowShapes.h` shapes the surface round the trees. Where more than 0.21 m of soft snow lies, branches have kept the snow off the ground below them and a tree stands in a well, up to about 1.7 m deep. Where wind reaches (`windAt`), it has filled the well, dug on its own side and left a drift behind. Pillows lie over buried boulders on steep, deep ground. All of it fades out on groomed runs, on worn lines and where riders pack the snow. Nothing in the ride knows about wells: a slow rider stays in one because of its sides and the soft snow in it. The runs get wells round their trees too, where their snow is deep. The trees near the summit carry frost on the windward side, which is only drawn.
 - **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
 
 After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
@@ -69,6 +70,7 @@ After changing the ground, the trees near lines or the wear, make the file again
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_mountain.cpp -o test_mountain && ./test_mountain
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_tracks.cpp -o test_tracks && ./test_tracks
     g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_shapes.cpp -o test_shapes && ./test_shapes
 
 With `beyond` after the file's name, `wear_mountain` keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
 

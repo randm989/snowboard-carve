@@ -135,7 +135,9 @@ int main() {
     CHECK(std::fabs(c.start().point.z) < 0.5 && c.sample(100, 5).point.z == m.sample(100, 5).point.z, "the course hands over to the mountain");
     {
         double kink = 0;
-        for (double x = 5; x < 2990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) kink = std::max(kink, std::fabs(m.hill(x - 1, y) + m.hill(x + 1, y) - 2 * m.hill(x, y)));
+        const auto steps = std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Giant's Stairs"; });  // sharp on purpose
+        const auto land = [&](double x, double y) { return m.bare(x, y) + m.wear.at(x, y).height; };  // tree wells and pillows are bumps on purpose: see test_shapes
+        for (double x = 5; x < 2990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) if (std::hypot(x - steps->x, y - steps->y) > 60) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
         CHECK(kink < 0.5, "the ground is smooth: sharpest bend %.2f per m", kink);
     }
 

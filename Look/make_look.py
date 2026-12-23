@@ -109,7 +109,7 @@ struct FInk
 	float gain;
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
+	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
 """ + text("sky.hlsl") + text("ink.hlsl") + """
 };
 FInk K;
@@ -303,6 +303,13 @@ else:
     drawn.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
     shared.set_editor_property("vector_parameters", [drawn])
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Rimed" for one in known):  # 1 where the trees near the summit are frosted
+    rimed = unreal.CollectionVectorParameter()
+    rimed.set_editor_property("parameter_name", "Rimed")
+    rimed.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    shared.set_editor_property("vector_parameters", known + [rimed])
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
 
 def minus(owner, a, b):
@@ -324,7 +331,15 @@ pulled = shader(wood, "return length(Off.xy) < 30.0 ? float3(-0.8 * Share * Reac
                 Off=minus(wood, foot, spot), Reach=minus(wood, where, foot), Share=share)
 edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
 colour = node(wood, "VertexColor")
-matte(wood, shader(wood, "return 0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare;", F1, Ink=(colour, "R"), Bare=(colour, "B")), "")
+# Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
+rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
+edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
+frost = node(wood, "VertexInterpolator")
+edit.connect_material_expressions(shader(wood, """
+float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
+float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
+return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=node(wood, "VertexNormalWS")), "", frost, "")
+matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare, 1.0, Frost);", F1, Ink=(colour, "R"), Bare=(colour, "B"), Frost=frost), "")
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
 detail.set_editor_property("import_mesh_lods", True)
 # The share of the screen a tree fills when it drops to each simpler shape. Left to itself, Unreal drops far too early.

@@ -9,6 +9,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Places.h"
+#include "SnowShapes.h"
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -308,6 +309,7 @@ public:
     std::vector<Quiet> quiet;
     std::vector<Thing> things;
     std::vector<Solid> solids;
+    SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.
     Mountain() {
@@ -357,7 +359,15 @@ public:
         }
         return z;
     }
-    double hill(double x, double y) const { return bare(x, y) + wear.at(x, y).height; }
+    double hill(double x, double y) const {
+        const Wear::Mark w = wear.at(x, y);
+        return bare(x, y) + w.height + shapedAt(x, y, w.packed);
+    }
+    // Wells, drifts and pillows. They fade out where the snow is thin or riders have packed it.
+    double shapedAt(double x, double y, double packed) const {
+        const double soft = packed < 1 ? depthAt(x, y) : 0;
+        return soft > 0 ? shapes.at(x, y) * grow::ease(soft / 0.16) * (1 - packed) : 0;
+    }
 
     // How firm the snow is: 0 untouched powder, 1 packed or groomed.
     double packed(double x, double y) const { return std::max(groomed(x, y), std::min(1.0, wear.at(x, y).packed)); }
@@ -576,6 +586,7 @@ public:
         if (!wear.load(at, end)) return false;
         settle();
         gatherSnow();
+        shapeSnow();
         return true;
     }
 
@@ -775,6 +786,36 @@ private:
             }
     }
 
+    // Wells round the trees that stand in deep snow, drifts behind those the wind reaches, and pillows
+    // where boulders lie buried on steep, deep ground.
+    void shapeSnow() {
+        shapes.cover(-beyond, -halfWidth - beyond, length + beyond, halfWidth + beyond);
+        static constexpr double branches[] = {1.7, 1.3, 2.0, 0.9, 1.9};  // of each kind of tree, m
+        for (const auto& square : trees_)
+            for (const Tree& t : square) {
+                const double x = double(t.x), y = double(t.y), soft = depthAt(x, y);
+                if (soft > 0.05) shapes.tree(x, y, branches[std::min<int>(t.kind, 4)] * double(t.size), half(t), soft, windAt(x, y));
+            }
+        const double step = 7;
+        for (int i = int(200 / step); i < int((length - 200) / step); ++i)
+            for (int j = int(-halfWidth / step); j < int(halfWidth / step); ++j) {
+                const double x = (i + grow::chance(i, j, 91)) * step, y = (j + grow::chance(i, j, 92)) * step;
+                if (grow::chance(i, j, 93) > 1.3 * grow::noise(x / 45, y / 45, 94) || depthAt(x, y) < 0.25) continue;  // boulders lie in fields
+                const double steep = std::hypot(bare(x + 4, y) - bare(x - 4, y), bare(x, y + 4) - bare(x, y - 4)) / 8;
+                const double radius = 1.3 + 1.3 * grow::chance(i, j, 95);
+                if (steep < 0.17 || !clear(x, y, radius + 1.6)) continue;
+                shapes.pillow(x, y, radius, radius * (0.34 + 0.16 * grow::chance(i, j, 96)));
+            }
+    }
+
+public:
+    // How much wind gets at a spot, 0 to 1: a lot on open ground and on ridges, little among trees and in gullies.
+    double windAt(double x, double y) const {
+        const double ridge = bare(x, y) - (bare(x + 24, y) + bare(x - 24, y) + bare(x, y + 24) + bare(x, y - 24)) / 4;  // m, positive on a rise
+        return grow::ease((1.25 + 0.5 * std::max(-1.0, std::min(1.0, ridge)) - treesNear(x, y, 14)) / 0.8);
+    }
+
+private:
     void findQuiet() {
         quiet.clear();
         std::vector<Quiet> all;
