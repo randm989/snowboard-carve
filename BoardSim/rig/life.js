@@ -1,5 +1,5 @@
 // Draws core/Life.h: birds, falling snow, a hare and people on the lift, as one list of triangles made
-// afresh each frame. Their shadows are in the list.
+// afresh each frame.
 import * as THREE from 'three';
 
 export class LifeView {

@@ -46,8 +46,9 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, // so animals beside the run have one too
+  near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
@@ -190,6 +191,7 @@ function beside() {
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
+life.mesh.castShadow = true;
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.

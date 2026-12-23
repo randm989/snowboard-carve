@@ -186,7 +186,7 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
 ## Small living things
 
-`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey, gusts that lift snow off the trees, people on the lift who sometimes wave, and a snowman that scatters if you ride into it. Bears sit, dig, roll, walk and run on the wilder levels, never where people learn. They keep off the way ahead, and on the mountain they wait in half of its `quiet` clearings. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
+`core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey, gusts that lift snow off the trees, people on the lift who sometimes wave, and a snowman that scatters if you ride into it. Bears sit, dig, roll, walk and run on the wilder levels, never where people learn. They keep off the way ahead, and on the mountain they wait in half of its `quiet` clearings. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, so it costs one draw call and one more into the live shadow map, where it is cast like the rider. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
@@ -202,7 +202,7 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 `Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
 
-`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles, like Life. Three levels of detail go by distance.
+`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles. Three levels of detail go by distance.
 
 `core/Trails.h` keeps everybody's tracks, the player's too, for the whole ride. Near the player they are pressed into `Snow`; further off they are a thin ribbon on the ground.
 

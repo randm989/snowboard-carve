@@ -16,7 +16,6 @@ ALife::ALife()
 	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCastShadow(false);
 }
 
 void ALife::Build(const board::Course& Course, AScenery& InScenery)
