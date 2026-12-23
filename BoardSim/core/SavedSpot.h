@@ -65,7 +65,7 @@ public:
     // False if they are too far off balance for it to be of any use.
     bool save(const WholeRide& now, const Input& in) {
         const State& s = now.state;
-        const bool fit = s.fall == Fall::None && !s.airborne && !s.catching && s.strain < 0.6;
+        const bool fit = s.fall == Fall::None && !s.airborne && !s.catching && s.strain < 0.6 && noseWarning(s) < 0.2;
         note_ = fit ? Note::Saved : Note::Unsteady;
         noteAge_ = 0;
         if (!fit) return false;
@@ -112,7 +112,7 @@ public:
         const double left = std::min(1.0, 1.6 * easing_ / tune.handOver), w = left * left * (3 - 2 * left);
         easing_ -= dt;
         const auto mix = [w](double then, double now) { return now + (then - now) * w; };
-        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist)};
+        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist), mix(hands_.fore, live.fore)};
     }
 
     void update(const WholeRide& now, const Input& in, const Ground& ground, const Course& course, double dt) {
@@ -141,7 +141,7 @@ public:
             }
         }
         // Calm enough to be put back with nothing pressed.
-        const bool calm = !s.airborne && !s.catching && speed > 1.5 && s.strain < 0.5 && std::fabs(s.lean) < 0.2 && std::fabs(s.edge) < 0.2
+        const bool calm = !s.airborne && !s.catching && speed > 1.5 && s.strain < 0.5 && noseWarning(s) < 0.1 && s.sink < 0.12 && std::fabs(s.lean) < 0.2 && std::fabs(s.edge) < 0.2
                           && std::fabs(s.leanRate) < 1.0 && std::fabs(s.yawRate) < 0.6 && s.slipAngle < 0.35 && ground.surface.hold > 0;
         calm_ = calm ? calm_ + dt : 0;
         if (!pending_ && since_ >= tune.every && calm_ > tune.calmFor) {

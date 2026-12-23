@@ -8,7 +8,7 @@
 #include <map>
 using namespace playtest;
 
-static const char* const falls[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
+static const char* const falls[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
 // Every level in play order, with the park ridden once along each of its lines. The open mountain
 // is left out: it has no one line to follow, and tests/test_mountain.cpp rides its trails.
 struct Route { const char* name; CourseId course; double line; };

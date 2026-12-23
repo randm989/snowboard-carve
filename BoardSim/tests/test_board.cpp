@@ -14,7 +14,7 @@ static Ground slope(double deg, Surface on = {}) {
     return {{std::sin(a), 0, std::cos(a)}, {0, 0, 0}, on};
 }
 static const char* name(Fall f) {
-    const char* names[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
+    const char* names[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
     return names[int(f)];
 }
 using Pilot = std::function<Input(const State&, double)>;
@@ -152,6 +152,60 @@ int main() {
     { BoardSim b; Ground g = slope(12, surfaces::ice()); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
       for (int i = 0; i < 360 && b.s.fall == Fall::None; ++i) b.step({b.s.balancedLean / 0.9, 0, 0.2}, g, 1.0 / 120);
       CHECK(b.s.fall == Fall::None, "ice, a light edge with lean to match: %s", name(b.s.fall)); }
+
+    std::printf("\nForward and back, and deep snow\n");
+    // A second on groomed snow, then soft snow that gets deep over ten metres, on a rolling slope.
+    struct Dip { State s; double t, warned, sank; };
+    auto deep = [](double degrees, double depth, double speed, auto fore, double secs = 20) {
+        BoardSim b; const double a = degrees / DEG; b.reset({}, {std::cos(a), 0, -std::sin(a)}, speed);
+        Dip r{b.s, 0, -1, 0}; double from = -1;
+        for (; r.t < secs && b.s.fall == Fall::None; r.t += 1.0 / 120) {
+            if (r.t > 1 && from < 0) from = b.s.pos.x;
+            const double x = b.s.pos.x, d = from < 0 ? 0 : std::min(1.0, (x - from) / 10) * depth;
+            const double z = -std::tan(a) * x + 0.09 * std::sin(0.55 * x) + 0.054 * std::sin(0.72 * x + 1), dz = -std::tan(a) + 0.05 * std::cos(0.55 * x) + 0.039 * std::cos(0.72 * x + 1);
+            const double k = 1 / std::sqrt(1 + dz * dz);
+            const Surface snow = mix(surfaces::groomed, surfaces::deep, d / surfaces::deep.depth);
+            b.step({0, 0, 0, 0, fore(b.s, snow)}, {{-dz * k, 0, k}, {x, 0, z}, snow}, 1.0 / 120);
+            if (r.warned < 0 && b.s.buried * length(b.s.vel) > 0.25) r.warned = r.t;
+            r.sank = std::max(r.sank, b.s.sink);
+        }
+        r.s = b.s; return r; };
+    auto held = [](double fore) { return [=](const State&, const Surface&) { return fore; }; };
+    { auto r = deep(15, 0.45, 7, held(0)); CHECK(r.s.fall == Fall::OverNose && r.warned > 0 && r.t - r.warned > 0.8, "standing centred into deep snow: %s, %.1f s after it was first felt", name(r.s.fall), r.t - r.warned); }
+    { auto r = deep(15, 0.45, 7, held(0.4)), q = deep(15, 0.45, 7, held(0)); CHECK(r.s.fall == Fall::OverNose && r.t < q.t, "leaning forward goes under sooner: %s", name(r.s.fall)); }
+    { int up = 0, all = 0; for (double a : {12., 15., 18., 22.}) for (double v : {4., 7., 10., 13.}) { const auto r = deep(a, 0.45, v, foreFor); up += r.s.fall == Fall::None; ++all; }
+      CHECK(up == all, "sitting back floats on 12 to 22 degrees from 4 to 13 m/s: %d of %d", up, all); }
+    { auto r = deep(15, 0.45, 12, held(-0.5)); CHECK(r.s.sink < 0.15 && r.sank > r.s.sink, "with speed the board planes: %.2f m deep at %.0f m/s", r.s.sink, length(r.s.vel)); }
+    { auto r = deep(8, 0.45, 2.5, held(0)); CHECK(r.s.fall == Fall::None && length(r.s.vel) < 1 && r.s.buried > 0, "slow and centred it only wades to a stop: %s, nose %.2f m under", name(r.s.fall), r.s.buried); }
+    { auto a = deep(15, 0.3, 10, held(-0.3)), b = deep(15, 0.3, 10, held(-1)); CHECK(length(b.s.vel) < 0.85 * length(a.s.vel), "too far back is a brake: %.1f against %.1f m/s", length(b.s.vel), length(a.s.vel)); }
+    { auto r = deep(15, 0.12, 7, held(0)); CHECK(r.s.fall == Fall::None, "a dusting does not need any of it: %s", name(r.s.fall)); }
+    { BoardSim a, b; Ground g = slope(15, surfaces::deep); const Vec3 down = onPlane({1, 0, 0}, g.normal); a.reset({}, down, 7); b.reset({}, down * -1, -7);
+      for (int i = 0; i < 100; ++i) { a.step({0, 0, 0, 0, -0.3}, g, 1.0 / 120); b.step({0, 0, 0, 0, -0.3}, g, 1.0 / 120); }
+      CHECK(a.s.fall == Fall::None && b.s.travel < 0 && std::fabs(a.s.pos.x - b.s.pos.x) < 1e-6 && std::fabs(a.s.trim + b.s.trim) < 1e-9, "switch: the tail leads and does what the nose did"); }
+    for (double fore : {-1.0, 1.0}) { bool up = true; double strain = 0; for (double v : {4., 9., 15.}) { auto r = deep(12, 0, v, held(fore)); up = up && r.s.fall == Fall::None; strain = std::max(strain, r.s.foreStrain); }
+      CHECK(up, "all the way %s on groomed snow: stays up, strain %.2f", fore < 0 ? "back" : "forward", strain); }
+
+    std::printf("\nLanding\n");
+    // Dropped onto a 14 degree slope: how hard, how long until it is hardest, how deep, and how light after.
+    struct Landing { State s; double peak, after, sank, light; };
+    auto drop = [](double depth, double high, double speed) {
+        BoardSim b; const double a = 14 / DEG; const Surface snow = mix(surfaces::groomed, surfaces::deep, depth / surfaces::deep.depth);
+        b.reset({0, 0, high}, {std::cos(a), 0, -std::sin(a)}, speed); b.s.airborne = true;
+        Landing r{b.s, 0, 0, 0, 9}; double down = -1;
+        for (double t = 0; t < 4 && b.s.fall == Fall::None; t += 1.0 / 120) {
+            b.step({0, 0, 0, 0, foreFor(b.s, snow)}, {{std::sin(a), 0, std::cos(a)}, {b.s.pos.x, 0, -std::tan(a) * b.s.pos.x}, snow}, 1.0 / 120);
+            if (b.s.airborne) continue;
+            if (down < 0) down = t;
+            const double load = b.s.load / b.tune.gravity;
+            if (load > r.peak) { r.peak = load; r.after = t - down; r.light = 9; }
+            r.light = std::min(r.light, load); r.sank = std::max(r.sank, b.s.sink);
+        }
+        r.s = b.s; return r; };
+    { const auto hard = drop(0, 0.5, 6), some = drop(0.2, 0.5, 6), lots = drop(0.45, 0.5, 6);
+      CHECK(hard.peak > some.peak && some.peak > lots.peak && some.after > hard.after + 0.05, "half a metre onto packed, medium and deep snow: %.1f, %.1f and %.1f g, hardest after %.2f, %.2f and %.2f s", hard.peak, some.peak, lots.peak, hard.after, some.after, lots.after);
+      CHECK(hard.light > 0.95 && some.light < 0.85 && some.sank > 1.8 * some.s.sink, "medium snow lifts the rider back up: %.2f m deep, then %.2f g, then rides %.2f m deep", some.sank, some.light, some.s.sink); }
+    { const auto a = drop(0.2, 0.15, 6); CHECK(a.sank > a.s.sink + 0.03 && a.light < 0.95, "even a 15 cm drop has some give: %.2f m deep, settling at %.2f", a.sank, a.s.sink); }
+    { const auto hard = drop(0, 2, 6), dust = drop(0.05, 2, 6), lots = drop(0.45, 2, 6); CHECK(hard.s.fall == Fall::Crumpled && dust.s.fall == Fall::Crumpled && lots.s.fall == Fall::None, "two metres down: packed %s, a dusting %s, deep %s at %.1f g", name(hard.s.fall), name(dust.s.fall), name(lots.s.fall), lots.peak); }
 
     std::printf("\nCourses\n");
     struct Trip { State s; double t, air; int jumps; bool metal; };

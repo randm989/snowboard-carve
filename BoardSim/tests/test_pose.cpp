@@ -88,9 +88,81 @@ int main() {
         if (weight == 0) check(middle - nose > 0.012 * std::cos(edge) - 0.024 * std::sin(std::fabs(edge)) - 0.002, where + ": no camber in the air");
         else for (double z : {middle, half, nose}) check(std::fabs(z) < 0.016, where + ": the sole is " + std::to_string(z * 1000) + " mm off the snow");
     }
+    // The board is springy: a landing sets the ends swinging and they come to rest, a bump lifts only
+    // the end that is on it, and pressing one foot while pulling the other twists it. Goofy or not.
+    for (bool goofy : {false, true}) {
+        board::State s;
+        board::Tuning tune;
+        s.load = tune.gravity;
+        s.vel = {6, 0, 0};
+        const std::string who = goofy ? "goofy: " : "regular: ";
+        Animator rider(goofy);
+        const auto tip = [&](Bone b) { return (rider.pose[b].turn.inverse() * rider.pose[Board].turn * Vec3{0, 0, 1}); };
+        s.vel = {};
+        for (int i = 0; i < 60; ++i) rider.update(s, {}, tune, dt);
+        const double rest = rider.boardFlex().nose;
+        check(std::fabs(rest) < 1e-3 && std::fabs(rider.boardFlex().twist) < 1e-3, who + "the board is not still when standing");
+        s.airborne = true; s.load = 0;
+        for (int i = 0; i < 20; ++i) { s.airTime += dt; s.vel.z = -3; rider.update(s, {}, tune, dt); }
+        s.airborne = false; s.load = tune.gravity; s.vel.z = 0;
+        double most = 0, last = 0;
+        int swings = 0;
+        for (int i = 0; i < 60; ++i) {
+            s.load = tune.gravity + 30 * std::exp(-i * dt / tune.absorbTime);  // 3 m/s of falling, stopped
+            rider.update(s, {}, tune, dt);
+            const double at = rider.boardFlex().nose;
+            most = std::max(most, at);
+            if (at * last < 0) ++swings;
+            last = at;
+        }
+        check(most > 0.03 && most < 0.12 && swings >= 4 && std::fabs(last) < 0.004, who + "a landing bends it " + std::to_string(most) + " m, " + std::to_string(swings) + " swings, " + std::to_string(last) + " left");
+        for (int i = 0; i < 60; ++i) rider.update(s, {0, 0, 0, 1}, tune, dt);
+        check(tip(BoardNose).y * tip(BoardTail).y < 0 && std::fabs(tip(BoardNose).y) > 0.1, who + "a twist does not twist the board");
+        // Lying level across a slope that rises behind it, only the tail has ground pushing up on it.
+        const board::Course course(board::CourseId::BunnyHill);
+        board::State level;
+        level.load = tune.gravity;
+        level.pos = course.sample(20, 0).point;
+        Animator lying(goofy);
+        for (int i = 0; i < 60; ++i) lying.update(level, {}, tune, dt, false, &course);
+        holdsTogether(lying, who + "a bump");
+        const double apart = lying.boardFlex().tail - lying.boardFlex().nose;
+        check(apart > 0.05, who + "ground under one end bends both alike: " + std::to_string(apart));
+    }
+    // The body gives with a landing and comes back: lower at the hips first, the back folding after,
+    // and all of it gone in two seconds. A push spread over a longer time, as deep snow does, bends it less.
+    {
+        const auto land = [&](double over, bool lively, std::array<double, 4>& out) {
+            board::State s;
+            board::Tuning tune;
+            Animator rider, plain;
+            rider.lively = lively;
+            plain.lively = false;
+            s.vel = {8, 0, 0};
+            double low = 0, fold = 0, lowAt = 0, foldAt = 0, left = 0;
+            for (int i = 0; i < 180; ++i) {
+                const double t = i * dt - 0.5;
+                s.airborne = t < 0; s.airTime = std::min(0.5, i * dt);
+                s.load = t < 0 ? 0 : tune.gravity + 3 / over * std::exp(-t / over);  // 3 m/s of falling, stopped
+                for (Animator* a : {&rider, &plain}) a->update(s, {}, tune, dt);
+                holdsTogether(rider, "landing");
+                if (t < 0) continue;
+                const double drop = plain.figure().hips.z - rider.figure().hips.z, bent = rider.figure().chestForward - plain.figure().chestForward;
+                if (drop > low) { low = drop; lowAt = t; }
+                if (bent > fold) { fold = bent; foldAt = t; }
+                left = std::max(std::fabs(drop), std::fabs(bent));
+            }
+            out = {low, foldAt - lowAt, left, fold};
+        };
+        std::array<double, 4> hard, soft, off;
+        land(0.08, true, hard); land(0.35, true, soft); land(0.08, false, off);
+        check(hard[0] > 0.06 && hard[3] > 0.15 && hard[1] > 0.02 && hard[2] < 0.02, "a landing gives " + std::to_string(hard[0]) + " m, folds " + std::to_string(hard[3]) + " rad " + std::to_string(hard[1]) + " s later, leaving " + std::to_string(hard[2]));
+        check(soft[0] < hard[0] * 0.8, "a soft landing gives as hard as a hard one: " + std::to_string(soft[0]));
+        check(off[0] == 0 && off[3] == 0, "other riders pay for it too");
+    }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
-    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
-    for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {
+    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
+    for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) {
         const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes");
         board::State s;
         board::Tuning tune;
@@ -112,10 +184,10 @@ int main() {
     }
     // Real falls at speed on real ground, bumps, banks and trees included. The body lands on the
     // snow, stays with the ride, ends up still, and is the same every time.
-    std::array<std::array<Vec3, 4>, 11> shapes{};
+    std::array<std::array<Vec3, 4>, 13> shapes{};
     for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun, board::CourseId::Park}) {
         const board::Course course(id);
-        for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
+        for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
             const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes") + " at " + std::to_string(int(speed)) + " m/s on level " + std::to_string(int(id));
             const board::Ground start = course.sample(20, 1);
             board::BoardSim sim;
@@ -151,7 +223,7 @@ int main() {
         }
     }
     // Each kind has to read as itself, both ways. A crumple or a collision goes the same way from either edge.
-    for (int side : {0, 1}) for (int a = 1; a <= 5; ++a) for (int b = a + 1; b <= 5; ++b) {
+    for (int side : {0, 1}) for (int a = 1; a <= 6; ++a) for (int b = a + 1; b <= 6; ++b) {
         double apart = 0;
         for (size_t i = 0; i < 4; ++i) apart += length(shapes[size_t(a * 2 + side - 1)][i] - shapes[size_t(b * 2 + side - 1)][i]);
         check(apart > 0.8, std::string(names[a]) + " and " + names[b] + " look alike: " + std::to_string(apart));
