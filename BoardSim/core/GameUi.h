@@ -109,6 +109,7 @@ public:
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
         if (!in.keys.empty() || !in.hasPad) pad_ = false;
         xbox_ = in.xbox;
+        pads_ = in.hasPad;
         uint32_t did = in.pressed | repeats(in, dt);
         const bool pulled = in.trigger > 0.5 && !pulled_;
         pulled_ = in.trigger > 0.5;
@@ -122,7 +123,17 @@ public:
             if (skipped || stalled_ > 4 || (in.filmLeft >= 0 && in.filmLeft < 1.4)) show(Title);
             return out;
         }
+        if (screen_ == Title && !greeted_) {
+            greeted_ = true;
+            if (!told_ || !in.hasPad) show(Notice);
+        }
         if (film_ > 0.5) return out;  // a second press meant for the film chooses nothing
+        if (screen_ == Notice) {
+            // The first time it waits to be read. After that it goes by itself, at once if a gamepad turns up.
+            const bool read = since_ > 0.5 && (in.pressed || !in.keys.empty() || in.click || pulled);
+            if (read || (told_ && (in.hasPad || since_ > 6))) { told_ = out.settingsChanged = true; show(Title); veil_ = 0.6; }
+            return out;
+        }
         if (screen_ == Ride) {
             rideUpdate(in, ride, dt, out);
             if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
@@ -187,9 +198,10 @@ public:
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
         c_.clear(Canvas::height * aspect);
         rows_.clear();
-        if (veil_ > 0 && screen_ == Ride) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
+        if (veil_ > 0 && screen_ != Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu();
+        if (veil_ > 0 && screen_ == Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.6)));
         if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
         return c_.list;
     }
@@ -202,7 +214,7 @@ public:
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
         put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks); put("aim", settings.screenLean); put("ghost", settings.ghost);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
-        put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_);
+        put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
         for (const auto& r : visitor_ ? own_.records : records_) put(r.first, r.second);
         return all;
@@ -230,6 +242,7 @@ public:
             else if (name == "music") settings.music = share();
             else if (name == "triggers") settings.triggers = share();
             else if (name == "rumble") settings.rumble = share();
+            else if (name == "told") told_ = v > 0;
             else if (name == "met") met_ = v > 0;
             else if (name == "course") course_ = std::max(1, std::min(board::levelCount, int(v)));
             else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
@@ -241,7 +254,7 @@ public:
     }
 
 private:
-    enum Screen { Film, Title, Levels, Lessons, Options_, Keys, Pause, Friends, Stance, How, Map, Ride, ScreenCount };
+    enum Screen { Film, Title, Levels, Lessons, Options_, Keys, Pause, Friends, Stance, How, Map, Notice, Ride, ScreenCount };
     static constexpr int actions = int(Action::ActionCount);
 
     Canvas c_;
@@ -254,6 +267,8 @@ private:
     int waiting_ = -1;                 // the action waiting for a new key
     std::string refused_;              // why the last key was not taken
     int course_ = 1, lesson_ = -1;     // what is being ridden
+    bool told_ = false;                // has read that a gamepad is the way to play
+    bool greeted_ = false;             // that has been seen to since the game started
     bool met_ = false;                 // has ridden before; until then the title offers to teach
     // Somebody else is having a go. What they do is forgotten when they reach the title again.
     struct Mine { std::map<std::string, double> records; int course = 1, lesson = -1; bool goofy = false; } own_;
@@ -268,6 +283,7 @@ private:
     double veil_ = 0;  // s left of the paper over a new hill
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
     bool xbox_ = false;
+    bool pads_ = false;                // one is connected, used or not
     bool pulled_ = false;              // a trigger was down
     bool pad_ = false;                 // which kind of button to show
     Point mouse_{-1, -1};
@@ -330,7 +346,7 @@ private:
     void ready() { under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
     void welcome() { drop_ = {"", -1, 0}; own_ = {records_, course_, lesson_, settings.goofy}; visitor_ = true; records_.clear(); course_ = 1; lesson_ = -1; settings.goofy = false; }
     void farewell() { if (!visitor_) return; visitor_ = false; drop_ = {"", -1, 0}; records_ = own_.records; course_ = own_.course; lesson_ = own_.lesson; settings.goofy = own_.goofy; }
-    void begun() { met_ = true; starting_ = false; tumbles_ = 0; bound_ = 0; }
+    void begun() { met_ = greeted_ = true; starting_ = false; tumbles_ = 0; bound_ = 0; }
     void rideCourse(int number, Commands& out) { drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; }
     void rideLesson(int i, Commands& out, int bound = 0) { lesson_ = i; chosen_[Lessons] = i; begun(); bound_ = bound; ready(); out.lesson = i; out.settingsChanged = true; }
 
@@ -950,6 +966,7 @@ private:
         case Film:
             c_.text(Body, pad_ ? "Any button skips" : "Any key skips", w / 2, 690, 18, fade(wash, rise(since_, 0.8, 1.4) * (1 - rise(since_, 4.5, 5.5))), Align::Centre);
             break;
+        case Notice: drawNotice(); break;
         case Title:
             // Paper on the left, the hill on the right.
             c_.turned(Shade, {320, 360}, 720, 640, -1.5707963, fade(paper, 0.96));
@@ -1073,6 +1090,34 @@ private:
         c_.text(Body, "you", you.x + 11, you.y + 5, 15, ink);
         const std::string count = std::to_string(linesFound) + " of " + std::to_string(lines) + " lines and " + std::to_string(placesFound) + " of " + std::to_string(places) + " places found";
         c_.text(Body, count, x0 + wide, y0 + tall + 46, 19, wash, Align::Right);
+    }
+
+    // Before the title: what the game is best played with, and what the two hands do on it.
+    void drawNotice() {
+        backdrop(1);
+        const double x = c_.width / 2, y = 318, k = 1.75, show = rise(since_, 0.3, 0.9);
+        c_.text(ui::Title, "Best with a gamepad", x, 122, 64, fade(ink, show), Align::Centre);
+        static const Point half[] = {{0, -38}, {30, -38}, {56, -46}, {80, -38}, {97, -8}, {110, 34}, {108, 62}, {92, 70}, {73, 54}, {52, 28}, {22, 23}, {0, 23}};
+        std::vector<Point> corners(std::begin(half), std::end(half)), outline;
+        for (int i = int(std::size(half)) - 2; i > 0; --i) corners.push_back({-half[i].x, half[i].y});
+        const int n = int(corners.size());
+        for (int i = 0; i <= n * 6; ++i) {  // a smooth line through the corners and round to the first
+            const Point &a = corners[size_t((i / 6 + n - 1) % n)], &b = corners[size_t(i / 6 % n)], &c = corners[size_t((i / 6 + 1) % n)], &d = corners[size_t((i / 6 + 2) % n)];
+            const double t = i % 6 / 6.0;
+            const auto mid = [&](double p, double q, double r, double s) { return 0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t * t * t); };
+            outline.push_back({x + k * mid(a.x, b.x, c.x, d.x), y + k * mid(a.y, b.y, c.y, d.y)});
+        }
+        c_.stroke(StrokeThin, outline, 20, fade(ink, show));
+        for (const double side : {-1.0, 1.0}) {
+            c_.line(StrokeBody, {x + side * k * 44, y - k * 57}, {x + side * k * 80, y - k * 54}, 24, fade(rust, show));
+            c_.turned(Ring, {x + side * k * 31, y + k * 3}, 46, 46, side, fade(side < 0 ? rust : ink, show));
+            for (int i = 0; i < 4; ++i) c_.turned(Dot, {x + side * k * 65 + 15 * std::sin(i * 1.5708), y - k * 14 - 15 * std::cos(i * 1.5708)}, 10, 10, i, fade(ink, show));
+        }
+        c_.turned(Dot, {x - k * 31, y + k * 3}, 20, 20, 0, fade(rust, show));
+        c_.text(Body, "Your balance", x - 230, y + 12, 22, fade(rust, show), Align::Right);
+        c_.text(Body, "Your heels and toes", x + 200, y - k * 50, 22, fade(rust, show));
+        rich(balanced("Riding here comes down to small, exact movements, and a stick and two triggers are made for them. The keyboard works too, but it makes everything much harder.", 23, 800), x, 540, 23, fade(ink, show), Align::Centre);
+        rich(layout(pad_ || pads_ ? "Gamepad connected. Press any button." : "Plug one in and press a button, or press any key to go on.", 18, c_.width - 80), x, 672, 18, fade(wash, show), Align::Centre);
     }
 
     // The board from above, riding up the page, with the feet the way they are chosen.
