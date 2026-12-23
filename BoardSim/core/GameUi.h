@@ -725,7 +725,7 @@ private:
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 
-        if (l && ended_ > 0 && !(down && ride.state->rising) && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
+        if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7 && !ride.state->rising) drawFall(ride);
     }
@@ -943,8 +943,7 @@ private:
         std::string words = l.result;
         const std::string plain = l.failed && ride.state->fall != board::Fall::None ? basics(ride.state->fall) : "";
         if (l.failed) { if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
-        const bool lying = l.failed && ride.state->fall != board::Fall::None;
-        const std::string again = (lying ? getUpKey() + " get up    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
+        const std::string again = (!l.passed && ride.state->fall != board::Fall::None ? getUpKey() + " get up    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const double top = card(l.passed ? "That's it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " leave it for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
