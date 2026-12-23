@@ -154,10 +154,9 @@ public:
     // One short line, with controls in square brackets as in the lessons. Empty when there is
     // nothing to say.
     std::string line() const {
-        const char* const go = device_ == Device::Keyboard ? "[Space]" : device_ == Device::PlayStation ? "[Cross]" : "[A]";
-        const char* const top = device_ == Device::Keyboard ? "[R]" : "[D-pad up]";
+        const char* const hold = device_ == Device::Keyboard ? "Hold [R]" : device_ == Device::PlayStation ? "Hold [Circle]" : "Hold [B]";
         if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Steady first, then save";
-        if (stuck() || down_ > 0) return any() ? std::string(go) + " back to your spot" : std::string(top) + " start again";
+        if (stuck() || down_ > 0) return std::string(hold) + (any() ? " back to your spot" : " start again");
         return "";
     }
     double strength() const {

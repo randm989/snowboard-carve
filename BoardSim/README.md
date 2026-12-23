@@ -93,10 +93,10 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 - **The body gives:** `core/BodyGive.h` hangs the hips, back, head and arms on springs driven by `State::load` and by the bumps under the board, so a landing goes through the legs, folds the back and then swings the arms. It reads the forces and not the landing, so snow that stops a fall slowly looks soft by itself. Neither file changes the ride. Set `Animator::lively` to false for other riders, which skips both.
 - **Joints:** `core/JointLimits.h` is one table of how far a person's joints go, with the source beside each number, used by riding, the body's give and the ragdoll. A joint is free for most of its range, resists more after that and never passes the end. Riding, the feet are bolted down, so it is the hips and knees that move to give an ankle or hip room. Boots limit the ankles, and an arm's reach depends on its direction. `tests/test_joints.cpp` prints the worst angle at every joint over the rides, hard landings and every kind of fall, and fails if one is more than 5 degrees past the table.
 - **Losing balance:** as `State::strain` nears 1 and stays there the rider fights for it. Turns and bumps push it past 1 for less than a tenth of a second, which hardly shows. Over the toes the hips go back and the hands and head go forward, over the heels the hands go forward, and the arms circle. It fades again if the ride is saved, so it is also a warning the player can read. When the lean is past the limit, still growing, and less than 0.45 s from a fall, the hands leave the circling for the snow in front of the face, or behind the hips. That takes about 0.3 s, so a quick fall lands before they get there. None of it changes the ride.
-- **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps them telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way, over the nose rolls with it into something soft. Once still, the rider breathes, then lifts the head to look about.
-- **Trees:** a fallen body goes round trunks, never through them. Call `holdBack` with the ride after `update`: once a trunk has stopped the body, a ride that is over moves as it does. A body thrown over the board can still land up to 6 m past it. At rest the snow holds the body still.
+- **Falling:** the moment a `Fall` starts, `core/Ragdoll.h` has the body: twelve jointed parts with weight, strapped to the board, that start with the pose and speed of the ride and then hit, slide and tumble on the real ground. So the way balance was lost throws the body by itself. The muscles only try to help, and `protect()` says with what: hands out to the snow, chin tucked, arms over the head, curling to roll, then going loose. They have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for. Once still, the rider breathes, then lifts the head to look about. Riders with `limp` off, such as others far away, play a short keyed sequence instead, which costs next to nothing.
+- **Call `holdBack` with the ride after `update`:** the ride follows the fallen body, so the camera does too, and a rider getting up is moved and stood up there. A fallen body goes round trunks, never through them. At rest the snow holds it still.
+- **Getting up:** set `State::rising` on a fallen rider. With their head downhill they first swing round until the board is below it, then roll onto the stomach with the board in the air, push up on all fours, turn the board across the hill, walk the hands back to the feet and stand. That takes about 5 seconds, and up to 11 in a tree well. Then `State::steady` holds the uphill edge until the player touches something. `update(..., rising = true)` is only for standing up from sitting, before the first ride.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
-- **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
 
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
 
@@ -143,6 +143,11 @@ Rock that pitches you forward when the board stops dead on it, board flex, the l
 
 ## Tests
 
+    BoardSim/check.sh              # every test at once; skips those that passed before with exactly the same code
+    BoardSim/check.sh board pose   # only these
+
+Or one by one:
+
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_board.cpp -o test_board && ./test_board
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_levels.cpp -o test_levels && ./test_levels
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_sideslip.cpp -o test_sideslip && ./test_sideslip
@@ -167,6 +172,13 @@ They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's m
 ## Opening film
 
 A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.
+
+## Switches for new changes
+
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1, 2 and 3 while riding. They are not saved, and riding with friends they are always on.
+
+- **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, and for the tracks `Snow::felt`.
 
 ## Browser page
 

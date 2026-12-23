@@ -303,7 +303,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
-const HOLD_AFTER = 0.1, RAMP = 2, CROSS = 10;
+const HOLD_AFTER = 0.1, RAMP = () => sim.uiTrial(0) ? 2 : 1.6, CROSS = () => sim.uiTrial(0) ? 10 : 5;
 const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
 const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
@@ -314,7 +314,7 @@ function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
   if (dir) {
     a.held += dt;
-    if (a.held > HOLD_AFTER) a.value = limit(a.value + dir * (a.value * dir < 0 ? CROSS : RAMP) * dt); // changing sides is quick
+    if (a.held > HOLD_AFTER) a.value = limit(a.value + dir * (a.value * dir < 0 ? CROSS() : RAMP()) * dt); // changing sides is quick
   } else {
     a.value *= Math.exp(-release * dt);
     if (Math.abs(a.value) < 0.01) a.value = 0;
@@ -475,6 +475,7 @@ const QUIET = new Array(HEARD).fill(0); QUIET[8] = 1; // no loops, at normal pit
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
+  ui.hold(keys.has(ui.settings.keys[6]));
   const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();

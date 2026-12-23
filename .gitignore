@@ -93,3 +93,6 @@ Content/SoundPicked/
 models.json
 
 BoardSim/data/private/
+
+# BoardSim/check.sh and compare.sh
+BoardSim/build/
