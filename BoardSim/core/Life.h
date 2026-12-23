@@ -1215,7 +1215,7 @@ private:
         b.muzzle = head + d * (0.36 * k);
 
         for (int i = 0; i < 4; ++i) {
-            const bool fore = i % 2;
+            const bool fore = i % 2 != 0;
             const double side = i < 2 ? -1 : 1, q = b.step + g.at[i] - std::floor(b.step + g.at[i]);
             const Vec3 joint = (fore ? front : hips) + r * (side * 0.20 * k) - u * (0.10 * k);
             // On its feet: the paw stays where it came down until it is lifted.
