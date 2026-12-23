@@ -536,7 +536,7 @@ private:
             gap = false;
             if (button) {
                 const int which = icon(p.words);
-                if (which < 0) p.words = own(p.words);
+                if (which < 0) p.words = pad_ ? p.words : own(p.words);
                 p.width = which >= 0 ? size * 1.7 : std::max(size * 1.55, Canvas::textWidth(Body, p.words, size * 0.85) + size);
             } else p.width = Canvas::textWidth(Body, p.words, size);
             if (x + p.width + (p.gap ? space : 0) > room && p.gap) { lines.emplace_back(); x = 0; p.gap = false; }
