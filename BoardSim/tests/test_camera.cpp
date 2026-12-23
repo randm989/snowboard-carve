@@ -4,12 +4,14 @@
 #include "../core/RiderPose.h"
 #include "../core/TrailRider.h"
 #include "Pilot.h"
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <functional>
 #include <iterator>
 #include <string>
+#include <thread>
 using namespace board;
 
 static const double DT = 1.0 / 120;
@@ -48,10 +50,29 @@ static bool clearOfSnow(const Course& c, const Vec3& from, const Vec3& to) {
 }
 
 struct Seen {
-    double n = 0, tight = 0, tree = 0, inTree = 0, lowest = 9, board = 0, one = 0, two = 0, jolt = 0, swaps = 0, longest = 0, ran = 0;
+    double n = 0, tight = 0, tree = 0, inTree = 0, lowest = 9, board = 0, one = 0, two = 0, jolt = 0, swaps = 0, longest = 0, ran = 0, ahead = 0, behind = 0, casts = 0, foot = 0, head = 0, chest = 0;
+    std::vector<double> sides;
     std::vector<double> rates;
     double rate(double share) { if (rates.empty()) return 0; std::sort(rates.begin(), rates.end()); return rates[size_t(share * double(rates.size() - 1))]; }
 };
+// How much of the picture is snow still to come, and how much is behind the board.
+static void cast(const RideCamera& cam, const Course& c, const State& s, Seen& out) {
+    const Vec3 f = (cam.target - cam.eye) * (1 / length(cam.target - cam.eye));
+    Vec3 r = cross({0, 0, 1}, f);
+    r = r * (1 / length(r));
+    const Vec3 u = cross(f, r);
+    const double k = std::tan(cam.fov / 2 / 57.29578), v = std::max(0.1, std::hypot(s.vel.x, s.vel.y));
+    for (int i = 0; i < 18; ++i) for (int j = 0; j < 7; ++j) {
+        const Vec3 d = f + r * ((j - 3) / 3.5 * k * 16 / 9) + u * ((i - 8.5) / 9 * k);
+        out.casts += 1;
+        for (double t = 1; t < 90; t *= 1.06) {
+            const Vec3 p = cam.eye + d * t;
+            if (c.hill(p.x, p.y) < p.z) continue;
+            ((p.x - s.pos.x) * s.vel.x + (p.y - s.pos.y) * s.vel.y > 0 && v > 0.2 ? out.ahead : out.behind) += 1;
+            break;
+        }
+    }
+}
 static void watch(const Course& c, const Take& t, int style, Seen& out, int every = 2) {
     if (t.states.empty()) return;
     RideCamera cam;
@@ -83,6 +104,12 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         out.board += see(s.pos + Vec3{0, 0, 0.12});
         if (i + 120 < t.states.size()) out.one += see(t.states[i + 120].pos + Vec3{0, 0, 0.12}); else out.one += 1;
         if (i + 240 < t.states.size()) out.two += see(t.states[i + 240].pos + Vec3{0, 0, 0.12}); else out.two += 1;
+        const Spot board = inPicture(cam, s.pos), chestAt = inPicture(cam, chest);
+        out.foot += board.y;
+        out.chest += chestAt.y;
+        out.head += inPicture(cam, s.pos + Vec3{0, 0, 1.6}).y;
+        out.sides.push_back(std::fabs(chestAt.x));
+        if (i % 60 < size_t(every)) cast(cam, c, s, out);
         // Turned round by more than a third of the way between low and high.
         if (way >= 0 && cam.tightness < turn - 0.33) { out.swaps += way > 0; way = -1; turn = cam.tightness; }
         else if (way <= 0 && cam.tightness > turn + 0.33) { out.swaps += way < 0; way = 1; turn = cam.tightness; }
@@ -127,14 +154,22 @@ int main(int argc, char** argv) {
         reels.push_back(std::move(reel));
     }
 
-    if (report) std::printf("%-21s %-20s tight  swaps/min  treeInWay%% longest inTree%%  lowest  board%%  1s%%  2s%%  turn p50 p99 deg/s  shake\n", "", "");
+    if (report) std::printf("%-21s %-20s tight  swaps/min  treeInWay%% longest inTree%%  lowest  board%%  1s%%  2s%%  turn p50 p99 deg/s  shake  ahead%% behind%%  board  chest  head  aside p95\n", "", "");
+    constexpr size_t styles = RideCamera::StyleCount;
+    std::vector<Seen> seen(reels.size() * styles);
+    std::atomic<size_t> next{0};
+    std::vector<std::thread> hands;
+    for (int i = 0; i < 4; ++i) hands.emplace_back([&] {
+        for (size_t n; (n = next++) < seen.size();) for (const Take& t : reels[n / styles].takes) watch(*reels[n / styles].course, t, int(n % styles), seen[n]);
+    });
+    for (std::thread& h : hands) h.join();
     for (const Reel& r : reels) {
         for (int style = 0; style < RideCamera::StyleCount; ++style) {
-            Seen v;
-            for (const Take& t : r.takes) watch(*r.course, t, style, v);
+            Seen& v = seen[size_t(&r - reels.data()) * styles + size_t(style)];
             const double all = 100 / v.n;
-            if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
-                                    v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n));
+            if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f %7.0f %6.0f %8.2f %6.2f %6.2f %6.2f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
+                                    v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n), 100 * v.ahead / v.casts, 100 * v.behind / v.casts, v.foot / v.n, v.chest / v.n, v.head / v.n, (std::sort(v.sides.begin(), v.sides.end()), v.sides[size_t(0.95 * double(v.sides.size() - 1))]));
+            if (style < RideCamera::Middle) check(v.ahead > 3 * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");

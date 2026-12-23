@@ -109,7 +109,7 @@ struct FInk
 	float gain;
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
+	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
 """ + text("sky.hlsl") + text("ink.hlsl") + """
 };
 FInk K;

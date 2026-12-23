@@ -92,15 +92,15 @@ The model itself is not in this repository.
 
 ## Camera
 
-`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
+`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits close behind and looks over the rider's head, with the board near the bottom of the picture, so most of what shows is still to come. When trees crowd the way ahead, or the ground hides it from there, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
 
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - A fallen rider stays in the middle. One who hit a tree lies under its branches, where no view reaches, so `thinX`, `thinY` and `thin` name the tree the host should draw thinner.
-- `style` picks one of five cameras. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Steady` is the first camera, kept to compare with.
+- `style` picks one of six cameras, each a pair of `Shot`s: one for open country and one for tight places. `Shot::foot` says how low in the picture the board stands, and the camera tilts to keep it there. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Middle` is the framing before this one and `Steady` the first camera, both kept to compare with.
 
-`tests/test_camera.cpp` watches scripted rides through all five. Add `report` for a table of what each one shows. Run it from the repository root:
+`tests/test_camera.cpp` watches scripted rides through all six, and measures how much of the picture is snow ahead of the board and behind it. Add `report` for a table of what each one shows. Run it from the repository root:
 
-    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
 
 ## Controller feel
 
@@ -178,11 +178,13 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
+In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. Deep snow has a loop of its own, *powder*.
+
 Hits are single sounds. A landing sounds packed, deep or hard by the snow under it, a small hop is quiet, and each kind of fall has its own.
 
 `core/Ambience.h` is the mountain around the ride: wind that grows with height and with the time of day, a hush and creaking among trees, the lift, and now and then something far off or a few plucked notes. It gives way to the board. When a warning starts it drops within a third of a second, and far-off sounds and notes wait until the ride is calm. Behind a menu only the wind and the notes go on. Music has its own setting, and at zero there is none. `tests/test_ambience.cpp` checks it. A host plays `level` as loops, plays what is in `heard` once and clears it.
 
-The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
+The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped. Sounds that may not be shared go in `SourceArt/Sound` under the name of the one they replace. The importer puts them in `Content/SoundPicked`, both folders are ignored by git, and the game uses them where they exist. `SOUNDS=<folder>` does the same for the browser page.
 
 ## Small living things
 

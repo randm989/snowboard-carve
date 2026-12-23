@@ -35,7 +35,7 @@ float SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float second
 	// Cloud: two wet washes drifting apart, heavier high up, with bare paper left between.
 	float2 cloud = float2(at.x * 2.0 + seconds * 0.0006, at.y * 0.55);
 	float wet = NOISE(cloud).r * 0.65 + 0.35 * NOISE(float2(cloud.x * 2.0 - seconds * 0.0009, at.y * 1.7 + 0.4)).r;
-	float ink = wash * (0.42 * smoothstep(0.46, 0.80, wet) * smoothstep(-0.05, 0.14, at.y) + 0.10 * smoothstep(0.1, 0.7, at.y));
+	float ink = wash * (0.30 * smoothstep(0.46, 0.80, wet) * smoothstep(-0.05, 0.14, at.y) + 0.10 * smoothstep(0.1, 0.7, at.y));
 
 	// The sun is paper the brush went round: a disc, a thin line of wash, and a pale halo.
 	float away = length(dir - toSun);

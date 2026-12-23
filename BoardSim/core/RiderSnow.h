@@ -2,6 +2,7 @@
 #pragma once
 #include "RiderPose.h"
 #include "Snow.h"
+#include "SoundFeel.h"
 
 namespace rider {
 
@@ -23,6 +24,31 @@ inline void tumble(const Animator& animator, const board::State& s, const board:
     for (Bone end : {BoardNose, BoardTail})
         for (double k : {0.33, 0.67}) add(middle + (animator.pose[size_t(end)].pos - middle) * k, 0.08);
     snow.tumble(limbs, course, dt);
+}
+
+// What a falling rider has on the snow, for SoundFeel. Call each frame after Animator::update.
+inline board::Touching touching(const Animator& animator, const board::State& s, const board::Course& course) {
+    board::Touching t;
+    if (s.fall == board::Fall::None) return t;
+    const Vec3 right = cross(s.up, s.heading);
+    double low[2] = {1, 1};  // board and body: the least gap to the snow, m
+    for (const auto& part : bulk) {
+        if (part.bone == FootL || part.bone == FootR) continue;  // they are strapped to the board
+        const Vec3& p = animator.pose[size_t(part.bone)].pos;
+        const Vec3 at = s.pos + s.heading * p.x + right * p.y + s.up * p.z;
+        const double top = course.height(at.x, at.y), hill = course.hill(at.x, at.y);
+        const bool ofBoard = part.bone == Board || part.bone == BoardNose || part.bone == BoardTail;
+        double& gap = low[ofBoard ? 0 : 1];
+        gap = std::min(gap, (at.z - (top > hill + 2 ? hill : top)) * s.up.z - part.radius);  // a tree is not snow
+    }
+    const auto on = [](double gap) { return std::max(0.0, std::min(1.0, (0.08 - gap) / 0.05)); };
+    t.board = on(low[0]); t.body = on(low[1]);
+    const Ragdoll& doll = animator.ragdoll();
+    const auto along = [&](const Vec3& v) { return length(v - s.up * dot(v, s.up)); };
+    const Vec3 body = doll.awake ? doll.speed() : s.vel;
+    t.bodySpeed = along(body); t.boardSpeed = along(doll.awake ? doll.speedOf(Ragdoll::Deck) : s.vel);
+    t.into = -dot(body, s.up);
+    return t;
 }
 
 }  // namespace rider

@@ -282,6 +282,11 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
     for (size_t k = 0; k < strips.size(); ++k) { out[k * 4] = strips[k].x0; out[k * 4 + 1] = strips[k].x1; out[k * 4 + 2] = strips[k].y0; out[k * 4 + 3] = strips[k].y1; }
     return out;
 }
+EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
+    const PaintStrip d = boxDeck(course->features[size_t(i)]);
+    out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
+    return out;
+}
 // The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
 static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
 EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
@@ -333,6 +338,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     animator.holdBack(sim.s, dt);
+    sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
