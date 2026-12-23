@@ -21,9 +21,10 @@ inline const Ride rides[] = {
 #include "rides.inc"
 };
 
-inline BoardSim play(const Ride& ride) {
+inline BoardSim play(const Ride& ride, const Tuning& tune = {}) {
     const Course course(ride.course);
     BoardSim sim;
+    sim.tune = tune;
     const Ground start = course.sample(0, ride.y);
     sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2);
     const int steps = int(ride.seconds * 120 + 0.5);

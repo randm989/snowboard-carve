@@ -71,6 +71,7 @@ public:
     Figure manner = nothing();
     // Turned off for people who must cost little: the scarf, and the loose body once a fall is under way.
     bool scarf = true, limp = true;
+    bool looseAtOnce = true;  // see Trials.h; false: a fall starts as a Figure, and the body goes loose as it comes down
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
@@ -91,7 +92,8 @@ public:
         clock_ += dt;
         const double face = goofy ? -1 : 1;
         const bool climbing = s.rising && s.fall != board::Fall::None && (doll_.awake || up_ == Up::Crawling);
-        if (s.rising && !climbing) rising = true;  // seen from afar, without a loose body: by the numbers
+        const bool landing = limp && !looseAtOnce && fallTime_ >= 0 && riseTime_ < 0;  // too soon, the body is not loose yet
+        if (s.rising && !climbing && !landing) rising = true;  // seen from afar, without a loose body: by the numbers
         board::State upright = s;  // what a rider getting up is aiming for
         if (rising || climbing) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) poise(upright);
@@ -124,7 +126,7 @@ public:
             fallTime_ += dt * pace_;
             guard_ += dt;
             up_ = Up::Down;
-            if (lost && limp) letFly(s, face);
+            if (lost && limp && looseAtOnce) letFly(s, face);
             if (lost) eased_ = {};
             now_ = doll_.awake ? loose() : fall(s.fall, fallTime_);
             grounded_ = true;

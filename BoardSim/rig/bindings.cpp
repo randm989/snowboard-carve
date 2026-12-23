@@ -188,6 +188,7 @@ EXPORT(rideItself) void rideItself(double offset) {
     }
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
+    menu.trials().apply(sim, stick, snow, animator);
     const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -544,6 +545,7 @@ EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, doub
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
 // The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
+EXPORT(uiTrial) int uiTrial(int i) { return menu.trials().on[i]; }  // whether this new change is on, by Trials::Which
 EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
 EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
 EXPORT(uiFilmPicture) double uiFilmPicture() { return menu.film(); }
