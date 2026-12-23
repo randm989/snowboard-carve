@@ -90,6 +90,8 @@ public:
     // `body` how far a fallen rider lies from it.
     void update(const State& s, const Vec3& pos, const Vec3& body, const Course& course, double dt) {
         if (style != style_) { wasEye_ = eye - pos; wasTarget_ = target - pos; wasFov_ = fov; wasRoll_ = roll; blend_ = 0; style_ = style; }
+        // A rider who starts to get up is put where the body lies. The body has not moved, so neither does the view.
+        if (s.rising) { asideX_.at -= pos.x - from_.x; asideY_.at -= pos.y - from_.y; }
         if (dt > 0) {
             judge(s, course);
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
