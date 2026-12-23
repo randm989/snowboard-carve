@@ -1,0 +1,28 @@
+# Compiles the ride and its tests with Microsoft's compiler, without running them. It finds what g++ lets through and
+# the Unreal build on Windows does not. Run from a Visual Studio prompt at the repository root.
+$bad = 0
+$common = '/nologo', '/c', '/std:c++20', '/permissive-', '/EHsc', '/Zc:__cplusplus', '/D_USE_MATH_DEFINES', '/D_CRT_SECURE_NO_WARNINGS',
+	'/IBoardSim/core', '/IBoardSim/tests', "/Fo$env:RUNNER_TEMP\"
+# Unreal turns these into errors: names that hide other names, and mixing bool with other numbers under |.
+$strict = '/we4456', '/we4457', '/we4458', '/we4459', '/we4805'
+
+function Compile($file, $source, $options) {
+	$said = & cl @common @options $source 2>&1
+	if ($LASTEXITCODE -eq 0) { return }
+	$script:bad++
+	$first = "$($said | Select-String 'error' | Select-Object -First 1)".Replace("$PWD\", '')
+	Write-Output "::error file=$file::$first"
+	$said | Select-String 'error' | Select-Object -First 12 | ForEach-Object { "  $_" }
+}
+
+# The game compiles only the headers, so only those have to be this strict.
+$all = "$env:RUNNER_TEMP\headers.cpp"
+Get-ChildItem BoardSim/core -Recurse -Filter *.h | ForEach-Object { "#include `"$($_.FullName)`"" } | Set-Content $all
+Compile 'BoardSim/core' $all $strict
+
+foreach ($test in Get-ChildItem BoardSim/tests/test_*.cpp) {
+	if (Select-String -Quiet -Path $test.FullName -Pattern 'sys/wait.h') { continue } # needs Linux
+	Compile "BoardSim/tests/$($test.Name)" $test.FullName @()
+}
+Write-Output "$bad did not compile"
+exit [int]($bad -gt 0)

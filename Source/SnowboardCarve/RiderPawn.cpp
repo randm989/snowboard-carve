@@ -385,6 +385,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 			In.keys.emplace_back(TCHAR_TO_UTF8(*Key.ToString()));
 		}
 	}
+	In.holding = Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(ui::Action::Restart)].c_str()))));
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
@@ -480,6 +481,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	else if (Wanted.back)
 	{
 		ReturnToSpot();
+	}
+	else if (Wanted.getUp && Sim.s.fall != board::Fall::None)
+	{
+		Sim.s.rising = true; // the Animator gets the rider up, and says when in holdBack
 	}
 	if (Wanted.saveSpot)
 	{
@@ -784,6 +789,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
 		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
+	}
+	if (Sim.s.rising)
+	{
+		RideTime += DeltaSeconds; // getting up costs time
 	}
 	if (Sim.s.fall != board::Fall::None)
 	{

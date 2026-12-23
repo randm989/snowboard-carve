@@ -32,6 +32,7 @@ async function open({ notice = false, hash = '', saved = 'met=1\n', width = 1280
 const read = async page => { await step(page, 40); await press(page, 'k', 45); };
 const step = (page, frames = 1) => page.evaluate(n => rig.step(n), frames);
 const press = async (page, key, frames = 20) => { await page.keyboard.press(key); return step(page, frames); };
+const hold = async (page, key, frames = 2) => { await page.keyboard.down(key); await step(page, 36); await page.keyboard.up(key); return step(page, frames); };
 const down = async (page, rows, frames = 2) => { for (let i = 0; i < rows; i++) await press(page, 'ArrowDown', frames); };
 const tap = (page, button, frames = 20) => page.evaluate(([b, n]) => { rig.pad({ press: [b] }); rig.step(); rig.pad({}); return rig.step(n); }, [button, frames]);
 // Back to the keyboard. A key comes first, or losing the pad would pause the ride.
@@ -166,7 +167,7 @@ if (asked('menus')) {
   s = await press(page, 'f', 5); check(s.spot, 'F saves a spot'); await shot(page, 'spot-saved');
   const at = s.pos.z;
   s = await step(page, 90); check(s.pos.z < at - 2, 'the ride goes on');
-  s = await press(page, 'Space', 1); check(Math.abs(s.pos.z - at) < 1, 'Space goes back to the spot');
+  s = await hold(page, 'r', 1); check(Math.abs(s.pos.z - at) < 1, 'holding R goes back to the spot');
   s = await tap(page, 9, 30); check(s.paused, 'Options on a gamepad holds it too'); await shot(page, 'pause-pad');
   s = await tap(page, 1); check(!s.paused, 'and Circle lets it go');
   await unplug(page);
@@ -212,7 +213,7 @@ if (asked('newcomer')) for (const pad of [false, true]) {
   for (let i = 0; i < 3; i++) { s = await ride(page, '(s, t) => ({ stickY: -1 })', '(s, t) => s.lesson.failed', 20); if (!pad) await unplug(page); await step(page, 70); if (i < 2) await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); }
   await shot(page, name + '-stuck');
   s = await on(5); check(s.lesson.id < 0 && s.course === 1 && !s.paused, 'a lesson that will not come can be left for the bunny hill');
-  for (let i = 0; i < 4; i++) { s = await ride(page, '(s, t) => ({ lean: Math.sin(t * 1.6) })', '(s, t) => s.fall', 20); if (!pad) await unplug(page); await step(page, 70); await shot(page, `${name}-fall-${i}`); if (i < 3) { await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); await step(page, 20); if (!i) await shot(page, name + '-again'); } }
+  for (let i = 0; i < 4; i++) { s = await ride(page, '(s, t) => ({ lean: Math.sin(t * 1.6) })', '(s, t) => s.fall', 20); if (!pad) await unplug(page); await step(page, 70); await shot(page, `${name}-fall-${i}`); if (i < 3) { await (pad ? tap(page, 12, 2) : press(page, 'Backspace', 2)); await step(page, 20); if (!i) await shot(page, name + '-again'); } }
   s = await on(5); check(s.lesson.id >= 0, 'after a few falls the card leads to a lesson');
   await page.close();
 }
@@ -234,7 +235,7 @@ if (asked('friend')) {
 if (asked('ghost')) {
   const page = await open({ hash: '&course=1' });
   const ghost = () => page.evaluate(() => { const v = new Float64Array(rig.sim.memory.buffer, rig.sim.ghost(), 5); return { strength: v[0], x: v[1], kept: v[4] }; });
-  const again = async n => { await press(page, 'r', 1); await page.evaluate(() => rig.sim.rideItself(1.5)); return step(page, n); };
+  const again = async n => { await press(page, 'Backspace', 1); await page.evaluate(() => rig.sim.rideItself(1.5)); return step(page, n); };
   await again(900); check((await ghost()).strength === 0, 'nobody goes ahead on the first ride');
   let s = await again(400), g = await ghost();
   check(g.kept === 1 && g.strength === 1 && g.x > -s.pos.z + 3, 'the best ride goes ahead of the next one'); await shot(page, 'ghost');
@@ -253,12 +254,12 @@ if (asked('friends')) {
   await down(page, 3); await press(page, 'Enter', 40); await shot(page, 'friends');
   await down(page, 1); await press(page, 'Enter', 3); const there = await step(page, 1);
   check(!there.paused && Math.hypot(there.pos.x - s.pos.x, there.pos.z - s.pos.z) > 3, 'the menu takes you to a friend'); await step(page, 30); await shot(page, 'friends-beside');
-  s = await press(page, 'Space', 30); check(s.paused, 'the reset asks where to'); await shot(page, 'friends-where');
-  s = await press(page, 'Escape', 1); check(!s.paused, 'and can be left'); await press(page, 'Space', 2); s = await press(page, 'Enter', 2);
+  s = await hold(page, 'r', 30); check(s.paused, 'the reset asks where to'); await shot(page, 'friends-where');
+  s = await press(page, 'Escape', 1); check(!s.paused, 'and can be left'); await hold(page, 'r', 2); s = await press(page, 'Enter', 2);
   check(!s.paused && Math.hypot(s.pos.x - there.pos.x, s.pos.z - there.pos.z) < 60, 'and leads next to a friend');
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 5); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
   check(await page.evaluate(() => rig.sim.friendAt(0)) === 0, 'and lets you ride alone again');
-  await press(page, 'Escape', 2); await press(page, 'Escape', 2); s = await press(page, 'Space', 1); check(!s.paused, 'alone the reset asks nothing');
+  await press(page, 'Escape', 2); await press(page, 'Escape', 2); s = await hold(page, 'r', 1); check(!s.paused, 'alone the reset asks nothing');
   await page.close();
 }
 
@@ -273,7 +274,10 @@ if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad',
   if (pad) await tap(page, 2); else await press(page, 'v');
   await shot(page, `fall-${name}-lookback`);
   if (pad) await unplug(page);
-  s = await press(page, 'r', 2); check(!s.fall && !s.paused && s.time < 0.1, 'R starts again');
+  s = await (pad ? tap(page, 1, 60) : press(page, 'r', 60)); check(s.fall > 0, 'a tap does not put them back on their feet at once'); await shot(page, `fall-${name}-rising`);
+  s = await page.evaluate(() => { let s; for (let i = 0; i < 900 && (s = rig.step()).fall; i++); return s; });
+  check(!s.fall && s.time > 3, 'but gets them up where they lie'); await step(page, 30); await shot(page, `fall-${name}-up`);
+  s = await press(page, 'Backspace', 2); check(!s.fall && !s.paused && s.time < 0.1, 'Backspace starts again');
   await page.close();
 }
 
@@ -281,7 +285,7 @@ if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad',
 if (asked('moments')) {
   let page = await open({ hash: '&course=2' });
   await step(page, 285); await shot(page, 'hint-first'); await step(page, 150); await shot(page, 'hint-3s-on');
-  await press(page, 'f', 2); await press(page, 'Space', 60); await shot(page, 'back-at-spot');
+  await press(page, 'f', 2); await hold(page, 'r', 60); await shot(page, 'back-at-spot');
   await page.close();
   page = await open({ hash: '&course=1', saved: 'view=1\n' });
   await step(page, 60); await press(page, 'f', 10); await shot(page, 'spot-saved-learning');
