@@ -109,16 +109,16 @@ if (asked('menus')) {
   await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
   await down(page, 5); await step(page, 40); await shot(page, 'lessons-6');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');
-  await down(page, 4); await step(page, 60); await shot(page, 'levels-gully');
-  await down(page, 3); await step(page, 60); await shot(page, 'levels-park');
-  await down(page, 4); await step(page, 60); await shot(page, 'levels-top-to-bottom');
+  await down(page, 5); await step(page, 60); await shot(page, 'levels-gully');
+  await down(page, 4); await step(page, 60); await shot(page, 'levels-park');
+  await down(page, 2); await step(page, 60); await shot(page, 'levels-top-to-bottom');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
   await down(page, 9); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
-  await down(page, 7); await press(page, 'Enter');
+  await down(page, 9); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape');
 
@@ -148,7 +148,7 @@ if (asked('menus')) {
   await shot(page, 'ride-learning-goofy');
 
   // Another level from the pause menu, which the title then offers first.
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 7); s = await press(page, 'Enter', 60);
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
