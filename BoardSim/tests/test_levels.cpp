@@ -5,6 +5,7 @@
 #include "Pilot.h"
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -113,7 +114,7 @@ static void detail(const Course& c, const std::vector<Rider>& riders, const std:
 }
 
 int main(int argc, char** argv) {
-    const int seeds = 20;
+    const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
     for (const Level& l : levels) {
