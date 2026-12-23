@@ -805,6 +805,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
+	Animator.sunk = Course->GetSnow()->GetSink();
 	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
 	Animator.holdBack(Sim.s, DeltaSeconds);
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));

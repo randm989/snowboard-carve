@@ -83,6 +83,8 @@ public:
         for (int i = 0; i < BoneCount; ++i) pose[size_t(i)].pos = bones[i].rest;
     }
 
+    double sunk = 0;  // how deep in the snow the rider is drawn (Snow::sink), so that the scarf stays on top of it
+
     // Call once a frame, after the simulation. Getting up plays while `rising` is set, from
     // the last fall, or from sitting on the snow if there was none. With a course, a falling body
     // lands on its real bumps, banks and trunks. Without one the snow is flat under the board.
@@ -1482,10 +1484,10 @@ private:
             // The snow, rock or box under each piece, above or below the snow under the board. A trunk is not under it.
             double floor[scarfPoints];
             for (int i = 0; i < scarfPoints; ++i) {
-                floor[i] = 0;
+                floor[i] = sunk;
                 if (!course) continue;
                 const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
-                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up);
+                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up) + sunk;
             }
             const int steps = 1 + int(dt * 240);
             const double h = std::max(1e-5, dt / steps);  // never nothing, also when no time has passed

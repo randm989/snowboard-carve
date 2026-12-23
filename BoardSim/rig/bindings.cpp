@@ -353,6 +353,7 @@ EXPORT(restBones) const double* restBones() {
 EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
+    animator.sunk = snow.sink;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     animator.holdBack(sim.s, dt);
     sound.touch(rider::touching(animator, sim.s, *course));
