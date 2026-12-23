@@ -28,6 +28,7 @@ static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
+static bool partway = false;           // the ride began below the top, so it sets no time
 static Input hands;       // last asked for
 static std::string advice;             // what would have saved the last fall
 static double slope = 1;               // steepness of a free ride; a lesson has its own
@@ -81,6 +82,7 @@ static void resetRide() {
     life->reset(sim.s);
     spots.clear();
     clock_ = finish = 0;
+    partway = false;
     hands = {};
     advice.clear();
 }
@@ -103,6 +105,7 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     chooseCourse(number);
     const double y = course->trackCentre(x);
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
+    partway = true;
     facing = sim.s.heading;
 }
 EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); }
@@ -302,6 +305,7 @@ EXPORT(startOn) void startOn(int i, int point, double speed) {
     const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
     place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
     facing = sim.s.heading;
+    partway = true;
 }
 // The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
 static std::vector<double> touched;
@@ -377,7 +381,7 @@ static ui::RideView rideView() {
     v.state = &sim.s; v.tune = &sim.tune; v.course = course.get();
     v.input = hands; v.time = clock_; v.finish = finish;
     v.lesson = &lessons.view(); v.advice = advice;
-    v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns();
+    v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     return v;
 }
