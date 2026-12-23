@@ -236,6 +236,8 @@ void ASnowCover::PaintSpray(const FVector& Eye)
 				Clump.X = 0.0; // faded away, but fine snow hangs on and grows, and would still cost its full size to draw
 			}
 			Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
+			// No clump covers more than about a third of the picture's height, or one that drifts past the eye would fill it.
+			Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
 			const FVector Toward = (Eye - Centre).GetSafeNormal();
 			// Drawn out along its flight, as the eye sees it.
 			const FVector Going(Grain.vel.x, Grain.vel.y, Grain.vel.z);
