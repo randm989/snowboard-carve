@@ -154,9 +154,12 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	}
 	Pieces.Reset();
 	Around = MakeUnique<board::Scenery>(Course);
-	AddSurface(Around->landMesh, Snow->GetBroadMaterial());
-	AddShapes();
-	AddTrees();
+	if (!Course.mountain) // which brings its own
+	{
+		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
+		AddShapes();
+		AddTrees();
+	}
 	int32 Number = board::lightFor(Course.id);
 	FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
 	SetDaylight(Number);

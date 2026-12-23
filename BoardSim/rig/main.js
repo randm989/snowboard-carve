@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
+import mountainBin from 'mountain';
 import { Look } from './look.js';
 import { hear, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
+import { MountainView } from './mountain.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -89,6 +91,8 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let built = 0; // the course the scene shows, counted by the simulation
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
@@ -148,7 +152,7 @@ function stand(mesh, address, count) {
   }
   mesh.instanceMatrix.needsUpdate = true;
 }
-function mountain() {
+function beside() {
   const kinds = sim.shapeKinds();
   for (let i = 0; i < kinds; i++) {
     const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
@@ -158,13 +162,16 @@ function mountain() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
-function runLift(seconds) { stand(chairs, sim.chairs(seconds), chairs.count); }
+function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
 function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
+  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  if (open) return;
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
@@ -176,7 +183,7 @@ function buildCourse() {
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
-  forest(trees); mountain(); light(sim.lightFor(sim.courseId())); $('light').selectedIndex = lightId;
+  forest(trees); beside();
   for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
 }
 
@@ -236,6 +243,7 @@ addEventListener('keydown', e => {
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
   usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
+  if (name === 'Tab') mountain.togglePanel();
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -290,8 +298,11 @@ function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vi
 let lastFall = 0, paused = true, muted = false;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function settle() { // the rider has just been put somewhere
+  mountain.press();
   buildCourse();
-  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(conv(...doubles(sim.facing(), 3))).normalize();
+  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
+  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
+  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
@@ -314,7 +325,7 @@ function draw(s, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera); runLift(performance.now() / 1000);
+  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
@@ -323,6 +334,17 @@ function draw(s, dt) {
   camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
   camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
+}
+
+// #trail=2 starts on that trail, and &at=100 that many metres along it.
+const wanted = new URLSearchParams(location.hash.slice(1));
+let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
+mountain.onPick = at => { startAt = at; sim.top(); settle(); };
+addEventListener('pagehide', () => mountain.press());
+function lookAround(s) {
+  const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
+  mountain.update(x, y); mountain.mark(x, y);
+  if (name) ui.found(name);
 }
 
 const DT = 1 / 120; let acc = 0, last = performance.now();
@@ -363,7 +385,8 @@ const setPad = p => {
   fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
-  sim, camera, render, ui, light, pad: setPad,
+  sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);

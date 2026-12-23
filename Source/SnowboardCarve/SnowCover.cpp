@@ -83,6 +83,17 @@ void ASnowCover::SetLight(const FVector& Sun, float Shade)
 	}
 }
 
+void ASnowCover::ShowOldTracks(bool bShow)
+{
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("OldTracks"), bShow ? 1.0f : 0.0f);
+		}
+	}
+}
+
 void ASnowCover::SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale)
 {
 	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
@@ -166,7 +177,8 @@ void ASnowCover::LayPatch(const board::Course& Course)
 		{
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			Points.Add(FVector(X, Y, Course.hill(X, Y)) * 100.0);
-			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, 0));
+			// Blue is packed snow, as on the mountain's own tiles.
+			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(Course.mountain ? 255.0 * Course.mountain->packed(X, Y) : 0.0)));
 		}
 	}
 	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };

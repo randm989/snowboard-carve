@@ -32,6 +32,9 @@ public:
 	/** The standing shadows. From is the map's corner in metres, and Scale one over its size. */
 	void SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale);
 
+	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
+	void ShowOldTracks(bool bShow);
+
 	void Restart(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
 	/** Lets the snow give way to a fallen rider's body. Call once a frame, after posing it. */

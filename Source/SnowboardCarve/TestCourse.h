@@ -7,6 +7,7 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+class AMountainStream;
 class AScenery;
 class ASnowCover;
 class UHierarchicalInstancedStaticMeshComponent;
@@ -28,6 +29,13 @@ public:
 	/** Outlines what the lesson points at, and marks the player's saved spot, in place of the last ones. */
 	void ShowMarks(const board::Lessons& Lessons, const board::Vec3* Spot = nullptr);
 
+	/** Keeps the open mountain built around the eye. Call once a frame. */
+	void Follow(const FVector& Eye);
+
+	/** On the open mountain, a ride wears its line into the snow. Note every step of it, and press it in once it is over. */
+	void NoteRide(const board::State& State);
+	void PressRide();
+
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
 	AScenery* GetScenery() const { return Scenery; }
@@ -45,4 +53,5 @@ private:
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run
+	UPROPERTY() TObjectPtr<AMountainStream> Stream; // made when the open mountain is first chosen
 };

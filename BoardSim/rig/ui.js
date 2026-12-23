@@ -64,6 +64,7 @@ export class Ui {
   save() { try { localStorage.setItem(SAVED, this.text(this.sim.uiSave())); } catch { /* storage is turned off */ } }
 
   point(e) { const k = 720 / innerHeight; this.mouse.x = e.clientX * k; this.mouse.y = e.clientY * k; }
+  found(name) { this.write(name); this.sim.uiFound(); }
   key(name) { this.write(name); this.sim.uiKey(); }
 
   // One frame. The simulation carries out what the menus ask, and says what is left for the page.
@@ -71,7 +72,7 @@ export class Ui {
     const { sim, mouse } = this;
     let held = 0;
     for (const [button, bit] of PAD) if (pad?.buttons[button]?.pressed) held |= bit;
-    sim.uiPad(pad ? 1 : 0, held & ~this.held, held, pad?.axes[0] ?? 0, pad?.axes[1] ?? 0); this.held = held;
+    sim.uiPad(pad ? 1 : 0, held & ~this.held, held, pad?.axes[0] ?? 0, pad?.axes[1] ?? 0, Math.max(pad?.buttons[6]?.value ?? 0, pad?.buttons[7]?.value ?? 0)); this.held = held;
     sim.uiMouse(mouse.x, mouse.y, mouse.click ? 1 : 0); mouse.click = false;
     const [paused, placed, marked, settingsChanged, quit] = this.doubles(sim.uiStep(dt), 5);
     if (settingsChanged) { this.readSettings(); this.save(); }

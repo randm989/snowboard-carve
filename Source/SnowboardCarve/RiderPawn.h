@@ -106,7 +106,7 @@ private:
 	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands
-	int32 CourseNumber = 0; // 1 or more once one is chosen
+	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 	bool bCursor = false;
 	bool bOtherPad = false; // an Xbox-style controller has been used
 

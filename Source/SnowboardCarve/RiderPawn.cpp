@@ -150,6 +150,7 @@ void ARiderPawn::ResetRide()
 		From = Lessons.start();
 		Raise(From.course, From.steepness);
 	}
+	Course->PressRide(); // before anything reads the ground
 	Course->ShowMarks(Lessons);
 	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
@@ -218,6 +219,8 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	bOtherPad |= FMath::Max(FMath::Abs(OtherX), FMath::Abs(OtherY)) > 0.5;
 	In.stickX = DualSense.IsConnected() ? DualSense.Get().leftX : OtherX;
 	In.stickY = DualSense.IsConnected() ? DualSense.Get().leftY : -OtherY;
+	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), static_cast<double>(FMath::Max(Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis), Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis))));
+	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
 	In.hasPad = DualSense.IsConnected() || bOtherPad;
 
 	float MouseX = 0.0f, MouseY = 0.0f;
@@ -257,6 +260,8 @@ const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 
 void ARiderPawn::RunMenus(double DeltaSeconds)
 {
+	// Lessons name the controls of whatever was used last.
+	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
 	if (Wanted.settingsChanged)
 	{
@@ -417,18 +422,6 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Twist = Stick(TwistStick, TwistPad, TwistKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
-
-	// Lessons name the controls of whatever was used last.
-	const auto Used = [&](const FKey& Key, double Pad) { return FMath::Abs(DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key)) > 0.2; };
-	const dualsense::Pad& Pad = DualSense.Get();
-	if (Used(EKeys::Gamepad_LeftX, Pad.leftX) || Used(EKeys::Gamepad_RightX, Pad.rightX) || Used(EKeys::Gamepad_LeftTriggerAxis, Pad.l2) || Used(EKeys::Gamepad_RightTriggerAxis, Pad.r2))
-	{
-		Lessons.device = DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
-	}
-	else if (LeanKeys.Value != 0.0 || FeetKeys.Value != 0.0 || TwistKeys.Value != 0.0)
-	{
-		Lessons.device = board::Device::Keyboard;
-	}
 }
 
 void ARiderPawn::Tick(float DeltaSeconds)
@@ -442,7 +435,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			return;
 		}
 		Course = *Found;
-		int32 First = 1;
+		int32 First = Ui.course();
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
 		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
 		int32 Lesson = 0; // counted from 1 here, like the courses
@@ -454,6 +447,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
 		{
 			Ui.startRide(CourseNumber, Lessons.current()); // past the title
+		}
+		else if (Ui.lesson() >= 0)
+		{
+			ChooseLesson(Ui.lesson());
 		}
 	}
 	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
@@ -476,6 +473,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
 		const board::Input Input = Spots.ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
 		Sim.step(Input, Ground, StepSeconds);
+		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
@@ -526,6 +524,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	SendFeel(DeltaSeconds);
 	Sound->Play();
 	MoveCamera(Position, DeltaSeconds);
+	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
