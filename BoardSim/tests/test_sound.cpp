@@ -119,7 +119,9 @@ int main() {
       CHECK(thrown > 0.3, "and some of those falls do leave the snow, for %.2f s", thrown); }
     { SoundFeel sound; State s; s.vel = {8, 0, 0}; double on[2];
       for (int k = 0; k < 2; ++k) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, k ? surfaces::powder : surfaces::groomed, 1.0 / 120); on[k] = sound.level[S::Powder]; }
-      CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]); }
+      CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]);
+      const auto rings = [&](const Surface& g) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, g, 1.0 / 120); return sound.level[S::Hard]; };
+      CHECK(rings(surfaces::deep) == 0 && rings(surfaces::groomed) == 0 && rings(surfaces::ice()) > 0.2, "and never a ring of ice, which has %.2f", rings(surfaces::ice())); }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }
