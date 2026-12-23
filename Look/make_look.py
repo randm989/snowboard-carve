@@ -118,7 +118,7 @@ float2 at = GetViewportUV(Parameters);
 if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash);
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, View.ViewForward, float4(Place, PlaceSize), Beckon);
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -128,6 +128,10 @@ out = shader(ink, INK, F3,
              ToSun=node(ink, "VectorParameter", parameter_name="ToSun", default_value=unreal.LinearColor(0.64, -0.71, 0.29, 0)),
              Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
+             # A place worth finding, from the eye in metres. AScenery moves it.
+             Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
+             PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
+             Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
              # Wired only so that the material is given these two pictures to read.
              Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))

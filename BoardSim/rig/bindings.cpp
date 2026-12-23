@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/Ambience.h"
+#include "../core/Beckon.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
@@ -467,6 +468,15 @@ EXPORT(lessonMark) double* lessonMark(int i) {
     return out;
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
+// The unfound place that draws the eye: its middle, size and strength. Call once a frame.
+EXPORT(beckon) const double* beckoning(double dt) {
+    static Beckon beckon;
+    static const std::vector<Place> none;
+    beckon.update(course->mountain ? course->mountain->places : none, sim.s.pos, sim.s.vel, dt);
+    const double v[] = {beckon.at.x, beckon.at.y, beckon.at.z, beckon.radius, beckon.strength};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
 EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().

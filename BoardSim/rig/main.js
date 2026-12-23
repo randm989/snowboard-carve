@@ -336,7 +336,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   const now = performance.now() / 1000;
-  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s);
+  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
