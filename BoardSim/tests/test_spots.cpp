@@ -150,10 +150,11 @@ int main() {
         check(h.lessons.view().failed && h.spots.goBack(h.ride()) && h.lessons.running() && h.lessons.view().progress == done, "and a fall goes back into the middle of the lesson");
     }
     {
-        // A roller dip that nobody can ride out of.
+        // The bottom of the run-out, the one dip a level still has: nobody can ride out of it.
         Host h(CourseId::BoarderCross);
-        double best = 1, x = 92;
-        for (double at = 92; at < 120; at += 0.05) { const double lean = std::hypot(h.course.sample(at, h.course.trackCentre(at)).normal.x, h.course.sample(at, h.course.trackCentre(at)).normal.y); if (lean < best) { best = lean; x = at; } }
+        const double end = h.course.length;
+        double best = 1, x = end;
+        for (double at = end + 10; at < end + 80; at += 0.05) { const double lean = std::hypot(h.course.sample(at, h.course.trackCentre(at)).normal.x, h.course.sample(at, h.course.trackCentre(at)).normal.y); if (lean < best) { best = lean; x = at; } }
         h.put(x, h.course.trackCentre(x), {1, 0, 0}, 0);
         for (int i = 0; i < 240; ++i) h.step({});
         check(!h.spots.stuck() && h.spots.line().empty(), "a short rest says nothing");
