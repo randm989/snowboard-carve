@@ -534,7 +534,8 @@ EXPORT(uiWords) char* uiWords(int size) { words.assign(size_t(size), ' '); retur
 EXPORT(uiStart) void uiStart(int number, int lesson) {
     menu.load(words);
     for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
-    menu.canQuit = false;
+    menu.canQuit = menu.canTime = false;
+    menu.autoLight = 0;
     chooseCourse(number > 0 && number <= levelCount ? number : menu.course());
     if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
     const bool ride = number > 0 || lessons.current() >= 0;
@@ -612,6 +613,8 @@ EXPORT(uiSettings) double* uiSettings() {  // those the page itself carries out
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+EXPORT(lightLevel) int lightLevel() { return menu.lightLevel(); }  // from 0, in core/LightLevel.h
+EXPORT(snowSteps) int snowSteps() { return lightLevels[menu.lightLevel()].snowSteps; }  // for the snow's shader
 EXPORT(uiRideKey) const char* uiRideKey(int action) { return menu.settings.keys[action].c_str(); }
 
 // The last moments before a fall: the rider's lean against the lean the snow was asking for, in
@@ -679,7 +682,7 @@ EXPORT(beckon) const double* beckoning(double dt) {
     return out;
 }
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(day, 110, lightLevels[menu.lightLevel()].shadeCell); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);

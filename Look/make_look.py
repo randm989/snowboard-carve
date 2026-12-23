@@ -149,13 +149,17 @@ centre = node(snow, "VectorParameter", parameter_name="Centre")
 colour = node(snow, "VertexColor")
 SNOW = """
 #undef TEX
+#undef TEXARGS
 #undef WASH
+#undef BARE
 #undef TRACK
 #undef SHADE
 #undef BRANCH
 #define BRANCH [branch]
 #define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
+#define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS
 #define WASH(u) noiseT.Sample(noiseS, u)
+#define BARE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 #define SHADE(u) shadeT.Sample(shadeS, u).r
 struct FSnow
@@ -169,13 +173,15 @@ float3 up = normalize(Up);
 // the colour, which takes the sun away and lets a live shadow add nothing on top, and the sky light
 // that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
+float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
 float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
-return float2(paint * open, paint * Shade * (1.0 - open));
+return float2(paint * open * low, paint * Shade * (1.0 - open * low));
 """
 value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
-               Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
+               Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
+               Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
 edit.connect_material_property(shader(snow, "return Both.x;", F1, Both=value), "", P.MP_BASE_COLOR)
 edit.connect_material_property(shader(snow, "return Both.y;", F1, Both=value), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)

@@ -8,6 +8,7 @@
 #include "BoardSim.h"
 #include "Courses.h"
 #include "Lessons.h"
+#include "LightLevel.h"
 #include "RideCamera.h"
 #include "Scarves.h"
 #include "Trials.h"
@@ -105,6 +106,7 @@ struct Settings {
     bool screenLean = true;  // the rider leans toward where the stick points on the screen, not across the board
     board::Trials trials;    // new changes that can be switched off; not saved
     bool ghost = true;  // your best ride goes ahead of you
+    int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
     std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S"};
 };
@@ -113,6 +115,9 @@ class GameUi {
 public:
     Settings settings;
     bool canQuit = true;  // false where there is nothing to quit, such as a browser page
+    bool canTime = true;  // false where nobody can tell how fast the graphics are, such as there
+    int autoLight = 0;    // the light level that automatic has settled on, from 0, for the host to set
+    int lightLevel() const { return settings.light > 0 ? settings.light - 1 : autoLight; }  // in board::lightLevels
 
     // Once a frame, before the ride is stepped.
     Commands update(const MenuInput& in, const RideView& ride, double dt) {
@@ -235,7 +240,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks); put("aim", settings.screenLean); put("ghost", settings.ghost);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks); put("aim", settings.screenLean); put("ghost", settings.ghost); put("light", settings.light); put("lit", autoLight);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -261,6 +266,8 @@ public:
             else if (name == "swap") settings.swapSticks = v > 0;
             else if (name == "aim") settings.screenLean = v > 0;
             else if (name == "ghost") settings.ghost = v > 0;
+            else if (name == "light") settings.light = std::max(0, std::min(board::lightLevelCount, int(v)));
+            else if (name == "lit") autoLight = std::max(0, std::min(board::lightLevelCount - 1, int(v)));
             else if (name == "volume") settings.volume = share();
             else if (name == "music") settings.music = share();
             else if (name == "triggers") settings.triggers = share();
@@ -458,7 +465,7 @@ private:
         case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
         case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
         case News: for (int i = 0; i < board::Trials::Count; ++i) all.push_back(board::Trials::about(i).name); all.push_back("Back"); return all;
-        case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Your best ride", "Lean", "Keyboard keys", "Back"};
+        case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Your best ride", "Lean", "Light", "Keyboard keys", "Back"};
         case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Put them all back", "Back"};
         default: return {""};
         }
@@ -568,8 +575,8 @@ private:
         case Levels: rideCourse(int(board::levels[at].id) + 1, out); break;
         case Lessons: rideLesson(at, out); break;
         case Options_:
-            if (at == 11) open(Keys);
-            else if (at == 12) goBack();
+            if (at == 12) open(Keys);
+            else if (at == 13) goBack();
             else change(at, 0, out);
             break;
         case Keys:
@@ -584,7 +591,7 @@ private:
     // way is -1 or 1, or 0 for a plain press, which goes round.
     void change(int at, int way, Commands& out) {
         if (screen_ == News && at < board::Trials::Count) settings.trials.on[at] = way == 0 ? !settings.trials.on[at] : way > 0;
-        if (screen_ != Options_ || at > 10) return;
+        if (screen_ != Options_ || at > 11) return;
         const auto slide = [&](double& v) {
             if (way == 0) v = v > 0.95 ? 0 : v + 0.25;
             else v += way * 0.1;
@@ -601,6 +608,7 @@ private:
         if (at == 8) nextCamera(way < 0 ? -1 : 1);
         if (at == 9) settings.ghost = !settings.ghost;
         if (at == 10) settings.screenLean = !settings.screenLean;
+        if (at == 11) settings.light = (settings.light + (way < 0 ? board::lightLevelCount : 1)) % (board::lightLevelCount + 1);
         out.settingsChanged = true;
     }
 
@@ -1442,10 +1450,10 @@ private:
         static const char* views[] = {"Calm", "Learning", "Nothing"};
         static const char* about[] = {
             "", "Which foot is forward. Goofy puts the toes on the left.", "Everything you hear.", "A few notes now and then. They stop whenever the board needs hearing.", "How hard the PS5 triggers push back.", "Shaking in the controller.",
-            "On twos holds each pose for a moment, like the trailer.", "Which stick leans and which one twists.", "", "Leaves a pale figure on the hill, riding it as you did at your best. Follow it or leave it be.", "", "Choose your own keys.", ""};
+            "On twos holds each pose for a moment, like the trailer.", "Which stick leans and which one twists.", "", "Leaves a pale figure on the hill, riding it as you did at your best. Follow it or leave it be.", "", "", "Choose your own keys.", ""};
         static const char* seen[] = {"A few words when a lesson has some. The rider, the snow and the sound tell you the rest.", "Shows the balance, the edge and your feet as you ride, to see how it all works.", "Only the hill. Lessons still say what to do."};
-        constexpr double pitch = 37;
-        list(words, 100, 172, pitch, 33, 300);
+        constexpr double pitch = 33.5;
+        list(words, 100, 172, pitch, 31, 300);
         const double x = 470;
         const auto value = [&](int i, const std::string& v) { c_.text(Body, v, x, 172 + pitch * i - 3, 23, ink); };
         const auto bar = [&](int i, double v) {
@@ -1462,9 +1470,11 @@ private:
         value(8, board::RideCamera::nameOf(settings.camera));
         value(9, settings.ghost ? "Rides ahead of you" : "Off");
         value(10, leanName());
+        value(11, settings.light > 0 ? board::lightLevels[lightLevel()].name : std::string("Automatic (") + board::lightLevels[lightLevel()].name + ")");
         const int at = chosen_[Options_];
         const std::string leaning = std::string(settings.screenLean ? "Lean toward where the stick points on the screen. In a stop, pull back. " : "Left and right lean across the board, whichever way it lies. ") + (pad_ ? xbox_ ? "Y" : "Triangle" : "V") + " changes it as you ride.";
-        c_.paragraph(Body, at == 10 ? leaning : at == 0 ? seen[settings.view] : at == 8 ? board::RideCamera::aboutOf(settings.camera) + std::string(" Change it as you ride with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 644, 20, c_.width - 200, wash);
+        const std::string lighting = std::string("Longer, finer shadows. ") + (canTime ? "Automatic picks by how fast your graphics are, between rides." : "In a browser, Automatic is always Simple.");
+        c_.paragraph(Body, at == 10 ? leaning : at == 11 ? lighting : at == 0 ? seen[settings.view] : at == 8 ? board::RideCamera::aboutOf(settings.camera) + std::string(" Change it as you ride with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 644, 20, c_.width - 200, wash);
     }
 
     void drawNews(const std::vector<std::string>& words) {

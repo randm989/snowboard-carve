@@ -8,6 +8,7 @@
 #include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
+#include "LightLevel.h"
 #include "RideCamera.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
@@ -95,6 +96,8 @@ private:
 	ui::RideView GetRideView() const;
 	void ShowCursor(bool bShow);
 	void StoreSettings() const;
+	/** Moves to the light level that the player or the measured time asks for. A change stops the game for a moment, so never while riding. */
+	void TendLight();
 	/** Sets the film's sound against the mountain's, and puts it away once it has faded. */
 	void MixFilm();
 	/** Nothing moves or pushes back behind a menu, and only the wind and any music are heard. */
@@ -113,6 +116,7 @@ private:
 	board::Coach Coach;
 	TUniquePtr<board::SavedSpots> Spots = MakeUnique<board::SavedSpots>(); // too big to be part of the pawn
 	FDualSensePad DualSense;
+	TUniquePtr<board::LightChooser> LightPick = MakeUnique<board::LightChooser>(); // too big as well
 	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
