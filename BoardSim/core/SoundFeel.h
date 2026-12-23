@@ -57,6 +57,7 @@ public:
         const bool up = s.fall == Fall::None;
         const double speed = length(s.vel), force = std::fabs(s.sideForce);
         const double snow = std::min(1.0, under.hold), moving = rise(speed, 0.2, 3);
+        const double solid = 1 - std::min(1.0, std::max(under.hold, under.loose));  // ice and metal: deep snow holds an edge badly too, but is loose
         double want[LoopCount] = {};
 
         want[Wind] = 0.8 * rise(speed, 3, 20);
@@ -69,7 +70,7 @@ public:
             const double deep = snow * rise(under.loose, 1.0, 1.4);
             want[Powder] = deep * std::min(1.0, want[Glide] + want[Hold]);
             want[Glide] *= 1 - deep; want[Hold] *= 1 - deep;
-            want[Hard] = (1 - snow) * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
+            want[Hard] = solid * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
 
             // Which way the rider is out of balance: past the lean the ground supports, or short of it.
             const double way = s.balancedLean < 0 ? -1 : 1;
@@ -107,7 +108,7 @@ public:
             const double hard = std::min(1.0, 0.25 * rise(airTime_, 0.1, 0.4) + std::max(0.0, falling_) / 12), deep = snow * rise(under.loose, 0.9, 1.4);
             hit[Puffed] = hard * deep;
             hit[Landed] = hard * std::max(0.0, snow - deep);
-            hit[Clapped] = hard * (1 - snow);
+            hit[Clapped] = hard * solid;
         }
         if (!up && wasUp_) awaited_ = true, clear_ = 0, thrownAt_ = speed;
         if (!up) {
