@@ -382,8 +382,17 @@ static int drawAgain() {
     tracks.touched.clear();
     return int(touched.size() / 2);
 }
+// The look of the last few rides, kept as a file of its own. 0 when nothing is new.
+EXPORT(linesSave) int linesSave() {
+    riders->keepLine();
+    if (!oldTracks().changed) return 0;
+    oldTracks().changed = false;
+    given = oldTracks().save();
+    return int(given.size());
+}
+EXPORT(linesLoad) int linesLoad(const uint8_t* data, int size) { return oldTracks().load(data, size_t(size)); }
 EXPORT(tracksPress) int tracksPress() { tracks.press(theMountain()); return drawAgain(); }
-EXPORT(tracksClear) int tracksClear() { tracks.clear(theMountain()); return drawAgain(); }
+EXPORT(tracksClear) int tracksClear() { oldTracks().clear(); riders->trails.relay(); tracks.clear(theMountain()); return drawAgain(); }
 EXPORT(tracksTouched) const double* tracksTouched() { return touched.data(); }  // x, y of each
 EXPORT(tracksSave) int tracksSave() { given = tracks.save(theMountain()); return int(given.size()); }  // bytes, at tracksSaved
 EXPORT(tracksSaved) const uint8_t* tracksSaved() { return given.data(); }

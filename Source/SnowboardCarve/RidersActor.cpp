@@ -11,6 +11,11 @@ static FString GhostsFile()
 	return FPaths::ProjectSavedDir() / TEXT("BestRides.bin");
 }
 
+static FString LinesFile()
+{
+	return FPaths::ProjectSavedDir() / TEXT("MountainLines.bin");
+}
+
 ARiders::ARiders()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -35,6 +40,16 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 			UE_LOG(LogTemp, Warning, TEXT("Could not read %s. Your best rides start afresh."), *GhostsFile());
 		}
 	}
+	static bool bLinesRead = false;
+	if (Course.mountain && !bLinesRead)
+	{
+		bLinesRead = true;
+		TArray<uint8> Bytes;
+		if (FFileHelper::LoadFileToArray(Bytes, *LinesFile(), FILEREAD_Silent) && !board::oldTracks().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not read %s. The mountain starts without your old lines."), *LinesFile());
+		}
+	}
 	Hill = &Course;
 	Riders = MakeUnique<board::Riders>(Course);
 	Riders->setLight(board::daylights[Scenery.GetDaylight()], &Scenery.GetShadeMap());
@@ -44,6 +59,7 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 void ARiders::Clear()
 {
 	KeepGhosts(); // while the course they were ridden on still stands
+	KeepLines();
 	Hill = nullptr;
 	Riders.Reset();
 	People->SetVisibility(false);
@@ -55,6 +71,7 @@ void ARiders::Restart(const board::State& State, bool bAlone)
 	if (Riders)
 	{
 		Riders->reset(State, bAlone);
+		KeepLines();
 		Ghosts->begin(*Hill, !bAlone);
 		KeepNew();
 	}
@@ -75,6 +92,26 @@ void ARiders::StepGhost(const board::State& State, const board::Input& Input, bo
 	{
 		Ghosts->on = bShow;
 		Ghosts->step(State, Input, bGoofy, StepSeconds);
+	}
+}
+
+/** Keeps the lines of the last few rides on the mountain, the one that has just ended too. */
+void ARiders::KeepLines()
+{
+	if (!Riders)
+	{
+		return;
+	}
+	Riders->keepLine();
+	if (!board::oldTracks().changed)
+	{
+		return;
+	}
+	board::oldTracks().changed = false;
+	const std::vector<uint8_t> Bytes = board::oldTracks().save();
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *LinesFile()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not write %s."), *LinesFile());
 	}
 }
 
@@ -107,6 +144,7 @@ void ARiders::EndPlay(const EEndPlayReason::Type Reason)
 	if (Hill)
 	{
 		KeepGhosts();
+		KeepLines();
 	}
 	Super::EndPlay(Reason);
 }

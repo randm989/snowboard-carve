@@ -45,6 +45,32 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 Each level should need the movement it teaches. `tests/test_levels.cpp` sends scripted riders (`tests/Pilot.h`) down each one and fails if the expert cannot finish or a rider who does nothing can; Bunny Hill is the exception, as a place to glide. Give it a level's key for a closer look. `tests/test_sideslip.cpp` rides Falling Leaf entirely sideways. `test_board` checks that nobody can get stuck on the line.
 
+## The mountain around a run
+
+`core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
+
+## The open mountain
+
+`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, ten lines through the trees, 15 places to find and about 126,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+
+- **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
+- **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
+- **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. One ride hardly changes the ground, so `core/OldTracks.h` also keeps the look of the last eight as lines on the snow, each fainter than the next, saved in `Saved/MountainLines.bin`. They are never felt. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
+- **Places to find:** `core/MountainPlaces.h` puts 15 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
+- **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
+
+After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
+
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_mountain.cpp -o test_mountain && ./test_mountain
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_tracks.cpp -o test_tracks && ./test_tracks
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
+
+In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
+
+`Scenery` adds the light, sky, far ridges and what stands at the places here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
+
 ## Rider pose
 
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:

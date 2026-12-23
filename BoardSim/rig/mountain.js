@@ -73,15 +73,22 @@ export class MountainView {
 
   // ---------- the player's own marks ----------
   async restore() {
-    const kept = await vault('readonly', s => s.get('tracks'));
+    const [kept, lines] = await Promise.all(['tracks', 'lines'].map(k => vault('readonly', s => s.get(k))));
+    const give = bytes => { const at = this.sim.room(bytes.length); new Uint8Array(this.sim.memory.buffer).set(bytes, at); return at; };
+    if (lines) this.sim.linesLoad(give(lines), lines.length);
     if (!kept) return;
-    const at = this.sim.room(kept.length);
-    new Uint8Array(this.sim.memory.buffer).set(kept, at);
+    const at = give(kept);
     if (this.sim.tracksLoad(at, kept.length) && this.on) this.show(true);
   }
   // The ride is over: press it into the snow, draw that again and keep it. Says whether any snow changed.
-  press() { if (!this.ready) return false; return this.redraw(this.sim.tracksPress()); }
-  forget() { return this.redraw(this.sim.tracksClear()); }
+  press() { if (!this.ready) return false; this.keepLines(); return this.redraw(this.sim.tracksPress()); }
+  forget() { const count = this.sim.tracksClear(); this.keepLines(); return this.redraw(count); }
+  // The lines of the last few rides, which are drawn but never felt.
+  keepLines() {
+    const size = this.sim.linesSave(); if (!size) return;
+    const bytes = new Uint8Array(this.sim.memory.buffer, this.sim.tracksSaved(), size).slice();
+    vault('readwrite', s => s.put(bytes, 'lines')).catch(() => {});
+  }
   redraw(count) {
     if (!count) return false;
     const spots = doubles(this.sim, this.sim.tracksTouched(), count * 2);
