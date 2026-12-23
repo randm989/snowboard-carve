@@ -49,26 +49,49 @@ int main() {
             head = rider.pose[Head].pos; hand = rider.pose[HandL].pos;
         }
     }
-    // Losing balance, the arms and chest go the other way, so the body shows the player which side to lean to.
+    // Losing balance, the rider fights for it with the feet where they are. Over the toes the hips go
+    // back and the hands and head go forward, over the heels the hands go forward too, and the arms
+    // circle. Saved, it all goes away again. Past saving, the hands go where the fall will land.
     for (bool goofy : {false, true}) for (int side : {-1, 1}) for (double middle : {-0.4, 0.0, 0.4}) {
+        const double face = goofy ? -1 : 1;
+        const bool toes = side * face > 0;
         board::State s;
         board::Tuning tune;
         s.load = tune.gravity;
         s.vel = {8, 0, 0};
         s.lean = s.balancedLean = middle;
         Animator rider(goofy);
-        const auto hands = [&] { return (rider.pose[HandL].pos.y + rider.pose[HandR].pos.y) / 2; };
+        const std::string where = std::string(toes ? "over the toes" : "over the heels") + " from a lean of " + std::to_string(middle) + (goofy ? ", goofy" : "");
+        // Toward the toes, from the board.
+        const auto hands = [&] { return (rider.pose[HandL].pos.y + rider.pose[HandR].pos.y) / 2 * face; };
+        const auto part = [&](Bone b) { return rider.pose[b].pos.y * face; };
         for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
-        const double before = hands();
+        const double handsBefore = hands(), hipsBefore = part(Pelvis), headBefore = part(Head);
         s.balancedLean = middle - side * 0.3;  // the same body, with the support gone from under it
         s.strain = 1;
-        double moved = 0;
-        for (int i = 0; i < 60; ++i) {
+        double handsMoved = 0, hipsMoved = 0, headMoved = 0, low = 9, high = -9;
+        for (int i = 0; i < 100; ++i) {
             rider.update(s, {}, tune, dt);
             holdsTogether(rider, "toppling");
-            if (i == 24) moved = (hands() - before) * side;
+            if (i < 40) continue;
+            handsMoved += (hands() - handsBefore) / 60; hipsMoved += (part(Pelvis) - hipsBefore) / 60; headMoved += (part(Head) - headBefore) / 60;
+            low = std::min(low, rider.pose[HandL].pos.z); high = std::max(high, rider.pose[HandL].pos.z);
         }
-        check(moved < -0.15, "toppling " + std::string(side < 0 ? "left" : "right") + " from a lean of " + std::to_string(middle) + ": the arms did not go the other way");
+        check(handsMoved > 0.03, where + ": the hands went " + std::to_string(handsMoved) + " m forward");
+        if (toes) check(hipsMoved < -0.06 && headMoved > hipsMoved + 0.12, where + ": the hips went " + std::to_string(hipsMoved) + " and the head " + std::to_string(headMoved));
+        check(high - low > 0.2, where + ": the arms circle only " + std::to_string(high - low) + " m");
+        Animator saved = rider;
+        s.strain = 0; s.balancedLean = middle;
+        for (int i = 0; i < 90; ++i) saved.update(s, {}, tune, dt);
+        const double left = (saved.pose[HandL].pos.y + saved.pose[HandR].pos.y) / 2 * face - handsBefore;
+        check(std::fabs(left) < 0.03, where + ": a save leaves the hands " + std::to_string(left) + " m off");
+        s.strain = 2; s.balancedLean = middle - side * 0.3; s.leanRate = 2.5 * side;
+        for (int i = 0; i < 40 && std::fabs(s.lean) < 1.15; ++i) { s.lean += s.leanRate * dt; rider.update(s, {}, tune, dt); }
+        const Quat chest = rider.pose[Spine3].turn;
+        for (Bone b : {HandL, HandR}) {
+            const Vec3 hand = chest.inverse() * (rider.pose[b].pos - rider.pose[Spine3].pos);
+            check(toes ? hand.y > 0.25 && hand.z > 0.05 : hand.y < 0.12 && hand.z < 0.05, where + ": a hand meets the snow from " + std::to_string(hand.y) + ", " + std::to_string(hand.z));
+        }
     }
     // The sole meets the snow. Its underside, bent the way the model is, across weights and edges.
     for (double edge : {0.0, 0.3, -0.6, 0.9}) for (double weight : {0.0, 1.0, 1.6}) {
