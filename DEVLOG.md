@@ -148,6 +148,10 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 
 **The interface.** The first version was all bars and numbers. The designer liked them as a learning tool, but wanted the normal view to keep the calm of riding down a mountain. By default there are no gauges now. Ink creeps in from the side you are about to fall toward, and the body, the sound and the triggers tell you the rest.
 
+**One switch for each new change.** Three changes to the ride arrived within hours of each other: quicker feet, falls that are physics throughout, and tracks that the board feels. When something is off, which one is it? Each now has a switch in the pause menu that puts back how it was before, and the switch goes away once the designer approves the change (`7888abb`). A test proves that "off" really is the old ride: the old reference rides still end where they used to.
+
+**The first comparison paid for itself.** A new script sends the same riders down every level before and after a change (`fe093f5`). Its first runs showed good riders at about half their speed once tracks could be felt. It was no fault in the script: a board following a thin carve, with nobody touching the controls, went from 8 m/s to under 1 in 16 metres. Every test of the tracks had passed, because none of them followed a carve for long.
+
 ## 11. The open mountain
 
 **What.** One mountain with three groomed runs and 22 lines through the trees, worn into the snow.
@@ -178,7 +182,7 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 **How it works.** No rule says "bump here". The board settles wherever the snow under it pushes back as hard as fresh snow would, so it bridges a narrow cut and drops into a wide one by itself.
 
-**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
+**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. The worst one got through the first checks, which only crossed tracks: riding along somebody's narrow carve brought the board almost to a stop. It rested a little higher on one step and a little lower on the next, sixty times a second, and each turn of the ground took some speed. The snow's firmness and the rider's load both depended on where the board had just been. They now come from the snow itself and from the load over the last moment, and scripted riders are as quick on tracks as beside them. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
 
 ## 14. The name
 

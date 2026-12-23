@@ -2,6 +2,9 @@
 #include "../core/Courses.h"
 #include "rides.h"
 #include <cstdio>
+#include <random>
+#include <array>
+#include <utility>
 #include <functional>
 using namespace board;
 
@@ -152,6 +155,31 @@ int main() {
     { BoardSim b; Ground g = slope(12, surfaces::ice()); b.reset({}, onPlane({1, 0, 0}, g.normal), 6);
       for (int i = 0; i < 360 && b.s.fall == Fall::None; ++i) b.step({b.s.balancedLean / 0.9, 0, 0.2}, g, 1.0 / 120);
       CHECK(b.s.fall == Fall::None, "ice, a light edge with lean to match: %s", name(b.s.fall)); }
+
+    std::printf("\nLow at speed\n");
+    {   // Hands that wander off the right lean and edge, and see what the ground asks for 0.2 s late, on a flat piece of snow at a steady speed. Falls a minute.
+        const auto falls = [](double speed, double soaks) {
+            double seconds = 0; int down = 0;
+            for (unsigned ride = 0; ride < 60; ++ride) {
+                std::mt19937 dice(ride); std::normal_distribution<double> any;
+                BoardSim b; b.tune.lowSoaks = soaks; b.reset({}, {1, 0, 0}, speed);
+                const double lean = 0.45, edge = std::atan(std::tan(lean) * 9.81 * b.tune.sidecut / (speed * speed)), press = std::pow(edge / b.tune.maxEdge, 1 / b.tune.triggerCurve);
+                b.s.lean = b.s.leanTarget = lean; b.s.edge = edge; b.s.braced = 1; b.s.low = lowAt(speed); b.s.sideUsual = b.tune.gravity * std::tan(lean);
+                double stick = 0, foot = 0;
+                std::array<double, 24> seen; seen.fill(lean);
+                for (int i = 0; i < 3600 && b.s.fall == Fall::None; ++i, seconds += 1.0 / 120) {
+                    stick += -stick / 40 + 0.063 * any(dice); foot += -foot / 40 + 0.063 * any(dice);
+                    b.s.vel = b.s.vel * (speed / length(b.s.vel));
+                    const double late = std::exchange(seen[size_t(i % 24)], b.s.balancedLean);
+                    b.step({std::max(-1.0, std::min(1.0, late / b.tune.maxLean + stick)), 0, std::max(0.0, std::min(1.0, press + foot))}, Ground{}, 1.0 / 120);
+                }
+                down += b.s.fall != Fall::None;
+            }
+            return down / seconds * 60;
+        };
+        const double slow = falls(8, 1), fast = falls(16, 1), stiff = falls(16, 0);
+        CHECK(fast < 1.6 * slow && stiff > 1.5 * fast, "a carve at 16 m/s is about as hard as at 8: %.1f falls a minute against %.1f, and %.1f without getting low", fast, slow, stiff);
+    }
 
     std::printf("\nQuick feet\n");
     { // A held carve, then everything thrown to the other side at once.

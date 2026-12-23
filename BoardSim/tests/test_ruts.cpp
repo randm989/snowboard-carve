@@ -3,6 +3,7 @@
 #include "Pilot.h"
 #include "../core/Snow.h"
 #include "../core/Trails.h"
+#include "../core/Daylight.h"
 #include <cstdio>
 #include <memory>
 using namespace board;
@@ -77,6 +78,41 @@ int main() {
     CHECK(square.jolt > 0.1 && fresh.jolt == 0, "a controller can tell: %.2f against %.2f", square.jolt, fresh.jolt);
     const Felt along = cross(c, 60, 0, 8, 10, track(74, 0, 0, 0.30, 0.08));
     CHECK(along.low < -0.05, "a track as wide as the board lets it down inside: %.1f cm", along.low * 100);
+    {   // Hands off, along what other riders left. The board once shook itself to a stop in a groove narrower than itself.
+        const double alone = cross(c, 60, 0, 8, 16, none).speed;
+        struct { double wide, deep, off, turn; } left[] = {{0.11, 0.075, 0, 0}, {0.11, 0.075, 0.05, 0}, {0.11, 0.075, 0.12, 0}, {0.11, 0.075, 0, 0.05}, {0.13, 0.04, 0, 0}, {0.20, 0.08, 0, 0}, {0.30, 0.08, 0, 0}};
+        for (const auto& t : left) {
+            const Felt f = cross(c, 60, 0, 8, 16, track(70, t.off, t.turn, t.wide, t.deep));
+            CHECK(f.speed > 0.97 * alone && f.speed < 1.03 * alone && f.end.fall == Fall::None, "along a groove %2.0f cm wide and %.1f deep, %2.0f cm beside its middle, turned %.2f: %.2f against %.2f m/s", t.wide * 100, t.deep * 100, t.off * 100, t.turn, f.speed, alone);
+        }
+    }
+    {   // The same rider again and again on their own line.
+        const Course l(CourseId::LongCarve);
+        Trails tracks;
+        const Daylight day{};
+        double first = 0, slowest = 99;
+        for (int run = 0; run < 5; ++run) {
+            auto snow = std::make_unique<Snow>();
+            BoardSim b;
+            Ground g = l.start();
+            snow->reset(g.point);
+            b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3);
+            Pilot p(l, skills::expert, 4);
+            Trails before = tracks;
+            double t = 0;
+            for (int i = 0; t < 60 && b.s.pos.x < 200 && b.s.fall == Fall::None; ++i, t += DT) {
+                g = l.sample(b.s.pos.x, b.s.pos.y);
+                if (i % 12 == 0) before.update(b.s.pos, *snow, day, nullptr, 0.1);
+                g = snow->under(g, b.s, b.tune, DT);
+                b.step(p(b.s, DT), g, l, DT);
+                snow->step(b.s, b.tune, g, l, DT);
+                tracks.note(run, b.s, b.tune, g, false);
+            }
+            const double mean = b.s.fall == Fall::None ? b.s.pos.x / t : 0;
+            if (run == 0) first = mean; else slowest = std::min(slowest, mean);
+        }
+        CHECK(slowest > 0.95 * first, "the fifth run down a line is as quick as the first: at least %.2f against %.2f m/s", slowest, first);
+    }
     {   // Deep snow that somebody has packed is quicker, with nothing in the code that says so.
         const Course p(CourseId::Powder);
         double at = 300; while (at < 500 && p.surfaceAt(at, p.trackCentre(at)).depth < 0.3) at += 5;

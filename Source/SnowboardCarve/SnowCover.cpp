@@ -158,7 +158,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Middle"), FLinearColor(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), 0.0f));
 		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
-		const double Clear = FMath::Max(0.0, State.pos.z - Course.hill(State.pos.x, State.pos.y));
+		const double Clear = FMath::Max(0.0, State.pos.z - Course.height(State.pos.x, State.pos.y));
 		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
 		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching;
 		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
@@ -202,7 +202,7 @@ void ASnowCover::LayPatch(const board::Course& Course)
 		for (int32 J = 0; J < PatchSide; ++J)
 		{
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
-			Points.Add(FVector(X, Y, Course.hill(X, Y)) * 100.0);
+			Points.Add(FVector(X, Y, Course.snowTop(X, Y)) * 100.0);
 			// Blue is packed snow, as on the mountain's own tiles.
 			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(Course.mountain ? 255.0 * Course.mountain->shown(X, Y) : 0.0)));
 		}

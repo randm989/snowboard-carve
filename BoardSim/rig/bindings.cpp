@@ -277,6 +277,7 @@ EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, f
     return out;
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
+EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
 EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
@@ -345,6 +346,8 @@ EXPORT(state) double* state() {
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
 // Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
 EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
+EXPORT(getUp) void getUp() { sim.s.rising = sim.s.fall != Fall::None; }
+EXPORT(cameraStyle) void cameraStyle(int i) { menu.settings.camera = camera.style = i; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
     for (int i = 0; i < rider::BoneCount; ++i) {
@@ -358,10 +361,11 @@ EXPORT(restBones) const double* restBones() {
 EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
+    animator.sunk = snow.sink;
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
-    animator.holdBack(sim.s, dt);
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
         const double v[] = {b.pos.x, b.pos.y, b.pos.z, b.turn.x, b.turn.y, b.turn.z, b.turn.w};

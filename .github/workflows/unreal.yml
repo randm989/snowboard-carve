@@ -9,7 +9,7 @@ permissions:
   contents: read
 concurrency:
   group: unreal-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # it takes long enough that frequent pushes would never let one finish
 jobs:
   unreal:
     name: Unreal build and tests
