@@ -24,12 +24,14 @@ kbd{display:inline-block;font:600 .82em/1.3 system-ui,sans-serif;padding:.1em .5
 #card.passed{background:#fdeccb;animation:warm .35s ease-out}#card.failed h1{font-size:22px;color:#a5351d}@keyframes warm{from{transform:translateX(-50%) scale(.92);opacity:.4}}@media(prefers-reduced-motion:reduce){#card.passed{animation:none}}
 .band{position:absolute;top:0;bottom:0;box-sizing:border-box;border:2px solid #3f6b3c;background:#4f6b4c55}
 @media(max-width:920px){#card,#courses{top:70px;width:calc(100vw - 32px)}.side{width:calc(50vw - 20px)}}
+/* Quiet by default: a few words on the snow, and no meters. */
+.quiet #hud,.quiet #card .bar,.quiet #title,.quiet #dots,.quiet #won{display:none!important}.quiet #card{background:none;box-shadow:none}.quiet #card.failed,.quiet #card.passed{background:#e6dbc699}
 </style></head><body>
 <div class="side" style="left:16px"><details class="p" id="lessons" name="left" open><summary>Lessons <span id="tally"></span></summary><div id="list"></div></details>
 <details class="p" id="help" name="left"><summary>Controls</summary>
 <p><b>Keyboard:</b> A and D lean your upper body, Q and E twist the board, J and L weight your feet (J <span class="leftName"></span>, L <span class="rightName"></span>), R restarts, 1 to 4 pick a path, N starts the next lesson, B goes back to free riding.</p>
 <p>Tap to add a little. Keep tapping to hold that amount, and tap faster for more. Hold the key to go all the way.</p>
-<p><b>To stop:</b> tap J and A for a light edge, hold Q to turn the board across the hill, then add more J. Or mirror it with L, D and E. Twist does little on its own.</p>
+<p><b>To stop:</b> tap J and A for a light edge, press Q to turn the board and let go before it is fully across, then add more J. Or mirror it with L, D and E. Twist does little on its own.</p>
 <p><b>Gamepad:</b> left stick leans, right stick twists, left trigger <span class="leftName"></span>, right trigger <span class="rightName"></span>, A or cross restarts, Y or triangle starts the next lesson, B or circle goes back to free riding.</p><p id="pad"></p></details></div>
 <div class="side" style="right:16px"><details class="p" id="set" name="right" open><summary>Tuning</summary>
 <label>Light <select id="light"><option>Morning<option>Midday<option>Evening<option>Snowfall</select></label>
@@ -41,6 +43,7 @@ kbd{display:inline-block;font:600 .82em/1.3 system-ui,sans-serif;padding:.1em .5
 <label>Key release speed <span id="easeV"></span><input type="range" id="ease" min="0" max="4" step="0.1" value="1.2"></label>
 <label><input type="checkbox" id="hint" checked> Show balanced lean (green)</label>
 <label><input type="checkbox" id="goofy"> Goofy stance</label>
+<label><input type="checkbox" id="learn"> Learning view: full instructions, bars and stars</label>
 <label><input type="checkbox" id="twos"> Rider moves on twos, like the trailer</label><button id="reset">Restart</button></details>
 <details class="p" id="sound" name="right"><summary>Sound</summary>
 <label>Volume<input type="range" id="volume" min="0" max="1.5" step="0.05" value="0.8"></label><label><input type="checkbox" id="mute"> Mute</label>

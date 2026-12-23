@@ -321,7 +321,7 @@ let folded = []; // panels that were open before the lesson
 function readLesson() {
   const v = doubles(sim.lessonView(), 14).slice(), text = i => words(sim.lessonText(i));
   return { id: v[0], progress: v[1], step: v[2], steps: v[3], active: v[4] > 0, passed: v[5] > 0, failed: v[6] > 0, good: v[7] > 0, stars: v[8], fault: v[9],
-    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4) };
+    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4), brief: text(5) };
 }
 let lesson = readLesson();
 try { const kept = JSON.parse(localStorage.getItem(KEEP)) ?? {}; for (let i = 0; i < LESSONS; i++) sim.lessonSetBest(i, Math.max(0, Math.min(3, kept[words(sim.lessonTitle(i))] | 0))); } catch {}
@@ -368,7 +368,7 @@ function showLesson() {
   $('card').className = 'p' + (l.passed ? ' passed' : l.failed ? ' failed' : l.good ? ' good' : '');
   $('doing').hidden = over; $('after').hidden = !over;
   if (!over) {
-    write('title', l.id + 1 + '. ' + l.title); write('say', l.say); write('fix', l.fix);
+    write('title', l.id + 1 + '. ' + l.title); write('say', $('learn').checked ? l.say : l.brief); write('fix', l.fix);
     $('done').style.width = l.progress * 100 + '%';
     if ($('dots').children.length !== l.steps) $('dots').replaceChildren(...Array.from({ length: l.steps }, () => document.createElement('i')));
     [...$('dots').children].forEach((d, i) => { d.className = i < l.step ? 'on' : i === l.step ? 'now' : ''; }); $('dots').hidden = l.steps < 2;
@@ -398,6 +398,8 @@ function tune() {
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); if (!lesson.active) choose(courseId); }; // a lesson has its own slope
 document.querySelectorAll('summary').forEach(e => { e.onclick = () => e.blur(); });
+const quiet = () => document.body.classList.toggle('quiet', !$('learn').checked);
+$('learn').onchange = e => { quiet(); showLesson(); e.target.blur(); }; quiet();
 $('twos').onchange = e => { stance(); e.target.blur(); };
 $('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
