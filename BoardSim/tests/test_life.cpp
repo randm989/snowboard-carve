@@ -83,6 +83,13 @@ int main(int count, char** given) {
         CHECK(farthest > 15 && seen[4] && seen[5], "they walk and run, up to %.0f m", farthest);
         Outing o(CourseId::BunnyHill); o.life.bearNow(); o.ride(20, 8); CHECK(o.life.bearCount() == 0, "none on the bunny hill");
     }
+    // Riding through the snowman scatters it, and a restart puts it back.
+    if (only <= 0) {
+        Outing o(CourseId::BunnyHill); CHECK(o.life.thingCount() == 1, "a snowman stands by the bunny hill");
+        const Vec3 at = o.life.thingPlace(0); const double off = at.y - o.course.trackCentre(at.x); CHECK(std::fabs(off) > 7, "%.1f m off the middle", off);
+        o.ride(at.x / 8 + 0.1, 8, off); CHECK(o.life.thingCount() == 0 && o.lumps > 6, "riding into it scatters it: %d lumps", o.lumps);
+        o.life.reset(o.sim.s); CHECK(o.life.thingCount() == 1, "and it is back next time");
+    }
     // The ride is the same with all of it going on: Life takes a const State, so there is nothing to test beyond that.
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);
     return failed != 0;

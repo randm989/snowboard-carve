@@ -17,6 +17,7 @@ struct LifeTuning {
     double shedEvery = 9;          // s between lumps of snow that fall by themselves
     double hareEvery = 50;         // s between hares
     double bearEvery = 110;        // s between bears, on the hills that have them
+    double gustEvery = 26;         // s between gusts that lift snow off the trees
     double callEvery = 32;         // s between bird calls
     double trailCell = 56;         // m; the hill is split into squares this big,
     double trailChance = 0.5;      // and this share of them has an animal's trail
@@ -40,6 +41,7 @@ public:
             squares_[square(fir.x, fir.y)].push_back(fir);
         }
         seed_ += uint32_t(c.id) * 7919u;
+        leaveThings();
     }
 
     // The light the shadows fall in. shade may be null, for full sun everywhere.
@@ -58,6 +60,10 @@ public:
         lastBrushed_ = {};
         shedWait_ = random(1.5, 4);
         callWait_ = random(6, 20);
+        gustWait_ = random(5, 20);
+        gustAt_ = 1e9;
+        for (Left& t : left_) t.gone = false;
+        for (Print& p : playPrints_) p.pressed = false;
         brushWait_ = breath_ = effort_ = trailWait_ = 0;
         for (int i = 0; i < tune.flocks + 1; ++i) {
             flocks_.push_back({});
@@ -72,6 +78,7 @@ public:
     void restored() {
         for (Trail& t : trails_) for (Print& p : t.prints) p.pressed = false;
         for (Print& p : bearPrints_) p.pressed = false;
+        for (Print& p : playPrints_) p.pressed = false;
         lumps_.clear();
     }
 
@@ -99,6 +106,8 @@ public:
         moveLumps(snow, dt);
         moveHare(snow, dt);
         moveBears(snow, dt);
+        gust(snow, dt);
+        passThings();
         layTrails(snow, dt);
         puff(s, snow, dt);
         call(dt);
@@ -126,6 +135,12 @@ public:
             drawHare(hare_);
             dim(from, hare_.pos);
             shadow(from, hare_.pos, snow);
+        }
+        for (const Left& t : left_) if (!t.gone && away(t.pos.x, t.pos.y, rider_) < 130) {
+            const size_t from = mesh.indices.size();
+            drawThing(t, snow);
+            if (t.kind == Left::Snowman) dim(from, t.pos);
+            shadow(from, t.pos + Vec3{0, 0, 0.5}, snow);
         }
         for (const Bear& b : bears_) if (away(b.pos.x, b.pos.y, rider_) < 130) {
             const size_t from = mesh.indices.size();
@@ -155,6 +170,9 @@ public:
     int bearCount() const { return int(bears_.size()); }
     Vec3 bearPlace() const { return bears_.empty() ? Vec3{} : bears_[0].pos; }
     int bearDoing() const { return bears_.empty() ? -1 : int(bears_[0].mode); }
+    int thingCount() const { int n = 0; for (const Left& t : left_) n += !t.gone; return n; }
+    Vec3 thingPlace(int i) const { return size_t(i) < left_.size() ? left_[size_t(i)].pos : Vec3{}; }
+    void gustNow() { gustWait_ = 0; }
     void bearNow(int doing = -1) { if (bears_.empty()) bearWait_ = 0; bearWish_ = doing; }
 
 private:
@@ -200,6 +218,8 @@ private:
         mutable Vec3 muzzle;            // where it was last drawn
         bool lively = false, bothered = false;
     };
+    // Left by people: a snowman, a lost mitten put up on a stick where its owner might see it.
+    struct Left { enum Kind { Snowman, Mitten } kind; Vec3 pos; double yaw, size; bool gone; };
     struct Print { double x, y, yaw, halfLong, halfWide, depth; bool pressed = false; };
     struct Trail { int i = 0, j = 0; std::vector<Print> prints; };
 
@@ -216,6 +236,10 @@ private:
     std::vector<Print> bearPrints_;
     double bearWait_ = 0;
     int bearWish_ = -1;
+    std::vector<Left> left_;
+    std::vector<Print> playPrints_;
+    double gustWait_ = 0, gustAt_ = 1e9, gustTick_ = 0;  // gustAt_: how far the gust has come, m from the rider
+    Vec3 gustWay_{0, 1, 0};
     Fir lastBrushed_;
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
@@ -608,6 +632,7 @@ private:
             }
         for (Trail& t : trails_) press(t.prints, snow);
         press(bearPrints_, snow);
+        press(playPrints_, snow);
     }
     void press(std::vector<Print>& prints, Snow& snow) const {
         const double reach = Snow::size * Snow::cell / 2 - 0.4;
@@ -697,17 +722,23 @@ private:
     void arrive() {
         const Vec3 at = rider_ + way_ * (56 + speed_);
         const Fir t = pickTree(at.x, at.y, 28, [&](const Fir& c) { return c.tall > 4 && away(c.x, c.y, rider_) > 48 && beside({c.x, c.y, 0}).off < 26; });
-        if (t.tall <= 0) return;
-        const double turn = std::atan2(rider_.y - t.y, rider_.x - t.x) + random(-1.3, 1.3), out = t.wide + 1.4;
+        const double turn = std::atan2(rider_.y - t.y, rider_.x - t.x) + random(-1.3, 1.3), out = t.wide + 2.8;
         Vec3 spot{t.x + out * std::cos(turn), t.y + out * std::sin(turn), 0};
-        if (!wild(spot.x, spot.y) || beside(spot).off < 6) return;
+        // On the mountain some clearings away from the runs always have one, for whoever goes looking.
+        bool found = false;
+        if (course.mountain) for (size_t i = 0; i < course.mountain->quiet.size(); i += 2) {
+            const auto& q = course.mountain->quiet[i];
+            const double off = away(q.x, q.y, rider_);
+            if (off > 45 && off < 105) { spot = {q.x, q.y, 0}; found = true; break; }
+        }
+        if (!found && (t.tall <= 0 || !wild(spot.x, spot.y) || beside(spot).off < 6)) return;
         spot.z = ground(spot.x, spot.y);
         const int cubs = random() < 0.3 ? 1 + int(random() < 0.4) : 0;
-        const double tone = random(0.05, 0.13), yaw = random(-pi, pi);
+        const double tone = random(0.17, 0.27), yaw = random(-pi, pi);
         for (int i = 0; i <= cubs; ++i) {
             Bear b;
             const double round = yaw + 2.2 * i;
-            b.pos = i ? spot + Vec3{std::cos(round), std::sin(round), 0} * 1.7 : spot;
+            b.pos = i ? spot + Vec3{std::cos(round), std::sin(round), 0} * 2.5 : spot;
             b.pos.z = ground(b.pos.x, b.pos.y);
             b.yaw = b.aim = i ? random(-pi, pi) : yaw;
             b.size = i ? random(0.42, 0.5) : random(0.9, 1.1);
@@ -770,7 +801,7 @@ private:
         b.wait -= dt;
         if (mother) {  // keeps close, a little behind, and plays when she stops
             const double round = mother->yaw + pi + (number % 2 ? 0.55 : -0.7);
-            const Vec3 to = mother->pos + Vec3{std::cos(round), std::sin(round), 0} * (1.9 * mother->size) - b.pos;
+            const Vec3 to = mother->pos + Vec3{std::cos(round), std::sin(round), 0} * (2.5 * mother->size) - b.pos;
             const double gap = std::hypot(to.x, to.y);
             if (gap > (b.speed > 0.1 ? 0.5 : 1.6)) {
                 b.aim = std::atan2(to.y, to.x);
@@ -858,6 +889,97 @@ private:
     static Gait gait(const Bear& b) {
         const double r = clamp((b.speed / (0.45 + 0.55 * b.size) - 1.6) / 4, 0, 1);
         return {r, (1.25 + 2.1 * r) * b.size, 0.64 - 0.34 * r, {0, 0.25 + 0.25 * r, 0.5 - 0.37 * r, 0.75 - 0.12 * r}};
+    }
+
+    // ---------- wind ----------
+    // A gust crosses the hill, and each tree lets go of a little fine snow as it passes.
+    void gust(Snow& snow, double dt) {
+        if (gustAt_ > 34) {
+            if ((gustWait_ -= dt) > 0) return;
+            gustWait_ = tune.gustEvery * random(0.5, 1.6);
+            const double turn = std::atan2(way_.y, way_.x) + (random() < 0.5 ? 1 : -1) * random(0.6, 1.5);
+            gustWay_ = {std::cos(turn), std::sin(turn), 0};
+            gustAt_ = -34;
+            gustTick_ = 0;
+        }
+        if ((gustTick_ -= dt) > 0) return;
+        const double from = gustAt_, speed = 11, tick = 0.14;
+        gustTick_ += tick;
+        gustAt_ += speed * tick;
+        int most = 5;
+        treesNear(rider_.x + way_.x * 12, rider_.y + way_.y * 12, 30, [&](const Fir& t) {
+            const double d = (t.x - rider_.x) * gustWay_.x + (t.y - rider_.y) * gustWay_.y;
+            if (d < from || d >= gustAt_ || most-- <= 0) return;
+            const double z = ground(t.x, t.y);
+            for (int i = 0; i < 9; ++i) {
+                const double up = random(0.35, 0.98), out = t.wide * (1 - up);
+                snow.sift({t.x + random(-out, out), t.y + random(-out, out), z + t.tall * up}, gustWay_ * random(2, 5) + Vec3{random(-0.5, 0.5), random(-0.5, 0.5), random(-0.4, 0.7)}, random(0.8e-5, 5e-5));
+            }
+        });
+    }
+
+    // ---------- left by people ----------
+    void leaveThings() {
+        if (course.mountain) return;
+        const int id = int(course.id);
+        const auto luck = [&](int k) { return chance(id, k, 501); };
+        const auto put = [&](Left::Kind kind, double x, double off, double size) {
+            const double side = luck(int(kind)) < 0.5 ? -1 : 1, y = course.trackCentre(x) + side * off;
+            for (double ax : {-0.8, 0.0, 0.8}) if (!clear(x + ax, y) || course.featureAt(x + ax, y) >= 0) return false;
+            bool free = true;
+            treesNear(x, y, 3, [&](const Fir&) { free = false; });
+            if (!free) return false;
+            left_.push_back({kind, {x, y, ground(x, y)}, pi + (luck(9) - 0.5) * 1.2, size, false});
+            return true;
+        };
+        // Where families go. The snowman looks up the hill, at whoever is coming.
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom) {
+            for (int i = 0; i < 12; ++i) {
+                const double x = course.length * (0.14 + 0.3 * luck(20 + i));
+                if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;
+                const Vec3 at = left_.back().pos;
+                const double out = at.y < course.trackCentre(x) ? -1 : 1;
+                angel(at.x + 3.6, at.y + out * 1.7, pi + 0.45 * out);
+                if (course.id == CourseId::BunnyHill) angel(at.x + 4.3, at.y + out * 3.8, pi + 0.7 * out, 0.72);  // and a smaller one
+                walk(at.x + 1.0, at.y + out * 0.5, at.x + 2.4, at.y + out * 1.2);
+                break;
+            }
+        }
+        if (course.id == CourseId::LongCarve || course.id == CourseId::TreeRun || course.id == CourseId::Frost || course.id == CourseId::FallingLeaf)
+            for (int i = 0; i < 12; ++i) if (put(Left::Mitten, course.length * (0.3 + 0.4 * luck(60 + i)), 6 + 5 * luck(80 + i), 1)) break;
+    }
+    // Somebody lay down here and waved their arms and legs. The feet are toward yaw.
+    void angel(double x, double y, double yaw, double k = 1) {
+        const double c = std::cos(yaw), s = std::sin(yaw);
+        const auto part = [&](double along, double across, double turn, double l, double w, double d) {
+            playPrints_.push_back({x + (c * along - s * across) * k, y + (s * along + c * across) * k, yaw + turn, l * k, w * k, d});
+        };
+        part(0, 0, 0, 0.34, 0.19, 0.075);
+        part(-0.55, 0, 0, 0.13, 0.12, 0.07);
+        for (double side : {-1.0, 1.0}) {
+            for (int i = 0; i < 8; ++i) { const double a = side * (0.95 + 0.17 * i); part(-0.26 + 0.40 * std::cos(a), side * 0.12 + 0.40 * std::sin(a), a, 0.33, 0.085, 0.05); }
+            for (int i = 0; i < 5; ++i) { const double a = side * (0.08 + 0.11 * i); part(0.26 + 0.46 * std::cos(a), side * 0.06 + 0.46 * std::sin(a), a, 0.44, 0.09, 0.05); }
+        }
+    }
+    void walk(double x0, double y0, double x1, double y1) {  // in boots
+        const double far = std::hypot(x1 - x0, y1 - y0), yaw = std::atan2(y1 - y0, x1 - x0);
+        int n = 0;
+        for (double d = 0; d < far; d += 0.38, ++n) {
+            const double side = n % 2 ? 0.12 : -0.12;
+            playPrints_.push_back({x0 + d * std::cos(yaw) - side * std::sin(yaw), y0 + d * std::sin(yaw) + side * std::cos(yaw), yaw, 0.15, 0.065, 0.06});
+        }
+    }
+    // Ride through the snowman and that is the end of it.
+    void passThings() {
+        for (Left& t : left_) {
+            if (t.gone || t.kind != Left::Snowman || speed_ < 1.5 || away(t.pos.x, t.pos.y, rider_) > 0.75 || rider_.z > t.pos.z + 1.2 * t.size) continue;
+            t.gone = true;
+            for (int i = 0; i < 16; ++i) {
+                const double up = random(0.2, 1.4) * t.size;
+                dropLump(t.pos + Vec3{random(-0.3, 0.3), random(-0.3, 0.3), up}, way_ * (speed_ * random(0.35, 1.05)) + Vec3{random(-1.8, 1.8), random(-1.8, 1.8), random(0.5, 3.2)}, random(0.05, 0.15), 0);
+            }
+            hear(Flump, t.pos, 1, 14);
+        }
     }
 
     // ---------- breath ----------
@@ -1043,8 +1165,8 @@ private:
     }
 
     void drawBear(const Bear& b, const Snow& snow) {
-        const double k = b.size, c = std::cos(b.yaw), s = std::sin(b.yaw), tone = b.tone, dark = tone * 0.7;
-        const int fine = away(b.pos.x, b.pos.y, rider_) < 40 ? 2 : 1;
+        const double k = b.size, c = std::cos(b.yaw), s = std::sin(b.yaw), tone = b.tone, dark = tone * 0.62;
+        const int fine = away(b.pos.x, b.pos.y, rider_) < 24 && k > 0.6 ? 2 : 1;
         const Vec3 way{c, s, 0}, flat{-s, c, 0}, up{0, 0, 1};
         const auto mix = [](const Vec3& a, const Vec3& z, double t) { return a + (z - a) * t; };
         const auto on = [&](const Vec3& p, double high) { return Vec3{p.x, p.y, ground(p.x, p.y) + snow.heightAt(p.x, p.y) + high}; };
@@ -1126,6 +1248,39 @@ private:
         }
     }
 
+    void drawThing(const Left& t, const Snow& snow) {
+        const Vec3 up{0, 0, 1}, f{std::cos(t.yaw), std::sin(t.yaw), 0}, r{-f.y, f.x, 0};
+        const double k = t.size;
+        const Vec3 foot = t.pos + up * snow.heightAt(t.pos.x, t.pos.y);
+        if (t.kind == Left::Mitten) {
+            const Vec3 top = foot + up * 1.05 + r * 0.06;
+            limb(foot - up * 0.1, top, 0.016, 0.06);
+            limb(foot + up * 0.62, foot + up * 0.80 + r * 0.17, 0.010, 0.06);
+            const double sway = 0.12 * std::sin(clock_ * 1.9);
+            const Vec3 u = up * std::cos(sway) + f * std::sin(sway);
+            blob(top + u * 0.05, r, u, {0.065, 0.04, 0.11}, 0.24, 0.18);
+            blob(top + r * 0.075 + u * 0.02, r, u, {0.03, 0.028, 0.055}, 0.24, 0.18);
+            blob(top - u * 0.06, r, u, {0.062, 0.045, 0.03}, 0.75, 0.7);  // the cuff
+            return;
+        }
+        blob(foot + up * (0.34 * k), f, up, {0.45 * k, 0.46 * k, 0.40 * k}, 0.9, 0.84, 0, 2);
+        blob(foot + up * (0.86 * k) + r * (0.02 * k), f, up, {0.32 * k, 0.33 * k, 0.29 * k}, 0.9, 0.84, 0, 2);
+        const Vec3 head = foot + up * (1.28 * k) + r * (0.03 * k);
+        blob(head, f, up, {0.21 * k, 0.21 * k, 0.20 * k}, 0.9, 0.84, 0, 2);
+        for (double side : {-1.0, 1.0}) {
+            blob(head + f * (0.19 * k) + r * (side * 0.075 * k) + up * (0.05 * k), f, up, {0.02 * k, 0.026 * k, 0.026 * k}, 0.02, 0.02);
+            const Vec3 arm = foot + up * (0.95 * k) + r * (side * 0.28 * k), hand = arm + (r * (side * 0.50) + up * (side > 0 ? 0.30 : 0.06) + f * 0.08) * k;
+            limb(arm, hand, 0.014, 0.05);
+            limb(hand - r * (side * 0.10 * k), hand + (up * 0.13 + r * (side * 0.02)) * k, 0.010, 0.05);
+            limb(hand - r * (side * 0.06 * k), hand + (f * 0.11 + r * (side * 0.05)) * k, 0.010, 0.05);
+        }
+        limb(head + f * (0.17 * k) - up * (0.01 * k), head + f * (0.36 * k) - up * (0.03 * k), 0.018, 0.10);  // a twig for a nose
+        for (int i = 0; i < 3; ++i) blob(foot + up * ((0.72 + 0.13 * i) * k) + f * ((0.30 + 0.012 * i) * k), f, up, {0.02, 0.028, 0.028}, 0.02, 0.02);
+        for (int i = -2; i <= 2; ++i) blob(head + f * (0.185 * k) + r * (i * 0.032 * k) - up * ((0.085 - 0.012 * i * i) * k), f, up, {0.014, 0.014, 0.014}, 0.02, 0.02);
+        blob(head + up * (0.17 * k) - f * (0.02 * k), f, up, {0.20 * k, 0.20 * k, 0.09 * k}, 0.12, 0.10);  // a wool hat
+        blob(head + up * (0.27 * k) - f * (0.03 * k), f, up, {0.055 * k, 0.055 * k, 0.05 * k}, 0.55, 0.5);
+    }
+
     // Somebody on every fourth chair or so going up, with a board hanging off one foot.
     void drawPassengers(double seconds) {
         for (int i = 0; i < scenery.chairCount(); ++i) {
@@ -1140,6 +1295,20 @@ private:
                 const double swing = 0.22 * std::sin(seconds * (1.5 + 0.7 * chance(i, k, 80)) + i * 2 + k), look = 0.9 * std::sin(std::floor(seconds / 3.1 + i + k * 0.5) * 1.9);
                 const Vec3 seat = Vec3{p.x, p.y, p.z} + r * side - up * 2.88 + f * 0.05;
                 blob(seat + up * 0.30, up, f * -1, {0.34, 0.21, 0.15}, tone, tone);
+                // Half of them wave to somebody they see riding below.
+                const bool waves = chance(i, k, 81) < 0.5 && std::hypot(p.x - rider_.x, p.y - rider_.y) < 60 && std::fmod(seconds + 9 * chance(i, k, 82), 9.0) < 3.2;
+                for (double arm : {-1.0, 1.0}) {
+                    const Vec3 joint = seat + up * 0.52 + r * (arm * 0.2);
+                    if (waves && arm > 0) {
+                        const Vec3 elbow = joint + r * 0.2 + up * 0.14, hand = elbow + up * 0.27 + r * (0.16 * std::sin(seconds * 9));
+                        limb(joint, elbow, 0.055, tone);
+                        limb(elbow, hand, 0.05, tone);
+                    } else {
+                        const Vec3 elbow = joint - up * 0.24 + r * (arm * 0.05) + f * 0.06;
+                        limb(joint, elbow, 0.055, tone);
+                        limb(elbow, elbow + f * 0.25 - r * (arm * 0.1), 0.05, tone);
+                    }
+                }
                 blob(seat + up * 0.74, f * std::cos(look) + r * std::sin(look), up, {0.12, 0.11, 0.13}, 0.05, 0.12);
                 for (double leg : {-1.0, 1.0}) {
                     const Vec3 hip = seat + r * (leg * 0.1), knee = hip + f * 0.46, foot = knee - up * 0.46 + f * (swing * (leg > 0 ? 1 : 0.7));
