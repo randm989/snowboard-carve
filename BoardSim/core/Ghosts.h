@@ -108,7 +108,7 @@ public:
         const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo)));
         if (there <= 0) return;
         const size_t from = mesh.vertices.size();
-        rider::drawRider(mesh, animator_, s, outfit(), far < 24 ? 2 : far < 65 ? 1 : 0);
+        rider::drawRider(mesh, animator_, s, outfit(), far < 24 ? 2 : far < 65 ? 1 : 0, s.sink);  // as deep in soft snow as the board was
         // Ink that has nearly dried: pale, and with bare paper showing through as it thins.
         size_t to = from;
         for (size_t i = from; i + 2 < mesh.vertices.size(); i += 3) {
