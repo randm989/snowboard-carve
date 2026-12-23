@@ -48,5 +48,9 @@ if [ ${#in[@]} -gt 0 ] && ! bash "$tools/core-tests.sh" >"$tools/tests"; then
 	done
 fi
 echo "In the batch ($(git rev-parse --short HEAD)):"; printf '  %s\n' "${in[@]:-nothing}"
+version() { git show "$1:BoardSim/core/Together.h" | grep -oE 'int version = [0-9]+'; }
+if ! git diff --quiet origin/ink-rider HEAD -- BoardSim/tests/rides.inc BoardSim/core/Together.h && [ "$(version origin/ink-rider)" = "$(version HEAD)" ]; then
+	echo "Look: the ride or the messages between friends changed since ink-rider, and Together::version did not."
+fi
 echo "Left out:"; printf '  %s\n' "${out[@]:-nothing}"
 [ ${#out[@]} -eq 0 ]
