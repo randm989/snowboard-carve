@@ -104,6 +104,7 @@ private:
 	std::string FoundTrail; // what to say about the worn line last found
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
+	FVector Astray = FVector::ZeroVector; // how far a fallen body lies from the ride, eased, in centimetres
 	double CameraTime = 0.0; // s since the camera last turned
 	bool bFellBefore = false;
 	double Steepness = 0.0; // of the course that stands

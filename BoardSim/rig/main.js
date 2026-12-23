@@ -298,13 +298,13 @@ function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vi
 
 // ---------- run ----------
 let lastFall = 0, paused = true, muted = false;
-const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
+const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3(), astray = new THREE.Vector3(), PELVIS = 4, middle = new THREE.Vector3();
 function settle() { // the rider has just been put somewhere
   if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
   if (chosen) sim.startOn(startAt[0], startAt[1], 5);
-  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
+  const s = read(); up.copy(s.up); camFrom.copy(s.pos); astray.set(0, 0, 0); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
@@ -337,9 +337,12 @@ function draw(s, dt) {
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
   const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
   if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
-  camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
+  // A body thrown clear of the board stays in the middle of the picture.
+  if (s.fall) middle.copy(bones[PELVIS].position).applyQuaternion(rider.quaternion).setY(0); else middle.set(0, 0, 0);
+  astray.lerp(middle, 1 - Math.exp(-dt / 0.2)); middle.copy(s.pos).add(astray);
+  camera.position.copy(middle).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
-  camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
+  camera.lookAt(middle.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
