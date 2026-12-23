@@ -30,7 +30,8 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     vary();
     BoardSim b;
     const Ground at = c.sample(0, c.startY + vary() * std::min(3.0, c.trackHalf(0) * 0.4));
-    b.reset(at.point, onPlane({1, 0.1 * vary(), 0}, at.normal), 2 + vary());
+    const double aim = 0.1 * vary(), push = vary();  // one at a time: compilers differ in which argument they work out first
+    b.reset(at.point, onPlane({1, aim, 0}, at.normal), 2 + push);
     PilotOptions o;
     o.handsOff = r.handsOff;
     o.lane = r.lane;
