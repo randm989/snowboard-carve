@@ -2,7 +2,7 @@
 // file from your own computer, to try a recording or a generated sound in the ride.
 import glide from '../../Sound/glide.wav'; import hold from '../../Sound/hold.wav'; import scrub from '../../Sound/scrub.wav';
 import slipping from '../../Sound/slipping.wav'; import biting from '../../Sound/biting.wav'; import hard from '../../Sound/hard.wav';
-import wind from '../../Sound/wind.wav'; import caught from '../../Sound/caught.wav';
+import powder from '../../Sound/powder.wav'; import wind from '../../Sound/wind.wav'; import caught from '../../Sound/caught.wav';
 import landed from '../../Sound/landed.wav'; import puffed from '../../Sound/puffed.wav'; import clapped from '../../Sound/clapped.wav';
 import washed from '../../Sound/washed.wav'; import thrown from '../../Sound/thrown.wav'; import slammed from '../../Sound/slammed.wav';
 import crumpled from '../../Sound/crumpled.wav'; import knocked from '../../Sound/knocked.wav';
@@ -16,7 +16,7 @@ const LOOPS = [
   { name: 'Gliding', url: glide, gain: 0.9, board: true }, { name: 'Holding an edge', url: hold, gain: 1.2, board: true },
   { name: 'Scrubbing', url: scrub, gain: 1.2, board: true }, { name: 'Edge slipping', url: slipping, gain: 1, board: true, warns: true },
   { name: 'Edge biting', url: biting, gain: 1, board: true, warns: true }, { name: 'Ice and metal', url: hard, gain: 1, board: true },
-  { name: 'Wind', url: wind, gain: 0.35 }];
+  { name: 'Wind', url: wind, gain: 0.35 }, { name: 'Deep snow', url: powder, gain: 1, board: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked], LIFE = [flutter, flump, call];
 const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck];

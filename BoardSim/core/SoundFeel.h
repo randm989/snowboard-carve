@@ -7,22 +7,33 @@
 //   slipping  leaning further than the edge holds, or the edge starting to break loose
 //   biting    the edge or a heap of snow pushing harder than the lean can match, or a fast skid
 //             about to lose the edge that keeps it from tripping
-// In the air only the wind is left.
+// Deep snow has a sound of its own, which takes over from gliding and holding.
+// In the air only the wind is left. In a fall the board and the body are heard only while they are
+// on the snow: the host says so with touch().
 #pragma once
 #include "BoardSim.h"
 #include <iterator>
 
 namespace board {
 
+// What of a fallen rider is on the snow. rider::touching (RiderSnow.h) works it out from the pose.
+struct Touching {
+    double board = 1, body = 0;            // 0 clear of it, 1 on it
+    double boardSpeed = 0, bodySpeed = 0;  // along the snow, m/s
+    double into = 0;                       // how fast the body is going down into the snow, m/s
+};
+
 class SoundFeel {
 public:
-    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, LoopCount };
+    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, LoopCount };
     double level[LoopCount] = {};  // 0..1
     double pitch = 1;              // playback speed for the loops that come from the board
 
     // Hits, 0..1, set for the one update in which they happen. A landing is shared out by what is
     // under the board: Landed for packed snow, Puffed for deep snow, Clapped for ice and metal.
-    // Each kind of fall has its own, in the order of Fall. Going over the nose is Puffed and OverEdged together.
+    // Each kind of fall has its own, heard when the body meets the snow, in the order of Fall. A body
+    // that is thrown up and lands again is Puffed.
+    // Going over the nose is Puffed and OverEdged together.
     enum Hit { Caught, Landed, Puffed, Clapped, WashedOut, OverEdged, CaughtEdge, Crumpled, Collided, HitCount };
     double hit[HitCount] = {};
 
@@ -38,6 +49,9 @@ public:
 
     void reset() { *this = SoundFeel{}; }
 
+    // Once a frame, after the pose. Without it a fallen rider is taken to be on the snow throughout.
+    void touch(const Touching& t) { touching_ = t; told_ = true; }
+
     void update(const State& s, const Surface& under, double dt) {
         std::fill(std::begin(hit), std::end(hit), 0.0);
         const bool up = s.fall == Fall::None;
@@ -52,6 +66,9 @@ public:
             want[Glide] = snow * moving * (0.25 + 0.45 * rise(speed, 1, 12)) * (1 - 0.8 * std::min(1.0, 2 * held)) * (1 - s.skid);
             want[Hold] = snow * moving * std::min(1.0, 1.4 * held);
             want[Scrub] = snow * s.skid * across * std::min(1.0, 0.35 + 1.3 * force);
+            const double deep = snow * rise(under.loose, 1.0, 1.4);
+            want[Powder] = deep * std::min(1.0, want[Glide] + want[Hold]);
+            want[Glide] *= 1 - deep; want[Hold] *= 1 - deep;
             want[Hard] = (1 - snow) * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
 
             // Which way the rider is out of balance: past the lean the ground supports, or short of it.
@@ -69,6 +86,8 @@ public:
             want[Slipping] = std::max(warning * over, 0.8 * loosening);
             // Snow running over a buried nose drags like a catch does, and louder as it goes under.
             want[Biting] = std::max(std::max(s.catching ? 1.0 : 0.0, 0.9 * rise(noseWarning(s), 0.1, 0.8)), std::max(warning * (1 - over), std::max(heap, 0.8 * thin)));
+        } else if (!up && told_) {
+            want[Scrub] = std::max(0.8 * touching_.body * rise(touching_.bodySpeed, 0.2, 7), 0.6 * touching_.board * rise(touching_.boardSpeed, 0.2, 7));
         } else if (!s.airborne) {
             want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
         }
@@ -84,22 +103,33 @@ public:
 
         sinceCaught_ += dt;
         if (up && s.catching && !wasCatching_ && speed > 1 && sinceCaught_ > rest) hit[Caught] = std::min(1.0, 0.3 + speed / 12), sinceCaught_ = 0;
-        if (!s.airborne && wasAirborne_ && airTime_ > 0.08) {
+        if (up && !s.airborne && wasAirborne_ && airTime_ > 0.08) {
             const double hard = std::min(1.0, 0.25 * rise(airTime_, 0.1, 0.4) + std::max(0.0, falling_) / 12), deep = snow * rise(under.loose, 0.9, 1.4);
             hit[Puffed] = hard * deep;
             hit[Landed] = hard * std::max(0.0, snow - deep);
             hit[Clapped] = hard * (1 - snow);
         }
-        if (!up && wasUp_) {
-            const double hard = std::min(1.0, 0.4 + speed / 12);
-            if (s.fall == Fall::OverNose) hit[OverEdged] = 0.6 * hard, hit[Puffed] = hard;  // thrown, but into something soft
-            else hit[WashedOut + int(s.fall) - 1] = hard;
-        }
-        if (s.airborne) falling_ = -dot(s.vel, s.up), airTime_ = s.airTime;
+        if (!up && wasUp_) awaited_ = true, clear_ = 0, thrownAt_ = speed;
+        if (!up) {
+            // A trunk is hit there and then. Anything else is heard as the body comes down.
+            if (awaited_ && (!told_ || s.fall == Fall::Collided || touching_.body > 0.5)) awaited_ = false, fallen(s.fall, thrownAt_);
+            else if (!awaited_ && told_ && touching_.body > 0.5 && clear_ > 0.12) hit[Puffed] = std::min(1.0, falling_ / 5);
+            if (touching_.body < 0.2) clear_ += dt, falling_ = std::max(0.0, touching_.into);
+            else if (touching_.body > 0.5) clear_ = 0;
+        } else awaited_ = false;
+        if (up && s.airborne) falling_ = -dot(s.vel, s.up), airTime_ = s.airTime;
         wasUp_ = up; wasCatching_ = s.catching; wasAirborne_ = s.airborne;
     }
 
 private:
+    void fallen(Fall kind, double speed) {
+        const double hard = std::min(1.0, 0.4 + speed / 12);
+        if (kind == Fall::OverNose) hit[OverEdged] = 0.6 * hard, hit[Puffed] = hard;  // thrown, but into something soft
+        else hit[WashedOut + int(kind) - 1] = hard;
+    }
+    Touching touching_;
+    double clear_ = 0, thrownAt_ = 0;  // how long the body has been off the snow, s, and the speed it fell at
+    bool told_ = false, awaited_ = false;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;
