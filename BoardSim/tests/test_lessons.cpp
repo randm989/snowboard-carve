@@ -42,6 +42,7 @@ struct Hands {
         return v[i];
     }
 };
+static int lines = 0, flashes = 0;  // advice shown, and gone before it could be read
 struct Result { LessonView view; State s; double t; std::string result, tip, said; };
 
 static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys = false, unsigned seed = 1, double shaky = 0.02, double patience = 90, Device device = Device::Keyboard) {
@@ -54,13 +55,18 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
     State seen[19]; for (auto& s : seen) s = b.s;
     Result r;
     const double heel = goofy ? 1 : -1;
-    int i = 0;
+    int i = 0, since = 0; std::string shown;
     for (; i < patience * 120 && lessons.running(); ++i) {
         seen[i % 19] = b.s;
         const Want w = pilot(seen[(i + 1) % 19], lessons.view(), heel, i / 120.0);
         const double feet = hands.move(0, w.edge * w.side, 1 / 120.0), lean = hands.move(1, w.lean * w.side * b.s.travel, 1 / 120.0), twist = hands.move(2, w.twist, 1 / 120.0);
         b.step({lean, std::max(0.0, -feet), std::max(0.0, feet), twist}, course.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
+        const int was = lessons.view().step;
         lessons.update(b.s, 1.0 / 120);
+        if (shown != lessons.view().fix) {
+            if (!shown.empty() && lessons.running() && was == lessons.view().step) { ++lines; flashes += i - since < 1.0 * 120; }
+            shown = lessons.view().fix; since = i;
+        }
         if (std::getenv("TRACE") && i % 60 == 0) std::printf("%5.1f st%d p%.2f x%5.1f y%5.1f v%4.1f ang%4.0f edge%5.2f lean%5.2f bal%5.2f str%.2f skid%.2f in %.2f %.2f %.2f  %s\n", i / 120.0, lessons.view().step, lessons.view().progress, b.s.pos.x - at.x, b.s.pos.y, length(b.s.vel), look(b.s, heel).angle * 57.3, b.s.edge * heel, b.s.lean * heel, b.s.balancedLean * heel, b.s.strain, b.s.skid, feet, lean, twist, lessons.view().fix);
         if (*lessons.view().fix && r.said.find(lessons.view().fix) == std::string::npos) r.said += std::string(" | ") + lessons.view().fix;
     }
@@ -220,6 +226,8 @@ int main(int argc, char** argv) {
         }
         CHECK(std::min({ok[0], ok[1], ok[2]}) >= 10, "%-25s controller %2d, keys %2d, goofy %2d, %4.1f s, %.1f stars %s", Lessons::titleOf(id), ok[0], ok[1], ok[2], secs / std::max(1, ok[0]), stars / std::max(1, ok[0]), why.c_str());
     }
+
+    std::printf("      advice shown to them %d times, gone within a second %d times\n", lines, flashes);
 
     std::printf("\nNothing is passed by accident, out of 20:\n");
     for (int id = 0; id < Lessons::Count; ++id) {
