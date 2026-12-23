@@ -61,7 +61,7 @@ public:
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
 	void ReturnToSpot();
 	/** What to say about saved spots, and how strongly. */
-	const board::SavedSpots& GetSpots() const { return Spots; }
+	const board::SavedSpots& GetSpots() const { return *Spots; }
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
 	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
@@ -88,7 +88,7 @@ private:
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
 	board::Coach Coach;
-	board::SavedSpots Spots;
+	TUniquePtr<board::SavedSpots> Spots = MakeUnique<board::SavedSpots>(); // too big to be part of the pawn
 	FDualSensePad DualSense;
 	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
