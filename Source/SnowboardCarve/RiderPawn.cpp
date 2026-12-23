@@ -68,13 +68,6 @@ void ARiderPawn::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error, TEXT("No rider model. Run Look/make_look.py with the models in SourceArt."));
 	}
-	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
-	{
-		UMaterialInstanceDynamic* Ink = UMaterialInstanceDynamic::Create(PostProcess, this);
-		// -inkcheck shows the picture before it is inked, for setting the light.
-		Ink->SetScalarParameterValue(TEXT("Check"), FParse::Param(FCommandLine::Get(), TEXT("inkcheck")) ? 1.0f : 0.0f);
-		Camera->PostProcessSettings.AddBlendable(Ink, 1.0f);
-	}
 }
 
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
@@ -118,6 +111,7 @@ void ARiderPawn::ResetRide()
 {
 	board::LessonStart From;
 	From.x = 0.0;
+	From.y = Course->GetCourse()->startY;
 	From.speed = StartSpeed;
 	if (Lessons.current() >= 0)
 	{
@@ -148,8 +142,8 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return;
 	}
-	const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
-	for (int32 Index = 0; Index < 4; ++Index)
+	const FKey Numbers[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine, EKeys::Zero, EKeys::Hyphen};
+	for (int32 Index = 0; Index < FMath::Min<int32>(UE_ARRAY_COUNT(Numbers), board::levelCount); ++Index)
 	{
 		if (Player->WasInputKeyJustPressed(Numbers[Index]))
 		{
@@ -239,7 +233,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Course = *Found;
 		int32 First = 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, 4));
+		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
 		int32 Lesson = 0; // counted from 1 here, like the courses
 		if (FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson))
 		{

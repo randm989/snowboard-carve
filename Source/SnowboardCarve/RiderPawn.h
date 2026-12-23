@@ -84,7 +84,7 @@ private:
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	double Steepness = 0.0; // of the course that stands
-	int32 CourseNumber = 0; // 1 to 4 once one is chosen
+	int32 CourseNumber = 0; // 1 or more once one is chosen
 
 	UPROPERTY() TObjectPtr<ATestCourse> Course;
 	UPROPERTY() TObjectPtr<UPoseableMeshComponent> Figure; // rider and board

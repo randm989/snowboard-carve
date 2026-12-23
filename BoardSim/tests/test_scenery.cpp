@@ -1,0 +1,63 @@
+// Checks the mountain around each course. See ../README.md for how to run it.
+#include "../core/Scenery.h"
+#include <cstdio>
+#include <cstring>
+using namespace board;
+
+static int failures = 0;
+static void check(bool ok, int course, const char* what) {
+    if (!ok) { std::printf("FAIL course %d: %s\n", course, what); ++failures; }
+}
+
+int main() {
+    for (int id = 0; id < levelCount; ++id) {
+        const Course course{CourseId(id)};
+        const Scenery s(course), again(course);
+        size_t props = 0;
+        bool outside = true, onLand = true, same = s.trees.size() == again.trees.size();
+        for (int k = 0; k < Scenery::KindCount; ++k) {
+            props += s.placements[k].size();
+            same = same && s.placements[k].size() == again.placements[k].size() &&
+                   !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
+            for (const Placement& p : s.placements[k]) {
+                outside = outside && std::fabs(p.y) >= Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8);
+                const double off = p.z - s.land(p.x, p.y);
+                onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : 0.35);  // towers have deep feet
+            }
+            for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
+        }
+        for (const TreePlace& t : s.trees) {
+            outside = outside && (std::fabs(t.y) > Course::halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
+            onLand = onLand && std::fabs(t.z - s.land(t.x, t.y)) < 0.35;
+        }
+        check(outside, id, "something stands on the run");
+        check(onLand, id, "something floats or is buried");
+        check(same, id, "a second build differs");
+        // The land is the hill where the hill is drawn, and carries straight on from its edge.
+        bool joined = true;
+        for (double x = -25; x < course.length + 120; x += 1.7)
+            for (double y : {-62.0, 62.0, -30.0, 5.0}) {
+                joined = joined && std::fabs(s.land(x, y) - course.hill(x, y)) < 1e-9;
+                joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < 0.05;
+            }
+        check(joined, id, "the land leaves a step at the hill's edge");
+        double top = -1e9;
+        for (double y = -200; y <= 200; y += 10) top = std::max(top, s.land(course.length + 260, y) - s.land(course.length + 120, y));
+        check(top < -20, id, "the land does not drop away past the finish");
+        bool hung = s.chairCount() > 0;
+        for (int i = 0; i < s.chairCount(); ++i)
+            for (double t : {0.0, 33.3, 500.0}) {
+                const Placement p = s.chairAt(i, t), q = s.chairAt(i, t + 0.01);
+                hung = hung && p.z - 3.1 > s.land(p.x, p.y) + 1 && std::fabs(std::fabs(q.x - p.x) - 0.02) < 0.011;
+            }
+        check(hung, id, "a chair drags on the snow or jumps");
+        const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
+        size_t beside = s.trees.size();  // the course decides how many stand on the run
+        for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
+        check(beside > 150 && beside <= 750 && rocks <= 160 && s.landMesh.vertices.size() < 7000, id, "over budget");
+        std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
+                    s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
+    }
+    if (!failures) std::printf("all scenery checks passed\n");
+    return failures != 0;
+}

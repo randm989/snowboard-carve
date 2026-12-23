@@ -1,59 +1,115 @@
-// Test courses as plain functions of position, shared by the browser page and Unreal.
-// x runs downhill and y to the right, in metres. Rough shapes for comparing board feel.
+// The levels as plain functions of position, shared by the browser page and Unreal.
+// x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
-#include "BoardSim.h"
-#include <vector>
+#include "Layout.h"
+#include "levels/BoarderCross.h"
+#include "levels/BunnyHill.h"
+#include "levels/CatTrack.h"
+#include "levels/FallingLeaf.h"
+#include "levels/Frost.h"
+#include "levels/Gully.h"
+#include "levels/LongCarve.h"
+#include "levels/Park.h"
+#include "levels/TopToBottom.h"
+#include "levels/TreeRun.h"
+#include "levels/Wall.h"
 
 namespace board {
 
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross };
+// Numbers other files rely on: add new ones at the end.
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom };
 
-// A shape standing on the hill, over the rectangle x0..x1, y0..y1.
-struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk } kind;
-    double x0, x1, y0, y1;
-    double height;  // at its highest, above the hill
-    Surface surface;
+struct Level {
+    CourseId id;
+    const char* key;      // never changes, for saved progress
+    const char* name;
+    const char* teaches;  // a few words
+    const char* note;     // one sentence for a menu
+    Layout (*layout)();
 };
+
+// In the order a new rider should meet them.
+inline constexpr Level levels[] = {
+    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill},
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steep steps with a rest between them. Slide down sideways on one edge.", levels_::fallingLeaf},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "A wide run that rolls from side to side, with room for big turns.", levels_::longCarve},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow, nearly flat road. Small mistakes catch an edge.", levels_::catTrack},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
+    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of blue ice.", levels_::frost},
+    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Too steep to point it straight down. Scrub speed in every turn.", levels_::wall},
+    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes down the left, jumps down the right. Ride metal flat.", levels_::park},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow, small bumps, and trees that close in further down.", levels_::treeRun},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with rollers between them. The blue bank is icy.", levels_::boarderCross},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "One long run from the summit to the lodge.", levels_::topToBottom},
+};
+inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
+inline const Level& levelOf(CourseId id) {
+    for (const Level& l : levels) if (l.id == id) return l;
+    return levels[0];
+}
 
 class Course {
 public:
-    static constexpr double halfWidth = 45;
+    static constexpr double halfWidth = 45;  // nothing solid stands further out than this
 
     CourseId id;
-    double length = 400;
+    double length;                    // the finish line
+    double startY;
     std::vector<Feature> features;
+    std::vector<Section> sections;    // in order down the hill
+    std::vector<Pole> poles;
 
-    explicit Course(CourseId which, double steepness = 1) : id(which) {
-        const double degrees[] = {8, 10, 12, 7};
-        fall_ = std::tan(degrees[int(which)] * steepness / 57.29578);
-        if (which == CourseId::Park) buildPark();
-        if (which == CourseId::TreeRun) buildTrees();
+    explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
+        length = l_.length;
+        startY = l_.startY;
+        features = l_.features;
+        sections = l_.sections;
+        plant();
+        putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
                 if (bins_.size() <= b) bins_.resize(b + 1);
                 bins_[b].push_back(int(i));
             }
+        // Height lost by each metre, so that the pitch can be in degrees.
+        drop_.push_back(0);
+        for (int i = 0; i < int(length) + 400; ++i) {
+            const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
+            drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
+        }
     }
 
     // The hill without its features.
     double hill(double x, double y) const {
-        double z = -fall_ * x;
-        if (id == CourseId::TreeRun) z += 0.18 * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33) * fade(x, 10, 30);
-        if (id == CourseId::BoarderCross) {
-            // A channel that swings from side to side, so the outside of every turn is a bank.
-            const double off = std::fabs(y - trackCentre(x));
-            const double edge = 9;
-            z += off < edge ? 0.028 * off * off : 0.028 * edge * (2 * off - edge);
-            for (double start : {92.0, 202.0, 312.0}) {
-                const double u = x - start;  // three rollers where the track crosses over
-                if (u > 0 && u < 24) z += 0.4 * (1 - std::cos(u * 2 * pi / 8)) / 2;
-            }
+        double z = -dropTo(x) - l_.tilt(x) * y;
+        const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
+        if (bank != 0) {
+            const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
+            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (rise - wide / 2);
+        }
+        const double chop = l_.chop(x);
+        if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
+        for (const Rollers& r : l_.rollers) {
+            const double u = x - r.x0;
+            if (u > 0 && u < r.count * r.spacing) z += r.height * (1 - std::cos(u * 2 * pi / r.spacing)) / 2;
+        }
+        for (const Mound& m : l_.mounds) {
+            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
+            if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
         return z;
     }
 
-    double trackCentre(double x) const { return 12 * std::sin(x * 2 * pi / 110) * fade(x, 0, 40); }
+    double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
+    double trackHalf(double x) const { return l_.half(x); }    // half its width
+    // Steepness along the line without banks and bumps, degrees.
+    double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
+
+    const Section* sectionAt(double x) const {
+        const Section* found = nullptr;
+        for (const Section& s : sections) if (s.x <= x) found = &s;
+        return found;
+    }
 
     // Topmost feature at a spot, or -1.
     int featureAt(double x, double y) const {
@@ -72,14 +128,16 @@ public:
     Surface surfaceAt(double x, double y) const {
         const int f = featureAt(x, y);
         if (f >= 0) return features[size_t(f)].surface;
-        if (id == CourseId::TreeRun) return surfaces::powder;
-        if (iceAt(x, y) > 0) return mix(surfaces::groomed, surfaces::ice(), iceAt(x, y));
-        return surfaces::groomed;
+        Surface s = l_.snow;
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
+        return s;
     }
 
-    // How icy the hill is, 0..1. One bank of the boarder cross is scraped partway to ice.
-    double iceAt(double x, double) const {
-        return id == CourseId::BoarderCross ? 0.6 * fade(x, 232, 240) * (1 - fade(x, 268, 276)) : 0;
+    // How icy the hill is, 0..1, for drawing.
+    double iceAt(double x, double y) const {
+        double ice = 0;
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        return ice;
     }
 
     Ground sample(double x, double y) const {
@@ -90,16 +148,37 @@ public:
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaceAt(x, y)};
     }
+    Ground start() const { return sample(0, startY); }
 
 private:
     static constexpr double pi = 3.14159265358979;
-    double fall_ = 0;
+    Layout l_;
+    double steepness_;
+    std::vector<double> drop_;
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
-    static double fade(double v, double from, double to) {
-        const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from)));
+    static double ease(double t) {
+        t = std::max(0.0, std::min(1.0, t));
         return t * t * (3 - 2 * t);
+    }
+    static double cover(const Patch& p, double x, double y) {
+        const double in = std::min(std::min(x - p.x0, p.x1 - x), std::min(y - p.y0, p.y1 - y));  // blends across its edge
+        return p.amount * ease(in / p.blend + 0.5);
+    }
+
+    // Drop per metre. After the finish the hill levels off and then climbs, to bring riders to rest.
+    double fallAt(double x) const {
+        const double level = 1 - ease((x - length - 5) / 35), up = ease((x - length - 40) / 50);
+        return std::tan(l_.pitch(x) * steepness_ / 57.29578) * level - 0.14 * up;
+    }
+    double dropTo(double x) const {
+        if (x <= 0) return fallAt(0) * x;
+        const size_t i = size_t(x);
+        if (i + 1 >= drop_.size()) return drop_.back() + fallAt(x) * (x - double(drop_.size() - 1));
+        const double t = x - double(i);  // the exact slope at whole metres, so steps in height or slope never show
+        const double a = drop_[i], b = drop_[i + 1], da = fallAt(double(i)), db = fallAt(double(i) + 1);
+        return a + t * (da + t * (3 * (b - a) - 2 * da - db + t * (da + db - 2 * (b - a))));
     }
 
     double heightOn(int f, double x, double y) const {
@@ -121,37 +200,27 @@ private:
         return 0;
     }
 
-    // Boxes down the left, jumps down the right, open snow between them.
-    void buildPark() {
-        length = 330;
-        auto box = [&](double x, double y, double len, double width, double h) {
-            features.push_back({Feature::Lead, x - 6, x, y - width / 2 - 0.4, y + width / 2 + 0.4, h + 0.02, surfaces::groomed});
-            features.push_back({Feature::Box, x + 0.15, x + 0.15 + len, y - width / 2, y + width / 2, h, surfaces::metal});
-        };
-        auto jump = [&](double x, double y, double len, double h) {
-            features.push_back({Feature::Ramp, x - len, x, y - 2.5, y + 2.5, h, surfaces::groomed});
-        };
-        box(45, -6, 9, 1.6, 0.3);
-        box(105, -6, 9, 1.2, 0.35);
-        box(165, -6, 12, 0.9, 0.4);
-        box(230, -6, 9, 0.6, 0.4);
-        jump(50, 6, 6, 0.5);
-        jump(115, 6, 7, 0.8);
-        jump(185, 6, 8, 1.1);
-        jump(255, 6, 8, 1.4);
-    }
-
-    void buildTrees() {
-        unsigned seed = 11;
+    // Trees and rocks, on a loose grid so that none stand on top of each other.
+    void plant() {
+        unsigned seed = l_.seed;
         auto random = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
         for (double x = 28; x < length + 60; x += 7) {
             for (double y = -halfWidth + 3; y < halfWidth - 3; y += 7) {
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
-                const double open = 1 - 0.55 * fade(x, 28, 160);  // trees close in further down
-                if (kind > open * 0.75) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
-                else if (kind < 0.05) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
+                const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
+                const double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
+                if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
+                else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
             }
         }
+    }
+
+    void putPoles() {
+        if (l_.marked)
+            for (double x = 14; x < length; x += 13.75)
+                for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
+        const double half = std::min(10.0, l_.half(length));
+        for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});
     }
 };
 
