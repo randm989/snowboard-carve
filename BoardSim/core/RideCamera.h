@@ -1,8 +1,9 @@
 // RideCamera: where the ride is watched from. Standard C++17, no engine dependency. It reads the
 // ride and the course and never changes them; the host only copies `eye`, `target`, `fov` and `roll`.
 //
-// In open country it sits low and close behind the rider. When trees crowd the way ahead, or the
-// ground hides it, it moves back and up so the line can be read. `tightness` decides that from what
+// In open country it sits close behind the rider and looks over their head down the hill, with the
+// board near the bottom of the picture: what is ahead matters more than snow already ridden. When
+// trees crowd the way ahead, or the ground hides it, it moves back and up so the line can be read. `tightness` decides that from what
 // stands and rises ahead at the speed of the ride; no level is named anywhere. It goes up in good
 // time, waits before it comes down, and comes down slowly, so it never swings between two trees.
 #pragma once
@@ -14,28 +15,36 @@ namespace board {
 // One way to frame the ride. Metres along and above the slope, seen from the rider.
 struct Shot {
     double back, up;      // where the eye is
-    double ahead, lift;   // what it looks at
+    double foot;          // how far below the middle of the picture the board stands: 0 the middle, 1 the bottom edge
+    double lead;          // how far it turns from the rider to the way the ride is going, 0 to 1
     double fov;           // from top to bottom of the picture, degrees
     double trail, look;   // s that the eye, and what it looks at, lag behind a turn
 };
 
 class RideCamera {
 public:
-    enum Style { Terrain, Carving, Low, High, Steady, StyleCount };
+    enum Style { DownHill, Shoulder, IntoTurn, Above, Middle, Steady, StyleCount };
     static const char* nameOf(int which) {
-        static const char* names[] = {"Suits the terrain", "Leans with the turn", "Low and close", "High and wide", "Steady"};
+        static const char* names[] = {"Down the hill", "Close behind", "Into the turn", "From above", "Rider in the middle", "Steady"};
         return names[which];
     }
     static const char* aboutOf(int which) {
-        static const char* about[] = {"Low in the open, and up and back when trees or bumps crowd the way ahead.", "The same, and it banks a little into each turn.",
-            "Always near the snow, for the feel of the edge.", "Always up and back, to plan a line.", "The first camera. It never changes."};
+        static const char* about[] = {"Over the rider's head, with the way ahead filling the picture. Goes up and back among trees.", "Nearer the snow and the rider, still looking ahead.",
+            "Swings toward where you are turning, so the rider moves aside and the turn opens up.", "High and tilted down, to plan a line.", "Low in the open, with the rider in the middle.", "The first camera. It never changes."};
         return about[which];
     }
 
-    int style = Terrain;
-    Shot low{3.7, 1.35, 3.5, 0.45, 56, 0.55, 0.30};
-    Shot high{6.8, 4.1, 7.0, 0.0, 56, 0.60, 0.35};
-    Shot fallen{4.8, 2.6, 0.4, 0.1, 56, 0.55, 0.30};
+    // Each style has a view for open country and one for tight places.
+    struct Pair { Shot open, tight; };
+    int style = DownHill;
+    Pair shots[Steady] = {
+        {{3.1, 2.55, 0.71, 0.50, 56, 0.55, 0.30}, {4.7, 4.1, 0.71, 0.50, 56, 0.60, 0.35}},
+        {{2.7, 1.85, 0.73, 0.50, 58, 0.55, 0.30}, {4.0, 3.3, 0.73, 0.50, 58, 0.60, 0.35}},
+        {{3.2, 2.55, 0.70, 1.00, 58, 1.00, 0.20}, {4.7, 4.1, 0.70, 1.00, 58, 0.90, 0.22}},
+        {{4.0, 4.4, 0.70, 0.50, 56, 0.60, 0.35}, {4.9, 5.6, 0.70, 0.50, 56, 0.60, 0.35}},
+        {{3.7, 1.35, 0.43, 0.49, 56, 0.55, 0.30}, {6.8, 4.1, 0.49, 0.51, 56, 0.60, 0.35}},
+    };
+    Shot fallen{4.6, 2.9, 0.20, 0.1, 56, 0.55, 0.30};  // clear of the words along the bottom
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
@@ -44,8 +53,8 @@ public:
     // A rider who hits a tree ends up under its branches, where no view reaches. The host draws the
     // tree at this spot thinner, by 0 to 1.
     double thinX = 0, thinY = 0, thin = 0;
-    double tightness = 0;      // 0 low to 1 high, as it is now
-    double crowd = 0, hidden = 0;  // why: trees ahead, and ground ahead that only the high view sees
+    double tightness = 0;      // 0 the open view to 1 the tight one, as it is now
+    double crowd = 0, hidden = 0;  // why: trees ahead, and ground ahead that only the tight view sees
 
     // The rider has been put somewhere. `facing` is the way to look until the ride has a direction.
     void restart(const State& s, const Vec3& facing, const Course& course) {
@@ -132,7 +141,7 @@ private:
     double wasFov_ = 62, wasRoll_ = 0, blend_ = 1;
     double fall_ = 0, swingTo_ = 0, lift_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
     double wanted_ = 0, coming_ = 0, held_ = 0, sinceTight_ = 0;
-    int style_ = Terrain;
+    int style_ = DownHill;
 
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     static double mix(double a, double b, double t) { return a + (b - a) * t; }
@@ -170,8 +179,7 @@ private:
             if (a > 0 && a < twice && b < wide) later += (1 - b / wide) * (1 - ease((a / twice - 0.5) * 2));
         });
         // Walk down the way ahead, and see which of it each view could look at over what stands before it.
-        const Shot& l = low;
-        const Shot& h = high;
+        const Pair& pair = shots[style < Steady ? style : Middle];
         const double z = s.pos.z, slope = slope_.at;
         double lowest[2] = {-1e9, -1e9}, seen[2] = {0, 0}, all = 0;
         const double step = std::max(1.0, v * 0.2);
@@ -179,7 +187,7 @@ private:
             const double d = i * step, g = ground(course, s.pos.x + c * d, s.pos.y + n * d) - z, weight = i * 0.2 < 2.2 ? 1 : 0.5;
             all += weight;
             for (int k = 0; k < 2; ++k) {
-                const Shot& shot = k ? h : l;
+                const Shot& shot = k ? pair.tight : pair.open;
                 const double angle = (g - (shot.up - shot.back * slope)) / (d + shot.back);
                 if (angle > lowest[k] - 0.004) seen[k] += weight;
                 lowest[k] = std::max(lowest[k], angle);
@@ -228,15 +236,16 @@ private:
         down_ += ((up ? 0 : 1) - down_) * (1 - std::exp(-dt / 0.5));
         fallTime_ = up ? 0 : fallTime_ + dt;
         swing_.to(swingTo_, up ? 0.5 : 0.7, dt);
-        const double bank = style == Carving && up ? std::max(-1.0, std::min(1.0, s.sideForce * s.travel)) * 5 : 0;
+        const double bank = style == IntoTurn && up ? std::max(-1.0, std::min(1.0, s.sideForce * s.travel)) * 3 : 0;
         roll_ += (bank - roll_) * (1 - std::exp(-dt / 0.45));
     }
     static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
 
     Shot now() const {
-        const double t = style == Low ? 0 : style == High ? 1 : tight_.at, d = ease(down_), fast = ease((speed_ - 7) / 14);
-        const auto of = [&](double Shot::*m) { return mix(mix(low.*m, high.*m, t), fallen.*m, d); };
-        return {of(&Shot::back) + 0.6 * fast * (1 - d), of(&Shot::up), of(&Shot::ahead), of(&Shot::lift), of(&Shot::fov) + 8 * fast * (1 - d), of(&Shot::trail), of(&Shot::look)};
+        const Pair& pair = shots[style < Steady ? style : Middle];
+        const double t = tight_.at, d = ease(down_), fast = ease((speed_ - 7) / 14);
+        const auto of = [&](double Shot::*m) { return mix(mix(pair.open.*m, pair.tight.*m, t), fallen.*m, d); };
+        return {of(&Shot::back) + 0.6 * fast * (1 - d), of(&Shot::up), of(&Shot::foot), of(&Shot::lead), of(&Shot::fov) + 8 * fast * (1 - d), of(&Shot::trail), of(&Shot::look)};
     }
 
     // Behind a spot, turned `swing` round it.
@@ -313,8 +322,13 @@ private:
             eye = eyeAt(middle, shot, swing_.at);
             eye.z += lift_;
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
-            target = middle + Vec3{std::cos(look_.at), std::sin(look_.at), slope_.at} * shot.ahead + Vec3{0, 0, shot.lift};
             fov = shot.fov;
+            // Tilted so that the board stands where the shot wants it, however high the eye had to go.
+            const Vec3 away = middle - eye;
+            const double lens = std::tan(fov / 2 / 57.29578);
+            const double tilt = std::atan2(-away.z, std::hypot(away.x, away.y)) - std::atan(shot.foot * lens);
+            const double to = std::atan2(away.y, away.x), turn = std::max(-0.36, std::min(0.36, wrap(look_.at - to) * shot.lead));
+            target = eye + Vec3{std::cos(to + turn) * std::cos(tilt), std::sin(to + turn) * std::cos(tilt), -std::sin(tilt)} * 8;
             roll = roll_;
         }
         if (blend_ < 1) {  // on the way from the last style
@@ -326,7 +340,7 @@ private:
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
         }
         eye.z += shake;
-        tightness = style == Low ? 0 : style == High ? 1 : tight_.at;
+        tightness = tight_.at;
     }
 };
 

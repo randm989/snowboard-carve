@@ -142,8 +142,8 @@ if (asked('menus')) {
   s = await tap(page, 9, 30); check(s.paused, 'Options on a gamepad holds it too'); await shot(page, 'pause-pad');
   s = await tap(page, 1); check(!s.paused, 'and Circle lets it go');
   await unplug(page);
-  await press(page, 'c', 5); check((await saved(page)).includes('camera=1'), 'C changes the camera'); await shot(page, 'camera-changed');
-  await tap(page, 14); await unplug(page); check((await saved(page)).includes('camera=0'), 'and the d-pad changes it back');
+  await press(page, 'c', 5); check((await saved(page)).includes('shot=1'), 'C changes the camera'); await shot(page, 'camera-changed');
+  await tap(page, 14); await unplug(page); check((await saved(page)).includes('shot=0'), 'and the d-pad changes it back');
 
   // Settings, from the pause menu.
   await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 2); // each screen remembers its row, and goes round
