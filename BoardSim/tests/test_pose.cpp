@@ -272,17 +272,18 @@ int main() {
     // Beside a tree the body ends up next to the trunk, not in it, the ride stays with it, and then it lies still.
     {
         const board::Course course(board::CourseId::TreeRun);
-        int falls = 0, inside = 0, creeping = 0;
+        int falls = 0, inside = 0, creeping = 0, raised = 0;
         double strayed = 0;
         for (const board::Feature& f : course.features) {
             if (f.kind != board::Feature::Trunk || f.x0 < 40 || falls >= 60) continue;
+            const int kind = 1 + (falls + falls / 5) % 4;  // every kind on every side
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, speed = 4 + falls * 7 % 9;
             board::BoardSim sim;
             const board::Ground start = course.sample(x - 1.5 - speed / 4, y - 0.7 + 0.35 * (falls % 5));
             sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
             Animator rider(falls % 2);
             for (int i = 0; i < 4; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
-            sim.s.fall = board::Fall(1 + falls % 4);
+            sim.s.fall = board::Fall(kind);
             sim.s.lean = falls % 4 < 2 ? 0.8 : -0.8;
             ++falls;
             Vec3 lay;
@@ -294,6 +295,12 @@ int main() {
                 if (i == 420) lay = rider.ragdoll().middle();
             }
             creeping += length(rider.ragdoll().middle() - lay) > 0.1;
+            double low = 9;  // the board's lowest corner
+            for (const Vec3& tip : {Vec3{0.77, 0, 0.09}, Vec3{-0.77, 0, 0.09}, Vec3{0.59, 0.145, 0}, Vec3{0.59, -0.145, 0}, Vec3{-0.59, 0.145, 0}, Vec3{-0.59, -0.145, 0}}) {
+                const Vec3 at = rider.ragdoll().at(Ragdoll::Deck, tip);
+                low = std::min(low, at.z - course.hill(at.x, at.y));
+            }
+            raised += low > 0.15;
             bool in = false;
             for (Bone b : {Pelvis, Spine3, Head}) {
                 const Vec3& p = rider.pose[b].pos;
@@ -303,6 +310,7 @@ int main() {
             inside += in;
         }
         check(falls == 60 && inside == 0, std::to_string(inside) + " bodies came to rest inside a trunk");
+        check(raised <= 1, std::to_string(raised) + " bodies came to rest with the board in the air");
         check(creeping <= 2, std::to_string(creeping) + " bodies were still creeping after 7 s");
         check(strayed < 6.5, "the ride left the body behind by " + std::to_string(strayed) + " m");
     }

@@ -736,14 +736,19 @@ private:
         // Held only once it is down, or a body could be left standing on its head.
         const auto above = [&](int part, Bone b) { const Vec3 p = doll_.at(part, bones[b].rest); return dot(p - ground(p).point, s.up); };
         const double hipsUp = above(Ragdoll::Hips, Pelvis);
-        const bool down = (hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.42 && still_ > 2);
+        double boardUp = 9;  // its lowest corner
+        for (const Vec3& tip : {Vec3{0.77, 0, 0.09}, Vec3{-0.77, 0, 0.09}, Vec3{0.59, 0.145, 0}, Vec3{0.59, -0.145, 0}, Vec3{-0.59, 0.145, 0}, Vec3{-0.59, -0.145, 0}}) {
+            const Vec3 p = doll_.at(Ragdoll::Deck, tip);
+            boardUp = std::min(boardUp, dot(p - ground(p).point, s.up));
+        }
+        const bool down = boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 1.5));
         doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
         const Vec3 lean = doll_.at(Ragdoll::Deck, bones[Board].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
         const Vec3 level = lean - s.up * dot(lean, s.up);
-        const double upended = smooth((dot(lean, s.up) - 0.35) / 0.3) * smooth((fallTime_ - 0.9) / 0.3);
-        doll_.topple = unit(length(level) > 0.05 ? level : front) * (20 * upended);
+        const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
+        doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended);
         doll_.middleSpeed = s.vel;
         doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
