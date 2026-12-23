@@ -45,7 +45,8 @@ public:
     void reset() { count_ = 0; fallen_ = false; begin(); }
 
     void record(const State& s, const Input& in, double dt) {
-        if (fallen_) return;
+        if (fallen_ && s.fall != Fall::None) return;
+        if (fallen_) reset();  // back on their feet
         dt_ = dt;
         if (s.fall != Fall::None) { fallen_ = true; end_ = s; begin(); return; }
         if (log_.empty()) log_.resize(kept);
