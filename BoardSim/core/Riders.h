@@ -105,7 +105,8 @@ public:
         int tick = 0;                      // steps until the ground is looked at again
         std::vector<Shape::Vertex> drawn;  // how they looked at the last pose, for those further off
         Vec3 drawnAt, drawnHand;
-        double drawnAge = 0;
+        double drawnAge = 0, left = 0;  // s since they were let go
+        bool seen = false;         // in the last picture
         std::vector<float> path;  // y at each metre of x, for those who follow
         uint32_t luck = 1;
         double random() { luck = luck * 1664525u + 1013904223u; return double(luck >> 8) / 16777216.0; }
@@ -132,6 +133,7 @@ public:
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         people_.clear();
+        leaving_.clear();
         events.clear();
         trails.clear();
         alone_ = alone;
@@ -156,6 +158,7 @@ public:
         struck = false;
         nudge = 0;
         for (size_t i = 0; i < people_.size();) if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) drop(i); else ++i;
+        leaving_.clear();
     }
 
     // After each step of the player's ride, with the same time step.
@@ -183,7 +186,7 @@ public:
             s.pos = p.before + (s.pos - p.before) * blend;
             const Vec3 off = s.pos - eye;
             const double away = length(off);
-            const bool seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
+            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
@@ -191,18 +194,31 @@ public:
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (!seen) p.drawn.clear();
-            else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow); p.drawn.clear(); }
+            else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
+        }
+        // Whoever was let go in plain sight rides on a little and thins away.
+        for (size_t i = 0; i < leaving_.size();) {
+            Person& p = *leaving_[i];
+            State& s = p.sim.s;
+            if ((p.left += dt) > 0.8) { leaving_[i] = std::move(leaving_.back()); leaving_.pop_back(); continue; }
+            s.pos = s.pos + s.vel * dt;
+            if (!s.airborne) s.pos.z = course.height(s.pos.x, s.pos.y);
+            drawGuest(p.animator, p.outfit, s, p.sink, snow, eye, 1 - p.left / 0.8);
+            ++i;
         }
     }
     // Somebody from elsewhere, such as a friend on another machine, in the same ink and with a shadow. After draw().
-    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye) {
-        paint(body, outfit, sink, s, length(s.pos - eye), snow);
+    // `there` is how much of them to show, 0 to 1.
+    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye, double there = 1) {
+        const size_t from = mesh.vertices.size();
+        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye));
+        rider::thin(mesh, from, there);
     }
 
 private:
     const Course& course;
-    std::vector<std::unique_ptr<Person>> people_;
+    std::vector<std::unique_ptr<Person>> people_, leaving_;
     Daylight day_ = daylights[0];
     const ShadeMap* shade_ = nullptr;
     State me_;
@@ -226,6 +242,7 @@ private:
         const int id = people_[i]->id;
         for (auto& p : people_) if (p->leader == id) { p->leader = -1; p->pupil = false; }
         trails.forget(id);
+        if (people_[i]->seen) leaving_.push_back(std::move(people_[i]));
         people_[i] = std::move(people_.back());
         people_.pop_back();
     }
@@ -639,7 +656,7 @@ private:
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
         const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
         if ((p.tick ^= 1) != 0) {  // every other step is enough: the snow fills in the way between
-            const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : 0;
+            const double deep = near ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : s.sink;  // further off the ride itself says how deep
             p.sink += (deep - p.sink) * 2 * dt / 0.05;
         }
         trails.note(p.id, s, p.sim.tune, g, near);
@@ -816,10 +833,11 @@ private:
         p.wake = {};
         p.wantsStop = p.flying = false;
         p.aside = 0;
-        p.sink = p.pop = 0;
+        p.pop = 0;
     }
     void stay(Person& p, double dt) {
         p.wait -= dt;
+        p.sink *= std::exp(-dt / 0.4);  // up out of the hole
         p.energy = part(p.energy + 0.02 * dt);
         p.heart = part(p.heart + 0.02 * dt);
         if (p.home) return;
@@ -1013,13 +1031,14 @@ private:
             mesh.indices[i] = unsigned(i);
         }
     }
-    void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow) {
+    void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow, double there = 1) {
         const int detail = away < 24 ? 2 : away < 65 ? 1 : 0;
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
+        rider::thin(mesh, from, there);  // the shadow stays
         if (away < 95) shadow(body, outfit, sink, s, snow, lit, away < 14 ? 1 : 0, detail == 0 ? from : size_t(-1));
     }
     // Down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
