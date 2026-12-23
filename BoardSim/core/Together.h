@@ -16,7 +16,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 4;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 5;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
@@ -225,7 +225,7 @@ private:
         other_ = r.get(2) != version;
         const int kind = int(r.get(1));
         visit_ = uint32_t(r.get(4));
-        return !r.good || (other_ && kind != Hello && kind != Old) ? 0 : kind;
+        return !r.good || (other_ && kind > Old) || (other_ && (kind == Welcome || kind == Full)) ? 0 : kind;  // another version may look, ask and be told
     }
     void say(const std::string& words, double linger = 0) { note = words; noted = now_ + linger; }
     void end(const std::string& why, double linger = 0) { leave(); say(why, linger); }
