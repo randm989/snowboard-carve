@@ -39,7 +39,7 @@ int main() {
         for (int i = 0; i < int(ride.seconds * 60); ++i) {
             const double t = i * dt, wave = t < ride.wait ? 0 : ride.period > 0 ? std::sin((t - ride.wait) * 6.283185307179586 / ride.period) : 1;
             const board::Input in{ride.lean * wave, wave > 0 ? ride.left * wave : ride.right * -wave, wave > 0 ? ride.right * wave : ride.left * -wave, ride.twist * wave};
-            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, in, sim.tune, dt);
             holdsTogether(rider, ride.name);
             if (i > 0 && sim.s.fall == board::Fall::None) {
@@ -49,26 +49,49 @@ int main() {
             head = rider.pose[Head].pos; hand = rider.pose[HandL].pos;
         }
     }
-    // Losing balance, the arms and chest go the other way, so the body shows the player which side to lean to.
+    // Losing balance, the rider fights for it with the feet where they are. Over the toes the hips go
+    // back and the hands and head go forward, over the heels the hands go forward too, and the arms
+    // circle. Saved, it all goes away again. Past saving, the hands go where the fall will land.
     for (bool goofy : {false, true}) for (int side : {-1, 1}) for (double middle : {-0.4, 0.0, 0.4}) {
+        const double face = goofy ? -1 : 1;
+        const bool toes = side * face > 0;
         board::State s;
         board::Tuning tune;
         s.load = tune.gravity;
         s.vel = {8, 0, 0};
         s.lean = s.balancedLean = middle;
         Animator rider(goofy);
-        const auto hands = [&] { return (rider.pose[HandL].pos.y + rider.pose[HandR].pos.y) / 2; };
+        const std::string where = std::string(toes ? "over the toes" : "over the heels") + " from a lean of " + std::to_string(middle) + (goofy ? ", goofy" : "");
+        // Toward the toes, from the board.
+        const auto hands = [&] { return (rider.pose[HandL].pos.y + rider.pose[HandR].pos.y) / 2 * face; };
+        const auto part = [&](Bone b) { return rider.pose[b].pos.y * face; };
         for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
-        const double before = hands();
+        const double handsBefore = hands(), hipsBefore = part(Pelvis), headBefore = part(Head);
         s.balancedLean = middle - side * 0.3;  // the same body, with the support gone from under it
         s.strain = 1;
-        double moved = 0;
-        for (int i = 0; i < 60; ++i) {
+        double handsMoved = 0, hipsMoved = 0, headMoved = 0, low = 9, high = -9;
+        for (int i = 0; i < 100; ++i) {
             rider.update(s, {}, tune, dt);
             holdsTogether(rider, "toppling");
-            if (i == 24) moved = (hands() - before) * side;
+            if (i < 40) continue;
+            handsMoved += (hands() - handsBefore) / 60; hipsMoved += (part(Pelvis) - hipsBefore) / 60; headMoved += (part(Head) - headBefore) / 60;
+            low = std::min(low, rider.pose[HandL].pos.z); high = std::max(high, rider.pose[HandL].pos.z);
         }
-        check(moved < -0.15, "toppling " + std::string(side < 0 ? "left" : "right") + " from a lean of " + std::to_string(middle) + ": the arms did not go the other way");
+        check(handsMoved > 0.03, where + ": the hands went " + std::to_string(handsMoved) + " m forward");
+        if (toes) check(hipsMoved < -0.06 && headMoved > hipsMoved + 0.12, where + ": the hips went " + std::to_string(hipsMoved) + " and the head " + std::to_string(headMoved));
+        check(high - low > 0.2, where + ": the arms circle only " + std::to_string(high - low) + " m");
+        Animator saved = rider;
+        s.strain = 0; s.balancedLean = middle;
+        for (int i = 0; i < 90; ++i) saved.update(s, {}, tune, dt);
+        const double left = (saved.pose[HandL].pos.y + saved.pose[HandR].pos.y) / 2 * face - handsBefore;
+        check(std::fabs(left) < 0.03, where + ": a save leaves the hands " + std::to_string(left) + " m off");
+        s.strain = 2; s.balancedLean = middle - side * 0.3; s.leanRate = 2.5 * side;
+        for (int i = 0; i < 40 && std::fabs(s.lean) < 1.15; ++i) { s.lean += s.leanRate * dt; rider.update(s, {}, tune, dt); }
+        const Quat chest = rider.pose[Spine3].turn;
+        for (Bone b : {HandL, HandR}) {
+            const Vec3 hand = chest.inverse() * (rider.pose[b].pos - rider.pose[Spine3].pos);
+            check(toes ? hand.y > 0.25 && hand.z > 0.05 : hand.y < 0.12 && hand.z < 0.05, where + ": a hand meets the snow from " + std::to_string(hand.y) + ", " + std::to_string(hand.z));
+        }
     }
     // The sole meets the snow. Its underside, bent the way the model is, across weights and edges.
     for (double edge : {0.0, 0.3, -0.6, 0.9}) for (double weight : {0.0, 1.0, 1.6}) {
@@ -161,8 +184,8 @@ int main() {
         check(off[0] == 0 && off[3] == 0, "other riders pay for it too");
     }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
-    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
-    for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {
+    const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
+    for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) {
         const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes");
         board::State s;
         board::Tuning tune;
@@ -184,10 +207,10 @@ int main() {
     }
     // Real falls at speed on real ground, bumps, banks and trees included. The body lands on the
     // snow, stays with the ride, ends up still, and is the same every time.
-    std::array<std::array<Vec3, 4>, 11> shapes{};
+    std::array<std::array<Vec3, 4>, 13> shapes{};
     for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun, board::CourseId::Park}) {
         const board::Course course(id);
-        for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
+        for (int kind = 1; kind <= 6; ++kind) for (int side : {-1, 1}) for (double speed : {2.0, 7.0, 13.0}) {
             const std::string where = std::string(names[kind]) + (side < 0 ? " heels" : " toes") + " at " + std::to_string(int(speed)) + " m/s on level " + std::to_string(int(id));
             const board::Ground start = course.sample(20, 1);
             board::BoardSim sim;
@@ -199,7 +222,7 @@ int main() {
             Vec3 hips;
             double moved = 0, deepest = 0, astray = 0;
             for (int i = 0; i < 540; ++i) {
-                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
                 rider.update(sim.s, {}, sim.tune, dt, false, &course);
                 if (i == 30) again = rider;  // as a saved spot would
                 else if (i > 30 && i < 90) again.update(sim.s, {}, sim.tune, dt, false, &course);
@@ -223,7 +246,7 @@ int main() {
         }
     }
     // Each kind has to read as itself, both ways. A crumple or a collision goes the same way from either edge.
-    for (int side : {0, 1}) for (int a = 1; a <= 5; ++a) for (int b = a + 1; b <= 5; ++b) {
+    for (int side : {0, 1}) for (int a = 1; a <= 6; ++a) for (int b = a + 1; b <= 6; ++b) {
         double apart = 0;
         for (size_t i = 0; i < 4; ++i) apart += length(shapes[size_t(a * 2 + side - 1)][i] - shapes[size_t(b * 2 + side - 1)][i]);
         check(apart > 0.8, std::string(names[a]) + " and " + names[b] + " look alike: " + std::to_string(apart));
@@ -240,11 +263,62 @@ int main() {
         sim.s.lean = 0.6;
         double hands = 9;
         for (int i = 0; i < 90 && !rider.ragdoll().touched; ++i) {
-            for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, {}, sim.tune, dt, false, &course);
             hands = std::min({hands, rider.pose[HandL].pos.z, rider.pose[HandR].pos.z});
         }
         check(rider.ragdoll().touched && hands < 0.12, "a hand does not meet the snow before the body: " + std::to_string(hands));
+    }
+    // Beside a tree the body ends up next to the trunk, not in it, the ride stays with it, and then it lies still.
+    {
+        const board::Course course(board::CourseId::TreeRun);
+        int falls = 0, inside = 0, creeping = 0, raised = 0, twitching = 0, standing = 0;
+        double strayed = 0;
+        for (const board::Feature& f : course.features) {
+            if (f.kind != board::Feature::Trunk || f.x0 < 40 || falls >= 60) continue;
+            const int kind = 1 + (falls + falls / 5) % 4;  // every kind on every side
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, speed = 4 + falls * 7 % 9;
+            board::BoardSim sim;
+            const board::Ground start = course.sample(x - 1.5 - speed / 4, y - 0.7 + 0.35 * (falls % 5));
+            sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
+            Animator rider(falls % 2);
+            for (int i = 0; i < 4; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);
+            sim.s.fall = board::Fall(kind);
+            sim.s.lean = falls % 4 < 2 ? 0.8 : -0.8;
+            ++falls;
+            Vec3 lay;
+            double fastest = 0;
+            for (int i = 0; i < 600; ++i) {
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
+                rider.update(sim.s, {}, sim.tune, dt, false, &course);
+                rider.holdBack(sim.s, dt);
+                if (rider.ragdoll().awake) strayed = std::max(strayed, length(rider.ragdoll().middle() - sim.s.pos));
+                if (i == 420) lay = rider.ragdoll().middle();
+                if (i == 180) standing += rider.pose[Pelvis].pos.z > 0.6;
+                if (i > 480) for (int part : {Ragdoll::Deck, Ragdoll::Hips, Ragdoll::ShinL, Ragdoll::ShinR}) fastest = std::max(fastest, length(rider.ragdoll().speedOf(part)));
+            }
+            creeping += length(rider.ragdoll().middle() - lay) > 0.1;
+            double low = 9;  // the board's lowest corner
+            for (const Vec3& tip : {Vec3{0.77, 0, 0.09}, Vec3{-0.77, 0, 0.09}, Vec3{0.59, 0.145, 0}, Vec3{0.59, -0.145, 0}, Vec3{-0.59, 0.145, 0}, Vec3{-0.59, -0.145, 0}}) {
+                const Vec3 at = rider.ragdoll().at(Ragdoll::Deck, tip);
+                low = std::min(low, at.z - course.hill(at.x, at.y));
+            }
+            raised += low > 0.15;
+            twitching += fastest > 0.3;
+            bool in = false;
+            for (Bone b : {Pelvis, Spine3, Head}) {
+                const Vec3& p = rider.pose[b].pos;
+                const Vec3 at = sim.s.pos + sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z;
+                course.trunksNear(at.x, at.y, 1, [&](double tx, double ty, double half) { in = in || std::hypot(at.x - tx, at.y - ty) < half; });
+            }
+            inside += in;
+        }
+        check(falls == 60 && inside == 0, std::to_string(inside) + " bodies came to rest inside a trunk");
+        check(raised <= 1, std::to_string(raised) + " bodies came to rest with the board in the air");
+        check(standing == 0, std::to_string(standing) + " bodies were still on their feet after 3 s");
+        check(twitching <= 1, std::to_string(twitching) + " bodies were still twitching after 8 s");
+        check(creeping <= 2, std::to_string(creeping) + " bodies were still creeping after 7 s");
+        check(strayed < 6.5, "the ride left the body behind by " + std::to_string(strayed) + " m");
     }
     std::printf(failures ? "%d pose checks failed\n" : "All pose checks passed\n", failures);
     return failures != 0;

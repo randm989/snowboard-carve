@@ -12,6 +12,7 @@
 #include "levels/LongCarve.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
+#include "levels/Powder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
 #include "levels/Wall.h"
@@ -19,7 +20,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder };
 
 struct Level {
     CourseId id;
@@ -40,6 +41,7 @@ inline constexpr Level levels[] = {
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow and a clearing that winds and narrows between trees.", levels_::treeRun},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
@@ -134,6 +136,25 @@ public:
             if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = i;
         }
         return found;
+    }
+
+    // Tells visit(x, y, half its width) of every trunk with its middle within `reach` of a spot.
+    template <class Visit>
+    void trunksNear(double x, double y, double reach, const Visit& visit) const {
+        if (mountain) { mountain->trunksNear(x, y, reach, visit); return; }
+        for (size_t b = bin(x - reach); b <= bin(x + reach) && b < bins_.size(); ++b)
+            for (int i : bins_[b]) {
+                const Feature& f = features[size_t(i)];
+                const double tx = (f.x0 + f.x1) / 2, ty = (f.y0 + f.y1) / 2;
+                if (f.kind == Feature::Trunk && bin(tx) == b && std::hypot(tx - x, ty - y) < reach) visit(tx, ty, (f.x1 - f.x0) / 2);
+            }
+    }
+    // Whether nothing stands on the snow within `room` metres of a spot.
+    bool clear(double x, double y, double room) const {
+        if (mountain) return mountain->clear(x, y, room);
+        for (const Feature& f : features) if (x > f.x0 - room && x < f.x1 + room && y > f.y0 - room && y < f.y1 + room) return false;
+        for (const Pole& p : poles) if (std::hypot(p.x - x, p.y - y) < room) return false;
+        return true;
     }
 
     double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }

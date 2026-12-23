@@ -20,8 +20,9 @@
 namespace board {
 
 struct Advice {
-    enum Kind { None, Lean, Feet, Both, Twist } kind = None;  // which input to change; Twist is to leave it alone
+    enum Kind { None, Lean, Feet, Both, Twist, Fore } kind = None;  // which input to change; Twist is to leave it alone
     double lean = 0, feet = 0;  // how much to add, in input units; positive is to the board's right
+    double fore = 0;      // the same along the board, positive toward where they were going
     double before = 0;    // s before hitting the snow: the last moment at which it would still have worked
     std::string line;     // what to do differently; controls stand in square brackets, as in Lessons.h
 };
@@ -130,6 +131,7 @@ private:
     }
 
     void look(const Course& course, const Tuning& tune) {
+        if (end_.fall == Fall::OverNose) { lookBack(course, tune); return; }
         const int sizeCount = int(sizeof(sizes) / sizeof(sizes[0]));
         if (kind_ == both || (sensible(kind_) && (kind_ < 4 || (size_ == 2 && twisting() > 0.3)))) {
             const double strain = replay(changed(kind_, sizes[size_]), 0, course, tune);
@@ -149,10 +151,22 @@ private:
         else { kind_ = both; size_ = 0; }
     }
 
+    // Over the nose, the only thing to change is how far back they sat.
+    void lookBack(const Course& course, const Tuning& tune) {
+        Advice a;
+        a.kind = Advice::Fore;
+        a.fore = -sizes[size_];
+        if (replay(a, 0, course, tune) < 100) {
+            advice_ = a;
+            advice_.before = double(held()) * dt_;
+            say();
+        } else if (++size_ == int(sizeof(sizes) / sizeof(sizes[0]))) done_ = true;
+    }
+
     // How long the rider could have left it.
     void later(const Course& course, const Tuning& tune) {
         start_ += size_t(0.15 / dt_ + 0.5);
-        if (start_ >= held() || replay(advice_, start_, course, tune) >= 1) { done_ = true; return; }
+        if (start_ >= held() || replay(advice_, start_, course, tune) >= (advice_.kind == Advice::Fore ? 100 : 1)) { done_ = true; return; }
         advice_.before = double(held() - start_) * dt_;
     }
 
@@ -170,7 +184,8 @@ private:
             const double feet = clamp(in.right - in.left + a.feet);
             if (a.feet != 0) { in.left = std::max(0.0, -feet); in.right = std::max(0.0, feet); }
             if (a.kind == Advice::Twist) in.twist = 0;
-            sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt_);
+            in.fore = clamp(in.fore + a.fore);
+            sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt_);
             if (sim.s.fall != Fall::None) return 100;
             if (leans && i < n) leans->push_back(sim.s.lean);
             if (i >= n) worst = std::max(worst, sim.s.strain);
@@ -200,6 +215,11 @@ private:
 
     void say() {
         const double size = std::max(std::fabs(advice_.lean), std::fabs(advice_.feet));
+        if (advice_.kind == Advice::Fore) {
+            const double more = -advice_.fore;
+            advice_.line = std::string("Sitting ") + (more < 0.12 ? "a touch" : more < 0.3 ? "a little" : "much") + " further back " + (device == Device::Keyboard ? "[S]" : "[left stick] down") + " would have kept the nose up.";
+            return;
+        }
         std::string text = size < 0.12 ? "A touch " : size < 0.3 ? "A little " : "A lot ";
         if (advice_.kind == Advice::Twist) text = std::string("Letting go of the twist ") + (device == Device::Keyboard ? "[Q] [E]" : "[right stick]");
         if (advice_.lean != 0) text += part(true, advice_.lean, leaning());

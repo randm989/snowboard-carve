@@ -13,7 +13,7 @@
 using namespace board;
 
 static const double DT = 1.0 / 120, LIMIT = 240;
-static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit"};
+static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
 
 struct Rider { const char* name; Skill skill; bool handsOff = false; std::function<double(double)> lane = {}; bool counts = true; };
 struct Run {
@@ -42,7 +42,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     for (; out.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
-        b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), DT);
+        b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
         out.top = std::max(out.top, length(s.vel));
         out.off += std::fabs(s.pos.y - (r.lane ? r.lane(s.pos.x) : c.trackCentre(s.pos.x))) * DT;
         if (s.airborne) out.air += DT;
@@ -69,7 +69,7 @@ static void row(const Rider& r, const std::vector<Run>& runs) {
     std::map<int, int> where;
     Run sum;
     double metres = 0, top = 0;
-    int kinds[6] = {}, stuck = 0;
+    int kinds[7] = {}, stuck = 0;
     for (const Run& a : runs) {
         if (a.done) times.push_back(a.t);
         else if (a.fall == Fall::None) ++stuck;
@@ -82,7 +82,7 @@ static void row(const Rider& r, const std::vector<Run>& runs) {
     std::printf("  %-13s %4.0f%% %5.0f %5.1f %5.1f  %3.0f %3.0f %3.0f  %5.1f  %3.0f %3.0f  ", r.name, 100.0 * double(times.size()) / double(runs.size()), median(times),
                 metres / sum.t, top, sum.skid * n, sum.carve * n, sum.flat * n, sum.off / sum.t, sum.ice * n, sum.air * n);
     std::string text;
-    for (int i = 1; i < 6; ++i) if (kinds[i]) text += std::string(falls[i]) + " " + std::to_string(kinds[i]) + " ";
+    for (int i = 1; i < 7; ++i) if (kinds[i]) text += std::string(falls[i]) + " " + std::to_string(kinds[i]) + " ";
     if (stuck) text += "stuck " + std::to_string(stuck);
     std::printf("%-22s", text.c_str());
     std::vector<std::pair<int, int>> spots;

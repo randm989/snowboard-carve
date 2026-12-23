@@ -16,7 +16,7 @@ inline void tumble(const Animator& animator, const board::State& s, const board:
     if (s.fall == board::Fall::None) return;
     const Vec3 right = cross(s.up, s.heading);
     std::vector<board::Limb> limbs;
-    const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos + s.heading * p.x + right * p.y + s.up * p.z, radius}); };
+    const auto add = [&](const Vec3& p, double radius) { limbs.push_back({s.pos - s.up * snow.sink + s.heading * p.x + right * p.y + s.up * p.z, radius}); };
     for (const auto& part : bulk) add(animator.pose[size_t(part.bone)].pos, part.radius);
     // The board is long, so it needs more than its three bones to scrape the snow along its whole length.
     const Vec3& middle = animator.pose[size_t(Board)].pos;

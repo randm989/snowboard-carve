@@ -24,7 +24,7 @@ inline int lightFor(CourseId id) {
     switch (id) {
     case CourseId::Park: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
     case CourseId::LongCarve: case CourseId::Wall: return Evening;
-    case CourseId::TreeRun: return Snowfall;
+    case CourseId::TreeRun: case CourseId::Powder: return Snowfall;
     default: return Morning;
     }
 }
@@ -204,33 +204,87 @@ private:
         }
     }
 
-    // About 2 m across at scale 1. Broken sides, with snow lying wherever it is flat enough.
+    // A weathered block: a lump cut by planes whose edges have worn round, with snow lying on top as a
+    // skin of its own, so that its edge is a clean line. half: its size from the middle outward.
+    struct Cut { Vec3 n; double off; };  // off is how far out it cuts, 1 being the full size
+    static void stone(Shape& s, const Vec3& middle, const Vec3& half, const std::vector<Cut>& cuts, int seed, int around, int rings, double snow) {
+        constexpr double worn = 34;  // higher leaves the edges sharper
+        const auto unit = [](const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); };
+        const auto rough = [&](const Vec3& p) {  // a few slow waves, never the same on two stones
+            return std::sin(p.x * 3.1 + seed) * std::sin(p.y * 3.7 + seed * 1.7) + 0.6 * std::sin(p.z * 6.3 + p.x * 2.2 + seed * 0.6) + 0.35 * std::sin(p.x * 8.9 - p.y * 7.7 + seed) * std::sin(p.z * 9.7);
+        };
+        const auto at = [&](double up, double turn) {
+            const Vec3 d{std::sin(up) * std::cos(turn), std::sin(up) * std::sin(turn), std::cos(up)};
+            double sum = std::pow(1 / 1.35, worn);
+            for (const Cut& c : cuts) sum += std::pow(std::max(0.0, dot(d, c.n)) / c.off, worn);
+            const Vec3 p = d * std::pow(sum, -1.0 / worn);
+            const Vec3 q = p * (1 + 0.045 * rough(p));
+            return middle + Vec3{q.x * half.x, q.y * half.y, q.z * half.z};
+        };
+        std::vector<Vec3> skin, out;
+        for (int i = 0; i <= rings; ++i) for (int j = 0; j < around; ++j) {
+            const double up = pi * i / rings, turn = 2 * pi * (j + 0.5 * (i % 2)) / around, e = 0.05;
+            const Vec3 p = at(up, turn), a = at(std::min(pi, up + e), turn) - at(std::max(0.0, up - e), turn), c = at(std::max(0.02, std::min(pi - 0.02, up)), turn + e) - at(std::max(0.02, std::min(pi - 0.02, up)), turn - e);
+            skin.push_back(p);
+            out.push_back(i == 0 ? Vec3{0, 0, 1} : i == rings ? Vec3{0, 0, -1} : unit(cross(a, c)));
+        }
+        const auto sheet = [&](const std::vector<Vec3>& points, const std::vector<Vec3>& normals, int last, const auto& tone) {
+            const unsigned first = unsigned(s.vertices.size());
+            for (size_t k = 0; k < size_t((last + 1) * around); ++k) s.vertices.push_back({float(points[k].x), float(points[k].y), float(points[k].z), float(normals[k].x), float(normals[k].y), float(normals[k].z), float(tone(k))});
+            const auto put = [&](unsigned a, unsigned b, unsigned c) {
+                const Vec3 n = cross(points[b] - points[c], points[a] - points[c]);
+                if (length(n) < 1e-9) return;
+                if (dot(n, normals[a] + normals[b] + normals[c]) < 0) std::swap(b, c);
+                for (unsigned k : {a, b, c}) s.indices.push_back(first + k);
+            };
+            for (int i = 0; i < last; ++i) for (int j = 0; j < around; ++j) {
+                const int k = (j + 1) % around;
+                const unsigned a = unsigned(i * around + j), b = unsigned(i * around + k), c = unsigned((i + 1) * around + j), d = unsigned((i + 1) * around + k);
+                if (i % 2) { put(a, b, d); put(a, d, c); } else { put(a, b, c); put(b, d, c); }
+            }
+        };
+        sheet(skin, out, rings, [&](size_t k) {  // darker low down and in the hollows, with pale streaks where frost clings
+            const double high = (skin[k].z - middle.z) / half.z, r = rough((skin[k] - middle) * 1.7);
+            size_t side = 0;  // each broken face has a grey of its own
+            for (size_t c = 1; c < cuts.size(); ++c) if (dot(out[k], cuts[c].n) > dot(out[k], cuts[side].n)) side = c;
+            return std::max(0.05, std::min(0.55, 0.12 + 0.30 * chance(int(side), seed + 70) + 0.06 * high + 0.09 * r));
+        });
+        std::vector<Vec3> white = skin, soft = out;
+        const int last = rings * 2 / 3;
+        for (int i = 0; i <= last; ++i) for (int j = 0; j < around; ++j) {
+            const size_t k = size_t(i * around + j);
+            const double lies = (out[k].z - 0.50 + 0.10 * rough(skin[k] * 1.3)) / 0.35;  // it slides off anything steep
+            white[k] = skin[k] + (lies > 0 ? Vec3{0, 0, 1} : out[k]) * (snow * std::max(-0.5, std::min(1.0, lies)));
+            soft[k] = unit(out[k] + Vec3{0, 0, 0.8});
+        }
+        sheet(white, soft, last, [](size_t) { return 0.84; });
+    }
+    // About 2 m across at scale 1, and rooted 0.45 m into the ground.
     static Shape rock(int kind) {
         Shape s;
-        const int n = kind == RockTall ? 7 : 9, rings = 4;
-        const double tall = kind == RockTall ? 1.7 : kind == RockSplit ? 1.15 : 0.8;
-        std::vector<Vec3> ring[rings];
-        for (int k = 0; k < rings; ++k)
-            for (int i = 0; i < n; ++i) {
-                const double t = double(k) / (rings - 1), a = (i + 0.5 * (chance(i + kind * 40, k) - 0.5)) * 2 * pi / n;
-                double r = (1.05 - (kind == RockTall ? 0.45 : 0.28) * t * t) * (0.72 + 0.55 * chance(i, kind * 7 + 3)) * (0.9 + 0.25 * chance(i + 50, k + kind * 9));
-                double z = -0.45 + (tall + 0.45) * t * (0.72 + 0.4 * chance(i / 2 + 9, kind));
-                if (kind == RockSplit && std::cos(a - 0.7) > 0.55) { r *= 0.82; z *= t > 0.5 ? 0.6 : 1; }  // a corner has broken off
-                ring[k].push_back({r * std::cos(a), r * std::sin(a) * 0.8, z});
+        const auto cuts = [&](int seed, int sides, double lean, double tight, double top) {
+            std::vector<Cut> all;
+            for (int i = 0; i < sides; ++i) {
+                const double a = 2 * pi * (i + 0.7 * (chance(i, seed) - 0.5)) / sides, up = lean * (0.3 + 1.1 * chance(i, seed + 1));
+                all.push_back({{std::cos(a) * std::cos(up), std::sin(a) * std::cos(up), std::sin(up)}, tight + 0.22 * chance(i, seed + 2)});
             }
-        for (int k = 0; k + 1 < rings; ++k)
-            for (int i = 0; i < n; ++i) {
-                const Vec3 &p = ring[k][size_t(i)], &q = ring[k][size_t((i + 1) % n)], &P = ring[k + 1][size_t(i)], &Q = ring[k + 1][size_t((i + 1) % n)];
-                const Vec3 out{p.x + q.x, p.y + q.y, 0.25};
-                const Vec3 m = cross(Q - p, P - q);  // the two triangles together
-                const bool flat = std::fabs(m.z) > 0.5 * length(m);
-                face(s, p, q, Q, out, flat ? 0.82 : 0.07 + 0.36 * chance(k * 20 + i, kind + 60));
-                face(s, p, Q, P, out, flat ? 0.82 : 0.07 + 0.36 * chance(k * 20 + i + 200, kind + 60));
+            for (int i = 0; i < 3; ++i) {  // the top, in a few slopes
+                const double a = 2 * pi * (i / 3.0 + chance(i, seed + 3)), tip = 0.22 + 0.5 * chance(i, seed + 4) * (i > 0);
+                all.push_back({{std::cos(a) * std::sin(tip), std::sin(a) * std::sin(tip), std::cos(tip)}, top + 0.10 * i});
             }
-        Vec3 top{0, 0, 0};
-        for (const Vec3& p : ring[rings - 1]) top = top + p * (1.0 / n);
-        top.z += 0.12;
-        for (int i = 0; i < n; ++i) face(s, top, ring[rings - 1][size_t(i)], ring[rings - 1][size_t((i + 1) % n)], {0, 0, 1}, 0.84);
+            return all;
+        };
+        if (kind == RockTall) {
+            stone(s, {0, 0, 0.75}, {1.12, 0.86, 1.34}, cuts(3, 7, 0.16, 0.76, 0.86), 3, 28, 17, 0.17);
+        } else if (kind == RockLow) {
+            stone(s, {0, 0, 0.25}, {1.02, 0.94, 0.74}, cuts(17, 8, 0.45, 0.78, 0.84), 8, 28, 17, 0.17);
+        } else {  // frost has split it, and one half has sunk a little
+            std::vector<Cut> left = cuts(31, 7, 0.28, 0.78, 0.84), right = cuts(31, 7, 0.28, 0.78, 0.76);
+            left.push_back({{0.995, 0.05, -0.08}, 0.55});
+            right.push_back({{-0.99, -0.05, -0.13}, 0.52});
+            stone(s, {-0.46, 0, 0.42}, {0.66, 0.74, 0.92}, left, 5, 20, 13, 0.15);
+            stone(s, {0.50, 0.07, 0.35}, {0.68, 0.72, 0.88}, right, 12, 20, 13, 0.15);
+        }
         return s;
     }
 

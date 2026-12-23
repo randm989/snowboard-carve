@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Company.h"
+#include "Ghosts.h"
 #include "Riders.h"
 #include "RidersActor.generated.h"
 
@@ -9,8 +11,9 @@ class AScenery;
 class UProceduralMeshComponent;
 
 /**
- * The other people on the hill, from BoardSim/core/Riders.h: one mesh made afresh each frame with their
- * shadows in it, and another with everybody's tracks, which changes only now and then.
+ * The other people on the hill, from BoardSim/core/Riders.h: one mesh made afresh each frame, plainer
+ * unseen bodies that cast the shadows of those nearby, and another mesh with everybody's tracks, which changes only now and then. The ghost of the
+ * player's own best ride, from BoardSim/core/Ghosts.h, is in the first of them.
  */
 UCLASS()
 class ARiders : public AActor
@@ -23,25 +26,38 @@ public:
 	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
 	void Build(const board::Course& Course, const AScenery& Scenery);
 	void Clear();
-	/** With bAlone nobody else is about, as in a lesson. */
-	void Restart(const board::State& State, bool bAlone);
-	/** The snow was put back as it was at a saved spot. */
-	void Restored(const board::State& State);
+	/** With bEmpty nobody else is about: in a lesson, or with friends, whose hills would each have other people on them. Only free rides leave a ghost. */
+	void Restart(const board::State& State, bool bEmpty, bool bFree);
+	/** The snow was put back as it was at a saved spot, RideSeconds into the ride. */
+	void Restored(const board::State& State, double RideSeconds);
 
-	/** After each step of the ride. True when the player has just ridden into somebody. */
-	bool Step(const board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
-	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. */
-	void Draw(board::Snow& Snow, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
+	/** After each step of the ride, for the ghost. */
+	void StepGhost(const board::State& State, const board::Input& Input, bool bGoofy, bool bShow, double StepSeconds);
+	/** After each step of the ride. True when the player has just ridden into somebody. A brush only tips State a little. */
+	bool Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
+	/** Moves friends on by a step. Now is the clock that their messages are timed by. */
+	void StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds);
+	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
+	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
+
+protected:
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	const board::Course* Hill = nullptr;
 	TUniquePtr<board::Riders> Riders;
+	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
+	void KeepGhosts();
+	void KeepLines();
+	void KeepNew();
 	int32 TrackVersion = -1;
 	TArray<FVector> Points, Normals; // kept only to save making them again
 	TArray<FColor> Colors;
 
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
 
-	int32 PeopleRoom = 0, TrackRoom = 0; // corners each mesh has room for
+	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera
 };

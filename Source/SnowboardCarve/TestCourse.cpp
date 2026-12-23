@@ -134,11 +134,19 @@ void ATestCourse::NoteRide(const board::State& State)
 	}
 }
 
-void ATestCourse::PressRide()
+void ATestCourse::PressRide(bool bTogether)
 {
 	if (Stream)
 	{
-		Stream->PressRide();
+		Stream->PressRide(bTogether);
+	}
+}
+
+void ATestCourse::PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding)
+{
+	if (Stream)
+	{
+		Stream->PressTogether(Session, Player, bRiding);
 	}
 }
 

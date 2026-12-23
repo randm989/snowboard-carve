@@ -18,10 +18,12 @@
 #include "BoardSim.h"
 #include "BodyGive.h"
 #include "Courses.h"
+#include "JointLimits.h"
 #include "Ragdoll.h"
 #include "RiderBones.h"
 #include <array>
 #include <initializer_list>
+#include <vector>
 
 namespace rider {
 
@@ -92,7 +94,8 @@ public:
         const Figure wanted = ride(upright, in, tune, face, dt);
         if (rising) {
             if (riseTime_ < 0) {
-                from_ = shaken(now_);
+                from_ = drawn();
+                eased_ = {};
                 riseTime_ = started_ ? 0 : 0.25;  // already sitting if nothing came before
                 if (doll_.awake) from_ = lying();
                 doll_.awake = false;
@@ -105,22 +108,25 @@ public:
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
             if (fallTime_ < 0) {
-                from_ = shaken(now_); fallTime_ = 0; still_ = 0; fell_ = false;
+                from_ = drawn(); eased_ = {}; fallTime_ = 0; still_ = stood_ = spent_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
+                trunk_ = s.fall == board::Fall::Collided && course && trunkAhead(s, *course);
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
             }
             fallTime_ += dt * pace_;
+            guard_ += dt;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
-            if ((limp || doll_.awake) && fallTime_ >= letGo(s.fall)) {
+            if ((limp || doll_.awake) && (fallTime_ >= (trunk_ ? 0 : letGo(s.fall)) || (course && atTrunk(s, *course)))) {
                 if (!doll_.awake) tip(s, face, dt);
                 tumble(s, course, face, dt);
             }
         } else {
             if (!started_ || fallTime_ >= 0) snapTo(wanted);
             fallTime_ = riseTime_ = -1;
-            doll_.awake = fell_ = false;
+            doll_.awake = fell_ = trunk_ = false;
+            speedWas_ = s.vel;
             follow(wanted, dt);
             grounded_ = false;
         }
@@ -143,12 +149,32 @@ public:
         if (posesPerSecond > 0 && wait_ > 0) return;
         const double held = posesPerSecond > 0 ? 1 / posesPerSecond : dt;
         wait_ = posesPerSecond > 0 ? std::max(0.0, wait_ + held) : 0;
+        handsShare_ = 1 - std::exp(-held / 0.05);
         if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) {
             const Shape up = shapeOf(face);
-            assemble(mix(lying_, up, smooth(riseTime_ / gather)), face, true);
+            // A little closer each frame, from wherever the last one got to.
+            const double before = smooth((riseTime_ - dt) / gather), after = smooth(riseTime_ / gather);
+            assemble(mix(lying_, up, clamp((after - before) / std::max(1e-6, 1 - before), 0, 1)), face, true);
+            // Halfway between two poses is not always one a body can make, so the joints have a say.
+            const Shape half = shapeOf(face);
+            const Quat frame = facing(s);
+            const auto world = [&](Bone b) { return BonePose{s.pos + frame * pose[size_t(b)].pos, frame * (b == Board ? half.board.turn : pose[size_t(b)].turn)}; };
+            doll_.start(world, world, {}, 1.0 / 60, 150);
+            doll_.awake = false;
+            lying_ = body(s);
+            assemble(lying_, face, true);
         }
-        if (scarf) hangScarf(s, held);
+        if (scarf) hangScarf(s, course, held);
+    }
+
+    // Call after update with the ride itself. Once a trunk has stopped the body, a ride that
+    // is over moves as the body does, though a body thrown over the board can land some metres past it.
+    // It changes nothing before the fall.
+    void holdBack(board::State& s, double dt) const {
+        if (!doll_.awake || !doll_.blocked || s.fall == board::Fall::None || s.airborne) return;
+        const Vec3 going = doll_.speed();
+        s.vel = s.vel + (going - s.up * dot(going, s.up) - s.vel) * (1 - std::exp(-dt / 0.08));
     }
 
     // Seconds until a rider told to rise is standing.
@@ -163,13 +189,20 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
-    double pace_ = 1, luck_ = 0, still_ = 0;
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
     BoardFlex flex_;
     BodyGive give_;
+    BonePose eased_;  // how far the hips were moved to give the leg joints room
     Vec3 deckSpeed_;
+    bool trunk_ = false;  // rode into a tree
+    Vec3 speedWas_;       // of the ride before the fall
+    struct Stem { double x, y, radius; };
+    std::vector<Stem> trunks_;  // that a fallen body could run into
+    std::array<Vec3, 2> aside_;  // how far each hand is held off the thighs and the snow
+    double handsShare_ = 1;      // how much of that a hand catches up with before the next pose
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -186,16 +219,35 @@ private:
         const double pace = clamp(speed / 10, 0, 1);
         const double along = dot(s.vel, s.heading) * face, across = dot(s.vel, right) * face, rise = dot(s.vel, s.up);
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
-        const double shaken = clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1);
-        swing_ += dt * (7 + 5 * shaken);
-        // Which way the body is going over, and how much of it to throw the other way: +1 is
-        // toppling over the toes. The arms point the player at the side that would save it.
-        const double over = std::tanh((s.lean - s.balancedLean) * face / 0.08) * shaken;
-        topple_ += (over - topple_) * (1 - std::exp(-dt / 0.10));
+        // Every start of a turn and every bump takes the strain past 1 for a few hundredths of a second, and
+        // a rider who is not falling takes no notice. It is strain that lasts which ends in a fall, so the
+        // fight comes on slowly at first: a fifth of it after 0.1 s, most of it after 0.35 s.
+        const double soon = 1 - std::exp(-dt / 0.12);
+        alarm_ += (smooth((s.strain - 0.65) / 0.4) * (s.airborne ? 0.4 : 1) - alarm_) * soon;
+        strain_ += (alarm_ - strain_) * soon;
+        const double shaken = strain_;
+        // The fight for balance. The feet are bolted down, so no step can save it: it is up to the
+        // hips and arms. topple_ is which way the body is going over, +1 is over the toes, and how
+        // near its limit it is. Going forward the hips shoot back while the hands and head go out in
+        // front, and the arms circle the way the body is falling, which turns the body the other way.
+        over_ += (std::tanh((s.lean - s.balancedLean) * face / 0.08) - over_) * (1 - std::exp(-dt / 0.10));
+        topple_ = over_ * shaken;
+        const double forward = std::max(0.0, topple_), backward = std::max(0.0, -topple_);
+        swing_ += dt * (7 + 7 * shaken) * (topple_ > 0 ? -1 : 1);
+        // Past saving: strained beyond the limit, still going over, and less than half a second from
+        // down. From then on it is about the landing. People start to move their hands about 0.12 s
+        // after they are caught out (first muscle activity in released forward falls, pmc.ncbi.nlm.nih.gov/articles/PMC7054927).
+        const double going = s.leanRate * face * (topple_ > 0 ? 1 : -1), left = (1.2 - std::fabs(s.lean)) / std::max(0.01, going);
+        const bool lost = !s.airborne && s.strain > 1 && going > 0 && lean * topple_ > 0 && left < 0.45;
+        guard_ = lost ? guard_ + dt : std::max(0.0, std::min(guard_, 0.4) - 2 * dt);
+        const double guard = guarding();
 
         Figure f;
-        f.boardForward = edge;
-        f.board = {0, 0, std::fabs(std::sin(edge)) * tune.halfWidth};
+        // Ankles in boots, knees and hips can only stand a body so far off a tipped board. Past that,
+        // in the last moments of going over, the falling body takes the board with it.
+        const double tipped = lean + within(edge - lean, -0.95, 0.95);
+        f.boardForward = tipped;
+        f.board = {0, 0, std::fabs(std::sin(tipped)) * tune.halfWidth};
         // Knees take a moment to give, so a landing sinks in rather than snapping down.
         press_ += ((s.airborne ? 0 : clamp(s.load / tune.gravity - 1, -0.6, 3)) - press_) * (1 - std::exp(-dt / 0.06));
         const double press = press_;
@@ -210,7 +262,7 @@ private:
         // Legs: standing easily at rest, lower with speed, edge and load, tucked in the air
         // and reaching for the ground on the way down.
         double crouch = 0.07 + 0.07 * pace + 0.12 * carve + 0.10 * scrape + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
-        if (s.airborne) crouch = 0.24 - 0.14 * smooth(-rise / 4);
+        if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
         const double height = 0.95 - crouch;
 
         // Hips go into the turn further than the chest does, so the body bends over the edge:
@@ -222,6 +274,19 @@ private:
         f.hipsSide = 0.05 * ahead * pace;
         f.chestSide = 0.05 * ahead * pace - 0.10 * ahead * scrape;
         f.knees = 0.35 + 0.2 * heel - 0.12 * toe;
+
+        // Along the board: the hips slide over the foot that takes the weight, and the body follows
+        // less. In deep snow the board tips up under it, and the leading arm comes up to help.
+        const double along_ = clamp(s.pitch * face, -0.8, 0.8), sitting = smooth(-along_ * ahead / 0.25);
+        f.boardSide = -s.trim * face;
+        f.hips.x += 0.85 * std::sin(along_) * height;
+        f.hips.z -= 0.07 * smooth(std::fabs(along_) / 0.3);
+        f.hipsSide += 0.45 * along_;
+        f.chestSide += 0.35 * along_;
+        // The nose going under is a fall forward along the board, and is fought the same way.
+        const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
+        f.hips.x -= 0.12 * ahead * diving;
+        f.chestSide += 0.25 * ahead * diving;
 
         // Turned a little toward travel, more on the heels. In a twist the hips and
         // shoulders go first and the board follows; the shoulders also lead a carved turn.
@@ -245,23 +310,30 @@ private:
             const bool front = which * ahead > 0;
             Vec3 h{which * (0.36 + 0.06 * pace), 0.16, -0.36};
             if (front) h = h + Vec3{which * 0.06, 0.02, 0.10};
-            h = h + Vec3{0, 0.20, 0.10} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
+            h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
-            const double phase = swing_ + (i ? 2.4 : 0);
-            h = h + Vec3{which * 0.10, 0.09 * std::cos(phase), 0.26 + 0.12 * std::sin(phase)} * shaken;
-            // Flung clear of the body, up behind or straight out in front, so it reads from the camera.
-            const Vec3 thrown = topple_ > 0 ? Vec3{which * 0.34, -0.50, 0.04} : Vec3{which * 0.24, 0.50, 0.30};
-            h = h + (thrown + Vec3{0, 0.05 * std::cos(phase), 0.07 * std::sin(phase)} - h) * std::fabs(topple_);
+            const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
+            h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
+            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}
+                                              : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * round, 0.14 + 0.28 * high};
+            h = h + (circling - h) * std::fabs(topple_);
+            if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
+            h = h + (Vec3{which * 0.36 + ahead * 0.08, 0.30 + 0.16 * round, 0.16 + 0.26 * high} - h) * diving;  // clear of the shoulder all the way round
+            // Then the hands go up before the face, or down behind to meet the snow.
+            h = h + ((topple_ > 0 ? Vec3{which * 0.19, 0.42, 0.24 + 0.04 * which} : Vec3{which * 0.46, -0.20, -0.34}) - h) * guard;
             h.z += 0.008 * std::sin(clock_ * 1.7);
             (i ? f.right : f.left) = h;
         }
         const double sway = shaken * std::sin(swing_ * 0.8);
         f.chestForward += 0.10 * sway;
         f.chestSide += 0.08 * shaken * std::cos(swing_ * 0.6);
-        f.hips.y -= 0.035 * sway + 0.05 * topple_;
-        f.chestForward -= 0.22 * topple_;
+        f.hips.y += -0.035 * sway - 0.17 * forward + 0.06 * backward;
+        f.hips.z -= 0.04 * forward;
+        f.hipsForward += 0.35 * forward;
+        f.chestForward += 0.35 * forward + 0.22 * backward + 0.15 * guard;
+        f.headForward += topple_ > 0 ? -0.25 * forward : 0.6 * guard;  // eyes up going forward, chin in going back
 
         // Standing still: slow breathing.
         const double still = 1 - smooth(speed / 1.5);
@@ -307,6 +379,15 @@ private:
         f.headSide += g.headSide;
         f.left = f.left + g.left; f.right = f.right + g.right;
         f.knees += 0.5 * std::max(0.0, -g.hips.z);
+        return f;
+    }
+
+    // The pose as it was last drawn, with the hips where the joints let them be.
+    Figure drawn() const {
+        Figure f = shaken(now_);
+        const Trunk hips = leaningOf(eased_.turn * tilt(f.hipsForward, f.hipsSide, f.hipsTurn));
+        f.hips = f.hips + eased_.pos;
+        f.hipsForward = hips.bend; f.hipsSide = hips.side; f.hipsTurn = hips.turn;
         return f;
     }
 
@@ -391,10 +472,10 @@ private:
             }
             Figure sit = seated(), hip = seated();
             sit.board = {0, 0.12, 0.08}; sit.boardForward = -0.60; sit.hips = {-0.02, -0.42, 0.40}; sit.hipsForward = -0.35;
-            sit.chestForward = 0.55; sit.left = {0.40, 0.42, 0.02}; sit.right = {-0.40, -0.28, -0.30};
+            sit.chestForward = 0.55; sit.left = {0.44, -0.20, -0.30}; sit.right = {-0.42, -0.28, -0.30};
             hip.board = {0.05, 0.30, 0.13}; hip.boardForward = -1.05; hip.hips = {-0.05, -0.48, 0.14}; hip.hipsForward = -0.72;
             hip.hipsSide = -0.25; hip.chestForward = 0.42; hip.chestSide = 0.15; hip.headForward = 0.15;
-            hip.left = {0.40, 0.36, 0.08}; hip.right = {-0.44, -0.36, -0.44};
+            hip.left = {0.46, -0.16, -0.36}; hip.right = {-0.44, -0.36, -0.44};
             Figure slid = hip;
             slid.board.y += 0.06; slid.left = {0.32, 0.30, -0.22};
             return play(from_, {{0.28, sit}, {0.50, hip, true}, {1.3, slid}}, t);
@@ -430,7 +511,7 @@ private:
             Figure plank = toes ? prone() : supine(), flat = plank, whip = plank;
             plank.board = {0, 0, 0.10}; plank.boardForward = side_ * 0.80;
             plank.hips = {0, side_ * 0.62, 0.52}; plank.hipsForward = side_ * 1.05; plank.chestForward = side_ * -0.15;
-            plank.left = {0.42, toes ? 0.10 : 0.25, 0.42}; plank.right = {-0.42, toes ? 0.10 : 0.25, 0.42};
+            plank.left = toes ? Vec3{0.24, 0.42, 0.20} : Vec3{0.42, 0.25, 0.42}; plank.right = toes ? Vec3{-0.22, 0.42, 0.26} : Vec3{-0.42, 0.25, 0.42};
             plank.headForward = side_ * -0.35;
             flat.hips.y = side_ * 0.84; flat.board.y = side_ * 0.02; flat.headForward = side_ * -0.45; flat.chestForward = side_ * -0.20;
             whip.hips.y = side_ * 0.84;
@@ -476,6 +557,24 @@ private:
             rest.board = {0, 0.06, 0.14}; rest.boardForward = 1.35; rest.left = {0.44, 0.10, 0.22};
             return play(from_, {{0.16, pitch}, {0.38, over}, {0.54, flat, true}, {0.85, rest, true}, {1.3, rest}}, t);
         }
+        case board::Fall::OverNose: {
+            // The nose is stuck and the rest swings up over it: head first over the end of the
+            // board, tail in the air, and down on the back in soft snow beyond.
+            Figure tip, over, land;
+            tip.board = {ahead_ * 0.05, 0, -0.02}; tip.boardSide = ahead_ * 0.40;
+            tip.hips = {ahead_ * 0.48, 0.02, 0.80}; tip.hipsSide = ahead_ * 0.85; tip.chestSide = ahead_ * 0.20;
+            tip.left = {ahead_ * 0.40 + 0.16, 0.20, 0.30}; tip.right = {ahead_ * 0.40 - 0.16, 0.24, 0.36};  // reaching for the snow ahead
+            tip.headSide = -ahead_ * 0.45;
+            over.board = {ahead_ * 0.42, -0.02, 0.62}; over.boardSide = ahead_ * 1.55;
+            over.hips = {ahead_ * 1.02, 0.02, 0.70}; over.hipsSide = ahead_ * 1.85; over.chestSide = ahead_ * 0.25; over.chestForward = 0.35;
+            over.left = {ahead_ * 0.22 + 0.20, 0.30, 0.40}; over.right = {ahead_ * 0.22 - 0.20, 0.30, 0.40};
+            land = supine();
+            land.yaw = ahead_ * 1.35; land.hips = land.hips + Vec3{ahead_ * 1.25, 0.3, 0.02}; land.board = {ahead_ * 0.90, 0.60, 0.70};
+            land.left = {0.62, 0.05, 0.10}; land.right = {-0.62, 0.05, 0.16};  // spread out, winded
+            Figure rest = land;
+            rest.board.z = 0.18;
+            return play(from_, {{0.20, tip}, {0.44, over}, {0.68, land, true}, {1.2, rest}}, t);
+        }
         default: return from_;
         }
     }
@@ -510,29 +609,51 @@ private:
         case board::Fall::CaughtEdge: return 0.10;
         case board::Fall::Crumpled: return 0.13;
         case board::Fall::Collided: return 0.33;
+        case board::Fall::OverNose: return 0.40;
         default: return 0;
         }
     }
+    // How far the hands have got on their way to break the fall, 0 to 1.
+    double guarding() const { return smooth((guard_ - 0.12) / 0.20); }
 
     // What each kind of fall leaves time for. This is what keeps them telling apart once they tumble.
     struct Instinct {
         double brace;  // hands out to the snow on the way down
-        double late;   // s before the hands react
         double cover;  // arms over the head while still moving
         double curl;   // knees and chin in, to roll with it
     };
     static Instinct instinct(board::Fall kind) {
         switch (kind) {
-        case board::Fall::WashedOut: return {0.9, 0, 0.15, 0};      // seen coming: sits into it on a hand
-        case board::Fall::OverEdged: return {0.4, 0, 0.7, 0.9};     // thrown over: tucks and rolls out
-        case board::Fall::CaughtEdge: return {1.0, 0.13, 0.8, 0.1}; // no warning: the hands are always late
-        case board::Fall::Crumpled: return {0.7, 0, 0.2, 0.15};     // legs gone: catches the snow either side
-        default: return {0.5, 0, 1.0, 0.4};                         // sees it coming: covers up all the way
+        case board::Fall::WashedOut: return {0.9, 0.15, 0};      // seen coming: sits into it on a hand
+        case board::Fall::OverEdged: return {0.4, 0.7, 0.9};     // thrown over: tucks and rolls out
+        case board::Fall::CaughtEdge: return {1.0, 0.8, 0.1}; // no warning: the hands are always late
+        case board::Fall::Crumpled: return {0.7, 0.2, 0.15};     // legs gone: catches the snow either side
+        case board::Fall::OverNose: return {0.8, 0.25, 0.7};  // tips over slowly into something soft: rolls with it
+        default: return {0.5, 1.0, 0.4};                         // sees it coming: covers up all the way
         }
     }
 
     // The rider's frame in the world.
     static Quat facing(const board::State& s) { return axes(s.heading, cross(s.up, s.heading), s.up); }
+
+    // A tree in the way stops the body too. It is let go of at once, still at the speed of the ride, and
+    // the trunk does the rest. Played out by the numbers it would go over the board and right through.
+    bool trunkAhead(const board::State& s, const board::Course& course) const {
+        const Vec3 way = unit(speedWas_);
+        for (double far = 0; far < 1.2; far += 0.15) {
+            const double x = s.pos.x + way.x * far, y = s.pos.y + way.y * far;
+            if (course.height(x, y) > course.hill(x, y) + 2) return true;
+        }
+        return false;
+    }
+
+    // The throw knows nothing of trees, so it is cut short where it would go through one.
+    bool atTrunk(const board::State& s, const board::Course& course) const {
+        const Vec3 hips = s.pos + facing(s) * pose[Pelvis].pos + s.vel * 0.05;
+        bool found = false;
+        course.trunksNear(hips.x, hips.y, 1.5, [&](double x, double y, double half) { found = found || std::hypot(hips.x - x, hips.y - y) < half + 0.45; });
+        return found;
+    }
 
     // Hands the thrown body over as it was a frame ago, moving as fast as it was drawn moving.
     void tip(const board::State& s, double face, double dt) {
@@ -550,29 +671,46 @@ private:
                 return BonePose{origin + frame * p.pos, frame * p.turn * (b == Board ? turned : Quat{})};
             };
         };
-        doll_.start(world(pose), world(before), s.vel, back);
+        doll_.start(world(pose), world(before), trunk_ ? speedWas_ : s.vel, back);
         fell_ = true;
         pose = held;
     }
 
     void tumble(const board::State& s, const board::Course* course, double face, double dt) {
-        // The ride slides on past a trunk after a fall, so a body wrapped round one is let through.
-        const Vec3 astray = doll_.at(Ragdoll::Hips, bones[Pelvis].rest) - s.pos;
-        const bool behind = std::hypot(astray.x, astray.y) > 1.7;
+        // The trunks in reach of the body.
+        const Vec3 hips = doll_.at(Ragdoll::Hips, bones[Pelvis].rest);
+        trunks_.clear();
+        if (course) course->trunksNear(hips.x, hips.y, 2.5, [&](double x, double y, double half) { trunks_.push_back({x, y, half}); });
+        const Vec3 cameFrom = unit(Vec3{-speedWas_.x, -speedWas_.y, 0});
+        const auto beside = [&](const Vec3& p) {
+            Ragdoll::Plane found = Ragdoll::nothing();
+            double least = 1;
+            for (const Stem& t : trunks_) {
+                const Vec3 out{p.x - t.x, p.y - t.y, 0};
+                const double away = length(out) - t.radius;
+                if (away >= least) continue;
+                least = away;
+                // Having ridden into a tree, all of the body goes back the way it came, not each part its own way.
+                const Vec3 way = trunk_ && away < -0.3 * t.radius ? cameFrom : unit(out);
+                found = {Vec3{t.x, t.y, p.z} + way * t.radius, way};
+            }
+            return found;
+        };
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
-            const double e = 0.08, z = course->height(p.x, p.y), snow = course->hill(p.x, p.y);
-            if (z > snow + 2 && !behind) {  // inside a trunk: out by the nearest side
+            // Under a tree there is snow like anywhere else.
+            const auto top = [&](double x, double y) { const double z = course->height(x, y), hill = course->hill(x, y); return z > hill + 2 ? hill : z; };
+            const double e = 0.08, z = top(p.x, p.y), snow = course->hill(p.x, p.y);
+            if (z > snow + 0.2 && p.z < z - 0.2) {  // inside a box: out by the nearest side
                 for (double away = 0.05; away < 1; away += 0.05)
                     for (const Vec3& out : {Vec3{1, 0, 0}, Vec3{-1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, -1, 0}}) {
                         const Vec3 there = p + out * away;
-                        if (course->height(there.x, there.y) < snow + 2) return {there, out};
+                        if (top(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, out};
                     }
-                return {{p.x, p.y, snow}, {0, 0, 1}};
             }
-            const double dx = course->height(p.x + e, p.y) - z, dy = course->height(p.x, p.y + e) - z;
-            if (z > snow + 2 || std::fabs(dx) > 1 || std::fabs(dy) > 1) return {{p.x, p.y, z > snow + 2 ? snow : z}, {0, 0, 1}};
+            const double dx = top(p.x + e, p.y) - z, dy = top(p.x, p.y + e) - z;
+            if (std::fabs(dx) > 1 || std::fabs(dy) > 1) return {{p.x, p.y, z}, {0, 0, 1}};
             return {{p.x, p.y, z}, unit({-dx / e, -dy / e, 1})};
         };
 
@@ -582,7 +720,9 @@ private:
         const auto held = pose;
         aim.hips.z += 5; aim.board.z += 5;
         grounded_ = false;
+        eased_ = {};
         solve(aim, face);
+        eased_ = {};
         grounded_ = true;
         const Quat turned = face < 0 ? about({0, 0, 1}, pi) : Quat{};
         const auto turnOf = [&](int part) {
@@ -595,15 +735,23 @@ private:
 
         // Held only once it is down, or a body could be left standing on its head.
         const auto above = [&](int part, Bone b) { const Vec3 p = doll_.at(part, bones[b].rest); return dot(p - ground(p).point, s.up); };
-        const bool down = above(Ragdoll::Hips, Pelvis) < 0.35 && above(Ragdoll::Deck, Board) < 0.5;
-        doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
+        const double hipsUp = above(Ragdoll::Hips, Pelvis);
+        double boardUp = 9;  // its lowest corner
+        for (const Vec3& tip : {Vec3{0.77, 0, 0.09}, Vec3{-0.77, 0, 0.09}, Vec3{0.59, 0.145, 0}, Vec3{0.59, -0.145, 0}, Vec3{-0.59, 0.145, 0}, Vec3{-0.59, -0.145, 0}}) {
+            const Vec3 p = doll_.at(Ragdoll::Deck, tip);
+            boardUp = std::min(boardUp, dot(p - ground(p).point, s.up));
+        }
+        // Once held it stays held, or a small shift would let go of it and make it twitch.
+        const bool down = doll_.settled > 0.5 || (boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 1.5)));
+        doll_.settled = down && length(s.vel) < (doll_.settled > 0.5 ? 0.3 : 0.05) && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
         const Vec3 lean = doll_.at(Ragdoll::Deck, bones[Board].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
         const Vec3 level = lean - s.up * dot(lean, s.up);
-        const double upended = smooth((dot(lean, s.up) - 0.35) / 0.3) * smooth((fallTime_ - 0.9) / 0.3);
-        doll_.topple = unit(length(level) > 0.05 ? level : front) * (20 * upended);
-        doll_.step(m, ground, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
+        const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
+        doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended * (1 - doll_.settled));
+        doll_.middleSpeed = s.vel;
+        doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
 
     // The keyed fall, bent by whatever the body is really doing: bracing for the snow, covering
@@ -624,12 +772,14 @@ private:
         const auto toward = [](Vec3& hand, const Vec3& to, double share) { hand = hand + (to - hand) * clamp(share, 0, 1); };
 
         // Bracing: hands to where the chest is about to land, elbows ready to give.
-        const double brace = doll_.touched ? 0 : will.brace * smooth((fallTime_ - will.late) / 0.10) * smooth((0.6 - onBack) / 0.5);
-        const double coming = doll_.touched ? 0 : will.brace * smooth((fallTime_ - will.late) / 0.10) * smooth((onBack - 0.2) / 0.5);
+        // A chest still upright comes down the way it leans out from the board, on its front or on its back.
+        const double ready = doll_.touched ? 0 : will.brace * guarding();
+        const double backward = smooth((onBack - 0.7 * dot(middle - s.pos, front) / std::max(0.2, length(middle - s.pos)) + 0.1) / 0.4);
+        const double brace = ready * (1 - backward), coming = ready * backward;
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             Vec3& hand = i ? f.right : f.left;
-            Vec3 land = middle + front * 0.22 + chest * Vec3{which * 0.27, 0, 0.12} + going * 0.05;
+            Vec3 land = middle + front * 0.28 + chest * Vec3{which * 0.22, 0, 0.18} + going * 0.05;
             land = land - s.up * (dot(land - s.pos, s.up) - 0.06);
             Vec3 there = chest.inverse() * (land - middle);
             there.y = std::max(there.y, 0.08);
@@ -659,11 +809,15 @@ private:
         f.headTurn += (0.5 * std::sin((still_ - 0.9) * 1.3) - f.headTurn) * look;
 
         const double able = 1 - 0.85 * doll_.shock, trying = 0.25 + 0.75 * std::max(danger, high > 0.5 ? 1.0 : 0.0);
-        m.effort[Ragdoll::Trunk] = able * trying * (1 - 0.3 * calm);
+        m.effort[Ragdoll::Trunk] = able * trying * (1 - 0.3 * calm) * (1 - 0.8 * doll_.settled);
         m.effort[Ragdoll::Arms] = able * trying * (1 - 0.6 * calm);
+        // Down and at a stop, the legs go limp for good, or every small shift would set them kicking again.
+        spent_ = high < 0.5 && length(s.vel) < 0.3 ? spent_ + dt : 0;
         // Legs that have just given way stay gone for a while.
-        const double gone = s.fall == board::Fall::Crumpled ? smooth((1.1 - fallTime_) / 0.4) : 0;
-        m.effort[Ragdoll::Legs] = able * (0.25 + 0.5 * trying) * (1 - 0.95 * calm) * (1 - 0.95 * gone);
+        // So do those of a body brought to a stop on its feet against a trunk.
+        stood_ = doll_.blocked && high > 0.5 && speed < 1.5 ? stood_ + dt : std::max(0.0, stood_ - 0.5 * dt);
+        const double gone = std::max(s.fall == board::Fall::Crumpled ? smooth((1.1 - fallTime_) / 0.4) : 0, smooth(stood_ / 0.25));
+        m.effort[Ragdoll::Legs] = able * (0.25 + 0.5 * trying) * (1 - 0.95 * calm) * (1 - 0.95 * gone) * (1 - doll_.settled) * (1 - smooth((spent_ - 1) / 0.8));
         m.effort[Ragdoll::Neckline] = std::max(able * trying, look);
         return f;
     }
@@ -674,6 +828,7 @@ private:
         BonePose hips, board;  // the board turned as if its nose were at the left foot
         Quat chest, head;
         std::array<Vec3, 2> hand, elbow, knee;
+        std::array<Quat, 2> upperArm, foreArm, thigh, shin;
     };
     Shape lying_;
     static constexpr double gather = 0.55;  // s to pull a sprawled body together
@@ -689,6 +844,10 @@ private:
         b.hand = {at(Ragdoll::ForeL, HandL), at(Ragdoll::ForeR, HandR)};
         b.elbow = {at(Ragdoll::ForeL, LowerArmL), at(Ragdoll::ForeR, LowerArmR)};
         b.knee = {at(Ragdoll::ShinL, CalfL), at(Ragdoll::ShinR, CalfR)};
+        b.upperArm = {out * doll_.turn(Ragdoll::UpperL), out * doll_.turn(Ragdoll::UpperR)};
+        b.foreArm = {out * doll_.turn(Ragdoll::ForeL), out * doll_.turn(Ragdoll::ForeR)};
+        b.thigh = {out * doll_.turn(Ragdoll::LegL), out * doll_.turn(Ragdoll::LegR)};
+        b.shin = {out * doll_.turn(Ragdoll::ShinL), out * doll_.turn(Ragdoll::ShinR)};
         return b;
     }
     Shape shapeOf(double face) const {
@@ -700,6 +859,10 @@ private:
         b.hand = {pose[HandL].pos, pose[HandR].pos};
         b.elbow = {pose[LowerArmL].pos, pose[LowerArmR].pos};
         b.knee = {pose[CalfL].pos, pose[CalfR].pos};
+        b.upperArm = {pose[UpperArmL].turn, pose[UpperArmR].turn};
+        b.foreArm = {pose[LowerArmL].turn, pose[LowerArmR].turn};
+        b.thigh = {pose[ThighL].turn, pose[ThighR].turn};
+        b.shin = {pose[CalfL].turn, pose[CalfR].turn};
         return b;
     }
     static Shape mix(const Shape& a, const Shape& b, double share) {
@@ -713,6 +876,10 @@ private:
             m.hand[i] = way(a.hand[i], b.hand[i]);
             m.elbow[i] = way(a.elbow[i], b.elbow[i]);
             m.knee[i] = way(a.knee[i], b.knee[i]);
+            m.upperArm[i] = between(a.upperArm[i], b.upperArm[i], share);
+            m.foreArm[i] = between(a.foreArm[i], b.foreArm[i], share);
+            m.thigh[i] = between(a.thigh[i], b.thigh[i], share);
+            m.shin[i] = between(a.shin[i], b.shin[i], share);
         }
         return m;
     }
@@ -744,14 +911,21 @@ private:
             const double which = i ? -1 : 1;
             const size_t at = size_t(i);
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
-            put(foot, bend(leg, i ? CalfR : CalfL, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            const Bone shin = i ? CalfR : CalfL;
+            put(foot, bend(leg, shin, foot, hip(leg), ankle(foot), b.knee[at] - hip(leg), {0, 1, 0}, Animator::thigh, calf), b.board.turn * seat(foot, 0, face).turn);
+            // Turned about its own length as the body has it, which a nearly straight leg does not show.
+            for (const auto& [bone, turn] : {std::pair{leg, b.thigh[at]}, std::pair{shin, b.shin[at]}})
+                pose[size_t(bone)].turn = arc(turn * boneWay(bone), pose[size_t(bone)].turn * boneWay(bone)) * turn;
             const Bone collar = i ? ClavicleR : ClavicleL, upper = i ? UpperArmR : UpperArmL, lower = i ? LowerArmR : LowerArmL, hand = i ? HandR : HandL;
             const Vec3 aim = chest.turn.inverse() * (b.hand[at] - chest.pos) - Vec3{0, 0.03, 0.10};
-            const double raised = clamp((aim.z + 0.05) * 0.9, -0.05, 0.4), reach = clamp((aim.y - 0.1) * 0.6, -0.25, 0.3);
-            carry(collar, about({0, 1, 0}, -which * raised) * about({0, 0, 1}, which * reach));
+            const double hitch = clamp((aim.z + 0.05) * 0.4, -0.05, 0.15), reach = clamp((aim.y - 0.1) * 0.3, -0.12, 0.15);
+            carry(collar, about({0, 1, 0}, -which * hitch) * about({0, 0, 1}, which * reach));
             carry(upper);
-            const Vec3 from = pose[size_t(upper)].pos, wrist = bend(upper, lower, hand, from, b.hand[at], b.elbow[at] - from, {0, -1, 0}, upperArm, foreArm);
-            put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
+            const Vec3 elbow = pose[size_t(upper)].pos + b.upperArm[at] * boneWay(upper);
+            put(upper, pose[size_t(upper)].pos, b.upperArm[at]);
+            put(lower, elbow, b.foreArm[at]);
+            put(hand, elbow + b.foreArm[at] * boneWay(lower), b.foreArm[at] * about({1, 0, 0}, 0.12));
+            easeArm(upper, which, true);
         }
         if (!lift) return;
         double low = 0;
@@ -776,6 +950,12 @@ private:
     }
 
     // ---------- solving ----------
+    // The shortest turn from one direction to another.
+    static Quat arc(const Vec3& a, const Vec3& b) {
+        const Vec3 u = unit(a), v = unit(b), c = cross(u, v);
+        const double w = 1 + dot(u, v), size = std::sqrt(dot(c, c) + w * w);
+        return size < 1e-6 ? Quat{} : Quat{c.x / size, c.y / size, c.z / size, w / size};
+    }
     // The turn that carries one pair of directions onto another.
     static Quat turnBetween(const Vec3& fromDir, const Vec3& fromPole, const Vec3& toDir, const Vec3& toPole) {
         const auto frame = [](const Vec3& dir, const Vec3& pole) {
@@ -824,7 +1004,9 @@ private:
     // Two bones from `from` to `to`, bent toward `pole`. Returns where the end really got to.
     Vec3 bend(Bone upper, Bone lower, Bone end, const Vec3& from, Vec3 to, const Vec3& pole, const Vec3& restPole, double a, double b) {
         const Vec3 way = unit(to - from);
-        const double d = clamp(length(to - from), std::fabs(a - b) + 0.02, (a + b) * 0.998);
+        // Folded as far as it goes, a limb still has some length.
+        const double most = ranges[upper == ThighL || upper == ThighR ? KneeBend : ElbowBend].most * degree;
+        const double d = clamp(length(to - from), std::sqrt(a * a + b * b + 2 * a * b * std::cos(most)), (a + b) * 0.998);
         to = from + way * d;
         const Vec3 out = unit(pole - way * dot(pole, way));
         const double x = (a * a - b * b + d * d) / (2 * d);
@@ -836,7 +1018,7 @@ private:
 
     void solve(Figure f, double face) {
         Quat boardTurn = tilt(f.boardForward, f.boardSide, f.boardTurn);
-        const Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
+        Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
         // Pressed on one end, the board rolls onto the curve that end is bent into.
         const double rock = flex_.rock * face;
         if (std::fabs(rock) > 1e-4) {
@@ -868,25 +1050,40 @@ private:
             if (grounded_) liftBoard();
         }
 
+        std::array<Vec3, 2> knees;
+        for (size_t i = 0; i < 2; ++i) {
+            const double which = i ? -1 : 1;
+            knees[i] = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
+        }
+        const std::array<BonePose, 2> feet = {{{ankle(FootL), boardTurn * seat(FootL, f.flex, face).turn}, {ankle(FootR), boardTurn * seat(FootR, f.flex, face).turn}}};
+        // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
+        const Vec3 asked = f.hips;
+        const Quat askedTurn = hipsTurn;
+        if (grounded_) eased_ = {};
+        f.hips = f.hips + eased_.pos * 0.85;
+        hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn;
+        easeLegs(f.hips, hipsTurn, feet, knees);
+        eased_ = {f.hips - asked, hipsTurn * askedTurn.inverse()};
+
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);
         bendBoard({f.board, boardTurn}, f.flex, face);
         put(Pelvis, f.hips, hipsTurn);
 
-        const Quat third = tilt(f.chestForward / 3, f.chestSide / 3, f.chestTurn / 3);
+        const Trunk back = leaningOf(eased(Joints::Back, tilt(f.chestForward, f.chestSide, f.chestTurn), 1));
+        const Trunk neck = leaningOf(eased(Joints::Neck, tilt(f.headForward, f.headSide, f.headTurn), 1));
+        const Quat third = tilt(back.bend / 3, back.side / 3, back.turn / 3);
         carry(Spine1, third);
         carry(Spine2, third);
         carry(Spine3, third);
-        carry(Neck, tilt(f.headForward * 0.4, f.headSide * 0.4, f.headTurn * 0.35));
-        carry(Head, tilt(f.headForward * 0.6, f.headSide * 0.6, f.headTurn * 0.65));
-
+        carry(Neck, tilt(neck.bend * 0.4, neck.side * 0.4, neck.turn * 0.35));
+        carry(Head, tilt(neck.bend * 0.6, neck.side * 0.6, neck.turn * 0.65));
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             // Legs.
             const Bone foot = i ? FootR : FootL, leg = i ? ThighR : ThighL;
-            const Vec3 kneeWay = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
-            const Vec3 ankleAt = bend(leg, i ? CalfR : CalfL, foot, hip(leg), ankle(foot), kneeWay, {0, 1, 0}, thigh, calf);
-            put(foot, ankleAt, boardTurn * seat(foot, f.flex, face).turn);
+            const Vec3 ankleAt = bend(leg, i ? CalfR : CalfL, foot, hip(leg), feet[size_t(i)].pos, knees[size_t(i)], {0, 1, 0}, thigh, calf);
+            put(foot, ankleAt, feet[size_t(i)].turn);
 
             // Arms. The shoulder rises and reaches a little with the hand.
             const Bone collar = i ? ClavicleR : ClavicleL, upper = i ? UpperArmR : UpperArmL, lower = i ? LowerArmR : LowerArmL, hand = i ? HandR : HandL;
@@ -899,14 +1096,26 @@ private:
             Vec3 target = middle + chest.turn * aim;
             const double floor = grounded_ ? 0.05 : 0.06;
             target.z = std::max(target.z, floor);
-            const Vec3 elbowWay = chest.turn * Vec3{which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)};
-            Vec3 from = pose[size_t(upper)].pos;
+            const Vec3 from = pose[size_t(upper)].pos;
+            const auto offThighs = [&](Vec3 at) {
+                for (int k = 0; k < 4; ++k) at = clearOf(at, pose[size_t(k % 2 ? ThighR : ThighL)].pos, pose[size_t(k % 2 ? CalfR : CalfL)].pos, 0.15, from);
+                return at;
+            };
+            target = offThighs(target);
+            // Over a few frames, so that a hand swinging fast past a thigh goes round it and does not jump.
+            Vec3& aside = aside_[size_t(i)];
+            const Vec3 needed = target - (middle + chest.turn * aim);
+            aside = grounded_ ? needed : aside + (needed - aside) * handsShare_;
+            target = offThighs(middle + chest.turn * aim + aside);
+            const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)}, which);
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
+            easeArm(upper, which);
             // An elbow under the snow is swung up out of it.
             if (pose[size_t(lower)].pos.z < 0.05) {
                 bend(upper, lower, hand, from, wrist, elbowWay + Vec3{0, 0, 3}, {0, -1, 0}, upperArm, foreArm);
                 pose[size_t(hand)].turn = pose[size_t(lower)].turn * about({1, 0, 0}, 0.12);
+                easeArm(upper, which);
             }
         }
 
@@ -914,7 +1123,7 @@ private:
             const Vec3 crown = pose[Head].pos + pose[Head].turn * Vec3{0, 0.02, 0.12};
             const double low = std::min({0.0, crown.z - 0.13, pose[Spine3].pos.z - 0.12, pose[CalfL].pos.z - 0.06, pose[CalfR].pos.z - 0.06});
             for (int b = Pelvis; b < ScarfA1; ++b) if (b != FootL && b != FootR) pose[size_t(b)].pos.z -= low;
-            if (low < -1e-3) refit(boardTurn);
+            if (low < -1e-3) refit(knees);
         }
 
         const Quat round = about({0, 0, 1}, f.yaw + (face < 0 ? pi : 0));
@@ -923,17 +1132,97 @@ private:
     }
 
     // After the body is lifted, the legs are bent again to meet the board.
-    void refit(const Quat& boardTurn) {
+    void refit(const std::array<Vec3, 2>& knees) {
         for (int i = 0; i < 2; ++i) {
             const Bone leg = i ? ThighR : ThighL, foot = i ? FootR : FootL;
-            const Vec3 pole = boardTurn * Vec3{i ? -0.3 : 0.3, 1, 0.25};
-            pose[size_t(foot)].pos = bend(leg, i ? CalfR : CalfL, foot, pose[size_t(leg)].pos, pose[size_t(foot)].pos, pole, {0, 1, 0}, thigh, calf);
+            pose[size_t(foot)].pos = bend(leg, i ? CalfR : CalfL, foot, pose[size_t(leg)].pos, pose[size_t(foot)].pos, knees[size_t(i)], {0, 1, 0}, thigh, calf);
         }
+    }
+
+    // ---------- keeping to what joints can do ----------
+    // The feet are bolted down, so where a hip or an ankle would go too far it is the hips that move
+    // and turn, and the knees that point another way, until every joint has enough room.
+    void easeLegs(Vec3& hips, Quat& hipsTurn, const std::array<BonePose, 2>& feet, std::array<Vec3, 2>& knees) {
+        struct Room { double least, most; };
+        std::array<std::array<Room, 6>, 2> room{};
+        for (int pass = 0; pass < 20; ++pass) {
+            Vec3 move;
+            Quat turned;
+            bool easy = true;
+            for (size_t i = 0; i < 2; ++i) {
+                const double side = i ? -1 : 1;
+                const Bone leg = i ? ThighR : ThighL, shin = i ? CalfR : CalfL, foot = i ? FootR : FootL;
+                const Vec3 from = hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest);
+                bend(leg, shin, foot, from, feet[i].pos, knees[i], {0, 1, 0}, thigh, calf);
+                const Quat upper = pose[size_t(leg)].turn;
+                const Swing h = swingOf(hipsTurn.inverse() * upper, boneWay(leg), side);
+                const Ankle a = ankleOf(pose[size_t(shin)].turn.inverse() * feet[i].turn, shin, side);
+                const double angle[6] = {h.bend, h.out, h.turn, a.bend, a.roll, a.turn};
+                static constexpr Motion of[6] = {HipBend, HipOut, HipTurn, AnkleBend, AnkleRoll, AnkleTurn};
+                double to[6];
+                for (size_t k = 0; k < 6; ++k) {
+                    const double least = ranges[of[k]].least * degree, most = ranges[of[k]].most * degree;
+                    if (pass == 0) {  // how much of its range each may use, more the harder it is asked
+                        const double soft = within(angle[k], least, most);
+                        room[i][k] = {std::min(soft, 0.8 * least), std::max(soft, 0.8 * most)};
+                    }
+                    to[k] = stopped(angle[k], room[i][k].least, room[i][k].most);
+                    if (std::fabs(to[k] - angle[k]) > 1e-3) easy = false;
+                }
+                // The hip: tip the pelvis after the thigh.
+                const Quat wanted = upper * swung({to[0], to[1], (h.turn + to[2]) / 2}, boneWay(leg), side).inverse();
+                turned = between({}, wanted * hipsTurn.inverse(), 0.5) * turned;
+                // The ankle: stand the shin up, and bring the hip along.
+                const Vec3 stand = about({0, 0, 1}, -side * toesOut) * (standing(to[3], to[4], side) * Vec3{0, 0, 1});
+                const Vec3 knee = pose[size_t(shin)].pos, better = feet[i].pos + feet[i].turn * stand * calf;
+                move = move + (better - knee) * 0.7;
+                // Turning, at the hip or the shin: swing the knee round.
+                const Vec3 way = unit(feet[i].pos - from);
+                const double swing = side * ((to[2] - h.turn) - (to[5] - a.turn)) * 0.5;
+                knees[i] = about(way, swing) * unit(knees[i] + (better - knee) * 2);
+            }
+            if (easy) break;
+            hips = hips + move * 0.5;
+            hipsTurn = turned * hipsTurn;
+            for (int k = 0; k < 2; ++k) for (size_t i = 0; i < 2; ++i) {  // legs only reach so far
+                const Vec3 gap = feet[i].pos - hips - hipsTurn * (bones[i ? ThighR : ThighL].rest - bones[Pelvis].rest);
+                const double d = length(gap);
+                hips = hips + unit(gap) * (d - clamp(d, 0.30, (thigh + calf) * 0.985));
+            }
+        }
+    }
+
+    // A hand rests on a thigh, not in it. The arm comes from the shoulder, so a hand asked for inside or
+    // under the thigh lies on that side, and slides off it instead of flipping from one side to the other.
+    static Vec3 clearOf(const Vec3& hand, const Vec3& hip, const Vec3& knee, double room, const Vec3& shoulder) {
+        const Vec3 along = knee - hip, near = hip + along * clamp(dot(hand - hip, along) / dot(along, along), 0, 1);
+        const Vec3 side = shoulder - near, over = unit(side - along * (dot(side, along) / dot(along, along)));
+        Vec3 off = hand - near;
+        const double high = dot(off, over), aside = length(off - over * high), top = std::sqrt(std::max(0.0, room * room - aside * aside));
+        if (high < top) off = off + over * ((top - high) * smooth((room + 0.10 - aside) / 0.10));
+        return near + (length(off) < room ? unit(off) * room : off);
+    }
+
+    // Which way an elbow points with the hand at `reach` from the shoulder, in the chest's axes. As
+    // `liked`, unless a shoulder can't turn that far: reaching behind, it swings round to where it can.
+    static Vec3 elbowFor(const Vec3& reach, const Vec3& liked, double side) {
+        const Vec3 way = unit(reach), like = unit(liked - way * dot(liked, way));
+        const Vec3 plain = raisedTo(std::acos(clamp(-way.z, -1, 1)), std::atan2(way.y, way.x * side), side) * Vec3{0, -1, 0};
+        return like + plain * (2 * smooth((0.2 - dot(like, plain)) / 1.2));
+    }
+
+    // An arm asked to go further than a shoulder lets it stops short, and the hand with it.
+    void easeArm(Bone upper, double side, bool only = false) {
+        const Bone lower = Bone(upper + 1), hand = Bone(upper + 2);
+        const Quat chest = pose[Spine3].turn, was = pose[size_t(upper)].turn;
+        const Quat turn = chest.inverse() * was, now = chest * (only ? stopped(Joints::Arm, turn, side) : eased(Joints::Arm, turn, side)), by = now * was.inverse();
+        const Vec3 from = pose[size_t(upper)].pos;
+        for (Bone b : {upper, lower, hand}) put(b, from + by * (pose[size_t(b)].pos - from), by * pose[size_t(b)].turn);
     }
 
     // ---------- scarf ----------
     // Two tails of points in the world, so speed, turns and falls trail them by themselves.
-    void hangScarf(const board::State& s, double dt) {
+    void hangScarf(const board::State& s, const board::Course* course, double dt) {
         const Vec3 fwd = s.heading, up = s.up, right = cross(up, fwd);
         const auto out = [&](const Vec3& p) { return s.pos + fwd * p.x + right * p.y + up * p.z; };
         const auto in = [&](const Vec3& v) { return Vec3{dot(v, fwd), dot(v, right), dot(v, up)}; };
@@ -947,6 +1236,14 @@ private:
             if (!hung_ || length(p[0] - knot) > 1.5) {
                 const Vec3 hang = out(chest.pos + chest.turn * (bones[first].rest - bones[Spine3].rest + Vec3{0, -0.04, -0.12})) - knot;
                 for (int i = 0; i < scarfPoints; ++i) { p[i] = knot + unit(hang) * (piece * i); v[i] = {}; }
+            }
+            // The snow, rock or box under each piece, above or below the snow under the board. A trunk is not under it.
+            double floor[scarfPoints];
+            for (int i = 0; i < scarfPoints; ++i) {
+                floor[i] = 0;
+                if (!course) continue;
+                const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
+                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up);
             }
             const int steps = 1 + int(dt * 240);
             const double h = dt / steps;
@@ -978,7 +1275,7 @@ private:
                         const Vec3 skull = out(pose[Head].pos + pose[Head].turn * Vec3{0, 0, 0.12});
                         if (length(p[i] - skull) < 0.17) p[i] = skull + unit(p[i] - skull) * 0.17;
                         const double height = dot(p[i] - s.pos, up);
-                        if (height < 0.03) p[i] = p[i] + up * (0.03 - height);
+                        if (height < floor[i] + 0.03) p[i] = p[i] + up * (floor[i] + 0.03 - height);
                     }
                 for (int i = 1; i < scarfPoints; ++i) v[i] = (p[i] - before[i]) * (1 / h);
             }

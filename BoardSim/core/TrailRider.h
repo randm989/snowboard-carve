@@ -76,7 +76,9 @@ public:
         const double lean = (habits.plan * need + (1 - habits.plan) * s.balancedLean * s.travel) / tune.maxLean;
         lean_ += (lean - lean_) * (1 - std::exp(-dt / habits.bodyTime));
         const double left = s.travel > 0 ? -feet_ : feet_;
-        return {std::max(-1.0, std::min(1.0, lean_)), std::max(0.0, left), std::max(0.0, -left), twist};
+        Surface under;  // as deep as it feels
+        under.depth = 2 * s.sink;
+        return {std::max(-1.0, std::min(1.0, lean_)), std::max(0.0, left), std::max(0.0, -left), twist, foreFor(s, under)};
     }
 
 private:

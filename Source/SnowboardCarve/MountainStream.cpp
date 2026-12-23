@@ -30,7 +30,7 @@ namespace
 	constexpr int32 SpareTreesKept = 10, SpareMeshesKept = 16;
 	constexpr int32 NewCost = 900;	  // making a component
 	constexpr double LongFrame = 0.025; // seconds; longer ones are written to the log with what was done in them
-	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done during a jump
+	constexpr double TidyAfter = 60.0;	  // seconds between throwing away unused objects, which is done between rides
 
 	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
 
@@ -275,7 +275,7 @@ void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
 {
 	FCoreUObjectDelegates::GetPreGarbageCollectDelegate().Remove(BeforeTidy);
 	FCoreUObjectDelegates::GetPostGarbageCollect().Remove(AfterTidy);
-	PressRide();
+	PressRide(false);
 	WaitForBuilds();
 	Super::EndPlay(Reason);
 }
@@ -311,15 +311,52 @@ const std::string& AMountainStream::LookForTrail(const board::State& State)
 	return Latest;
 }
 
-void AMountainStream::PressRide()
+// What is on the mountain now: snow that is not in the file yet, or a friend's in place of the player's own.
+static bool bUnkept = false, bBorrowed = false;
+
+void AMountainStream::PressRide(bool bTogether)
 {
+	// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
+	if (GEngine && FPlatformTime::Seconds() - Tidied > TidyAfter)
+	{
+		GEngine->ForceGarbageCollection(true);
+	}
 	board::Tracks& Tracks = RiderTracks();
-	if (Tracks.ride().empty() || !LoadMountain()) // without its file, saving would lose the older tracks
+	if (!bTogether && bBorrowed)
+	{
+		GiveBack();
+		return;
+	}
+	if (!bTogether && !Tracks.ride().empty() && LoadMountain()) // without its file, saving would lose the older tracks
+	{
+		WaitForBuilds();
+		bUnkept |= Tracks.press(board::theMountain());
+		RedoTouched();
+	}
+	if (bUnkept && !bBorrowed)
+	{
+		KeepTracks();
+	}
+}
+
+void AMountainStream::PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding)
+{
+	if (!LoadMountain())
 	{
 		return;
 	}
+	const double Began = FPlatformTime::Seconds();
 	WaitForBuilds();
-	if (!Tracks.press(board::theMountain()))
+	bBorrowed |= Session.guest();
+	bUnkept |= Session.press(board::theMountain(), RiderTracks(), Player, bRiding) && !bBorrowed;
+	RedoTouched();
+	UE_LOG(LogTemp, Display, TEXT("Pressed friends' snow in %.1f ms"), (FPlatformTime::Seconds() - Began) * 1000.0);
+}
+
+void AMountainStream::RedoTouched()
+{
+	board::Tracks& Tracks = RiderTracks();
+	if (Tracks.touched.empty())
 	{
 		return;
 	}
@@ -333,11 +370,32 @@ void AMountainStream::PressRide()
 	{
 		Redo(*Tile, Touched);
 	}
-	const std::vector<uint8_t> Bytes = Tracks.save(board::theMountain());
+}
+
+void AMountainStream::KeepTracks()
+{
+	bUnkept = false;
+	const std::vector<uint8_t> Bytes = RiderTracks().save(board::theMountain());
 	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *TracksFile()))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("Could not write %s."), *TracksFile());
 	}
+}
+
+/** The player's own snow again, from the file. */
+void AMountainStream::GiveBack()
+{
+	bBorrowed = false;
+	WaitForBuilds();
+	board::Tracks& Tracks = RiderTracks();
+	Tracks.clear(board::theMountain());
+	TArray<uint8> Bytes;
+	if (FFileHelper::LoadFileToArray(Bytes, *TracksFile(), FILEREAD_Silent) && Tracks.load(board::theMountain(), Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+	{
+		const std::vector<int64_t> Marked = Tracks.changed();
+		Tracks.touched.insert(Tracks.touched.end(), Marked.begin(), Marked.end());
+	}
+	RedoTouched();
 }
 
 /** Marks the squares that hold changed snow to be made again. The old mesh stays up until the new one is ready. */
@@ -443,11 +501,6 @@ void AMountainStream::Follow(const FVector& Eye)
 		Update(Here, Everything);
 		FillSpares();
 		bPlaced = true;
-		// Unreal does this every minute by itself, which stops a ride for a few frames. DefaultEngine.ini puts that off.
-		if (Began - Tidied > TidyAfter && GEngine)
-		{
-			GEngine->ForceGarbageCollection(true);
-		}
 	}
 	else
 	{

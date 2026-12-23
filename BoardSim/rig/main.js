@@ -8,7 +8,7 @@ import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
-import { MountainView } from './mountain.js';
+import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
 import { RidersView } from './riders.js';
 
@@ -26,10 +26,10 @@ const $ = id => document.getElementById(id);
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
-  const v = doubles(sim.state(), 26);
+  const v = doubles(sim.state(), 32);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
-    airborne: v[19] > 0, airTime: v[20], load: v[21], course: built, hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25] };
+    airborne: v[19] > 0, airTime: v[20], load: v[21], course: built, hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25], pitch: v[26], trim: v[27], sink: v[28], buried: v[29], nose: v[30], depth: v[31] };
 }
 
 // ---------- scene ----------
@@ -46,8 +46,9 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
+sun.shadow.mapSize.set(4096, 4096);
+Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, // so animals beside the run have one too
+  near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
@@ -190,6 +191,7 @@ function beside() {
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
+life.mesh.castShadow = true;
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -284,10 +286,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
 const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
-const keyLean = axis(), keyFeet = axis(), keyTwist = axis();
+const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
 function press(name) {
-  for (const a of [keyLean, keyFeet, keyTwist]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+  for (const a of [keyLean, keyFeet, keyTwist, keyFore]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
 function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
@@ -312,34 +314,71 @@ function readInput(dt) {
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
   let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
+  let fore = updateKeys(keyFore, dt);
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
-    const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
+    const stick = (x, other, dead = 0.08) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
     const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
     lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
+    fore = stick(-(pad.axes[l + 1] ?? 0), fore, 0.25); // a wider dead zone, so that leaning to the side does not do it by accident
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
-  return { lean, left, right, twist };
+  return { lean, left, right, twist, fore };
 }
+// The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks
+// once which device to use, and only after a click.
+const SONY = [0x0ce6, 0x0df2].map(productId => ({ vendorId: 0x054c, productId }));
+let hid = null, hidLast = '', hidAt = 0;
+async function useHid(device) {
+  if (!device || hid) return;
+  try { if (!device.opened) await device.open(); hid = device; hidLast = ''; } catch (e) { console.warn('controller', e); }
+}
+const ours = d => SONY.some(f => f.vendorId === d.vendorId && f.productId === d.productId);
+navigator.hid?.getDevices().then(all => useHid(all.find(ours))).catch(() => {});
+navigator.hid?.addEventListener('connect', e => { if (ours(e.device)) useHid(e.device); });
+navigator.hid?.addEventListener('disconnect', e => { if (e.device === hid) hid = null; });
+$('feel').onclick = async () => { try { await useHid((await navigator.hid.requestDevice({ filters: SONY }))[0]); } catch (e) { console.warn('controller', e); } $('feel').blur(); };
+function feelPad(riding, dt) {
+  const offer = !hid && navigator.hid && !fakePad && !riding && /054c|dualsense/i.test(pad?.id ?? '');
+  if ($('feel').hidden === !!offer) $('feel').hidden = !offer;
+  const report = new Uint8Array(sim.memory.buffer, sim.padReport(riding ? 1 : 0, dt), 48), now = performance.now();
+  if (!hid || now < hidAt) return;
+  const text = report.join();
+  if (text === hidLast) return;
+  hidLast = text; hidAt = now + 15;
+  hid.sendReport(report[0], report.slice(1)).catch(() => { hid = null; });
+}
+addEventListener('pagehide', () => { hid?.sendReport(2, new Uint8Array(sim.memory.buffer, sim.padReport(0, 0), 48).slice(1)).catch(() => {}); });
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { if (hid) return; const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
+// The best rides, kept from one visit to the next. #friends=3 brings that many scripted friends, and &net=0 to 3
+// says how bad the connection to them is.
+function keepGhosts() {
+  const size = sim.ghostsSave(); if (!size) return;
+  vault('readwrite', s => s.put(new Uint8Array(sim.memory.buffer, sim.tracksSaved(), size).slice(), 'ghosts')).catch(() => {}); // storage may be off
+}
+vault('readonly', s => s.get('ghosts')).then(kept => {
+  if (!kept) return;
+  const at = sim.room(kept.length); new Uint8Array(sim.memory.buffer).set(kept, at); sim.ghostsLoad(at, kept.length);
+}).catch(() => {});
 let lastFall = 0, paused = true, muted = false;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
+  keepGhosts();
   if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
   if (chosen) sim.startOn(startAt[0], startAt[1], 5);
   const s = read(); up.copy(s.up); sim.cameraRestart();
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
+  keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
   const s = ui.settings;
   volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
-  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos] = s.keys;
+  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg] = s.keys;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
@@ -349,7 +388,7 @@ for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = 
 $('slope').onchange = () => { tune(); sim.slope(+$('slope').value); settle(); };
 $('reset').onclick = e => { sim.restart(); settle(); e.target.blur(); };
 const showFall = (kind, toes) => { if (read().fall) { sim.restart(); settle(); } sim.showFall(kind, toes); }; // from wherever the rider is
-['washed out', 'over-edged', 'caught edge', 'crumpled', 'collided'].forEach((name, i) => { for (const side of ['heels', 'toes']) $('show').append(new Option(`${name}, ${side}`, `${i + 1} ${side}`)); });
+['washed out', 'over-edged', 'caught edge', 'crumpled', 'collided', 'over the nose'].forEach((name, i) => { for (const side of ['heels', 'toes']) $('show').append(new Option(`${name}, ${side}`, `${i + 1} ${side}`)); });
 $('show').onchange = e => { const [kind, side] = e.target.value.split(' '); showFall(+kind, side === 'toes' ? 1 : -1); e.target.selectedIndex = 0; e.target.blur(); };
 
 function draw(s, dt) {
@@ -375,7 +414,8 @@ function draw(s, dt) {
 const wanted = new URLSearchParams(location.hash.slice(1));
 let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
 mountain.onPick = at => { startAt = at; sim.top(); settle(); };
-addEventListener('pagehide', () => mountain.press());
+if (wanted.has('friends')) { sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
   mountain.update(x, y); mountain.mark(x, y);
@@ -386,11 +426,11 @@ const HEARD = 17; // what sim.sounds() gives: 7 loops, pitch and 9 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
-  if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
+  if (!s.fall && now > rumbleAt && (s.strain > 0.6 || s.nose > 0.1)) { rumble(s.catching ? 0.9 : 0.7 * s.nose, Math.min(1, Math.max(0, s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
   draw(s, dt);
 }
@@ -423,6 +463,7 @@ function advance(dt) {
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  feelPad(!paused, dt);
   around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69), own); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
@@ -434,7 +475,7 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
   showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,

@@ -25,8 +25,8 @@ struct LifeTuning {
 
 class Life {
 public:
-    // Everything to draw, made again by each draw(). Tones as in Scenery.h. It should cast no shadow:
-    // the shadows are in it, laid on the snow.
+    // Everything to draw, made again by each draw(). Tones as in Scenery.h. Let the engine
+    // cast its shadow, like the rider's: one laid on the snow gets an outline and darkens shade twice.
     Shape mesh;
     LifeTuning tune;
 
@@ -44,7 +44,7 @@ public:
         leaveThings();
     }
 
-    // The light the shadows fall in. shade may be null, for full sun everywhere.
+    // The light it all stands in. shade may be null, for full sun everywhere.
     void setLight(const Daylight& day, const ShadeMap* shade) { toSun_ = day.toSun(); sun_ = day.sun; shade_ = shade; }
 
     // The rider has just been put somewhere.
@@ -113,39 +113,32 @@ public:
         call(dt);
     }
 
-    // Builds `mesh`. snow: for shadows to lie on top of. liftSeconds: the clock the chairs are drawn by.
+    // Builds `mesh`. snow: what the feet stand on. liftSeconds: the clock the chairs are drawn by.
     void draw(const Snow& snow, double liftSeconds) {
         mesh.vertices.clear();
         mesh.indices.clear();
         for (const Flock& f : flocks_) for (const Bird& b : f.birds) if (length(b.pos - rider_) < 140) {
-            const size_t from = mesh.indices.size();
             drawBird(b, f.crow, f.home.open);
-            if (b.mode == Bird::Fly) shadow(from, b.pos, snow);
         }
-        drawHawk(snow);
+        drawHawk();
         for (const Lump& l : lumps_) if (l.wait <= 0) {
             const size_t from = mesh.indices.size();
             const Vec3 f{std::cos(l.turn), std::sin(l.turn), 0}, u{-f.y * std::sin(l.roll), f.x * std::sin(l.roll), std::cos(l.roll)};
             blob(l.pos, f, u, {l.radius, l.radius * 0.85, l.radius * 0.8}, 0.93, 0.93, int(l.id));
             dim(from, l.pos);
-            shadow(from, l.pos, snow);
         }
         if (hare_.mode != Hare::Away) {
             const size_t from = mesh.indices.size();
             drawHare(hare_);
             dim(from, hare_.pos);
-            shadow(from, hare_.pos, snow);
         }
         for (const Left& t : left_) if (!t.gone && away(t.pos.x, t.pos.y, rider_) < 130) {
             const size_t from = mesh.indices.size();
             drawThing(t, snow);
             if (t.kind == Left::Snowman) dim(from, t.pos);
-            shadow(from, t.pos + Vec3{0, 0, 0.5}, snow);
         }
         for (const Bear& b : bears_) if (away(b.pos.x, b.pos.y, rider_) < 130) {
-            const size_t from = mesh.indices.size();
             drawBear(b, snow);
-            shadow(from, b.pos + Vec3{0, 0, 0.5 * b.size}, snow);
         }
         drawPassengers(liftSeconds);
         drawSmoke();
@@ -173,6 +166,11 @@ public:
     int thingCount() const { int n = 0; for (const Left& t : left_) n += !t.gone; return n; }
     Vec3 thingPlace(int i) const { return size_t(i) < left_.size() ? left_[size_t(i)].pos : Vec3{}; }
     void gustNow() { gustWait_ = 0; }
+    void bearTo(double x, double y) {  // the first one, and any cubs with it
+        if (bears_.empty()) return;
+        const Vec3 by{x - bears_[0].pos.x, y - bears_[0].pos.y, 0};
+        for (Bear& b : bears_) { b.pos = b.pos + by; b.pos.z = ground(b.pos.x, b.pos.y); }
+    }
     void bearNow(int doing = -1) { if (bears_.empty()) bearWait_ = 0; bearWish_ = doing; }
 
 private:
@@ -1110,7 +1108,7 @@ private:
 
     // One bird of prey turning slow circles over the valley, below the rider as often as not.
     // Sometimes its shadow slides across the run.
-    void drawHawk(const Snow& snow) {
+    void drawHawk() {
         const double t = clock_, turn = t * 0.21, wide = 38 + 8 * std::sin(t * 0.05);
         const Vec3 middle{hawkAt(rider_.x) + 95, 26 * std::sin(t * 0.031 + 1), 0};
         const Vec3 flat{middle.x + wide * std::cos(turn), middle.y + rider_.y * 0.6 + wide * std::sin(turn), 0};
@@ -1119,9 +1117,7 @@ private:
         const Vec3 f{std::cos(yaw), std::sin(yaw), 0}, in{-std::cos(turn), -std::sin(turn), 0};
         const Vec3 r = in * std::cos(bank) + Vec3{0, 0, -std::sin(bank)}, u = cross(f, r);
         const double beats = std::fmod(t, 17) < 1.6 ? 0.45 * std::sin(t * 2 * pi * 2.1) : 0;
-        const size_t from = mesh.indices.size();
         bird(at, f, r, u, 0.62, 1, 0.13 + beats, 1.15, 0.07, 0.3);
-        shadow(from, at, snow);
     }
     // Keeps up with the ride in long slow slides, so it seems to stay over one place.
     double hawkX_ = 1e9, hawkClock_ = 0;
@@ -1338,36 +1334,6 @@ private:
         const Vec3 down = fall(at.x, at.y), normal{down.x, down.y, 1};
         const double direct = clamp(dot(normal, toSun_) / length(normal) / toSun_.z, 0, 1) * litAt(at.x, at.y);
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone *= float(1 - 0.85 * sun_ * (1 - direct));
-    }
-
-    // Lays the shadow of the triangles since `from` on the snow, down the sun's rays.
-    void shadow(size_t from, const Vec3& at, const Snow& snow) {
-        if (sun_ < 0.2) return;  // no edges to it under cloud
-        // Where the ray through the middle meets the ground.
-        Vec3 g = at;
-        for (int i = 0; i < 5; ++i) {
-            const double high = at.z - ground(g.x, g.y);
-            g = at - toSun_ * (std::max(0.0, high) / toSun_.z);
-        }
-        const double z = ground(g.x, g.y), off = away(g.x, g.y, rider_);
-        if (off > 110 || at.z - z > 60) return;
-        const Vec3 down = fall(g.x, g.y);
-        const Vec3 normal{down.x, down.y, 1};
-        const Vec3 on{g.x, g.y, z + snow.heightAt(g.x, g.y) + 0.02 + 0.0015 * off};
-        const double facing = dot(normal, toSun_);
-        const double direct = facing / length(normal) / toSun_.z;  // against level snow
-        if (facing < 0.05 || sun_ * direct * litAt(g.x, g.y) < 0.15) return;  // that snow is in shade already
-        const double tone = 0.8 * (1 - 0.97 * sun_) / (1 - sun_ + sun_ * direct);
-        const size_t to = mesh.indices.size();
-        for (size_t i = from; i + 2 < to; i += 3) {
-            Vec3 p[3];
-            for (size_t k = 0; k < 3; ++k) {
-                const Shape::Vertex& v = mesh.vertices[mesh.indices[i + k]];
-                const Vec3 q{double(v.x), double(v.y), double(v.z)};
-                p[k] = q - toSun_ * (dot(q - on, normal) / facing);
-            }
-            face(p[0], p[1], p[2], normal, tone);
-        }
     }
 };
 

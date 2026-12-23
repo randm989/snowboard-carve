@@ -29,7 +29,7 @@ struct Daylight {
 inline constexpr Daylight daylights[] = {
     {"Morning", -48, 17, 0.42, 0.25, 0.25, 0.0},
     {"Midday", 60, 40, 0.42, 0.10, 0.10, 0.0},
-    {"Evening", 32, 9, 0.46, 0.40, 0.65, 0.0},
+    {"Evening", 32, 9, 0.38, 0.40, 0.65, 0.0},
     {"Snowfall", -30, 35, 0.12, 0.85, 0.45, 1.0},
 };
 inline constexpr int daylightCount = int(sizeof(daylights) / sizeof(daylights[0]));
