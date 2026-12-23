@@ -101,15 +101,15 @@ export class Look {
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: this.shared.toSun, mist: { value: 0 }, wash: { value: 0 } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: this.shared.toSun, mist: { value: 0 }, wash: { value: 0 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash; uniform vec3 ahead, across, upward, toSun; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
         ${skySource}
         ${inkSource}
-        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash), 1.0); }` });
+        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, ahead, place, beckon), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
   }
@@ -179,11 +179,12 @@ export class Look {
 
   lay(mx, my) {
     const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
+      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
     }
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
@@ -194,6 +195,9 @@ export class Look {
     p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
   }
 
+  // A place worth finding: its middle on the simulation's axes, its size, and how strongly it calls.
+  beckon([x, y, z, size, strength]) { this.calling = [x, y, z]; this.ink.uniforms.place.value.w = size; this.ink.uniforms.beckon.value = strength; }
+
   render(scene, camera) {
     if (this.to >= this.from) {
       for (let row = this.from; row <= this.to; row++) this.track.addUpdateRange(row * SIZE * 4, SIZE * 4); // three.js counts four numbers a texel here, whatever the format
@@ -202,6 +206,7 @@ export class Look {
     const u = this.ink.uniforms; u.seconds.value = this.shared.seconds.value = performance.now() / 1000; u.ends.value.set(camera.near, camera.far);
     const e = camera.matrixWorld.elements, h = Math.tan(camera.fov * Math.PI / 360), way = (v, i, k) => v.set(-e[i + 2], e[i], e[i + 1]).multiplyScalar(k); // onto the simulation's axes
     camera.updateMatrixWorld(); way(u.ahead.value, 8, -1); way(u.across.value, 0, h * camera.aspect); way(u.upward.value, 4, h);
+    if (u.beckon.value > 0) { const [x, y, z] = this.calling, p = u.place.value, eye = camera.position; p.set(x + eye.z, y - eye.x, z - eye.y, p.w); }
     const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = u.seconds.value; f.eye.value.set(-c.z, c.x, c.y);
     if (dt > 0) { const past = f.eye.value.clone().sub(this.eyeWas).divideScalar(dt); if (past.length() < 60) f.eyeSpeed.value.lerp(past, 1 - Math.exp(-dt / 0.1)); this.eyeWas.copy(f.eye.value); this.eyeTime = u.seconds.value; }
     this.renderer.setRenderTarget(this.target); this.renderer.render(scene, camera);

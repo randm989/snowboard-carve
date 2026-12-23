@@ -3,6 +3,8 @@
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
+#include "GlobalRenderResources.h"
+#include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RiderPawn.h"
 #include "TextureResource.h"
@@ -41,6 +43,7 @@ void ARideHUD::DrawHUD()
 		return;
 	}
 
+	DrawFilm(*Rider);
 	const std::vector<ui::Vertex>& List = Rider->DrawUi(static_cast<double>(Canvas->SizeX) / Canvas->SizeY);
 	const double Scale = Canvas->SizeY / ui::Canvas::height;
 	const auto Place = [Scale](const ui::Vertex& V) { return FVector2D(V.x * Scale, V.y * Scale); };
@@ -76,5 +79,29 @@ void ARideHUD::DrawHUD()
 		FCanvasTriangleItem Item(Triangles, Texture); // must never be made empty
 		Item.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Item);
+	}
+}
+
+void ARideHUD::DrawFilm(const ARiderPawn& Rider)
+{
+	const double Cover = Rider.GetFilmCover();
+	if (Cover <= 0.0)
+	{
+		return;
+	}
+	// The film is on paper too, so paper fills the rest of the screen.
+	const auto Fill = [&](const FTexture* Texture, const FVector2D& Size, FLinearColor Color)
+	{
+		Color.A = static_cast<float>(Cover);
+		FCanvasTileItem Item((FVector2D(Canvas->SizeX, Canvas->SizeY) - Size) / 2.0, Texture, Size, Color);
+		Item.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Item);
+	};
+	Fill(GWhiteTexture, FVector2D(Canvas->SizeX, Canvas->SizeY), ToCanvas({0.847f, 0.8f, 0.722f, 1.0f}));
+	double Aspect = 1.0;
+	if (const FTexture* Texture = Rider.GetFilm().GetPicture(Aspect))
+	{
+		const double Width = FMath::Min<double>(Canvas->SizeX, Canvas->SizeY * Aspect);
+		Fill(Texture, FVector2D(Width, Width / Aspect), FLinearColor::White);
 	}
 }

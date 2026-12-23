@@ -4,6 +4,7 @@
 #include "GameFramework/HUD.h"
 #include "RideHUD.generated.h"
 
+class ARiderPawn;
 class UTexture2D;
 
 /** Puts the menus and gauges from ui::GameUi on the screen, over the finished ink. */
@@ -17,5 +18,7 @@ public:
 	virtual void DrawHUD() override;
 
 private:
+	void DrawFilm(const ARiderPawn& Rider);
+
 	UPROPERTY() TObjectPtr<UTexture2D> Picture;
 };

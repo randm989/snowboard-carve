@@ -154,10 +154,10 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	}
 	Pieces.Reset();
 	Around = MakeUnique<board::Scenery>(Course);
+	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 	if (!Course.mountain) // which brings its own
 	{
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
-		AddShapes();
 		AddTrees();
 	}
 	int32 Number = board::lightFor(Course.id);
@@ -252,6 +252,17 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
 	}
 }
 
+void AScenery::DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds)
+{
+	static const std::vector<board::Place> None;
+	Beckon.update(Course.mountain ? Course.mountain->places : None, State.pos, State.vel, DeltaSeconds);
+	if (Ink)
+	{
+		Ink->SetScalarParameterValue(TEXT("Beckon"), static_cast<float>(Beckon.strength));
+		Ink->SetScalarParameterValue(TEXT("PlaceSize"), static_cast<float>(Beckon.radius));
+	}
+}
+
 UInstancedStaticMeshComponent* AScenery::AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places)
 {
 	UInstancedStaticMeshComponent* Copies = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
@@ -294,7 +305,7 @@ UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMater
 	return Mesh;
 }
 
-void AScenery::AddShapes()
+void AScenery::AddShapes(bool bLive)
 {
 	UMaterialInterface* Material = GetDefault<URideLook>()->Prop.LoadSynchronous();
 	if (Shapes.IsEmpty())
@@ -317,8 +328,12 @@ void AScenery::AddShapes()
 		}
 		if (!Places.IsEmpty())
 		{
-			AddCopies(Shapes[Kind], Places);
+			AddCopies(Shapes[Kind], Places)->SetCastShadow(bLive);
 		}
+	}
+	if (Around->chairCount() == 0) // no lift
+	{
+		return;
 	}
 	AddSurface(Around->cable, Material);
 
@@ -382,6 +397,10 @@ void AScenery::Tick(float DeltaSeconds)
 		MoveChairs();
 	}
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (Camera && Ink && Beckon.strength > 0.0)
+	{
+		Ink->SetVectorParameterValue(TEXT("Place"), FLinearColor(FVector(Beckon.at.x, Beckon.at.y, Beckon.at.z) - Camera->GetCameraLocation() / 100.0));
+	}
 	if (!Camera || !Flakes->IsVisible() || DeltaSeconds <= 0.0f)
 	{
 		return;

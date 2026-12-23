@@ -83,7 +83,7 @@ namespace
 				const double X = X0 + I * Cell, Y = Y0 + J * Cell;
 				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
 				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
-				Sheet->Colors.Add(FColor(0, 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
+				Sheet->Colors.Add(FColor(static_cast<uint8>(255.0 * Mountain.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
 				if (I < Grid && J < Grid)
 				{
 					const int32 A = I * Row + J;
@@ -270,29 +270,22 @@ const std::string& AMountainStream::LookForTrail(const board::State& State)
 	static TArray<FString> Found;
 	static bool bRead = false;
 	const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TrailsFound.txt"));
+	board::Mountain& Mountain = board::theMountain();
 	if (!bRead)
 	{
 		bRead = true;
 		FFileHelper::LoadFileToStringArray(Found, *File);
-	}
-	const board::Mountain& Mountain = board::theMountain();
-	const int32 Trail = Mountain.nearest(State.pos.x, State.pos.y, 4.0).trail;
-	if (Trail < 0)
-	{
-		return Latest;
-	}
-	const FString Name = UTF8_TO_TCHAR(Mountain.trails[Trail].name.c_str());
-	if (!Found.Contains(Name))
-	{
-		Found.Add(Name);
-		FFileHelper::SaveStringArrayToFile(Found, *File);
-		int32 Hidden = 0, Seen = 0;
-		for (const board::Trail& Each : Mountain.trails)
+		for (const FString& Name : Found)
 		{
-			Hidden += Each.groomed ? 0 : 1;
-			Seen += !Each.groomed && Found.Contains(FString(UTF8_TO_TCHAR(Each.name.c_str()))) ? 1 : 0;
+			Mountain.remember(TCHAR_TO_UTF8(*Name));
 		}
-		Latest = Mountain.trails[Trail].name + ", found " + std::to_string(Seen) + " of " + std::to_string(Hidden);
+	}
+	const int32 Place = Mountain.visit(State.pos.x, State.pos.y);
+	if (Place >= 0)
+	{
+		Found.Add(UTF8_TO_TCHAR(Mountain.places[Place].name.c_str()));
+		FFileHelper::SaveStringArrayToFile(Found, *File);
+		Latest = Mountain.tell(Place);
 	}
 	return Latest;
 }
