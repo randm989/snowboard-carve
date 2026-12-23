@@ -1,9 +1,13 @@
-// Test page for BoardSim: input, drawing and feedback only. All physics is in core/BoardSim.h.
+// The game in a browser: input, drawing and feedback only. All physics is in core/BoardSim.h, and
+// the menus and HUD are in core/GameUi.h. Add #tune to the address for the tuning panels.
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
+import mountainBin from 'mountain';
 import { Look } from './look.js';
-import { hear } from './sound.js';
+import { hear, volume } from './sound.js';
+import { Ui, keyName } from './ui.js';
+import { MountainView } from './mountain.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -13,24 +17,16 @@ sim._initialize?.();
 // Numbers the simulation left at an address. Its memory can be replaced while it works, so the
 // address is worked out before the memory is looked up.
 const doubles = (address, count) => new Float64Array(sim.memory.buffer, address, count);
+const words = address => { const b = new Uint8Array(sim.memory.buffer, address); return new TextDecoder().decode(b.subarray(0, b.indexOf(0))); };
 
 const $ = id => document.getElementById(id);
-const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
-const WHY = ['', 'You leaned further than your edge could hold you up.',
-  'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-const decoder = new TextDecoder();
-function text(address) { const b = new Uint8Array(sim.memory.buffer, address); return decoder.decode(b.slice(0, b.indexOf(0))); }
-// In play order; keys 1 to 9, then 0 and -.
-const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => { const [key, name, teaches, note] = [0, 1, 2, 3].map(k => text(sim.levelText(i, k))); return { id: sim.levelId(i), key, name, teaches, note, press: '1234567890-'[i] ?? '' }; });
-
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
   const v = doubles(sim.state(), 26);
   return { pos: conv(v[0], v[1], v[2]), heading: conv(v[3], v[4], v[5]), up: conv(v[6], v[7], v[8]), edge: v[9], lean: v[10], speed: v[11],
     balanced: v[12], strain: v[13], slip: v[14], travel: v[15], fall: v[16], catching: v[17] > 0, maxLean: v[18],
-    airborne: v[19] > 0, airTime: v[20], load: v[21], hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25], course: built };
+    airborne: v[19] > 0, airTime: v[20], load: v[21], course: built, hold: v[22], slipAngle: v[23], skid: v[24], pile: v[25] };
 }
 
 // ---------- scene ----------
@@ -43,16 +39,28 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900); // the ink has faded out by then
-scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
+const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
-scene.add(look.patch, look.spray);
+scene.add(look.patch, look.spray, look.flakes);
+let lightId = 0;
+function shadows() { // of the land and the trees, which never move
+  const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
+  look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
+}
+function light(i) { // one of the times of day in core/Daylight.h
+  const [x, y, z, , facing, shade, mist, wash, snowfall] = doubles(sim.daylight(i), 9);
+  toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
+  look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
+}
+$('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); }; // until another course is drawn
+const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -82,26 +90,9 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   return g;
 });
-// The same shapes for far away: points close together become one.
-const farShapes = treeShapes.map(g => {
-  const cell = 0.45, from = ['position', 'normal', 'color'].map(k => g.attributes[k].array), sums = [[], [], []], counts = [], ids = new Map(), to = [], index = [];
-  for (let i = 0; i < from[0].length; i += 3) {
-    const key = [0, 1, 2].map(k => Math.round(from[0][i + k] / cell)).join();
-    if (!ids.has(key)) { ids.set(key, counts.length); counts.push(0); sums.forEach(s => s.push(0, 0, 0)); }
-    const id = ids.get(key); to.push(id); counts[id]++;
-    sums.forEach((s, a) => { for (let k = 0; k < 3; k++) s[id * 3 + k] += from[a][i + k]; });
-  }
-  const old = g.index.array, seen = new Set();
-  for (let i = 0; i < old.length; i += 3) {
-    const t = [to[old[i]], to[old[i + 1]], to[old[i + 2]]], key = [...t].sort().join();
-    if (new Set(t).size === 3 && !seen.has(key)) { seen.add(key); index.push(...t); }
-  }
-  const far = new THREE.BufferGeometry();
-  ['position', 'normal', 'color'].forEach((k, a) => far.setAttribute(k, new THREE.Float32BufferAttribute(sums[a].map((v, i) => v / counts[Math.floor(i / 3)]), 3)));
-  far.setIndex(index); return far;
-});
-let courseId = 0, built = 0; // built counts the hills made, so the fine patch knows when to follow
-const STRIP = 40; // metres of hill drawn, or skipped, together
+let built = 0; // the course the scene shows, counted by the simulation
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
@@ -121,68 +112,110 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
-  const add = g => { const mesh = new THREE.Mesh(g, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh); };
-  if (skirt) return add(geo);
-  const all = geo.index.array, some = Math.ceil(STRIP / step) * (row - 1) * 6, box = new THREE.Box3(), v = new THREE.Vector3();
-  for (let i = 0; i < all.length; i += some) { // strips share the points, so they meet without a seam
-    const g = new THREE.BufferGeometry(), part = all.slice(i, i + some);
-    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-    g.setIndex(new THREE.BufferAttribute(part, 1));
-    box.makeEmpty(); for (const p of part) box.expandByPoint(v.fromBufferAttribute(geo.attributes.position, p));
-    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); add(g);
-  }
+  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
 }
 
-const poleShape = new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), poleMat = grey(0.03);
-function putPoles() {
-  const mesh = new THREE.InstancedMesh(poleShape, poleMat, sim.poleCount()), m = new THREE.Matrix4();
-  for (let i = 0; i < mesh.count; i++) { const [x, y] = doubles(sim.pole(i), 2).slice(); mesh.setMatrixAt(i, m.setPosition(conv(x, y, sim.hill(x, y) + 0.9))); }
-  mesh.castShadow = true; world.add(mesh);
+function pole(x, y, color) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), grey(color));
+  m.position.copy(conv(x, y, sim.hill(x, y) + 0.9)); m.castShadow = true; world.add(m);
 }
 
+// Trees on the run come from the course, the rest from core/Scenery.h. Each is x, y, z, yaw, scale, kind.
 function forest(places) {
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), kinds = places.map((_, i) => { const r = rand(i * 3 + 7); return r > 0.955 ? 4 : r > 0.8 ? 3 : Math.floor(rand(i + 31) * 3); });
-  const clumps = new Map(); // by strip, each with a full and a far version
-  places.forEach(([x], i) => { const s = Math.floor(x / STRIP); if (!clumps.has(s)) clumps.set(s, []); clumps.get(s).push(i); });
-  for (const [s, members] of clumps) {
-    const lod = new THREE.LOD(), x = (s + 0.5) * STRIP, middle = conv(x, 0, sim.hill(x, 0)); lod.position.copy(middle); world.add(lod);
-    const near = new THREE.Group(), far = new THREE.Group(); lod.addLevel(near, 0); lod.addLevel(far, 110);
-    treeShapes.forEach((shape, kind) => {
-      const mine = members.filter(i => kinds[i] === kind); if (!mine.length) return;
-      for (const [group, g] of [[near, shape], [far, farShapes[kind]]]) {
-        const mesh = new THREE.InstancedMesh(g, treeInk, mine.length);
-        mine.forEach((i, n) => { const [x, y] = places[i], k = 0.85 + rand(i) * 0.35; mesh.setMatrixAt(n, m.compose(conv(x, y, sim.hill(x, y)).sub(middle), q.setFromAxisAngle(WORLD_UP, rand(i + 90) * 6.3), new THREE.Vector3(k, k, k))); });
-        mesh.castShadow = true; group.add(mesh);
-      }
-    });
-  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  treeShapes.forEach((shape, kind) => {
+    const mine = places.filter(p => p[5] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
+    mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, m.compose(conv(x, y, z), q.setFromAxisAngle(WORLD_UP, -yaw), new THREE.Vector3(k, k, k))));
+    mesh.frustumCulled = false; world.add(mesh); // their shadows are in the shade map
+  });
 }
-const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 
-function buildCourse(id) {
-  courseId = id; built++;
-  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); else o.geometry?.dispose(); }); world.clear();
-  const count = sim.load(id, +$('slope').value), length = sim.courseLength();
-  let narrow = Infinity; for (let x = 0; x < length; x += 10) narrow = Math.min(narrow, sim.half(x));
-  sheet(-25, length + 120, -62, 62, narrow < 12 ? 0.8 : 1, (x, y) => sim.hill(x, y),
+// ---------- the mountain around the run, from core/Scenery.h ----------
+const CHAIR = 4, propInk = new THREE.MeshLambertMaterial({ vertexColors: true });
+const ACROSS = new THREE.Vector3(1, 0, 0), placed = new THREE.Matrix4(), turned = new THREE.Quaternion(), tilted = new THREE.Quaternion(), sized = new THREE.Vector3();
+let chairs = null;
+function shape(i, snow) {
+  const n = sim.shapeVertexCount(i), v = new Float32Array(sim.memory.buffer, sim.shapeVertices(i), n * 7), g = new THREE.BufferGeometry();
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tone = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { const a = k * 7; pos.set([v[a + 1], v[a + 2], -v[a]], k * 3); nor.set([v[a + 4], v[a + 5], -v[a + 3]], k * 3); tone.fill(v[a + 6], k * 3, k * 3 + 3); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (snow) g.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sim.memory.buffer, sim.shapeIndices(i), sim.shapeIndexCount(i)).slice(), 1));
+  return g;
+}
+function stand(mesh, address, count) {
+  const v = doubles(address, count * 6);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z, yaw, k, tilt] = v.subarray(i * 6, i * 6 + 6);
+    turned.setFromAxisAngle(WORLD_UP, -yaw).multiply(tilted.setFromAxisAngle(ACROSS, tilt));
+    mesh.setMatrixAt(i, placed.compose(conv(x, y, z), turned, sized.set(k, k, k)));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function beside() {
+  const kinds = sim.shapeKinds();
+  for (let i = 0; i < kinds; i++) {
+    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
+    if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
+    mesh.frustumCulled = false; world.add(mesh);
+  }
+  const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
+  world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
+}
+function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
+
+// Draws the course the simulation has made, unless it is already here.
+function buildCourse() {
+  if (built === sim.courseBuilt()) return;
+  built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
+  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
+  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  if (open) return;
+  const length = sim.courseLength();
+  sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
-  const trees = [];
+  const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) { trees.push([(x0 + x1) / 2, (y0 + y1) / 2]); continue; }
+    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
-  for (let i = 0; i < 160 * (length + 110) / 510; i++) trees.push([rand(i + 500) * (length + 110) - 10, (i % 2 ? 1 : -1) * (47 + rand(i) * 13)]); // lining the sides
-  forest(trees);
-  putPoles();
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', LEVELS[i].id === id));
-  const level = LEVELS.find(l => l.id === id); $('note').replaceChildren(Object.assign(document.createElement('b'), { textContent: level.teaches + '. ' }), level.note);
-  SECTIONS = Array.from({ length: sim.sectionCount() }, (_, i) => ({ x: sim.sectionAt(i), name: text(sim.sectionText(i, 0)), hint: text(sim.sectionText(i, 1)) }));
+  for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
+  forest(trees); beside();
+  for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
+}
+
+// What a lesson marks on the snow, in the red that the ink pass keeps.
+const marks = new THREE.Group(); scene.add(marks);
+const markMat = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.75, 0.1, 0.05, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
+function strip(x0, x1, y0, y1) {
+  const nx = Math.ceil((x1 - x0) / 0.5), ny = Math.ceil((y1 - y0) / 0.5), g = new THREE.PlaneGeometry(1, 1, ny, nx), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = x0 + (x1 - x0) * (p.getY(i) + 0.5), y = y0 + (y1 - y0) * (p.getX(i) + 0.5); p.setXYZ(i, y, sim.hill(x, y) + 0.05, -x); }
+  marks.add(new THREE.Mesh(g, markMat));
+}
+function flag(x, y) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), markMat);
+  m.position.copy(conv(x, y, sim.hill(x, y) + 0.8)); marks.add(m);
+}
+function drawMarks() {
+  marks.children.forEach(m => m.geometry.dispose()); marks.clear();
+  const [chosen, sx, sy] = doubles(sim.spot(), 3);
+  if (chosen) for (const side of [-1, 1]) strip(sx - 0.15, sx + 0.15, sy + side * 0.9 - 0.17, sy + side * 0.9 + 0.17); // a dab of paint on each side
+  for (let i = 0; i < sim.lessonMarkCount(); i++) {
+    const [kind, x, y, length, width] = doubles(sim.lessonMark(i), 5), x0 = x - length / 2, x1 = x + length / 2, y0 = y - width / 2, y1 = y + width / 2, w = 0.3;
+    flag(x0, y0); flag(x0, y1);
+    if (kind !== 0) continue; // a gate is only its two poles
+    flag(x1, y0); flag(x1, y1);
+    strip(x0, x0 + 3 * w, y0, y1); strip(x1 - 3 * w, x1, y0, y1); // wide enough to see from the start
+    strip(x0, x1, y0, y0 + w); strip(x0, x1, y1 - w, y1);
+  }
 }
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
+let coat;
 const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
 {
@@ -192,29 +225,38 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   g.setAttribute('skinIndex', new THREE.BufferAttribute(unpack(models.rider.joint, Uint8Array), 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
   const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
-  const mesh = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ map: paint }));
+  const mesh = new THREE.SkinnedMesh(g, coat = new THREE.MeshLambertMaterial({ map: paint }));
   mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
-function pose(input, dt) {
-  const v = doubles(sim.pose(input.lean, input.left, input.right, input.twist ?? 0, dt), BONES * 7);
+function pose(dt) {
+  const v = doubles(sim.pose(dt), BONES * 7);
   bones.forEach((b, i) => { const k = i * 7; b.position.set(v[k + 1], v[k + 2], -v[k]); b.quaternion.set(-v[k + 4], -v[k + 5], v[k + 3], v[k + 6]); });
 }
 
 // ---------- input ----------
+// Keys go by the names Unreal gives them, as in GameUi's settings.
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); const picked = LEVELS.find(l => l.press && (e.code === 'Digit' + l.press || (l.press === '-' && e.code === 'Minus'))); if (picked && !e.repeat) choose(picked.id); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keydown', e => {
+  const name = keyName(e.code);
+  if (!name || e.target.tagName === 'INPUT' || e.metaKey || (e.ctrlKey && !/^Control/.test(e.code))) return; // the browser's own shortcuts
+  e.preventDefault(); keys.add(name);
+  if (e.repeat) return;
+  usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
+  if (name === 'Tab') mountain.togglePanel();
+  if (!paused) press(name);
+});
+addEventListener('keyup', e => keys.delete(keyName(e.code)));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
-const axis = (neg, pos) => ({ neg, pos, value: 0, held: 0 });
-const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL'), keyTwist = axis('KeyQ', 'KeyE');
+const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
+const keyLean = axis(), keyFeet = axis(), keyTwist = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
-function press(code) {
-  for (const a of [keyLean, keyFeet, keyTwist]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+function press(name) {
+  for (const a of [keyLean, keyFeet, keyTwist]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
 function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
@@ -227,112 +269,127 @@ function updateKeys(a, dt, release = +$('ease').value) {
   }
   return a.value;
 }
-let padWasDown = false, pad = null;
+let pad = null, fakePad = null; // a test can hold the fake one
+function findPad() {
+  const all = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
+  pad = fakePad ?? all.find(p => p.mapping === 'standard') ?? all[0] ?? null;
+}
+// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
+let usingPad = false;
+const device = () => !pad || !usingPad ? 0 : /DualSense|054c|Wireless Controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id) ? 1 : 2;
 function readInput(dt) {
-  pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
   let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
     const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
-    lean = stick(pad.axes[0], lean); twist = stick(pad.axes[2], twist);
+    const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
+    lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    const down = !!pad.buttons[0]?.pressed; if (down && !padWasDown) reset(); padWasDown = down;
+    if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
-  $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
   return { lean, left, right, twist };
 }
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
-let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
+let lastFall = 0, paused = true, muted = false;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
-let SECTIONS = [], section = -1, cueFor = 0; // the last section announced, and how much longer it shows
-function reset() { sim.reset(2); begin(); }
-// Sets the rider down at x on the line, or on open snow beside it.
-function place(x, speed = 6) {
-  const blocked = y => { let n = 0; for (let a = -6; a <= 6; a += 0.5) for (let b = -2; b <= 2; b += 0.5) n += sim.height(x + a, y + b) > sim.hill(x + a, y + b); return n; };
-  const c = sim.centre(x), spots = Array.from({ length: 31 }, (_, i) => c + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5), most = Math.min(...spots.map(blocked)), y = spots.find(y => blocked(y) === most);
-  sim.place(x, y, speed); begin();
+function settle() { // the rider has just been put somewhere
+  if (!sim.returned()) mountain.press(); // the snow under a saved spot stays as it was saved
+  buildCourse();
+  const chosen = startAt && sim.courseId() === MOUNTAIN && !sim.returned();
+  if (chosen) sim.startOn(startAt[0], startAt[1], 5);
+  const s = read(); up.copy(s.up); camFrom.copy(s.pos); camDir.copy(chosen ? s.heading : conv(...doubles(sim.facing(), 3))).normalize();
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
-function begin() {
-  const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; section = -1; cueFor = 0; stance();
-  $('msg').hidden = true;
-}
-function choose(id) { buildCourse(id); reset(); }
-LEVELS.forEach(l => { const b = document.createElement('button'); b.textContent = l.press + ' ' + l.name; b.onclick = () => { choose(l.id); b.blur(); }; $('levels').append(b); });
-// Says a section's name and hint once, as the rider reaches it.
-function announce(x, dt) {
-  const at = SECTIONS.findLastIndex(s => s.x <= x);
-  if (at > section) { section = at; cueFor = 5; const [name, hint] = $('cue').children; name.textContent = SECTIONS[at].name + '.'; hint.textContent = SECTIONS[at].hint; }
-  cueFor -= dt; $('cue').hidden = cueFor <= 0 || !$('msg').hidden;
-}
-// Stance only changes which way the rider faces and what each side is called.
-function stance() {
-  const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
-  sim.rider(goofy ? 1 : 0, $('twos').checked ? 12 : 0);
-  document.querySelectorAll('.leftName').forEach(e => { e.textContent = names[0]; });
-  document.querySelectorAll('.rightName').forEach(e => { e.textContent = names[1]; });
+function applySettings() {
+  const s = ui.settings;
+  volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos] = s.keys;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
   for (const id of ['slope', 'balance', 'bite', 'sidecut', 'tap', 'ease']) $(id + 'V').textContent = $(id).value;
 }
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
-$('slope').onchange = () => { tune(); choose(courseId); };
-$('twos').onchange = e => { stance(); e.target.blur(); };
-$('goofy').onchange = e => { reset(); e.target.blur(); };
-$('reset').onclick = e => { reset(); e.target.blur(); };
+$('slope').onchange = () => { tune(); sim.slope(+$('slope').value); settle(); };
+$('reset').onclick = e => { sim.restart(); settle(); e.target.blur(); };
 
-function draw(s, input, dt) {
+function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
   const fwd = s.heading.clone().normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
-  rider.position.copy(s.pos);
+  rider.position.copy(s.pos); coat.color.setScalar(sim.onRider());
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
-  pose(input, dt);
+  pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera);
+  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
 
-  sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
+  sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
   const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
   if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
   camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
   camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
+}
 
-  // Gauges, in the direction of travel like the stick.
-  const at = v => 50 + 50 * Math.max(-1, Math.min(1, v));
-  $('lean').style.left = at(s.lean * s.travel / s.maxLean) + '%'; $('want').style.left = at(input.lean) + '%';
-  $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
-  $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
-  $('twist').style.left = at(input.twist ?? 0) + '%';
-  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '') + (Math.abs(s.pile) > 0.4 ? ', snow piling up' : '');
-  $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
-  $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
-  $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
+// #trail=2 starts on that trail, and &at=100 that many metres along it.
+const wanted = new URLSearchParams(location.hash.slice(1));
+let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
+mountain.onPick = at => { startAt = at; sim.top(); settle(); };
+addEventListener('pagehide', () => mountain.press());
+function lookAround(s) {
+  const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
+  mountain.update(x, y); mountain.mark(x, y);
+  if (name) ui.found(name);
 }
 
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist ?? 0); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist); acc -= DT; }
   const s = read();
-  if (!s.fall) rideTime += dt;
-  announce(-s.pos.z, dt);
-  if (s.airborne) jump = s.airTime;
-  if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
-  if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
+  if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   hear(doubles(sim.sounds(), 11));
-  draw(s, input, dt); return s;
+  draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(LEVELS[0].id);
-const manual = location.hash === '#manual'; // stepped by a test instead of the clock
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { choose, place, levels: LEVELS, sim, tick, reset, read, readInput, camera, renderer, look, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
+for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
+
+// The menus go first: they say whether the ride moves.
+const QUIET = new Array(11).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+function advance(dt) {
+  findPad(); sim.device(device());
+  const now = ui.step(pad, dt);
+  paused = now.paused;
+  if (now.settingsChanged) applySettings();
+  if (now.placed) settle(); else if (now.marked) drawMarks();
+  if (now.quit) close(); // a browser only allows this for a window that a page opened
+  if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  document.body.style.cursor = paused || location.hash ? '' : 'none';
+}
+function render() { look.render(scene, camera); ui.draw(); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
+
+// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press } or null, and
+// press lists button numbers.
+const setPad = p => {
+  const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
+  if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
+  fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+};
+if (location.hash.includes('manual')) window.rig = {
+  sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
+  status() {
+    const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);
+    return { ...read(), paused, time, finished, course: sim.courseId() + 1, spot: sim.spot() && doubles(sim.spot(), 1)[0] > 0, advice: words(sim.advice()), lesson: { id: lesson, step, progress, passed: !!passed, failed: !!failed, stars } };
+  },
+}; else requestAnimationFrame(frame);

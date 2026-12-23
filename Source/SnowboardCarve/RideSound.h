@@ -52,11 +52,16 @@ public:
 	void Play();
 
 	bool bMuted = false;
+	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
 
 private:
+	/** Cuts short any hit still ringing. */
+	void EndHits();
+
 	board::SoundFeel Feel;
 	double Caught = 0.0, Landed = 0.0, Fell = 0.0; // the loudest of each since the last frame
 
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // caught, landed, fell
+	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
 };

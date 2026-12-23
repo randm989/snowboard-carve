@@ -3,6 +3,7 @@
 #include "Components/MeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)

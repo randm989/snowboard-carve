@@ -10,11 +10,11 @@ namespace dualsense {
 inline constexpr uint16_t vendor = 0x054C, products[] = {0x0CE6, 0x0DF2};  // standard, Edge
 inline constexpr int inputSize = 64, outputSize = 48;                      // report id included
 
-enum Button : uint32_t { Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80 };
+enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, Options = 0x2000 };
 
 struct Pad {
-    double leftX = 0, rightX = 0;  // -1..1, right is positive
-    double l2 = 0, r2 = 0;         // 0..1
+    double leftX = 0, leftY = 0, rightX = 0;  // -1..1, right and down are positive
+    double l2 = 0, r2 = 0;                    // 0..1
     uint32_t buttons = 0;
 };
 
@@ -22,10 +22,14 @@ inline bool read(const uint8_t* report, int size, Pad& pad) {
     if (size < inputSize || report[0] != 0x01) return false;
     const auto stick = [](uint8_t v) { return std::max(-1.0, (v - 128) / 127.0); };
     pad.leftX = stick(report[1]);
+    pad.leftY = stick(report[2]);
     pad.rightX = stick(report[3]);
     pad.l2 = report[5] / 255.0;
     pad.r2 = report[6] / 255.0;
-    pad.buttons = report[8] & 0xF0u;
+    // The D-pad comes as a direction, clockwise from up, with 8 for none.
+    constexpr uint32_t ways[] = {Up, Up | Right, Right, Right | Down, Down, Down | Left, Left, Left | Up};
+    const int way = report[8] & 0x0F;
+    pad.buttons = (report[8] & 0xF0u) | (way < 8 ? ways[way] : 0u) | (report[9] & 0x20u) << 8;
     return true;
 }
 

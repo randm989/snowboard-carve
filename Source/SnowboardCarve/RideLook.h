@@ -8,6 +8,7 @@ class UMaterialInterface;
 class UMeshComponent;
 class USkeletalMesh;
 class UStaticMesh;
+class UTexture2D;
 
 enum class ELook : uint8 { Metal, Rock, Pole };
 
@@ -24,10 +25,16 @@ class URideLook : public UDeveloperSettings
 public:
 	/** Turns the finished picture into ink on paper. */
 	UPROPERTY(Config, EditAnywhere, Category = "Screen") TSoftObjectPtr<UMaterialInterface> PostProcess;
+	/** Every letter and brush mark of the menus and gauges, laid out as in UiAtlas.h. */
+	UPROPERTY(Config, EditAnywhere, Category = "Screen") TSoftObjectPtr<UTexture2D> Ui;
 
 	/** Given the track in the snow as Track, Centre, Hole and Fine. See Look/make_look.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Snow;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Spray;
+	/** Falling snow: a square a flake, moved to its place by the material. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flakes;
+	/** Rocks, fences and the lift. Takes its tone from the vertex colour. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Prop;
 	/** Takes a Color. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flat;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Metal;

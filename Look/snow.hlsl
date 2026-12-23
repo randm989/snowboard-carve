@@ -1,10 +1,40 @@
 // How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX and
 // WASH(uv) (the noise texture, filtered) and TRACK(uv) (the heights from Snow.h: metres, wear).
 
-// xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
-// metres. ice: how icy it is, 0 to 1.
+// One old track: a rider's line down the hill, wandering between long turns. Returns its ink.
+float OldTrack(float2 xy, float id, float worn)
+{
+	float bend = xy.x / (9.0 + 3.0 * frac(id * 0.618)) + id * 2.4;
+	float swing = 2.2 + 3.0 * frac(id * 0.377);
+	float line_ = (frac(id * 0.7548) - 0.5) * 48.0 + swing * sin(bend) + 5.0 * sin(xy.x * 0.017 + id);
+	float slant = swing * cos(bend) / 10.5; // how far across the hill it heads here
+	float off = abs(xy.y - line_) / sqrt(1.0 + slant * slant);
+	float wide = 0.035 + 0.10 * (1.0 - abs(cos(bend))); // skidded wider through the turns
+	return smoothstep(wide + 0.03, wide * 0.4, off) * worn;
+}
+
+// Crumbs of snow lying about, each a dab of shade with a lit side. They are the size of a fist and stay
+// where they are, so the eye reads speed from how they go by. Returns shade, less 0 where lit.
+float Crumbs(float2 xy, float2 sunward)
+{
+	float2 cell = floor(xy / 1.1);
+	float3 luck = frac(sin(float3(dot(cell, float2(12.99, 78.23)), dot(cell, float2(39.35, 11.14)), dot(cell, float2(73.16, 52.24)))) * 4375.85);
+	float size = 0.022 + 0.060 * luck.z * luck.z * luck.z;
+	float2 from = xy - (cell + 0.2 + 0.6 * luck.xy) * 1.1;
+	float here = step(0.52, frac(luck.x * 7.0 + luck.y * 3.0));
+	float turn = atan2(from.y, from.x);
+	size *= 0.85 + 0.22 * sin(turn * 3.0 + luck.x * 20.0) + 0.16 * sin(turn * 5.0 + luck.y * 20.0); // broken, not round
+	float along = dot(from, sunward), across = dot(from, float2(-sunward.y, sunward.x));
+	float shade = smoothstep(1.0, 0.55, length(float2((along + size * 1.6) / (size * 2.6), across / size)));
+	float lit = smoothstep(1.0, 0.5, length(from) / size);
+	return here * (shade * (1.0 - lit) - 0.30 * lit);
+}
+
+// seconds: for snow blowing low across the hill. xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
+// metres. ice: how icy it is, 0 to 1. toSun: at the sun, of length 1.
+// oldTracks: 1 to draw other riders' faint lines, 0 on the open mountain, where every line is a real one.
 // Returns how light the snow is: 0.8 is bare paper, 1 is white paint, less is ink.
-float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
+float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks)
 {
 	const float cell = 0.04, reach = 1024.0 * 0.04;
 	// The grid follows the rider, so what it holds is only good near them.
@@ -17,15 +47,34 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
 
 	float blot = WASH(xy * 0.23).r, grain = WASH(xy * 1.9).b;
 	float value = 0.8;
+	float sunlit = saturate(dot(up, toSun) / toSun.z), steep = smoothstep(0.02, 0.16, 1.0 - up.z);
+	float shaded = steep * (1.0 - sunlit); // a bank turned from the sun: big, and near the rider for a long time
 
 	// Long dry strokes down the hill. They are the snow's texture and what shows the speed.
 	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
 	value -= 0.22 * smoothstep(0.68, 0.88, stroke);
+	// Short wind ripples across the hill, in drifts. They go by under the board, so they show how fast it is.
+	float ripple = WASH(float2(xy.x * 0.42 + 0.5 * sin(xy.y * 0.5), xy.y * 0.075)).g * (0.45 + 0.55 * WASH(xy * 0.027 + 0.3).r);
+	value -= 0.17 * smoothstep(0.62, 0.80, ripple);
+	// Things left on the hill, near enough to see. They fade out before they are too small to draw.
+	float away = length(xy - centre);
+	float fresh = 1.0 - here.y; // the board has been over it
+	if (away < 70.0 && oldTracks > 0.0)
+	{
+		float worn = 0.0;
+		for (int i = 0; i < 6; i++) { worn = max(worn, OldTrack(xy, float(i) + 1.0, 0.55 + 0.45 * grain)); }
+		value -= 0.16 * oldTracks * worn * (1.0 - 0.7 * shaded) * fresh * smoothstep(70.0, 30.0, away) * (1.0 - ice);
+	}
+	if (away < 30.0) { value -= 0.34 * Crumbs(xy, normalize(toSun.xy)) * fresh * smoothstep(30.0, 14.0, away) * (1.0 - ice); }
+	// Loose snow blowing low across the hill in thin veils, slower than a rider.
+	float2 blown = float2(xy.x * 0.50 + 0.9 * sin(xy.y * 0.11) + seconds * 0.35, xy.y * 0.030 - seconds * 0.11);
+	float veil = WASH(blown).g * (0.40 + 0.60 * WASH(xy * 0.017 - seconds * float2(0.004, 0.02)).r);
+	value += 0.13 * smoothstep(0.52, 0.86, veil) * smoothstep(90.0, 40.0, away);
 	// Steep banks take a wash, and so does ground that rises toward the rider, so that a
 	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
-	float sunlit = saturate(dot(up, float3(0.544, -0.696, 0.469)) / 0.469);
-	float wash = (0.55 + 0.45 * blot) * lerp(0.1, 1.0, sunlit);
-	value -= 0.17 * smoothstep(0.02, 0.16, 1.0 - up.z) * wash;
+	float wash = (0.80 + 0.20 * blot) * lerp(0.1, 1.0, sunlit);
+	value -= 0.17 * steep * wash;
+	value += 0.16 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
 	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
@@ -33,11 +82,20 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice)
 
 	// The track: ink settles in the cut and on slopes turned from the light, and turned-up
 	// snow facing the light is white.
-	float turned = dot(lean, float2(0.62, -0.78));
+	float turned = dot(lean, normalize(toSun.xy));
 	float cut = saturate(-here.x / 0.08); // a firm edge cuts about 6 cm
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
 	value -= here.y * (0.04 + 0.08 * grain) + 0.13 * smoothstep(0.08, 0.35, cut) + cut * cut * (0.05 + 0.62 * drag * (0.5 + 0.5 * blot));
 	value -= 0.65 * saturate(turned * 0.7);
 	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
 	return clamp(value, 0.06, 1.0);
+}
+
+// The standing shadows from ShadeMap.h. The caller defines SHADE(uv), 1 in full sun. frame: the map's
+// corner in metres, then one over its size in metres.
+float StandingLight(TEX, float2 xy, float4 frame)
+{
+	float2 at = (xy - frame.xy) * frame.zw;
+	float2 off = abs(at - 0.5) * 2.0;
+	return lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
 }

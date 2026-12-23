@@ -41,6 +41,29 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 `core/Courses.h` describes four test courses as height and surface functions: bunny hill, park, tree run and boarder cross. The host samples the ground under the board and passes it to `step`.
 
+## The mountain around a run
+
+`core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
+
+## The open mountain
+
+`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, eight lines through the trees and about 127,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+
+- **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
+- **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
+- **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
+- **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
+
+After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
+
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_mountain.cpp -o test_mountain && ./test_mountain
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_tracks.cpp -o test_tracks && ./test_tracks
+
+In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
+
+`Scenery` adds only the light, sky and far ridges here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
+
 ## Rider pose
 
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
@@ -69,8 +92,20 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_pose.cpp -o test_pose && ./test_pose
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_spots.cpp -o test_spots && ./test_spots
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_coach.cpp -o test_coach && ./test_coach
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_scenery.cpp -o test_scenery && ./test_scenery
 
-## Browser test page
+## Scripted riders
+
+`playtest/` sends riders of rising skill down every course and reports where and why they fall, which single skill would help a beginner most, and how many falls sounded a warning too late to act on.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
+
+They use the stick and triggers with a person's delay and errors. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+
+## Browser page
 
     npm install --no-save three@0.188.0 esbuild
     pip install ziglang==0.17.1
@@ -79,19 +114,51 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 `models.json` is the packed rider and trees. Like the models themselves, it is not in this repository.
 
+Open the page with `#tune` on the end of its address for the light, the tuning sliders and the sound panel. `#course=3` or `#lesson=2`, counted from 1, goes straight to a ride. `tests/ui_page.mjs` plays it with a manual clock (`#manual`) through the menus and a set of rides, checks each one, and saves a picture of it:
+
+    NODE_PATH=$(npm root -g) node BoardSim/tests/ui_page.mjs board-feel.html pictures
+
+## Menus and HUD
+
+`core/GameUi.h` is every menu and the riding HUD, and `core/Ui.h` turns it into triangles from one picture, `Look/ui.png`. It reads the ride and never changes it. The host passes it keys, pad and mouse, draws the triangles and carries out its `Commands`. In the page that is `rig/bindings.cpp` and `rig/ui.js`.
+
 ## Snow
 
 `core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands. Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
 
+## The fall coach
+
+`core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
+
+`glimpse` looks back at the lean the rider had, the lean the ground was asking for, and the lean they would have had with the advice. `tests/test_coach.cpp` takes the advice from hundreds of falls and rides each one again without the coach's help to check that it holds. The line shows after every fall. On the browser page V (Square on a PS5 controller) draws the look back, which stays off until asked for.
+
+## Lessons
+
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, then feel for the limit. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+
+After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
+
+`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
+
+## Saved spots
+
+`core/SavedSpot.h` lets the player save a spot while balanced and go back to it after a fall. Everything returns as it was: the ride, the snow, the pose, the clock and any lesson. Without a spot of the player's own, the ride keeps up to three by itself, each from a calm moment that the rider then stayed up for. After three returns to one of those it gives an earlier one, in case the spot was the problem. Lessons keep none by themselves, because they are short.
+
+For the first moments after a return the saved hands ride on and then give way to the player's, so a stick still held from the fall is not a second fall. `stuck()` is true when the rider has come to rest where the hill pulls less than the snow holds. `tests/test_spots.cpp` checks all of this and sends scripted learners down every level.
+
 ## The ink look
 
-`Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, and `spray.hlsl` paints flying snow. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
+`Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, `spray.hlsl` paints flying snow, `sky.hlsl` paints the ridges, valley, cloud and sun behind everything, and `flakes.hlsl` places falling snow. `core/Daylight.h` lists the times of day that set them. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
+
+## Light and shadow
+
+`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. It takes well under a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
 
 ## Using it in Unreal
 

@@ -2,6 +2,7 @@
 // x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
 #include "Layout.h"
+#include "Mountain.h"
 #include "levels/BoarderCross.h"
 #include "levels/BunnyHill.h"
 #include "levels/CatTrack.h"
@@ -9,6 +10,7 @@
 #include "levels/Frost.h"
 #include "levels/Gully.h"
 #include "levels/LongCarve.h"
+#include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
@@ -17,7 +19,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain };
 
 struct Level {
     CourseId id;
@@ -41,11 +43,19 @@ inline constexpr Level levels[] = {
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow, small bumps, and trees that close in further down.", levels_::treeRun},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with rollers between them. The blue bank is icy.", levels_::boarderCross},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "One long run from the summit to the lodge.", levels_::topToBottom},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "Three kilometres of open mountain. Follow worn snow into the trees.", levels_::openMountain},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {
     for (const Level& l : levels) if (l.id == id) return l;
     return levels[0];
+}
+
+// The one mountain everybody rides. Give it BoardSim/data/mountain.bin before choosing its course;
+// without that it is bare.
+inline Mountain& theMountain() {
+    static Mountain mountain;
+    return mountain;
 }
 
 class Course {
@@ -58,8 +68,10 @@ public:
     std::vector<Feature> features;
     std::vector<Section> sections;    // in order down the hill
     std::vector<Pole> poles;
+    Mountain* mountain = nullptr;     // set for the open mountain, which then gives all the ground
 
     explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
+        if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
         startY = l_.startY;
         features = l_.features;
@@ -81,6 +93,7 @@ public:
 
     // The hill without its features.
     double hill(double x, double y) const {
+        if (mountain) return mountain->hill(x, y);
         double z = -dropTo(x) - l_.tilt(x) * y;
         const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
         if (bank != 0) {
@@ -123,9 +136,10 @@ public:
         return found;
     }
 
-    double height(double x, double y) const { return heightOn(featureAt(x, y), x, y); }
+    double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
 
     Surface surfaceAt(double x, double y) const {
+        if (mountain) return mountain->surfaceAt(x, y);
         const int f = featureAt(x, y);
         if (f >= 0) return features[size_t(f)].surface;
         Surface s = l_.snow;
@@ -141,6 +155,7 @@ public:
     }
 
     Ground sample(double x, double y) const {
+        if (mountain) return mountain->sample(x, y);
         const int f = featureAt(x, y);
         const double e = 0.02;  // slopes are taken along one shape, never across its edge
         const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
@@ -202,6 +217,7 @@ private:
 
     // Trees and rocks, on a loose grid so that none stand on top of each other.
     void plant() {
+        if (mountain) return;  // it has its own forest
         unsigned seed = l_.seed;
         auto random = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
         for (double x = 28; x < length + 60; x += 7) {

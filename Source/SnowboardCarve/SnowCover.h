@@ -29,11 +29,21 @@ public:
 	/** Sun points at the sun and is as long as the light it gives a white surface facing it. Shade is the sky's share. */
 	void SetLight(const FVector& Sun, float Shade);
 
+	/** The standing shadows. From is the map's corner in metres, and Scale one over its size. */
+	void SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale);
+
+	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
+	void ShowOldTracks(bool bShow);
+
 	void Restart(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
 	/** Lets the snow give way to a fallen rider's body. Call once a frame, after posing it. */
 	void Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
 	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
+
+	/** For saving the snow and bringing it back. Call Restored after changing it. */
+	board::Snow& GetSnow() { return Snow; }
+	void Restored() { PatchAt = FIntPoint(MAX_int32, 0); }
 
 	/** How deep the board is, in metres. */
 	double GetSink() const { return Snow.sink; }

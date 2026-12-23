@@ -1,0 +1,178 @@
+// Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
+// Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
+// With names, only those are done: menus, falls, lessons, sizes, or a ride below.
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const [html, folder, ...only] = process.argv.slice(2);
+mkdirSync(folder, { recursive: true });
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FAIL  ') + what); if (!ok) failed++; };
+
+const browser = await chromium.launch();
+// `saved` is what an earlier visit left, `hash` goes on the address after #manual.
+async function open({ hash = '', saved = '', width = 1280, height = 720 } = {}) {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', e => check(false, 'page error: ' + e.message));
+  if (saved) await page.addInitScript(text => { if (!localStorage.getItem('snowboard-carve')) localStorage.setItem('snowboard-carve', text); }, saved);
+  await page.goto(pathToFileURL(resolve(html)).href + '#manual' + hash);
+  await page.waitForFunction('window.rig', null, { timeout: 120000 });
+  await page.evaluate(() => rig.step(2));
+  return page;
+}
+const step = (page, frames = 1) => page.evaluate(n => rig.step(n), frames);
+const press = async (page, key, frames = 20) => { await page.keyboard.press(key); return step(page, frames); };
+const down = async (page, rows, frames = 2) => { for (let i = 0; i < rows; i++) await press(page, 'ArrowDown', frames); };
+const tap = (page, button, frames = 20) => page.evaluate(([b, n]) => { rig.pad({ press: [b] }); rig.step(); rig.pad({}); return rig.step(n); }, [button, frames]);
+// Back to the keyboard. A key comes first, or losing the pad would pause the ride.
+const unplug = async page => { await page.evaluate(() => rig.pad({})); await press(page, 'k', 1); await page.evaluate(() => rig.pad(null)); };
+const saved = page => page.evaluate(() => rig.ui.text(rig.sim.uiSave()));
+const shot = async (page, name) => { await page.evaluate(() => rig.render()); await page.screenshot({ path: join(folder, name + '.png') }); };
+
+// Rides are steered through a made-up gamepad. `steer` gets the ride and the seconds so far, and
+// returns { lean, left, right, twist }; `until` says when to stop. Both run in the page.
+const ride = (page, steer, until, longest = 60) => page.evaluate(([steer, until, longest]) => {
+  const f = eval('(' + steer + ')'), done = eval('(' + until + ')'), past = v => v ? Math.sign(v) * (0.08 + 0.92 * Math.min(1, Math.abs(v))) : 0; // the page's dead zone
+  let s = rig.status(), t = 0;
+  for (; t < longest && !done(s, t); t += 1 / 60) { const p = f(s, t); rig.pad({ ...p, lean: past(p.lean), twist: past(p.twist) }); s = rig.step(); }
+  return { ...s, t };
+}, [String(steer), String(until), longest]);
+
+const lean = 's.balanced / s.maxLean * s.travel'; // what the edge is asking for
+const RIDES = {
+  carve: { steer: `(s, t) => { const k = Math.min(1, t - 1.5) * 0.45; return t < 1.5 ? {} : { right: k, lean: ${lean} }; }`, until: '(s, t) => t > 3.2 || s.fall',
+    expect: s => !s.fall && Math.abs(s.edge) > 0.25 && s.strain < 0.4 && s.skid < 0.3 },
+  washing: { steer: `(s, t) => { const k = Math.min(1, t - 1.5) * 0.3; return t < 1.5 ? {} : { right: k, lean: ${lean} + Math.max(0, t - 2.5) * 0.4 }; }`, until: '(s, t) => t > 2.6 && s.strain > 0.8 || s.fall',
+    expect: s => !s.fall && s.strain > 0.8 && Math.abs(s.lean) > Math.abs(s.balanced) },
+  skidding: { steer: `(s, t) => { if (t < 4) return {}; const k = Math.min(1, (t - 4) / 0.3), across = Math.atan2(-s.heading.x, -s.heading.z); return { lean: -0.25 * k, left: (across > 1.05 ? 0.45 : 0.3) * k, twist: across < 1.25 ? -1 : 0 }; }`, until: '(s, t) => t > 4.5 && s.skid > 0.9 || s.fall',
+    expect: s => !s.fall && s.skid > 0.9 },
+  catching: { steer: `(s, t) => { if (t < 3) return {}; const k = Math.min(1, (t - 3) / 0.3), across = Math.atan2(-s.heading.x, -s.heading.z), flat = s.skid > 0.9; return { lean: flat ? 0 : -0.25 * k, left: flat ? 0 : 0.3 * k, twist: across < 1.4 ? -1 : 0 }; }`, until: '(s, t) => s.catching || s.fall',
+    expect: s => !s.fall && s.catching },
+  switch: { steer: `(s, t) => { const across = Math.atan2(-s.heading.x, -s.heading.z); return s.travel < 0 || t < 1 ? {} : across > 1.7 || across < -1.5 ? { twist: across > 2.8 || across < 0 ? 0 : -1, left: 0 } : { lean: -0.2, left: 0.3, twist: -1 }; }`, until: '(s, t) => s.travel < 0 && s.slipAngle < 0.1 || s.fall',
+    expect: s => !s.fall && s.travel < 0 },
+  finish: { steer: '(s, t) => ({ lean: 0.11 * (s.lean > 0 ? -1 : 1) })', until: '(s, t) => s.finished || s.fall', expect: s => !s.fall && s.finished > 0 },
+};
+
+const asked = name => !only.length || only.includes(name);
+const LEAN_OVER = [`(s, t) => { const k = Math.min(1, t - 1.5) * 0.4; return t < 1.5 ? {} : { right: k, lean: ${lean} + Math.max(0, t - 2.5) * 0.4 }; }`, '(s, t) => s.fall', 10];
+
+if (asked('menus')) {
+  const page = await open();
+  let s = await step(page, 40);
+  check(s.paused, 'the title comes first'); await shot(page, 'title');
+  await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
+  await down(page, 5); await step(page, 40); await shot(page, 'lessons-6');
+  await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');
+  await down(page, 4); await step(page, 60); await shot(page, 'levels-gully');
+  await down(page, 3); await step(page, 60); await shot(page, 'levels-park');
+  await down(page, 3); await step(page, 60); await shot(page, 'levels-top-to-bottom');
+  await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
+  await down(page, 7); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
+  await press(page, 'Enter'); await shot(page, 'keys-waiting');
+  await press(page, 'p'); await shot(page, 'keys-refused');
+  await press(page, 'z'); await shot(page, 'keys-changed');
+  check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
+  await down(page, 7); await press(page, 'Enter');
+  check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
+  await press(page, 'Escape'); await press(page, 'Escape');
+
+  for (let i = 0; i < 3; i++) await press(page, 'ArrowUp', 2);
+  s = await press(page, 'Enter', 90); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
+  await shot(page, 'ride-start');
+  const before = s = await press(page, 'Escape', 1);
+  s = await step(page, 60);
+  check(s.paused && s.time === before.time && s.pos.z === before.pos.z, 'Escape holds the ride still');
+  await shot(page, 'pause');
+  s = await press(page, 'Escape', 30); check(!s.paused && s.time > before.time, 'Escape again lets it go');
+  s = await press(page, 'f', 5); check(s.spot, 'F saves a spot'); await shot(page, 'spot-saved');
+  const at = s.pos.z;
+  s = await step(page, 90); check(s.pos.z < at - 2, 'the ride goes on');
+  s = await press(page, 'Space', 1); check(Math.abs(s.pos.z - at) < 1, 'Space goes back to the spot');
+  s = await tap(page, 9, 30); check(s.paused, 'Options on a gamepad holds it too'); await shot(page, 'pause-pad');
+  s = await tap(page, 1); check(!s.paused, 'and Circle lets it go');
+  await unplug(page);
+
+  // Settings, from the pause menu.
+  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 2); // each screen remembers its row, and goes round
+  await press(page, 'ArrowRight'); await press(page, 'ArrowDown'); await press(page, 'ArrowRight');
+  const kept = await saved(page); check(kept.includes('view=1') && kept.includes('goofy=1'), 'Right changes a setting');
+  await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape twice goes back to the ride');
+  await shot(page, 'ride-learning-goofy');
+
+  // Another level from the pause menu, which the title then offers first.
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 7); s = await press(page, 'Enter', 60);
+  check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
+  await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
+  check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
+  s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
+  await press(page, 'Escape'); await down(page, 5); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
+  await page.close();
+}
+
+if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad', '', true], ['learning', 'view=1\n', true]]) {
+  const page = await open({ hash: '&course=1', saved: how });
+  let s = await step(page); check(!s.paused && s.course === 1, '#course=1 goes past the title');
+  s = await ride(page, ...LEAN_OVER); check(s.fall > 0, 'too much lean ends in a fall');
+  if (!pad) await unplug(page);
+  await step(page, 20); await shot(page, `fall-${name}-early`);
+  await step(page, 100); await shot(page, `fall-${name}`);
+  check(await page.evaluate(() => rig.status().advice.length > 0), 'the coach has advice');
+  if (pad) await tap(page, 2); else await press(page, 'v');
+  await shot(page, `fall-${name}-lookback`);
+  if (pad) await unplug(page);
+  s = await press(page, 'r', 2); check(!s.fall && !s.paused && s.time < 0.1, 'R starts again');
+  await page.close();
+}
+
+if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['learning', 'view=1\n', false], ['pad', 'view=1\n', true]]) {
+  let page = await open({ hash: '&lesson=2', saved: how });
+  if (pad) await page.evaluate(() => { rig.pad({ left: 0.4 }); });
+  let s = await step(page, 90); check(!s.paused && s.lesson.id === 1, '#lesson=2 goes to the second lesson'); await shot(page, `lesson-${name}`);
+  if (!pad) { await page.evaluate(() => rig.pad({ left: 0.45, lean: -0.15 })); await step(page, 150); await shot(page, `lesson-${name}-2`); }
+  if (pad) await tap(page, 9); else { await unplug(page); await press(page, 'Escape'); }
+  await shot(page, `lesson-${name}-pause`); await page.close();
+
+  page = await open({ hash: '&lesson=1', saved: how });
+  if (pad) await page.evaluate(() => rig.pad({ lean: 0.1 }));
+  await step(page, 60); await shot(page, `lesson1-${name}`);
+  if (pad) await page.evaluate(() => rig.pad({}));
+  s = await page.evaluate(() => { let s; for (let i = 0; i < 1800 && !(s = rig.step()).lesson.passed; i++); return s; });
+  check(s.lesson.passed && s.lesson.stars > 0, 'standing still passes the first lesson');
+  await step(page, 90); await shot(page, `lesson-passed-${name}`);
+  check((await saved(page)).includes("star.Let it run="), 'its stars are kept');
+  s = pad ? await tap(page, 3) : await press(page, 'Enter'); check(s.lesson.id === 1 && !s.lesson.passed, 'and the next lesson starts');
+  s = await ride(page, '(s, t) => t < 1 ? {} : { lean: 1 }', '(s, t) => s.lesson.failed', 20); check(s.lesson.failed, 'falling fails it');
+  if (!pad) await unplug(page);
+  await step(page, 120); await shot(page, `lesson-failed-${name}`);
+  s = pad ? await tap(page, 0) : await press(page, 'Space'); check(s.lesson.id === 1 && !s.lesson.failed && !s.fall, 'and it can be tried again');
+  await page.close();
+}
+
+if (asked('sizes')) for (const [width, height] of [[1024, 768], [2560, 1080]]) {
+  const page = await open({ width, height, saved: 'view=1\n' }), size = `-${width}x${height}`;
+  await step(page, 40); await shot(page, 'title' + size);
+  await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons' + size);
+  await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels' + size);
+  await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
+  await page.close();
+  const next = await open({ width, height, saved: 'view=1\n', hash: '&course=1' });
+  await ride(next, ...LEAN_OVER); await step(next, 100); await tap(next, 2); await shot(next, 'fall' + size);
+  await tap(next, 12, 1); await step(next, 100); await shot(next, 'ride' + size);
+  await next.close();
+}
+
+for (const [name, r] of Object.entries(RIDES)) {
+  if (!asked(name)) continue;
+  const page = await open({ hash: '&course=1', saved: 'view=1\n' }); // the Learning view
+  const s = await ride(page, r.steer, r.until);
+  check(r.expect(s), `${name}: ${s.t.toFixed(1)} s in, ${(s.speed * 3.6).toFixed(0)} km/h, edge ${s.edge.toFixed(2)}, lean ${s.lean.toFixed(2)} of ${s.balanced.toFixed(2)}, strain ${s.strain.toFixed(2)}, skid ${s.skid.toFixed(2)}, travel ${s.travel}, fall ${s.fall}`);
+  await shot(page, 'ride-' + name);
+  if (name === 'finish') { await step(page, 90); await shot(page, 'finish'); check((await saved(page)).includes('time.bunny-hill='), 'the time is kept'); }
+  await page.close();
+}
+
+await browser.close();
+process.exit(failed ? 1 : 0);

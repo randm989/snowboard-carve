@@ -178,7 +178,7 @@ private:
     static constexpr int scarfPoints = 6;
 
     Figure now_, from_, speed_;
-    double clock_ = 0, swing_ = 0, press_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, topple_ = 0, press_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     bool started_ = false, grounded_ = false, hung_ = false;
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
@@ -196,8 +196,12 @@ private:
         const double pace = clamp(speed / 10, 0, 1);
         const double along = dot(s.vel, s.heading) * face, across = dot(s.vel, right) * face, rise = dot(s.vel, s.up);
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
-        const double shaken = clamp((s.strain - 0.45) / 0.9, 0, 1) * (s.airborne ? 0.4 : 1);
+        const double shaken = clamp((s.strain - 0.45) / 0.6, 0, 1) * (s.airborne ? 0.4 : 1);
         swing_ += dt * (7 + 5 * shaken);
+        // Which way the body is going over, and how much of it to throw the other way: +1 is
+        // toppling over the toes. The arms point the player at the side that would save it.
+        const double over = std::tanh((s.lean - s.balancedLean) * face / 0.08) * shaken;
+        topple_ += (over - topple_) * (1 - std::exp(-dt / 0.10));
 
         Figure f;
         f.boardForward = edge;
@@ -250,14 +254,18 @@ private:
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
             const double phase = swing_ + (i ? 2.4 : 0);
-            h = h + Vec3{which * 0.10, 0.17 * std::cos(phase), 0.30 + 0.20 * std::sin(phase)} * shaken;
+            h = h + Vec3{which * 0.10, 0.09 * std::cos(phase), 0.26 + 0.12 * std::sin(phase)} * shaken;
+            // Flung clear of the body, up behind or straight out in front, so it reads from the camera.
+            const Vec3 thrown = topple_ > 0 ? Vec3{which * 0.34, -0.50, 0.04} : Vec3{which * 0.24, 0.50, 0.30};
+            h = h + (thrown + Vec3{0, 0.05 * std::cos(phase), 0.07 * std::sin(phase)} - h) * std::fabs(topple_);
             h.z += 0.008 * std::sin(clock_ * 1.7);
             (i ? f.right : f.left) = h;
         }
         const double sway = shaken * std::sin(swing_ * 0.8);
         f.chestForward += 0.10 * sway;
         f.chestSide += 0.08 * shaken * std::cos(swing_ * 0.6);
-        f.hips.y -= 0.035 * sway;
+        f.hips.y -= 0.035 * sway + 0.05 * topple_;
+        f.chestForward -= 0.22 * topple_;
 
         // Standing still: slow breathing.
         const double still = 1 - smooth(speed / 1.5);
