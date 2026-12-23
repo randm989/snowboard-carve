@@ -1,10 +1,10 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, ghost, friends, moments, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), menus, newcomer, friend, ghost, friends, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
-import { resolve, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [html, folder, ...only] = process.argv.slice(2);
@@ -12,13 +12,16 @@ mkdirSync(folder, { recursive: true });
 let failed = 0;
 const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FAIL  ') + what); if (!ok) failed++; };
 
+// Served, because this browser now and then forgets what a page opened as a file has stored when it is reloaded.
+const whole = readFileSync(html), server = createServer((_, answer) => answer.writeHead(200, { 'Content-Type': 'text/html' }).end(whole)).listen(0, '127.0.0.1');
+await new Promise(ready => server.once('listening', ready));
 const browser = await chromium.launch();
 // `saved` is what an earlier visit left, `hash` goes on the address after #manual.
-async function open({ hash = '', saved = '', width = 1280, height = 720 } = {}) {
+async function open({ hash = '', saved = 'met=1\n', width = 1280, height = 720 } = {}) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => check(false, 'page error: ' + e.message));
   if (saved) await page.addInitScript(text => { if (!localStorage.getItem('snowboard-carve')) localStorage.setItem('snowboard-carve', text); }, saved);
-  await page.goto(pathToFileURL(resolve(html)).href + '#manual' + hash);
+  await page.goto(`http://127.0.0.1:${server.address().port}/#manual` + hash);
   await page.waitForFunction('window.rig', null, { timeout: 120000 });
   await page.evaluate(() => rig.step(2));
   return page;
@@ -155,7 +158,46 @@ if (asked('menus')) {
   await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
-  await press(page, 'Escape'); await down(page, 5); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
+  await press(page, 'Escape'); await down(page, 6); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
+  await page.close();
+}
+
+// Somebody's first visit, from the title to the bunny hill.
+if (asked('newcomer')) for (const pad of [false, true]) {
+  const name = pad ? 'new-pad' : 'new', page = await open({ saved: '' }), go = frames => pad ? tap(page, 0, frames) : press(page, 'Enter', frames), on = frames => pad ? tap(page, 3, frames) : press(page, 'Enter', frames);
+  if (pad) await tap(page, 13, 5), await tap(page, 12, 5);
+  await step(page, 40); await shot(page, name + '-title');
+  let s = await go(40); check(s.paused, 'the first choice asks for a stance'); await shot(page, name + '-stance');
+  if (pad) { await tap(page, 13, 40); await shot(page, name + '-stance-goofy'); }
+  s = await go(120); check(s.paused, 'then shows how to ride'); await shot(page, name + '-how');
+  check((await saved(page)).includes('goofy=' + (pad ? 1 : 0)), 'the stance is kept');
+  s = await go(60); check(!s.paused && s.lesson.id === 0, 'and goes to the first lesson'); await shot(page, name + '-lesson');
+  // Lean and edge together, as the words say, through what the first visit is made of.
+  const both = side => `(s, t) => { const k = s.lesson.step ? 0 : Math.min(1, t) * 0.4 * ${side}; return { left: Math.max(0, -k), right: Math.max(0, k), lean: k ? ${lean} : 0 }; }`;
+  const pass = async (steer, what) => { s = await ride(page, steer, '(s, t) => s.lesson.passed || s.lesson.failed', 30); check(s.lesson.passed, what); if (!pad) await unplug(page); await step(page, 60); await shot(page, `${name}-${s.lesson.id}`); return on(5); };
+  const heel = pad ? 1 : -1;
+  s = await pass('(s, t) => ({})', 'gliding passes'); check(s.lesson.id === 5, 'a heel turn is next');
+  s = await pass(both(heel), 'a heel turn passes'); check(s.lesson.id === 6, 'then a toe turn');
+  s = await pass(both(-heel), 'a toe turn passes'); check(s.lesson.id === 1, 'then the brake');
+  for (let i = 0; i < 3; i++) { s = await ride(page, '(s, t) => ({ lean: 1 })', '(s, t) => s.lesson.failed', 20); if (!pad) await unplug(page); await step(page, 70); if (i < 2) await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); }
+  await shot(page, name + '-stuck');
+  s = await on(5); check(s.lesson.id < 0 && s.course === 1 && !s.paused, 'a lesson that will not come can be left for the bunny hill');
+  for (let i = 0; i < 4; i++) { s = await ride(page, '(s, t) => ({ lean: Math.sin(t * 1.6) })', '(s, t) => s.fall', 20); if (!pad) await unplug(page); await step(page, 70); await shot(page, `${name}-fall-${i}`); if (i < 3) { await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); await step(page, 20); if (!i) await shot(page, name + '-again'); } }
+  s = await on(5); check(s.lesson.id >= 0, 'after a few falls the card leads to a lesson');
+  await page.close();
+}
+
+// Handing the game over: the friend starts from nothing, and the owner gets everything back.
+if (asked('friend')) {
+  const page = await open({ saved: 'course=3\nlesson=-1\ngoofy=1\ntime.bunny-hill=30\nstar.Let it run=2\n' });
+  await step(page, 40); await down(page, 4); await shot(page, 'friend-title');
+  const mine = t => t.includes('time.bunny-hill=30') && t.includes('star.Let it run=2') && t.includes('goofy=1') && t.includes('course=3'), before = await saved(page);
+  await press(page, 'Enter', 40); await press(page, 'Escape', 5); check(await saved(page) === before, 'going back changes nothing');
+  await press(page, 'Enter', 40); await press(page, 'ArrowUp', 5); await press(page, 'Enter', 40);
+  let s = await press(page, 'Enter', 5); check(s.lesson.id === 0 && !s.paused, 'a friend starts with the first lesson');
+  s = await ride(page, '(s, t) => ({})', '(s, t) => s.lesson.passed', 30); await unplug(page); await step(page, 40);
+  s = await press(page, 'Enter', 5); check(s.lesson.id === 5, 'and goes on as a newcomer does'); check(mine(await saved(page)), 'while what is kept stays the owner\'s');
+  await press(page, 'Escape'); await down(page, 6); s = await press(page, 'Enter', 5); check(s.paused && s.course === 3, 'the title is the owner\'s again'); check(mine(await saved(page)), 'with their times, stars and stance');
   await page.close();
 }
 
@@ -229,7 +271,7 @@ if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['lea
   if (pad) await tap(page, 9); else { await unplug(page); await press(page, 'Escape'); }
   await shot(page, `lesson-${name}-pause`); await page.close();
 
-  page = await open({ hash: '&lesson=1', saved: how });
+  page = await open({ hash: '&lesson=1', saved: how + 'time.bunny-hill=30\n' }); // no first visit, so the lessons come in order
   if (pad) await page.evaluate(() => rig.pad({ lean: 0.1 }));
   await step(page, 60); await shot(page, `lesson1-${name}`);
   if (pad) await page.evaluate(() => rig.pad({}));
@@ -288,4 +330,5 @@ if (asked('triggers')) {
 }
 
 await browser.close();
+server.close();
 process.exit(failed ? 1 : 0);
