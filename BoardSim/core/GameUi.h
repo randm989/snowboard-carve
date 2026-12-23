@@ -562,7 +562,7 @@ private:
         if (turn) { nextCamera(turn); cameraSince_ = 0; leanSince_ = 99; out.settingsChanged = true; }
         // And the other way to lean, to feel both on one run.
         leanSince_ += dt;
-        if ((in.pressed & Down) || has(in, "V")) { settings.screenLean = !settings.screenLean; leanSince_ = 0; cameraSince_ = 99; out.settingsChanged = true; }
+        if (((in.pressed & Triangle) && !down && !over) || has(in, "V")) { settings.screenLean = !settings.screenLean; leanSince_ = 0; cameraSince_ = 99; out.settingsChanged = true; }
         if (out.restart || out.back) { fallen_ = ended_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); riding_ = std::max(riding_, 4.5); }  // the name is known by now, and a hint can come at once
     }
 
@@ -1109,7 +1109,7 @@ private:
         value(9, settings.ghost ? "Rides ahead of you" : "Off");
         value(10, leanName());
         const int at = chosen_[Options_];
-        const std::string leaning = std::string(settings.screenLean ? "The rider leans toward where the stick points on the screen. In a stop, pull back to lean back." : "Left and right lean across the board, up and down along it, whichever way it lies.") + " Change it as you ride with " + (pad_ ? "down on the d-pad." : "V.");
+        const std::string leaning = std::string(settings.screenLean ? "The rider leans toward where the stick points on the screen. In a stop, pull back to lean back." : "Left and right lean across the board, up and down along it, whichever way it lies.") + " Change it as you ride with " + (pad_ ? xbox_ ? "Y." : "Triangle." : "V.");
         c_.paragraph(Body, at == 10 ? leaning : at == 0 ? seen[settings.view] : at == 8 ? board::RideCamera::aboutOf(settings.camera) + std::string(" Change it as you ride with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 644, 20, c_.width - 200, wash);
     }
 
