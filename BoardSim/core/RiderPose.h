@@ -1019,9 +1019,10 @@ private:
         const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
         doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended * (1 - doll_.settled));
         // Still crouched over the board, sliding on as if nothing had happened: over it goes, the way it leans already.
-        crouched_ = dot(lean, s.up) < -0.45 && fallTime_ > 0.1 ? crouched_ + dt : 0;
-        const double standing = smooth((crouched_ - 0.3) / 0.3) * smooth(length(s.vel) - 0.5);
-        doll_.tip = unit(length(level) > 0.05 ? level * -1.0 : front) * (14 * standing);
+        const bool tripped = s.fall == board::Fall::OverEdged;  // thrown over at once, where the others may pass through a crouch on the way
+        crouched_ = dot(lean, s.up) < (tripped ? -0.35 : -0.45) && fallTime_ > 0.1 ? crouched_ + dt : 0;
+        const double standing = smooth((crouched_ - (tripped ? 0.05 : 0.3)) / 0.3) * smooth(length(s.vel) - 0.5);
+        doll_.tip = unit(length(level) > 0.05 ? level * -1.0 : front) * ((tripped ? 20 : 14) * standing);
         // Stopped with the hips propped up between the head and the board: nobody lies like that, so they sink to the side they are already on.
         const Vec3 along = unit(level), over = doll_.at(Ragdoll::Hips, bones[Pelvis].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
         const Vec3 beyond = over - s.up * dot(over, s.up) - along * dot(over, along);
