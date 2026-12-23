@@ -46,7 +46,7 @@ static Report ride(CourseId id, unsigned seed, double seconds, bool tell = false
         const auto from = std::chrono::steady_clock::now();
         const Ground under = c.sample(s.pos.x, s.pos.y);
         if (s.fall == Fall::None) {
-            if (s.pos.x < c.length + 5 && !(c.mountain && guide.finished())) me.step(c.mountain ? guide.ride(s, me.tune, DT) : (*pilot)(s, DT), under, DT); else { r.finished = true; me.s.vel = {}; }
+            if (s.pos.x < c.length + 5 && !(c.mountain && guide.finished())) me.step(c.mountain ? guide.ride(s, me.tune, DT) : (*pilot)(s, DT), under, c, DT); else { r.finished = true; me.s.vel = {}; }
         }
         else { const Vec3 at = s.pos; me.reset(at, onPlane({1, 0, 0}, under.normal), 2); }
         snow.step(me.s, me.tune, under, c, DT);

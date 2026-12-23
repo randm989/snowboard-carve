@@ -34,7 +34,7 @@ static bool savable(const BoardSim& from, const Course& course) {
         BoardSim b = from;
         foot = std::max(-1.0, std::min(1.0, foot));
         for (int i = 0; i < 180 && b.s.fall == Fall::None; ++i)
-            b.step({std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / b.tune.maxLean)), std::max(0.0, -foot), std::max(0.0, foot), i < 48 ? twist : 0}, course.sample(b.s.pos.x, b.s.pos.y), dt);
+            b.step({std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / b.tune.maxLean)), std::max(0.0, -foot), std::max(0.0, foot), i < 48 ? twist : 0}, course.sample(b.s.pos.x, b.s.pos.y), course, dt);
         if (b.s.fall == Fall::None) return true;
     }
     return false;

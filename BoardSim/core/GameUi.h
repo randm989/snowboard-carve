@@ -33,6 +33,21 @@ struct MenuInput {
     double filmLeft = -1;                 // s of the opening film still to run, or -1 while none is running
 };
 
+// Who the player is riding with, and who they could be. Left out where there is no way to connect.
+struct FriendsView {
+    enum Stage { Alone, Hosting, Joining, Joined };
+    struct Person { uint64_t id = 0; std::string name; bool asked = false; };
+    int stage = Alone;
+    bool ready = false;            // there is something to connect through
+    std::string hint;              // what to do when there is not, or what else to know
+    std::vector<Person> here;      // on the hill, without the player
+    std::vector<Person> asking;    // whose hill can be joined
+    std::vector<Person> around;    // for a host: who could be asked along
+    std::string news;              // the last thing that happened
+    double newsStrength = 0;       // 0..1
+    bool guest() const { return stage == Joining || stage == Joined; }  // the host picks the hill
+};
+
 struct RideView {
     const board::State* state = nullptr;
     const board::Tuning* tune = nullptr;
@@ -45,6 +60,7 @@ struct RideView {
     double noteStrength = 0;                     // 0..1
     std::string found;                           // a place come upon for the first time, until the next one
     int returns = 0;                             // to a saved spot since the top; such a run sets no best time
+    const FriendsView* friends = nullptr;
 };
 
 struct Commands {
@@ -54,6 +70,9 @@ struct Commands {
     bool back = false;            // to the saved spot, or as restart when there is none
     bool saveSpot = false, quit = false;
     bool settingsChanged = false; // apply `settings` and store `save()`
+    enum Friends { NoChange, Host, Join, Invite, GoTo, Leave };
+    int friends = NoChange;       // and with whom, by the id in FriendsView
+    uint64_t who = 0;
 };
 
 enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, LeanForward, LeanBack, ActionCount };  // saved by number: add new ones at the end
@@ -76,7 +95,9 @@ public:
     // Once a frame, before the ride is stepped.
     Commands update(const MenuInput& in, const RideView& ride, double dt) {
         Commands out;
-        clock_ += dt; since_ += dt; moved_ += dt;
+        together_ = ride.friends != nullptr;
+        if (together_) friends_ = *ride.friends;
+        clock_ += dt; since_ += dt; moved_ += dt; veil_ = std::max(0.0, veil_ - dt);
         if (screen_ != Film) { film_ = std::max(0.0, film_ - dt / 1.2); filmSound_ = std::max(0.0, filmSound_ - dt / 2.5); }
         const bool lostPad = pad_ && !in.hasPad;
         if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
@@ -103,6 +124,11 @@ public:
         const std::vector<std::string> rows = choices();
         const int n = int(rows.size());
         int& at = chosen_[screen_];
+        if (screen_ == Friends) {  // people come and go, and the choice stays on the same one
+            const auto same = std::find(rows.begin(), rows.end(), row_);
+            at = int(row_.empty() ? at : same != rows.end() ? same - rows.begin() : n - 1);  // one that has gone gives way to Back
+        }
+        at = std::max(0, std::min(n - 1, at));
         const int before = at;
         if (did & Up) at = (at + n - 1) % n;
         if (did & Down) at = (at + 1) % n;
@@ -111,6 +137,7 @@ public:
         const int under = rowUnder(mouse_);
         if (under >= 0 && under < n && (stirred || in.click)) at = under;
         if (at != before) moved_ = 0;
+        row_ = rows[size_t(at)];
         if (did & (Left | Right)) change(at, did & Right ? 1 : -1, out);
         if ((did & Cross) || (in.click && under >= 0)) accept(at, out);
         else if (did & (Circle | Options)) goBack();
@@ -127,6 +154,9 @@ public:
     double film() const { return rise(film_, 0, 1); }
     double filmSound() const { return filmSound_; }
 
+    // The player is looking for friends, so the host should be too.
+    bool atFriends() const { return screen_ == Friends; }
+
     // The controller was touched last, not the keyboard.
     bool onPad() const { return pad_; }
     // What the first choice on the title rides, so the host can have it standing behind: a course
@@ -137,10 +167,14 @@ public:
     // Straight to a ride, without the title: a course from 1, or a lesson from 0.
     void startRide(int course, int lesson = -1) { course_ = course; lesson_ = lesson; ready(); }
 
+    // The same for a guest who is taken to the host's hill: blank paper for a moment, until its light has settled.
+    void arrive(int course) { startRide(course); veil_ = 1.3; }
+
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
         c_.clear(Canvas::height * aspect);
         rows_.clear();
+        if (veil_ > 0 && screen_ == Ride) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu();
         if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
@@ -191,13 +225,16 @@ public:
     }
 
 private:
-    enum Screen { Film, Title, Levels, Lessons, Options_, Keys, Pause, Ride, ScreenCount };
+    enum Screen { Film, Title, Levels, Lessons, Options_, Keys, Pause, Friends, Ride, ScreenCount };
     static constexpr int actions = int(Action::ActionCount);
 
     Canvas c_;
     Screen screen_ = Title;
     std::vector<Screen> under_;        // the screens behind this one
     int chosen_[ScreenCount] = {};
+    std::string row_;                  // the words of the last choice
+    FriendsView friends_;              // as last seen
+    bool together_ = false;            // there is a way to ride with friends here
     int waiting_ = -1;                 // the action waiting for a new key
     std::string refused_;              // why the last key was not taken
     int course_ = 1, lesson_ = -1;     // what is being ridden
@@ -205,6 +242,7 @@ private:
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
+    double veil_ = 0;  // s left of the paper over a new hill
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
     bool xbox_ = false;
     bool pulled_ = false;              // a trigger was down
@@ -254,7 +292,7 @@ private:
         return now;
     }
     void show(Screen next) { screen_ = next; since_ = moved_ = 0; rows_.clear(); }
-    void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause) chosen_[Pause] = 0; if (next == Levels) chosen_[Levels] = place(); if (next == Lessons && lesson_ >= 0) chosen_[Lessons] = lesson_; }
+    void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause || next == Friends) chosen_[next] = 0; row_.clear(); if (next == Levels) chosen_[Levels] = place(); if (next == Lessons && lesson_ >= 0) chosen_[Lessons] = lesson_; }
     void goBack() {
         if (under_.empty()) return;
         const Screen last = under_.back();
@@ -273,8 +311,9 @@ private:
     std::vector<std::string> choices() const {
         std::vector<std::string> all;
         switch (screen_) {
-        case Title: all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name, "Lessons", "Levels", "Settings", "Quit"}; if (!canQuit) all.pop_back(); return all;
-        case Pause: return {"Carry on", "Start again", "Lessons", "Levels", "Settings", "Title screen"};
+        case Title: all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name}; places(all); if (canQuit) all.push_back("Quit"); return all;
+        case Pause: all = {"Carry on", "Start again"}; places(all); all.push_back("Title screen"); return all;
+        case Friends: for (const Choice& c : company()) all.push_back(c.words); return all;
         case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
         case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
         case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Your best ride", "Keyboard keys", "Back"};
@@ -283,19 +322,56 @@ private:
         }
     }
 
+    // Where the title and the pause lead to. In company the host picks the hill, and nobody has lessons.
+    void places(std::vector<std::string>& all) const {
+        const bool alone = !together_ || friends_.stage == FriendsView::Alone;
+        if (alone) all.push_back("Lessons");
+        if (alone || !friends_.guest()) all.push_back("Levels");
+        if (together_) all.push_back("Friends");
+        all.push_back("Settings");
+    }
+    struct Choice { std::string words; int act = Commands::NoChange; uint64_t who = 0; };
+    std::vector<Choice> company() const {
+        std::vector<Choice> all;
+        const auto add = [&](const std::string& words, int act, const FriendsView::Person& p) { if (all.size() < 9) all.push_back({words + p.name, act, p.id}); };
+        if (friends_.stage == FriendsView::Alone && friends_.ready) {
+            for (const auto& p : friends_.asking) add("Join ", Commands::Join, p);
+            all.push_back({"Ride with friends", Commands::Host});
+        }
+        if (friends_.stage == FriendsView::Joining) all.push_back({"Stop waiting", Commands::Leave});
+        if (friends_.stage == FriendsView::Hosting || friends_.stage == FriendsView::Joined) {
+            for (const auto& p : friends_.here) add("Go to ", Commands::GoTo, p);
+            for (const auto& p : friends_.around) add(p.asked ? "Ask again: " : "Ask ", Commands::Invite, p);
+            all.push_back({friends_.stage == FriendsView::Hosting ? "Send everybody home" : "Ride alone again", Commands::Leave});
+        }
+        all.push_back({"Back"});
+        return all;
+    }
+
     void accept(int at, Commands& out) {
+        const std::string words = choices()[size_t(at)];
+        const auto lead = [&] { open(words == "Lessons" ? Lessons : words == "Levels" ? Levels : words == "Friends" ? Friends : Options_); };
         switch (screen_) {
         case Title:
             if (at == 0) { if (lesson_ >= 0) rideLesson(lesson_, out); else rideCourse(course_, out); }
-            else if (at == 4) out.quit = true;
-            else open(at == 1 ? Lessons : at == 2 ? Levels : Options_);
+            else if (words == "Quit") out.quit = true;
+            else lead();
             break;
         case Pause:
             if (at == 0) goBack();
             else if (at == 1) { ready(); out.restart = true; }
-            else if (at == 5) { under_.clear(); show(Title); out.restart = true; }
-            else open(at == 2 ? Lessons : at == 3 ? Levels : Options_);
+            else if (words == "Title screen") { under_.clear(); show(Title); out.restart = true; }
+            else lead();
             break;
+        case Friends: {
+            const Choice c = company()[size_t(at)];
+            if (c.act == Commands::NoChange) { goBack(); break; }
+            out.friends = c.act;
+            out.who = c.who;
+            if (c.act == Commands::GoTo) ready();
+            if (c.act == Commands::Host) lesson_ = -1;  // nobody has lessons in company
+            break;
+        }
         case Levels: rideCourse(int(board::levels[at].id) + 1, out); break;
         case Lessons: rideLesson(at, out); break;
         case Options_:
@@ -392,7 +468,7 @@ private:
         const bool go = (in.pressed & Cross) || has(in, "SpaceBar"), onward = (in.pressed & Triangle) || has(in, "Enter");
         bool again = (in.pressed & Up) || has(in, settings.keys[int(Action::Restart)].c_str());
         if (over && ended_ > 0.4 && onward) {
-            if (!l) { nextLevel(out); return; }
+            if (!l && !(together_ && friends_.guest())) { nextLevel(out); return; }
             if (l->passed) { rideLesson((lesson_ + 1) % int(board::Lessons::Count), out); return; }
         }
         if (go) { if (over) again = true; else out.back = true; }
@@ -446,6 +522,7 @@ private:
         const double remark = learning ? 170 : 560;  // clear of the gauge
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), w / 2, remark, 20, 600, 1 - rise(cameraSince_, 2, 2.5));
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(ride.note, w / 2, remark, 20, 600, ride.noteStrength);
+        else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, w / 2, remark, 20, 600, friends_.newsStrength);
 
         if (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) drawLessonEnd(*l, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
@@ -579,7 +656,7 @@ private:
         if (newBest_) std::snprintf(t, sizeof t, "%.1f s, your best yet", ride.finish);
         else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
         else std::snprintf(t, sizeof t, "%.1f s. Ride it top to bottom to set a time.", ride.finish);
-        card("Down in one piece", t, key("triangle", "Enter") + " next level    " + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
+        card("Down in one piece", t, (together_ && friends_.guest() ? "" : key("triangle", "Enter") + " next level    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
     }
     void drawLessonEnd(const board::LessonView& l, const RideView& ride) {
         std::string words = l.result;
@@ -746,6 +823,7 @@ private:
             list(words, 100, 222, 58, 40, 420);
             footer(choose + key("circle", "Escape") + " carry on");
             break;
+        case Friends: backdrop(0.9); heading("Friends"); drawFriends(words); footer(choose + back); break;
         case Levels: backdrop(0.9); heading("Levels"); list(words, 100, 154, std::min(47.0, 530.0 / double(words.size())), std::min(34.0, 390.0 / double(words.size())), 330); drawLevel(board::levels[chosen_[Levels]], 470, 130, w - 470 - 60, 520); footer(choose + back); break;
         case Lessons: backdrop(0.9); heading("Lessons"); drawLessons(words); footer(choose + back); break;
         case Options_: backdrop(0.9); heading("Settings"); drawSettings(words); footer(key("d-pad", "Left") + (pad_ ? "" : " [Right]") + " change    " + back); break;
@@ -823,6 +901,23 @@ private:
         c_.paragraph(Body, board::Lessons::teaches(at), x + 46, y + 142, 23, w - 90, ink);
         for (int i = 0; i < 3; ++i) c_.turned(i < stars(at) ? Blot : Ring, {x + 66 + i * 54, y + 244}, 44, 44, i * 1.3, i < stars(at) ? rust : fade(wash, 0.6));
         c_.text(Body, stars(at) == 0 ? "Not passed yet" : stars(at) == 3 ? "Calm and steady" : "Passed. A calmer ride earns more.", x + 220, y + 251, 19, wash);
+    }
+
+    void drawFriends(const std::vector<std::string>& words) {
+        list(words, 100, 172, 47, 36, 400);
+        const FriendsView& f = friends_;
+        const double x = 600, w = c_.width - x - 60;
+        const bool in = f.stage == FriendsView::Hosting || f.stage == FriendsView::Joined;
+        const std::string state = !f.ready ? "Nobody to reach yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding along" : "On your own";
+        const std::string about = !f.ready ? "" : f.stage == FriendsView::Joining ? "This takes a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you ask can come. They ride wherever you pick, and it ends when you leave."
+            : f.stage == FriendsView::Joined ? "The one who hosts picks the hill. You leave your tracks in the same snow." : "Ask friends along, or join one who asked you. Everybody rides the same hill and shares its snow.";
+        sheet(x, 140, w, 420);
+        c_.text(ui::Title, state, x + 40, 206, 44, ink);
+        double y = c_.paragraph(Body, about, x + 42, 246, 21, w - 84, ink) + 14;
+        if (in) for (const auto& p : f.here) { c_.turned(Dot, {x + 50, y - 6}, 11, 11, 0, ink); c_.text(Body, p.name, x + 70, y, 23, ink); y += 34; }
+        if (in && f.here.empty()) c_.text(Body, "Nobody has come yet.", x + 42, y, 21, wash);
+        if (!f.hint.empty()) c_.paragraph(Body, f.hint, x + 42, 516 - 27 * double(Canvas::wrap(Body, f.hint, 19, w - 84).size() - 1), 19, w - 84, wash);
+        if (!f.news.empty() && f.newsStrength > 0) c_.text(Body, f.news, x + 42, 600, 20, fade(rust, f.newsStrength));
     }
 
     void drawSettings(const std::vector<std::string>& words) {

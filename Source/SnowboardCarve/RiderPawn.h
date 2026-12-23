@@ -10,6 +10,7 @@
 #include "Lessons.h"
 #include "RideCamera.h"
 #include "RiderPose.h"
+#include "RideTogether.h"
 #include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
@@ -61,6 +62,8 @@ public:
 	void NextLesson();
 	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Just behind a friend, going their way. Does nothing if they are not to be seen. */
+	void GoToFriend(int32 Who);
 	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
 	void SaveSpot();
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
@@ -77,6 +80,13 @@ public:
 
 private:
 	board::WholeRide GetWholeRide();
+	void StartFrom(const board::LessonStart& From);
+	/** Friends' news, and a new hill if the host has picked one. */
+	void MeetFriends();
+	void DoWithFriends(const ui::Commands& Wanted);
+	bool IsTogether() const;
+	/** Friends ride on while this player looks at a menu. */
+	void WatchFriends(double DeltaSeconds);
 	void Raise(board::CourseId Id, double Steepness);
 	/** Hands the menus this frame's input and does what they ask for. */
 	void RunMenus(double DeltaSeconds);
@@ -114,6 +124,10 @@ private:
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	bool bFellBefore = false;
+	TUniquePtr<FRideTogether> Together;
+	uint32 HillTurn = 0;		// the last pick of the host that was followed
+	double WatchTime = 0.0;		// left over from the last frame behind a menu
+	bool bPartWay = false;		// this ride began beside a friend, so it sets no best time
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 	bool bCursor = false;

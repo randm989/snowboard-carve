@@ -48,7 +48,7 @@ int main() {
         for (int i = 0; i < int(ride.seconds * 60) && sim.s.fall == board::Fall::None; ++i) {
             const double t = i * dt, wave = t < ride.wait ? 0 : ride.period > 0 ? std::sin((t - ride.wait) * 6.283185307179586 / ride.period) : 1;
             const board::Input in{ride.lean * wave, wave > 0 ? ride.left * wave : ride.right * -wave, wave > 0 ? ride.right * wave : ride.left * -wave, ride.twist * wave};
-            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, in, sim.tune, dt, false, &course);
             if (sim.s.fall == board::Fall::None) look(rider, Riding, ride.name);
         }
@@ -85,7 +85,7 @@ int main() {
             sim.s.fall = board::Fall(kind);
             sim.s.lean = 0.6 * side;
             for (int i = 0; i < 360; ++i) {
-                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
                 rider.update(sim.s, {}, sim.tune, dt, false, &course);
                 look(rider, rider.ragdoll().awake ? Tumbling : Falling, where);
             }

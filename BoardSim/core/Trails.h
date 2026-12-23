@@ -3,6 +3,7 @@
 // fine snow whenever that comes over it, and drawn as a ribbon on the hill everywhere else. It takes
 // any State, so the player and the other riders leave the same kind of track. Standard C++17.
 #pragma once
+#include "OldTracks.h"
 #include "Scenery.h"
 #include "Snow.h"
 #include <algorithm>
@@ -16,24 +17,29 @@ public:
     static constexpr double seen = 130;      // m; further off a track is thinner than a pixel
     static constexpr size_t longest = 9000;  // marks a rider's track can have, about 4 km
 
-    struct Mark {
-        Vec3 pos;           // middle of what the board pressed
-        float nx, ny;       // slope of the ground, for the light
-        float wide, deep;   // m
-        float ink;          // how dark, 0 to 1
-        bool joined;        // to the mark before it: false after a jump, a fall or a new start
-        bool laid;          // it is in the fine snow now
-    };
+    using Mark = TrackMark;
 
     // One ribbon for all of them, to draw with the material that Life uses. `version` goes up when it changes.
     Shape mesh;
     int version = 0;
+    OldTracks* old = nullptr;  // lines from earlier rides, to draw as well
 
     void clear() { lines_.clear(); wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version; }
     // Their track goes too, once the player is too far off to see it.
     void forget(int who) { if (Line* l = find(who)) l->over = true; }
     // The fine snow was wiped or put back as it was: lay what belongs there again.
-    void relay() { for (Line& l : lines_) for (Mark& m : l.marks) m.laid = false; }
+    void relay() {
+        for (Line& l : lines_) for (Mark& m : l.marks) m.laid = false;
+        if (old) old->relay();
+    }
+    // The ride of `who` is over: its line joins the old ones, where stays(x, y).
+    template <class Stays> void retire(int who, const Stays& stays) {
+        Line* l = find(who);
+        if (!l || !old) return;
+        old->add(l->marks, stays);
+        l->marks.clear();
+        l->broken = true;
+    }
 
     // After every step of a ride. `who` is any number that stays the rider's own.
     // `pressing` says that Snow is already marking the fine snow for this rider.
@@ -87,6 +93,18 @@ public:
                 m.laid = true;
                 if (m.joined && i > 0) snow.groove(l.marks[i - 1].pos, m.pos, m.wide, m.deep, std::min(1.0, m.ink * 2.8));
             }
+        if (old) for (size_t r = 0; r < old->rides.size(); ++r) {
+            std::vector<Mark>& marks = old->rides[r];
+            const double left = old->left(r);
+            for (size_t i = 0; i < marks.size(); ++i) {
+                Mark& m = marks[i];
+                if (i % block == 0 && distant(m, player)) { i += block - 1; continue; }
+                if (!snow.reaches(m.pos.x, m.pos.y, 0.3)) { m.laid = false; continue; }
+                if (m.laid) continue;
+                m.laid = true;
+                if (m.joined && i > 0) snow.groove(marks[i - 1].pos, m.pos, m.wide, m.deep * (0.2 + 0.35 * left), std::min(1.0, m.ink * left * 2.8));  // its edges have fallen in
+            }
+        }
         since_ += 0.1;
         // Often enough that the end of the ribbon stays under the edge of the fine snow, however fast the ride.
         const double gone = std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y);
@@ -102,6 +120,9 @@ private:
     double wait_ = 0, since_ = 0;
     Vec3 drawnAt_{1e9, 0, 0}, centre_;
 
+    static constexpr size_t block = 64;  // marks to look at together
+    // Whether none of the block that starts here can be seen. Joined marks are at most 3 steps apart.
+    static bool distant(const Mark& m, const Vec3& player) { return std::hypot(m.pos.x - player.x, m.pos.y - player.y) > seen + 3 * step * double(block); }
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     Line* find(int who) { for (Line& l : lines_) if (l.who == who) return &l; return nullptr; }
 
@@ -111,27 +132,40 @@ private:
         ++version;
         centre_ = player;
         const Vec3 sun = day.toSun();
+        if (old) for (size_t r = 0; r < old->rides.size(); ++r) {  // oldest first, so that newer ones lie over them
+            const std::vector<Mark>& marks = old->rides[r];
+            const Mark* from = nullptr;
+            double run = 0;
+            for (size_t i = 0; i < marks.size(); ++i) {
+                if (i % block == 0 && distant(marks[i], player)) { i += block - 1; from = nullptr; continue; }
+                stretch(marks[i], from, run, snow, sun, day.sun, shade, old->left(r));
+            }
+        }
         for (Line& l : lines_) {
             const Mark* from = nullptr;
             double run = 0;
             bool near = false;
             for (const Mark& m : l.marks) {
-                const double off = std::hypot(m.pos.x - player.x, m.pos.y - player.y);
-                near = near || off < seen;
-                // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
-                if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; continue; }
-                if (!from || !m.joined) { from = &m; run = 0; continue; }
-                run += step;
-                if (run < 0.025 * off) continue;  // further off, longer pieces
-                quad(*from, m, off, sun, day.sun, shade);
-                from = &m;
-                run = 0;
+                near = near || std::hypot(m.pos.x - player.x, m.pos.y - player.y) < seen;
+                stretch(m, from, run, snow, sun, day.sun, shade, 1);
             }
             if (l.over && !near) l.marks.clear();
         }
         lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [](const Line& l) { return l.over && l.marks.empty(); }), lines_.end());
     }
-    void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade) {
+    // Draws from the mark `from` to this one, when it is far enough along.
+    void stretch(const Mark& m, const Mark*& from, double& run, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left) {
+        const double off = std::hypot(m.pos.x - centre_.x, m.pos.y - centre_.y);
+        // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
+        if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; return; }
+        if (!from || !m.joined) { from = &m; run = 0; return; }
+        run += step;
+        if (run < 0.025 * off) return;  // further off, longer pieces
+        quad(*from, m, off, sun, share, shade, left);
+        from = &m;
+        run = 0;
+    }
+    void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade, double left) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
         const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser far away, but higher than this and Ink draws an outline round it
         const auto corner = [&](const Mark& m, double side) {
@@ -145,7 +179,7 @@ private:
             const double near = std::max(std::fabs(m.pos.x - centre_.x), std::fabs(m.pos.y - centre_.y)), up = 0.6 + 0.4 * smooth((near - 17.4) / 2.5);
             const double thin = std::min(1.0, double(m.wide) / std::max(double(m.wide), 0.0022 * off));
             mesh.vertices.push_back({float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
-                                     float(0.8 * snowy * (1 - double(m.ink) * up * fade * (0.4 + 0.6 * thin)))});
+                                     float(0.8 * snowy * (1 - double(m.ink) * left * up * fade * (0.4 + 0.6 * thin)))});
         };
         const unsigned first = unsigned(mesh.vertices.size());
         corner(a, -1); corner(a, 1); corner(b, -1); corner(b, 1);

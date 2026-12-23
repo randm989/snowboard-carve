@@ -15,9 +15,10 @@ inline Layout powder() {
     const double wide = 80;
     l.patches = {{25, 590, -wide, wide, surfaces::medium, 1.0, 14}, {215, 580, -wide, wide, surfaces::deep, 0.45, 40}, {360, 570, -wide, wide, surfaces::deep, 0.70, 50}};
     // Lips to drop off, each a little higher, with a way past them on either side.
-    l.jump(80, 0, 6, 0.3, 7);
-    l.jump(120, 6, 6, 0.45, 7);
-    l.jump(165, -6, 7, 0.8, 7);
+    // They are as soft as the snow round them, or a sunk board would jump up onto them.
+    l.jump(80, 0, 6, 0.3, 7, surfaces::medium);
+    l.jump(120, 6, 6, 0.45, 7, surfaces::medium);
+    l.jump(165, -6, 7, 0.8, 7, surfaces::medium);
     l.mounds = {{290, -9, 14, 9, 0.7}, {325, 8, 14, 9, 0.7}, {435, -4, 16, 10, 0.9}, {495, 9, 16, 10, 0.8}};
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
                   {195, "Knee deep", "Sit back as it gets deep. Pull the left stick toward you, or hold S."},

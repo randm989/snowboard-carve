@@ -125,17 +125,26 @@ public:
         }
     };
 
-    explicit Riders(const Course& c) : course(c), luck_(90210u + 7919u * uint32_t(c.id)) {}
+    explicit Riders(const Course& c) : course(c), luck_(90210u + 7919u * uint32_t(c.id)) { if (c.mountain) { trails.old = &oldTracks(); oldTracks().relay(); } }
 
     void setLight(const Daylight& day, const ShadeMap* shade) { day_ = day; shade_ = shade; }
     const std::vector<std::unique_ptr<Person>>& people() const { return people_; }
+
+    // On the open mountain the player's line stays when the ride is over. Call it before the ride is lost;
+    // reset does so by itself.
+    void keepLine() {
+        const Mountain* m = course.mountain;
+        if (m) trails.retire(player, [m](double x, double y) { return m->groomed(x, y) < 0.5; });
+    }
 
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         people_.clear();
         leaving_.clear();
         events.clear();
+        keepLine();
         trails.clear();
+        trails.relay();
         alone_ = alone;
         struck = false;
         nudge = 0;

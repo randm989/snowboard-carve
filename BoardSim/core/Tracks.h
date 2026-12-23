@@ -24,6 +24,7 @@ public:
         moved_ = 0;
     }
     const std::vector<Pass>& ride() const { return ride_; }
+    void forget() { ride_.clear(); moved_ = 0; }
 
     // Presses the noted ride into the snow and forgets it. Says whether anything changed. Nothing else
     // may be reading the mountain meanwhile.

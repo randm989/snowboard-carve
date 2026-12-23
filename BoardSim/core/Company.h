@@ -17,11 +17,51 @@ public:
         rider::Outfit outfit;
         Snow::Wake wake;
         double sink = 0;
+        Vec3 before;  // where they were a step ago
     };
 
     void clear() { all_.clear(); }
     void leave(int who) { all_.erase(who); }
     const std::map<int, Member>& members() const { return all_; }
+
+    // For going to a friend: where they are as they are seen here, which way they go and how fast. Where
+    // they have just been is the one place nearby that is sure to be clear.
+    bool find(int who, Vec3& at, Vec3& way, double& speed) const {
+        const auto f = all_.find(who);
+        if (f == all_.end() || !f->second.ride.here()) return false;
+        const State& s = f->second.ride.state();
+        const double fast = std::hypot(s.vel.x, s.vel.y);
+        way = fast > 1 ? Vec3{s.vel.x / fast, s.vel.y / fast, 0} : Vec3{1, 0, 0};
+        at = s.pos - way * std::min(2.5, fast * 0.4);  // just behind, where they have come from
+        speed = std::max(2.0, std::min(12.0, fast));
+        return true;
+    }
+
+    // A place of the player's own at or beside `at`, facing `way`: a few metres from everybody in sight, with
+    // clear snow around it and ahead. Friends who start together do not see each other yet, so each counts
+    // to their own `seat`, the same on every machine.
+    Vec3 beside(const Course& c, const Vec3& at, const Vec3& way, int seat) const {
+        const double long_ = std::hypot(way.x, way.y);
+        const Vec3 on = long_ > 0 ? Vec3{way.x / long_, way.y / long_, 0} : Vec3{1, 0, 0}, across{-on.y, on.x, 0};
+        const double level = c.hill(at.x, at.y);
+        std::vector<Vec3> places;
+        for (int row = 0; row < 8 && int(places.size()) < seat + 16; ++row)
+            for (int i = 0; i < 5; ++i) {
+                const double side = (i % 2 ? 1 : -1) * apart * ((i + 1) / 2) + (row % 2 ? apart / 2 : 0);
+                const Vec3 p = at + on * (row * 5.0) + across * side;
+                bool good = c.clear(p.x, p.y, 1.2) && std::fabs(c.hill(p.x, p.y) - level) < 0.5 * std::hypot(side, row * 5.0) + 0.1;
+                if (!c.mountain) good = good && std::fabs(p.y - c.trackCentre(p.x)) < c.trackHalf(p.x) - 1;
+                for (double d = 2; d <= 6; d += 2) good = good && c.clear(p.x + on.x * d, p.y + on.y * d, 0.8);
+                if (good || (row == 0 && i == 0)) places.push_back(p);
+            }
+        for (size_t i = 0; i < places.size(); ++i) {
+            const Vec3& p = places[(size_t(seat) + i) % places.size()];
+            bool taken = false;
+            for (const auto& m : all_) if (m.second.ride.here()) { const Vec3& o = m.second.ride.state().pos; taken = taken || std::hypot(o.x - p.x, o.y - p.y) < 2; }
+            if (!taken) return p;
+        }
+        return at;
+    }
 
     // A packet from somebody. `who` is a small number that stays theirs.
     void receive(int who, const uint8_t* data, size_t size, double now) {
@@ -35,10 +75,11 @@ public:
     void step(double now, double dt, const Course& course, Riders& riders, Snow& snow) {
         for (auto& each : all_) {
             Member& m = each.second;
+            m.before = m.ride.state().pos;
             m.ride.step(now, dt, &course);
             if (!m.ride.here()) continue;
             const State& s = m.ride.state();
-            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); }
+            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); m.before = s.pos; }
             const Ground g = course.sample(s.pos.x, s.pos.y);
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
             const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink;  // further off the ride itself says how deep
@@ -46,12 +87,13 @@ public:
             riders.trails.note(track + each.first, s, tuning_, g, near);
         }
     }
-    // Once a frame, after Riders::draw, which it adds to.
-    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt) {
+    // Once a frame, after Riders::draw, which it adds to. `blend` is how far the frame is between the last two steps.
+    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
         for (auto& each : all_) {
             Member& m = each.second;
             if (!m.ride.here()) continue;
-            const State& s = m.ride.state();
+            State s = m.ride.state();
+            s.pos = m.before + (s.pos - m.before) * blend;
             const double away = length(s.pos - eye);
             m.body.scarf = m.body.lively = false;  // those are the player's
             m.body.goofy = m.ride.moment().goofy;
@@ -61,6 +103,7 @@ public:
     }
 
 private:
+    static constexpr double apart = 3;     // m between friends who start together
     static constexpr int track = 1000000;  // clear of the numbers that Riders gives
     std::map<int, Member> all_;
     Tuning tuning_;

@@ -118,7 +118,7 @@ public:
             guard_ += dt;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
-            if ((limp || doll_.awake) && fallTime_ >= (trunk_ ? 0 : letGo(s.fall))) {
+            if ((limp || doll_.awake) && (fallTime_ >= (trunk_ ? 0 : letGo(s.fall)) || (course && atTrunk(s, *course)))) {
                 if (!doll_.awake) tip(s, face, dt);
                 tumble(s, course, face, dt);
             }
@@ -169,7 +169,8 @@ public:
     }
 
     // Call after update with the ride itself. Once a trunk has stopped the body, a ride that
-    // is over goes no further than the body does. It changes nothing before the fall.
+    // is over moves as the body does, though a body thrown over the board can land some metres past it.
+    // It changes nothing before the fall.
     void holdBack(board::State& s, double dt) const {
         if (!doll_.awake || !doll_.blocked || s.fall == board::Fall::None || s.airborne) return;
         const Vec3 going = doll_.speed();
@@ -644,6 +645,14 @@ private:
             if (course.height(x, y) > course.hill(x, y) + 2) return true;
         }
         return false;
+    }
+
+    // The throw knows nothing of trees, so it is cut short where it would go through one.
+    bool atTrunk(const board::State& s, const board::Course& course) const {
+        const Vec3 hips = s.pos + facing(s) * pose[Pelvis].pos + s.vel * 0.05;
+        bool found = false;
+        course.trunksNear(hips.x, hips.y, 1.5, [&](double x, double y, double half) { found = found || std::hypot(hips.x - x, hips.y - y) < half + 0.45; });
+        return found;
     }
 
     // Hands the thrown body over as it was a frame ago, moving as fast as it was drawn moving.

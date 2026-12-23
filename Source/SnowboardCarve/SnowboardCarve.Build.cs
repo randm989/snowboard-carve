@@ -7,11 +7,13 @@ public class SnowboardCarve : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false; // a handful of small files
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "RenderCore", "MediaAssets" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "RenderCore", "MediaAssets", "Sockets", "Networking" });
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
 			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib" }); // the PS5 controller
+			PrivateDependencyModuleNames.Add("SteamShared"); // riding with friends
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}
 
 		// The board physics and courses are shared with the tests and the browser test page.

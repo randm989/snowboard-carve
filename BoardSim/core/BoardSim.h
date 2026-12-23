@@ -118,6 +118,8 @@ struct Tuning {
     double absorbTime = 0.10;     // how long the legs take to soak up a bump, s
     double legLimit = 6.5;        // load at which the legs give way, in g
     double stepHeight = 0.20;     // tallest sudden rise the board can ride over, m
+    double noseReach = 0.75;      // from the middle of the board to its tip, m
+    double bodyReach = 0.35;      // half the width of a fallen rider, m
     double airControl = 2.0;      // how fast the rider can shift their lean in the air, rad/s^2
     // Along the board. The feet stand apart that way, which holds the rider without any effort.
     double maxFore = 0.22;        // full stick, rad from where the rider stands balanced
@@ -203,6 +205,20 @@ public:
     void step(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
         for (int i = 0; i < sub; ++i) advance(in, g, dt / sub);
+    }
+
+    // The same on a hill that can be asked its height anywhere, so that the nose and a fallen
+    // body meet what stands in their way, and not only the middle of the board.
+    template <class Hill> void step(const Input& in, const Ground& g, const Hill& hill, double dt) {
+        step(in, g, dt);
+        if (s.fall == Fall::None) {
+            meet(hill, g, s.heading * double(s.travel), tune.noseReach);
+            return;
+        }
+        const double speed = length(s.vel);
+        if (speed < 0.05) return;
+        const Vec3 ahead = s.vel * (1 / speed), aside = cross(s.up, ahead);
+        for (const double turn : {0.0, 0.8, -0.8, 1.57, -1.57}) meet(hill, g, ahead * std::cos(turn) + aside * std::sin(turn), tune.bodyReach);
     }
 
 private:
@@ -475,6 +491,29 @@ private:
         if (s.fall == Fall::None) s.fall = Fall::Collided;
         s.pos = s.pos - s.vel * (4 * dt);  // back out the way it came
         s.vel = s.vel * -0.15;
+    }
+
+    // Meets a wall up to `reach` away in one direction. What it was doing toward the wall is
+    // stopped, and what it was doing along the wall carries on.
+    template <class Hill> void meet(const Hill& hill, const Ground& g, const Vec3& way, double reach) {
+        const double toward = dot(s.vel, way);
+        const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
+            const Vec3 p = s.pos + way * r;
+            return hill.height(p.x, p.y) - p.z;
+        };
+        if (toward <= 0 || rise(reach) < tune.stepHeight) return;
+        const double stride = 0.1;
+        double before = dot(g.point - s.pos, g.normal);
+        for (double r = stride; r < reach + stride; r += stride) {
+            const double now = rise(std::min(r, reach));
+            if (now > tune.stepHeight && now - before > tune.stepHeight) {
+                if (s.fall == Fall::None) s.fall = Fall::Collided;
+                s.pos = s.pos - way * (reach - std::max(0.0, r - stride));
+                s.vel = s.vel - way * (1.15 * toward);
+                return;
+            }
+            before = now;
+        }
     }
 
     // Names the fall after the fact, for feedback only.

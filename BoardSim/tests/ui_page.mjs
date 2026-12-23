@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, ghost, moments, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), menus, ghost, friends, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -171,6 +171,18 @@ if (asked('ghost')) {
   await press(page, 'Escape'); await press(page, 'Escape'); await step(page, 120); check((await ghost()).strength === 0, 'and it fades away');
   await page.waitForTimeout(500); await page.reload(); await page.waitForFunction('window.rig'); await page.waitForTimeout(500);
   check((await ghost()).kept === 1, 'the ride is still there after a reload');
+  await page.close();
+}
+
+if (asked('friends')) {
+  const page = await open({ hash: '&course=1&friends=3' });
+  await page.evaluate(() => rig.sim.rideItself(0)); let s = await step(page, 400);
+  await press(page, 'Escape'); await step(page, 20); await shot(page, 'friends-pause');
+  await down(page, 3); await press(page, 'Enter', 40); await shot(page, 'friends');
+  await down(page, 1); await press(page, 'Enter', 3); const there = await step(page, 1);
+  check(!there.paused && Math.hypot(there.pos.x - s.pos.x, there.pos.z - s.pos.z) > 3, 'the menu takes you to a friend'); await step(page, 30); await shot(page, 'friends-beside');
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 5); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
+  check(await page.evaluate(() => rig.sim.friendAt(0)) === 0, 'and lets you ride alone again');
   await page.close();
 }
 

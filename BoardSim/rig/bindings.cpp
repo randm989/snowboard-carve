@@ -183,7 +183,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     hands = scripted ? scripted() : Input{lean, left, right, twist, fore};
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
-    sim.step(eased, g, 1.0 / 120);
+    sim.step(eased, g, *course, 1.0 / 120);
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
@@ -383,8 +383,17 @@ static int drawAgain() {
     tracks.touched.clear();
     return int(touched.size() / 2);
 }
+// The look of the last few rides, kept as a file of its own. 0 when nothing is new.
+EXPORT(linesSave) int linesSave() {
+    riders->keepLine();
+    if (!oldTracks().changed) return 0;
+    oldTracks().changed = false;
+    given = oldTracks().save();
+    return int(given.size());
+}
+EXPORT(linesLoad) int linesLoad(const uint8_t* data, int size) { return oldTracks().load(data, size_t(size)); }
 EXPORT(tracksPress) int tracksPress() { tracks.press(theMountain()); return drawAgain(); }
-EXPORT(tracksClear) int tracksClear() { tracks.clear(theMountain()); return drawAgain(); }
+EXPORT(tracksClear) int tracksClear() { oldTracks().clear(); riders->trails.relay(); tracks.clear(theMountain()); return drawAgain(); }
 EXPORT(tracksTouched) const double* tracksTouched() { return touched.data(); }  // x, y of each
 EXPORT(tracksSave) int tracksSave() { given = tracks.save(theMountain()); return int(given.size()); }  // bytes, at tracksSaved
 EXPORT(tracksSaved) const uint8_t* tracksSaved() { return given.data(); }
@@ -471,6 +480,17 @@ static ui::RideView rideView() {
     v.lesson = &lessons.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
+    // Scripted friends stand in for real ones, to try the menu with.
+    static ui::FriendsView friends;
+    if (friendCount) {
+        static const char* names[] = {"Ada", "Ben", "Cleo", "Dov"};
+        friends = {};
+        friends.ready = true;
+        friends.stage = pretend ? ui::FriendsView::Hosting : ui::FriendsView::Alone;
+        for (const auto& m : company.members()) friends.here.push_back({uint64_t(m.first), names[m.first % 4]});
+        if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
+        v.friends = &friends;
+    }
     return v;
 }
 EXPORT(uiFound) void uiFound() { found = words; }
@@ -511,7 +531,14 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
-    else placed = false;
+    else if (c.friends == ui::Commands::GoTo) {
+        Vec3 at, way;
+        double speed = 0;
+        placed = company.find(int(c.who), at, way, speed);
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+    } else placed = false;
+    if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
+    if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
     if (c.saveSpot) {
         if (down) looking = !looking;  // there is no balance to save
         else marked = spots.save(wholeRide(), hands);

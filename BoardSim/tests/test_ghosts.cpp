@@ -52,8 +52,9 @@ int main() {
         std::vector<double> off;
         Vec3 last;
         for (size_t k = 0; k + 12 < truth.size(); ++k) {
-            State s = tape.play(double(k) / 120).s;
-            Moment::settle(s, c);
+            Moment shown = tape.play(double(k) / 120);
+            shown.settle(c);
+            const State& s = shown.s;
             const double d = length(s.pos - truth[k].pos);
             off.push_back(d); sum += d; most = std::max(most, d);
             if (truth[k].fall == Fall::None) { lean = std::max(lean, std::fabs(s.lean - truth[k].lean)); turn = std::max(turn, degrees(s.heading, truth[k].heading)); }
@@ -181,6 +182,38 @@ int main() {
         g.over();
         CHECK(longest >= 8, "it leads the way down %d lines in the trees", longest);
         std::printf("      %zu rides kept for the mountain, %zu KB\n", g.bests().size(), g.save().size() / 1024);
+    }
+
+    // The same line again, straight down: the ghost is drawn beside the player and not behind them.
+    {
+        const Course c(CourseId::BunnyHill);
+        Ghosts g;
+        for (int pass = 0; pass < 2; ++pass) {
+            BoardSim sim;
+            const Ground at = c.start();
+            sim.reset(at.point, onPlane({1, 0, 0}, at.normal), 2.5);
+            g.begin(c);
+            double least = 1e9, step = 0, was = 0;
+            int seen = 0;
+            Input in;
+            for (int k = 0; k < 120 * 14; ++k) {
+                sim.step(in, c.sample(sim.s.pos.x, sim.s.pos.y), dt);
+                sim.s.fall = Fall::None;
+                g.step(sim.s, in, false, dt);
+                if (k % 2) continue;
+                const Vec3 eye = sim.s.pos + Vec3{-5, 0, 1.5};
+                Shape mesh;
+                g.draw(mesh, eye, 2 * dt);
+                if (mesh.vertices.empty() || g.strength() < 0.5) continue;
+                double x = 0, y = 0;
+                for (const auto& v : mesh.vertices) { x += v.x; y += v.y; }
+                x = x / double(mesh.vertices.size()) - eye.x; y = y / double(mesh.vertices.size()) - eye.y;
+                if (seen++) step = std::max(step, std::fabs(y - was));
+                was = y;
+                least = std::min(least, std::fabs(y) * 5 / x);  // where the player is
+            }
+            if (pass) CHECK(seen > 100 && least > 0.6 && step < 0.1, "on the player's own line the ghost keeps %.1f m clear of them as seen, moving %.1f cm a frame at most (%d frames)", least, step * 100, seen);
+        }
     }
 
     // Going back to a saved spot leaves one unbroken ride.

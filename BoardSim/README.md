@@ -13,6 +13,8 @@ The rider is an inverted pendulum on the board. Gravity, the sideways force from
 - **Crumpled:** the legs could not absorb a landing or a bump.
 - **Collided:** the ground rose faster than the board can ride over: a tree, a big rock or the side of a box.
 
+Give `step` the hill as well as the ground under the board, and the nose and a fallen body meet walls too, not only the middle of the board. The player's ride does. The other riders use the cheaper form without it.
+
 The matching lean depends on speed as well as edge, because the same edge pulls harder when you go faster. `State` reports `balancedLean` and `strain` for animation, camera and rumble. The values in `Tuning` were chosen for feel, not measured.
 
 ## Twist and slip angle
@@ -43,6 +45,32 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 Each level should need the movement it teaches. `tests/test_levels.cpp` sends scripted riders (`tests/Pilot.h`) down each one and fails if the expert cannot finish or a rider who does nothing can; Bunny Hill is the exception, as a place to glide. Give it a level's key for a closer look. `tests/test_sideslip.cpp` rides Falling Leaf entirely sideways. `test_board` checks that nobody can get stuck on the line.
 
+## The mountain around a run
+
+`core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
+
+## The open mountain
+
+`core/Mountain.h` is one mountain, 3 km long and 2 km wide, with two groomed runs, ten lines through the trees, 15 places to find and about 126,000 trees. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+
+- **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
+- **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
+- **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. One ride hardly changes the ground, so `core/OldTracks.h` also keeps the look of the last eight as lines on the snow, each fainter than the next, saved in `Saved/MountainLines.bin`. They are never felt. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
+- **Places to find:** `core/MountainPlaces.h` puts 15 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
+- **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
+
+After changing the ground, the trees near lines or the wear, make the file again and test it, from the repository root:
+
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_mountain.cpp -o test_mountain && ./test_mountain
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_tracks.cpp -o test_tracks && ./test_tracks
+    g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
+
+In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
+
+`Scenery` adds the light, sky, far ridges and what stands at the places here. The shade map is left in full sun, and the trees near the rider cast live shadows instead. On the browser page it is the last level in the menu, or `#course=12`, and Tab shows its map, where a click on a run or a found line starts there.
+
 ## Rider pose
 
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
@@ -54,7 +82,7 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 - **Joints:** `core/JointLimits.h` is one table of how far a person's joints go, with the source beside each number, used by riding, the body's give and the ragdoll. A joint is free for most of its range, resists more after that and never passes the end. Riding, the feet are bolted down, so it is the hips and knees that move to give an ankle or hip room. Boots limit the ankles, and an arm's reach depends on its direction. `tests/test_joints.cpp` prints the worst angle at every joint over the rides, hard landings and every kind of fall, and fails if one is more than 5 degrees past the table.
 - **Losing balance:** as `State::strain` nears 1 and stays there the rider fights for it. Turns and bumps push it past 1 for less than a tenth of a second, which hardly shows. Over the toes the hips go back and the hands and head go forward, over the heels the hands go forward, and the arms circle. It fades again if the ride is saved, so it is also a warning the player can read. When the lean is past the limit, still growing, and less than 0.45 s from a fall, the hands leave the circling for the snow in front of the face, or behind the hips. That takes about 0.3 s, so a quick fall lands before they get there. None of it changes the ride.
 - **Falling:** each `Fall` has its own short sequence for each side, starting from the pose the rider was in. That throws the body the way the balance was lost, and just before it lands `core/Ragdoll.h` takes over: twelve jointed parts with weight, strapped to the board, that hit, slide and tumble on the real ground. The sequence then becomes what the rider is trying to do, and `protect()` adds instinct to it: hands out to the snow, chin tucked, arms over the head, curling to roll. Muscles have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for, which keeps them telling apart: washed out sits into it on a hand, over-edged tucks and rolls out, a caught edge gets the hands there late, crumpled has no legs for a moment, collided covers up all the way, over the nose rolls with it into something soft. Once still, the rider breathes, then lifts the head to look about.
-- **Trees:** a fallen body goes round trunks, never through them. Call `holdBack` with the ride after `update`: once a trunk has stopped the body, a ride that is over stops with it, so the two stay together. At rest the snow holds the body still.
+- **Trees:** a fallen body goes round trunks, never through them. Call `holdBack` with the ride after `update`: once a trunk has stopped the body, a ride that is over moves as it does. A body thrown over the board can still land up to 6 m past it. At rest the snow holds the body still.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 - **Getting up:** `update(..., rising = true)` for `riseSeconds` after a fall, or before the first ride to stand up from sitting.
 
@@ -186,14 +214,19 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 
 `core/Replay.h` keeps a ride as moments of 36 bytes, ten a second, about 20 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.
 
-`core/Ghosts.h` keeps the player's best ride down each level and along each line on the mountain, and rides it again as a pale figure. It comes out a moment ahead wherever the player crosses its path, waits for nobody and thins away when close or far off. The furthest ride is the best, then the quickest. There is no clock and no score, and "Your best ride" in Settings turns it off. A ride is dropped when its course has changed shape since. The host keeps `save()` whenever `changed` is set.
+`core/Ghosts.h` keeps the player's best ride down each level and along each line on the mountain, and rides it again as a pale figure. It comes out a moment ahead wherever the player crosses its path, is drawn a little to one side while the player would hide it, waits for nobody and thins away when close or far off. The furthest ride is the best, then the quickest. There is no clock and no score, and "Your best ride" in Settings turns it off. A ride is dropped when its course has changed shape since. The host keeps `save()` whenever `changed` is set.
 
-`core/Friends.h` is what a network has to carry, and does not open one. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders. Friends pass through each other.
+`core/Friends.h` is what a network has to carry. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way or has just been put somewhere. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders, and `beside` finds each a clear place of their own at the start or next to a friend. Friends pass through each other.
 
+`core/Together.h` is the session. One player hosts and everybody else talks only to the host, who picks the hill. Each machine is believed about its own rider, so nobody waits for anybody. `core/Wire.h` sends again whatever has to arrive. Packets go through a `Link`; Unreal has one for Steam (`SteamLink`) and one for the home network (`NearbyLink`), and `RideTogether` ties them to the Friends menu. Raise `Together::version` when the messages or the riding change, so that old and new copies do not meet.
+
+Steam is not touched until the Friends menu is opened. Until the game has its own Steam ID it uses 480, Valve's example game, so friends see "Spacewar". Joining is by invitation: both players open Friends, the host picks "Ride with friends" and then the friend's name, and the friend picks "Join". `Ride.bat -nearby` uses the home network instead, where whoever hosts shows up by name; `-nearby=192.168.1.20` also looks at that address, and `-name=` sets the name. `RideTwo.bat` starts two copies on one computer that find each other.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_together.cpp -o test_together && ./test_together
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ghosts.cpp -o test_ghosts && ./test_ghosts
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
 
-`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is.
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
 
 ## The fall coach
 

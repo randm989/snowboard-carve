@@ -25,7 +25,7 @@ static Take film(const Course& c, const Vec3& at, const Vec3& way, double speed,
     double down = 0;
     for (double s = 0; s < seconds && b.s.pos.x < c.length && down <= after; s += DT) {
         t.states.push_back(b.s);
-        b.step(hands(b.s), c.sample(b.s.pos.x, b.s.pos.y), DT);
+        b.step(hands(b.s), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
         if (b.s.fall != Fall::None) down += DT;
     }
     return t;
