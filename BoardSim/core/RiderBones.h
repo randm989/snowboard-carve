@@ -39,6 +39,7 @@ inline Quat unit(const Quat& q) {
     const double by = 1 / std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
     return {q.x * by, q.y * by, q.z * by, q.w * by};
 }
+inline Vec3 cap(const Vec3& v, double most) { const double l = length(v); return l > most ? v * (most / l) : v; }
 inline Quat between(const Quat& a, const Quat& b, double share) { return unit(spun(spin(b * a.inverse()) * share) * a); }
 // The turn that carries X, Y and Z onto these three.
 inline Quat axes(const Vec3& x, const Vec3& y, const Vec3& z) {
