@@ -1519,7 +1519,12 @@ private:
                         const double height = dot(p[i] - s.pos, up);
                         if (height < floor[i] + 0.03) p[i] = p[i] + up * (floor[i] + 0.03 - height);
                     }
-                for (int i = 1; i < scarfPoints; ++i) v[i] = (p[i] - before[i]) * (1 / h);
+                // Cloth let go from under a rolling body slides out. It does not crack like a whip.
+                const Vec3 carried = p[0] - before[0];
+                for (int i = 1; i < scarfPoints; ++i) {
+                    p[i] = before[i] + carried + cap(p[i] - before[i] - carried, 7 * h);
+                    v[i] = (p[i] - before[i]) * (1 / h);
+                }
             }
             for (int i = 0; i + 1 < scarfPoints; ++i) {
                 const Vec3 way = unit(in(p[i + 1] - p[i]));
