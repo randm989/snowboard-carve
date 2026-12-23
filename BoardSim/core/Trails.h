@@ -5,6 +5,7 @@
 #pragma once
 #include "Scenery.h"
 #include "Snow.h"
+#include <algorithm>
 #include <deque>
 
 namespace board {
@@ -29,7 +30,8 @@ public:
     int version = 0;
 
     void clear() { lines_.clear(); wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version; }
-    void forget(int who) { if (Line* l = find(who)) l->marks.clear(); }
+    // Their track goes too, once the player is too far off to see it.
+    void forget(int who) { if (Line* l = find(who)) l->over = true; }
     // The fine snow was wiped or put back as it was: lay what belongs there again.
     void relay() { for (Line& l : lines_) for (Mark& m : l.marks) m.laid = false; }
 
@@ -52,10 +54,15 @@ public:
         m.pos = s.pos + right * ((s.edge > 0 ? 1 : -1) * tune.halfWidth * 0.75 * on * (1 - s.skid));
         m.nx = float(g.normal.x / g.normal.z);
         m.ny = float(g.normal.y / g.normal.z);
-        const double cut = 0.26 * (1 - on) + 0.11 * on;
-        m.wide = float(std::max(cut, 1.24 * across * smooth(across / 0.35)));
+        const double base = 0.26 * (1 - on) + 0.11 * on;
+        m.wide = float(std::max(base, 1.24 * across * smooth(across / 0.35)));
         m.deep = float((0.012 + 0.05 * on * (1 - s.skid) + 0.015 * s.skid) * std::min(1.5, g.surface.loose));
-        m.ink = float(0.17 + 0.17 * on * (1 - 0.35 * s.skid));  // as snow.hlsl paints the same track up close
+        if (s.sink > 0) {  // in deep snow the whole board leaves a trench
+            m.wide = std::max(m.wide, float(0.26 * smooth(s.sink / 0.05)));
+            m.deep = std::max(m.deep, float(s.sink));
+        }
+        const double cut = std::min(1.0, m.deep / 0.08);
+        m.ink = float(0.17 + 0.06 * smooth((cut - 0.15) / 0.3) + 0.22 * smooth((cut - 0.35) / 0.27) + 0.22 * cut * cut);  // as snow.hlsl paints the same depth up close
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
         m.joined = joined;
         m.laid = pressing;
@@ -77,14 +84,16 @@ public:
                 if (m.joined && i > 0) snow.groove(l.marks[i - 1].pos, m.pos, m.wide, m.deep, std::min(1.0, m.ink * 2.8));
             }
         since_ += 0.1;
-        if (since_ < 0.4 && std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y) < 6) return;
+        // Often enough that the end of the ribbon stays under the edge of the fine snow, however fast the ride.
+        const double gone = std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y);
+        if (gone < 1.5 && (since_ < 0.4 || gone < 0.01)) return;
         since_ = 0;
         drawnAt_ = player;
         ribbon(player, snow, day, shade);
     }
 
 private:
-    struct Line { int who = 0; std::deque<Mark> marks; Vec3 last{1e9, 0, 0}; bool broken = true; };
+    struct Line { int who = 0; std::deque<Mark> marks; Vec3 last{1e9, 0, 0}; bool broken = true, over = false; };
     std::vector<Line> lines_;
     double wait_ = 0, since_ = 0;
     Vec3 drawnAt_{1e9, 0, 0}, centre_;
@@ -98,11 +107,13 @@ private:
         ++version;
         centre_ = player;
         const Vec3 sun = day.toSun();
-        for (const Line& l : lines_) {
+        for (Line& l : lines_) {
             const Mark* from = nullptr;
             double run = 0;
+            bool near = false;
             for (const Mark& m : l.marks) {
                 const double off = std::hypot(m.pos.x - player.x, m.pos.y - player.y);
+                near = near || off < seen;
                 // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
                 if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; continue; }
                 if (!from || !m.joined) { from = &m; run = 0; continue; }
@@ -112,7 +123,9 @@ private:
                 from = &m;
                 run = 0;
             }
+            if (l.over && !near) l.marks.clear();
         }
+        lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [](const Line& l) { return l.over && l.marks.empty(); }), lines_.end());
     }
     void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
