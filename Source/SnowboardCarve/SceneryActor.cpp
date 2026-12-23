@@ -60,7 +60,9 @@ namespace
 			Description.CreateTriangle(Group, Triangle);
 		}
 		UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
-		Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Ink")));
+		FStaticMaterial Slot(Material, TEXT("Ink"));
+		Slot.UVChannelData = FMeshUVChannelInfo(1.0f); // a packaged game complains without it
+		Mesh->GetStaticMaterials().Add(Slot);
 		UStaticMesh::FBuildMeshDescriptionsParams Params;
 		Params.bFastBuild = true; // the only way outside the editor
 		Params.bBuildSimpleCollision = false;
