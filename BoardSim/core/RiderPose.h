@@ -110,20 +110,22 @@ public:
                 from_ = drawn(); eased_ = {}; fallTime_ = 0; still_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
+                trunk_ = s.fall == board::Fall::Collided && course && trunkAhead(s, *course);
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
             }
             fallTime_ += dt * pace_;
             guard_ += dt;
             now_ = fall(s.fall, fallTime_);
             grounded_ = true;
-            if ((limp || doll_.awake) && fallTime_ >= letGo(s.fall)) {
+            if ((limp || doll_.awake) && fallTime_ >= (trunk_ ? 0 : letGo(s.fall))) {
                 if (!doll_.awake) tip(s, face, dt);
                 tumble(s, course, face, dt);
             }
         } else {
             if (!started_ || fallTime_ >= 0) snapTo(wanted);
             fallTime_ = riseTime_ = -1;
-            doll_.awake = fell_ = false;
+            doll_.awake = fell_ = trunk_ = false;
+            speedWas_ = s.vel;
             follow(wanted, dt);
             grounded_ = false;
         }
@@ -185,6 +187,8 @@ private:
     BodyGive give_;
     BonePose eased_;  // how far the hips were moved to give the leg joints room
     Vec3 deckSpeed_;
+    bool trunk_ = false;  // rode into a tree
+    Vec3 speedWas_;       // of the ride before the fall
     std::array<Vec3, 2> aside_;  // how far each hand is held off the thighs and the snow
     double handsShare_ = 1;      // how much of that a hand catches up with before the next pose
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
@@ -620,6 +624,17 @@ private:
     // The rider's frame in the world.
     static Quat facing(const board::State& s) { return axes(s.heading, cross(s.up, s.heading), s.up); }
 
+    // A tree in the way stops the body too. It is let go of at once, still at the speed of the ride, and
+    // the trunk does the rest. Played out by the numbers it would go over the board and right through.
+    bool trunkAhead(const board::State& s, const board::Course& course) const {
+        const Vec3 way = unit(speedWas_);
+        for (double far = 0; far < 1.2; far += 0.15) {
+            const double x = s.pos.x + way.x * far, y = s.pos.y + way.y * far;
+            if (course.height(x, y) > course.hill(x, y) + 2) return true;
+        }
+        return false;
+    }
+
     // Hands the thrown body over as it was a frame ago, moving as fast as it was drawn moving.
     void tip(const board::State& s, double face, double dt) {
         const auto held = pose;
@@ -636,7 +651,7 @@ private:
                 return BonePose{origin + frame * p.pos, frame * p.turn * (b == Board ? turned : Quat{})};
             };
         };
-        doll_.start(world(pose), world(before), s.vel, back);
+        doll_.start(world(pose), world(before), trunk_ ? speedWas_ : s.vel, back);
         fell_ = true;
         pose = held;
     }
@@ -650,6 +665,10 @@ private:
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
             const double e = 0.08, z = course->height(p.x, p.y), snow = course->hill(p.x, p.y);
             if (z > snow + 0.2 && p.z < z - 0.2 && !behind) {  // inside a trunk or a box: out by the nearest side
+                // Having ridden into it, all of the body goes back the way it came, not each part its own way.
+                const Vec3 back = unit(Vec3{-speedWas_.x, -speedWas_.y, 0});
+                if (trunk_) for (double away = 0.05; away < 1.2; away += 0.05)
+                    if (const Vec3 there = p + back * away; course->height(there.x, there.y) < course->hill(there.x, there.y) + 0.1) return {there, back};
                 for (double away = 0.05; away < 1; away += 0.05)
                     for (const Vec3& out : {Vec3{1, 0, 0}, Vec3{-1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, -1, 0}}) {
                         const Vec3 there = p + out * away;
