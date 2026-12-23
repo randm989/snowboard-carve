@@ -58,6 +58,12 @@ public:
         m.wide = float(std::max(cut, 1.24 * across * smooth(across / 0.35)));
         m.deep = float((0.012 + 0.05 * on * (1 - s.skid) + 0.015 * s.skid) * std::min(1.5, g.surface.loose));
         m.ink = float(0.17 + 0.17 * on * (1 - 0.35 * s.skid));  // as snow.hlsl paints the same track up close
+        if (s.sink > 0) {  // in deep snow the whole board leaves a trench, dark from about 5 cm
+            const double hole = std::min(1.0, s.sink / 0.08);
+            m.wide = std::max(m.wide, float(0.26 * smooth(s.sink / 0.05)));
+            m.deep = std::max(m.deep, float(s.sink));
+            m.ink = std::max(m.ink, float(0.17 + 0.06 * smooth((hole - 0.15) / 0.3) + 0.22 * smooth((hole - 0.35) / 0.27) + 0.22 * hole * hole));
+        }
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
         m.joined = joined;
         m.laid = pressing;
