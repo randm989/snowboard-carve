@@ -1,5 +1,5 @@
 // A ride as a list of small moments, to play back or to send to somebody. A moment is everything that
-// RiderPose.h needs to draw a rider, in 34 bytes, and ten a second are enough: what lies between two of
+// RiderPose.h needs to draw a rider, in 36 bytes, and ten a second are enough: what lies between two of
 // them is a curve through both places at both speeds. A friend's ride over a network and your own
 // ride from yesterday are the same moments, so Ghosts.h and Friends.h both read them. Standard C++17.
 #pragma once
@@ -11,7 +11,7 @@
 namespace board {
 
 struct Moment {
-    static constexpr size_t size = 34;    // bytes
+    static constexpr size_t size = 36;    // bytes
     static constexpr int perSecond = 120; // ticks, the steps of the simulation
     static constexpr uint32_t longest = 0xffffff;  // ticks that fit, nearly 39 hours
 
@@ -31,18 +31,18 @@ struct Moment {
         for (double v : {s.pos.x, s.pos.y, s.pos.z}) put(p, whole(v * 100, 0x7fffff), 3);
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
-        for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200})
+        for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
             put(p, whole(v, 127), 1);
-        for (double v : {s.skid * 255, s.strain * 100, s.load * 2.5}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
+        for (double v : {s.skid * 255, s.strain * 100, s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
         return b;
     }
-    // Any 32 bytes make a moment that is safe to draw, so it can come from a stranger.
+    // Any 36 bytes make a moment that is safe to draw, so it can come from a stranger.
     static Moment unpack(const uint8_t* p) {
         Moment m;
         State& s = m.s;
         m.tick = uint32_t(take(p, 3)) & longest;
         const int flags = *p++;
-        s.fall = Fall(std::min(flags & 7, int(Fall::Collided)));
+        s.fall = Fall(std::min(flags & 7, int(Fall::OverNose)));
         s.airborne = flags >> 3 & 1;
         s.travel = flags >> 4 & 1 ? -1 : 1;
         m.goofy = flags >> 5 & 1;
@@ -65,9 +65,11 @@ struct Moment {
         m.twist = take(p, 1) / 127.0;
         s.pitch = take(p, 1) / leanSteps;
         s.press = take(p, 1) / 200.0;
+        s.trim = take(p, 1) / 200.0;
         s.skid = *p++ / 255.0;
         s.strain = *p++ / 100.0;
         s.load = *p++ / 2.5;
+        s.sink = *p++ / 400.0;
         m.finish();
         return m;
     }
@@ -98,6 +100,8 @@ struct Moment {
         s.lean = mix(p.lean, q.lean);
         s.pitch = mix(p.pitch, q.pitch);
         s.press = mix(p.press, q.press);
+        s.trim = mix(p.trim, q.trim);
+        s.sink = mix(p.sink, q.sink);
         s.edge = mix(p.edge, q.edge);
         s.balancedLean = mix(p.balancedLean, q.balancedLean);
         s.yawRate = mix(p.yawRate, q.yawRate);

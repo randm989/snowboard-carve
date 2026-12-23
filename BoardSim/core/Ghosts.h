@@ -127,7 +127,7 @@ public:
 
     // Every best ride, for the host to keep: about 20 KB for each minute of riding.
     std::vector<uint8_t> save() const {
-        std::vector<uint8_t> out = {'G', 'H', 'O', '1'};
+        std::vector<uint8_t> out = {'G', 'H', 'O', '2'};
         for (const auto& b : bests_) {
             put32(out, uint32_t(b.first.size()));
             out.insert(out.end(), b.first.begin(), b.first.end());
@@ -141,7 +141,7 @@ public:
     }
     bool load(const uint8_t* data, size_t size) {
         const uint8_t *p = data, *end = data + size;
-        if (size < 4 || std::string(p, p + 4) != "GHO1") return false;
+        if (size < 4 || std::string(p, p + 4) != "GHO2") return false;
         p += 4;
         std::map<std::string, Best> all;
         std::map<std::string, uint32_t> prints;

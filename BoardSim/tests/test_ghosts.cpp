@@ -74,9 +74,17 @@ int main() {
             uint8_t b[Moment::size];
             for (uint8_t& v : b) { luck = luck * 1664525u + 1013904223u; v = uint8_t(luck >> 24); }
             const State s = Moment::unpack(b).s;
-            sound = sound && std::isfinite(s.pos.x + s.vel.y + s.up.z + s.heading.x + s.heading.z + s.lean) && std::fabs(length(s.up) - 1) < 1e-6 && std::fabs(length(s.heading) - 1) < 1e-6 && int(s.fall) <= int(Fall::Collided);
+            sound = sound && std::isfinite(s.pos.x + s.vel.y + s.up.z + s.heading.x + s.heading.z + s.lean) && std::fabs(length(s.up) - 1) < 1e-6 && std::fabs(length(s.heading) - 1) < 1e-6 && int(s.fall) <= int(Fall::OverNose);
         }
         CHECK(sound, "nonsense makes a harmless moment");
+        bool kept = true;
+        for (int k = 0; k <= int(Fall::OverNose); ++k) {
+            Moment m;
+            m.s.fall = Fall(k); m.s.trim = 0.2; m.s.sink = 0.3;
+            const State s = Moment::unpack(m.pack().data()).s;
+            kept = kept && s.fall == m.s.fall && std::fabs(s.trim - 0.2) < 0.01 && std::fabs(s.sink - 0.3) < 0.01;
+        }
+        CHECK(kept, "every kind of fall is kept, and how the board lies in deep snow");
     }
 
     // The ghost on a level: none the first time, then the best one, a little ahead.

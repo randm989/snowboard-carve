@@ -5,6 +5,7 @@
 #include "Pilot.h"
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -12,7 +13,7 @@
 using namespace board;
 
 static const double DT = 1.0 / 120, LIMIT = 240;
-static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit"};
+static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
 
 struct Rider { const char* name; Skill skill; bool handsOff = false; std::function<double(double)> lane = {}; bool counts = true; };
 struct Run {
@@ -67,7 +68,7 @@ static void row(const Rider& r, const std::vector<Run>& runs) {
     std::map<int, int> where;
     Run sum;
     double metres = 0, top = 0;
-    int kinds[6] = {}, stuck = 0;
+    int kinds[7] = {}, stuck = 0;
     for (const Run& a : runs) {
         if (a.done) times.push_back(a.t);
         else if (a.fall == Fall::None) ++stuck;
@@ -80,7 +81,7 @@ static void row(const Rider& r, const std::vector<Run>& runs) {
     std::printf("  %-13s %4.0f%% %5.0f %5.1f %5.1f  %3.0f %3.0f %3.0f  %5.1f  %3.0f %3.0f  ", r.name, 100.0 * double(times.size()) / double(runs.size()), median(times),
                 metres / sum.t, top, sum.skid * n, sum.carve * n, sum.flat * n, sum.off / sum.t, sum.ice * n, sum.air * n);
     std::string text;
-    for (int i = 1; i < 6; ++i) if (kinds[i]) text += std::string(falls[i]) + " " + std::to_string(kinds[i]) + " ";
+    for (int i = 1; i < 7; ++i) if (kinds[i]) text += std::string(falls[i]) + " " + std::to_string(kinds[i]) + " ";
     if (stuck) text += "stuck " + std::to_string(stuck);
     std::printf("%-22s", text.c_str());
     std::vector<std::pair<int, int>> spots;
@@ -113,7 +114,7 @@ static void detail(const Course& c, const std::vector<Rider>& riders, const std:
 }
 
 int main(int argc, char** argv) {
-    const int seeds = 20;
+    const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
     for (const Level& l : levels) {

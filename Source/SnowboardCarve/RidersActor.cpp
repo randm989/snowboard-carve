@@ -111,7 +111,7 @@ void ARiders::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
-bool ARiders::Step(const board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds)
+bool ARiders::Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds)
 {
 	if (!Riders)
 	{
@@ -120,6 +120,8 @@ bool ARiders::Step(const board::State& State, const board::Tuning& Tuning, const
 	Riders->step(State, Tuning, Ground, Snow, StepSeconds);
 	const bool bStruck = Riders->struck;
 	Riders->struck = false;
+	State.leanRate += Riders->nudge;
+	Riders->nudge = 0.0;
 	return bStruck;
 }
 

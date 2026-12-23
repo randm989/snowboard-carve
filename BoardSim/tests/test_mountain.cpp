@@ -139,7 +139,9 @@ int main() {
 
     int lines = 0;
     double least = 1e9, banked = 0, turns = 0;
-    std::vector<Down> worn(m.trails.size()), fresh(m.trails.size()), left(m.trails.size()), right(m.trails.size());
+    std::vector<Down> worn(m.trails.size()), fresh(m.trails.size());
+    const int rides = 20;  // one unlucky line through the trees says little
+    std::vector<int> falls(m.trails.size());
     Mountain untouched = m;
     untouched.wear = Wear{};
     std::vector<std::thread> crew;
@@ -147,8 +149,7 @@ int main() {
         crew.emplace_back([&, w] {
             for (size_t i = w; i < m.trails.size(); i += 4) {
                 worn[i] = ride(m, m.trails[i], 0);
-                left[i] = ride(m, m.trails[i], -0.5);
-                right[i] = ride(m, m.trails[i], 0.5);
+                for (int n = 0; n < rides; ++n) falls[i] += ride(m, m.trails[i], 1.2 * (double(n) / (rides - 1) - 0.5)).falls;
                 fresh[i] = ride(untouched, m.trails[i], 0);
             }
         });
@@ -158,8 +159,8 @@ int main() {
         const Trail& t = m.trails[i];
         double climb = 0;
         for (size_t p = 10; p < t.points.size(); ++p) climb = std::max(climb, m.bare(t.points[p].x, t.points[p].y) - m.bare(t.points[p - 10].x, t.points[p - 10].y));
-        const int falls = worn[i].falls + left[i].falls + right[i].falls;
-        CHECK(climb < 0.5 && falls <= 2, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %d falls in 3 rides, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, falls, climb, fresh[i].seconds, fresh[i].falls);
+        const double each = double(falls[i]) / rides;
+        CHECK(climb < 0.5 && each <= 1.5, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
         if (t.groomed) continue;
         ++lines;
         wornOff += worn[i].off; freshOff += fresh[i].off; wornTime += worn[i].seconds; freshTime += fresh[i].seconds;

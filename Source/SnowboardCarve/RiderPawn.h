@@ -26,6 +26,9 @@ struct FRideInput
 	double Left = 0.0;	// 0..1, foot weight on the board's left side
 	double Right = 0.0; // 0..1, foot weight on the board's right side
 	double Twist = 0.0; // -1..1, turning the board under the rider
+	double Fore = 0.0;	// -1..1, weight over the end that leads, or back from it
+
+	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore}; }
 };
 
 /** Runs BoardSim at a fixed 120 Hz on the current course and poses the rider from the result. */
@@ -100,7 +103,7 @@ private:
 	ui::GameUi Ui; // also holds the player's settings
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
-	FKeyAxis LeanKeys, FeetKeys, TwistKeys;
+	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;

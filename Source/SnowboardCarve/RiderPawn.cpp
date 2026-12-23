@@ -169,7 +169,7 @@ void ARiderPawn::ResetRide()
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
 	Up = ToUnreal(Start.normal);
-	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
+	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
 	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0);
@@ -256,7 +256,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.state = &Sim.s;
 	View.tune = &Sim.tune;
 	View.course = Course->GetCourse();
-	View.input = {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist};
+	View.input = RideInput.ForRide();
 	View.time = RideTime;
 	View.finish = FinishTime;
 	View.lesson = &Lessons.view();
@@ -369,7 +369,7 @@ board::WholeRide ARiderPawn::GetWholeRide()
 
 void ARiderPawn::SaveSpot()
 {
-	if (Spots->save(GetWholeRide(), {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}))
+	if (Spots->save(GetWholeRide(), RideInput.ForRide()))
 	{
 		const board::Vec3 Place = Spots->place();
 		Course->ShowMarks(Lessons, &Place);
@@ -389,7 +389,7 @@ void ARiderPawn::ReturnToSpot()
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
 	Up = ToUnreal(Sim.s.up);
-	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
+	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
 	Course->GetRiders()->Restored(Sim.s, RideTime);
@@ -431,11 +431,11 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	Keys(LeanKeys, Chosen(ui::Action::LeanLeft), Chosen(ui::Action::LeanRight), KeyRelease);
 	Keys(FeetKeys, Chosen(ui::Action::FootLeft), Chosen(ui::Action::FootRight), KeyRelease);
 	Keys(TwistKeys, Chosen(ui::Action::TwistLeft), Chosen(ui::Action::TwistRight), TwistRelease);
+	Keys(ForeKeys, Chosen(ui::Action::LeanBack), Chosen(ui::Action::LeanForward), KeyRelease);
 
 	// Raw values, because the engine's default dead zone would swallow small movements.
-	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise)
+	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise, double DeadZone = 0.08)
 	{
-		constexpr double DeadZone = 0.08;
 		const double Other = Player->PlayerInput->GetRawKeyValue(Key);
 		const double Raw = FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
 		return FMath::Abs(Raw) > DeadZone ? FMath::Sign(Raw) * (FMath::Abs(Raw) - DeadZone) / (1.0 - DeadZone) : Otherwise;
@@ -444,15 +444,18 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
 	};
-	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX;
-	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX;
+	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX, ForeStick = EKeys::Gamepad_LeftY;
+	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX, ForePad = -DualSense.Get().leftY; // down is positive there
 	if (Ui.settings.swapSticks)
 	{
 		Swap(LeanStick, TwistStick);
 		Swap(LeanPad, TwistPad);
+		ForeStick = EKeys::Gamepad_RightY;
+		ForePad = -DualSense.Get().rightY;
 	}
 	RideInput.Lean = Stick(LeanStick, LeanPad, LeanKeys.Value);
 	RideInput.Twist = Stick(TwistStick, TwistPad, TwistKeys.Value);
+	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value, 0.25); // wider, so that leaning to the side does not do it by accident
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
 }
@@ -512,7 +515,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		const board::Input Input = Spots->ease({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, StepSeconds);
+		const board::Input Input = Spots->ease(RideInput.ForRide(), StepSeconds);
 		Sim.step(Input, Ground, StepSeconds);
 		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
@@ -560,7 +563,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
-	Animator.update(State, {RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	Animator.update(State, RideInput.ForRide(), Sim.tune, DeltaSeconds, false, Course->GetCourse());
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];
@@ -618,11 +621,12 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
 	Feel.update(State, DeltaSeconds);
-	const double Rumble = Strength * Ui.settings.rumble;
+	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
+	const double Rumble = FMath::Max(Strength, 0.3 * Nose) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : 0.0, Rumble);
+	DualSense.Send(Left, Right, bHard ? Rumble : 0.7 * Nose * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

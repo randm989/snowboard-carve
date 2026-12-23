@@ -44,7 +44,7 @@ public:
             // The end stood on is pressed into a curve, and the board rocks onto it so that the other one lifts.
             const double press = clamp(weight, -1, 1);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press);
-            toRock = tune.rocking * press;
+            toRock = tune.rocking * press * std::max(0.0, 1 - s.sink / 0.04);  // in soft snow the ride tips the board itself, see State::trim
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
