@@ -272,7 +272,7 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons, const board::Vec3* Sp
 	{
 		Marks = AddSurface(false);
 	}
-	Sheet.Commit(Marks, URideLook::Material(ELook::Pole, this));
+	Sheet.Commit(Marks, URideLook::Material(ELook::Mark, this));
 }
 
 void ATestCourse::BuildPoles()

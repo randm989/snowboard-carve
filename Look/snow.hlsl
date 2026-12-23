@@ -33,8 +33,9 @@ float Crumbs(float2 xy, float2 sunward)
 // seconds: for snow blowing low across the hill. xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
 // metres. ice: how icy it is, 0 to 1. toSun: at the sun, of length 1.
 // oldTracks: 1 to draw other riders' faint lines, 0 on the open mountain, where every line is a real one.
+// board: which way the board points, as long as it is near the snow: 1 on it, 0 well clear of it.
 // Returns how light the snow is: 0.8 is bare paper, 1 is white paint, less is ink.
-float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks)
+float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks, float2 board)
 {
 	const float cell = 0.04, reach = 1024.0 * 0.04;
 	// The grid follows the rider, so what it holds is only good near them.
@@ -48,16 +49,17 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	float blot = WASH(xy * 0.23).r, grain = WASH(xy * 1.9).b;
 	float value = 0.8;
 	float sunlit = saturate(dot(up, toSun) / toSun.z), steep = smoothstep(0.02, 0.16, 1.0 - up.z);
+	float away = length(xy - centre);
+	float quiet = lerp(0.65, 1.0, smoothstep(5.0, 14.0, away)); // near the rider their own trail comes first
 	float shaded = steep * (1.0 - sunlit); // a bank turned from the sun: big, and near the rider for a long time
 
 	// Long dry strokes down the hill. They are the snow's texture and what shows the speed.
 	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
-	value -= 0.22 * smoothstep(0.68, 0.88, stroke);
+	value -= 0.22 * quiet * smoothstep(0.68, 0.88, stroke);
 	// Short wind ripples across the hill, in drifts. They go by under the board, so they show how fast it is.
 	float ripple = WASH(float2(xy.x * 0.42 + 0.5 * sin(xy.y * 0.5), xy.y * 0.075)).g * (0.45 + 0.55 * WASH(xy * 0.027 + 0.3).r);
-	value -= 0.17 * smoothstep(0.62, 0.80, ripple);
+	value -= 0.17 * quiet * smoothstep(0.62, 0.80, ripple);
 	// Things left on the hill, near enough to see. They fade out before they are too small to draw.
-	float away = length(xy - centre);
 	float fresh = 1.0 - here.y; // the board has been over it
 	if (away < 70.0 && oldTracks > 0.0)
 	{
@@ -78,16 +80,35 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
-	value -= ice * (0.16 + 0.34 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
+	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
 
-	// The track: ink settles in the cut and on slopes turned from the light, and turned-up
-	// snow facing the light is white.
+	// The track. Each way of riding marks the snow its own way, and all of it comes from the heights:
+	// a glide is a shallow band between two thin lines, a carve one narrow deep cut with snow turned up
+	// beside it, a skid a wide combed scrape, a landing a deep print.
+	float deep = -here.x;
+	float pressed = smoothstep(0.001, 0.007, deep) * smoothstep(0.02, 0.16, here.y);
+	float cut = saturate(deep / 0.08); // a firm edge cuts about 6 cm
 	float turned = dot(lean, normalize(toSun.xy));
-	float cut = saturate(-here.x / 0.08); // a firm edge cuts about 6 cm
+	float rim = smoothstep(0.03, 0.14, length(lean)) * saturate(here.y * 4.0); // the sides of whatever was pressed
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
-	value -= here.y * (0.04 + 0.08 * grain) + 0.13 * smoothstep(0.08, 0.35, cut) + cut * cut * (0.05 + 0.62 * drag * (0.5 + 0.5 * blot));
-	value -= 0.65 * saturate(turned * 0.7);
-	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
+	value += pressed * (0.8 - value) * 0.7; // it wipes out the strokes and ripples that were there
+	value -= pressed * (0.15 + 0.05 * grain) + 0.15 * rim * (1.0 - 0.6 * saturate(-turned * 6.0));
+	value -= 0.06 * smoothstep(0.15, 0.45, cut) + 0.22 * smoothstep(0.35, 0.62, cut) + cut * cut * (0.05 + 0.35 * drag * (0.5 + 0.5 * blot));
+	value -= 0.50 * saturate(turned * 0.7);
+	// Turned-up snow is white paint where it faces the light, and holds a little shade behind.
+	float heap = smoothstep(0.002, 0.014, here.x) * saturate(here.y * 3.0);
+	value += heap * (0.24 * saturate(0.6 - turned * 3.0) + 0.6 * saturate(here.x));
+	// Ice hardly dents. What touched it left a pale, brushed scratch in the dark sheen.
+	value = lerp(value, 0.93, saturate(ice * 1.6) * saturate(here.y * 2.0) * (1.0 - pressed) * (0.35 + 0.65 * smoothstep(0.30, 0.62, drag)));
+	value = max(value, 0.34 - 0.16 * cut); // only a deep cut comes near solid ink
+	// The board shades the snow right under and beside it, so that it sits on the hill and does not hover.
+	float touching = length(board);
+	if (touching > 0.01 && away < 1.2)
+	{
+		float2 along = board / touching, off = abs(float2(dot(xy - centre, along), dot(xy - centre, float2(-along.y, along.x))));
+		float gap = length(max(off - float2(0.68, 0.11), 0.0));
+		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap);
+	}
 	return clamp(value, 0.06, 1.0);
 }
 

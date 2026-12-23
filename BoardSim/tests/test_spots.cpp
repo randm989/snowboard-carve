@@ -25,7 +25,7 @@ struct Host {
     SavedSpots spots;
     double time = 0;
     bool plain = false;  // leaves out the snow and the pose, which never change the ride
-    explicit Host(CourseId id) : course(id) { top(); }
+    explicit Host(CourseId id, double steepness = 1) : course(id, steepness) { top(); }
     WholeRide ride() { return {sim.s, snow, lessons, animator, time}; }
     void put(double x, double y, const Vec3& heading, double speed) {
         const Ground g = course.sample(x, y);
@@ -150,15 +150,13 @@ int main() {
         check(h.lessons.view().failed && h.spots.goBack(h.ride()) && h.lessons.running() && h.lessons.view().progress == done, "and a fall goes back into the middle of the lesson");
     }
     {
-        // A roller dip that nobody can ride out of.
-        Host h(CourseId::BoarderCross);
-        double best = 1, x = 92;
-        for (double at = 92; at < 120; at += 0.05) { const double lean = std::hypot(h.course.sample(at, h.course.trackCentre(at)).normal.x, h.course.sample(at, h.course.trackCentre(at)).normal.y); if (lean < best) { best = lean; x = at; } }
-        h.put(x, h.course.trackCentre(x), {1, 0, 0}, 0);
+        // Snow too flat to start a board. No level has it on its line.
+        Host h(CourseId::BunnyHill, 0.2);
+        h.put(50, 0, {1, 0, 0}, 0);
         for (int i = 0; i < 240; ++i) h.step({});
         check(!h.spots.stuck() && h.spots.line().empty(), "a short rest says nothing");
         for (int i = 0; i < 600; ++i) h.step({});
-        std::printf("     resting at x %.1f, slope %.3f: \"%s\"\n", x, best, h.spots.line().c_str());
+        std::printf("     resting on the flat: \"%s\"\n", h.spots.line().c_str());
         check(h.spots.stuck() && !h.spots.line().empty() && h.spots.strength() == 1, "stuck in a dip offers a way back");
         Host b(CourseId::BunnyHill);
         b.put(30, 0, {0, -1, 0}, 0);

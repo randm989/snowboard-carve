@@ -93,7 +93,7 @@ public:
         Snow::Wake wake;
         Vec3 before;           // position one step ago
         double sink = 0, offset = 0, offsetTo = 0, swing = 0, swingTo = 0, wave = 60, phase = 0;
-        double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0;
+        double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0, scrub = 0;
         bool wantsStop = false, passed = false, met = false, waited = false, flying = false;
         std::vector<float> path;  // y at each metre of x, for those who follow
         uint32_t luck = 1;
@@ -550,7 +550,8 @@ private:
         p.swing += clamp(p.swingTo - p.swing, -1.5 * dt, 1.5 * dt);
         if ((p.leg -= dt) <= 0 && !p.wantsStop) {
             plan(p);
-            const double tired = 1.5 - p.energy;
+            const double tired = 1.5 - p.energy, unsure = std::max(1 - 2.2 * p.nature.skill, 0.8 - 2 * p.heart);
+            if (!p.pupil && !p.teacher && p.random() < unsure) p.scrub = p.random(1.2, 4);
             if (!p.pupil && !p.teacher && !p.inWoods && p.since > 14 && p.random() < 0.38 * p.nature.rest * tired) pullOver(p);
         }
         company(p);
@@ -566,7 +567,9 @@ private:
         } else {
             Skill& k = p.pilot->skill();
             if (int(p.since * 4) != int((p.since - dt) * 4)) { k = skillOf(p); if (p.pupil) k.speed = keepUp(p); }
-            p.pilot->halt = p.wantsStop;
+            // The unsure turn the board across and slide until it feels slow again.
+            p.scrub = v < 2.6 ? 0 : p.scrub - dt;
+            p.pilot->halt = p.wantsStop || p.scrub > 0;
             p.hands = (*p.pilot)(s, dt);
         }
         jump(p, dt);

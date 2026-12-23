@@ -137,6 +137,12 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
 		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
+		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
+		const double Clear = FMath::Max(0.0, State.pos.z - Course.hill(State.pos.x, State.pos.y));
+		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
+		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching;
+		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
+		Fine->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
 		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, static_cast<float>(PatchSize / 2.0 - 0.1)));
 	}
@@ -236,6 +242,8 @@ void ASnowCover::PaintSpray(const FVector& Eye)
 				Clump.X = 0.0; // faded away, but fine snow hangs on and grows, and would still cost its full size to draw
 			}
 			Centre = FVector(Grain.pos.x, Grain.pos.y, Grain.pos.z) * 100.0;
+			// No clump covers more than about a third of the picture's height, or one that drifts past the eye would fill it.
+			Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
 			const FVector Toward = (Eye - Centre).GetSafeNormal();
 			// Drawn out along its flight, as the eye sees it.
 			const FVector Going(Grain.vel.x, Grain.vel.y, Grain.vel.z);

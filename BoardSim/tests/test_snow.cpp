@@ -34,6 +34,9 @@ int main() {
     auto light = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.3)), deep = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.6)), fast = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)), left = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(-1, 0.6));
     std::printf("depth: flat %.1f cm, light edge %.1f, firm edge %.1f, firm edge fast %.1f\n", glide.snow->sink * 100, light.snow->sink * 100, deep.snow->sink * 100, fast.snow->sink * 100);
     CHECK(glide.snow->sink < 0.02 && light.snow->sink > glide.snow->sink && deep.snow->sink > light.snow->sink && fast.snow->sink > deep.snow->sink, "more edge and more load both cut deeper");
+    { Run over = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)); Course c(CourseId::BunnyHill); const double held = over.snow->sink; double jump = 0; over.sim.s.fall = Fall::WashedOut;
+      for (int i = 0; i < 60; ++i) { const double was = over.snow->sink; const Ground g = c.sample(over.sim.s.pos.x, over.sim.s.pos.y); over.sim.step({}, g, 1.0 / 120); over.snow->step(over.sim.s, over.sim.tune, g, c, 1.0 / 120); jump = std::max(jump, was - over.snow->sink); }
+      CHECK(held > 0.03 && jump < 0.015 && over.snow->sink < 0.001, "a rider who falls comes up out of the snow smoothly: %.1f cm deep, %.1f at a step", held * 100, jump * 100); }
     double bankL = 0, bankR = 0; for (double a = 0.0; a < 0.4; a += 0.02) { bankL = std::max(bankL, beside(deep, 0.9, -a)); bankR = std::max(bankR, beside(left, 0.9, a)); }
     CHECK(bankL > 0.005 && bankR > 0.005, "a carve leaves a bank on the outside of the turn: %.1f cm right turn, %.1f cm left turn", bankL * 100, bankR * 100);
     auto stop = ride(CourseId::BunnyHill, 0, 8, 2.5, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
@@ -50,12 +53,19 @@ int main() {
       b.s.lean = 1.3; b.s.fall = Fall::CaughtEdge;
       for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); a.update(b.s, {}, b.tune, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); flew = std::max(flew, s.flyingVolume()); }
       if (metal) std::printf("      (on a box: %.2f litres)\n", flew * 1000); else CHECK(flew > 5e-4 && std::fabs(s.heapedVolume() + s.flyingVolume() + s.packedVolume + s.lostVolume) < 1e-5, "a slam throws snow, none made or lost: %.2f litres", flew * 1000); }
+    { Course c(CourseId::BunnyHill); Snow s; const double r = 0.08; s.reset(c.sample(0, 0).point); int bare = 0; // a hand dragged along, drawn 60 times a second
+      for (int i = 0; i < 20; ++i) { const double x = i * 0.2; s.tumble({{{x, 0, c.hill(x, 0) + r - 0.05}, r}}, c, 1.0 / 60); }
+      for (double x = 0.2; x < 3.6; x += 0.04) bare += s.heightAt(x, 0) > -0.02;
+      CHECK(bare == 0, "a body sliding at 12 m/s leaves a groove, not dots: %d bare spots", bare); }
     { Course c(CourseId::Park); BoardSim b; Snow s; Ground g = c.sample(48, -6); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
       for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({0, 0, 0.3}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); }
       CHECK(s.heapedVolume() == 0 && s.grains.empty(), "a metal box is not marked"); }
     { Course c(CourseId::BunnyHill); double d[3]; int k = 0; for (Surface u : {surfaces::powder, surfaces::groomed, surfaces::ice()}) { BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = u; b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
         for (int i = 0; i < 30; ++i) { b.step({0.2, 0, 0.3}, g, 1.0 / 120); g.point = b.s.pos; s.step(b.s, b.tune, g, c, 1.0 / 120); } d[k++] = s.sink * 100; }
       CHECK(d[0] > 1.5 * d[1] && d[2] < 0.3 * d[1], "powder %.1f cm, groomed %.1f cm, ice %.1f cm", d[0], d[1], d[2]); }
+    { Course c(CourseId::BunnyHill); double worn[2]; int k = 0; for (double tilt : {0.0, 0.3}) { BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = surfaces::ice(); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
+      b.s.load = 1; b.s.edge = tilt; s.step(b.s, b.tune, g, c, 1.0 / 240); worn[k] = 0; for (const Snow::Cell& e : s.cells) worn[k] = std::max(worn[k], double(e.worn)); ++k; }
+      CHECK(worn[0] > 0.1 && worn[1] > 2 * worn[0], "an edge scratches ice (%.2f), a flat base only dulls it (%.2f)", worn[1], worn[0]); }
     for (const Run* r : {&glide, &deep, &fast, &stop}) { const double off = r->snow->heapedVolume() + r->snow->flyingVolume() + r->snow->packedVolume + r->snow->lostVolume;
       CHECK(std::fabs(off) < 2e-3 * r->snow->packedVolume + 1e-6, "no snow made or lost: off by %.4f of %.1f litres", off * 1000, r->snow->packedVolume * 1000); }
     { auto a = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2)), b = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2), false);
