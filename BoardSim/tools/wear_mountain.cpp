@@ -1,0 +1,67 @@
+// Finds the mountain's trails and wears them in with scripted riders, then saves both.
+//   g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tools/wear_mountain.cpp -o wear_mountain && ./wear_mountain BoardSim/data/mountain.bin
+#include "../core/TrailRider.h"
+#include <chrono>
+#include <cstdio>
+using namespace board;
+
+struct Run { double seconds = 0, reached = 0, fastest = 0, worst = 0, air = 0; Fall fall = Fall::None; };
+
+static Run ride(Mountain& m, const Trail& t, double offset, double boldness, bool press, double from = 0) {
+    BoardSim sim;
+    TrailRider rider;
+    rider.start(t, from);
+    rider.offset = offset;
+    rider.boldness = boldness;
+    const auto &a = t.points[size_t(from)], &b = t.points[size_t(from) + 6];
+    const Ground g = m.sample(a.x, a.y);
+    sim.reset(g.point, onPlane({b.x - a.x, b.y - a.y, 0}, g.normal), 5);
+    Run r;
+    double moved = 0;
+    for (; r.seconds < 600 && !rider.finished() && sim.s.fall == Fall::None; r.seconds += 1.0 / 120) {
+        const Vec3 was = sim.s.pos;
+        sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+        moved += length(sim.s.pos - was);
+        if (press && moved > 0.2) { m.wear.press(sim.s, moved); moved = 0; }
+        r.fastest = std::max(r.fastest, length(sim.s.vel));
+        r.worst = std::max(r.worst, rider.away);
+        if (sim.s.airborne) r.air += 1.0 / 120;
+        if (length(sim.s.vel) < 0.3 && r.seconds > 5) break;
+    }
+    r.reached = rider.at / double(t.points.size());
+    r.fall = sim.s.fall;
+    return r;
+}
+
+int main(int argc, char** argv) {
+    const auto begun = std::chrono::steady_clock::now();
+    const auto clock = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count(); };
+    const char* falls[] = {"stood", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
+    Mountain m;
+    m.plan();
+    std::printf("planned in %.1f s: %zu trails, %zu trees\n", clock(), m.trails.size(), m.treeCount());
+    const auto show = [&](const char* when, const Trail& t, const Run& r) {
+        std::printf("  %s: %3.0f%% %-11s %5.1f s, average %4.1f, top %4.1f m/s, %4.1f m off at worst, %.1f s in the air\n", when, r.reached * 100, falls[int(r.fall)], r.seconds, r.reached * double(t.points.size()) / r.seconds, r.fastest, r.worst, r.air);
+    };
+    for (const Trail& t : m.trails) {
+        std::printf("%s: %.0f m long, drops %.0f m\n", t.name.c_str(), double(t.points.size()), m.bare(t.points.front().x, t.points.front().y) - m.bare(t.points.back().x, t.points.back().y));
+        show("fresh", t, ride(m, t, 0, 1, false));
+        for (int i = 0; i < t.riders; ++i) {
+            const double offset = 0.45 * (grow::chance(i, 1, 81) + grow::chance(i, 2, 81) + grow::chance(i, 3, 81) - 1.5), bold = 0.85 + 0.25 * grow::chance(i, 4, 81);
+            // Someone who falls gets up and carries on.
+            double from = 0;
+            for (int tries = 0; tries < 40; ++tries) {
+                const Run r = ride(m, t, offset, bold, true, from);
+                from = r.reached * double(t.points.size()) + 6;
+                if (r.fall == Fall::None || from > double(t.points.size()) - 20) break;
+            }
+            if (i % 8 == 7) m.wear.slump(1);
+        }
+        if (t.riders) show("worn ", t, ride(m, t, 0, 1, false));
+    }
+    m.wear.slump(3);
+    for (const Trail& t : m.trails) if (t.riders) { std::printf("%-14s", t.name.c_str()); show("final", t, ride(m, t, 0, 1, false)); }
+    const std::vector<uint8_t> out = m.save();
+    if (argc > 1) if (FILE* f = std::fopen(argv[1], "wb")) { std::fwrite(out.data(), 1, out.size(), f); std::fclose(f); }
+    std::printf("%zu worn tiles, %.1f MB, %.1f s in all\n", m.wear.tileCount(), double(out.size()) / 1e6, clock());
+}
