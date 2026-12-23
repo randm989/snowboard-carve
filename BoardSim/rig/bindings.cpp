@@ -4,6 +4,7 @@
 #include "../core/Lessons.h"
 #include "../core/RiderSnow.h"
 #include "../core/SoundFeel.h"
+#include "../core/Tracks.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
@@ -14,6 +15,7 @@ static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
+static Tracks tracks;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 EXPORT(load) int load(int id, double steepness) {
@@ -35,6 +37,7 @@ EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
 EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
     sim.step({lean, left, right, twist}, g, 1.0 / 120);
+    if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
@@ -151,6 +154,20 @@ EXPORT(startOn) void startOn(int i, int point, double speed) {
     const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
     place(p[a].x, p[a].y, {p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, speed);
 }
+// The player's own marks. Pressing the last ride gives the number of 8 m tiles that changed, at tracksTouched.
+static std::vector<double> touched;
+static int drawAgain() {
+    touched.clear();
+    for (int64_t key : tracks.touched) { touched.push_back(double(int(key >> 32)) * Wear::tileSize); touched.push_back(double(int32_t(key & 0xffffffff)) * Wear::tileSize); }
+    tracks.touched.clear();
+    return int(touched.size() / 2);
+}
+EXPORT(tracksPress) int tracksPress() { tracks.press(theMountain()); return drawAgain(); }
+EXPORT(tracksClear) int tracksClear() { tracks.clear(theMountain()); return drawAgain(); }
+EXPORT(tracksTouched) const double* tracksTouched() { return touched.data(); }  // x, y of each
+EXPORT(tracksSave) int tracksSave() { given = tracks.save(theMountain()); return int(given.size()); }  // bytes, at tracksSaved
+EXPORT(tracksSaved) const uint8_t* tracksSaved() { return given.data(); }
+EXPORT(tracksLoad) int tracksLoad(const uint8_t* data, int size) { return tracks.load(theMountain(), data, size_t(size)); }
 // Height and how worn the snow is, two numbers a spot, along y first. With wide steps a narrow
 // trail would slip between the spots, so there the most worn snow nearby counts.
 EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, int ny) {

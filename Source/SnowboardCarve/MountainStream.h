@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
-#include "Mountain.h"
+#include "Tracks.h"
 #include "Tasks/Task.h"
 #include "MountainStream.generated.h"
 
@@ -32,6 +32,7 @@ struct FGroundTile
 	TArray<TUniquePtr<FGroundTile>> Inside;
 	FMountainTask Building;
 	UProceduralMeshComponent* Mesh = nullptr;
+	bool bStale = false; // the snow has changed since the mesh was made
 };
 
 /** A square of real trees near the rider. */
@@ -66,10 +67,14 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	void Show(const board::Mountain& InMountain, UMaterialInterface* Snow);
-	/** Takes everything down. Call it after the mountain's snow has changed too, then Show again. */
+	/** Takes everything down. */
 	void Hide();
 	/** Call once a frame. A jump to somewhere else builds all of it at once. */
 	void Follow(const FVector& Eye);
+	/** Remembers what a step of a ride on the mountain does to the snow. */
+	static void NoteRide(const board::State& State);
+	/** The ride is over: presses it into the snow for good, and keeps that in Saved/MountainTracks.bin. */
+	void PressRide();
 	/** The mountain must not change while pieces of it are being made. */
 	void WaitForBuilds();
 
@@ -78,6 +83,7 @@ private:
 	void UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int32& Budget);
 	void ShowGround(FGroundTile& Tile, bool bShow);
 	void DropGround(FGroundTile& Tile);
+	void Redo(FGroundTile& Tile, const TSet<FIntPoint>& Touched);
 	void UpdateTrees(const FVector2D& Eye, int32 Budget);
 	void PlantCell(const FIntPoint& At, FTreeCell& Cell);
 	void ClearCell(FTreeCell& Cell);

@@ -192,6 +192,17 @@ namespace
 	}
 }
 
+static board::Tracks& RiderTracks()
+{
+	static board::Tracks Tracks;
+	return Tracks;
+}
+
+static FString TracksFile()
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("MountainTracks.bin"));
+}
+
 bool LoadMountain()
 {
 	static bool bTried = false, bLoaded = false;
@@ -205,6 +216,10 @@ bool LoadMountain()
 		{
 			UE_LOG(LogTemp, Error, TEXT("Could not read the mountain from %s. It will have no trees or trails."), *File);
 		}
+		else if (FFileHelper::LoadFileToArray(Bytes, *TracksFile(), FILEREAD_Silent) && !RiderTracks().load(board::theMountain(), Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not read %s. The mountain starts without your old tracks."), *TracksFile());
+		}
 	}
 	return bLoaded;
 }
@@ -216,8 +231,68 @@ AMountainStream::AMountainStream()
 
 void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
 {
+	PressRide();
 	WaitForBuilds();
 	Super::EndPlay(Reason);
+}
+
+void AMountainStream::NoteRide(const board::State& State)
+{
+	RiderTracks().note(State);
+}
+
+void AMountainStream::PressRide()
+{
+	board::Tracks& Tracks = RiderTracks();
+	if (Tracks.ride().empty() || !LoadMountain()) // without its file, saving would lose the older tracks
+	{
+		return;
+	}
+	WaitForBuilds();
+	if (!Tracks.press(board::theMountain()))
+	{
+		return;
+	}
+	TSet<FIntPoint> Touched;
+	for (const int64_t Key : Tracks.touched)
+	{
+		Touched.Emplace(static_cast<int32>(Key >> 32), static_cast<int32>(Key & 0xffffffff));
+	}
+	Tracks.touched.clear();
+	for (const TUniquePtr<FGroundTile>& Tile : Ground)
+	{
+		Redo(*Tile, Touched);
+	}
+	const std::vector<uint8_t> Bytes = Tracks.save(board::theMountain());
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *TracksFile()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not write %s."), *TracksFile());
+	}
+}
+
+/** Marks the squares that hold changed snow to be made again. The old mesh stays up until the new one is ready. */
+void AMountainStream::Redo(FGroundTile& Tile, const TSet<FIntPoint>& Touched)
+{
+	const double Size = FinestTile * (1 << Tile.Level), Edge = 1.0;
+	const auto TileOf = [](double Value) { return FMath::FloorToInt32(Value / board::Wear::tileSize); };
+	bool bTouched = false;
+	for (int32 I = TileOf(Tile.At.X * Size - Edge); I <= TileOf((Tile.At.X + 1) * Size + Edge) && !bTouched; ++I)
+	{
+		for (int32 J = TileOf(Tile.At.Y * Size - Edge); J <= TileOf((Tile.At.Y + 1) * Size + Edge) && !bTouched; ++J)
+		{
+			bTouched = Touched.Contains(FIntPoint(I, J));
+		}
+	}
+	if (!bTouched)
+	{
+		return;
+	}
+	Tile.Building = FMountainTask(); // made from the old snow
+	Tile.bStale = Tile.Mesh != nullptr;
+	for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+	{
+		Redo(*Part, Touched);
+	}
 }
 
 void AMountainStream::Show(const board::Mountain& InMountain, UMaterialInterface* Snow)
@@ -400,8 +475,9 @@ void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int3
 		}
 		return;
 	}
-	if (!Tile.Mesh && !Tile.Building.IsValid())
+	if ((!Tile.Mesh || Tile.bStale) && !Tile.Building.IsValid())
 	{
+		Tile.bStale = false;
 		Tile.Building = Launch([From = Mountain, Level = Tile.Level, At = Tile.At] { return MakeGround(*From, Level, At); });
 	}
 	Collect(Tile.Building, Tile.Mesh, SnowMaterial, Size <= ShadowTile, Budget);

@@ -259,6 +259,7 @@ let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function reset() {
   stance();
+  mountain.press();
   if (lesson.active) sim.lessonRetry(); else sim.reset(2);
   if (startAt && !lesson.active && courseId === MOUNTAIN) sim.startOn(startAt[0], startAt[1], 5);
   settle();
@@ -398,6 +399,8 @@ function draw(s, input, dt) {
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
+mountain.onPick = at => { startAt = at; reset(); };
+addEventListener('pagehide', () => mountain.press());
 let hideFound = 0;
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);

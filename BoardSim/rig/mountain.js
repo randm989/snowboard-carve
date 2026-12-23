@@ -15,6 +15,16 @@ const PER_FRAME = 3; // squares built a frame
 const KEPT = 260;
 const STORE = 'snowboard-trails-found';
 
+// The player's marks in the snow, kept in this browser. They can outgrow localStorage.
+function vault(mode, use) {
+  return new Promise((done, fail) => {
+    const open = indexedDB.open('snowboard', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kept');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => { const ask = use(open.result.transaction('kept', mode).objectStore('kept')); ask.onsuccess = () => { done(ask.result); open.result.close(); }; ask.onerror = () => fail(ask.error); };
+  });
+}
+
 export class MountainView {
   // conv turns simulation axes into three.js ones. trees: the five tree shapes.
   constructor(sim, bin, scene, snow, trees, ink, conv) {
@@ -55,6 +65,33 @@ export class MountainView {
     this.middleShape = cones([0, 1, 2, 3, 4, 5].map(i => [wide * (1 - i * 0.15), tall * (0.1 + i * 0.14), tall * 0.2]), 6, 0.1);
     this.farShape = cones([[wide * 0.85, tall * 0.08, tall * 0.92]], 4, 0.2);
     this.map = null;
+    if (this.ready) this.restored = this.restore().catch(() => {}); // storage may be off
+  }
+
+  // ---------- the player's own marks ----------
+  async restore() {
+    const kept = await vault('readonly', s => s.get('tracks'));
+    if (!kept) return;
+    const at = this.sim.room(kept.length);
+    new Uint8Array(this.sim.memory.buffer).set(kept, at);
+    if (this.sim.tracksLoad(at, kept.length) && this.on) { this.clear(); this.show(true); }
+  }
+  // The ride is over: press it into the snow, draw that again and keep it. Says whether any snow changed.
+  press() { if (!this.ready) return false; return this.redraw(this.sim.tracksPress()); }
+  forget() { return this.redraw(this.sim.tracksClear()); }
+  redraw(count) {
+    if (!count) return false;
+    const spots = doubles(this.sim, this.sim.tracksTouched(), count * 2);
+    if (this.on) for (const [k, t] of this.tiles) {
+      const { x, y, size } = t.userData;
+      for (let i = 0; i < count; i++) if (spots[i * 2] < x + size + 1 && spots[i * 2] + 8 > x - 1 && spots[i * 2 + 1] < y + size + 1 && spots[i * 2 + 1] + 8 > y - 1) {
+        t.geometry.dispose(); this.group.remove(t); this.tiles.delete(k); break;
+      }
+    }
+    this.last = null; // builds what is missing at once
+    const size = this.sim.tracksSave(), bytes = new Uint8Array(this.sim.memory.buffer, this.sim.tracksSaved(), size).slice();
+    vault('readwrite', s => s.put(bytes, 'tracks')).catch(() => {});
+    return true;
   }
 
   // Called when a course has been chosen.
@@ -125,7 +162,7 @@ export class MountainView {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     geo.setAttribute('worn', new THREE.BufferAttribute(worn, 1)); geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setIndex(this.index);
-    const mesh = new THREE.Mesh(geo, this.snow); mesh.receiveShadow = true; mesh.userData = { size, used: this.frame };
+    const mesh = new THREE.Mesh(geo, this.snow); mesh.receiveShadow = true; mesh.userData = { x: tx, y: ty, size, used: this.frame };
     this.group.add(mesh); this.tiles.set(key(tx, ty, size), mesh);
     return mesh;
   }
@@ -179,6 +216,16 @@ export class MountainView {
     if (!open || !this.on) { this.map?.remove(); this.map = null; return; }
     this.map = document.createElement('canvas'); this.map.className = 'p'; this.map.id = 'map'; this.map.width = 400; this.map.height = 600;
     this.map.style.cssText = 'right:16px;bottom:16px;width:min(260px,30vw);padding:6px;z-index:2';
+    this.map.style.cursor = 'pointer'; this.map.title = 'Click a run or a line you have found to start there. Click anywhere else for the top.';
+    this.map.onclick = e => {
+      const box = this.map.getBoundingClientRect(), pad = 6, a = (e.clientX - box.left - pad) / (box.width - 2 * pad) * 400, b = (e.clientY - box.top - pad) / (box.height - 2 * pad) * 600;
+      let best = null, away = 22;
+      this.trails.forEach((t, i) => {
+        if (!t.groomed && !this.found.has(t.name)) return;
+        for (let k = 0; k < t.points.length; k += 2) { const [u, v] = this.spot(t.points[k], t.points[k + 1]), d = Math.hypot(u - a, v - b) + (t.groomed ? 4 : 0); if (d < away) { away = d; best = [i, k / 2]; } }
+      });
+      this.onPick?.(best);
+    };
     document.body.append(this.map); this.paint();
   }
   spot(x, y) { return [(y + HALF) / 5, x / 5]; } // downhill is down the page

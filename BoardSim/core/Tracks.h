@@ -10,6 +10,7 @@ namespace board {
 
 class Tracks {
 public:
+    std::vector<int64_t> touched;  // tiles changed so far, for whoever draws them. The drawer empties it.
     int weight = 4;  // the player counts as this many riders, so a few runs make a line worth following
 
     // Call after every step of a ride on the mountain.
@@ -48,6 +49,7 @@ public:
             const int tx = int(key >> 32), ty = int(int32_t(key & 0xffffffff));
             for (int i = -1; i <= 1; ++i) for (int j = -1; j <= 1; ++j) remember(m, Wear::key(tx + i, ty + j));
         }
+        touched.insert(touched.end(), pressed.begin(), pressed.end());
         for (int n = 0; n < weight; ++n) for (const Pass& p : soft) m.wear.press(p);
         m.wear.slump(1, pressed);
         return true;
@@ -97,7 +99,10 @@ public:
     }
     // Back to the mountain as it was.
     void clear(Mountain& m) {
-        for (const auto& b : before_) m.wear.tile(b.first) = b.second;
+        for (const auto& b : before_) {
+            m.wear.tile(b.first) = b.second;
+            touched.push_back(b.first);
+        }
         before_.clear();
         ride_.clear();
     }
