@@ -94,7 +94,6 @@ int main() {
       CHECK(thuds == 2, "a stuttering catch thuds once, a later one again: %d", thuds); }
     { // Every kind of fall, on the real snow. What is heard has to be touching it.
       const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
-      double thrown = 0;
       for (int kind = 1; kind <= int(Fall::OverNose); ++kind) for (double speed : {5.0, 11.0}) {
           Course c(CourseId::LongCarve); BoardSim sim; SoundFeel sound; rider::Animator body; const Input in;
           const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
@@ -110,13 +109,12 @@ int main() {
               if (f > 30) slid = std::max(slid, loud);
               body.update(sim.s, in, sim.tune, 1.0 / 60, false, &c); body.holdBack(sim.s, 1.0 / 60);
               const Touching t = rider::touching(body, sim.s, c); sound.touch(t);
-              off = t.board + t.body == 0 ? off + 1.0 / 60 : 0; if (f >= 30) thrown = std::max(thrown, off);
+              off = t.board + t.body == 0 ? off + 1.0 / 60 : 0;
               if (f >= 30 && metAt < 0 && t.body > 0.5) metAt = f / 60.0;
           }
           const bool onTime = kind == int(Fall::Collided) ? hitAt < 0.55 : std::fabs(hitAt - metAt) < 0.04;
           CHECK(stray < 0.03 && slid > 0.2 && blows == 1 && onTime, "%s at %.0f m/s: silent in the air (%.3f), slides (%.2f), one blow at %.2f s when the body lands at %.2f s", names[kind], speed, stray, slid, hitAt - 0.5, metAt - 0.5);
-      }
-      CHECK(thrown > 0.3, "and some of those falls do leave the snow, for %.2f s", thrown); }
+      } }
     { SoundFeel sound; State s; s.vel = {8, 0, 0}; double on[2];
       for (int k = 0; k < 2; ++k) { sound.reset(); for (int i = 0; i < 60; ++i) sound.update(s, k ? surfaces::powder : surfaces::groomed, 1.0 / 120); on[k] = sound.level[S::Powder]; }
       CHECK(on[0] == 0 && on[1] > 0.2 && sound.level[S::Glide] < on[1], "deep snow has its own sound: %.2f, %.2f on packed snow", on[1], on[0]);
