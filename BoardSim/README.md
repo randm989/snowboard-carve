@@ -59,6 +59,18 @@ The model itself is not in this repository.
 
 `core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports.
 
+## Lessons
+
+`core/Lessons.h` holds ten short challenges, each teaching one movement: let it run, brake on the heels, brake on the toes, stop, hold a heel edge, hold a toe edge, find the limit of balance and save it, link turns, get down something steep, and scrub speed. A `Coach` watches the ride and never changes it.
+
+- A lesson is passed by what the board does, such as cutting without skidding or going from fast to slow, and never by which buttons are down.
+- After a fall the coach rides the last 1.5 seconds again with a little more or less lean or foot weight. `fix` names the smallest change that would have kept the rider up, so the advice is known to work.
+- `prompt`, `cue` and `fix` have words in braces. `words` fills them in for a keyboard or a PS5 controller, for either stance, and for riding switch.
+
+The host builds `Course(CourseId::BunnyHill, lesson.steepness)`, calls `begin` and `place`, holds the ride still until `go`, and calls `update` after every step. `passed` is one bit for each lesson, to save.
+
+`tests/learner.h` is a pretend player who sees the ride 0.2 s late and presses inexactly. `tests/test_lessons.cpp` uses it to check that every lesson can be passed in both stances and by a shaky player, that doing nothing does not pass, and that the advice after a fall really would have saved it.
+
 ## Not modelled yet
 
 Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
@@ -69,6 +81,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_pose.cpp -o test_pose && ./test_pose
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
 
 ## Browser test page
 
