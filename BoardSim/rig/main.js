@@ -87,21 +87,33 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
-const treeInk = new THREE.MeshLambertMaterial({ vertexColors: true });
 // The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
-treeInk.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; varying float vThin;')
+// Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
+const rimed = { value: 0 };
+// `frost` is the tone of a coated branch. A whole tree in it would vanish against the snow, so the simple
+// shapes further off, which have no dark undersides, take a greyer one.
+const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-vThin = distance(instanceMatrix[3].xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+vec3 foot = instanceMatrix[3].xyz;
+vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+if (rimed > 0.0) {
+  float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
+  float high = 1.0 - smoothstep(280.0, 760.0, -foot.z + 260.0 * (own - 0.5));
+  vec3 out3 = normalize(mat3(instanceMatrix) * normal);
+  float windward = dot(out3, vec3(-0.835, 0.0, 0.55)) + 0.35 * out3.y;
+  vColor.rgb = mix(vColor.rgb, vec3(${frost}), high * rimed * smoothstep(-0.05, 0.35, windward));
+}
 #else
 vThin = 0.0;
 #endif`);
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
     .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
-};
+}; m.customProgramCacheKey = () => 'tree' + frost; return m; };
+const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
   const m = models.trees[name + '_1'], g = geometry(m, 3000), ink = unpack(m.ink, Uint8Array), tone = new Float32Array(ink.length);
   for (let i = 0; i < ink.length; i += 3) tone.fill(0.04 + 0.5 * (1 - ink[i] / 255) + 0.25 * ink[i + 2] / 255, i, i + 3);
@@ -109,7 +121,7 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let built = 0; // the course the scene shows, counted by the simulation
-const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, farInk, conv);
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
@@ -199,7 +211,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; if (!open) mountain.togglePanel(false); mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();

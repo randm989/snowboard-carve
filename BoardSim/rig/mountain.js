@@ -27,8 +27,8 @@ export function vault(mode, use) {
 
 export class MountainView {
   // conv turns simulation axes into three.js ones. trees: the five tree shapes.
-  constructor(sim, bin, scene, snow, trees, ink, conv) {
-    Object.assign(this, { sim, scene, snow, shapes: trees, ink, conv, on: false, frame: 0, built: 0 });
+  constructor(sim, bin, scene, snow, trees, ink, farInk, conv) {
+    Object.assign(this, { sim, scene, snow, shapes: trees, ink, farInk, conv, on: false, frame: 0, built: 0 });
     const data = Uint8Array.from(atob(bin), c => c.charCodeAt(0)), at = sim.room(data.length);
     new Uint8Array(sim.memory.buffer).set(data, at);
     this.ready = !!sim.mountainLoad(at, data.length);
@@ -197,7 +197,7 @@ export class MountainView {
       r.shapes.forEach((shape, k) => {
         if (!r.meshes[k] || r.meshes[k].instanceMatrix.count < counts[k]) {
           if (r.meshes[k]) { this.group.remove(r.meshes[k]); r.meshes[k].dispose(); }
-          const m = r.meshes[k] = new THREE.InstancedMesh(shape, this.ink, Math.ceil(counts[k] * 1.3) + 16);
+          const m = r.meshes[k] = new THREE.InstancedMesh(shape, r.shadow ? this.ink : this.farInk, Math.ceil(counts[k] * 1.3) + 16);
           m.frustumCulled = false; m.castShadow = !!r.shadow; this.group.add(m);
         }
         r.meshes[k].count = 0;

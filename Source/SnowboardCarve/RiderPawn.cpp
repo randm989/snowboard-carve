@@ -808,6 +808,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	if (UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous())
 	{
 		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(Watch.thinX * ToCentimetres), static_cast<float>(Watch.thinY * ToCentimetres), 1.0f, static_cast<float>(Watch.thin)));
+		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course->GetCourse()->mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
 	}
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
 }
