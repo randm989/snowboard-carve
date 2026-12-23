@@ -11,6 +11,8 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -21,6 +23,7 @@
 #include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RideSound.h"
+#include "RidersActor.h"
 #include "SceneryActor.h"
 #include "SnowCover.h"
 #include "TestCourse.h"
@@ -162,14 +165,14 @@ void ARiderPawn::ResetRide()
 	Course->ShowMarks(Lessons);
 	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
-	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
-	LookDirection = ToUnreal(board::onPlane({1, 0, 0}, Start.normal)).GetSafeNormal(); // downhill, also when starting sideways
-	CameraTime = 0.0;
-	Astray = FVector::ZeroVector;
+	PreviousPosition = ToUnreal(Sim.s.pos);
+	Watch.style = Ui.settings.camera;
+	Watch.restart(Sim.s, board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -380,15 +383,15 @@ void ARiderPawn::ReturnToSpot()
 		return;
 	}
 	const board::Ground Ground = Course->GetCourse()->sample(Sim.s.pos.x, Sim.s.pos.y);
-	const FVector Along = ToUnreal(board::onPlane(Sim.s.vel, Ground.normal));
-	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
-	LookDirection = (Along.Size() > 1.0 ? Along : ToUnreal(board::onPlane({1, 0, 0}, Ground.normal))).GetSafeNormal();
-	CameraTime = 0.0;
-	Astray = FVector::ZeroVector;
+	const board::Vec3 Along = board::onPlane(Sim.s.vel, Ground.normal);
+	PreviousPosition = ToUnreal(Sim.s.pos);
+	Watch.style = Ui.settings.camera;
+	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
 	Up = ToUnreal(Sim.s.up);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
+	Course->GetRiders()->Restored(Sim.s);
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
@@ -512,6 +515,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Sim.step(Input, Ground, StepSeconds);
 		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
+		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Sim.s.fall == board::Fall::None)
+		{
+			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
+			Sim.s.vel = Sim.s.vel * 0.5;
+		}
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);
@@ -569,38 +577,36 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
+	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
-/** Follows where the rider is going, not where the board points, so a stop keeps the hill in view. */
+/** All of it is worked out in BoardSim/core/RideCamera.h, which the browser page shares. */
 void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 {
-	const FVector Moved = ToUnreal(Sim.s.pos) - CameraFrom;
-	CameraFrom = ToUnreal(Sim.s.pos);
-	CameraTime += DeltaSeconds; // a fast screen draws frames in which the ride has not moved
-	if (Sim.s.fall == board::Fall::None && board::length(Sim.s.vel) > 1.0 && !Moved.IsNearlyZero(1e-4))
+	const FVector Body = GetActorQuat().RotateVector(ToUnreal(Animator.pose[rider::Pelvis].pos));
+	const FVector At = Position / ToCentimetres;
+	Watch.style = Ui.settings.camera;
+	Watch.steadyFov = 50.5; // 80 degrees across a 16:9 screen, as the first camera had here
+	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
+
+	const FVector Eye = ToUnreal(Watch.eye) * ToCentimetres;
+	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, FVector::UpVector).Rotator();
+	Facing.Roll += Watch.roll;
+	Camera->SetWorldLocationAndRotation(Eye, Facing);
+	// RideCamera gives the lens from top to bottom, and Unreal wants it from side to side.
+	int32 Width = 16, Height = 9;
+	if (const APlayerController* Player = Cast<APlayerController>(GetController()))
 	{
-		LookDirection = FMath::Lerp(LookDirection, Moved.GetSafeNormal(), 1.0 - FMath::Exp(-CameraTime / 0.45)).GetSafeNormal();
-		CameraTime = 0.0;
+		Player->GetViewportSize(Width, Height);
 	}
-	CameraTime = FMath::Min(CameraTime, 0.05);
-	// A body thrown clear of the board stays in the middle of the picture.
-	FVector Aside = FVector::ZeroVector;
-	if (Sim.s.fall != board::Fall::None)
+	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
+	// The tree over a fallen rider draws its branches in.
+	if (UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous())
 	{
-		Aside = GetActorQuat().RotateVector(ToUnreal(Animator.pose[rider::Pelvis].pos)) * ToCentimetres;
-		Aside.Z = 0.0;
+		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(Watch.thinX * ToCentimetres), static_cast<float>(Watch.thinY * ToCentimetres), 1.0f, static_cast<float>(Watch.thin)));
 	}
-	Astray = FMath::Lerp(Astray, Aside, 1.0 - FMath::Exp(-DeltaSeconds / 0.2));
-	const FVector Middle = Position + Astray;
-	FVector Eye = Middle - LookDirection * 460.0 + FVector::UpVector * 220.0;
-	Eye.Z = FMath::Max(Eye.Z, (Course->GetCourse()->hill(Eye.X / ToCentimetres, Eye.Y / ToCentimetres) + 0.9) * ToCentimetres); // stay out of the banks
-	if (Sim.s.fall == board::Fall::CaughtEdge)
-	{
-		Eye.Z += 22.0 * FMath::Exp(-FallTime * 7.0) * FMath::Sin(FallTime * 60.0);
-	}
-	const FVector Target = Middle + LookDirection * 100.0 + FVector::UpVector * 10.0;
-	Camera->SetWorldLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, FVector::UpVector).ToQuat());
+	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
 }
 
 /** What the ground does to the board, on whichever controller is in hand. */

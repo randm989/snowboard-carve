@@ -80,6 +80,18 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 
 The model itself is not in this repository.
 
+## Camera
+
+`core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits low and close. When trees crowd the way ahead, or the ground hides it from the low view, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits four seconds before it comes down, and comes down slowly.
+
+- It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
+- A fallen rider stays in the middle. One who hit a tree lies under its branches, where no view reaches, so `thinX`, `thinY` and `thin` name the tree the host should draw thinner.
+- `style` picks one of five cameras. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Steady` is the first camera, kept to compare with.
+
+`tests/test_camera.cpp` watches scripted rides through all five. Add `report` for a table of what each one shows. Run it from the repository root:
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
+
 ## Controller feel
 
 `core/TriggerFeel.h` turns the force on each edge into something an adaptive trigger can play, left trigger for the left edge and right for the right. Holding an edge pushes back, scrubbing chatters at the rate the board slides, and a catch goes hard on the side that is digging in. Nothing to push on means a slack trigger, so air and metal feel empty. It reads the simulation and never changes it.
@@ -150,6 +162,24 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 `core/Life.h` puts small things beside the ride for whoever looks closely: birds that leave a tree or the snow and settle elsewhere, lumps of snow that slide down a tree and dent the powder, crumbs that roll ahead of a hard skid, hare and fox trails, a hare that bolts, breath in the cold, a circling bird of prey, gusts that lift snow off the trees, people on the lift who sometimes wave, and a snowman that scatters if you ride into it. Bears sit, dig, roll, walk and run on the wilder levels, never where people learn. They keep off the way ahead, and on the mountain they wait in half of its `quiet` clearings. It reads the ride and never changes it. `Snow::land`, `Snow::print` and `Snow::sift` mark the same snow that the board does. Everything drawn is one short list of triangles, made afresh each frame, with its shadows laid on the snow in the same list, so it costs one draw call and no shadow map. `LifeTuning` says how often things happen: keep them rare. `tests/test_life.cpp` checks it, and prints how busy each level is.
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
+
+## Other riders
+
+`core/Riders.h` puts other people on the hill. Each rides the same board physics as the player, steered by `core/Pilot.h`, or by `TrailRider` on the mountain's lines through the trees. `Riders::wanted` says how many: about 12 on the bunny hill, 7 to 9 on the groomed runs, 1 or 2 among trees and on the hard levels. On the mountain it follows `terrainAt().crowd`. There is nobody else in a lesson.
+
+A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show off), up to three `Trait`s that push it one way or another, and a `Mood` that comes from energy and confidence, which change as they ride, fall and rest. So a tired beginner sits down often, and a reckless one falls and is nervous for a while. Friends wait for each other, beginners on easy hills may follow a teacher in a line, and people look up, wave or flinch when the player comes close.
+
+Riding into somebody at more than `RidersTuning::hard` sets `struck`, and the host makes it a fall for the player. Somebody who runs into the player only falls themselves, and they all try to keep clear.
+
+`Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
+
+`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles, like Life. Three levels of detail go by distance.
+
+`core/Trails.h` keeps everybody's tracks, the player's too, for the whole ride. Near the player they are pressed into `Snow`; further off they are a thin ribbon on the ground.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_riders.cpp -o test_riders && ./test_riders
+
+With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
 ## The fall coach
 

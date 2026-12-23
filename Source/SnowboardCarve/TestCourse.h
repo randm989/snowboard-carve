@@ -8,6 +8,7 @@
 #include "TestCourse.generated.h"
 
 class ALife;
+class ARiders;
 class AMountainStream;
 class AScenery;
 class ASnowCover;
@@ -41,6 +42,7 @@ public:
 	ASnowCover* GetSnow() const { return Snow; }
 	AScenery* GetScenery() const { return Scenery; }
 	ALife* GetLife() const { return Life; }
+	ARiders* GetRiders() const { return Riders; }
 
 private:
 	void BuildHill();
@@ -56,5 +58,6 @@ private:
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run
 	UPROPERTY() TObjectPtr<ALife> Life; // birds, falling snow and the like
+	UPROPERTY() TObjectPtr<ARiders> Riders; // the other people
 	UPROPERTY() TObjectPtr<AMountainStream> Stream; // made when the open mountain is first chosen
 };

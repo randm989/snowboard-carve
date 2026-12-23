@@ -5,6 +5,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
 
 UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)
 {
