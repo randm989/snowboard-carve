@@ -531,8 +531,8 @@ private:
         const Nature& n = p.nature;
         const double x = p.sim.s.pos.x, room = std::max(0.5, half(x) - 2), v = speedOf(p);
         p.leg = p.random(5, 13);
-        if (course.id == CourseId::Park) {  // jumps down the right, boxes down the left
-            p.offsetTo = n.air > 0.35 ? 12 : 0;
+        if (course.id == CourseId::Park) {  // jumps down the right, boxes down the left: whichever the player is not on
+            p.offsetTo = me_.pos.y < (middle(p, me_.pos.x) + 6) / 2 ? 12 : 0;
             p.swingTo = 0;
         } else {
             p.swingTo = std::min(mix(0.3, 8.5, n.turns) * p.random(0.75, 1.15), 0.7 * room);
