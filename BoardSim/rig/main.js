@@ -386,7 +386,9 @@ const setPad = p => {
 };
 if (location.hash.includes('manual')) window.rig = {
   sim, camera, render, ui, light, mountain, renderer, pad: setPad,
-  startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
+  levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
+  lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
+  look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);
