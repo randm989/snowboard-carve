@@ -7,6 +7,7 @@ import { Look } from './look.js';
 import { hear } from './sound.js';
 import { drawFall } from './lookback.js';
 import { MountainView } from './mountain.js';
+import { LifeView } from './life.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -169,6 +170,7 @@ function beside() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
+const life = new LifeView(sim, scene, propInk);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has just loaded.
@@ -443,7 +445,8 @@ function draw(s, input, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(input, dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
+  const now = manual ? 5 + rideTime : performance.now() / 1000;
+  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s);
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
@@ -477,6 +480,7 @@ function lookAround(s) {
   if (name) { $('found').textContent = name; $('found').hidden = false; clearTimeout(hideFound); hideFound = setTimeout(() => { $('found').hidden = true; }, 3500); }
 }
 
+const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -490,13 +494,12 @@ function tick(dt, input) {
      lookBack(looking); $('msg').hidden = lesson.active; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  hear(doubles(sim.sounds(), 11));
+  hear(doubles(sim.sounds(), 11).slice(), doubles(sim.lifeSounds(), 3));
   if (lesson.active) showLesson();
   showSpot(); draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize(); tune(); choose(startAt ? MOUNTAIN : 0);
 if (location.hash.includes('lesson')) nextLesson();
-const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
 if (manual) window.rig = { spot, saveSpot, mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

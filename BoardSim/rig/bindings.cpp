@@ -3,6 +3,7 @@
 #include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Lessons.h"
+#include "../core/Life.h"
 #include "../core/Daylight.h"
 #include "../core/RiderSnow.h"
 #include "../core/SavedSpot.h"
@@ -22,15 +23,21 @@ static Lessons lessons;
 static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
+static ShadeMap shade;    // the long shadows for `day`
+static Daylight day = daylights[0];
 static double clock_ = 0;  // s of riding
 static Input hands;       // last asked for
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
+static std::unique_ptr<Life> life;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 EXPORT(load) int load(int id, double steepness) {
     course = std::make_unique<Course>(CourseId(id), steepness);
+    life.reset();
     scenery = std::make_unique<Scenery>(*course);
+    life = std::make_unique<Life>(*course, *scenery);
+    life->setLight(day, &shade);
     return int(course->features.size());
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
@@ -41,6 +48,7 @@ static void place(double x, double y, const Vec3& heading, double speed) {
     sound.reset();
     coach.reset();
     animator.reset();
+    life->reset(sim.s);
     spots.clear();
     clock_ = 0;
 }
@@ -314,10 +322,24 @@ EXPORT(lessonMark) double* lessonMark(int i) {
     return out;
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
-static ShadeMap shade;
-static Daylight day = daylights[0];
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); return shade.light.data(); }
+// Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
+EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
+    life->breathe(animator, sim.s);
+    life->update(sim.s, snow, dt);
+    life->draw(snow, liftSeconds);
+}
+EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0].x; }  // seven a vertex, three in a row a triangle
+EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
+EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
+EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeSpot) const double* lifeSpot(int what) {  // for tests: a flock, or -1 the hare, -2 a falling lump, -3 the nearest print; then how many are flying, falling, prints, hares
+    const Vec3 p = what == -1 ? life->harePlace() : what == -2 ? life->lumpPlace() : what == -3 ? life->printPlace() : life->birdPlace(what);
+    const double v[] = {p.x, p.y, p.z, double(life->flying()), double(life->falling()), double(life->printCount()), double(life->hareAbout())};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(shadeSize) double* shadeSize() {
     const double v[] = {double(shade.columns), double(shade.rows), shade.x0, shade.y0, shade.cell};
     std::copy(std::begin(v), std::end(v), out);
