@@ -43,6 +43,7 @@ public:
         for (Plane& p : under_) p = {{0, 0, -1e6}, {0, 0, 1}};
         for (int k = 0; k < 30; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
+        topple = {};
         touched = false;
         awake = true;
     }
@@ -68,6 +69,7 @@ public:
     Vec3 speed() const { return mean([](const Body& b) { return b.vel; }); }
 
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
+    Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
     double shock = 0;      // 0 to 1, how stunned by the last hit
     bool touched = false;  // the trunk or head has met the snow
     static int parentOf(int part) { for (const Joint& j : joints()) if (j.child == part) return j.parent; return -1; }
@@ -152,9 +154,11 @@ private:
         pull(m, h);
         const Vec3 astray = body_[Hips].pos - middle;
         const Vec3 level{astray.x, astray.y, 0};
-        const double off = length(level), slack = 0.9;
+        const double off = length(level), slack = 0.5;
         const Vec3 back = off > slack ? level * (-(off - slack) * 25 * (0.5 + off - slack) / off) : Vec3{};
         std::array<Body, PartCount> old = body_;
+        body_[Deck].vel = body_[Deck].vel + topple * h;
+        for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
         for (Body& b : body_) {
             b.vel = cap(b.vel * (1 - 10 * settled * h) + (Vec3{0, 0, -9.81} + back) * h, 40);
             b.rate = cap(b.rate * (1 - (0.8 + 4 * settled) * h), 22);

@@ -468,7 +468,7 @@ private:
         case board::Fall::WashedOut: return {0.9, 0, 0.15, 0};      // seen coming: sits into it on a hand
         case board::Fall::OverEdged: return {0.4, 0, 0.7, 0.9};     // thrown over: tucks and rolls out
         case board::Fall::CaughtEdge: return {1.0, 0.13, 0.8, 0.1}; // no warning: the hands are always late
-        case board::Fall::Crumpled: return {0.7, 0, 0.2, 0.5};      // legs gone: catches the snow either side
+        case board::Fall::Crumpled: return {0.7, 0, 0.2, 0.15};     // legs gone: catches the snow either side
         default: return {0.5, 0, 1.0, 0.4};                         // sees it coming: covers up all the way
         }
     }
@@ -535,7 +535,16 @@ private:
             if (const int p = Ragdoll::parentOf(i); p >= 0) m.wanted[size_t(i)] = turnOf(p).inverse() * turnOf(i);
         pose = held;
 
-        doll_.settled = length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
+        // Held only once it is down, or a body could be left standing on its head.
+        const auto above = [&](int part, Bone b) { const Vec3 p = doll_.at(part, bones[b].rest); return dot(p - ground(p).point, s.up); };
+        const bool down = above(Ragdoll::Hips, Pelvis) < 0.35 && above(Ragdoll::Deck, Board) < 0.5;
+        doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
+        const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
+        // Feet in the air with no speed left to roll on: let them drop to the side they lean.
+        const Vec3 lean = doll_.at(Ragdoll::Deck, bones[Board].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
+        const Vec3 level = lean - s.up * dot(lean, s.up);
+        const double upended = smooth((dot(lean, s.up) - 0.35) / 0.3) * smooth((fallTime_ - 0.9) / 0.3);
+        doll_.topple = unit(length(level) > 0.05 ? level : front) * (20 * upended);
         doll_.step(m, ground, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
 
