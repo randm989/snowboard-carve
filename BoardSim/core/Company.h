@@ -56,7 +56,7 @@ public:
             m.body.scarf = m.body.lively = false;  // those are the player's
             m.body.goofy = m.ride.moment().goofy;
             m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
-            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye);
+            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye, m.ride.strength());
         }
     }
 

@@ -105,19 +105,13 @@ public:
         animator_.scarf = animator_.lively = false;  // those are the player's
         animator_.update(s, {0, 0, 0, shown_.twist}, tuning_, dt);
         const double away = length(s.pos - me_), far = length(s.pos - eye);
-        const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo)));
+        const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo))) * rider::beforeLens(s, eye);
         if (there <= 0) return;
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, animator_, s, outfit(), far < 24 ? 2 : far < 65 ? 1 : 0, s.sink);  // as deep in soft snow as the board was
         // Ink that has nearly dried: pale, and with bare paper showing through as it thins.
-        size_t to = from;
-        for (size_t i = from; i + 2 < mesh.vertices.size(); i += 3) {
-            const double speck = grow::chance(int(i - from) / 3, 3, 41);
-            if (speck > there) continue;
-            for (size_t k = 0; k < 3; ++k) { Shape::Vertex v = mesh.vertices[i + k]; v.tone = pale + (1 - pale / 0.8f) * v.tone; mesh.indices[to] = unsigned(to); mesh.vertices[to++] = v; }
-        }
-        mesh.vertices.resize(to);
-        mesh.indices.resize(to);
+        for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = pale + (1 - pale / 0.8f) * mesh.vertices[i].tone;
+        rider::thin(mesh, from, there);
     }
 
     bool out() const { return playing_ != nullptr; }

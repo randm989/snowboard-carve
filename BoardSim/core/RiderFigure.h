@@ -372,4 +372,21 @@ inline void drawRider(board::Shape& mesh, const Animator& animator, const board:
     FigurePainter(mesh, animator, s, outfit, detail, sink).draw();
 }
 
+// Takes away some of the triangles from `from` on, so that bare paper shows through. `there` is how much stays, 0 to 1.
+inline void thin(board::Shape& mesh, size_t from, double there) {
+    if (there >= 1) return;
+    size_t to = from;
+    for (size_t i = from; i + 2 < mesh.vertices.size(); i += 3) {
+        if (board::grow::chance(int(i - from) / 3, 3, 41) > there) continue;
+        for (size_t k = 0; k < 3; ++k) { mesh.vertices[to] = mesh.vertices[i + k]; mesh.indices[to] = unsigned(to); ++to; }
+    }
+    mesh.vertices.resize(to);
+    mesh.indices.resize(to);
+}
+// How much of somebody to draw who comes so close to the camera that they would fill the picture.
+inline double beforeLens(const board::State& s, const board::Vec3& eye) {
+    const double t = std::max(0.0, std::min(1.0, length(s.pos + s.up * 0.9 - eye) - 1.2));
+    return t * t * (3 - 2 * t);
+}
+
 }  // namespace rider

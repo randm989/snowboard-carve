@@ -191,13 +191,16 @@ public:
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (!seen) p.drawn.clear();
-            else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow); p.drawn.clear(); }
+            else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
         }
     }
     // Somebody from elsewhere, such as a friend on another machine, in the same ink and with a shadow. After draw().
-    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye) {
-        paint(body, outfit, sink, s, length(s.pos - eye), snow);
+    // `there` is how much of them to show, 0 to 1.
+    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye, double there = 1) {
+        const size_t from = mesh.vertices.size();
+        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye));
+        rider::thin(mesh, from, there);
     }
 
 private:
@@ -1014,13 +1017,14 @@ private:
             mesh.indices[i] = unsigned(i);
         }
     }
-    void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow) {
+    void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow, double there = 1) {
         const int detail = away < 24 ? 2 : away < 65 ? 1 : 0;
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
         for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = float(mix(double(mesh.vertices[i].tone) * light, 0.7, fade));
+        rider::thin(mesh, from, there);  // the shadow stays
         if (away < 95) shadow(body, outfit, sink, s, snow, lit, away < 14 ? 1 : 0, detail == 0 ? from : size_t(-1));
     }
     // Down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
