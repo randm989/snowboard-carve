@@ -26,7 +26,7 @@ static Down ride(const Mountain& m, const Trail& t, double offset) {
         const Ground g = m.sample(a.x, a.y);
         sim.reset(g.point, onPlane({b.x - a.x, b.y - a.y, 0}, g.normal), 5);
         for (int i = 0; i < 120 * 400 && !rider.finished() && sim.s.fall == Fall::None; ++i) {
-            sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+            sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
             d.off += rider.away / 120;
             d.seconds += 1.0 / 120;
             d.top = std::max(d.top, length(sim.s.vel));
@@ -98,7 +98,7 @@ static void places(const Course& c, Mountain& m) {
             bool on = false;
             double air = 0, landed = 0;  // riding with no hands ends at some tree, so look only a second past the landing
             for (int i = 0; i < 120 * 7 && landed < 1 && sim.s.fall == Fall::None; ++i) {
-                sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+                sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
                 on = on || (!sim.s.airborne && m.solidAt(sim.s.pos.x, sim.s.pos.y));
                 air += sim.s.airborne / 120.0;
                 if (air > 0.2 && !sim.s.airborne) landed += 1.0 / 120;
@@ -107,7 +107,7 @@ static void places(const Course& c, Mountain& m) {
         }
         if (t.kind == Thing::Snowman && &t == &*std::find_if(m.things.begin(), m.things.end(), [](const Thing& o) { return o.kind == Thing::Snowman; })) {
             BoardSim sim = over(m, t, 6, 6, 0);
-            for (int i = 0; i < 240 && sim.s.fall == Fall::None; ++i) sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+            for (int i = 0; i < 240 && sim.s.fall == Fall::None; ++i) sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
             std::printf("      riding into a snowman: %s\n", sim.s.fall == Fall::None ? "goes through" : "you fall");
         }
     }

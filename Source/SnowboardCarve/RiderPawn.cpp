@@ -516,7 +516,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
 		const board::Input Input = Spots->ease(RideInput.ForRide(), StepSeconds);
-		Sim.step(Input, Ground, StepSeconds);
+		Sim.step(Input, Ground, Hill, StepSeconds);
 		Course->NoteRide(Sim.s);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Sim.s.fall == board::Fall::None)

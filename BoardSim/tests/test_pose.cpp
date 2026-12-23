@@ -39,7 +39,7 @@ int main() {
         for (int i = 0; i < int(ride.seconds * 60); ++i) {
             const double t = i * dt, wave = t < ride.wait ? 0 : ride.period > 0 ? std::sin((t - ride.wait) * 6.283185307179586 / ride.period) : 1;
             const board::Input in{ride.lean * wave, wave > 0 ? ride.left * wave : ride.right * -wave, wave > 0 ? ride.right * wave : ride.left * -wave, ride.twist * wave};
-            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, in, sim.tune, dt);
             holdsTogether(rider, ride.name);
             if (i > 0 && sim.s.fall == board::Fall::None) {
@@ -222,7 +222,7 @@ int main() {
             Vec3 hips;
             double moved = 0, deepest = 0, astray = 0;
             for (int i = 0; i < 540; ++i) {
-                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+                for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
                 rider.update(sim.s, {}, sim.tune, dt, false, &course);
                 if (i == 30) again = rider;  // as a saved spot would
                 else if (i > 30 && i < 90) again.update(sim.s, {}, sim.tune, dt, false, &course);
@@ -263,7 +263,7 @@ int main() {
         sim.s.lean = 0.6;
         double hands = 9;
         for (int i = 0; i < 90 && !rider.ragdoll().touched; ++i) {
-            for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), dt / 2);
+            for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, {}, sim.tune, dt, false, &course);
             hands = std::min({hands, rider.pose[HandL].pos.z, rider.pose[HandR].pos.z});
         }

@@ -86,7 +86,7 @@ static Run ride(const Course& c, unsigned k, bool trace) {
     Run r;
     const State& s = b.s;
     for (int i = 0; r.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
-        b.step(rider(s), c.sample(s.pos.x, s.pos.y), DT);
+        b.step(rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
         r.top = std::max(r.top, length(s.vel));
         if (std::fabs(rider.nose(s)) < 0.8) r.across += DT;
         if (s.skid > 0.5) r.slid += DT;

@@ -41,7 +41,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     for (; out.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
-        b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), DT);
+        b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
         out.top = std::max(out.top, length(s.vel));
         out.off += std::fabs(s.pos.y - (r.lane ? r.lane(s.pos.x) : c.trackCentre(s.pos.x))) * DT;
         if (s.airborne) out.air += DT;

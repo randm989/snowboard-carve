@@ -13,6 +13,8 @@ The rider is an inverted pendulum on the board. Gravity, the sideways force from
 - **Crumpled:** the legs could not absorb a landing or a bump.
 - **Collided:** the ground rose faster than the board can ride over: a tree, a big rock or the side of a box.
 
+Give `step` the hill as well as the ground under the board, and the nose and a fallen body meet walls too, not only the middle of the board. The player's ride does. The other riders use the cheaper form without it.
+
 The matching lean depends on speed as well as edge, because the same edge pulls harder when you go faster. `State` reports `balancedLean` and `strain` for animation, camera and rumble. The values in `Tuning` were chosen for feel, not measured.
 
 ## Twist and slip angle

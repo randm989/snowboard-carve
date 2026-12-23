@@ -234,6 +234,30 @@ int main() {
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
       CHECK(b.s.fall == Fall::Collided && c.sample(b.s.pos.x, b.s.pos.y).point.z < c.hill(b.s.pos.x, b.s.pos.y) + 1, "riding into a tree: %s, and does not end up on top of it", name(b.s.fall)); }
+    { Course c(CourseId::TreeRun); int slides = 0, through = 0; double nose = 0;
+      for (const Feature& tree : c.features) {
+          if (tree.kind != Feature::Trunk || tree.x0 < 15) continue;
+          for (double off : {0.0, -0.45, 0.45}) {
+              const Ground start = c.sample(tree.x0 - 5, (tree.y0 + tree.y1) / 2 + off);
+              BoardSim up, down; up.reset(start.point, onPlane({1, 0, 0}, start.normal), 9); down.reset(start.point, onPlane({1, 0, 0}, start.normal), 9);
+              if (off == 0) {
+                  double most = 0;
+                  for (int i = 0; i < 120 && up.s.fall == Fall::None; ++i) { up.step({}, c.sample(up.s.pos.x, up.s.pos.y), c, 1.0 / 120); most = std::max(most, up.s.pos.x); }
+                  if (up.s.fall == Fall::Collided) nose = std::max(nose, most + up.tune.noseReach - tree.x0);
+              }
+              down.s.fall = Fall::WashedOut; bool in = false;
+              for (int i = 0; i < 480; ++i) {
+                  down.step({}, c.sample(down.s.pos.x, down.s.pos.y), c, 1.0 / 120);
+                  const double dx = std::max({tree.x0 - down.s.pos.x, 0.0, down.s.pos.x - tree.x1}), dy = std::max({tree.y0 - down.s.pos.y, 0.0, down.s.pos.y - tree.y1});
+                  in |= std::hypot(dx, dy) < 0.2;
+              }
+              ++slides; through += in;
+          } }
+      CHECK(nose < 0.1, "the nose stops at the bark of a tree, not inside it: %.2f m in at most", nose);
+      CHECK(through < slides / 50, "a fallen rider does not slide through trees: %d of %d", through, slides); }
+    { Course c(CourseId::Powder); BoardSim b; const Ground start = c.sample(66, 0); b.reset(start.point, onPlane({1, 0, 0}, start.normal), 7); double most = 0;
+      while (b.s.pos.x < 79 && b.s.fall == Fall::None) { const double was = b.s.sink; b.step({0, 0, 0, 0, -0.35}, c.sample(b.s.pos.x, b.s.pos.y), c, 1.0 / 120); most = std::max(most, std::fabs(b.s.sink - was)); }
+      CHECK(b.s.pos.x >= 79 && most < 0.02, "a sunk board runs onto a soft lip without a jump: %.1f cm in a step at most", most * 100); }
     // Rides on key taps like the page: 0.1 a tap, easing back, with 0.15 s to react. Sees only
     // what a player sees: the line ahead, the trees and the balance marker. Never brakes.
     struct Key {
