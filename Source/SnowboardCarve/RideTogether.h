@@ -22,6 +22,8 @@ public:
 	/** Once a frame, before the menus. */
 	void Update(bool bAtFriends);
 	const ui::FriendsView& GetView() const { return View; }
+	/** Where the friends are as last drawn, for the names over their heads. */
+	void Locate();
 
 	/** The hill the player is on is opened to friends. */
 	void Host(int32 CourseNumber, const board::Course& Course);

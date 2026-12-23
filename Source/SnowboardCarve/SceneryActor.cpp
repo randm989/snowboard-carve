@@ -19,6 +19,7 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "Scarves.h"
 #include "SnowCover.h"
 #include "StaticMeshAttributes.h"
 
@@ -253,7 +254,7 @@ void AScenery::SendShade()
 	Snow->SetShade(Shade, FVector2D(Map.x0, Map.y0), FVector2D(1.0 / (Map.columns * Map.cell), 1.0 / (Map.rows * Map.cell)));
 }
 
-void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
+void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const
 {
 	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
 	if (!Coat && Figure->GetMaterial(0))
@@ -263,6 +264,9 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
 	if (Coat)
 	{
 		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(board::daylights[Light].onRider(Map.at(At.X, At.Y))));
+		const float* Dye = scarf::of(Scarf).worn;
+		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
+		Coat->SetScalarParameterValue(TEXT("Dyed"), Scarf > 0 ? 1.0f : 0.0f); // the first is as it is painted
 	}
 }
 

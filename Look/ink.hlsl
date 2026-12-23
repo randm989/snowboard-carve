@@ -1,7 +1,7 @@
 // Turns the finished picture into ink on warm paper. The browser page and Unreal compile this same
 // text; each defines TEX, NOISE(uv), SCENE(uv) (display colour) and DEPTH(uv) (metres) first.
-// Anything dark becomes ink, pale snow becomes bare paper, white becomes white paint, and a strong
-// red is the one colour that survives. sky.hlsl goes above this text and paints whatever is SKY_FROM
+// Anything dark becomes ink, pale snow becomes bare paper, white becomes white paint, and only a strong
+// colour survives: the red scarf, and the dyes in BoardSim/core/Scarves.h that friends wear. sky.hlsl goes above this text and paints whatever is SKY_FROM
 // metres away or more.
 
 #define SKY_FROM 5500.0
@@ -117,5 +117,13 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	// The scarf keeps its colour, with ink in its folds.
 	float red = saturate((c.r - max(c.g, c.b) * 1.35) * 5.0);
 	float3 rust = lerp(float3(0.42, 0.14, 0.08), float3(0.80, 0.36, 0.25), saturate(light * 2.8 + (blot - 0.5) * 0.35));
+	// So does a friend's, in any other strong dye. Red is the one whose green outweighs its blue, and its paint is left as it was.
+	float strong = max(c.r, max(c.g, c.b)), weak = min(c.r, min(c.g, c.b));
+	red *= saturate(1.0 - 8.0 * (c.b - c.g) / max(strong, 0.01));
+	float dyed = smoothstep(0.66, 0.80, 1.0 - weak / max(strong, 0.01)) * smoothstep(0.08, 0.18, strong) * (1.0 - red);
+	float3 dye = sqrt(max(c, 0.0) / max(strong, 0.01));
+	dye = lerp(dye, float3(0.58, 0.54, 0.50), 0.22) * (0.90 - 0.30 * Lum(dye)); // paint on old paper, and none of them glaring
+	float3 worn = dye * lerp(0.45, 1.0, saturate(strong * 1.6 + (blot - 0.5) * 0.35));
+	result = lerp(result, lerp(worn, black, outline * 0.6), dyed);
 	return lerp(result, lerp(rust, black, outline * 0.6), red);
 }

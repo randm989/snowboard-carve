@@ -16,11 +16,11 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 1;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 2;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
-    struct Person { int id; std::string name; };
+    struct Person { int id; std::string name; int color = 0; };  // color: their scarf, from Scarves.h, the same on every machine
     struct Near { uint64_t address; std::string name; uint32_t self; double heard; };
 
     Company company;                      // the friends, to be stepped and drawn
@@ -47,7 +47,7 @@ public:
         name_ = clean(name);
         me_ = 0;
         next_ = 1;
-        people_ = {{0, name_}};
+        people_ = {{0, name_, 0}};
         choose(number, standing);
     }
     // For the host: everybody goes to this hill, which must be standing here already.
@@ -171,6 +171,8 @@ public:
 
     // The player's place among those here, for Company::beside.
     int seat() const { for (size_t i = 0; i < people_.size(); ++i) if (people_[i].id == me_) return int(i); return 0; }
+    // The player's own scarf; alone it is always the first.
+    int color() const { for (const Person& p : people_) if (p.id == me_) return p.color; return 0; }
     std::string nameOf(int id) const { for (const Person& p : people_) if (p.id == id) return p.name; return ""; }
     // Letters that the menus can draw.
     static std::string clean(const std::string& s) {
@@ -253,7 +255,7 @@ private:
     }
     Bytes list() const {
         Bytes b = {People, uint8_t(people_.size())};
-        for (const Person& p : people_) { b.push_back(uint8_t(p.id)); write(b, p.name); }
+        for (const Person& p : people_) { b.push_back(uint8_t(p.id)); b.push_back(uint8_t(p.color)); write(b, p.name); }
         return b;
     }
     Bytes snowy(const Bytes& b) const {
@@ -341,7 +343,10 @@ private:
         p.id = next_++;
         p.in = true;
         p.heard = now_;
-        people_.push_back({p.id, name});
+        int color = 0;  // the first that nobody wears
+        while (color + 1 < scarf::dyes && std::any_of(people_.begin(), people_.end(), [&](const Person& a) { return a.color == color; })) ++color;
+        people_.push_back({p.id, name, color});
+        company.dye(p.id, color);
         for (auto& q : peers_) q.second.wire.sendSurely(list());
         p.wire.sendSurely(hill());
         if (snow_) greet(p.id);
@@ -354,7 +359,7 @@ private:
         if (kind == People && stage_ == Joined) {
             std::vector<Person> now;
             const int many = int(r.get(1));
-            for (int i = 0; i < many && r.good; ++i) { const int id = int(r.get(1)); now.push_back({id, clean(read(r))}); }
+            for (int i = 0; i < many && r.good; ++i) { const int id = int(r.get(1)), color = int(r.get(1)) % scarf::dyes; now.push_back({id, clean(read(r)), color}); }
             if (!r.good) return false;
             const bool first = people_.empty();
             std::string words;
@@ -362,6 +367,7 @@ private:
             for (const Person& p : people_) if (!in(now, p.id)) { words = p.name + " has gone"; company.leave(p.id); }
             for (const Person& p : now) if (!first && !in(people_, p.id)) words = p.name + " is here";
             people_ = std::move(now);
+            for (const Person& p : people_) company.dye(p.id, p.color);
             if (first && !people_.empty()) words = "Riding with " + people_.front().name;
             if (!words.empty()) say(words);
             return true;

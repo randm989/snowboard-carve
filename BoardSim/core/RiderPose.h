@@ -1246,7 +1246,7 @@ private:
                 floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up);
             }
             const int steps = 1 + int(dt * 240);
-            const double h = dt / steps;
+            const double h = std::max(1e-5, dt / steps);  // never nothing, also when no time has passed
             const Vec3 last = p[0];
             const double speed = length(s.vel);
             for (int k = 1; k <= steps; ++k) {

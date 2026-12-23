@@ -429,6 +429,8 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.noteStrength = Spots->strength();
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Together ? &Together->GetView() : nullptr;
+	View.camera = &Watch;
+	View.spot = Spots->any();
 	View.found = FoundTrail;
 	return View;
 }
@@ -436,6 +438,10 @@ ui::RideView ARiderPawn::GetRideView() const
 const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 {
 	static const std::vector<ui::Vertex> Nothing;
+	if (Together)
+	{
+		Together->Locate();
+	}
 	return Course ? Ui.draw(GetRideView(), Aspect) : Nothing;
 }
 
@@ -787,7 +793,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
-	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
+	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
