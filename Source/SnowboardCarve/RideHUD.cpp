@@ -72,6 +72,11 @@ void ARideHUD::DrawHUD()
 	Label(FString::Printf(TEXT("%.0f km/h%s"), board::length(State.vel) * 3.6, State.travel < 0 ? TEXT("  switch") : TEXT("")), X, Y - 28.0f * S);
 	Label(TEXT("1-4 course   A/D lean   J/L feet   Q/E twist   R restart   G stance   T on twos   H balance marker"), 20.0f * S, 20.0f * S);
 
+	if (Rider->HasDualSense())
+	{
+		Label(TEXT("PS5 controller   left stick lean   L2/R2 feet   right stick twist   Cross restart   Triangle stance"), 20.0f * S, 68.0f * S);
+	}
+
 	const TCHAR* Reason = nullptr;
 	switch (State.fall)
 	{

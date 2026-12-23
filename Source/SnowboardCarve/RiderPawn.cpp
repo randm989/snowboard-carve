@@ -70,6 +70,12 @@ void ARiderPawn::BeginPlay()
 	}
 }
 
+void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
+{
+	DualSense.Close();
+	Super::EndPlay(Reason);
+}
+
 void ARiderPawn::ChooseCourse(int32 Number)
 {
 	CourseNumber = Number;
@@ -87,11 +93,13 @@ void ARiderPawn::ResetRide()
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Reset(Sim.s);
 	Animator.reset();
+	Feel.reset();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 }
 
 void ARiderPawn::ReadInput(double DeltaSeconds)
 {
+	DualSense.Read(DeltaSeconds);
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	if (!Player || !Player->PlayerInput)
 	{
@@ -105,11 +113,11 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 			ChooseCourse(Index + 1);
 		}
 	}
-	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom))
+	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || DualSense.WasJustPressed(dualsense::Cross))
 	{
 		ResetRide();
 	}
-	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top))
+	if (Player->WasInputKeyJustPressed(EKeys::G) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top) || DualSense.WasJustPressed(dualsense::Triangle))
 	{
 		bGoofy = !bGoofy;
 	}
@@ -139,20 +147,20 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	Keys(TwistKeys, EKeys::Q, EKeys::E, TwistRelease);
 
 	// Raw values, because the engine's default dead zone would swallow small movements.
-	const auto Stick = [&](const FKey& Key, double Otherwise)
+	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise)
 	{
 		constexpr double DeadZone = 0.08;
-		const double Raw = Player->PlayerInput->GetRawKeyValue(Key);
+		const double Raw = DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key);
 		return FMath::Abs(Raw) > DeadZone ? FMath::Sign(Raw) * (FMath::Abs(Raw) - DeadZone) / (1.0 - DeadZone) : Otherwise;
 	};
-	const auto Trigger = [&](const FKey& Key, double Otherwise)
+	const auto Trigger = [&](const FKey& Key, double Pad, double Otherwise)
 	{
-		return FMath::Clamp(FMath::Max<double>(Otherwise, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
+		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
 	};
-	RideInput.Lean = Stick(EKeys::Gamepad_LeftX, LeanKeys.Value);
-	RideInput.Twist = Stick(EKeys::Gamepad_RightX, TwistKeys.Value);
-	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, -FeetKeys.Value);
-	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, FeetKeys.Value);
+	RideInput.Lean = Stick(EKeys::Gamepad_LeftX, DualSense.Get().leftX, LeanKeys.Value);
+	RideInput.Twist = Stick(EKeys::Gamepad_RightX, DualSense.Get().rightX, TwistKeys.Value);
+	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
+	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
 }
 
 void ARiderPawn::Tick(float DeltaSeconds)
@@ -216,10 +224,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		FallTime += DeltaSeconds;
 	}
-	else
-	{
-		Rumble();
-	}
+	SendFeel(DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
@@ -243,16 +248,20 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Camera->SetWorldLocationAndRotation(Eye, FRotationMatrix::MakeFromXZ(Target - Eye, FVector::UpVector).ToQuat());
 }
 
-void ARiderPawn::Rumble()
+/** What the ground does to the board, on whichever controller is in hand. */
+void ARiderPawn::SendFeel(double DeltaSeconds)
 {
+	const board::State& State = Sim.s;
+	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
+	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
+	Feel.update(State, DeltaSeconds);
+	DualSense.Send(Feel.left, Feel.right, bHard ? 1.0 : 0.0, Strength);
+
 	APlayerController* Player = Cast<APlayerController>(GetController());
-	RumbleWait -= GetWorld()->GetDeltaSeconds();
-	if (!Player || RumbleWait > 0.0 || Sim.s.strain < 0.6)
+	RumbleWait -= DeltaSeconds;
+	if (Player && RumbleWait <= 0.0 && Strength > 0.0)
 	{
-		return;
+		RumbleWait = 0.1;
+		Player->PlayDynamicForceFeedback(static_cast<float>(Strength), 0.12f, bHard, true, bHard, true, EDynamicForceFeedbackAction::Start);
 	}
-	RumbleWait = 0.1;
-	const bool bHard = Sim.s.catching;
-	const float Strength = bHard ? 1.0f : static_cast<float>(FMath::Min(1.0, Sim.s.strain - 0.4));
-	Player->PlayDynamicForceFeedback(Strength, 0.12f, bHard, true, bHard, true, EDynamicForceFeedbackAction::Start);
 }

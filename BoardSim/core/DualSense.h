@@ -1,0 +1,61 @@
+// The PS5 controller's USB reports, as plain bytes. Standard C++17, no engine or Windows
+// dependency; whoever opens the device moves the bytes. Bluetooth uses other reports.
+#pragma once
+#include "TriggerFeel.h"
+#include <cstdint>
+#include <cstring>
+
+namespace dualsense {
+
+inline constexpr uint16_t vendor = 0x054C, products[] = {0x0CE6, 0x0DF2};  // standard, Edge
+inline constexpr int inputSize = 64, outputSize = 48;                      // report id included
+
+enum Button : uint32_t { Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80 };
+
+struct Pad {
+    double leftX = 0, rightX = 0;  // -1..1, right is positive
+    double l2 = 0, r2 = 0;         // 0..1
+    uint32_t buttons = 0;
+};
+
+inline bool read(const uint8_t* report, int size, Pad& pad) {
+    if (size < inputSize || report[0] != 0x01) return false;
+    const auto stick = [](uint8_t v) { return std::max(-1.0, (v - 128) / 127.0); };
+    pad.leftX = stick(report[1]);
+    pad.rightX = stick(report[3]);
+    pad.l2 = report[5] / 255.0;
+    pad.r2 = report[6] / 255.0;
+    pad.buttons = report[8] & 0xF0u;
+    return true;
+}
+
+// One trigger's 11 bytes: a mode, a mask of the ten zones along the pull that are active, then
+// three bits of strength for each zone. The same strength all the way, since the ground does
+// not know how far the trigger is pulled.
+inline void pack(const board::TriggerForce& force, uint8_t* out) {
+    std::memset(out, 0, 11);
+    out[0] = 0x05;  // off
+    const int level = std::min(8, int(force.strength * 8 + 0.5));
+    if (force.kind == board::TriggerForce::Slack || level < 1) return;
+    const bool chatter = force.kind == board::TriggerForce::Chatter;
+    out[0] = chatter ? 0x26 : 0x21;
+    out[1] = 0xFF;
+    out[2] = 0x03;
+    uint32_t zones = 0;
+    for (int zone = 0; zone < 10; ++zone) zones |= uint32_t(level - 1) << (3 * zone);
+    for (int i = 0; i < 4; ++i) out[3 + i] = uint8_t(zones >> (8 * i));
+    if (chatter) out[9] = uint8_t(std::min(255.0, std::max(1.0, force.hertz)));
+}
+
+// heavy and light are the two rumble motors, 0..1.
+inline void write(const board::TriggerForce& left, const board::TriggerForce& right, double heavy, double light, uint8_t* report) {
+    std::memset(report, 0, outputSize);
+    report[0] = 0x02;
+    report[1] = 0x0F;  // rumble, and both triggers
+    report[3] = uint8_t(std::min(1.0, std::max(0.0, light)) * 255);
+    report[4] = uint8_t(std::min(1.0, std::max(0.0, heavy)) * 255);
+    pack(right, report + 11);
+    pack(left, report + 22);
+}
+
+}  // namespace dualsense

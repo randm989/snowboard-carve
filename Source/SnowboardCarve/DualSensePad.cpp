@@ -1,0 +1,229 @@
+#include "DualSensePad.h"
+
+#if PLATFORM_WINDOWS
+
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include <windows.h>
+#include <cfgmgr32.h>
+#include <hidsdi.h>
+#include "Windows/HideWindowsPlatformTypes.h"
+
+/** Reads and writes run in the background, so the game never waits for the controller. */
+struct FDualSensePad::FDevice
+{
+	HANDLE File = INVALID_HANDLE_VALUE;
+	OVERLAPPED Reading = {}, Writing = {};
+	uint8 In[dualsense::inputSize] = {}, Out[dualsense::outputSize] = {};
+	bool bReading = false, bWriting = false;
+
+	explicit FDevice(HANDLE InFile) : File(InFile)
+	{
+		Reading.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
+		Writing.hEvent = CreateEventW(nullptr, 1, 0, nullptr);
+	}
+
+	~FDevice()
+	{
+		CancelIoEx(File, nullptr);
+		DWORD Count = 0;
+		if (bReading)
+		{
+			GetOverlappedResult(File, &Reading, &Count, 1); // the buffers must outlive the transfers
+		}
+		if (bWriting)
+		{
+			GetOverlappedResult(File, &Writing, &Count, 1);
+		}
+		CloseHandle(Reading.hEvent);
+		CloseHandle(Writing.hEvent);
+		CloseHandle(File);
+	}
+
+	bool StartRead()
+	{
+		bReading = ReadFile(File, In, sizeof(In), nullptr, &Reading) || GetLastError() == ERROR_IO_PENDING;
+		return bReading;
+	}
+
+	/** False once the controller is gone. */
+	template <class FTake> bool ReadAll(FTake&& Take)
+	{
+		for (int32 Index = 0; Index < 64; ++Index)
+		{
+			DWORD Count = 0;
+			if (!GetOverlappedResult(File, &Reading, &Count, 0))
+			{
+				if (GetLastError() == ERROR_IO_INCOMPLETE)
+				{
+					return true;
+				}
+				bReading = false;
+				return false;
+			}
+			Take(In, static_cast<int32>(Count));
+			if (!StartRead())
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Skipped while the last write is still going; the caller sends the newest state every frame. */
+	void Write(const uint8* Report)
+	{
+		DWORD Count = 0;
+		if (bWriting && !GetOverlappedResult(File, &Writing, &Count, 0) && GetLastError() == ERROR_IO_INCOMPLETE)
+		{
+			return;
+		}
+		bWriting = false;
+		if (FMemory::Memcmp(Out, Report, sizeof(Out)) != 0)
+		{
+			FMemory::Memcpy(Out, Report, sizeof(Out));
+			bWriting = WriteFile(File, Out, sizeof(Out), nullptr, &Writing) || GetLastError() == ERROR_IO_PENDING;
+		}
+	}
+
+	static HANDLE Open()
+	{
+		GUID Hid;
+		HidD_GetHidGuid(&Hid);
+		ULONG Length = 0;
+		if (CM_Get_Device_Interface_List_SizeW(&Length, &Hid, nullptr, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS || Length < 2)
+		{
+			return INVALID_HANDLE_VALUE;
+		}
+		TArray<WCHAR> Paths; // one after another, with an empty one at the end
+		Paths.SetNumZeroed(Length);
+		if (CM_Get_Device_Interface_ListW(&Hid, nullptr, Paths.GetData(), Length, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS)
+		{
+			return INVALID_HANDLE_VALUE;
+		}
+		for (const WCHAR* Path = Paths.GetData(); *Path; Path += wcslen(Path) + 1)
+		{
+			const HANDLE File = CreateFileW(Path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+			if (File == INVALID_HANDLE_VALUE)
+			{
+				continue; // keyboards and mice always refuse
+			}
+			if (IsDualSense(File))
+			{
+				return File;
+			}
+			CloseHandle(File);
+		}
+		return INVALID_HANDLE_VALUE;
+	}
+
+	static bool IsDualSense(HANDLE File)
+	{
+		HIDD_ATTRIBUTES Who = {};
+		Who.Size = sizeof(Who);
+		if (!HidD_GetAttributes(File, &Who) || Who.VendorID != dualsense::vendor || (Who.ProductID != dualsense::products[0] && Who.ProductID != dualsense::products[1]))
+		{
+			return false;
+		}
+		PHIDP_PREPARSED_DATA Data = nullptr;
+		if (!HidD_GetPreparsedData(File, &Data))
+		{
+			return false;
+		}
+		HIDP_CAPS Caps = {};
+		const bool bRead = HidP_GetCaps(Data, &Caps) == HIDP_STATUS_SUCCESS;
+		HidD_FreePreparsedData(Data);
+		return bRead && Caps.InputReportByteLength == dualsense::inputSize && Caps.OutputReportByteLength == dualsense::outputSize; // on a cable
+	}
+};
+
+namespace
+{
+	/** The controller answers whoever asks, so leave it alone while another window is in front. */
+	bool IsGameInFront()
+	{
+		DWORD Process = 0;
+		GetWindowThreadProcessId(GetForegroundWindow(), &Process);
+		return Process == GetCurrentProcessId();
+	}
+}
+
+void FDualSensePad::Read(double DeltaSeconds)
+{
+	Pressed = 0;
+	if (!Device)
+	{
+		Wait -= DeltaSeconds;
+		if (Wait > 0.0)
+		{
+			return;
+		}
+		Wait = 2.0;
+		const HANDLE File = FDevice::Open();
+		if (File == INVALID_HANDLE_VALUE)
+		{
+			return;
+		}
+		Device = MakeUnique<FDevice>(File);
+		if (!Device->StartRead())
+		{
+			Device.Reset();
+			return;
+		}
+		UE_LOG(LogTemp, Display, TEXT("PS5 controller connected"));
+	}
+	const bool bThere = Device->ReadAll([this](const uint8* Report, int32 Size)
+	{
+		const uint32 Before = Pad.buttons;
+		if (dualsense::read(Report, Size, Pad))
+		{
+			Pressed |= Pad.buttons & ~Before;
+		}
+	});
+	if (!bThere)
+	{
+		UE_LOG(LogTemp, Display, TEXT("PS5 controller disconnected"));
+		Device.Reset();
+	}
+	if (!bThere || !IsGameInFront())
+	{
+		Pad = dualsense::Pad();
+		Pressed = 0;
+	}
+}
+
+void FDualSensePad::Send(const board::TriggerForce& Left, const board::TriggerForce& Right, double Heavy, double Light)
+{
+	if (Device)
+	{
+		uint8 Report[dualsense::outputSize];
+		const bool bFront = IsGameInFront();
+		dualsense::write(bFront ? Left : board::TriggerForce(), bFront ? Right : board::TriggerForce(), bFront ? Heavy : 0.0, bFront ? Light : 0.0, Report);
+		Device->Write(Report);
+	}
+}
+
+void FDualSensePad::Close()
+{
+	if (Device)
+	{
+		uint8 Report[dualsense::outputSize];
+		dualsense::write({}, {}, 0.0, 0.0, Report);
+		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);
+		Device->Write(Report);
+		WaitForSingleObject(Device->Writing.hEvent, Device->bWriting ? 100 : 0);
+		Device.Reset();
+	}
+}
+
+#else
+
+struct FDualSensePad::FDevice {};
+void FDualSensePad::Read(double) {}
+void FDualSensePad::Send(const board::TriggerForce&, const board::TriggerForce&, double, double) {}
+void FDualSensePad::Close() {}
+
+#endif
+
+FDualSensePad::FDualSensePad() = default;
+FDualSensePad::~FDualSensePad() { Close(); }
+bool FDualSensePad::IsConnected() const { return Device.IsValid(); }
