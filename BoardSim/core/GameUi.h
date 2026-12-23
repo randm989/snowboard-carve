@@ -1200,15 +1200,15 @@ private:
             for (const auto& p : friends_.here) {
                 if (!p.seen) continue;
                 const Point q = at(std::max(0.0, std::min(board::Mountain::length, p.head.x)), std::max(-board::Mountain::halfWidth, std::min(board::Mountain::halfWidth, p.head.y)));
-                const double long_ = Canvas::textWidth(Body, p.name, 15);
-                Row r{q.x + 11, q.y - 9, long_ + 4, 18};
-                if (r.x + r.w > x0 + wide) r.x = q.x - 13 - long_;
+                Row r{q.x + 11, q.y - 9, Canvas::textWidth(Body, p.name, 15) + 16, 18};
+                if (r.x + r.w > x0 + wide) r.x = q.x - 9 - r.w;
                 for (size_t i = 0; i < names.size(); ++i) if (const Row& o = names[i]; r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h) { r.y = o.y + o.h; i = size_t(-1); }  // friends together stand in a list
                 names.push_back(r);
                 c_.turned(Dot, q, 18, 18, 0, paper);
                 c_.turned(Dot, q, 13, 13, 0, dyeOf(p.color));
                 c_.sprite(Solid, r.x - 2, r.y, r.w, r.h, fade(paper, 0.85));
-                c_.text(Body, p.name, r.x, r.y + 14, 15, dyeOf(p.color));
+                c_.turned(Dot, {r.x + 5, r.y + 9}, 9, 9, 0, dyeOf(p.color));  // those of friends close together hide each other
+                c_.text(Body, p.name, r.x + 12, r.y + 14, 15, ink);
             }
         }
         const std::string count = std::to_string(linesFound) + " of " + std::to_string(lines) + " lines and " + std::to_string(placesFound) + " of " + std::to_string(places) + " places found";

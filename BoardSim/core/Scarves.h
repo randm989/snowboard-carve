@@ -15,7 +15,7 @@ constexpr int dyes = 8;  // as many as Together::seats
 inline constexpr Dye dye[dyes] = {
     {"red", {0.53f, 0.20f, 0.10f}, {0.74f, 0.23f, 0.12f}},
     {"blue", {0.03f, 0.13f, 0.62f}, {0.13f, 0.30f, 0.66f}},
-    {"yellow", {0.64f, 0.52f, 0.02f}, {0.78f, 0.61f, 0.10f}},
+    {"yellow", {0.68f, 0.47f, 0.02f}, {0.78f, 0.57f, 0.09f}},
     {"green", {0.05f, 0.40f, 0.07f}, {0.17f, 0.46f, 0.20f}},
     {"purple", {0.26f, 0.05f, 0.46f}, {0.42f, 0.20f, 0.56f}},
     {"turquoise", {0.02f, 0.44f, 0.40f}, {0.08f, 0.50f, 0.50f}},
