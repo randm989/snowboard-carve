@@ -272,7 +272,7 @@ int main() {
     // Beside a tree the body ends up next to the trunk, not in it, the ride stays with it, and then it lies still.
     {
         const board::Course course(board::CourseId::TreeRun);
-        int falls = 0, inside = 0, creeping = 0, raised = 0;
+        int falls = 0, inside = 0, creeping = 0, raised = 0, twitching = 0, standing = 0;
         double strayed = 0;
         for (const board::Feature& f : course.features) {
             if (f.kind != board::Feature::Trunk || f.x0 < 40 || falls >= 60) continue;
@@ -287,12 +287,15 @@ int main() {
             sim.s.lean = falls % 4 < 2 ? 0.8 : -0.8;
             ++falls;
             Vec3 lay;
+            double fastest = 0;
             for (int i = 0; i < 600; ++i) {
                 for (int k = 0; k < 2; ++k) sim.step({}, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
                 rider.update(sim.s, {}, sim.tune, dt, false, &course);
                 rider.holdBack(sim.s, dt);
                 if (rider.ragdoll().awake) strayed = std::max(strayed, length(rider.ragdoll().middle() - sim.s.pos));
                 if (i == 420) lay = rider.ragdoll().middle();
+                if (i == 180) standing += rider.pose[Pelvis].pos.z > 0.6;
+                if (i > 480) for (int part : {Ragdoll::Deck, Ragdoll::Hips, Ragdoll::ShinL, Ragdoll::ShinR}) fastest = std::max(fastest, length(rider.ragdoll().speedOf(part)));
             }
             creeping += length(rider.ragdoll().middle() - lay) > 0.1;
             double low = 9;  // the board's lowest corner
@@ -301,6 +304,7 @@ int main() {
                 low = std::min(low, at.z - course.hill(at.x, at.y));
             }
             raised += low > 0.15;
+            twitching += fastest > 0.3;
             bool in = false;
             for (Bone b : {Pelvis, Spine3, Head}) {
                 const Vec3& p = rider.pose[b].pos;
@@ -311,6 +315,8 @@ int main() {
         }
         check(falls == 60 && inside == 0, std::to_string(inside) + " bodies came to rest inside a trunk");
         check(raised <= 1, std::to_string(raised) + " bodies came to rest with the board in the air");
+        check(standing == 0, std::to_string(standing) + " bodies were still on their feet after 3 s");
+        check(twitching <= 1, std::to_string(twitching) + " bodies were still twitching after 8 s");
         check(creeping <= 2, std::to_string(creeping) + " bodies were still creeping after 7 s");
         check(strayed < 6.5, "the ride left the body behind by " + std::to_string(strayed) + " m");
     }

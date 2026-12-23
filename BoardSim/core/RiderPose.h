@@ -108,7 +108,7 @@ public:
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
             if (fallTime_ < 0) {
-                from_ = drawn(); eased_ = {}; fallTime_ = 0; still_ = 0; fell_ = false;
+                from_ = drawn(); eased_ = {}; fallTime_ = 0; still_ = stood_ = spent_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
                 trunk_ = s.fall == board::Fall::Collided && course && trunkAhead(s, *course);
@@ -190,7 +190,7 @@ private:
 
     Figure now_, from_, speed_;
     double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
-    double pace_ = 1, luck_ = 0, still_ = 0;
+    double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
     BoardFlex flex_;
@@ -741,14 +741,15 @@ private:
             const Vec3 p = doll_.at(Ragdoll::Deck, tip);
             boardUp = std::min(boardUp, dot(p - ground(p).point, s.up));
         }
-        const bool down = boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 1.5));
-        doll_.settled = down && length(s.vel) < 0.05 && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
+        // Once held it stays held, or a small shift would let go of it and make it twitch.
+        const bool down = doll_.settled > 0.5 || (boardUp < 0.12 && ((hipsUp < 0.35 && above(Ragdoll::Deck, Board) < 0.5) || (hipsUp < 0.48 && still_ > 1.5)));
+        doll_.settled = down && length(s.vel) < (doll_.settled > 0.5 ? 0.3 : 0.05) && !s.airborne ? std::min(1.0, doll_.settled + dt / 1.2) : 0;
         const Vec3 front = doll_.turn(Ragdoll::Chest) * Vec3{0, 1, 0};
         // Feet in the air with no speed left to roll on: let them drop to the side they lean.
         const Vec3 lean = doll_.at(Ragdoll::Deck, bones[Board].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
         const Vec3 level = lean - s.up * dot(lean, s.up);
         const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
-        doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended);
+        doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended * (1 - doll_.settled));
         doll_.middleSpeed = s.vel;
         doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
     }
@@ -808,11 +809,15 @@ private:
         f.headTurn += (0.5 * std::sin((still_ - 0.9) * 1.3) - f.headTurn) * look;
 
         const double able = 1 - 0.85 * doll_.shock, trying = 0.25 + 0.75 * std::max(danger, high > 0.5 ? 1.0 : 0.0);
-        m.effort[Ragdoll::Trunk] = able * trying * (1 - 0.3 * calm);
+        m.effort[Ragdoll::Trunk] = able * trying * (1 - 0.3 * calm) * (1 - 0.8 * doll_.settled);
         m.effort[Ragdoll::Arms] = able * trying * (1 - 0.6 * calm);
+        // Down and at a stop, the legs go limp for good, or every small shift would set them kicking again.
+        spent_ = high < 0.5 && length(s.vel) < 0.3 ? spent_ + dt : 0;
         // Legs that have just given way stay gone for a while.
-        const double gone = s.fall == board::Fall::Crumpled ? smooth((1.1 - fallTime_) / 0.4) : 0;
-        m.effort[Ragdoll::Legs] = able * (0.25 + 0.5 * trying) * (1 - 0.95 * calm) * (1 - 0.95 * gone);
+        // So do those of a body brought to a stop on its feet against a trunk.
+        stood_ = doll_.blocked && high > 0.5 && speed < 1.5 ? stood_ + dt : std::max(0.0, stood_ - 0.5 * dt);
+        const double gone = std::max(s.fall == board::Fall::Crumpled ? smooth((1.1 - fallTime_) / 0.4) : 0, smooth(stood_ / 0.25));
+        m.effort[Ragdoll::Legs] = able * (0.25 + 0.5 * trying) * (1 - 0.95 * calm) * (1 - 0.95 * gone) * (1 - doll_.settled) * (1 - smooth((spent_ - 1) / 0.8));
         m.effort[Ragdoll::Neckline] = std::max(able * trying, look);
         return f;
     }
