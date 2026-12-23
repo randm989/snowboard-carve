@@ -121,3 +121,67 @@ EXPORT(pose) const double* pose(double lean, double left, double right, double t
     }
     return bonesOut;
 }
+// ---------- the open mountain ----------
+static std::vector<uint8_t> given;
+static std::vector<float> many;
+EXPORT(mountainId) int mountainId() { return int(CourseId::Mountain); }
+EXPORT(room) uint8_t* room(int size) { given.assign(size_t(size), 0); return given.data(); }  // for the page to put a file in
+EXPORT(mountainLoad) int mountainLoad(const uint8_t* data, int size) {
+    const bool good = theMountain().load(data, size_t(size));
+    given = {};
+    return good;
+}
+EXPORT(trailCount) int trailCount() { return int(theMountain().trails.size()); }
+EXPORT(trail) double* trail(int i) {  // groomed, riders, points, letters in the name
+    const Trail& t = theMountain().trails[size_t(i)];
+    out[0] = t.groomed; out[1] = t.riders; out[2] = double(t.points.size()); out[3] = double(t.name.size());
+    return out;
+}
+EXPORT(trailName) const char* trailName(int i) { return theMountain().trails[size_t(i)].name.c_str(); }
+EXPORT(trailPoints) const double* trailPoints(int i) { return &theMountain().trails[size_t(i)].points[0].x; }  // x, y
+EXPORT(nearTrail) int nearTrail(double x, double y, double within) { return theMountain().nearest(x, y, within).trail; }
+// Puts the rider on a trail, already moving along it.
+EXPORT(startOn) void startOn(int i, int point, double speed) {
+    const auto& p = theMountain().trails[size_t(i)].points;
+    const size_t a = std::min(size_t(std::max(0, point)), p.size() - 7);
+    const Ground g = course->sample(p[a].x, p[a].y);
+    const Vec3 way = onPlane({p[a + 6].x - p[a].x, p[a + 6].y - p[a].y, 0}, g.normal);
+    sim.reset(g.point, way * (1 / length(way)), speed);
+    snow.reset(g.point);
+    sound.reset();
+    animator.reset();
+}
+// Height and how worn the snow is, two numbers a spot, along y first. With wide steps a narrow
+// trail would slip between the spots, so there the most worn snow nearby counts.
+EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, int ny) {
+    const Mountain& m = theMountain();
+    many.resize(size_t(nx) * size_t(ny) * 2);
+    float* p = many.data();
+    const int look = step > 0.9 && step < 5 ? int(step / 1.2) + 1 : 0;
+    for (int i = 0; i < nx; ++i) {
+        for (int j = 0; j < ny; ++j) {
+            const double x = x0 + i * step, y = y0 + j * step;
+            const Wear::Mark w = m.wear.at(x, y);
+            double worn = w.packed;
+            for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
+            *p++ = float(m.bare(x, y) + w.height);
+            *p++ = float(std::min(1.0, std::max(worn, 0.35 * m.groomed(x, y))));
+        }
+    }
+    return many.data();
+}
+EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
+// Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
+EXPORT(trees) int trees(double x, double y, double from, double to) {
+    const Mountain& m = theMountain();
+    many.clear();
+    for (int tx = Mountain::treeSquare(x - to); tx <= Mountain::treeSquare(x + to); ++tx)
+        for (int ty = Mountain::treeSquare(y - to); ty <= Mountain::treeSquare(y + to); ++ty)
+            for (const Tree& t : m.treesIn(tx, ty)) {
+                const double d = std::hypot(double(t.x) - x, double(t.y) - y);
+                if (d < from || d >= to) continue;
+                for (float v : {t.x, t.y, float(m.hill(double(t.x), double(t.y))), t.size, t.turn, float(t.kind)}) many.push_back(v);
+            }
+    return int(many.size() / 6);
+}
+EXPORT(treeList) const float* treeList() { return many.data(); }

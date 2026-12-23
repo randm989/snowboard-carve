@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
+import mountainBin from 'mountain';
 import { Look } from './look.js';
 import { hear } from './sound.js';
+import { MountainView } from './mountain.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -22,7 +24,8 @@ const WHY = ['', 'You leaned further than your edge could hold you up.',
 const NOTES = ['An even, gentle slope.',
   'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
   'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
+  'Banked turns with rollers between them. The blue bank past halfway is icy.',
+  'Three kilometres of open mountain. Leave the groomed snow and look for worn lines leading into the trees.'];
 
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
@@ -83,6 +86,8 @@ const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young',
   return g;
 });
 let courseId = 0;
+const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes, treeInk, conv);
+const MOUNTAIN = 4; // its button
 
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt) {
@@ -123,7 +128,11 @@ const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.
 function buildCourse(id) {
   courseId = id;
   world.traverse(o => { if (!o.isInstancedMesh) o.geometry?.dispose(); }); world.clear();
-  const count = sim.load(id, +$('slope').value), length = sim.courseLength();
+  const open = id === MOUNTAIN, count = sim.load(open ? mountain.id : id, +$('slope').value); mountain.show(open); look.onMountain = open; look.shared.hole.value.x = 1e9;
+  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
+  $('note').textContent = NOTES[id];
+  if (open) return;
+  const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
     snowMat, false);
   const trees = [];
@@ -137,8 +146,6 @@ function buildCourse(id) {
   forest(trees);
   if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
   for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
-  $('note').textContent = NOTES[id];
 }
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
@@ -163,7 +170,7 @@ function pose(input, dt) {
 
 // ---------- input ----------
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[0-4]$/.test(e.code)) choose(e.code === 'Digit0' ? MOUNTAIN : +e.code[5] - 1); if (e.code === 'KeyN') mountain.togglePanel(); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
@@ -211,6 +218,7 @@ let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function reset() {
   sim.reset(2);
+  if (startAt && courseId === MOUNTAIN) sim.startOn(startAt[0], startAt[1], 5);
   const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; stance();
   $('msg').hidden = true;
@@ -241,7 +249,7 @@ function draw(s, input, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(input, dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera);
+  look.update(s, camera); lookAround(s);
 
   sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
@@ -263,6 +271,16 @@ function draw(s, input, dt) {
   $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
 }
 
+// #trail=2 starts on that trail, and &at=100 that many metres along it.
+const wanted = new URLSearchParams(location.hash.slice(1));
+let startAt = wanted.has('trail') ? [+wanted.get('trail'), +(wanted.get('at') ?? 0)] : null;
+let hideFound = 0;
+function lookAround(s) {
+  const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
+  mountain.update(x, y); mountain.mark(x, y);
+  if (name) { $('found').textContent = name; $('found').hidden = false; clearTimeout(hideFound); hideFound = setTimeout(() => { $('found').hidden = true; }, 3500); }
+}
+
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -278,7 +296,7 @@ function tick(dt, input) {
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(0);
-const manual = location.hash === '#manual'; // stepped by a test instead of the clock
+addEventListener('resize', resize); resize(); tune(); choose(startAt ? MOUNTAIN : 0);
+const manual = wanted.has('manual'); // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { mountain, renderer, startAt: (trail, at) => { startAt = [trail, at]; reset(); }, choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

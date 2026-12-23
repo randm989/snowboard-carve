@@ -42,6 +42,7 @@ export class Look {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     for (let i = 0; i < side - 1; i++) for (let j = 0; j < side - 1; j++) { const a = i * side + j; index.push(a, a + 1, a + side, a + 1, a + side + 1, a + side); }
     geo.setIndex(index); this.side = side;
     this.patch = new THREE.Mesh(geo, this.snowMaterial(true)); this.patch.frustumCulled = false; this.patch.receiveShadow = true;
@@ -88,16 +89,18 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice; varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
+      s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r;` : ''}`);
-      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise; uniform vec2 centre, hole; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise; uniform vec2 centre, hole; ${HLSL}
         #define WASH(u) texture2D(noise, u)
         #define TRACK(u) texture2D(track, u).rg
-        ${snowSource}\n` + s.fragmentShader
+        ${snowSource}
+        // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
+        float PackedInk(float w, vec2 at) { return w * w * (0.10 + 0.34 * WASH(vec2(at.y * 0.8, at.x * 0.11)).g); }\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
         .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r) / 0.98;
-          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce)) * min(1.0, lit));
+          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce)) * min(1.0, lit) * (1.0 - PackedInk(vWorn, vXY)));
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
@@ -128,10 +131,12 @@ export class Look {
   }
 
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3();
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
+    const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, sim.hill(x, y), -x); ice.setX(k, sim.ice(x, y));
+      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
     }
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
@@ -139,7 +144,7 @@ export class Look {
       v.set(-slope(i * side + j0, i * side + j1, j1 - j0), 1, slope(i0 * side + j, i1 * side + j, i1 - i0)).normalize();
       n.setXYZ(i * side + j, v.x, v.y, v.z);
     }
-    p.needsUpdate = n.needsUpdate = ice.needsUpdate = true;
+    p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
   }
 
   render(scene, camera) {
