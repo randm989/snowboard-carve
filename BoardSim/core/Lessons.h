@@ -309,7 +309,7 @@ private:
 
     // ---------- running a lesson ----------
     static double dig(double v) { return v < 0 ? -1.0 : 1.0; }
-    double sideOf(Side side) const { return (goofy ? 1.0 : -1.0) * side; }  // of the board, like State::edge
+    double sideOf(Side side) const { return (goofy ? 1.0 : -1.0) * double(side); }  // of the board, like State::edge
     double easier() const { return std::min(2, misses_ / 3); }  // asks for a little less after every third miss
 
     void begin() {

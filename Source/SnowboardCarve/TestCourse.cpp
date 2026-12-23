@@ -259,10 +259,10 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons)
 	for (int32 Index = 0; Index < Lessons.markCount(); ++Index)
 	{
 		const board::LessonMark Mark = Lessons.mark(Index);
-		constexpr double Thick = 0.25;
+		constexpr double Thick = 0.25, Across = 1.2; // lines across the hill are seen almost edge on, and thin ones flicker
 		const double X0 = Mark.x - Mark.length / 2, X1 = Mark.x + Mark.length / 2, Y0 = Mark.y - Mark.width / 2, Y1 = Mark.y + Mark.width / 2;
-		Band(X0, Y0, X0 + Thick, Y1);
-		Band(X1 - Thick, Y0, X1, Y1);
+		Band(X0, Y0, X0 + Across, Y1);
+		Band(X1 - Across, Y0, X1, Y1);
 		Band(X0, Y0, X1, Y0 + Thick);
 		Band(X0, Y1 - Thick, X1, Y1);
 	}
