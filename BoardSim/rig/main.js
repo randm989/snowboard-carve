@@ -319,6 +319,9 @@ function tune() {
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); sim.slope(+$('slope').value); settle(); };
 $('reset').onclick = e => { sim.restart(); settle(); e.target.blur(); };
+const showFall = (kind, toes) => { if (read().fall) { sim.restart(); settle(); } sim.showFall(kind, toes); }; // from wherever the rider is
+['washed out', 'over-edged', 'caught edge', 'crumpled', 'collided'].forEach((name, i) => { for (const side of ['heels', 'toes']) $('show').append(new Option(`${name}, ${side}`, `${i + 1} ${side}`)); });
+$('show').onchange = e => { const [kind, side] = e.target.value.split(' '); showFall(+kind, side === 'toes' ? 1 : -1); e.target.selectedIndex = 0; e.target.blur(); };
 
 function draw(s, dt) {
   up.lerp(s.up, 1 - Math.exp(-dt / 0.05)).normalize();
@@ -388,7 +391,7 @@ const setPad = p => {
   fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
-  sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },

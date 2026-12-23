@@ -216,6 +216,8 @@ EXPORT(state) double* state() {
     return out;
 }
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
+// Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
+EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
     for (int i = 0; i < rider::BoneCount; ++i) {
@@ -229,7 +231,7 @@ EXPORT(restBones) const double* restBones() {
 EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
-    animator.update(sim.s, hands, sim.tune, dt);
+    animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     rider::tumble(animator, sim.s, *course, snow, dt);
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
