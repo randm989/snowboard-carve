@@ -72,7 +72,7 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Link, Scrub, StopBox, Deep, Steep, Save, Catch, Count };
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Steep, Save, Catch, Count };
 
     bool goofy = false;
     Device device = Device::Keyboard;
@@ -265,11 +265,11 @@ private:
              1.5, 0, true, 6, 70, 2,
              {{"Light on your {edge}. Drift.", "Lightly press your {edge}, then {back} a touch to drift toward the nose.", Heel, 3, false,
                [](const Seen& v) { return v.uphill && v.edge > 0.03 && v.across > 0.65 ? std::max(0.0, v.drift) : 0.0; },
-               [](const Seen& v) -> const char* { return v.edge <= 0.03 ? "Keep some weight on your {edge}." : !v.uphill ? "Bring the board back across: {turn}." : v.speed < 0.3 || v.edge > 0.35 ? "Lighter on your {edge}. You want to slide, not hold." : v.across > 1.35 ? "Let the nose point downhill: {back} a touch."
+               [](const Seen& v) -> const char* { return v.edge <= 0.03 ? "Keep some weight on your {edge}." : v.speed > 2.6 ? "Too quick. More weight on your {edge}." : !v.uphill ? "Bring the board back across: {turn}." : v.speed < 0.3 || v.edge > 0.35 ? "Lighter on your {edge}. You want to slide, not hold." : v.across > 1.35 ? "Let the nose point downhill: {back} a touch."
                     : v.across < 1 ? "That is enough. Hold it there: {turn} a touch." : nullptr; }, 0.08, 0.35, false, true},
               {"Now the other way.", "Lightly press your {edge}, and {far} a touch at a time until the tail points down.", Heel, 3, false,
                [](const Seen& v) { return v.uphill && v.edge > 0.03 ? std::max(0.0, -v.drift) : 0.0; },
-               [](const Seen& v) -> const char* { return v.edge <= 0.03 ? "Keep some weight on your {edge}." : v.edge > 0.35 ? "Lighter on your {edge}. You want to slide, not hold." : v.speed < 0.3 ? "Ease off your {edge} a little." : v.over ? nullptr : "Bring the tail down: {far} a touch."; }, 0.08, 0.35}}},
+               [](const Seen& v) -> const char* { return v.edge <= 0.03 ? "Keep some weight on your {edge}." : v.speed > 2.6 ? "Too quick. More weight on your {edge}." : v.edge > 0.35 ? "Lighter on your {edge}. You want to slide, not hold." : v.speed < 0.3 ? "Ease off your {edge} a little." : v.over ? nullptr : "Bring the tail down: {far} a touch."; }, 0.08, 0.35}}},
 
             {"Stop", "Turning across the hill to stop", "Light edge, turn across, then press. That stops you anywhere.",
              1.25, 2.5, false, 11, 90, 3,
@@ -286,6 +286,12 @@ private:
              1, 4.5, false, 13, 90, 2,
              {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Toe, 2, true, carve, carveFix, 0.12, 0.45},
               {"Let both go.", "Let both go together and ride away flat.", Toe, 0.6, true, flat, flatFix}}},
+
+            {"Garland", "Starting and ending a turn on one edge", "In and out of the same edge, whenever you like. Next, change edges in the middle.",
+             1, 4, false, 13, 150, 3,
+             {{"Turn on your {edge}.", "Gently press your {edge} and {lean} until you head across the hill.", Heel, 0, false, [](const Seen& v) { return v.uphill && v.edge > 0.1 ? v.across / 0.6 : 0.0; }, carveFix, 0.12, 0.45},
+              {"Flat. Let the nose fall.", "Let both go together. A flat board turns downhill by itself.", Heel, 0, false, [](const Seen& v) { return std::fabs(v.edge) < 0.08 ? 1.3 - v.across : 0.0; }, flatFix},
+              {"And again.", "Again, gently press your {edge} and {lean}.", Heel, 0.8, true, carve, carveFix, 0.12, 0.45}}},
 
             {"Link your turns", "Changing edges", "Up through flat, then over onto the new edge. That is riding.",
              1, 4.5, false, 14, 180, 4,
@@ -425,6 +431,8 @@ private:
             else if (s.strain > 0.85) want = v.edge * pull > 0 ? "Too much pull. Ease off your {edge}." : "Too much pull. Ease off your {other}.";
         }
         if (!want && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
+        // Advice fades once the lesson has been passed, so nobody comes to lean on it.
+        if (!warned && best[id_] > 0) patience *= 2.5;
         fixFor_ += dt;
         if (want == fix_) { wrongFor_ = 0; return; }
         wrongFor_ += dt;

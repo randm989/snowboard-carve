@@ -97,6 +97,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Stop: return v.step == 0 ? Want{} : brake(s, heel);
     case Lessons::HoldHeel: return v.step == 0 ? carve(s, heel, 0.35) : Want{};
     case Lessons::HoldToe: return v.step == 0 ? carve(s, toe, 0.35) : Want{};
+    case Lessons::Garland: return v.step == 1 ? Want{} : carve(s, heel, 0.35);
     case Lessons::Link: return carve(s, v.step % 2 ? toe : heel, 0.35);
     case Lessons::Scrub: case Lessons::Steep: { if (v.step == 2) { const Look l = look(s, heel); return {heel, l.angle > 0.5 || l.lean > 0.1 ? 0.14 : 0, l.angle > 0.7 ? follow(l) : 0.02, l.angle > 0.6 ? cap((-1.0 - l.turning) * 0.6, -0.6, 0) * heel : 0}; }
         return brake(s, v.step > 2 ? toe : heel, id == Lessons::Steep ? 0.6 : 0.5); }
@@ -169,15 +170,16 @@ private:
     }
 };
 // Tries until it works, up to `most`. Returns the tries it took, or 0.
-static int lesson(int id, unsigned seed, bool goofy, int most, std::string* log = nullptr) {
+static int lesson(int id, unsigned seed, bool goofy, bool keys, int most, std::string* log = nullptr) {
     Lessons lessons; lessons.goofy = goofy; lessons.choose(id);
     Beginner who(seed);
     for (int go = 1; go <= most; ++go) {
         const LessonStart at = lessons.start(); const Course course(at.course, at.steepness);
         const Ground g = course.sample(at.x, at.y);
-        BoardSim b; b.reset(g.point, onPlane(at.heading, g.normal), at.speed); who.start();
+        BoardSim b; b.reset(g.point, onPlane(at.heading, g.normal), at.speed); who.start(); Hands hands{keys, std::mt19937(seed), 0};
         for (int i = 0; i < 90 * 120 && lessons.running(); ++i) {
-            const Input in = who.act(lessons.view(), std::acos(std::min(1.0, std::fabs(b.s.heading.x))), 1 / 120.0);
+            Input in = who.act(lessons.view(), std::acos(std::min(1.0, std::fabs(b.s.heading.x))), 1 / 120.0);
+            if (keys) { const double feet = hands.move(0, in.right - in.left, 1 / 120.0); in = {hands.move(1, in.lean, 1 / 120.0), std::max(0.0, -feet), std::max(0.0, feet), hands.move(2, in.twist, 1 / 120.0)}; }
             b.step(in, course.sample(b.s.pos.x, b.s.pos.y), 1 / 120.0);
             lessons.update(b.s, 1 / 120.0);
             if (std::getenv("TRACE") && i % 60 == 0) std::printf("%d %5.1f st%d p%.2f x%5.1f v%4.1f ang%4.0f edge%5.2f lean%5.2f bal%5.2f str%.2f skid%.2f in %.2f %.2f %.2f  %s\n", go, i / 120.0, lessons.view().step, lessons.view().progress, b.s.pos.x - at.x, length(b.s.vel), std::atan2(b.s.heading.y, b.s.heading.x) * 57.3, b.s.edge, b.s.lean, b.s.balancedLean, b.s.strain, b.s.skid, in.right - in.left, in.lean, in.twist, lessons.view().fix);
@@ -192,17 +194,17 @@ static int lesson(int id, unsigned seed, bool goofy, int most, std::string* log 
 
 int main(int argc, char** argv) {
     const auto skilled = [](int id) { return [id](const State& s, const LessonView& v, double heel, double t) { return rideSkill(id, s, v, heel, t); }; };
-    if (argc > 3) { std::printf("%d\n", lesson(std::atoi(argv[1]), unsigned(std::atoi(argv[2])), false, std::atoi(argv[3]))); return 0; }  // <lesson> <person> <tries>
+    if (argc > 3) { std::printf("%d\n", lesson(std::atoi(argv[1]), unsigned(std::atoi(argv[2])), false, argc > 4, std::atoi(argv[3]))); return 0; }  // <lesson> <person> <tries>
     if (argc > 1) {  // TRACE=1 test_lessons <lesson> [k for keys] prints one ride
         const Result r = attempt(std::atoi(argv[1]), skilled(std::atoi(argv[1])), false, argc > 2);
         std::printf("%s / %s\n", r.result.c_str(), r.tip.c_str());
         return 0;
     }
 
-    std::printf("A beginner who only follows the words, up to 12 tries, 40 people:\n");
+    std::printf("A beginner who only follows the words, up to 12 tries, 40 people, half on keys:\n");
     for (int id = 0; id < Lessons::Count; ++id) {
         int done = 0, first = 0; std::vector<int> tries; std::string log;
-        for (unsigned seed = 1; seed <= 40; ++seed) { const int n = lesson(id, seed, seed % 2, 12, seed < 4 ? &log : nullptr); done += n > 0; first += n == 1; tries.push_back(n ? n : 99); }
+        for (unsigned seed = 1; seed <= 40; ++seed) { const int n = lesson(id, seed, seed % 2, seed % 4 > 1, 12, seed < 4 ? &log : nullptr); done += n > 0; first += n == 1; tries.push_back(n ? n : 99); }
         std::sort(tries.begin(), tries.end());
         CHECK(done >= 20, "%-25s %2d get there, %2d at once, half by try %d  %s", Lessons::titleOf(id), done, first, tries[20], log.substr(0, 160).c_str());
     }

@@ -126,7 +126,7 @@ EXPORT(lessonBest) int lessonBest(int i) { return lessons.best[i]; }
 EXPORT(lessonSetBest) void lessonSetBest(int i, int stars) { lessons.best[i] = stars; }
 EXPORT(lessonText) const char* lessonText(int which) {
     const LessonView& v = lessons.view();
-    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip};
+    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip, v.brief};
     return texts[which];
 }
 EXPORT(lessonView) double* lessonView() {
