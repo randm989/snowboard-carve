@@ -17,7 +17,9 @@ one() {
 	fi
 }
 export -f one
-ls BoardSim/tests/test_*.cpp | xargs -P"$(nproc)" -I{} bash -c 'one {}'
+# The slowest go first, so that none of them is left running alone at the end.
+slow='test_(together|camera|joints|friends|pose|riders)'
+{ ls BoardSim/tests/test_*.cpp | grep -E "$slow"; ls BoardSim/tests/test_*.cpp | grep -vE "$slow"; } | xargs -P"$(nproc)" -I{} bash -c 'one {}'
 for again in "$out"/*.again; do
 	[ -e "$again" ] || continue
 	name=$(basename "$again" .again)
