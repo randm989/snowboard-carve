@@ -1114,7 +1114,7 @@ private:
     void gatherUp(const board::State& s, double face, double time, double dt) {
         const Shape up = shapeOf(face);
         const double before = smooth((time - dt) / gather), after = smooth(time / gather);
-        assemble(mix(lying_, up, clamp((after - before) / std::max(1e-6, 1 - before), 0, 1)), face, true);
+        assemble(mix(lying_, up, clamp((after - before) / std::max(1e-6, 1 - before), 0, 1)), face, after);
         // Halfway between two poses is not always one a body can make, so the joints have a say.
         const Shape half = shapeOf(face);
         const Quat frame = facing(s);
@@ -1122,11 +1122,12 @@ private:
         doll_.start(world, world, {}, {}, 1.0 / 60, 150);
         doll_.awake = false;
         lying_ = body(s);
-        assemble(mix(lying_, up, smooth((time / gather - 0.5) / 0.5)), face, true);  // all of the way by the end, so that nothing jumps
+        assemble(mix(lying_, up, smooth((time / gather - 0.5) / 0.5)), face, after);  // all of the way by the end, so that nothing jumps
     }
 
-    // Bones for a Shape, with every limb at its true length and both feet on the board.
-    void assemble(Shape b, double face, bool lift = false) {
+    // Bones for a Shape, with every limb at its true length and both feet on the board. `lift` is how much
+    // of the way it is raised to clear the flat snow under the ride, which is not quite the snow it lay on.
+    void assemble(Shape b, double face, double lift = 0) {
         const auto ankle = [&](Bone foot) { return b.board.pos + b.board.turn * (seat(foot, 0, face).pos - bones[Board].rest); };
         const auto hip = [&](Bone leg) { return b.hips.pos + b.hips.turn * (bones[leg].rest - bones[Pelvis].rest); };
         for (int pass = 0; pass < 6; ++pass)
@@ -1168,10 +1169,10 @@ private:
             put(hand, elbow + b.foreArm[at] * boneWay(lower), b.foreArm[at] * about({1, 0, 0}, 0.12));
             easeArm(upper, which, true);
         }
-        if (!lift) return;
+        if (lift <= 0) return;
         double low = 0;
         for (int i = Pelvis; i < ScarfA1; ++i) low = std::min(low, pose[size_t(i)].pos.z - 0.05);
-        for (int i = Board; i < ScarfA1; ++i) pose[size_t(i)].pos.z -= low;
+        for (int i = Board; i < ScarfA1; ++i) pose[size_t(i)].pos.z -= low * lift;
     }
 
     // Where the ragdoll came to rest, as the nearest Figure, so getting up knows which way it faces.
