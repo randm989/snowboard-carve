@@ -27,10 +27,14 @@ int main() {
         if (key) in.keys = {key};
         return menu.update(in, view, 1.0 / 60);
     };
-    // The reset is held. A tap only gets a fallen rider up.
+    // Circle held down until something comes of it.
     const auto hold = [&] {
-        ui::Commands did = step(ui::Circle);
-        for (int i = 0; i < 60 && !did.back && !did.restart && !menu.paused(); ++i) { ui::MenuInput in; in.hasPad = true; in.held = ui::Circle; did = menu.update(in, view, 1.0 / 60); }
+        ui::Commands did;
+        for (int i = 0; i < 60 && !did.back && !did.restart && !menu.paused(); ++i) {
+            ui::MenuInput in;
+            in.hasPad = true; in.held = ui::Circle; in.pressed = i ? 0u : uint32_t(ui::Circle);
+            did = menu.update(in, view, 1.0 / 60);
+        }
         return did;
     };
     const auto fresh = [&] { menu.startRide(1); for (int i = 0; i < 400; ++i) step(); };

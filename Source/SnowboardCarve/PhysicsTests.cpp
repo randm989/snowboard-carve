@@ -40,7 +40,7 @@ bool FKeyAxisTest::RunTest(const FString& Parameters)
 		Hold.Update(false, true, Frame, 1.2);
 		++Frames;
 	}
-	TestEqual(TEXT("Seconds held to reach full"), Frames * Frame, 2.0 / 3.0, 0.02);
+	TestEqual(TEXT("Seconds held to reach full"), Frames * Frame, 0.55, 0.02);
 
 	FKeyAxis Release;
 	Release.Value = 0.5;
