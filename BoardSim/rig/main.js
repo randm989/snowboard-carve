@@ -5,7 +5,7 @@ import wasmBase64 from 'wasm';
 import models from 'models';
 import mountainBin from 'mountain';
 import { Look } from './look.js';
-import { hear, volume } from './sound.js';
+import { hear, around, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
 import { LifeView } from './life.js';
@@ -361,6 +361,7 @@ function lookAround(s) {
   if (name) ui.found(name);
 }
 
+const HEARD = 17; // what sim.sounds() gives: 7 loops, pitch and 9 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -369,7 +370,7 @@ function tick(dt, input) {
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  hear(doubles(sim.sounds(), 11).slice(), doubles(sim.lifeSounds(), 3));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -377,7 +378,7 @@ addEventListener('resize', resize); resize(); tune(); applySettings(); settle();
 for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
 
 // The menus go first: they say whether the ride moves.
-const QUIET = new Array(11).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+const QUIET = new Array(HEARD).fill(0); QUIET[7] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
   const now = ui.step(pad, dt);
@@ -386,6 +387,7 @@ function advance(dt) {
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 69)); // the wind goes on behind a menu
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { look.render(scene, camera); ui.draw(); }

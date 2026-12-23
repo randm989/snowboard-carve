@@ -1,4 +1,5 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
+#include "../core/Ambience.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
@@ -16,7 +17,7 @@ using namespace board;
 static BoardSim sim;
 static Snow snow;
 static SoundFeel sound;
-static double hits[3];  // the loudest of each since the page last asked
+static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
@@ -34,6 +35,7 @@ static ui::GameUi menu;
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static std::unique_ptr<Life> life;
+static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
 static double out[32];
@@ -44,10 +46,13 @@ static void raise(CourseId id, double steepness) {
     if (course && course->id == id && steep == steepness) return;
     steep = steepness;
     course = std::make_unique<Course>(id, steepness);
-    life.reset();  // it reads the scenery
+    life.reset();  // these read the scenery
+    air.reset();
     scenery = std::make_unique<Scenery>(*course);
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
+    air = std::make_unique<Ambience>(*course, *scenery);
+    air->setLight(day);
     ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
@@ -132,15 +137,27 @@ EXPORT(step) void step(double lean, double left, double right, double twist) {
     }
     spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
-    const double now[] = {sound.caught, sound.landed, sound.fell};
-    for (int i = 0; i < 3; ++i) hits[i] = std::max(hits[i], now[i]);
+    for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
-EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, caught, landed, fell
+EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then each hit
     double* p = std::copy(std::begin(sound.level), std::end(sound.level), out);
     *p++ = sound.pitch;
     std::copy(std::begin(hits), std::end(hits), p);
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
+}
+// The mountain around the ride: the loudness of each bed, where the lift is, how many voices, then each: which, loud, pan, pitch.
+EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
+    static double said[5 + 16 * 4];
+    air->music = menu.settings.music;
+    air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
+    double* p = said;
+    for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
+    *p++ = air->liftPan;
+    *p++ = double(air->heard.size());
+    for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
+    air->heard.clear();
+    return said;
 }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
@@ -451,7 +468,7 @@ EXPORT(lessonMark) double* lessonMark(int i) {
 }
 // The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(daylights[light]); life->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);

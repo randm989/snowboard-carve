@@ -1,5 +1,5 @@
 // Sends riders of rising skill down every course and reports where and why they fall.
-//   g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest [rides] [route 0-11]
+//   g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest [rides] [route, counted from 0]
 #include "../core/SoundFeel.h"
 #include "Rider.h"
 #include <array>
@@ -9,11 +9,13 @@
 using namespace playtest;
 
 static const char* const falls[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
-// Every level in play order, with the park ridden once along each of its lines.
+// Every level in play order, with the park ridden once along each of its lines. The open mountain
+// is left out: it has no one line to follow, and tests/test_mountain.cpp rides its trails.
 struct Route { const char* name; CourseId course; double line; };
 static std::vector<Route> everyRoute() {
     std::vector<Route> all;
     for (const Level& l : levels) {
+        if (l.id == CourseId::Mountain) continue;
         if (l.id != CourseId::Park) { all.push_back({l.name, l.id, 0}); continue; }
         all.push_back({"Park, the boxes", l.id, -6});
         all.push_back({"Park, the jumps", l.id, 6});
@@ -38,16 +40,18 @@ static bool savable(const BoardSim& from, const Course& course) {
     return false;
 }
 
-static Result ride(const Course& course, const Skill& skill, unsigned seed, bool lookBack, double line) {
+static Result ride(const Course& course, const Learner& learner, unsigned seed, bool lookBack, double line) {
     BoardSim b;
     const Ground start = course.sample(0, course.startY + line);
     b.reset(start.point, onPlane({1, 0, 0}, start.normal), 2);
-    Rider rider(skill, course, seed, line);
+    PilotOptions options;
+    if (line != 0) options.lane = [line](double) { return line; };
+    Rider rider(learner, course, seed, options);
     std::vector<BoardSim> past;
     std::vector<bool> warned;
     SoundFeel sound;
     Result r{};
-    for (; r.seconds < 150 && b.s.fall == Fall::None && b.s.pos.x < course.length; r.seconds += dt) {
+    for (; r.seconds < 240 && b.s.fall == Fall::None && b.s.pos.x < course.length; r.seconds += dt) {
         const Input in = rider.ride(b.s, dt);
         if (lookBack) { past.push_back(b); warned.push_back(std::max(sound.level[SoundFeel::Slipping], sound.level[SoundFeel::Biting]) > 0.25); }
         const Ground under = course.sample(b.s.pos.x, b.s.pos.y);
@@ -82,7 +86,7 @@ int main(int argc, char** argv) {
             double time = 0;
             std::vector<double> reached;
             for (int i = 0; i < rides; ++i) {
-                const Result r = ride(course, Skill::at(level / 10.0, course.id), unsigned(i), i < rides / 4, line);
+                const Result r = ride(course, Learner::at(level / 10.0), unsigned(i), i < rides / 4, line);
                 reached.push_back(r.x);
                 if (r.finished) { ++done; time += r.seconds; }
                 else if (r.fall == Fall::None) ++stuck;
@@ -105,10 +109,10 @@ int main(int argc, char** argv) {
             for (auto& [bin, n] : where[good]) { int all = 0, most = 1; for (int f = 1; f < 6; ++f) { all += n[size_t(f)]; if (n[size_t(f)] > n[size_t(most)]) most = f; } std::printf("  %d m: %d (%s)", bin * 20, all, falls[most]); }
         }
         std::printf("\nlearning one thing, from a level 0.3 rider:");
-        for (int t = -1; t < Skill::traits; ++t) {
+        for (int t = -1; t < Learner::traits; ++t) {
             int done = 0; double x = 0;
-            for (int i = 0; i < rides; ++i) { const Result r = ride(course, Skill::at(0.3, course.id, t, 1), unsigned(i), false, line); done += r.finished; x += std::min(r.x, course.length); }
-            std::printf("\n  %-24s %3.0f%% finish, %3.0f m on average", t < 0 ? "nothing" : Skill::trait(t), 100.0 * done / rides, x / rides);
+            for (int i = 0; i < rides; ++i) { const Result r = ride(course, Learner::at(0.3, t, 1), unsigned(i), false, line); done += r.finished; x += std::min(r.x, course.length); }
+            std::printf("\n  %-24s %3.0f%% finish, %3.0f m on average", t < 0 ? "nothing" : Learner::trait(t), 100.0 * done / rides, x / rides);
         }
         std::printf("\n");
     }

@@ -58,7 +58,7 @@ export class Ui {
   doubles(address, count) { return new Float64Array(this.sim.memory.buffer, address, count); }
 
   readSettings() {
-    const [swapSticks, volume, rumble] = this.doubles(this.sim.uiSettings(), 3);
+    const [swapSticks, volume, rumble] = this.doubles(this.sim.uiSettings(), 3); // the simulation itself reads the rest
     this.settings = { swapSticks: !!swapSticks, volume, rumble, keys: Array.from({ length: 7 }, (_, i) => this.text(this.sim.uiRideKey(i))) };
   }
   save() { try { localStorage.setItem(SAVED, this.text(this.sim.uiSave())); } catch { /* storage is turned off */ } }

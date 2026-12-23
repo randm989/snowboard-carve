@@ -60,7 +60,7 @@ struct Settings {
     enum View { Calm, Learning, Nothing, ViewCount };
     int view = Calm;
     bool goofy = false, onTwos = false, swapSticks = false;
-    double volume = 1, triggers = 1, rumble = 1;  // 0..1
+    double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
     std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R"};
 };
 
@@ -130,7 +130,7 @@ public:
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
         put("view", settings.view); put("goofy", settings.goofy); put("twos", settings.onTwos); put("swap", settings.swapSticks);
-        put("volume", settings.volume); put("triggers", settings.triggers); put("rumble", settings.rumble);
+        put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", course_); put("lesson", lesson_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
         for (const auto& r : records_) put(r.first, r.second);
@@ -152,6 +152,7 @@ public:
             else if (name == "twos") settings.onTwos = v > 0;
             else if (name == "swap") settings.swapSticks = v > 0;
             else if (name == "volume") settings.volume = share();
+            else if (name == "music") settings.music = share();
             else if (name == "triggers") settings.triggers = share();
             else if (name == "rumble") settings.rumble = share();
             else if (name == "course") course_ = std::max(1, std::min(board::levelCount, int(v)));
@@ -247,7 +248,7 @@ private:
         case Pause: return {"Carry on", "Start again", "Lessons", "Levels", "Settings", "Title screen"};
         case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
         case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
-        case Options_: return {"On screen", "Stance", "Sound", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Keyboard keys", "Back"};
+        case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Keyboard keys", "Back"};
         case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Start again", "Put them all back", "Back"};
         default: return {""};
         }
@@ -269,8 +270,8 @@ private:
         case Levels: rideCourse(int(board::levels[at].id) + 1, out); break;
         case Lessons: rideLesson(at, out); break;
         case Options_:
-            if (at == 7) open(Keys);
-            else if (at == 8) goBack();
+            if (at == 8) open(Keys);
+            else if (at == 9) goBack();
             else change(at, 0, out);
             break;
         case Keys:
@@ -284,7 +285,7 @@ private:
 
     // way is -1 or 1, or 0 for a plain press, which goes round.
     void change(int at, int way, Commands& out) {
-        if (screen_ != Options_ || at > 6) return;
+        if (screen_ != Options_ || at > 7) return;
         const auto slide = [&](double& v) {
             if (way == 0) v = v > 0.95 ? 0 : v + 0.25;
             else v += way * 0.1;
@@ -293,10 +294,11 @@ private:
         if (at == 0) settings.view = (settings.view + (way < 0 ? 2 : 1)) % Settings::ViewCount;
         if (at == 1) settings.goofy = !settings.goofy;
         if (at == 2) slide(settings.volume);
-        if (at == 3) slide(settings.triggers);
-        if (at == 4) slide(settings.rumble);
-        if (at == 5) settings.onTwos = !settings.onTwos;
-        if (at == 6) settings.swapSticks = !settings.swapSticks;
+        if (at == 3) slide(settings.music);
+        if (at == 4) slide(settings.triggers);
+        if (at == 5) slide(settings.rumble);
+        if (at == 6) settings.onTwos = !settings.onTwos;
+        if (at == 7) settings.swapSticks = !settings.swapSticks;
         out.settingsChanged = true;
     }
 
@@ -755,23 +757,24 @@ private:
     void drawSettings(const std::vector<std::string>& words) {
         static const char* views[] = {"Calm", "Learning", "Nothing"};
         static const char* about[] = {
-            "", "Which foot is forward. Goofy puts the toes on the left.", "Everything you hear.", "How hard the PS5 triggers push back.", "Shaking in the controller.",
+            "", "Which foot is forward. Goofy puts the toes on the left.", "Everything you hear.", "A few notes now and then. They stop whenever the board needs hearing.", "How hard the PS5 triggers push back.", "Shaking in the controller.",
             "On twos holds each pose for a moment, like the trailer.", "Which stick leans and which one twists.", "Choose your own keys.", ""};
         static const char* seen[] = {"A few words when a lesson has some. The rider, the snow and the sound tell you the rest.", "Shows the balance, the edge and your feet as you ride, to see how it all works.", "Only the hill. Lessons still say what to do."};
-        list(words, 100, 172, 52, 34, 300);
+        constexpr double pitch = 47;
+        list(words, 100, 172, pitch, 34, 300);
         const double x = 470;
-        const auto value = [&](int i, const std::string& v) { c_.text(Body, v, x, 172 + 52 * i - 3, 23, ink); };
+        const auto value = [&](int i, const std::string& v) { c_.text(Body, v, x, 172 + pitch * i - 3, 23, ink); };
         const auto bar = [&](int i, double v) {
-            const double y = 172 + 52 * i - 11;
+            const double y = 172 + pitch * i - 11;
             c_.line(StrokeThin, {x, y}, {x + 260, y}, 14, fade(ink, 0.4));
             if (v > 0.01) c_.line(StrokeFull, {x, y}, {x + 260 * v, y}, 24, ink, 0, 0.75);
             c_.text(Body, v > 0.01 ? std::to_string(int(std::lround(v * 100))) : "Off", x + 284, y + 8, 20, wash);
         };
         value(0, views[settings.view]);
         value(1, settings.goofy ? "Goofy" : "Regular");
-        bar(2, settings.volume); bar(3, settings.triggers); bar(4, settings.rumble);
-        value(5, settings.onTwos ? "On twos" : "Smoothly");
-        value(6, settings.swapSticks ? "Left twists, right leans" : "Left leans, right twists");
+        bar(2, settings.volume); bar(3, settings.music); bar(4, settings.triggers); bar(5, settings.rumble);
+        value(6, settings.onTwos ? "On twos" : "Smoothly");
+        value(7, settings.swapSticks ? "Left twists, right leans" : "Left leans, right twists");
         const int at = chosen_[Options_];
         c_.paragraph(Body, at == 0 ? seen[settings.view] : about[at], 100, 644, 20, c_.width - 200, wash);
     }
