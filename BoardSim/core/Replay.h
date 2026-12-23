@@ -53,7 +53,7 @@ struct Moment {
         for (double* v : {&s.pos.x, &s.pos.y}) *v = take(p, 3) / 100.0;
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
-        s.rut = (up - (low >= 0x20000 ? low - 0x40000 : low)) / 0x40000 / rutSteps;
+        s.rut = (up - low) / 0x40000 / rutSteps;
         for (double* v : {&s.vel.x, &s.vel.y, &s.vel.z}) *v = take(p, 2) / 100.0;
         const double yaw = take(p, 2) / turnSteps;
         s.up.x = take(p, 1) / 127.0;
