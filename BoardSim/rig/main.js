@@ -249,7 +249,9 @@ addEventListener('keydown', e => {
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
-addEventListener('blur', () => keys.clear());
+function away() { keys.clear(); if (!paused) ui.key('Escape'); } // nobody is at the controls, so hold the ride
+addEventListener('blur', away);
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
