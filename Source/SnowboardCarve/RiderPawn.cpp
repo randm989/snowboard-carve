@@ -627,7 +627,12 @@ void ARiderPawn::CoverStart(double DeltaSeconds)
 	CoveredFor += DeltaSeconds;
 	if (Course && (!bOnTheWay || CoveredFor > 12.0)) // nobody may be there to join
 	{
+		const bool bWasWhole = CoverLeft > 0.7;
 		CoverLeft = FMath::Max(0.0, CoverLeft - DeltaSeconds);
+		if (bWasWhole && CoverLeft <= 0.7 && Session.stage() == board::Together::Alone)
+		{
+			ResetRide(); // no host turned up, and the rider went off unseen
+		}
 	}
 	GAreScreenMessagesEnabled = false; // Unreal writes about its unfinished light across the picture
 	Cover->SetRenderOpacity(static_cast<float>(FMath::Min(1.0, CoverLeft / 0.7)));
