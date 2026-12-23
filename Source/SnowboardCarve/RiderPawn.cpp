@@ -821,6 +821,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		FallTime += DeltaSeconds;
 	}
 	SendFeel(DeltaSeconds);
+	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());

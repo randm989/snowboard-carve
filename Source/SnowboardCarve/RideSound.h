@@ -78,6 +78,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Bell;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Clack;
 
+	/** A little snow sliding off a branch close by. */
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Sift;
+
+	/** Somebody else's board, looped, and somebody else falling and landing. */
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Passing;
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Tumbled;
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Thumped;
+
 	/** One plucked note, the D above middle C at normal speed. */
 	UPROPERTY(Config, EditAnywhere, Category = "Music") TSoftObjectPtr<USoundBase> Pluck;
 };
@@ -103,6 +111,8 @@ public:
 	void Touch(const board::Touching& Touching) { Feel.touch(Touching); }
 	/** After each step of the simulation. Rut is board::Snow::jolt. */
 	void Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds);
+	/** Everybody else on the hill, before each Play. */
+	void Hear(std::vector<board::Other> Others);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
 	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
 	/** How loud everything is now, settings and mute included. */
@@ -126,6 +136,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // in the order of SoundFeel::Hit
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Beds;  // in the order of Ambience::Bed
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Passers; // in the order of Ambience::passing
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
 	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
 	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
