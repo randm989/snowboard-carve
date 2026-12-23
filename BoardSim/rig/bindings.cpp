@@ -220,7 +220,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         riders->struck = false;
         if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
-    if (sim.s.fall == Fall::None) {
+    if (sim.s.fall == Fall::None || sim.s.rising) {
         clock_ += 1.0 / 120;
         if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
     }
@@ -538,6 +538,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
 EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
+EXPORT(uiHold) void uiHold(int down) { menuIn.holding = down != 0; }  // the key for getting up
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
@@ -561,6 +562,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
+    else if (c.getUp) { sim.s.rising = sim.s.fall != Fall::None; placed = false; }
     else if (c.friends == ui::Commands::GoTo) {
         Vec3 at, way;
         double speed = 0;
