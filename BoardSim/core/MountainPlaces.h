@@ -39,6 +39,7 @@ public:
         council();
         boat();
         piano();
+        signposts();
     }
 
 private:
@@ -88,6 +89,35 @@ private:
     void boulder(const Spot& s, double turn, double scale) {
         put(Thing::RockTall, s, turn, scale, 0.15 * scale);
         block(s, 0.85 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
+    }
+
+    // Where two ways part, in the snow between them, with its boards across the hill.
+    void signposts() {
+        fork("Long Way Home", "East Ridge");
+        fork("Slow Sunday", "The Long Quiet");
+        fork("Slow Sunday", "Owl Light");
+    }
+    void fork(const char* run, const char* leaving) {
+        const Trail *a = nullptr, *b = nullptr;
+        for (const Trail& t : m_.trails) { if (t.name == run) a = &t; if (t.name == leaving) b = &t; }
+        if (!a || !b) return;
+        for (const Trail::Point& p : b->points) {
+            const Trail::Point* near_ = &a->points[0];
+            for (const Trail::Point& q : a->points) if (std::hypot(q.x - p.x, q.y - p.y) < std::hypot(near_->x - p.x, near_->y - p.y)) near_ = &q;
+            // Just off the edge of the run, on the side where the other way leaves.
+            const double gap = std::hypot(p.x - near_->x, p.y - near_->y);
+            Spot s;
+            double out = 2;
+            for (; out < gap - 3.5; out += 0.5) {
+                s.x = near_->x + (p.x - near_->x) * out / gap; s.y = near_->y + (p.y - near_->y) * out / gap;
+                if (m_.groomed(s.x, s.y) < 0.02 && m_.nearest(s.x, s.y, 50).away > 3.5) break;
+            }
+            if (out >= gap - 3.5) continue;
+            open(s, 6);
+            put(Thing::Signpost, s, 0, 1, 0.05);
+            block(s, 0.15, 0.15, m_.bare(s.x, s.y) + 2.1);
+            return;
+        }
     }
 
     // Reshapes the ground within r metres. shape(along, right, z) gives the new height there, and ice how icy it is.

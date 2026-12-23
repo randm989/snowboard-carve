@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, KindCount };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -45,6 +45,24 @@ public:
     std::vector<TreePlace> trees;
     Shape landMesh, cable;
 
+    // A model to stand in place of the shape made here, for models that can't be in this repository. Give it before the first
+    // Scenery is made. The bytes are "SHP1", the numbers of corners and indices, 7 floats a corner as in Vertex, and the indices.
+    static bool give(Kind kind, const uint8_t* data, size_t size) {
+        uint32_t head[3];
+        if (size < sizeof head) return false;
+        std::memcpy(head, data, sizeof head);
+        static_assert(sizeof(Shape::Vertex) == 28 && sizeof(decltype(Shape::indices)::value_type) == 4);
+        if (std::memcmp(data, "SHP1", 4) != 0 || head[1] > 100000 || head[2] > 600000 || size != sizeof head + head[1] * size_t(28) + head[2] * size_t(4)) return false;
+        Shape s;
+        s.vertices.resize(head[1]);
+        s.indices.resize(head[2]);
+        std::memcpy(s.vertices.data(), data + sizeof head, head[1] * size_t(28));
+        std::memcpy(s.indices.data(), data + sizeof head + head[1] * size_t(28), head[2] * size_t(4));
+        for (const auto i : s.indices) if (size_t(i) >= s.vertices.size()) return false;
+        given()[kind] = std::move(s);
+        return true;
+    }
+
     explicit Scenery(const Course& c) : course(c) {
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
@@ -54,6 +72,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
+        for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
             return;
@@ -362,7 +381,7 @@ private:
     }
 
     // ---------- things at the mountain's places ----------
-    static_assert(int(Piano) - int(OldChair) == int(Thing::Piano) - int(Thing::OldChair));
+    static_assert(int(Signpost) - int(OldChair) == int(Thing::Signpost) - int(Thing::OldChair));
     static Kind kindOf(Thing::Kind k) {
         if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
         return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
@@ -497,6 +516,7 @@ private:
         bar(goal, {4.3, 0.35, 0}, {4.3, 0.35, 0.035}, 0.05, 0.05, 0.02, 8);
         placeFarShapes();
     }
+    static Shape* given() { static Shape all[KindCount]; return all; }
     // A flat piece seen from both sides.
     static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
         const Vec3 n = cross(b - a, c - a);
@@ -505,6 +525,16 @@ private:
     }
     // What stands in the country beyond the ridges.
     void placeFarShapes() {
+        // A post with arrow boards that point to both sides, along y.
+        Shape& sign = shapes[Signpost];
+        box(sign, {-0.13, -0.13, -0.3}, {0.13, 0.13, 2.1}, 0.2, 0.8);
+        for (int i = 0; i < 3; ++i) {
+            const double side = i % 2 ? -1 : 1, z = 1.75 - 0.36 * i, x = -0.17;
+            slab(sign, {x, -0.25 * side, z}, {x, 0.65 * side, z}, {x, 0.65 * side, z + 0.26}, {x, -0.25 * side, z + 0.26}, 0.2, 0.2);
+            slab(sign, {x, 0.65 * side, z}, {x, 0.88 * side, z + 0.13}, {x, 0.88 * side, z + 0.13}, {x, 0.65 * side, z + 0.26}, 0.2, 0.2);
+            bar(sign, {x, -0.25 * side, z + 0.27}, {x, 0.65 * side, z + 0.27}, 0.03, 0.03, 0.8, 4);
+        }
+
         // A bush plane, its nose along x. Every part is thin enough to read as metal.
         Shape& plane = shapes[Plane];
         bar(plane, {-0.6, 0, 0}, {1.9, 0, -0.05}, 0.72, 0.62, 0.24, 8);

@@ -302,6 +302,7 @@ EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
 }
 // The mountain. Shapes 0 up are Scenery::Kind, then the land and the cable.
 static const Shape& shapeOf(int i) { return i < Scenery::KindCount ? scenery->shapes[i] : i == Scenery::KindCount ? scenery->landMesh : scenery->cable; }
+EXPORT(giveSignpost) int giveSignpost(const uint8_t* data, int size) { return Scenery::give(Scenery::Signpost, data, size_t(size)); }
 EXPORT(shapeKinds) int shapeKinds() { return Scenery::KindCount; }
 EXPORT(shapeVertices) const float* shapeVertices(int i) { return &shapeOf(i).vertices[0].x; }  // seven a vertex: position, normal, tone
 EXPORT(shapeVertexCount) int shapeVertexCount(int i) { return int(shapeOf(i).vertices.size()); }
