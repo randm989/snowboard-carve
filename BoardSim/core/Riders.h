@@ -105,7 +105,8 @@ public:
         int tick = 0;                      // steps until the ground is looked at again
         std::vector<Shape::Vertex> drawn;  // how they looked at the last pose, for those further off
         Vec3 drawnAt, drawnHand;
-        double drawnAge = 0;
+        double drawnAge = 0, left = 0;  // s since they were let go
+        bool seen = false;         // in the last picture
         std::vector<float> path;  // y at each metre of x, for those who follow
         uint32_t luck = 1;
         double random() { luck = luck * 1664525u + 1013904223u; return double(luck >> 8) / 16777216.0; }
@@ -132,6 +133,7 @@ public:
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         people_.clear();
+        leaving_.clear();
         events.clear();
         trails.clear();
         alone_ = alone;
@@ -156,6 +158,7 @@ public:
         struck = false;
         nudge = 0;
         for (size_t i = 0; i < people_.size();) if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) drop(i); else ++i;
+        leaving_.clear();
     }
 
     // After each step of the player's ride, with the same time step.
@@ -183,7 +186,7 @@ public:
             s.pos = p.before + (s.pos - p.before) * blend;
             const Vec3 off = s.pos - eye;
             const double away = length(off);
-            const bool seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
+            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
@@ -193,6 +196,16 @@ public:
             if (!seen) p.drawn.clear();
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
+        }
+        // Whoever was let go in plain sight rides on a little and thins away.
+        for (size_t i = 0; i < leaving_.size();) {
+            Person& p = *leaving_[i];
+            State& s = p.sim.s;
+            if ((p.left += dt) > 0.8) { leaving_[i] = std::move(leaving_.back()); leaving_.pop_back(); continue; }
+            s.pos = s.pos + s.vel * dt;
+            if (!s.airborne) s.pos.z = course.height(s.pos.x, s.pos.y);
+            drawGuest(p.animator, p.outfit, s, p.sink, snow, eye, 1 - p.left / 0.8);
+            ++i;
         }
     }
     // Somebody from elsewhere, such as a friend on another machine, in the same ink and with a shadow. After draw().
@@ -205,7 +218,7 @@ public:
 
 private:
     const Course& course;
-    std::vector<std::unique_ptr<Person>> people_;
+    std::vector<std::unique_ptr<Person>> people_, leaving_;
     Daylight day_ = daylights[0];
     const ShadeMap* shade_ = nullptr;
     State me_;
@@ -229,6 +242,7 @@ private:
         const int id = people_[i]->id;
         for (auto& p : people_) if (p->leader == id) { p->leader = -1; p->pupil = false; }
         trails.forget(id);
+        if (people_[i]->seen) leaving_.push_back(std::move(people_[i]));
         people_[i] = std::move(people_.back());
         people_.pop_back();
     }

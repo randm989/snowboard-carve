@@ -5,6 +5,7 @@
 #pragma once
 #include "Scenery.h"
 #include "Snow.h"
+#include <algorithm>
 #include <deque>
 
 namespace board {
@@ -29,7 +30,8 @@ public:
     int version = 0;
 
     void clear() { lines_.clear(); wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version; }
-    void forget(int who) { if (Line* l = find(who)) l->marks.clear(); }
+    // Their track goes too, once the player is too far off to see it.
+    void forget(int who) { if (Line* l = find(who)) l->over = true; }
     // The fine snow was wiped or put back as it was: lay what belongs there again.
     void relay() { for (Line& l : lines_) for (Mark& m : l.marks) m.laid = false; }
 
@@ -84,7 +86,7 @@ public:
     }
 
 private:
-    struct Line { int who = 0; std::deque<Mark> marks; Vec3 last{1e9, 0, 0}; bool broken = true; };
+    struct Line { int who = 0; std::deque<Mark> marks; Vec3 last{1e9, 0, 0}; bool broken = true, over = false; };
     std::vector<Line> lines_;
     double wait_ = 0, since_ = 0;
     Vec3 drawnAt_{1e9, 0, 0}, centre_;
@@ -98,11 +100,13 @@ private:
         ++version;
         centre_ = player;
         const Vec3 sun = day.toSun();
-        for (const Line& l : lines_) {
+        for (Line& l : lines_) {
             const Mark* from = nullptr;
             double run = 0;
+            bool near = false;
             for (const Mark& m : l.marks) {
                 const double off = std::hypot(m.pos.x - player.x, m.pos.y - player.y);
+                near = near || off < seen;
                 // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
                 if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; continue; }
                 if (!from || !m.joined) { from = &m; run = 0; continue; }
@@ -112,7 +116,9 @@ private:
                 from = &m;
                 run = 0;
             }
+            if (l.over && !near) l.marks.clear();
         }
+        lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [](const Line& l) { return l.over && l.marks.empty(); }), lines_.end());
     }
     void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
