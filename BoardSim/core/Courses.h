@@ -94,11 +94,11 @@ public:
     // The hill without its features.
     double hill(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
-        double z = -dropTo(x) - l_.tilt(x) * y;
+        double z = -dropTo(x) - l_.tilt(x) * y + rim(y);
         const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
         if (bank != 0) {
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
-            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (rise - wide / 2);
+            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + 12 * (1 - std::exp(-(rise - wide) / 12)));
         }
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
@@ -177,15 +177,22 @@ private:
         t = std::max(0.0, std::min(1.0, t));
         return t * t * (3 - 2 * t);
     }
+    // The run lies in a shallow valley: past its edge the snow curves up, and gravity turns riders back.
+    static double rim(double y) {
+        const double out = std::fabs(y) - (halfWidth - 7), curved = 10, steep = 0.35;
+        return out <= 0 ? 0 : out < curved ? steep * out * out / (2 * curved) : steep * (out - curved / 2);
+    }
+
     static double cover(const Patch& p, double x, double y) {
-        const double in = std::min(std::min(x - p.x0, p.x1 - x), std::min(y - p.y0, p.y1 - y));  // blends across its edge
+        const double u = x + 2.2 * std::sin(y * 0.31 + p.x0) + 0.9 * std::sin(y * 0.83), v = y + 2.2 * std::sin(x * 0.27 + p.y0);  // ragged, as if wind-scoured
+        const double in = std::min(std::min(u - p.x0, p.x1 - u), std::min(v - p.y0, p.y1 - v));  // blends across its edge
         return p.amount * ease(in / p.blend + 0.5);
     }
 
-    // Drop per metre. After the finish the hill levels off and then climbs, to bring riders to rest.
+    // Drop per metre. After the finish the hill levels off and then climbs to a crest, to bring riders to rest.
     double fallAt(double x) const {
-        const double level = 1 - ease((x - length - 5) / 35), up = ease((x - length - 40) / 50);
-        return std::tan(l_.pitch(x) * steepness_ / 57.29578) * level - 0.14 * up;
+        const double level = 1 - ease((x - length - 5) / 35), up = (0.2 * ease((x - length - 30) / 30) + 0.25 * ease((x - length - 55) / 30)) * (1 - ease((x - length - 102) / 18));
+        return std::tan(l_.pitch(x) * steepness_ / 57.29578) * level - up;
     }
     double dropTo(double x) const {
         if (x <= 0) return fallAt(0) * x;
@@ -232,6 +239,7 @@ private:
     }
 
     void putPoles() {
+        poles = l_.poles;
         if (l_.marked)
             for (double x = 14; x < length; x += 13.75)
                 for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});

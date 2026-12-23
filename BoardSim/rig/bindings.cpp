@@ -90,6 +90,15 @@ static void returnToSpot() {
     hands = {};
     advice.clear();
 }
+// For pictures: a course by its number from 1, and a rider somewhere down its line.
+EXPORT(lookAt) void lookAt(int number, double x, double speed) {
+    chooseCourse(number);
+    const double y = course->trackCentre(x);
+    place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
+    facing = sim.s.heading;
+}
+EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
+EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
 EXPORT(restart) void restart() { resetRide(); }
 EXPORT(slope) void setSlope(double times) { slope = times; if (lessons.current() < 0) chooseCourse(int(course->id) + 1); }
 EXPORT(top) void top() { resetRide(); }
