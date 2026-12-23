@@ -47,6 +47,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 
 	float blot = WASH(xy * 0.23).r, grain = WASH(xy * 1.9).b;
 	float value = 0.8;
+	float sunlit = saturate(dot(up, toSun) / toSun.z), steep = smoothstep(0.02, 0.16, 1.0 - up.z);
+	float shaded = steep * (1.0 - sunlit); // a bank turned from the sun: big, and near the rider for a long time
 
 	// Long dry strokes down the hill. They are the snow's texture and what shows the speed.
 	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
@@ -61,7 +63,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	{
 		float worn = 0.0;
 		for (int i = 0; i < 6; i++) { worn = max(worn, OldTrack(xy, float(i) + 1.0, 0.55 + 0.45 * grain)); }
-		value -= 0.16 * oldTracks * worn * fresh * smoothstep(70.0, 30.0, away) * (1.0 - ice);
+		value -= 0.16 * oldTracks * worn * (1.0 - 0.7 * shaded) * fresh * smoothstep(70.0, 30.0, away) * (1.0 - ice);
 	}
 	if (away < 30.0) { value -= 0.34 * Crumbs(xy, normalize(toSun.xy)) * fresh * smoothstep(30.0, 14.0, away) * (1.0 - ice); }
 	// Loose snow blowing low across the hill in thin veils, slower than a rider.
@@ -70,9 +72,9 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value += 0.13 * smoothstep(0.52, 0.86, veil) * smoothstep(90.0, 40.0, away);
 	// Steep banks take a wash, and so does ground that rises toward the rider, so that a
 	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
-	float sunlit = saturate(dot(up, toSun) / toSun.z);
 	float wash = (0.80 + 0.20 * blot) * lerp(0.1, 1.0, sunlit);
-	value -= 0.17 * smoothstep(0.02, 0.16, 1.0 - up.z) * wash;
+	value -= 0.17 * steep * wash;
+	value += 0.16 * shaded; // so it stays a pale wash and does not outweigh the rest of the picture
 	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
 	// Ice is a scraped, darker sheen.
