@@ -807,12 +807,6 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.sunk = Course->GetSnow()->GetSink();
 	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
-	const board::Vec3 Lay = State.pos;
-	Animator.holdBack(Sim.s, DeltaSeconds);
-	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along
-	{
-		PreviousPosition = ToUnreal(State.pos);
-	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
@@ -831,6 +825,12 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->Follow(Camera->GetComponentLocation());
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	const board::Vec3 Lay = State.pos;
+	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last
+	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along
+	{
+		PreviousPosition = ToUnreal(State.pos);
+	}
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());

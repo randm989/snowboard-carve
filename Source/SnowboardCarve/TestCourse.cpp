@@ -228,6 +228,18 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 			Sheet.FlatTriangle(AlongY, Both, AlongX, ToneOf(AlongY), ToneOf(Both), ToneOf(AlongX));
 		}
 	}
+	if (Feature.kind == board::Feature::Ramp || Feature.kind == board::Feature::Lead)
+	{
+		// The fine snow takes the place of a jump inside its rim, so that tracks on it are dents too. See Course::snowTop.
+		for (int32 Index = 0; Index < Sheet.Points.Num(); ++Index)
+		{
+			const double X = Sheet.Points[Index].X / 100.0, Y = Sheet.Points[Index].Y / 100.0;
+			if (X > X0 + 0.01 && X < X1 - 0.01 && Y > Y0 + 0.01 && Y < Y1 - 0.01)
+			{
+				Sheet.Colors[Index].G = 0;
+			}
+		}
+	}
 	// A rock carries its own tones, unless the settings name a material for it.
 	const URideLook* Look = GetDefault<URideLook>();
 	UMaterialInterface* Toned = Look->Rock.IsNull() ? Look->Prop.LoadSynchronous() : nullptr;

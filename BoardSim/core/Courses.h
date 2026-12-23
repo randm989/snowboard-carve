@@ -179,6 +179,15 @@ public:
     }
 
     double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
+    // The top of the snow that tracks are drawn in: the hill, and the jumps built on it but for their last 10 cm,
+    // where the sides that a host draws come down.
+    double snowTop(double x, double y) const {
+        const int f = mountain ? -1 : featureAt(x, y);
+        if (f < 0) return hill(x, y);
+        const Feature& shape = features[size_t(f)];
+        const bool snow = shape.kind == Feature::Ramp || shape.kind == Feature::Lead;
+        return snow && x > shape.x0 + 0.1 && x < shape.x1 - 0.1 && y > shape.y0 + 0.1 && y < shape.y1 - 0.1 ? heightOn(f, x, y) : hill(x, y);
+    }
 
     Surface surfaceAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
