@@ -117,6 +117,7 @@ public:
         at.course = p.course;
         at.steepness = p.steepness;
         at.x = p.x;
+        at.y = p.y * (goofy ? -1 : 1);
         at.speed = p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -232,6 +233,7 @@ private:
         Step step[5];
         CourseId course = CourseId::BunnyHill;
         double x = 20;          // m down the course where it starts
+        double y = 0;           // m to the side of the middle that a heel edge turns away from
     };
 
     // Words in braces are filled in for the device, the stance and the way the board is running:
@@ -411,10 +413,20 @@ private:
              {{"Weight on your front foot {front}.", "Stand on your front foot: {front}.", Heel, 0.5, true, [](const Seen& v) { return v.back < -0.5 ? 1.0 : 0.0; },
                [](const Seen&) -> const char* { return "More onto your front foot: {front}."; }}}},
 
-            {"Ride off your back foot", "A light nose takes the bumps", "Weight behind, nose light. It rides smoother and turns slower.",
-             1, 4.5, false, 14, 180, 1,
-             {{"Weight on your back foot {sit}.", "Sit onto your back foot: {sit}.", Heel, 0.5, true, [](const Seen& v) { return v.back > 0.5 ? 1.0 : 0.0; },
-               [](const Seen&) -> const char* { return "More onto your back foot: {sit}."; }}}},
+            {"Ride off your back foot", "A light nose takes the bumps", "Weight behind, nose light: a smoother ride that turns slowly. Stand centred again to turn sooner.",
+             1, 6, false, 18, 135, 4,
+             {{"Stand centred. Feel the bumps.", "Hands off. Stand centred and feel the bumps come up through your legs.", Heel, 20, false,
+               [](const Seen& v) { return std::fabs(v.back) < 0.25 ? v.speed : 0.0; },
+               [](const Seen&) -> const char* { return "Stand centred for now. Let the stick go."; }},
+              {"Now sit back {sit}.", "Now sit onto your back foot: {sit}.", Heel, 0.5, true, [](const Seen& v) { return v.back > 0.6 ? 1.0 : 0.0; },
+               [](const Seen&) -> const char* { return "Further onto your back foot: {sit}."; }},
+              {"Stay back. The nose soaks it up.", "Stay back and stand flat. The light nose meets each bump first.", Heel, 25, false,
+               [](const Seen& v) { return v.back > 0.6 ? v.speed : 0.0; },
+               [](const Seen& v) -> const char* { return v.back < 0.65 ? "Further onto your back foot: {sit}." : std::fabs(v.edge) > 0.12 ? "Take the weight off your feet." : nullptr; }, 0, 0, false, true},
+              {"Still back. {Turn}. It comes slowly.", "Still on your back foot, lightly press your {edge} and {lean}, then {turn}. Give it time.", Heel, 0, false,
+               [](const Seen& v) { return v.uphill && v.back > 0.5 ? v.across / 0.85 : 0.0; },
+               [](const Seen& v) -> const char* { return v.back < 0.55 ? "Stay on your back foot: {sit}." : v.edge < 0.06 ? "Press your {edge} lightly, or the twist does nothing." : v.across < 0.6 ? "Keep twisting: {turn}. A heavy tail is slow." : nullptr; }, 0.08, 0.3, false, true}},
+             CourseId::Powder, 75, 16},
 
             {"Flick between the trees", "Putting the quick turn to use", "Front foot, flick, and on to the next gap.",
              1, 4.5, false, 14, 180, 1,

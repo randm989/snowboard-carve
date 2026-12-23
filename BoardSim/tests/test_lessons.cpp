@@ -115,7 +115,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Catch: { if (v.step == 0) return brake(s, heel, 0.25); return Want{}; }
     case Lessons::Soft: { Want w; w.fore = -std::min(0.95, 0.5 + 5 * s.buried); return w; }
     case Lessons::Flick: case Lessons::Trees: { Want w; w.fore = 1; return w; }
-    case Lessons::Light: { Want w; w.fore = -1; return w; }
+    case Lessons::Light: { Want w; if (v.step == 3) w = {heel, 0.25, 0.25, heel}; if (v.step > 0) w.fore = -0.8; return w; }
     default: return {};
     }
 }
