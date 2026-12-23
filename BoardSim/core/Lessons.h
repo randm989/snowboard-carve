@@ -558,7 +558,7 @@ private:
         if (edge > 0.06 || (std::fabs(m.edge) <= 0.06 && target > 0)) {  // fell toward the edge
             faultSide_ = way;
             if (m.skid > 0.5 && edge > 0.2) return Fault::BrokeLoose;
-            if (ago(lost + 50).edge * way > edge + 0.12) return Fault::LetGoEarly;
+            if (ago(lost + 70).edge * way > edge + 0.12) return Fault::LetGoEarly;
             return edge < 0.25 ? Fault::TooLittleEdge : Fault::TooMuchLean;
         }
         faultSide_ = dig(m.edge);  // thrown away from the edge
