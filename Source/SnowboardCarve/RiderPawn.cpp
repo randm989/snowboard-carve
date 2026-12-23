@@ -126,10 +126,12 @@ void ARiderPawn::ResetRide()
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = CameraFrom = ToUnreal(Sim.s.pos);
 	LookDirection = ToUnreal(board::onPlane({1, 0, 0}, Start.normal)).GetSafeNormal(); // downhill, also when starting sideways
+	CameraTime = 0.0;
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Animator.reset();
+	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
@@ -196,7 +198,8 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise)
 	{
 		constexpr double DeadZone = 0.08;
-		const double Raw = DualSense.IsConnected() ? Pad : Player->PlayerInput->GetRawKeyValue(Key);
+		const double Other = Player->PlayerInput->GetRawKeyValue(Key);
+		const double Raw = FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
 		return FMath::Abs(Raw) > DeadZone ? FMath::Sign(Raw) * (FMath::Abs(Raw) - DeadZone) / (1.0 - DeadZone) : Otherwise;
 	};
 	const auto Trigger = [&](const FKey& Key, double Pad, double Otherwise)
@@ -241,21 +244,30 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			ChooseLesson(Lesson - 1);
 		}
 	}
+	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
 	ReadInput(DeltaSeconds);
 
-	Accumulator += FMath::Min<double>(DeltaSeconds, 0.05);
+	Accumulator += DeltaSeconds;
 	while (Accumulator >= StepSeconds)
 	{
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		Sim.step({RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist}, Ground, StepSeconds);
+		const board::Input Input{RideInput.Lean, RideInput.Left, RideInput.Right, RideInput.Twist};
+		Sim.step(Input, Ground, StepSeconds);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
+		Coach.record(Sim.s, Input, StepSeconds);
 	}
-	if (Sim.s.fall == board::Fall::None)
+	if (Sim.s.fall != board::Fall::None)
+	{
+		Coach.goofy = bGoofy;
+		Coach.device = Lessons.device;
+		Coach.think(*Course->GetCourse(), Sim.tune, 2); // a little each frame
+	}
+	else
 	{
 		RideTime += DeltaSeconds;
 		if (FinishTime == 0.0 && Sim.s.pos.x > Course->GetCourse()->length)
@@ -302,10 +314,13 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 {
 	const FVector Moved = ToUnreal(Sim.s.pos) - CameraFrom;
 	CameraFrom = ToUnreal(Sim.s.pos);
+	CameraTime += DeltaSeconds; // a fast screen draws frames in which the ride has not moved
 	if (Sim.s.fall == board::Fall::None && board::length(Sim.s.vel) > 1.0 && !Moved.IsNearlyZero(1e-4))
 	{
-		LookDirection = FMath::Lerp(LookDirection, Moved.GetSafeNormal(), 1.0 - FMath::Exp(-DeltaSeconds / 0.45)).GetSafeNormal();
+		LookDirection = FMath::Lerp(LookDirection, Moved.GetSafeNormal(), 1.0 - FMath::Exp(-CameraTime / 0.45)).GetSafeNormal();
+		CameraTime = 0.0;
 	}
+	CameraTime = FMath::Min(CameraTime, 0.05);
 	FVector Eye = Position - LookDirection * 460.0 + FVector::UpVector * 220.0;
 	Eye.Z = FMath::Max(Eye.Z, (Course->GetCourse()->hill(Eye.X / ToCentimetres, Eye.Y / ToCentimetres) + 0.9) * ToCentimetres); // stay out of the banks
 	if (Sim.s.fall == board::Fall::CaughtEdge)
@@ -327,6 +342,11 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;
+	if (Player && !bUp && !bFellBefore)
+	{
+		Player->PlayDynamicForceFeedback(1.0f, 0.35f, true, true, true, true, EDynamicForceFeedbackAction::Start);
+	}
+	bFellBefore = !bUp;
 	if (Player && RumbleWait <= 0.0 && Strength > 0.0)
 	{
 		RumbleWait = 0.1;

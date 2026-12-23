@@ -52,6 +52,19 @@ int main() {
     CHECK(stop.last[S::Scrub] > 0.6 && stop.last[S::Hold] < 0.05 && stop.fall == Fall::None, "a stop scrubs: %.2f", stop.last[S::Scrub]);
     auto caught = ride(bunny, 0, 8, 1.8, [=](const State& s, double t) { return t < 1 ? stopping(s, t) : Input{-0.3, 0, 0.6, 0}; });
     CHECK(caught.caught > 0.5 && caught.most[S::Biting] > 0.9 && caught.fell > 0, "a catch hits hard: %.2f", caught.caught);
+    CHECK(stop.last[S::Biting] < 0.05, "a stop on a firm edge gives no false warning");
+    { // The same skid, but the edge is slowly let go. The board trips once it is flat.
+      Course c(bunny); BoardSim sim; SoundFeel sound; double warned = -1, tripped = -1;
+      const Ground start = c.sample(0, 0);
+      sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11);
+      for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
+          const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+          sim.step(t < 0.8 ? stopping(sim.s, t) : Input{sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
+          sound.update(sim.s, g.surface, 1.0 / 120);
+          if (t > 0.8 && warned < 0 && sound.level[S::Biting] > 0.4) warned = t;
+          if (t > 0.8 && tripped < 0 && sim.s.catching) tripped = t;
+      }
+      CHECK(sim.s.fall != Fall::None && warned > 0 && tripped - warned > 0.2, "easing off an edge in a fast skid warns %.2f s before it catches", tripped - warned); }
     auto jump = ride(CourseId::Park, 4, 9, 8, none);
     CHECK(jump.landed > 0 && jump.groundInAir < 0.02, "a jump is quiet but for the wind, then lands: %.2f", jump.landed);
     auto box = ride(CourseId::Park, -6, 6, 9, none);

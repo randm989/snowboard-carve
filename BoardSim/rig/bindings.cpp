@@ -1,5 +1,6 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
+#include "../core/Coach.h"
 #include "../core/Courses.h"
 #include "../core/Lessons.h"
 #include "../core/Daylight.h"
@@ -16,6 +17,7 @@ static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
+static Coach coach;
 static std::unique_ptr<Scenery> scenery;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -30,6 +32,7 @@ static void place(double x, double y, const Vec3& heading, double speed) {
     sim.reset(g.point, along * (1 / length(along)), speed);
     snow.reset(g.point);
     sound.reset();
+    coach.reset();
     animator.reset();
 }
 EXPORT(reset) void reset(double speed) { place(0, course->startY, {1, 0, 0}, speed); }
@@ -40,6 +43,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
     sim.step({lean, left, right, twist}, g, 1.0 / 120);
     lessons.update(sim.s, 1.0 / 120);
+    coach.record(sim.s, {lean, left, right, twist}, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
     const double now[] = {sound.caught, sound.landed, sound.fell};
@@ -169,7 +173,16 @@ static void placeForLesson(bool build) {
     if (build) load(int(at.course), at.steepness);
     place(at.x, at.y, at.heading, at.speed);
 }
-EXPORT(lessonSetup) void lessonSetup(int goofy, int device) { lessons.goofy = goofy != 0; lessons.device = Device(device); }
+EXPORT(lessonSetup) void lessonSetup(int goofy, int device) { lessons.goofy = goofy != 0; lessons.device = Device(device); coach.goofy = goofy != 0; coach.device = Device(device); }
+// After a fall: what would have saved it, or nothing.
+EXPORT(coachLine) const char* coachLine() { return coach.advise(*course, sim.tune).line.c_str(); }
+EXPORT(coachGlimpses) int coachGlimpses() { return int(coach.glimpses()); }
+EXPORT(coachGlimpse) double* coachGlimpse(int i) {
+    const Glimpse g = coach.glimpse(size_t(i));
+    const double v[] = {g.before, g.lean, g.matched, g.saved};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(lessonChoose) void lessonChoose(int i) { lessons.choose(i); placeForLesson(true); }
 EXPORT(lessonNext) void lessonNext() { lessons.next(); placeForLesson(true); }
 EXPORT(lessonRetry) void lessonRetry() { lessons.retry(); placeForLesson(false); }
@@ -181,7 +194,7 @@ EXPORT(lessonBest) int lessonBest(int i) { return lessons.best[i]; }
 EXPORT(lessonSetBest) void lessonSetBest(int i, int stars) { lessons.best[i] = stars; }
 EXPORT(lessonText) const char* lessonText(int which) {
     const LessonView& v = lessons.view();
-    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip};
+    const char* const texts[] = {v.title, v.say, v.fix, v.result, v.tip, v.brief};
     return texts[which];
 }
 EXPORT(lessonView) double* lessonView() {

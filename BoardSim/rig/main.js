@@ -4,6 +4,7 @@ import wasmBase64 from 'wasm';
 import models from 'models';
 import { Look } from './look.js';
 import { hear } from './sound.js';
+import { drawFall } from './lookback.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -19,7 +20,7 @@ const $ = id => document.getElementById(id);
 const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
 const WHY = ['', 'You leaned further than your edge could hold you up.',
   'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
+  'Your legs could not soak up the drop.', 'Trees and the sides of boxes stop you dead.'];
 // Every level in core/Courses.h, in play order. The number is its CourseId.
 const LEVELS = Array.from({ length: sim.levelCount() }, (_, i) => ({ id: sim.levelId(i), name: words(sim.levelText(i, 1)), note: words(sim.levelText(i, 3)) }));
 for (const l of LEVELS) { const b = document.createElement('button'); b.textContent = l.name; b.dataset.id = l.id; $('courses').insertBefore(b, $('note')); }
@@ -169,7 +170,7 @@ function runLift(seconds) { stand(chairs, sim.chairs(seconds), chairs.count); }
 // Draws the course the simulation has just loaded.
 function buildCourse(id, steepness, count) {
   if (built === id + ',' + steepness) return;
-  built = id + ',' + steepness;
+  built = id + ',' + steepness; look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const length = sim.courseLength();
   sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
@@ -234,7 +235,7 @@ function pose(input, dt) {
 // ---------- input ----------
 const keys = new Set();
 addEventListener('keydown', e => {
-  if ((e.target.tagName === 'INPUT' && e.code !== 'KeyR') || e.ctrlKey || e.metaKey) return;
+  if (e.ctrlKey || e.metaKey || (e.target.tagName === 'INPUT' && /^(Arrow|Page|Home|End|Tab)/.test(e.code))) return; // a slider that was just moved keeps its own keys
   keys.add(e.code); usingPad = false;
   if (e.code === 'Space') e.preventDefault();
   if (e.repeat) return;
@@ -242,6 +243,7 @@ addEventListener('keydown', e => {
   if (/^Digit[1-9]$/.test(e.code)) choose(LEVELS[+e.code[5] - 1].id);
   if (e.code === 'KeyR' || e.code === 'Space') again();
   if (e.code === 'KeyN') nextLesson();
+  if (e.code === 'KeyV' && lastFall) lookBack(!looking);
   if (e.code === 'KeyB' && lesson.active) choose(courseId);
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -278,8 +280,8 @@ function readInput(dt) {
     const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
     lean = stick(pad.axes[0], lean); twist = stick(pad.axes[2], twist);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    const down = [0, 1, 3].map(i => !!pad.buttons[i]?.pressed), hit = down.map((d, i) => d && !padWas[i]); padWas = down;
-    if (hit[0]) again(); else if (hit[1] && lesson.active) choose(courseId); else if (hit[2]) nextLesson();
+    const down = [0, 1, 3, 2].map(i => !!pad.buttons[i]?.pressed), hit = down.map((d, i) => d && !padWas[i]); padWas = down;
+    if (hit[0]) again(); else if (hit[1] && lesson.active) choose(courseId); else if (hit[2]) nextLesson(); else if (hit[3] && lastFall) lookBack(!looking);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
   // 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
@@ -303,7 +305,15 @@ function settle() { // the rider has just been put somewhere
   const s = read(), x = -s.pos.z, y = s.pos.x; up.copy(s.up); camFrom.copy(s.pos);
   camDir.copy(conv(1, 0, sim.hill(x + 1, y) - sim.hill(x, y))).normalize(); // down the hill, even when the board points across
   keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0;
-  $('msg').hidden = true; showLesson();
+  $('msg').hidden = true; saved = ''; showLesson(); lookBack(looking);
+}
+// What the coach says would have saved the last fall, and a look back at it for whoever asks.
+let saved = '', looking = false;
+function lookBack(on) {
+  looking = on;
+  const fallen = lastFall > 0 && sim.coachGlimpses() > 30;
+  $('lookback').hidden = !(on && fallen); document.body.classList.toggle('looking', on && fallen);
+  if (on && fallen) drawFall($('fall'), Array.from({ length: sim.coachGlimpses() }, (_, i) => doubles(sim.coachGlimpse(i), 4).slice()), $('goofy').checked, saved);
 }
 function choose(id) {
   if (lesson.active) { sim.lessonLeave(); drawMarks(); folded.forEach(p => { p.open = true; }); }
@@ -321,7 +331,7 @@ let folded = []; // panels that were open before the lesson
 function readLesson() {
   const v = doubles(sim.lessonView(), 14).slice(), text = i => words(sim.lessonText(i));
   return { id: v[0], progress: v[1], step: v[2], steps: v[3], active: v[4] > 0, passed: v[5] > 0, failed: v[6] > 0, good: v[7] > 0, stars: v[8], fault: v[9],
-    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4) };
+    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4), brief: text(5) };
 }
 let lesson = readLesson();
 try { const kept = JSON.parse(localStorage.getItem(KEEP)) ?? {}; for (let i = 0; i < LESSONS; i++) sim.lessonSetBest(i, Math.max(0, Math.min(3, kept[words(sim.lessonTitle(i))] | 0))); } catch {}
@@ -368,20 +378,20 @@ function showLesson() {
   $('card').className = 'p' + (l.passed ? ' passed' : l.failed ? ' failed' : l.good ? ' good' : '');
   $('doing').hidden = over; $('after').hidden = !over;
   if (!over) {
-    write('title', l.id + 1 + '. ' + l.title); write('say', l.say); write('fix', l.fix);
+    write('title', l.id + 1 + '. ' + l.title); write('say', $('learn').checked ? l.say : l.brief); write('fix', l.fix);
     $('done').style.width = l.progress * 100 + '%';
     if ($('dots').children.length !== l.steps) $('dots').replaceChildren(...Array.from({ length: l.steps }, () => document.createElement('i')));
     [...$('dots').children].forEach((d, i) => { d.className = i < l.step ? 'on' : i === l.step ? 'now' : ''; }); $('dots').hidden = l.steps < 2;
     return;
   }
-  const [button, skip, free] = [['Space', 'N', 'B'], ['✕', '△', '○'], ['A', 'Y', 'B']][device], last = l.id + 1 === LESSONS;
-  write('verdict', l.passed ? 'Got it' : l.result); write('result', l.passed ? l.result : ''); write('tip', l.tip);
+  const [button, skip, free, look] = [['Space', 'N', 'B', 'V'], ['✕', '△', '○', '□'], ['A', 'Y', 'B', 'X']][device], last = l.id + 1 === LESSONS;
+  write('verdict', l.passed ? 'Got it' : l.result); write('result', l.passed ? l.result : ''); write('tip', saved || l.tip);
   $('won').hidden = !l.passed;
   if (l.passed && !was.passed) {
     const rest = document.createElement('i'); rest.textContent = starText(3 - l.stars); $('won').replaceChildren(starText(l.stars), rest); $('won').ariaLabel = l.stars + ' of 3 stars';
     try { localStorage.setItem(KEEP, JSON.stringify(Object.fromEntries(Array.from({ length: LESSONS }, (_, i) => [words(sim.lessonTitle(i)), sim.lessonBest(i)])))); } catch {}
   }
-  write('go', l.failed ? `[${button}] try again   [${skip}] skip   [${free}] ride free` : last ? `[${button}] ride free` : `[${button}] next lesson   [${free}] ride free`);
+  write('go', l.failed ? `[${button}] try again   ${saved ? `[${look}] look back   ` : ''}[${skip}] skip   [${free}] ride free` : last ? `[${button}] ride free` : `[${button}] next lesson   [${free}] ride free`);
 }
 document.querySelectorAll('#courses button').forEach(b => { b.onclick = () => { choose(+b.dataset.id); b.blur(); }; });
 // Stance only changes which way the rider faces and what each side is called.
@@ -398,6 +408,8 @@ function tune() {
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); if (!lesson.active) choose(courseId); }; // a lesson has its own slope
 document.querySelectorAll('summary').forEach(e => { e.onclick = () => e.blur(); });
+const quiet = () => document.body.classList.toggle('quiet', !$('learn').checked);
+$('learn').onchange = e => { quiet(); showLesson(); e.target.blur(); }; quiet();
 $('twos').onchange = e => { stance(); e.target.blur(); };
 $('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
@@ -439,7 +451,7 @@ function tick(dt, input) {
   if (!s.fall) rideTime += dt;
   if (s.airborne) jump = s.airTime;
   if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
-  if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = lesson.active; rumble(1, 1, 350); }
+  if (s.fall && !lastFall) { lastFall = s.fall; saved = words(sim.coachLine()); $('why').textContent = FALLS[s.fall]; write('detail', saved || WHY[s.fall]); write('again', [`[R] go again   [V] look back`, `[✕] go again   [□] look back`, `[A] go again   [X] look back`][device]); lookBack(looking); $('msg').hidden = lesson.active; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   hear(doubles(sim.sounds(), 11));
