@@ -80,14 +80,23 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.16 + 0.34 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);
 
-	// The track: ink settles in the cut and on slopes turned from the light, and turned-up
-	// snow facing the light is white.
+	// The track. Each way of riding marks the snow its own way, and all of it comes from the heights:
+	// a glide is a shallow band between two thin lines, a carve one narrow deep cut with snow turned up
+	// beside it, a skid a wide combed scrape, a landing a deep print.
+	float deep = -here.x;
+	float pressed = smoothstep(0.001, 0.007, deep) * smoothstep(0.02, 0.16, here.y);
+	float cut = saturate(deep / 0.08); // a firm edge cuts about 6 cm
 	float turned = dot(lean, normalize(toSun.xy));
-	float cut = saturate(-here.x / 0.08); // a firm edge cuts about 6 cm
+	float rim = smoothstep(0.03, 0.14, length(lean)) * saturate(here.y * 4.0); // the sides of whatever was pressed
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
-	value -= here.y * (0.04 + 0.08 * grain) + 0.13 * smoothstep(0.08, 0.35, cut) + cut * cut * (0.05 + 0.62 * drag * (0.5 + 0.5 * blot));
-	value -= 0.65 * saturate(turned * 0.7);
-	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
+	value += pressed * (0.8 - value) * 0.7; // it wipes out the strokes and ripples that were there
+	value -= pressed * (0.15 + 0.05 * grain) + 0.15 * rim * (1.0 - 0.6 * saturate(-turned * 6.0));
+	value -= 0.06 * smoothstep(0.15, 0.45, cut) + 0.22 * smoothstep(0.35, 0.62, cut) + cut * cut * (0.05 + 0.35 * drag * (0.5 + 0.5 * blot));
+	value -= 0.50 * saturate(turned * 0.7);
+	// Turned-up snow is white paint where it faces the light, and holds a little shade behind.
+	float heap = smoothstep(0.002, 0.014, here.x) * saturate(here.y * 3.0);
+	value += heap * (0.24 * saturate(0.6 - turned * 3.0) + 0.6 * saturate(here.x));
+	value = max(value, 0.34 - 0.24 * cut); // only a deep cut goes to solid ink
 	return clamp(value, 0.06, 1.0);
 }
 

@@ -21,6 +21,7 @@ struct SnowTuning {
     double repose = 0.84;         // steepest a loose heap stands, rise over run
     double carveThrow = 0.35;     // share of pushed snow a fast, clean carve throws
     double shoveThrow = 0.65;     // share thrown by anything driven fast into the snow, across it or down
+    double comb = 0.35;           // how unevenly a skidding edge scrapes, share of its depth
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
@@ -238,6 +239,7 @@ private:
 
         const double slip = dot(s.vel, right), speed = length(s.vel);
         const double half = width / 2, reach = std::hypot(len / 2, half) + 0.05;
+        const double scrape = tune.comb * smooth(std::fabs(slip) / 1.5);
         const Vec3 n = ground.normal;
         double moved = 0;
         for (int iy = index(s.pos.y - reach); iy <= index(s.pos.y + reach); ++iy) {
@@ -248,7 +250,11 @@ private:
                 if (std::fabs(u) > len / 2 || std::fabs(v) > half + cell / 2) continue;
                 // Nose and tail curve up out of the snow.
                 const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
-                const double base = -depth + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
+                double base = -depth + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
+                // The edge is not one straight blade, so a skid is combed along the way it slides.
+                if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));
+                // A cell the board only half covers goes half as deep, or a thin line comes out in steps.
+                if (base < 0) base *= clamp((half + cell / 2 - std::fabs(v)) / cell, 0, 1);
                 const double over = at(ix, iy).height - base;
                 if (over <= 0 || !inside(ix, iy)) continue;
                 Cell& c = edit(ix, iy);
