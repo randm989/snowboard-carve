@@ -26,8 +26,7 @@ struct Trials {
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    // Tracks wait for a fix: following an old one all but stops the board.
-    bool on[Count] = {true, true, false};
+    bool on[Count] = {true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought.

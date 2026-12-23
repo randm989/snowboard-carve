@@ -29,7 +29,8 @@ struct SnowTuning {
     double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double heap = 3.5;            // how firm turned-up snow has set, against untouched snow
-    double ankles = 700;          // how firmly the feet keep the board level across a rut, N m per rad
+    double gives = 0.3;           // how far the board runs while a rut lets it down or lifts it out, m
+    double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
 };
@@ -81,7 +82,7 @@ public:
         limbs_.clear();
         airborne_ = false;
         met_.assign(met_.size(), Met{});
-        rides_ = tips_ = climbs_ = jolt = 0;
+        rides_ = carries_ = trodden_ = tips_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
@@ -111,6 +112,10 @@ public:
         metAt_ = s.pos;
         const double moved = std::hypot(gone.x, gone.y), was = rides_;
         jolt *= std::exp(-dt / 0.08);
+        // The weight on the snow, without the knocks. A knock comes from how the board rises and drops, so a board that also
+        // rose and dropped by every knock would shake itself to a stop.
+        const double weighs = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
+        carries_ = carries_ > 0 ? carries_ + (weighs - carries_) * (1 - std::exp(-dt / 0.15)) : weighs;
         const bool rutted = meet(s, ride);  // always, or on leaving a rock the board would feel its own track
         if (!felt) {
             rides_ = tips_ = climbs_ = jolt = 0;
@@ -118,15 +123,15 @@ public:
             rides_ *= std::exp(-dt / 0.15);
             tips_ = climbs_ = 0;
         } else {
-            if (rutted || rides_ != 0) bear(s, ride, g, rutted);
+            if (rutted || rides_ != 0) bear(s, ride, g, rutted, std::min(moved, 1.0), dt);
             if (!rutted && std::fabs(rides_) < 1e-4 && std::fabs(tips_) < 1e-4) rides_ = tips_ = climbs_ = 0;
         }
         if (rides_ == 0 && tips_ == 0 && climbs_ == 0) return g;
         // The slope of the path, from how far it rose on the way here.
         const double speed = length(s.vel), rise = s.airborne || moved < 1e-4 || moved > 1 ? 0 : (rides_ - was) / std::max(moved, 0.01);
         const double before = climbs_;
-        climbs_ += (clamp(rise, -tune.steep, tune.steep) * smooth(speed) - climbs_) * (1 - std::exp(-dt / 0.012));
-        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / 90));
+        climbs_ = clamp(rise, -tune.steep, tune.steep) * smooth(speed);
+        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / 45));
         g.rut = rides_ / n.z;
         g.point.z += g.rut;
         // A rut in deep snow is snow that has been pressed already, with less of it left to sink through.
@@ -360,10 +365,9 @@ private:
         edit(ix, iy) = Cell{};
     }
 
-    // How deep the lowest edge goes below where the board rests. `rests` is where a rut holds it, m
-    // from the untouched snow.
-    double sinks(const State& s, double width, double load, const Surface& on, double rests) const {
-        const double strength = tune.strength / (on.loose * on.loose * on.loose * on.loose) * (1 + std::max(0.0, -rests) / 0.03);  // pressed before, so firmer
+    // How deep the lowest edge goes below where the board rests. `trodden` is how far the snow was pressed down before, m, below 0.
+    double sinks(const State& s, double width, double load, const Surface& on, double trodden) const {
+        const double strength = tune.strength / (on.loose * on.loose * on.loose * on.loose) * (1 + std::max(0.0, -trodden) / 0.03);  // pressed before, so firmer
         const double force = load * tune.riderMass, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), len = tune.boardLength;
         // Deep enough that the pressed snow carries the load: a wedge under a tilted board, and
         // the whole base once the wedge is as wide as the board.
@@ -394,6 +398,8 @@ private:
     uint32_t pass_ = 0;
     Vec3 metAt_;
     double rides_ = 0;   // how far above or below the untouched snow the board rests, m
+    double carries_ = 0; // the load it settles under, m/s^2
+    double trodden_ = 0; // how deep the snow under it was dented before it came, on average, m, below 0
     double tips_ = 0;    // how far it is tilted, up to its right
     double climbs_ = 0;  // slope of its path
     Met& met(int ix, int iy) { return met_[size_t(iy & (metSize - 1)) * metSize + size_t(ix & (metSize - 1))]; }
@@ -422,15 +428,16 @@ private:
     }
 
     // Where the board comes to rest on what it has met.
-    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted) {
-        if (!rutted) { rides_ *= 0.7; tips_ *= 0.7; return; }
+    void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted, double moved, double dt) {
+        const double yields = 1 - std::exp(-moved / tune.gives - dt / 1.0);  // standing still it sinks in slowly
+        if (!rutted) { rides_ -= rides_ * yields; tips_ *= 0.7; trodden_ = 0; return; }
         const Vec3 n = g.normal, along = onPlane(s.heading, n), right = cross(n, along);
         const double half = ride.halfWidth, len = tune.boardLength, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), side = s.edge < 0 ? -1 : 1;
-        const double load = s.airborne ? ride.gravity : std::max(0.3 * ride.gravity, std::hypot(s.load, s.sideForce * ride.gravity));
-        const double depth = std::max(0.004, sinks(s, 2 * half, load, g.surface, rides_));
+        const double load = carries_;
         struct Spot { double u, v, base, snow, holds; };
         std::array<Spot, 512> spots;
         size_t count = 0;
+        double dented = 0;
         const double reach = std::hypot(len / 2, half);
         for (int iy = index(s.pos.y - reach); iy <= index(s.pos.y + reach); ++iy)
             for (int ix = index(s.pos.x - reach); ix <= index(s.pos.x + reach); ++ix) {
@@ -441,8 +448,14 @@ private:
                 const double u = dot(d, along), v = dot(d, right);
                 if (std::fabs(u) > len / 2 || std::fabs(v) > half) continue;
                 const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
-                spots[count++] = {u, v, -depth + u * s.trim + (half - v * side) * slope + 0.06 * tip * tip, m.height, m.height > 0 ? tune.heap : 1.0};
+                dented += std::min(0.0, double(m.height));
+                spots[count++] = {u, v, u * s.trim + (half - v * side) * slope + 0.06 * tip * tip, m.height, m.height > 0 ? tune.heap : 1.0};
             }
+        // Snow that was pressed before is firmer. That is read off the snow and not off where the board rests: the board
+        // would then rise from firm snow and drop into soft snow in turns, and lose its speed to that.
+        trodden_ = count ? dented / double(count) : 0;
+        const double depth = std::max(0.004, sinks(s, 2 * half, load, g.surface, trodden_));
+        for (size_t i = 0; i < count; ++i) spots[i].base -= depth;
         // What untouched snow would push back with, and about where.
         double push = 0, fore = 0, over = 0;
         for (size_t i = 0; i < count; ++i) { const double p = std::max(0.0, -spots[i].base); push += p; fore += p * spots[i].u; over += p * spots[i].v; }
@@ -465,7 +478,7 @@ private:
             q = clamp(q + clamp(dq, -0.1, 0.1), -0.25, 0.25);
             if (std::fabs(dz) < 1e-5 && std::fabs(dq) < 1e-5) break;
         }
-        rides_ = clamp(z, -0.6, 0.12);
+        rides_ += (clamp(z, -0.6, 0.12) - rides_) * yields;
         // More push on one side than there should be turns the board as far as the ankles let it.
         const double moment = (across - over) / push * load * tune.riderMass;
         tips_ += (clamp(moment / tune.ankles, -tune.steep, tune.steep) - tips_) * 0.35;
@@ -478,7 +491,7 @@ private:
         const double len = tune.boardLength, tilt = s.edge;
         const double loose = ground.surface.loose;
         const double slope = std::tan(std::min(std::fabs(tilt), 1.4)), side = tilt < 0 ? -1 : 1;
-        const double depth = sinks(s, width, load, ground.surface, rests);
+        const double depth = sinks(s, width, load, ground.surface, trodden_);
 
         const double slip = dot(s.vel, right), speed = length(s.vel);
         const double half = width / 2, broken = fallsIn(depth), reach = std::hypot(len / 2, half) + 0.05 + broken;
