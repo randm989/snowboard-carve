@@ -1,0 +1,100 @@
+// What a level is made of. Every level is only numbers in a Layout, read by one set of
+// equations in Courses.h; no level has code of its own there.
+#pragma once
+#include "BoardSim.h"
+#include <vector>
+
+namespace board {
+
+// A shape standing on the hill, over the rectangle x0..x1, y0..y1.
+struct Feature {
+    enum Kind { Ramp, Lead, Box, Rock, Trunk } kind;
+    double x0, x1, y0, y1;
+    double height;  // at its highest, above the hill
+    Surface surface;
+};
+
+// A number that changes down the hill. Between keys it eases from one value to the next, so it
+// is level at every key: keys at the peaks of a winding line make smooth S-bends.
+class Curve {
+public:
+    struct Key { double x, value; };
+    Curve(double value = 0) : keys_{{0, value}} {}
+    Curve(std::initializer_list<Key> keys) : Curve(std::vector<Key>(keys)) {}
+    Curve(std::vector<Key> keys) : keys_(std::move(keys)) {
+        sums_.assign(keys_.size(), 0);
+        for (size_t i = 1; i < keys_.size(); ++i) sums_[i] = sums_[i - 1] + (keys_[i].x - keys_[i - 1].x) * (keys_[i].value + keys_[i - 1].value) / 2;
+    }
+    double operator()(double x) const {
+        const size_t i = after(x);
+        if (i == 0) return keys_.front().value;
+        if (i == keys_.size()) return keys_.back().value;
+        const Key &a = keys_[i - 1], &b = keys_[i];
+        const double t = (x - a.x) / (b.x - a.x);
+        return a.value + (b.value - a.value) * t * t * (3 - 2 * t);
+    }
+    // Area under the curve from the first key to x.
+    double sum(double x) const {
+        const size_t i = after(x);
+        if (i == 0) return keys_.front().value * (x - keys_.front().x);
+        const Key& a = keys_[i - 1];
+        const double before = sums_.empty() ? 0 : sums_[i - 1];
+        if (i == keys_.size()) return before + a.value * (x - a.x);
+        const double w = keys_[i].x - a.x, t = (x - a.x) / w;
+        return before + w * (a.value * t + (keys_[i].value - a.value) * t * t * t * (1 - t / 2));
+    }
+
+private:
+    std::vector<Key> keys_;
+    std::vector<double> sums_;
+    size_t after(double x) const {
+        size_t i = 0, n = keys_.size();
+        while (n) { const size_t half = n / 2; if (keys_[i + half].x <= x) { i += half + 1; n -= half + 1; } else n = half; }
+        return i;
+    }
+};
+
+// Evenly spaced bumps right across the line, starting and ending level.
+struct Rollers { double x0; int count; double spacing, height; };
+// A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
+struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
+// A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
+struct Mound { double x, y, length, width, height; };
+// Something to tell the rider when they pass x.
+struct Section { double x; const char* name; const char* hint; };
+struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
+
+struct Layout {
+    double length = 400;          // the finish line
+    double startY = 0;
+    Curve pitch{8.0};             // steepness down the hill, degrees; negative is uphill
+    Curve line{0.0};              // middle of the ridden line, across the hill
+    Curve half{45.0};             // half the width of the ridden line
+    // Across the line the snow is flat out to `flat`, curves up to `half` and carries on straight
+    // from there. The bank is its slope at `half`, for each side.
+    Curve flat{0.0}, bankLeft{0.0}, bankRight{0.0};
+    Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
+    Curve chop{0.0};              // height of small uneven bumps
+    Curve woods{0.0};             // how thick trees stand outside the line, 0..1
+    Curve glades{0.0};            // and inside it
+    Curve rocks{0.0};             // low rocks inside it
+    unsigned seed = 11;
+    bool marked = false;          // poles down both sides of the line
+    Surface snow = surfaces::groomed;
+    std::vector<Rollers> rollers;
+    std::vector<Patch> patches;
+    std::vector<Mound> mounds;
+    std::vector<Feature> features;
+    std::vector<Section> sections;
+
+    // Park pieces. x is the lip of a jump or the near end of a box.
+    void box(double x, double y, double len, double width, double h) {
+        features.push_back({Feature::Lead, x - 6, x, y - width / 2 - 0.4, y + width / 2 + 0.4, h + 0.02, surfaces::groomed});
+        features.push_back({Feature::Box, x + 0.15, x + 0.15 + len, y - width / 2, y + width / 2, h, surfaces::metal});
+    }
+    void jump(double x, double y, double len, double h, double width = 5) {
+        features.push_back({Feature::Ramp, x - len, x, y - width / 2, y + width / 2, h, surfaces::groomed});
+    }
+};
+
+}  // namespace board

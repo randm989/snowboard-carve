@@ -227,6 +227,22 @@ int main() {
       auto q = ride(CourseId::BunnyHill, 0, 2, still, 400); CHECK(q.s.fall == Fall::None && q.jumps == 0, "bunny hill straight run: %s, %d hops", name(q.s.fall), q.jumps); }
     { int hits = 0, clear = 0; for (double y = -30; y <= 30; y += 5) { auto r = ride(CourseId::TreeRun, y, 2, still, 400); (r.s.fall == Fall::Collided ? hits : clear)++; } std::printf("info  tree run, straight down 13 lines: %d hit something, %d other\n", hits, clear); }
 
+    std::printf("\nLevels\n");
+    for (const Level& level : levels) {
+        const Course c(level.id);
+        double kink = 0, step = 0; bool in = true;
+        for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
+            const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
+            step = std::max(step, std::fabs(d - a) / (2 * e)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
+        }
+        for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -Course::halfWidth && f.y1 < Course::halfWidth;
+        bool named = !c.sections.empty() && c.sections[0].x == 0;
+        for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
+        CHECK(kink < 2 && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
+        CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
+    }
+
     std::printf("\nKnown rides, also checked inside Unreal\n");
     for (const Ride& r : rides) { const auto b = play(r); const double off = std::hypot(b.s.pos.x - r.endX, b.s.pos.y - r.endY);
       CHECK(off < 0.05 && b.s.fall == r.fall, "%s: %s, %.4f m from where it should end", r.name, name(b.s.fall), off); }
