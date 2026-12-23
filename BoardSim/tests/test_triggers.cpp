@@ -41,6 +41,8 @@ int main() {
     CHECK(out[0] == 2 && !std::memcmp(out + 22, hard, 11) && !std::memcmp(out + 11, buzz, 11), "PS5 trigger bytes, left and right in their places");
     dualsense::Pad pad;
     CHECK(dualsense::read(in, 64, pad) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == dualsense::Cross, "PS5 sticks, triggers and buttons");
+    in[8] = 0x00;
+    CHECK(dualsense::read(in, 64, pad) && pad.buttons == dualsense::Up, "PS5 D-pad up");
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

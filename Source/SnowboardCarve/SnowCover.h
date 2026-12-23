@@ -38,6 +38,10 @@ public:
 	void Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
 	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
 
+	/** For saving the snow and bringing it back. Call Restored after changing it. */
+	board::Snow& GetSnow() { return Snow; }
+	void Restored() { PatchAt = FIntPoint(MAX_int32, 0); }
+
 	/** How deep the board is, in metres. */
 	double GetSink() const { return Snow.sink; }
 

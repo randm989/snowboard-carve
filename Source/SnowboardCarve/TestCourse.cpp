@@ -196,13 +196,13 @@ UHierarchicalInstancedStaticMeshComponent* ATestCourse::AddInstances(UStaticMesh
 	return Copies;
 }
 
-void ATestCourse::ShowMarks(const board::Lessons& Lessons)
+void ATestCourse::ShowMarks(const board::Lessons& Lessons, const board::Vec3* Spot)
 {
 	if (Marks)
 	{
 		Marks->ClearAllMeshSections();
 	}
-	if (Lessons.markCount() == 0)
+	if (Lessons.markCount() == 0 && !Spot)
 	{
 		return;
 	}
@@ -224,6 +224,13 @@ void ATestCourse::ShowMarks(const board::Lessons& Lessons)
 			}
 		}
 	};
+	if (Spot)
+	{
+		for (const double Side : {-0.9, 0.9})
+		{
+			Band(Spot->x - 0.15, Spot->y + Side - 0.17, Spot->x + 0.15, Spot->y + Side + 0.17);
+		}
+	}
 	for (int32 Index = 0; Index < Lessons.markCount(); ++Index)
 	{
 		const board::LessonMark Mark = Lessons.mark(Index);

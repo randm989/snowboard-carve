@@ -8,6 +8,7 @@
 #include "KeyAxis.h"
 #include "Lessons.h"
 #include "RiderPose.h"
+#include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
@@ -52,8 +53,14 @@ public:
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();
-	/** From the top of the course, or the start of the lesson. */
+	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
+	void SaveSpot();
+	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
+	void ReturnToSpot();
+	/** What to say about saved spots, and how strongly. */
+	const board::SavedSpots& GetSpots() const { return Spots; }
 
 	/** Toes on the left. Changes which way the rider faces, not the physics. */
 	UPROPERTY(EditAnywhere, Category = "Ride") bool bGoofy = false;
@@ -63,6 +70,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
 
 private:
+	board::WholeRide GetWholeRide();
 	void Raise(board::CourseId Id, double Steepness);
 	void ReadInput(double DeltaSeconds);
 	void Pose(double DeltaSeconds, double Blend);
@@ -74,6 +82,7 @@ private:
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
 	board::Coach Coach;
+	board::SavedSpots Spots;
 	FDualSensePad DualSense;
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;

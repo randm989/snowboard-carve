@@ -26,15 +26,16 @@ kbd{display:inline-block;font:600 .82em/1.3 system-ui,sans-serif;padding:.1em .5
 .band{position:absolute;top:0;bottom:0;box-sizing:border-box;border:2px solid #3f6b3c;background:#4f6b4c55}
 @media(max-width:920px){#card,#courses{top:70px;width:calc(100vw - 32px)}.side{width:calc(50vw - 20px)}}
 #msg{max-width:440px}#msg #again{margin-top:10px;font-size:14px;white-space:pre-wrap}#lookback{left:50%;bottom:16px;transform:translateX(-50%);padding:10px 14px}#fall{width:min(460px,calc(100vw - 60px));height:150px}.looking #hud{display:none}
+#spot{left:50%;bottom:22%;transform:translateX(-50%);background:#e6dbc699;padding:6px 14px;font-size:15px}.quiet #spot{bottom:9%}
 /* Quiet by default: a few words on the snow, and no meters. */
 .quiet #hud,.quiet #card .bar,.quiet #title,.quiet #dots,.quiet #won{display:none!important}.quiet #card{background:none;box-shadow:none}.quiet #card.failed,.quiet #card.passed{background:#e6dbc699}
 </style></head><body>
 <div class="side" style="left:16px"><details class="p" id="lessons" name="left" open><summary>Lessons <span id="tally"></span></summary><div id="list"></div></details>
 <details class="p" id="help" name="left"><summary>Controls</summary>
-<p><b>Keyboard:</b> A and D lean your upper body, Q and E twist the board, J and L weight your feet (J <span class="leftName"></span>, L <span class="rightName"></span>), R restarts, 1 to 9 pick a run, 0 the open mountain, M shows its map, N starts the next lesson, B goes back to free riding. After a fall, V looks back at it.</p>
+<p><b>Keyboard:</b> A and D lean your upper body, Q and E twist the board, J and L weight your feet (J <span class="leftName"></span>, L <span class="rightName"></span>), F saves a spot, Space goes back to it, R starts from the top, 1 to 9 pick a run, 0 the open mountain, M shows its map, N starts the next lesson, B goes back to free riding. After a fall, V looks back at it.</p>
 <p>Tap to add a little. Keep tapping to hold that amount, and tap faster for more. Hold the key to go all the way.</p>
 <p><b>To stop:</b> tap J and A for a light edge, press Q to turn the board and let go before it is fully across, then add more J. Or mirror it with L, D and E. Twist does little on its own.</p>
-<p><b>Gamepad:</b> left stick leans, right stick twists, left trigger <span class="leftName"></span>, right trigger <span class="rightName"></span>, A or cross restarts, Y or triangle starts the next lesson, B or circle goes back to free riding. After a fall, X or square looks back at it.</p><p id="pad"></p></details></div>
+<p><b>Gamepad:</b> left stick leans, right stick twists, left trigger <span class="leftName"></span>, right trigger <span class="rightName"></span>, X or square saves a spot, A or cross goes back to it, D-pad up starts from the top, Y or triangle starts the next lesson, B or circle goes back to free riding. The ride also keeps spots for you while you are steady. After a fall, X or square looks back at it.</p><p id="pad"></p></details></div>
 <div class="side" style="right:16px"><details class="p" id="set" name="right" open><summary>Tuning</summary>
 <label>Light <select id="light"><option>Morning<option>Midday<option>Evening<option>Snowfall</select></label>
 <label>Steepness ×<span id="slopeV"></span> (restarts)<input type="range" id="slope" min="0.5" max="2" step="0.1" value="1"></label>
@@ -55,6 +56,7 @@ kbd{display:inline-block;font:600 .82em/1.3 system-ui,sans-serif;padding:.1em .5
 <div class="p" id="card" hidden><div id="doing"><div class="row"><span id="title"></span><span id="dots"></span></div><p id="say" aria-live="polite"></p><div class="bar"><b id="done"></b></div><p id="fix"></p></div>
 <div id="after" role="status"><h1 id="verdict"></h1><p id="won"></p><p id="result"></p><p id="tip"></p><p id="go"></p></div></div>
 <div class="p" id="msg" hidden><h1 id="why"></h1><p id="detail"></p><p id="again"></p></div>
+<div class="p" id="spot" role="status" hidden></div>
 <div class="p" id="lookback" hidden><canvas id="fall"></canvas></div>
 <div class="p" id="hud"><div class="row"><span id="speed"></span><span id="slip"></span><span id="time"></span></div>
 Lean<div class="bar"><i id="want"></i><i id="ideal"></i><i id="lean"></i></div>

@@ -5,6 +5,7 @@
 #include "../core/Lessons.h"
 #include "../core/Daylight.h"
 #include "../core/RiderSnow.h"
+#include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include <memory>
@@ -18,6 +19,10 @@ static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
 static Coach coach;
+static SavedSpots spots;
+static double clock_ = 0;  // s of riding
+static Input hands;       // last asked for
+static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static double out[32];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -34,6 +39,8 @@ static void place(double x, double y, const Vec3& heading, double speed) {
     sound.reset();
     coach.reset();
     animator.reset();
+    spots.clear();
+    clock_ = 0;
 }
 EXPORT(reset) void reset(double speed) { place(0, course->startY, {1, 0, 0}, speed); }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
@@ -41,10 +48,13 @@ EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
 }
 EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
-    sim.step({lean, left, right, twist}, g, 1.0 / 120);
+    hands = spots.ease({lean, left, right, twist}, 1.0 / 120);
+    sim.step(hands, g, 1.0 / 120);
     lessons.update(sim.s, 1.0 / 120);
-    coach.record(sim.s, {lean, left, right, twist}, 1.0 / 120);
+    coach.record(sim.s, hands, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    if (sim.s.fall == Fall::None) clock_ += 1.0 / 120;
+    spots.update(wholeRide(), hands, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120);
     const double now[] = {sound.caught, sound.landed, sound.fell};
     for (int i = 0; i < 3; ++i) hits[i] = std::max(hits[i], now[i]);
@@ -231,6 +241,21 @@ static void placeForLesson(bool build) {
     const LessonStart at = lessons.start();
     if (build) load(int(at.course), at.steepness);
     place(at.x, at.y, at.heading, at.speed);
+}
+// Saved spots.
+EXPORT(spotSave) int spotSave() { return spots.save(wholeRide(), hands); }
+EXPORT(spotBack) int spotBack() {  // 0 if there is none
+    if (!spots.goBack(wholeRide())) return 0;
+    sound.reset();
+    coach.reset();
+    return 1;
+}
+EXPORT(spotLine) const char* spotLine() { static std::string line; line = spots.line(); return line.c_str(); }
+EXPORT(spotView) double* spotView() {  // how strongly to show the line, whether there is a spot, whether the player chose it, where, the ride's clock
+    const Vec3 at = spots.place();
+    const double v[] = {spots.strength(), double(spots.any()), double(spots.chosen()), at.x, at.y, clock_};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
 }
 EXPORT(lessonSetup) void lessonSetup(int goofy, int device) { lessons.goofy = goofy != 0; lessons.device = Device(device); coach.goofy = goofy != 0; coach.device = Device(device); }
 // After a fall: what would have saved it, or nothing.
