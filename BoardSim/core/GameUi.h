@@ -903,11 +903,11 @@ private:
     // Saved spots say where going back leads.
     std::string retry(const RideView& ride) const { return getUpKey() + " get up    " + (ride.note.empty() ? "Hold " + getUpKey() + " try again" : note(ride)) + "    " + key("options", "Escape") + " menu"; }
     std::string getUpKey() const { return key("circle", settings.keys[int(Action::Restart)].c_str()); }
-    // The notes know only the key it is by default.
+    // The notes know only the key it is by default, and can be a moment behind when the player picks up a controller or puts it down.
     std::string note(const RideView& ride) const {
         std::string words = ride.note;
-        const size_t at = words.find("[R]");
-        return at == std::string::npos ? words : words.replace(at, 3, getUpKey());
+        const size_t from = words.find('['), to = words.find(']');
+        return from == std::string::npos || to == std::string::npos ? words : words.replace(from, to + 1 - from, getUpKey());
     }
 
     // How much of the edge on the side being leaned to is in the snow.
