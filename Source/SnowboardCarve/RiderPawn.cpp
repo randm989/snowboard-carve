@@ -188,6 +188,7 @@ void ARiderPawn::ResetRide()
 	if (Lessons.current() >= 0)
 	{
 		Lessons.goofy = Ui.settings.goofy;
+		Lessons.stick = &LeanAim;
 		Lessons.retry();
 		From = Lessons.start();
 		Raise(From.course, From.steepness);
@@ -217,6 +218,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
+	LeanAim.reset(board::onPlane({1, 0, 0}, Start.normal));
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
@@ -229,6 +231,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Spots->clear();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
 	RideInput = FRideInput();
+	Hands = board::Input();
 	Pose(StepSeconds, 1.0); // so that a menu has the new start behind it
 }
 
@@ -399,7 +402,8 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.state = &Sim.s;
 	View.tune = &Sim.tune;
 	View.course = Course->GetCourse();
-	View.input = RideInput.ForRide();
+	View.input = Hands;
+	View.stick = &LeanAim;
 	View.time = RideTime;
 	View.finish = FinishTime;
 	View.lesson = &Lessons.view();
@@ -518,7 +522,7 @@ board::WholeRide ARiderPawn::GetWholeRide()
 
 void ARiderPawn::SaveSpot()
 {
-	if (Spots->save(GetWholeRide(), RideInput.ForRide()))
+	if (Spots->save(GetWholeRide(), Hands))
 	{
 		const board::Vec3 Place = Spots->place();
 		Course->ShowMarks(Lessons, &Place);
@@ -538,6 +542,7 @@ void ARiderPawn::ReturnToSpot()
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
+	LeanAim.reset(board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal));
 	Up = ToUnreal(Sim.s.up);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
@@ -605,7 +610,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	}
 	RideInput.Lean = Stick(LeanStick, LeanPad, LeanKeys.Value);
 	RideInput.Twist = Stick(TwistStick, TwistPad, TwistKeys.Value);
-	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value, 0.25); // wider, so that leaning to the side does not do it by accident
+	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
 }
@@ -708,7 +713,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
-		const board::Input Input = Spots->ease(RideInput.ForRide(), StepSeconds);
+		// The stick's up and down has a wide dead zone, the keys none.
+		LeanAim.onScreen = Ui.settings.screenLean;
+		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
+		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Sim.step(Input, Ground, Hill, StepSeconds);
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
@@ -735,6 +743,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	{
 		Coach.goofy = Ui.settings.goofy;
 		Coach.device = Lessons.device;
+		Coach.stick = &LeanAim;
 		Coach.think(*Course->GetCourse(), Sim.tune, 2); // a little each frame
 	}
 	else
@@ -764,7 +773,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z));
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
-	Animator.update(State, RideInput.ForRide(), Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
 	Animator.holdBack(Sim.s, DeltaSeconds);
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children

@@ -14,6 +14,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "StickLean.h"
 #include <string>
 
 namespace board {
@@ -77,6 +78,7 @@ public:
 
     bool goofy = false;
     Device device = Device::Keyboard;
+    const StickLean* stick = nullptr;  // which way the stick leans; without it, sideways is across the board
     int best[Count] = {};      // most stars so far; 0 not passed yet. The host may keep these
 
     static const char* titleOf(int i) { return plan(i).title; }
@@ -94,11 +96,13 @@ public:
     void resume(const Lessons& then) {
         const int misses = misses_;
         const Device hands = device;
+        const StickLean* const how = stick;
         int stars[Count];
         std::copy(std::begin(best), std::end(best), stars);
         *this = then;
         misses_ = misses;
         device = hands;
+        stick = how;
         std::copy(std::begin(stars), std::end(stars), best);
         if (id_ < 0) return;
         filled_ = 0;
@@ -507,7 +511,7 @@ private:
     }
 
     void speak(const Step& step) {
-        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0);
+        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
         if (key != filled_) { filled_ = key; sayText_ = fill(step.say, step.side); briefText_ = fill(step.brief, step.side); if (fix_) fixText_ = fill(fix_, step.side); }
         view_.say = sayText_.c_str();
         view_.brief = briefText_.c_str();
@@ -554,7 +558,7 @@ private:
         if (edge > 0.06 || (std::fabs(m.edge) <= 0.06 && target > 0)) {  // fell toward the edge
             faultSide_ = way;
             if (m.skid > 0.5 && edge > 0.2) return Fault::BrokeLoose;
-            if (ago(lost + 50).edge * way > edge + 0.12) return Fault::LetGoEarly;
+            if (ago(lost + 70).edge * way > edge + 0.12) return Fault::LetGoEarly;
             return edge < 0.25 ? Fault::TooLittleEdge : Fault::TooMuchLean;
         }
         faultSide_ = dig(m.edge);  // thrown away from the edge
@@ -590,17 +594,20 @@ private:
 
     // ---------- words ----------
     std::string fill(const char* text, Side side) const {
-        static const char* const names[3][6] = {  // lean left, right, twist left, right, foot left, right
-            {"A", "D", "Q", "E", "J", "L"},
-            {"left stick", "left stick", "right stick", "right stick", "L2", "R2"},
-            {"left stick", "left stick", "right stick", "right stick", "LT", "RT"}};
+        static const char* const names[3][4] = {  // twist left, right, foot left, right
+            {"Q", "E", "J", "L"}, {"right stick", "right stick", "L2", "R2"}, {"right stick", "right stick", "LT", "RT"}};
+        static const StickLean byBoard = [] { StickLean b; b.onScreen = false; return b; }();
+        const StickLean& hand = stick ? *stick : byBoard;
         const char* const* keys = names[int(device)];
         const auto foot = [&](int which) {
-            return std::string(which > 0 ? "heels" : "toes") + " [" + keys[sideOf(Side(which)) > 0 ? 5 : 4] + "]"; };
-        const auto lean = [&](double way) {  // the stick is as seen in the direction of travel
-            return std::string("lean ") + (way * travel_ > 0 ? "right [" : "left [") + keys[way * travel_ > 0 ? 1 : 0] + "]"; };
-        const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 3 : 2] + "]"; };
-        const auto fore = [&](bool back) { return device == Device::Keyboard ? std::string(back ? "[S]" : "[W]") : std::string("[left stick] ") + (back ? "down" : "up"); };
+            return std::string(which > 0 ? "heels" : "toes") + " [" + keys[sideOf(Side(which)) > 0 ? 3 : 2] + "]"; };
+        const auto lean = [&](double way) {
+            const StickLean::Way to = hand.across(way, travel_);
+            return std::string("lean ") + StickLean::word(to) + " [" + (device == Device::Keyboard ? StickLean::key(to) : "left stick") + "]"; };
+        const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 1 : 0] + "]"; };
+        const auto fore = [&](bool back) { 
+            const StickLean::Way to = hand.along(back, travel_);
+            return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
         const double turn = twistWay_ ? twistWay_ : sideOf(side);
         std::string out;
         for (const char* c = text; *c; ++c) {

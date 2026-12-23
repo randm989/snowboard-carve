@@ -1,0 +1,85 @@
+// StickLean: which way the lean stick leans the rider. Standard C++17, no engine dependency.
+//
+// The rider goes toward where the stick points on the screen, whichever way the board lies: across
+// the hill in a stop, pulling the stick back leans back into the hill. The camera looks the way the
+// ride is going, so that direction stands for the screen. Unlike the camera itself it does not lag
+// behind a turn, so a stick held to the side through a clean carve stays a lean to the side.
+//
+//     stick.reset(downhill);                     when a ride starts
+//     Input in = stick.aim(asked, sim.s, dead, dt);   each step; asked.lean and asked.fore are the stick, right and up
+#pragma once
+#include "BoardSim.h"
+
+namespace board {
+
+class StickLean {
+public:
+    enum Way { Up, Right, Down, Left };
+    bool onScreen = true;  // false: sideways is always across the board and up is always its leading end
+
+    void reset(const Vec3& facing) {
+        const double k = std::hypot(facing.x, facing.y);
+        way_ = k > 1e-6 ? Vec3{facing.x / k, facing.y / k, 0} : Vec3{1, 0, 0};
+        quarter_ = 0;
+        turned_ = true;
+    }
+
+    // `dead` is how much weight toward the nose or tail is ignored, so that leaning to the side does not shift it by accident.
+    Input aim(Input asked, const State& s, double dead, double dt) {
+        follow(s, dt);
+        if (onScreen) {
+            const Vec3 ahead = unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
+            const Vec3 lead = s.heading * double(s.travel);
+            const Vec3 to = aside * asked.lean + ahead * asked.fore;
+            asked.lean = clamp(dot(to, cross(s.up, lead)));
+            asked.fore = clamp(dot(to, lead));
+        }
+        const double much = std::fabs(asked.fore);
+        asked.fore = much > dead ? std::copysign((much - dead) / (1 - dead), asked.fore) : 0;
+        return asked;
+    }
+
+    // Where to push the stick for a lean over the board's right side (side > 0) or its left, and over
+    // its leading end or back from it.
+    Way across(double side, int travel) const { return onScreen ? turned(side > 0 ? Right : Left) : side * travel > 0 ? Right : Left; }
+    Way along(bool back, int travel) const { return onScreen ? turned(back == (travel > 0) ? Down : Up) : back ? Down : Up; }
+    int quarter() const { return onScreen ? quarter_ : 0; }  // changes when the answers above do
+
+    static const char* key(Way w) { static const char* const keys[] = {"W", "D", "S", "A"}; return keys[w]; }
+    static const char* word(Way w) { static const char* const words[] = {"forward", "right", "back", "left"}; return words[w]; }
+    static const char* push(Way w) { static const char* const words[] = {"up", "right", "down", "left"}; return words[w]; }
+
+    // Sideways on the screen, -1 to 1, for something across the board; and up it.
+    double rightward(const State& s) const { return onScreen ? dot(cross(s.up, s.heading), unit(cross(s.up, way_))) : s.travel; }
+    double upward(const State& s) const { return onScreen ? dot(cross(s.up, s.heading), unit(onPlane(way_, s.up))) : 0; }
+
+private:
+    Vec3 way_{1, 0, 0};
+    int quarter_ = 0;      // of a turn to the right that the nose lies from the top of the screen
+    bool turned_ = true;   // the quarter is to be found afresh
+
+    static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
+    static Vec3 unit(const Vec3& v) { const double k = length(v); return k > 1e-9 ? v * (1 / k) : Vec3{1, 0, 0}; }
+    Way turned(Way w) const { return Way((int(w) + quarter_) % 4); }
+
+    void follow(const State& s, double dt) {
+        // At a crawl the way the ride is going means little, so the last one stands.
+        const double flat = std::hypot(s.vel.x, s.vel.y);
+        if (s.fall == Fall::None && flat > 0.5) {
+            const Vec3 going{s.vel.x / flat, s.vel.y / flat, 0};
+            const double brisk = std::min(1.0, (flat - 0.5) / 2);  // the camera turns slowly at a crawl too
+            way_ = way_ + (going - way_) * (1 - std::exp(-dt * brisk / (0.15 + 0.6 * (1 - brisk))));
+            const double k = std::hypot(way_.x, way_.y);
+            way_ = k > 0.05 ? way_ * (1 / k) : going;
+        }
+        const double pi = 3.14159265358979, half = pi / 2;
+        const Vec3 ahead = unit(onPlane(way_, s.up));
+        const double angle = std::atan2(dot(s.heading, cross(s.up, ahead)), dot(s.heading, ahead));
+        double off = angle - quarter_ * half;
+        off -= 2 * pi * std::round(off / (2 * pi));
+        if (turned_ || std::fabs(off) > 0.95) quarter_ = (int(std::lround(angle / half)) + 4) % 4;  // past the middle, so that words do not flicker
+        turned_ = false;
+    }
+};
+
+}  // namespace board

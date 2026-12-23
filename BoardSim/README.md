@@ -110,7 +110,9 @@ The model itself is not in this repository.
 
 ## Forward and back, and soft snow
 
-`Input::fore` leans the rider over the end that leads (1) or back from it (-1): left stick up and down with a wide dead zone, or W and S. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
+`core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. The older way, across the board, is a setting, and V or Triangle changes it during a ride. `tests/test_stick.cpp` checks both.
+
+`Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
 
 `Surface::depth` is how much soft snow lies over something firm. Everything below follows from it, and with a depth of 0 the ride is exactly what it was without it.
 
