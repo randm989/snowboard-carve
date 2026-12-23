@@ -44,7 +44,7 @@ function play(l, buffer, trim) {
   Object.assign(l.source, { buffer, loop: true }); l.source.connect(l.out); l.source.start();
 }
 
-let starting;
+let starting, ready = false;
 function start() {
   starting ??= (async () => {
     ctx = new AudioContext(); master = ctx.createGain();
@@ -58,8 +58,9 @@ function start() {
       Object.assign(source, { buffer: await decode(url), loop: true }); out.gain.value = 0; source.connect(out).connect(side).connect(master); source.start();
       return { out, side };
     }));
-    volume(loudness);
+    volume(loudness); ready = true;
   })();
+  starting.catch(e => { $('quiet').textContent = 'The sound could not start: ' + e.message; });
   ctx?.resume();
   return starting;
 }
@@ -93,6 +94,7 @@ const rows = LOOPS.map(l => {
 // `v` is what the page read from SoundFeel: a level for each loop, then pitch, then each hit.
 // `beside` is a loudness for each sound in LIFE.
 export function hear(v, beside = []) {
+  $('quiet').hidden = (ready && ctx.state === 'running') || location.hash.includes('manual');
   const now = performance.now(), solo = LOOPS.some(l => l.until > now);
   LOOPS.forEach((l, i) => {
     const level = solo ? (l.until > now ? 0.8 : 0) : v[i];
