@@ -47,7 +47,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 
 // The standing shadows from ShadeMap.h. The caller defines SHADE(uv), 1 in full sun. frame: the map's
 // corner in metres, then one over its size in metres.
-float StandingLight(float2 xy, float4 frame)
+float StandingLight(TEX, float2 xy, float4 frame)
 {
 	float2 at = (xy - frame.xy) * frame.zw;
 	float2 off = abs(at - 0.5) * 2.0;

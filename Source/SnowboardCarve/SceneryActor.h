@@ -1,0 +1,63 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Scenery.h"
+#include "SceneryActor.generated.h"
+
+class ASnowCover;
+class UDirectionalLightComponent;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UPostProcessComponent;
+class UProceduralMeshComponent;
+class USkyLightComponent;
+class UStaticMesh;
+class UTexture2D;
+
+/**
+ * The light, the ink pass and everything around a run: land, trees, rocks, fences and the lift, from
+ * the lists in BoardSim/core/Scenery.h. Shadows that never move are worked out once per course and
+ * light, so only the rider and the course's own features need live ones.
+ */
+UCLASS()
+class AScenery : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AScenery();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** The course must outlive this, or be followed by another call. Uses the light that suits it. */
+	void Build(const board::Course& Course, ASnowCover* InSnow);
+	/** One of board::daylights. */
+	void SetDaylight(int32 Number);
+	int32 GetDaylight() const { return Light; }
+
+private:
+	void AddShapes();
+	void AddTrees();
+	void MoveChairs();
+	void SendShade();
+	UInstancedStaticMeshComponent* AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places);
+	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
+
+	TUniquePtr<board::Scenery> Around;
+	int32 Light = 0;
+	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
+	float ChairWait = 0.0f;
+
+	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Shapes; // made once, in the order of board::Scenery::Kind
+	UPROPERTY() TObjectPtr<ASnowCover> Snow;
+	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
+	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
+	UPROPERTY() TObjectPtr<UPostProcessComponent> Screen;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Flakes;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Ink;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
+	UPROPERTY() TObjectPtr<UTexture2D> Shade;
+};

@@ -43,7 +43,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
 const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
@@ -63,7 +63,8 @@ function light(i) { // one of the times of day in core/Daylight.h
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
   look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
 }
-$('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); };
+$('light').onchange = e => { light(e.target.selectedIndex); // until another path is picked
+  e.target.blur(); };
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -169,7 +170,7 @@ function buildCourse(id) {
   courseId = id;
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const count = sim.load(id, +$('slope').value), length = sim.courseLength();
-  sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
+  sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
   const trees = [];
   for (let i = 0; i < count; i++) {
@@ -179,9 +180,8 @@ function buildCourse(id) {
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
-  forest(trees); mountain(); light(lightId);
-  if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
-  for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
+  forest(trees); mountain(); light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
   document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
   $('note').textContent = NOTES[id];
 }

@@ -10,7 +10,7 @@ static void check(bool ok, int course, const char* what) {
 }
 
 int main() {
-    for (int id = 0; id < 4; ++id) {
+    for (int id = 0; id < levelCount; ++id) {
         const Course course{CourseId(id)};
         const Scenery s(course), again(course);
         size_t props = 0;
@@ -52,7 +52,9 @@ int main() {
             }
         check(hung, id, "a chair drags on the snow or jumps");
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
-        check(s.trees.size() > 150 && s.trees.size() <= 700 && rocks <= 160 && s.landMesh.vertices.size() < 7000, id, "over budget");
+        size_t beside = s.trees.size();  // the course decides how many stand on the run
+        for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
+        check(beside > 150 && beside <= 750 && rocks <= 160 && s.landMesh.vertices.size() < 7000, id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

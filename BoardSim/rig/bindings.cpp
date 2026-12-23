@@ -60,6 +60,7 @@ EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocit
     for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.vel.x, g.vel.y, g.vel.z}) *p++ = float(v);
     return list;
 }
+EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
 EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall
     const Daylight& d = daylights[i];

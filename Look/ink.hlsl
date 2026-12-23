@@ -4,7 +4,7 @@
 // red is the one colour that survives. sky.hlsl goes above this text and paints whatever is SKY_FROM
 // metres away or more.
 
-#define SKY_FROM 1150.0
+#define SKY_FROM 5500.0
 
 float Lum(float3 c) { return dot(c, float3(0.30, 0.59, 0.11)); }
 

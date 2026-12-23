@@ -68,13 +68,6 @@ void ARiderPawn::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error, TEXT("No rider model. Run Look/make_look.py with the models in SourceArt."));
 	}
-	if (UMaterialInterface* PostProcess = GetDefault<URideLook>()->PostProcess.LoadSynchronous())
-	{
-		UMaterialInstanceDynamic* Ink = UMaterialInstanceDynamic::Create(PostProcess, this);
-		// -inkcheck shows the picture before it is inked, for setting the light.
-		Ink->SetScalarParameterValue(TEXT("Check"), FParse::Param(FCommandLine::Get(), TEXT("inkcheck")) ? 1.0f : 0.0f);
-		Camera->PostProcessSettings.AddBlendable(Ink, 1.0f);
-	}
 }
 
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)

@@ -127,7 +127,7 @@ export class Look {
         #define TRACK(u) texture2D(track, u).rg
         ${snowSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
-        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r * StandingLight(vXY, shadeFrame) + reflectedLight.indirectDiffuse.r) / 0.98;
+        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r * StandingLight(0.0, vXY, shadeFrame) + reflectedLight.indirectDiffuse.r) / 0.98;
           outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun) * min(1.0, lit));
           #include <opaque_fragment>`);
     };

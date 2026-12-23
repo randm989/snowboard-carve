@@ -83,6 +83,19 @@ void ASnowCover::SetLight(const FVector& Sun, float Shade)
 	}
 }
 
+void ASnowCover::SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale)
+{
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		if (Material)
+		{
+			Material->SetTextureParameterValue(TEXT("Standing"), Map);
+			Material->SetVectorParameterValue(TEXT("StandingFrom"), FLinearColor(static_cast<float>(From.X), static_cast<float>(From.Y), 0.0f));
+			Material->SetVectorParameterValue(TEXT("StandingScale"), FLinearColor(static_cast<float>(Scale.X), static_cast<float>(Scale.Y), 0.0f));
+		}
+	}
+}
+
 void ASnowCover::Restart(const board::State& State)
 {
 	Snow.reset(State.pos);
@@ -149,12 +162,11 @@ void ASnowCover::LayPatch(const board::Course& Course)
 	for (int32 I = 0; I < PatchSide; ++I)
 	{
 		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
-		const FColor Ice(static_cast<uint8>(255.0 * Course.iceAt(X, 0.0)), 0, 0);
 		for (int32 J = 0; J < PatchSide; ++J)
 		{
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			Points.Add(FVector(X, Y, Course.hill(X, Y)) * 100.0);
-			Colors.Add(Ice);
+			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, 0));
 		}
 	}
 	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };

@@ -98,6 +98,10 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
 `Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, `spray.hlsl` paints flying snow, `sky.hlsl` paints the ridges, valley, cloud and sun behind everything, and `flakes.hlsl` places falling snow. `core/Daylight.h` lists the times of day that set them. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
 
+## Light and shadow
+
+`core/Daylight.h` lists the times of day, and `lightFor` in `core/Scenery.h` picks one for each course. `core/ShadeMap.h` works out every shadow that never moves, from the land, trees, towers and rocks, once per course and light. It takes well under a tenth of a second and costs the graphics card one texture lookup, so only the rider and the park features need live shadows. In Unreal, `SceneryActor` holds the sun, the sky, the ink pass and everything beside the run, and `-light=0` to `-light=3` shows one light everywhere.
+
 ## Using it in Unreal
 
 The project in the repository root (Unreal 5.9) runs this physics and these courses directly. The rider reads the ground from `Course::sample`, not from a trace, so it feels the same shapes as the browser page. Axes match Unreal, but units are metres and radians, so convert at the boundary, and call `step` at a fixed 120 Hz.
