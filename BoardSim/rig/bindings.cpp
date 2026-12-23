@@ -2,10 +2,13 @@
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
 #include "../core/RiderSnow.h"
+#include "../core/SoundFeel.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
 static Snow snow;
+static SoundFeel sound;
+static double hits[3];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
@@ -20,6 +23,7 @@ EXPORT(reset) void reset(double speed) {
     const Vec3 down = onPlane({1, 0, 0}, g.normal);
     sim.reset(g.point, down * (1 / length(down)), speed);
     snow.reset(g.point);
+    sound.reset();
     animator.reset();
 }
 EXPORT(tune) void tune(double balance, double catchGrip, double sidecut) {
@@ -29,6 +33,16 @@ EXPORT(step) void step(double lean, double left, double right, double twist) {
     const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
     sim.step({lean, left, right, twist}, g, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    sound.update(sim.s, g.surface, 1.0 / 120);
+    const double now[] = {sound.caught, sound.landed, sound.fell};
+    for (int i = 0; i < 3; ++i) hits[i] = std::max(hits[i], now[i]);
+}
+EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, caught, landed, fell
+    double* p = std::copy(std::begin(sound.level), std::end(sound.level), out);
+    *p++ = sound.pitch;
+    std::copy(std::begin(hits), std::end(hits), p);
+    std::fill(std::begin(hits), std::end(hits), 0.0);
+    return out;
 }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }

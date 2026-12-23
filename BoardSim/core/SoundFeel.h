@@ -1,0 +1,78 @@
+// SoundFeel: what the board would sound like, as a loudness for each looping sound plus a few hits.
+// Standard C++17, no engine or audio dependency. It only reads the simulation.
+//
+// Holding, scrubbing and gliding say what the board is doing. The two warnings say which way the
+// ride is about to go wrong, and grow with the strain on the rider's balance, so they are heard
+// before a fall and fade if the rider saves it:
+//   slipping  leaning further than the edge holds, or the edge starting to break loose
+//   biting    the edge or a heap of snow pushing harder than the lean can match
+// In the air only the wind is left.
+#pragma once
+#include "BoardSim.h"
+
+namespace board {
+
+class SoundFeel {
+public:
+    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, LoopCount };
+    double level[LoopCount] = {};  // 0..1
+    double pitch = 1;              // playback speed for the loops that come from the board
+
+    // Hits, 0..1, set for the one update in which they happen.
+    double caught = 0, landed = 0, fell = 0;
+
+    double halfway = 0.3;      // side force at which holding is half as loud as it ever gets, g
+    double warnFrom = 0.35;    // strain at which a warning can first be heard
+    double warnFull = 1.1;     // strain at which it is as loud as it gets
+    double settle = 0.04;      // how fast loudness follows the ride, s
+
+    void reset() { *this = SoundFeel{}; }
+
+    void update(const State& s, const Surface& under, double dt) {
+        caught = landed = fell = 0;
+        const bool up = s.fall == Fall::None;
+        const double speed = length(s.vel), force = std::fabs(s.sideForce);
+        const double snow = std::min(1.0, under.hold), moving = rise(speed, 0.2, 3);
+        double want[LoopCount] = {};
+
+        want[Wind] = 0.8 * rise(speed, 3, 20);
+        if (!s.airborne && up) {
+            const double held = force / (force + halfway) * (1 - s.skid);
+            const double across = std::pow(std::min(1.0, std::fabs(s.slip) / 6), 0.6);
+            want[Glide] = snow * moving * (0.25 + 0.45 * rise(speed, 1, 12)) * (1 - 0.8 * std::min(1.0, 2 * held)) * (1 - s.skid);
+            want[Hold] = snow * moving * std::min(1.0, 1.4 * held);
+            want[Scrub] = snow * s.skid * across * std::min(1.0, 0.35 + 1.3 * force);
+            want[Hard] = (1 - snow) * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
+
+            // Which way the rider is out of balance: past the lean the ground supports, or short of it.
+            const double way = s.balancedLean < 0 ? -1 : 1;
+            const double over = 0.5 + 0.5 * std::tanh((s.lean - s.balancedLean) * way / 0.05);
+            const double warning = moving * rise(s.strain, warnFrom, warnFull);
+            const double loosening = moving * rise(std::fabs(s.edge), 0.03, 0.1) * rise(s.slipAngle, 0.10, 0.35) * (1 - s.skid);
+            const double heap = rise(std::fabs(s.pile * s.slip), 0.1, 0.6);
+            want[Slipping] = std::max(warning * over, 0.8 * loosening);
+            want[Biting] = std::max(s.catching ? 1.0 : 0.0, std::max(warning * (1 - over), heap));
+        } else if (!s.airborne) {
+            want[Scrub] = 0.8 * rise(speed, 0.2, 7);  // the body sliding to a stop
+        }
+        const double follow = 1 - std::exp(-dt / settle);
+        for (int i = 0; i < LoopCount; ++i) level[i] += (want[i] - level[i]) * follow;
+        pitch += (0.75 + 0.5 * rise(speed, 1, 16) - pitch) * follow;
+
+        if (up && s.catching && !wasCatching_ && speed > 1) caught = std::min(1.0, 0.3 + speed / 12);
+        if (!s.airborne && wasAirborne_ && airTime_ > 0.08) landed = std::min(1.0, 0.25 + std::max(0.0, falling_) / 12);
+        if (!up && wasUp_) fell = std::min(1.0, 0.4 + speed / 12);
+        if (s.airborne) falling_ = -dot(s.vel, s.up), airTime_ = s.airTime;
+        wasUp_ = up; wasCatching_ = s.catching; wasAirborne_ = s.airborne;
+    }
+
+private:
+    double falling_ = 0, airTime_ = 0;
+    bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;
+    static double rise(double v, double from, double to) {
+        const double t = std::max(0.0, std::min(1.0, (v - from) / (to - from)));
+        return t * t * (3 - 2 * t);
+    }
+};
+
+}  // namespace board

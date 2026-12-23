@@ -11,6 +11,7 @@ body{margin:0;overflow:hidden;font:14px/1.4 system-ui,sans-serif;color:#1b1918}c
 #set{right:16px;top:16px;width:220px}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
 #courses{left:50%;top:16px;transform:translateX(-50%);text-align:center;width:min(480px,calc(100vw - 560px));min-width:240px}#courses button{margin:2px}#courses button[aria-pressed=true]{background:#1b1918;color:#fff}#courses p{margin:6px 0 0}#msg{left:50%;top:24%;transform:translateX(-50%);text-align:center;padding:16px 24px}#help span{text-transform:lowercase}#msg h1{margin:0 0 4px;font-size:24px}#msg p{margin:0}
 #help{left:16px;top:16px;max-width:250px}#help p{margin:6px 0 0}button{font:inherit;padding:6px 12px;margin-top:10px}
+#sound{left:16px;bottom:16px;width:290px}.sound{display:grid;grid-template-columns:1fr 60px auto auto;gap:6px;align-items:center;margin-top:4px}.sound button{margin:0;padding:1px 7px;font-size:12px}.sound .st{margin:0}.sound .st b{background:#4f6b4c}.warns .st b{background:#b8452a}#sound input[type=range]{width:100%;margin:2px 0}#sound p{margin:8px 0 0}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
 <details class="p" id="help" open><summary>Controls</summary>
@@ -28,6 +29,9 @@ summary{cursor:pointer;font-weight:600}
 <label><input type="checkbox" id="hint" checked> Show balanced lean (green)</label>
 <label><input type="checkbox" id="goofy"> Goofy stance</label>
 <label><input type="checkbox" id="twos"> Rider moves on twos, like the trailer</label><button id="reset">Restart</button></details>
+<details class="p" id="sound" open><summary>Sound</summary>
+<label>Volume<input type="range" id="volume" min="0" max="1.5" step="0.05" value="0.8"></label><label><input type="checkbox" id="mute"> Mute</label>
+<div id="sounds"></div><p id="soundNote">Press any key or click to turn the sound on. Swap tries a file of your own.</p></details>
 <div class="p" id="courses"><button>1 Bunny hill</button><button>2 Park</button><button>3 Tree run</button><button>4 Boarder cross</button><p id="note"></p></div>
 <div class="p" id="msg" hidden><h1 id="why"></h1><p id="detail"></p><p>Press A or R to go again.</p></div>
 <div class="p" id="hud"><div class="row"><span id="speed"></span><span id="slip"></span><span id="time"></span></div>

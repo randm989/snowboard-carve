@@ -1,0 +1,61 @@
+#include "../core/Courses.h"
+#include "../core/SoundFeel.h"
+#include <cstdio>
+using namespace board;
+static int failed = 0;
+#define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+
+struct Heard {
+    double last[SoundFeel::LoopCount] = {}, most[SoundFeel::LoopCount] = {}, caught = 0, landed = 0, fell = 0;
+    double warnedAt = -1, fellAt = -1, groundInAir = 0;  // s, s, loudest board sound well into a jump
+    Fall fall = Fall::None;
+};
+template <class F> static Heard ride(CourseId id, double y, double speed, double secs, F input) {
+    Course c(id); BoardSim sim; SoundFeel sound; Heard h;
+    const Ground start = c.sample(0, y);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    for (int i = 0; i < int(secs * 120); ++i) {
+        const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+        sim.step(input(sim.s, i / 120.0), g, 1.0 / 120);
+        sound.update(sim.s, g.surface, 1.0 / 120);
+        for (int k = 0; k < SoundFeel::LoopCount; ++k) {
+            h.last[k] = sound.level[k]; h.most[k] = std::max(h.most[k], sound.level[k]);
+            if (k != SoundFeel::Wind && sim.s.airborne && sim.s.airTime > 0.25) h.groundInAir = std::max(h.groundInAir, sound.level[k]);
+        }
+        h.caught = std::max(h.caught, sound.caught); h.landed = std::max(h.landed, sound.landed); h.fell = std::max(h.fell, sound.fell);
+        if (h.warnedAt < 0 && std::max(sound.level[SoundFeel::Slipping], sound.level[SoundFeel::Biting]) > 0.4) h.warnedAt = i / 120.0;
+        if (h.fellAt < 0 && sim.s.fall != Fall::None) h.fellAt = i / 120.0;
+    }
+    h.fall = sim.s.fall;
+    return h;
+}
+
+int main() {
+    using S = SoundFeel;
+    // `off` is how far the lean misses the balanced one, as a share of full stick.
+    auto carve = [](double trigger, double off) { return [=](const State& s, double) { return Input{s.balancedLean / 0.9 + off, 0, trigger, 0}; }; };
+    const auto none = [](const State&, double) { return Input{}; };
+    const auto bunny = CourseId::BunnyHill;
+
+    auto flat = ride(bunny, 0, 5, 1.5, none);
+    CHECK(flat.last[S::Glide] > 0.3 && flat.last[S::Hold] + flat.last[S::Scrub] + flat.most[S::Slipping] + flat.most[S::Biting] < 0.05, "a flat board only glides: %.2f", flat.last[S::Glide]);
+    auto light = ride(bunny, 0, 6, 2, carve(0.3, 0)), firm = ride(bunny, 0, 8, 2, carve(0.6, 0));
+    CHECK(firm.last[S::Hold] > light.last[S::Hold] + 0.2 && firm.last[S::Hold] > 3 * firm.last[S::Glide], "a held edge is louder the firmer it is: %.2f, %.2f", light.last[S::Hold], firm.last[S::Hold]);
+    CHECK(firm.last[S::Slipping] + firm.last[S::Biting] < 0.05, "a matched carve settles with no warning");
+    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.3)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.25));
+    CHECK(over.last[S::Slipping] > 0.4 && over.last[S::Biting] < 0.1, "leaning too far for the edge slips: %.2f", over.last[S::Slipping]);
+    CHECK(under.most[S::Biting] > 0.8 && under.most[S::Slipping] < 0.2, "too much edge for the lean bites: %.2f", under.most[S::Biting]);
+    CHECK(under.fall != Fall::None && under.fell > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);
+
+    auto stopping = [](const State& s, double t) { return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), s.slipAngle > 1.0 ? 0.6 : 0.25, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; };
+    auto stop = ride(bunny, 0, 8, 1.8, stopping);
+    CHECK(stop.last[S::Scrub] > 0.6 && stop.last[S::Hold] < 0.05 && stop.fall == Fall::None, "a stop scrubs: %.2f", stop.last[S::Scrub]);
+    auto caught = ride(bunny, 0, 8, 1.8, [=](const State& s, double t) { return t < 1 ? stopping(s, t) : Input{-0.3, 0, 0.6, 0}; });
+    CHECK(caught.caught > 0.5 && caught.most[S::Biting] > 0.9 && caught.fell > 0, "a catch hits hard: %.2f", caught.caught);
+    auto jump = ride(CourseId::Park, 4, 9, 8, none);
+    CHECK(jump.landed > 0 && jump.groundInAir < 0.02, "a jump is quiet but for the wind, then lands: %.2f", jump.landed);
+    auto box = ride(CourseId::Park, -6, 6, 9, none);
+    CHECK(box.most[S::Hard] > 0.3 && flat.most[S::Hard] == 0, "metal has its own sound: %.2f", box.most[S::Hard]);
+    std::printf("\n%d failed\n", failed);
+    return failed != 0;
+}
