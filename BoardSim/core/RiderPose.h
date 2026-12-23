@@ -227,7 +227,7 @@ private:
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
-    double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
+    double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
     BoardFlex flex_;
@@ -1018,7 +1018,15 @@ private:
         const Vec3 level = lean - s.up * dot(lean, s.up);
         const double upended = std::max(smooth((dot(lean, s.up) - 0.35) / 0.3), smooth((boardUp - 0.08) / 0.1) * smooth((still_ - 0.3) / 0.4)) * smooth((fallTime_ - 0.9) / 0.3);
         doll_.topple = unit(unit(length(level) > 0.05 ? level : front) - s.up * 0.8) * (20 * upended * (1 - doll_.settled));
-        if (s.rising) { doll_.settled = 0; doll_.topple = {}; }
+        // Still crouched over the board, sliding on as if nothing had happened: over it goes, the way it leans already.
+        crouched_ = dot(lean, s.up) < -0.45 && fallTime_ > 0.1 ? crouched_ + dt : 0;
+        const double standing = smooth((crouched_ - 0.3) / 0.3) * smooth(length(s.vel) - 0.5);
+        doll_.tip = unit(length(level) > 0.05 ? level * -1.0 : front) * (14 * standing);
+        // Stopped with the hips propped up between the head and the board: nobody lies like that, so they sink to the side they are already on.
+        const Vec3 along = unit(level), over = doll_.at(Ragdoll::Hips, bones[Pelvis].rest) - doll_.at(Ragdoll::Chest, bones[Spine3].rest);
+        const Vec3 beyond = over - s.up * dot(over, s.up) - along * dot(over, along);
+        doll_.sag = (unit(length(beyond) > 0.02 ? beyond : cross(s.up, along)) - s.up) * (6 * smooth((hipsUp - 0.24) / 0.1) * smooth((0.8 - length(s.vel)) / 0.6) * (1 - doll_.settled) * smooth((fallTime_ - 0.9) / 0.3));
+        if (s.rising) { doll_.settled = 0; doll_.topple = doll_.tip = doll_.sag = {}; }
         // Deep snow holds a body back and ice hardly does. Getting up, they dig in to stop.
         const board::Surface under = course ? course->sample(hips.x, hips.y).surface : board::Surface{};
         doll_.rough = (0.5 + 0.5 * std::min(1.0, under.hold)) * (1 + 2 * under.depth) * (s.rising && length(doll_.speed()) > 0.6 ? 2.2 : 1);

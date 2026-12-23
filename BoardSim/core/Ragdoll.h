@@ -47,7 +47,7 @@ public:
         for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
         rough = 1;
-        topple = middleSpeed = roll = spinning = {};
+        topple = tip = sag = middleSpeed = roll = spinning = {};
         touched = blocked = leading = false;
         awake = true;
     }
@@ -81,6 +81,8 @@ public:
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
     Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
+    Vec3 tip;              // and on the chest, to bring down one still crouched over the board
+    Vec3 sag;              // and on the hips, when they are propped up in the air
     Vec3 roll, spinning;   // how the rider works the body round: about its own length, and flat on the snow, rad/s
     double lift = 0;       // and how fast the board is swung up to clear the snow on the way over, m/s
     double rough = 1;      // how much the snow drags on it, 1 on a groomed run
@@ -185,6 +187,8 @@ private:
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
+        body_[Chest].vel = body_[Chest].vel + tip * h;
+        body_[Hips].vel = body_[Hips].vel + sag * h;
         if (length(roll) + length(spinning) > 0) work(h);
         for (Body& b : body_) {
             // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
