@@ -96,7 +96,7 @@ public:
         if (rising || climbing) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) poise(upright);
         const Figure wanted = ride(upright, in, tune, face, dt);
-        if (s.fall != board::Fall::None || !started_) pointed_ = s.heading;
+        if (s.fall != board::Fall::None || !started_) { pointed_ = s.heading; stoodOn_ = s.up; }
         if (rising) {
             if (riseTime_ < 0) {
                 from_ = drawn();
@@ -139,7 +139,9 @@ public:
             doll_.awake = fell_ = trunk_ = false;
             up_ = Up::Down;
             speedWas_ = s.vel;
-            follow(wanted, turnedBy(s), dt);
+            const double swung = turnedBy(s);
+            keepUpright(s, face);
+            follow(wanted, swung, dt);
             past_[0] = past_[1];
             past_[1] = {shaken(now_), facing(s), dt};
             grounded_ = false;
@@ -215,7 +217,7 @@ private:
 
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
-    Vec3 pointed_;                     // the board, a frame ago
+    Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double pace_ = 1, luck_ = 0, still_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
@@ -399,6 +401,17 @@ private:
         const double by = dot(s.heading, cross(s.up, pointed_));
         pointed_ = s.heading;
         return std::fabs(by) < 0.4 ? by : 0;  // further than that it was put somewhere else
+    }
+
+    // When the snow tips the board, in a single frame on a lump, the body stays as it was in the world
+    // and comes after it on its springs.
+    void keepUpright(const board::State& s, double face) {
+        const double over = -std::asin(clamp(dot(s.up, cross(stoodOn_, s.heading)), -0.5, 0.5)) * face, height = now_.hips.z;
+        const double along = std::asin(clamp(dot(stoodOn_, s.heading), -0.5, 0.5)) * face;
+        stoodOn_ = s.up;
+        now_.hips = now_.hips + Vec3{along * height, over * height, -over * now_.hips.y - along * now_.hips.x};
+        now_.hipsForward += over;
+        now_.hipsSide += along;
     }
 
     // Each part closes on its target like a weight on a spring. Hips are quick, arms are
