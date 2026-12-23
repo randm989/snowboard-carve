@@ -11,6 +11,7 @@ import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
 
 const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500, FLAKES = 4000;
+const IN_HOLE = `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`; // the fine patch lies here
 const HLSL = `
 #define float2 vec2
 #define float3 vec3
@@ -43,6 +44,14 @@ export class Look {
     this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 } };
 
     this.snow = this.snowMaterial(false);
+    // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
+    this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+    this.jumpShade.onBeforeCompile = s => {
+      s.uniforms.hole = this.shared.hole;
+      s.vertexShader = `attribute float ice; varying float vIce; varying vec2 vXY;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice;`);
+      s.fragmentShader = `varying float vIce; varying vec2 vXY; uniform vec2 hole;\n` + s.fragmentShader.replace('void main() {', `void main() { ${IN_HOLE}`);
+    };
     const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
@@ -132,8 +141,13 @@ export class Look {
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
         ${wornSource}\n` + s.fragmentShader
-        .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
-        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit = (reflectedLight.directDiffuse.r * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
+        .replace('void main() {', `void main() { ${fine ? '' : IN_HOLE}`)
+        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit;
+          { // live shadows reach 34 m, so further out they thin away and none springs up whole as the rider comes near
+            float full = max(0.0, dot(geometryNormal, directionalLights[0].direction)) * directionalLights[0].color.r * RECIPROCAL_PI * diffuseColor.r;
+            float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
+            lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
+          }
           outgoingLight = vec3(InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
           #include <opaque_fragment>`);
     };
@@ -165,7 +179,7 @@ export class Look {
   update(s) {
     const { sim } = this, x = -s.pos.z, y = s.pos.x;
     this.shared.centre.value.set(x, y);
-    const clear = Math.max(0, s.pos.y - sim.hill(x, y));
+    const clear = Math.max(0, s.pos.y - sim.height(x, y));
     this.shared.board.value.set(-s.heading.z, s.heading.x).normalize().multiplyScalar(s.fall ? 0 : Math.max(0, 1 - clear / 0.25));
     const from = sim.snowDirtyFrom(), to = sim.snowDirtyTo();
     if (to >= from) {
@@ -191,7 +205,7 @@ export class Look {
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
-      p.setXYZ(k, y, all ? all[k * 2] : sim.hill(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
+      p.setXYZ(k, y, all ? all[k * 2] : sim.snowTop(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : 0);
     }
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {

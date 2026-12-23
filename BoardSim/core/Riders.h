@@ -11,6 +11,7 @@
 #pragma once
 #include "Pilot.h"
 #include "RiderFigure.h"
+#include "RiderSnow.h"
 #include "TrailRider.h"
 #include "Trails.h"
 #include <cstdint>
@@ -101,6 +102,7 @@ public:
         bool inWoods = false;
         Input hands;
         Snow::Wake wake;
+        std::vector<Limb> limbs;  // where a fallen body was in the last picture
         Vec3 before;           // position one step ago
         double sink = 0, offset = 0, offsetTo = 0, swing = 0, swingTo = 0, wave = 60, phase = 0;
         double leg = 0, since = 0, fright = 0, pop = 0, popWait = 5, waveTime = 0, look = 0, breath = 0, plume = 0, down = 0, scrub = 0, aside = 0, dodge = 0;
@@ -208,6 +210,7 @@ public:
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
+            rider::tumble(p.animator, s, course, snow, dt, p.sink, p.limbs);
             if (!seen) {
                 p.drawn.clear();
                 if (away < 15) stand(p.animator, p.outfit, p.sink, s, 0);  // just out of the picture, but its shadow may reach in
@@ -827,6 +830,7 @@ private:
         p.hands = {};
         p.sim.step({}, g, dt);
         trails.note(p.id, s, p.sim.tune, g, false);
+        if (!s.airborne) p.sink += (Snow::lying(g.surface) - p.sink) * dt / 0.25;  // soft snow takes a body in
         if (length(s.vel) > 0.3 && p.down < 9) return;
         if ((p.wait -= dt) > 0 || p.down < 2.2) return;
         // Up to sit or kneel first. The careful and the tired stay there for a while.
