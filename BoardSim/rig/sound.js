@@ -108,12 +108,12 @@ export function hear(v, beside = []) {
 
 // `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, a
 // count, and for each voice: which, loudness, side and speed.
-export function around(v) {
+export function around(v, share = 1) {
   if (!beds.length) return;
-  beds.forEach((b, i) => b.out.gain.setTargetAtTime(v[i], ctx.currentTime, 0.03));
+  beds.forEach((b, i) => b.out.gain.setTargetAtTime(v[i] * share, ctx.currentTime, 0.03));
   beds[2].side.pan.setTargetAtTime(v[3], ctx.currentTime, 0.1);
   for (let i = 0; i < v[4]; i++) {
     const [which, loud, side, speed] = v.subarray(5 + i * 4, 9 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
-    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud; p.pan.value = side; s.connect(g).connect(p).connect(master); s.start();
+    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(master); s.start();
   }
 }

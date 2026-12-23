@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snowboard carve</title>
 <style>
 body{margin:0;overflow:hidden;background:#ccc;font:14px/1.4 system-ui,sans-serif;color:#1b1918}canvas{display:block}#ui{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#film{position:fixed;inset:0;background:#d8ccb8}#film video{width:100%;height:100%;object-fit:contain;display:block}
 [hidden]{display:none!important}
 .p{position:fixed;background:#e6dbc6d9;border-radius:8px;padding:12px 14px}button{font:inherit;padding:6px 12px;margin-top:10px}
 #set{right:16px;top:16px;width:220px}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
@@ -9,6 +10,7 @@ body{margin:0;overflow:hidden;background:#ccc;font:14px/1.4 system-ui,sans-serif
 .bar{position:relative;overflow:hidden;height:7px;background:#c4b9a5;border-radius:6px}.bar b{position:absolute;top:0;bottom:0;left:0;background:#4f6b4c}.warns .bar b{background:#b8452a}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
+<div id="film" hidden><video playsinline></video></div>
 <canvas id="ui"></canvas>
 <details class="p" id="set" open hidden><summary>Tuning</summary>
 <label>Light <select id="light"><option>Morning<option>Midday<option>Evening<option>Snowfall</select></label>
