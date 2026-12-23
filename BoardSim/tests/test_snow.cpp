@@ -50,6 +50,10 @@ int main() {
       b.s.lean = 1.3; b.s.fall = Fall::CaughtEdge;
       for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); a.update(b.s, {}, b.tune, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); flew = std::max(flew, s.flyingVolume()); }
       if (metal) std::printf("      (on a box: %.2f litres)\n", flew * 1000); else CHECK(flew > 5e-4 && std::fabs(s.heapedVolume() + s.flyingVolume() + s.packedVolume + s.lostVolume) < 1e-5, "a slam throws snow, none made or lost: %.2f litres", flew * 1000); }
+    { Course c(CourseId::BunnyHill); Snow s; const double r = 0.08; s.reset(c.sample(0, 0).point); int bare = 0; // a hand dragged along, drawn 60 times a second
+      for (int i = 0; i < 20; ++i) { const double x = i * 0.2; s.tumble({{{x, 0, c.hill(x, 0) + r - 0.05}, r}}, c, 1.0 / 60); }
+      for (double x = 0.2; x < 3.6; x += 0.04) bare += s.heightAt(x, 0) > -0.02;
+      CHECK(bare == 0, "a body sliding at 12 m/s leaves a groove, not dots: %d bare spots", bare); }
     { Course c(CourseId::Park); BoardSim b; Snow s; Ground g = c.sample(48, -6); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
       for (int i = 0; i < 60; ++i) { g = c.sample(b.s.pos.x, b.s.pos.y); b.step({0, 0, 0.3}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120); }
       CHECK(s.heapedVolume() == 0 && s.grains.empty(), "a metal box is not marked"); }
