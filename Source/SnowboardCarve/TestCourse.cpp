@@ -48,8 +48,15 @@ namespace
 				Triangles.Append({First, First + 1, First + 2});
 			}
 		}
-		void Commit(UProceduralMeshComponent* Mesh, UMaterialInterface* Material) const
+		void Commit(UProceduralMeshComponent* Mesh, UMaterialInterface* Material)
 		{
+			if (Material && Material == GetDefault<URideLook>()->Prop.Get()) // it shows the colour as it is, and only red holds the tone here
+			{
+				for (FColor& Color : Colors)
+				{
+					Color = FColor(Color.R, Color.R, Color.R);
+				}
+			}
 			const int32 Section = Mesh->GetNumSections();
 			Mesh->CreateMeshSection(Section, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 			Mesh->SetMaterial(Section, Material);
