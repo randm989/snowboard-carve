@@ -16,6 +16,7 @@
 #pragma once
 #include "BoardFlex.h"
 #include "BoardSim.h"
+#include "BodyGive.h"
 #include "Courses.h"
 #include "Ragdoll.h"
 #include "RiderBones.h"
@@ -59,9 +60,15 @@ public:
     bool goofy = false;
     // Poses per second, for the drawn look of the trailer: 12 is "on twos". 0 is smooth.
     double posesPerSecond = 0;
+    // The body gives and the board flexes with the snow. Off for the many riders seen from afar.
+    bool lively = true;
     std::array<BonePose, BoneCount> pose;
 
-    void reset() { *this = Animator(goofy, posesPerSecond); }
+    void reset() {
+        const bool was = lively;
+        *this = Animator(goofy, posesPerSecond);
+        lively = was;
+    }
     explicit Animator(bool goofy_ = false, double posesPerSecond_ = 0) : goofy(goofy_), posesPerSecond(posesPerSecond_) {
         for (int i = 0; i < BoneCount; ++i) pose[size_t(i)].pos = bones[i].rest;
     }
@@ -78,7 +85,7 @@ public:
         const Figure wanted = ride(upright, in, tune, face, dt);
         if (rising) {
             if (riseTime_ < 0) {
-                from_ = now_;
+                from_ = shaken(now_);
                 riseTime_ = started_ ? 0 : 0.25;  // already sitting if nothing came before
                 if (doll_.awake) from_ = lying();
                 doll_.awake = false;
@@ -89,7 +96,7 @@ public:
             snapTo(now_);
         } else if (s.fall != board::Fall::None) {
             if (fallTime_ < 0) {
-                from_ = now_; fallTime_ = 0; still_ = 0; fell_ = false;
+                from_ = shaken(now_); fallTime_ = 0; still_ = 0; fell_ = false;
                 side_ = s.lean * face < 0 ? -1 : 1; ahead_ = s.travel * face;
                 pace_ = 0.8 + 0.35 * smooth(length(s.vel) / 11);  // a slow fall takes its time
                 luck_ = std::sin(clock_ * 37 + s.pos.x * 5 + s.pos.y * 3);  // no two are quite alike
@@ -109,22 +116,25 @@ public:
             grounded_ = false;
         }
         started_ = true;
-        if (rising) {
+        const bool riding = !rising && s.fall == board::Fall::None;
+        if (!riding || !lively) give_ = {};
+        if (rising || !lively) {
             flex_ = {};
         } else if (doll_.awake) {
             const Vec3 going = doll_.speedOf(Ragdoll::Deck);
             flex_.tumble(dot(going - deckSpeed_, doll_.turn(Ragdoll::Deck) * Vec3{0, 0, 1}), dt);
             deckSpeed_ = going;
         } else {
-            flex_.ride(s, in, course, 0, dt);
+            flex_.ride(s, in, course, s.press / tune.stance, dt);
             deckSpeed_ = s.vel;
+            if (riding) give_.step(s, tune.gravity, face, flex_.nose, flex_.tail, dt);
         }
 
         wait_ -= dt;
         if (posesPerSecond > 0 && wait_ > 0) return;
         const double held = posesPerSecond > 0 ? 1 / posesPerSecond : dt;
         wait_ = posesPerSecond > 0 ? std::max(0.0, wait_ + held) : 0;
-        if (doll_.awake) assemble(body(s), face); else solve(now_, face);
+        if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) {
             const Shape up = shapeOf(face);
             assemble(mix(lying_, up, smooth(riseTime_ / gather)), face, true);
@@ -134,7 +144,7 @@ public:
 
     // Seconds until a rider told to rise is standing.
     static constexpr double riseSeconds = 1.9;
-    const Figure& figure() const { return now_; }
+    Figure figure() const { return shaken(now_); }
     const Ragdoll& ragdoll() const { return doll_; }
     const BoardFlex& boardFlex() const { return flex_; }
 
@@ -149,6 +159,7 @@ private:
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
     BoardFlex flex_;
+    BodyGive give_;
     Vec3 deckSpeed_;
     Vec3 scarf_[2][scarfPoints], scarfSpeed_[2][scarfPoints];  // in the world
 
@@ -273,6 +284,20 @@ private:
         chase(&now_.headForward, &speed_.headForward, &t.headForward, 3, 3.2, 0.85);
         chase(&now_.left.x, &speed_.left.x, &t.left.x, 6, 2.4, 0.55);
         chase(&now_.knees, &speed_.knees, &t.knees, 1, 4, 1);
+    }
+
+    // The pose with what the snow is doing to the body on top.
+    Figure shaken(Figure f) const {
+        const BodyGive& g = give_;
+        f.hips = f.hips + g.hips;
+        f.hips.z = std::max(f.hips.z, std::min(now_.hips.z, 0.46));  // thighs on the calves
+        f.hipsSide += g.hipsSide;
+        f.chestForward += g.chestForward; f.chestSide += g.chestSide;
+        f.headForward += g.headForward - 0.4 * g.chestForward;  // eyes stay on the run
+        f.headSide += g.headSide;
+        f.left = f.left + g.left; f.right = f.right + g.right;
+        f.knees += 0.5 * std::max(0.0, -g.hips.z);
+        return f;
     }
 
     void snapTo(const Figure& f) {
@@ -800,8 +825,15 @@ private:
     }
 
     void solve(Figure f, double face) {
-        const Quat boardTurn = tilt(f.boardForward, f.boardSide, f.boardTurn);
+        Quat boardTurn = tilt(f.boardForward, f.boardSide, f.boardTurn);
         const Quat hipsTurn = tilt(f.hipsForward, f.hipsSide, f.hipsTurn);
+        // Pressed on one end, the board rolls onto the curve that end is bent into.
+        const double rock = flex_.rock * face;
+        if (std::fabs(rock) > 1e-4) {
+            const double bow = std::max(0.02, bentUp(rock > 0 ? 1 : -1, f.flex, face) - boardCamber);
+            f.board = f.board + boardTurn * Vec3{0, 0, rock * rock * boardContact * boardContact / (4 * bow)};
+            boardTurn = boardTurn * about({0, 1, 0}, rock);
+        }
         // Pressed down, it is the middle that goes to the snow, not the ends that come up.
         f.board = f.board - boardTurn * Vec3{0, 0, clamp(f.flex, 0, boardCamber)};
         const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos; };

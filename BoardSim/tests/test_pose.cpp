@@ -128,6 +128,37 @@ int main() {
         const double apart = lying.boardFlex().tail - lying.boardFlex().nose;
         check(apart > 0.05, who + "ground under one end bends both alike: " + std::to_string(apart));
     }
+    // The body gives with a landing and comes back: lower at the hips first, the back folding after,
+    // and all of it gone in two seconds. A push spread over a longer time, as deep snow does, bends it less.
+    {
+        const auto land = [&](double over, bool lively, std::array<double, 4>& out) {
+            board::State s;
+            board::Tuning tune;
+            Animator rider, plain;
+            rider.lively = lively;
+            plain.lively = false;
+            s.vel = {8, 0, 0};
+            double low = 0, fold = 0, lowAt = 0, foldAt = 0, left = 0;
+            for (int i = 0; i < 180; ++i) {
+                const double t = i * dt - 0.5;
+                s.airborne = t < 0; s.airTime = std::min(0.5, i * dt);
+                s.load = t < 0 ? 0 : tune.gravity + 3 / over * std::exp(-t / over);  // 3 m/s of falling, stopped
+                for (Animator* a : {&rider, &plain}) a->update(s, {}, tune, dt);
+                holdsTogether(rider, "landing");
+                if (t < 0) continue;
+                const double drop = plain.figure().hips.z - rider.figure().hips.z, bent = rider.figure().chestForward - plain.figure().chestForward;
+                if (drop > low) { low = drop; lowAt = t; }
+                if (bent > fold) { fold = bent; foldAt = t; }
+                left = std::max(std::fabs(drop), std::fabs(bent));
+            }
+            out = {low, foldAt - lowAt, left, fold};
+        };
+        std::array<double, 4> hard, soft, off;
+        land(0.08, true, hard); land(0.35, true, soft); land(0.08, false, off);
+        check(hard[0] > 0.06 && hard[3] > 0.15 && hard[1] > 0.02 && hard[2] < 0.02, "a landing gives " + std::to_string(hard[0]) + " m, folds " + std::to_string(hard[3]) + " rad " + std::to_string(hard[1]) + " s later, leaving " + std::to_string(hard[2]));
+        check(soft[0] < hard[0] * 0.8, "a soft landing gives as hard as a hard one: " + std::to_string(soft[0]));
+        check(off[0] == 0 && off[3] == 0, "other riders pay for it too");
+    }
     // Every fall, each way: ends down on the snow but not under it, then gets back up.
     const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     for (int kind = 1; kind <= 5; ++kind) for (int side : {-1, 1}) {

@@ -17,6 +17,8 @@ struct FlexTuning {
     double pedal = 0.17;      // rad each way from pressing one foot and pulling the other
     double leadIn = 0.12;    // rad of twist per rad/s of edge change: the leading foot goes first
     double lean = 0.075;      // m that the end stood on bends, at a full lean toward it
+    double plough = 0.35;     // m of bend for each m of snow over the leading tip
+    double rocking = 0.08;    // rad the whole board tips onto that end
     double chatter = 0.014;   // m, sliding hard across ice
     double ripple = 0.007;    // m, the small unevenness that no snow is without, met at speed
     double most = 0.13;       // m, about where a real one would break
@@ -26,22 +28,25 @@ class BoardFlex {
 public:
     FlexTuning tune;
     double nose = 0, tail = 0;  // how far each end is bent up, m
+    double rock = 0;            // how far the whole board tips onto its nose, rad
     double twist = 0;           // of the nose about the board's length, rad, positive pressing its right edge. The tail goes the other way
 
-    // `weight` is where the rider stands, -1 over the tail to 1 over the nose.
+    // `weight` is where the feet press, -1 over the tail to 1 over the nose.
     void ride(const board::State& s, const board::Input& in, const board::Course* course, double weight, double dt) {
         if (dt <= 0) return;
-        double toNose = 0, toTail = 0, toTwist = 0, rough = 0;
+        double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (!s.airborne) {
             // Lying over the ground: each end follows what is under it.
             if (course) {
                 toNose = under(s, *course, 1);
                 toTail = under(s, *course, -1);
             }
-            // The end stood on is pressed into a curve, and the other one is let go.
+            // The end stood on is pressed into a curve, and the board rocks onto it so that the other one lifts.
             const double press = clamp(weight, -1, 1);
-            toNose += tune.lean * (press > 0 ? press : 0.35 * press);
-            toTail += tune.lean * (press < 0 ? -press : -0.35 * press);
+            (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press);
+            toRock = tune.rocking * press;
+            // Snow over the tip that leads pushes it back along the board, which bends it up.
+            (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);
             // The nose runs over each ripple first and the tail follows it.
             const double rolling = tune.ripple * std::min(1.0, g) * smooth(board::length(s.vel) / 9);
@@ -69,9 +74,9 @@ public:
         // Grabs about every 20 cm of sliding, held to what a screen can show.
         const double beat = clamp(std::fabs(s.slip) / 0.2, 6, 14) * 6.2832;
         shake_ += beat * dt;
-        nose = clamp(end_[0].at + rough * std::sin(shake_), -0.05, tune.most);
-        tail = clamp(end_[1].at + rough * std::sin(shake_ * 1.13 + 2), -0.05, tune.most);
-        twist = clamp(turn_.at + rough * 2.2 * std::sin(shake_ * 0.87 + 1), -0.25, 0.25);
+        rock += (toRock - rock) * (1 - std::exp(-dt / 0.10));
+        lying_ += ((s.airborne ? 0 : 1) - lying_) * (1 - std::exp(-dt / 0.04));
+        show(rough * std::sin(shake_), rough * std::sin(shake_ * 1.13 + 2), rough * 2.2 * std::sin(shake_ * 0.87 + 1));
     }
 
     // In a fall the board is knocked about with the body. `hit` is how hard, m/s along its own up.
@@ -79,9 +84,8 @@ public:
         if (dt <= 0) return;
         if (std::fabs(hit) > 0.6) kick(clamp(hit, -5, 5) * 0.012, clamp(hit, -5, 5) * 0.015);
         settle(0, 0, 0, tune.damping, dt);
-        nose = clamp(end_[0].at, -0.05, tune.most);
-        tail = clamp(end_[1].at, -0.05, tune.most);
-        twist = clamp(turn_.at, -0.25, 0.25);
+        rock *= std::exp(-dt / 0.10);
+        show(0, 0, 0);
         air_ = false;
     }
 
@@ -95,12 +99,19 @@ private:
     };
     Spring end_[2], turn_;
     board::Vec3 before_;
+    double lying_ = 0;  // 1 with snow under it
     double edge_ = 0, shake_ = 0;
     bool air_ = false, loose_ = false;
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
 
+    void show(double front, double back, double turn) {
+        const auto held = [&](double at) { return clamp(at < 0 ? at * (1 - 0.7 * lying_) : at, -0.05, tune.most); };  // the snow stops an end from swinging down
+        nose = held(end_[0].at + front);
+        tail = held(end_[1].at + back);
+        twist = clamp(turn_.at + turn, -0.25, 0.25);
+    }
     // Sets an end swinging this far.
     void kick(double front, double back) {
         const double w = tune.wobble * 6.2832;
