@@ -5,6 +5,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/TextureCube.h"
 #include "Engine/World.h"
+#include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
 #include "SnowCover.h"
 
@@ -96,7 +97,25 @@ void ATestCourse::Build(board::CourseId Id)
 		Piece->DestroyComponent();
 	}
 	Pieces.Reset();
+	if (Stream)
+	{
+		Stream->Hide(); // before anything can change the mountain
+	}
+	if (Id == board::CourseId::Mountain)
+	{
+		LoadMountain();
+	}
 	Course = MakeUnique<board::Course>(Id);
+	if (Course->mountain)
+	{
+		if (!Stream)
+		{
+			Stream = GetWorld()->SpawnActor<AMountainStream>();
+		}
+		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
+		BuildPoles();
+		return;
+	}
 	BuildHill();
 	for (const board::Feature& Feature : Course->features)
 	{
@@ -107,6 +126,14 @@ void ATestCourse::Build(board::CourseId Id)
 	}
 	BuildTrees();
 	BuildPoles();
+}
+
+void ATestCourse::Follow(const FVector& Eye)
+{
+	if (Stream)
+	{
+		Stream->Follow(Eye);
+	}
 }
 
 UProceduralMeshComponent* ATestCourse::AddSurface(bool bShadow)

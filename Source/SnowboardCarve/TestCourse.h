@@ -6,6 +6,7 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+class AMountainStream;
 class ASnowCover;
 class UDirectionalLightComponent;
 class UHierarchicalInstancedStaticMeshComponent;
@@ -26,6 +27,9 @@ public:
 	/** Replaces whatever is standing with this course. */
 	void Build(board::CourseId Id);
 
+	/** Keeps the open mountain built around the eye. Call once a frame. */
+	void Follow(const FVector& Eye);
+
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
 
@@ -43,4 +47,5 @@ private:
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
+	UPROPERTY() TObjectPtr<AMountainStream> Stream; // made when the open mountain is first chosen
 };

@@ -121,6 +121,10 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 			ChooseCourse(Index + 1);
 		}
 	}
+	if (Player->WasInputKeyJustPressed(EKeys::Zero))
+	{
+		ChooseCourse(static_cast<int32>(board::CourseId::Mountain) + 1);
+	}
 	if (Player->WasInputKeyJustPressed(EKeys::R) || Player->WasInputKeyJustPressed(EKeys::SpaceBar) || Player->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom) || DualSense.WasJustPressed(dualsense::Cross))
 	{
 		ResetRide();
@@ -188,7 +192,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Course = *Found;
 		int32 First = 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, 4));
+		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
 	}
 	ReadInput(DeltaSeconds);
 
@@ -240,6 +244,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	SendFeel(DeltaSeconds);
 	Sound->Play();
 	MoveCamera(Position, DeltaSeconds);
+	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }

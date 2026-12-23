@@ -1,0 +1,592 @@
+#include "MountainStream.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Courses.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
+#include "RideLook.h"
+
+namespace
+{
+	// Metres.
+	constexpr double FinestTile = 16.0;
+	constexpr int32 TopLevel = 5, Grid = 32;  // the widest tile is 512 m; each is this many cells across
+	constexpr double Detail = 1.5;			  // a tile is split when it is closer than this many of its widths
+	constexpr double Slack = 1.15;			  // and joined again a little further out
+	constexpr double ShadowTile = 32.0;		  // the widest that casts a shadow
+	constexpr double TreeCell = 64.0, TreesIn = 200.0, TreesOut = 240.0;
+	constexpr int32 SquaresInCell = 4, CellsInFar = 4; // each way
+	constexpr double FarTile = 256.0;
+	constexpr double FarEnd = 1250.0; // the ink pass leaves bare paper beyond 1190 m
+	constexpr double Jump = 100.0;	  // the eye never moves this far in a frame by riding
+	constexpr int32 MeshesAFrame = 2, CellsAFrame = 1;
+
+	static_assert(TreeCell == SquaresInCell * board::Mountain::treeTile && FarTile == CellsInFar * TreeCell);
+
+	/** From a spot to the nearest side of a square, 0 inside it. */
+	double Away(const FVector2D& Eye, const FIntPoint& At, double Size)
+	{
+		const double X = FMath::Max3(At.X * Size - Eye.X, Eye.X - (At.X + 1) * Size, 0.0);
+		const double Y = FMath::Max3(At.Y * Size - Eye.Y, Eye.Y - (At.Y + 1) * Size, 0.0);
+		return FMath::Sqrt(X * X + Y * Y);
+	}
+
+	/** Every point round the outside of a tile once, starting along X so that the skirt faces out. */
+	TArray<FIntPoint> Outline()
+	{
+		TArray<FIntPoint> Round;
+		for (int32 N = 0; N < Grid; ++N)
+		{
+			Round.Emplace(N, 0);
+		}
+		for (int32 N = 0; N < Grid; ++N)
+		{
+			Round.Emplace(Grid, N);
+		}
+		for (int32 N = Grid; N > 0; --N)
+		{
+			Round.Emplace(N, Grid);
+		}
+		for (int32 N = Grid; N > 0; --N)
+		{
+			Round.Emplace(0, N);
+		}
+		return Round;
+	}
+
+	/** A square of ground, with a skirt hanging from its sides to hide the gaps beside coarser ones. */
+	TSharedPtr<FMountainMesh> MakeGround(const board::Mountain& Mountain, int32 Level, const FIntPoint& At)
+	{
+		const double Size = FinestTile * (1 << Level), Cell = Size / Grid;
+		const double X0 = At.X * Size, Y0 = At.Y * Size, Z0 = Mountain.bare(X0 + Size / 2, Y0 + Size / 2);
+		// Worn lines are narrower than the wide cells, which would catch only odd points of them.
+		const bool bWorn = Cell <= 2.0;
+		const auto Hill = [&](double X, double Y) { return bWorn ? Mountain.hill(X, Y) : Mountain.bare(X, Y); };
+		const double E = FMath::Max(0.25, Cell / 2);
+
+		TSharedPtr<FMountainMesh> Sheet = MakeShared<FMountainMesh>();
+		Sheet->Origin = FVector(X0, Y0, Z0) * 100.0;
+		const TArray<FIntPoint> Round = Outline();
+		constexpr int32 Row = Grid + 1;
+		Sheet->Points.Reserve(Row * Row + Round.Num());
+		Sheet->Normals.Reserve(Row * Row + Round.Num());
+		Sheet->Colors.Reserve(Row * Row + Round.Num());
+		Sheet->Triangles.Reserve((Grid * Grid + Round.Num()) * 6);
+		for (int32 I = 0; I < Row; ++I)
+		{
+			for (int32 J = 0; J < Row; ++J)
+			{
+				const double X = X0 + I * Cell, Y = Y0 + J * Cell;
+				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
+				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
+				Sheet->Colors.Add(FColor(0, 0, static_cast<uint8>(255.0 * Mountain.packed(X, Y))));
+				if (I < Grid && J < Grid)
+				{
+					const int32 A = I * Row + J;
+					Sheet->Triangles.Append({A, A + 1, A + Row, A + 1, A + Row + 1, A + Row});
+				}
+			}
+		}
+		const double Drop = (0.3 + 0.6 * Cell) * 100.0;
+		const int32 Hem = Sheet->Points.Num();
+		for (int32 N = 0; N < Round.Num(); ++N)
+		{
+			const int32 Next = (N + 1) % Round.Num();
+			const int32 Top = Round[N].X * Row + Round[N].Y, NextTop = Round[Next].X * Row + Round[Next].Y;
+			const FVector Point = Sheet->Points[Top] - FVector(0.0, 0.0, Drop), Normal = Sheet->Normals[Top];
+			const FColor Color = Sheet->Colors[Top];
+			Sheet->Points.Add(Point);
+			Sheet->Normals.Add(Normal);
+			Sheet->Colors.Add(Color);
+			Sheet->Triangles.Append({Hem + N, Top, Hem + Next, Top, NextTop, Hem + Next});
+		}
+		return Sheet;
+	}
+
+	void AddCone(FMountainMesh& Sheet, const FVector& Foot, double Height, double Radius, double Turn)
+	{
+		constexpr int32 Sides = 4;
+		const int32 First = Sheet.Points.Num();
+		for (int32 N = 0; N < Sides; ++N)
+		{
+			const FVector Out(FMath::Cos(Turn + N * UE_DOUBLE_HALF_PI), FMath::Sin(Turn + N * UE_DOUBLE_HALF_PI), 0.0);
+			Sheet.Points.Add(Foot + Out * Radius);
+			Sheet.Normals.Add((Out * Height + FVector(0.0, 0.0, Radius)).GetSafeNormal());
+			Sheet.Triangles.Append({First + N, First + Sides, First + (N + 1) % Sides});
+		}
+		Sheet.Points.Add(Foot + FVector(0.0, 0.0, Height));
+		Sheet.Normals.Add(FVector::UpVector);
+	}
+
+	/** The trees of a far tile as cones. Without has a bit for each cell to leave out, and one tree in Thin is kept. */
+	TSharedPtr<FMountainMesh> MakeFar(const board::Mountain& Mountain, const FIntPoint& At, uint32 Without, int32 Thin, const TArray<FVector2D>& Sizes)
+	{
+		constexpr int32 Squares = SquaresInCell * CellsInFar;
+		const double X0 = At.X * FarTile, Y0 = At.Y * FarTile, Z0 = Mountain.bare(X0 + FarTile / 2, Y0 + FarTile / 2);
+		TSharedPtr<FMountainMesh> Sheet = MakeShared<FMountainMesh>();
+		Sheet->Origin = FVector(X0, Y0, Z0) * 100.0;
+		const double Wider = FMath::Sqrt(static_cast<double>(Thin)); // so that a thinned forest covers as much
+		for (int32 I = 0; I < Squares; ++I)
+		{
+			for (int32 J = 0; J < Squares; ++J)
+			{
+				if ((Without >> (I / SquaresInCell * CellsInFar + J / SquaresInCell)) & 1u)
+				{
+					continue;
+				}
+				for (const board::Tree& Tree : Mountain.treesIn(At.X * Squares + I, At.Y * Squares + J))
+				{
+					if (Tree.turn * Thin >= 1.0f || Sizes.IsEmpty())
+					{
+						continue;
+					}
+					const FVector2D Shape = Sizes[FMath::Min<int32>(Tree.kind, Sizes.Num() - 1)] * Tree.size;
+					const FVector Foot = FVector(Tree.x - X0, Tree.y - Y0, Mountain.bare(Tree.x, Tree.y) - Z0) * 100.0;
+					const double Radius = Shape.Y * Wider, Turn = Tree.turn * Thin * UE_DOUBLE_HALF_PI;
+					if (Thin > 1)
+					{
+						AddCone(*Sheet, Foot + FVector(0.0, 0.0, 0.1 * Shape.X), 0.9 * Shape.X, Radius, Turn);
+						continue;
+					}
+					AddCone(*Sheet, Foot + FVector(0.0, 0.0, 0.1 * Shape.X), 0.6 * Shape.X, Radius, Turn);
+					AddCone(*Sheet, Foot + FVector(0.0, 0.0, 0.42 * Shape.X), 0.58 * Shape.X, 0.65 * Radius, Turn + 0.7);
+				}
+			}
+		}
+		return Sheet;
+	}
+
+	int32 ThinAt(double Distance)
+	{
+		return Distance < 450.0 ? 1 : Distance < 850.0 ? 2 : 4;
+	}
+
+	bool IsCovered(const FGroundTile& Tile)
+	{
+		if (Tile.Mesh)
+		{
+			return true;
+		}
+		for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+		{
+			if (!IsCovered(*Part))
+			{
+				return false;
+			}
+		}
+		return !Tile.Inside.IsEmpty();
+	}
+
+	bool IsInsideCovered(const FGroundTile& Tile)
+	{
+		for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+		{
+			if (!IsCovered(*Part))
+			{
+				return false;
+			}
+		}
+		return !Tile.Inside.IsEmpty();
+	}
+}
+
+bool LoadMountain()
+{
+	static bool bTried = false, bLoaded = false;
+	if (!bTried)
+	{
+		bTried = true;
+		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/mountain.bin"));
+		TArray<uint8> Bytes;
+		bLoaded = FFileHelper::LoadFileToArray(Bytes, *File) && board::theMountain().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num()));
+		if (!bLoaded)
+		{
+			UE_LOG(LogTemp, Error, TEXT("Could not read the mountain from %s. It will have no trees or trails."), *File);
+		}
+	}
+	return bLoaded;
+}
+
+AMountainStream::AMountainStream()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void AMountainStream::EndPlay(const EEndPlayReason::Type Reason)
+{
+	WaitForBuilds();
+	Super::EndPlay(Reason);
+}
+
+void AMountainStream::Show(const board::Mountain& InMountain, UMaterialInterface* Snow)
+{
+	Hide();
+	Mountain = &InMountain;
+	SnowMaterial = Snow;
+	if (!FarMaterial)
+	{
+		FarMaterial = URideLook::Material(ELook::Rock, this); // about as dark as the trees
+		for (const TSoftObjectPtr<UStaticMesh>& Kind : GetDefault<URideLook>()->Trees)
+		{
+			if (UStaticMesh* Mesh = Kind.LoadSynchronous())
+			{
+				Kinds.Add(Mesh);
+				const FBoxSphereBounds Bounds = Mesh->GetBounds();
+				Sizes.Emplace(Bounds.Origin.Z + Bounds.BoxExtent.Z, 0.45 * (Bounds.BoxExtent.X + Bounds.BoxExtent.Y));
+			}
+		}
+		SpareTrees.SetNum(Kinds.Num());
+	}
+	const double Size = FinestTile * (1 << TopLevel);
+	const double SideEnd = board::Mountain::halfWidth + board::Mountain::beyond;
+	for (int32 I = FMath::FloorToInt32(-board::Mountain::beyond / Size); I * Size < board::Mountain::length + board::Mountain::beyond; ++I)
+	{
+		for (int32 J = FMath::FloorToInt32(-SideEnd / Size); J * Size < SideEnd; ++J)
+		{
+			TUniquePtr<FGroundTile>& Tile = Ground.Add_GetRef(MakeUnique<FGroundTile>());
+			Tile->Level = TopLevel;
+			Tile->At = FIntPoint(I, J);
+		}
+	}
+	bPlaced = false;
+}
+
+void AMountainStream::Hide()
+{
+	WaitForBuilds();
+	for (const TUniquePtr<FGroundTile>& Tile : Ground)
+	{
+		DropGround(*Tile);
+	}
+	Ground.Reset();
+	for (TPair<FIntPoint, FTreeCell>& Cell : Cells)
+	{
+		ClearCell(Cell.Value);
+	}
+	Cells.Reset();
+	for (TPair<FIntPoint, FFarTile>& Tile : Far)
+	{
+		Release(Tile.Value.Mesh);
+	}
+	Far.Reset();
+	Mountain = nullptr;
+}
+
+void AMountainStream::Follow(const FVector& Eye)
+{
+	if (!Mountain)
+	{
+		return;
+	}
+	const FVector2D Here = FVector2D(Eye.X, Eye.Y) / 100.0;
+	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump)
+	{
+		// Asks for all of it, then puts it up.
+		Update(Here, MAX_int32);
+		WaitForBuilds();
+		Update(Here, MAX_int32);
+		bPlaced = true;
+	}
+	else
+	{
+		Update(Here, MeshesAFrame);
+	}
+	LastEye = Here;
+}
+
+void AMountainStream::WaitForBuilds()
+{
+	if (!Running.IsEmpty())
+	{
+		UE::Tasks::Wait(Running);
+	}
+	Running.Reset();
+}
+
+void AMountainStream::Update(const FVector2D& Eye, int32 Budget)
+{
+	Running.RemoveAllSwap([](const UE::Tasks::FTask& Task) { return Task.IsCompleted(); });
+	const int32 CellBudget = Budget == MAX_int32 ? Budget : CellsAFrame;
+	for (const TUniquePtr<FGroundTile>& Tile : Ground)
+	{
+		UpdateGround(*Tile, Eye, Budget);
+		ShowGround(*Tile, true);
+	}
+	UpdateTrees(Eye, CellBudget);
+	UpdateFar(Eye, Budget);
+}
+
+FMountainTask AMountainStream::Launch(TFunction<TSharedPtr<FMountainMesh>()> Make)
+{
+	FMountainTask Task = UE::Tasks::Launch(UE_SOURCE_LOCATION, MoveTemp(Make), UE::Tasks::ETaskPriority::BackgroundNormal);
+	Running.Add(Task);
+	return Task;
+}
+
+bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Mesh, UMaterialInterface* Material, bool bShadow, int32& Budget)
+{
+	if (!Task.IsValid() || !Task.IsCompleted() || Budget <= 0)
+	{
+		return false;
+	}
+	--Budget;
+	const TSharedPtr<FMountainMesh> Sheet = Task.GetResult();
+	Task = FMountainTask();
+	if (!Mesh)
+	{
+		if (SpareMeshes.IsEmpty())
+		{
+			Mesh = NewObject<UProceduralMeshComponent>(this);
+			Mesh->SetupAttachment(RootComponent);
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->RegisterComponent();
+			Made.Add(Mesh);
+		}
+		else
+		{
+			Mesh = SpareMeshes.Pop();
+		}
+	}
+	Mesh->SetCastShadow(bShadow);
+	Mesh->SetRelativeLocation(Sheet->Origin);
+	if (Sheet->Triangles.IsEmpty())
+	{
+		Mesh->ClearAllMeshSections();
+	}
+	else
+	{
+		Mesh->CreateMeshSection(0, Sheet->Points, Sheet->Triangles, Sheet->Normals, TArray<FVector2D>(), Sheet->Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->SetMaterial(0, Material);
+	}
+	Mesh->SetVisibility(true);
+	return true;
+}
+
+void AMountainStream::Release(UProceduralMeshComponent*& Mesh)
+{
+	if (Mesh)
+	{
+		Mesh->SetVisibility(false);
+		SpareMeshes.Add(Mesh);
+		Mesh = nullptr;
+	}
+}
+
+void AMountainStream::UpdateGround(FGroundTile& Tile, const FVector2D& Eye, int32& Budget)
+{
+	const double Size = FinestTile * (1 << Tile.Level);
+	const bool bSplit = Tile.Level > 0 && Away(Eye, Tile.At, Size) < Size * Detail * (Tile.Inside.IsEmpty() ? 1.0 : Slack);
+	if (bSplit)
+	{
+		if (Tile.Inside.IsEmpty())
+		{
+			for (int32 N = 0; N < 4; ++N)
+			{
+				TUniquePtr<FGroundTile>& Part = Tile.Inside.Add_GetRef(MakeUnique<FGroundTile>());
+				Part->Level = Tile.Level - 1;
+				Part->At = FIntPoint(Tile.At.X * 2 + (N & 1), Tile.At.Y * 2 + (N >> 1));
+			}
+		}
+		for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+		{
+			UpdateGround(*Part, Eye, Budget);
+		}
+		if (IsInsideCovered(Tile))
+		{
+			Release(Tile.Mesh);
+			Tile.Building = FMountainTask();
+		}
+		return;
+	}
+	if (!Tile.Mesh && !Tile.Building.IsValid())
+	{
+		Tile.Building = Launch([From = Mountain, Level = Tile.Level, At = Tile.At] { return MakeGround(*From, Level, At); });
+	}
+	Collect(Tile.Building, Tile.Mesh, SnowMaterial, Size <= ShadowTile, Budget);
+	if (Tile.Mesh)
+	{
+		for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+		{
+			DropGround(*Part);
+		}
+		Tile.Inside.Reset();
+	}
+}
+
+/** Smaller tiles take the place of a wider one only when there are none missing. */
+void AMountainStream::ShowGround(FGroundTile& Tile, bool bShow)
+{
+	const bool bInside = bShow && (!Tile.Mesh || IsInsideCovered(Tile));
+	if (Tile.Mesh)
+	{
+		Tile.Mesh->SetVisibility(bShow && !bInside);
+	}
+	for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+	{
+		ShowGround(*Part, bInside);
+	}
+}
+
+void AMountainStream::DropGround(FGroundTile& Tile)
+{
+	Release(Tile.Mesh);
+	for (const TUniquePtr<FGroundTile>& Part : Tile.Inside)
+	{
+		DropGround(*Part);
+	}
+	Tile.Inside.Reset();
+}
+
+void AMountainStream::UpdateTrees(const FVector2D& Eye, int32 Budget)
+{
+	const FIntPoint Middle(FMath::FloorToInt32(Eye.X / TreeCell), FMath::FloorToInt32(Eye.Y / TreeCell));
+	const int32 Reach = FMath::CeilToInt32(TreesIn / TreeCell);
+	for (int32 I = -Reach; I <= Reach; ++I)
+	{
+		for (int32 J = -Reach; J <= Reach; ++J)
+		{
+			const FIntPoint At = Middle + FIntPoint(I, J);
+			if (Away(Eye, At, TreeCell) > TreesIn)
+			{
+				continue;
+			}
+			if (FTreeCell* Cell = Cells.Find(At))
+			{
+				Cell->bLeaving = false;
+			}
+			else if (Budget > 0)
+			{
+				--Budget;
+				PlantCell(At, Cells.Add(At));
+			}
+		}
+	}
+	for (auto It = Cells.CreateIterator(); It; ++It)
+	{
+		const FIntPoint At = It.Key();
+		FTreeCell& Cell = It.Value();
+		Cell.bLeaving = Cell.bLeaving || Away(Eye, At, TreeCell) > TreesOut;
+		if (!Cell.bLeaving)
+		{
+			continue;
+		}
+		const FIntPoint Tile(FMath::FloorToInt32(static_cast<double>(At.X) / CellsInFar), FMath::FloorToInt32(static_cast<double>(At.Y) / CellsInFar));
+		const FFarTile* Behind = Far.Find(Tile);
+		const int32 Bit = (At.X - Tile.X * CellsInFar) * CellsInFar + At.Y - Tile.Y * CellsInFar;
+		if (!Behind || (Behind->Thin > 0 && !((Behind->Without >> Bit) & 1u)))
+		{
+			ClearCell(Cell);
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void AMountainStream::PlantCell(const FIntPoint& At, FTreeCell& Cell)
+{
+	const double X0 = (At.X + 0.5) * TreeCell, Y0 = (At.Y + 0.5) * TreeCell;
+	const FVector Origin(X0, Y0, Mountain->bare(X0, Y0));
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Kinds.Num());
+	for (int32 I = 0; I < SquaresInCell && !Kinds.IsEmpty(); ++I)
+	{
+		for (int32 J = 0; J < SquaresInCell; ++J)
+		{
+			for (const board::Tree& Tree : Mountain->treesIn(At.X * SquaresInCell + I, At.Y * SquaresInCell + J))
+			{
+				const FVector Foot(Tree.x, Tree.y, Mountain->hill(Tree.x, Tree.y));
+				Places[FMath::Min<int32>(Tree.kind, Kinds.Num() - 1)].Emplace(FRotator(0.0, Tree.turn * 360.0, 0.0), (Foot - Origin) * 100.0, FVector(Tree.size));
+			}
+		}
+	}
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	{
+		if (Places[Kind].IsEmpty())
+		{
+			continue;
+		}
+		UInstancedStaticMeshComponent* Copies;
+		if (SpareTrees[Kind].IsEmpty())
+		{
+			// Not the hierarchical kind: that one rebuilds its tree on every change, which can stall a frame.
+			Copies = NewObject<UInstancedStaticMeshComponent>(this);
+			Copies->SetStaticMesh(Kinds[Kind]);
+			Copies->SetupAttachment(RootComponent);
+			Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			const int32 End = FMath::CeilToInt32((TreesOut + TreeCell * 1.5) * 100.0); // the far corner of the last cell
+			Copies->SetCullDistances(End, End);
+			Copies->RegisterComponent();
+			Made.Add(Copies);
+		}
+		else
+		{
+			Copies = SpareTrees[Kind].Pop();
+		}
+		Copies->SetRelativeLocation(Origin * 100.0);
+		Copies->AddInstances(Places[Kind], false, false);
+		Copies->SetVisibility(true);
+		Cell.Copies.Emplace(Kind, Copies);
+	}
+}
+
+void AMountainStream::ClearCell(FTreeCell& Cell)
+{
+	for (const TPair<int32, UInstancedStaticMeshComponent*>& Copies : Cell.Copies)
+	{
+		Copies.Value->SetVisibility(false);
+		Copies.Value->ClearInstances();
+		SpareTrees[Copies.Key].Add(Copies.Value);
+	}
+	Cell.Copies.Reset();
+}
+
+void AMountainStream::UpdateFar(const FVector2D& Eye, int32& Budget)
+{
+	const double SideEnd = board::Mountain::halfWidth + board::Mountain::beyond;
+	for (int32 I = FMath::FloorToInt32(-board::Mountain::beyond / FarTile); I * FarTile < board::Mountain::length + board::Mountain::beyond; ++I)
+	{
+		for (int32 J = FMath::FloorToInt32(-SideEnd / FarTile); J * FarTile < SideEnd; ++J)
+		{
+			const FIntPoint At(I, J);
+			const double Distance = Away(Eye, At, FarTile);
+			FFarTile* Tile = Far.Find(At);
+			if (Distance > FarEnd)
+			{
+				if (Tile)
+				{
+					Release(Tile->Mesh);
+					Far.Remove(At);
+				}
+				continue;
+			}
+			if (!Tile)
+			{
+				Tile = &Far.Add(At);
+			}
+			if (Collect(Tile->Building, Tile->Mesh, FarMaterial, false, Budget))
+			{
+				Tile->Without = Tile->BuildingWithout;
+				Tile->Thin = Tile->BuildingThin;
+			}
+			if (Tile->Building.IsValid())
+			{
+				continue;
+			}
+			uint32 Without = 0;
+			for (int32 N = 0; N < CellsInFar * CellsInFar; ++N)
+			{
+				const FTreeCell* Cell = Cells.Find(FIntPoint(I * CellsInFar + N / CellsInFar, J * CellsInFar + N % CellsInFar));
+				Without |= Cell && !Cell->bLeaving ? 1u << N : 0u;
+			}
+			// Thins a little later than it fills in, so that a tile on the line does not keep changing.
+			const int32 Thin = FMath::Max(ThinAt(FMath::Max(0.0, Distance - 50.0)), FMath::Min(Tile->Thin, ThinAt(Distance)));
+			if (Thin != Tile->Thin || Without != Tile->Without)
+			{
+				Tile->BuildingWithout = Without;
+				Tile->BuildingThin = Thin;
+				Tile->Building = Launch([From = Mountain, At, Without, Thin, Shapes = Sizes] { return MakeFar(*From, At, Without, Thin, Shapes); });
+			}
+		}
+	}
+}
