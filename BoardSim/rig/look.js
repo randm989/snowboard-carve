@@ -126,7 +126,8 @@ export class Look {
       s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
-        #define TRACK(u) texture2D(track, u).rg
+        #define TRACK(u) textureLod(track, u, 0.0).rg
+        #define BRANCH
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
         ${wornSource}\n` + s.fragmentShader

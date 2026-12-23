@@ -152,6 +152,8 @@ SNOW = """
 #undef WASH
 #undef TRACK
 #undef SHADE
+#undef BRANCH
+#define BRANCH [branch]
 #define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
 #define WASH(u) noiseT.Sample(noiseS, u)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
