@@ -105,7 +105,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	float drag = WASH(float2(xy.y * 0.55, xy.x * 0.12) + 0.4).g; // bristles dragged through it
 	// How far the snow toward the sun stands above the light that would reach here.
 	float hidden = 0.0;
-	float near = inside * smoothstep(20.0, 13.0, away);
+	float near = inside * smoothstep(20.0, 8.0, away); // slowly, or a dark edge springs up as the rider nears a track
 	BRANCH if (near > 0.0)
 	{
 		float climb = max(0.30, toSun.z / length(toSun.xy)); // a lower sun would fill every dent with ink, and then it is a stripe

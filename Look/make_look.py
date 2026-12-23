@@ -303,7 +303,20 @@ for file in sorted(glob.glob(os.path.join(ART, "others", "SK_Other_*.fbx"))):
     model(f"others/SK_Other_{name}.fbx", f"SK_Other_{name}", same, dressed, "materials")
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.
-wood = material("M_Tree", used_with_instanced_static_meshes=True)
+# Models that draw in to their next simpler shape before Unreal swaps the two (Look/grow.hlsl) carry the way there in UV
+# channels 1 to 4. Older ones do not, and would be torn apart.
+KINDS = ("SM_Fir_Tall", "SM_Fir_Slim", "SM_Fir_Wide", "SM_Fir_Young", "SM_Pine_Twisted")
+
+
+def grows(name):
+    with open(os.path.join(ART, "trees", f"{name}.fbx"), "rb") as f:
+        return b"Grow3" in f.read()
+
+
+grown = all(grows(name) for name in KINDS)
+if not grown:
+    unreal.log_warning("SourceArt/trees holds older trees: they will jump from one shape to the next. Fetch the newest SourceArt.zip.")
+wood = material("M_Tree", used_with_instanced_static_meshes=True, tangent_space_normal=not grown)
 # A tree over a fallen rider draws its branches in, so that the rider shows. ARiderPawn says which one.
 shared_path = HOME + "/PC_Look"
 if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
@@ -331,8 +344,14 @@ def minus(owner, a, b):
     return made
 
 
-foot = node(wood, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
-edit.connect_material_expressions(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), "", foot, "")
+def placed(source):
+    """A point on the model, in cm, where it stands in the world."""
+    made = node(wood, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+    edit.connect_material_expressions(source, "", made, "")
+    return made
+
+
+foot = placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)))
 drawn = node(wood, "CollectionParameter", collection=shared, parameter_name="DrawnIn")  # x and y in cm, 1, and how far in
 spot = node(wood, "ComponentMask", r=True, g=True, b=True, a=False)
 edit.connect_material_expressions(drawn, "", spot, "")
@@ -341,8 +360,25 @@ edit.connect_material_expressions(drawn, "", share, "")
 where = node(wood, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 pulled = shader(wood, "return length(Off.xy) < 30.0 ? float3(-0.8 * Share * Reach.xy, 0.0) : float3(0.0, 0.0, 0.0);", F3,
                 Off=minus(wood, foot, spot), Reach=minus(wood, where, foot), Share=share)
+colour, facing, eye = node(wood, "VertexColor"), node(wood, "VertexNormalWS"), node(wood, "CameraPositionWS")
+tone = shader(wood, "return float2(Ink, Bare);", F2, Ink=(colour, "R"), Bare=(colour, "B"))
+if grown:
+    GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
+    to, size, turned, painted = (node(wood, "TextureCoordinate", coordinate_index=k) for k in (1, 2, 3, 4))
+    upward = minus(wood, placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 100, 0))), foot)  # as long as the tree is large
+    drawing = shader(wood, GROW + """
+float3 Middle = From + Up * abs(Size.y) * 0.85;
+return K.DrawnIn(Size.y * length(Up) / 100.0, length(Middle) / 100.0, max(abs(ResolvedView.ViewToClip[0][0]), abs(ResolvedView.ViewToClip[1][1])));""", F1,
+                     Size=size, Up=upward, From=minus(wood, foot, eye))
+    way = minus(wood, placed(shader(wood, "return float3(To, Size.x) * 100.0;", F3, To=to, Size=size)), foot)
+    there = minus(wood, placed(shader(wood, GROW + "return K.Unfolded(Turned) * 100.0;", F3, Turned=turned)), foot)
+    pulled = shader(wood, "return Pulled + Way * In;", F3, Pulled=pulled, Way=way, In=drawing)
+    smooth_facing, smooth_tone = node(wood, "VertexInterpolator"), node(wood, "VertexInterpolator")
+    edit.connect_material_expressions(shader(wood, "return normalize(lerp(Out, normalize(There), In));", F3, Out=facing, There=there, In=drawing), "", smooth_facing, "")
+    edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
+    edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
+    tone = smooth_tone
 edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
-colour = node(wood, "VertexColor")
 # Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
 rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
 edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
@@ -350,17 +386,18 @@ frost = node(wood, "VertexInterpolator")
 edit.connect_material_expressions(shader(wood, """
 float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
 float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
-return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=node(wood, "VertexNormalWS")), "", frost, "")
+return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=facing), "", frost, "")
 # Far off a white tree would vanish against the snow, so there the frost is greyer.
-matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost);", F1,
-                   Ink=(colour, "R"), Bare=(colour, "B"), Frost=frost, Where=where, Eye=node(wood, "CameraPositionWS")), "")
+matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Tone.x) + 0.25 * Tone.y, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost);", F1,
+                   Tone=tone, Frost=frost, Where=where, Eye=eye), "")
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
 detail.set_editor_property("import_mesh_lods", True)
-# The share of the screen a tree fills when it drops to each simpler shape. Left to itself, Unreal drops far too early.
+detail.set_editor_property("generate_lightmap_u_vs", False)  # nothing is baked, and they would take a channel
+# The share of the screen a tree fills when it drops to each simpler shape: Look/grow.hlsl goes by these. Left to itself, Unreal drops far too early.
 planted.set_editor_property("auto_compute_lod_distances", False)
-for level, share in enumerate((1.0, 0.4, 0.12)):
+for level, share in enumerate((1.0, 0.3 if grown else 0.4, 0.12)):
     planted.set_editor_property(f"lod_distance{level}", share)
 detail.set_editor_property("combine_meshes", False)
-for name in ("SM_Fir_Tall", "SM_Fir_Slim", "SM_Fir_Wide", "SM_Fir_Young", "SM_Pine_Twisted"):
+for name in KINDS:
     model(f"trees/{name}.fbx", name, planted, wood, "static_materials")
 unreal.log("Ink look built")

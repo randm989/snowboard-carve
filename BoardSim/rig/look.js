@@ -12,7 +12,7 @@ import splatUrl from '../../Look/splats.png';
 
 const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500, FLAKES = 4000;
 const IN_HOLE = `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`; // the fine patch lies here
-const HLSL = `
+export const HLSL = `
 #define float2 vec2
 #define float3 vec3
 #define float4 vec4

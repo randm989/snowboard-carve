@@ -59,6 +59,8 @@ inline board::Touching touching(const Animator& animator, const board::State& s,
         switch (part.bone) {
             case HandL: t.gap[board::Touching::HandL] = t.kneeling ? animator.handUp(0) : off; break;
             case HandR: t.gap[board::Touching::HandR] = t.kneeling ? animator.handUp(1) : off; break;
+            case LowerArmL: t.gap[board::Touching::ElbowL] = t.kneeling ? 1 : off; break;
+            case LowerArmR: t.gap[board::Touching::ElbowR] = t.kneeling ? 1 : off; break;
             case CalfL: t.gap[board::Touching::KneeL] = off - kneels; break;
             case CalfR: t.gap[board::Touching::KneeR] = off - kneels; break;
             case BoardNose: t.gap[board::Touching::Nose] = off; break;
