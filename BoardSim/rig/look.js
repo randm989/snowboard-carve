@@ -39,7 +39,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() } };
 
     this.snow = this.snowMaterial(false);
     const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
@@ -121,12 +121,13 @@ export class Look {
       s.vertexShader = `attribute float ice; varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r;` : ''}`);
-      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise; uniform vec2 centre, hole; uniform vec3 toSun; ${HLSL}
+      s.fragmentShader = `varying float vIce; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole; uniform vec3 toSun; uniform vec4 shadeFrame; ${HLSL}
+        #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define TRACK(u) texture2D(track, u).rg
         ${snowSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
-        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r + reflectedLight.indirectDiffuse.r) / 0.98;
+        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r * StandingLight(vXY, shadeFrame) + reflectedLight.indirectDiffuse.r) / 0.98;
           outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun) * min(1.0, lit));
           #include <opaque_fragment>`);
     };
@@ -139,6 +140,14 @@ export class Look {
     this.shared.toSun.value.set(...day.toSun);
     this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash;
     this.flakes.material.uniforms.snowfall.value = day.snowfall; this.flakes.visible = day.snowfall > 0;
+  }
+
+  // The standing shadows: a byte a cell, and columns, rows, corner x and y, and cell size.
+  setShade(cells, [columns, rows, x, y, cell]) {
+    const t = new THREE.DataTexture(cells, columns, rows, THREE.RedFormat, THREE.UnsignedByteType);
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true;
+    this.shared.shade.value?.dispose(); this.shared.shade.value = t;
+    this.shared.shadeFrame.value.set(x, y, 1 / (columns * cell), 1 / (rows * cell));
   }
 
   resize() {

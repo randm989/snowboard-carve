@@ -53,13 +53,17 @@ sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
+let lightId = 0;
+function shadows() { // of the land and the trees, which never move
+  const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
+  look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
+}
 function light(i) { // one of the times of day in core/Daylight.h
   const [x, y, z, , facing, shade, mist, wash, snowfall] = doubles(sim.daylight(i), 9);
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], mist, wash, snowfall });
+  look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
 }
 $('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); };
-light(0);
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -123,10 +127,9 @@ function forest(places) {
   treeShapes.forEach((shape, kind) => {
     const mine = places.filter(p => p[5] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
     mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, m.compose(conv(x, y, z), q.setFromAxisAngle(WORLD_UP, -yaw), new THREE.Vector3(k, k, k))));
-    mesh.castShadow = true; mesh.frustumCulled = false; world.add(mesh);
+    mesh.frustumCulled = false; world.add(mesh); // their shadows are in the shade map
   });
 }
-const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
 
 // ---------- the mountain around the run, from core/Scenery.h ----------
 const CHAIR = 4, propInk = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -171,15 +174,12 @@ function buildCourse(id) {
   const trees = [];
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) {
-      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, luck = rand(i * 3 + 7);
-      trees.push([x, y, sim.hill(x, y), rand(i + 90) * 6.3, 0.85 + rand(i) * 0.35, luck > 0.955 ? 4 : luck > 0.8 ? 3 : Math.floor(rand(i + 31) * 3)]); continue;
-    }
+    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
   for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
-  forest(trees); mountain();
+  forest(trees); mountain(); light(lightId);
   if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
   for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
   document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));

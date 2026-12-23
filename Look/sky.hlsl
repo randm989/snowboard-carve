@@ -17,9 +17,9 @@ float2 Ridge(TEX, float2 at, float turns, float row, float base, float tall, flo
 
 	float under = crest - at.y;
 	// Dry strokes run down off the crest, leaning one way and then the other.
-	float stroke = NOISE(float2(at.x * 20.0 + 4.0 * (big - 0.5) * at.y, at.y * 1.3 + row)).g;
+	float stroke = NOISE(float2(at.x * 11.0 + 4.0 * (big - 0.5) * at.y, at.y * 1.3 + row)).g;
 	float body = exp(-max(under, 0.0) / foot);
-	float ink = dark * body * (0.16 + 0.95 * smoothstep(0.50, 0.90, stroke) * smoothstep(0.25, 0.7, big) + 0.30 * smoothstep(0.55, 0.9, rough.r));
+	float ink = dark * body * (0.22 + 0.75 * smoothstep(0.55, 0.95, stroke) * smoothstep(0.35, 0.75, rough.g) * smoothstep(0.25, 0.7, big) + 0.30 * smoothstep(0.55, 0.9, rough.r));
 	ink += dark * 0.6 * smoothstep(0.0045, 0.0, under) * smoothstep(0.30, 0.65, rough.r); // the brush line, broken
 	return float2(saturate(ink), smoothstep(-0.0012, 0.0012, under));
 }

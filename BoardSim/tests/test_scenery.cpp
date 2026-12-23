@@ -27,7 +27,7 @@ int main() {
             for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
         }
         for (const TreePlace& t : s.trees) {
-            outside = outside && std::fabs(t.y) > Course::halfWidth + 2;
+            outside = outside && (std::fabs(t.y) > Course::halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
             onLand = onLand && std::fabs(t.z - s.land(t.x, t.y)) < 0.35;
         }
         check(outside, id, "something stands on the run");

@@ -21,6 +21,9 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// Long dry strokes down the hill. They are the snow's texture and what shows the speed.
 	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
 	value -= 0.22 * smoothstep(0.68, 0.88, stroke);
+	// Short wind ripples across the hill, in drifts. They go by under the board, so they show how fast it is.
+	float ripple = WASH(float2(xy.x * 0.42 + 0.5 * sin(xy.y * 0.5), xy.y * 0.075)).g * (0.45 + 0.55 * WASH(xy * 0.027 + 0.3).r);
+	value -= 0.17 * smoothstep(0.62, 0.80, ripple);
 	// Steep banks take a wash, and so does ground that rises toward the rider, so that a
 	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
 	float sunlit = saturate(dot(up, toSun) / toSun.z);
@@ -40,4 +43,13 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value -= 0.65 * saturate(turned * 0.7);
 	value += (0.30 * saturate(-turned * 1.1) + 1.6 * saturate(here.x)) * saturate(here.y * 1.5) * (1.0 - cut);
 	return clamp(value, 0.06, 1.0);
+}
+
+// The standing shadows from ShadeMap.h. The caller defines SHADE(uv), 1 in full sun. frame: the map's
+// corner in metres, then one over its size in metres.
+float StandingLight(float2 xy, float4 frame)
+{
+	float2 at = (xy - frame.xy) * frame.zw;
+	float2 off = abs(at - 0.5) * 2.0;
+	return lerp(SHADE(at), 1.0, smoothstep(0.94, 1.0, max(off.x, off.y)));
 }

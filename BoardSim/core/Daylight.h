@@ -22,11 +22,12 @@ struct Daylight {
     double sky() const { return 1 - sun; }
 };
 
+// The sun's share stays under half: any more and shaded snow turns to solid ink, and the ride can't be read.
 // A low sun ahead of the rider throws shadows toward them, and shades every rise in the snow.
 inline constexpr Daylight daylights[] = {
-    {"Morning", -48, 17, 0.52, 0.25, 0.25, 0.0},
-    {"Midday", 60, 40, 0.50, 0.10, 0.10, 0.0},
-    {"Evening", 32, 9, 0.60, 0.40, 0.65, 0.0},
+    {"Morning", -48, 17, 0.42, 0.25, 0.25, 0.0},
+    {"Midday", 60, 40, 0.42, 0.10, 0.10, 0.0},
+    {"Evening", 32, 9, 0.46, 0.40, 0.65, 0.0},
     {"Snowfall", -30, 35, 0.12, 0.85, 0.45, 1.0},
 };
 inline constexpr int daylightCount = int(sizeof(daylights) / sizeof(daylights[0]));

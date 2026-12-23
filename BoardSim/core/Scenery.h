@@ -44,6 +44,7 @@ public:
         buildLand();
         buildLift();
         buildFences();
+        plantRun();
         buildTrees();
         buildRocks();
     }
@@ -87,6 +88,14 @@ public:
             for (const Placement& p : placements[k])
                 if (p.scale > 1.4) all.push_back({Caster::Post, p.x, p.y, (k == RockTall ? 1.7 : 0.9) * p.scale, 1.0 * p.scale, ++seed});
         return all;
+    }
+
+    // The shadows of everything here and of the land itself, out to `side` metres each way.
+    ShadeMap shadows(const Daylight& day, double side = 110) const {
+        ShadeMap map;
+        const double x1 = course.length + farEnd;
+        map.build(-hillBehind, x1, -side, side, std::max(0.25, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        return map;
     }
 
     int chairCount() const { return chairs_; }
@@ -344,6 +353,16 @@ private:
                 x += 20 + 50 * chance(id, 93);
             }
             for (double x = 12; x < course.length; x += 24) place(Marker, x, side * Course::halfWidth, 0, 1, 0.08 * (chance(int(x), 94 + side) - 0.5));
+        }
+    }
+
+    // A tree for every trunk the course has the rider steer round.
+    void plantRun() {
+        int i = 0;
+        for (const Feature& f : course.features) {
+            if (f.kind != Feature::Trunk) continue;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, luck = chance(++i, 950);
+            trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), 0.85 + 0.35 * chance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * chance(i, 953))});
         }
     }
 

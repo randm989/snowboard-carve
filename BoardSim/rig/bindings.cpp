@@ -137,3 +137,11 @@ EXPORT(pose) const double* pose(double lean, double left, double right, double t
     }
     return bonesOut;
 }
+// The long shadows for a time of day, a byte a cell. shadeSize gives columns, rows, corner x and y, and cell size.
+static ShadeMap shade;
+EXPORT(shade) const unsigned char* shadeOf(int light) { shade = scenery->shadows(daylights[light]); return shade.light.data(); }
+EXPORT(shadeSize) double* shadeSize() {
+    const double v[] = {double(shade.columns), double(shade.rows), shade.x0, shade.y0, shade.cell};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}

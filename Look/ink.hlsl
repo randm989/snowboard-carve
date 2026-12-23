@@ -36,7 +36,8 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	// Outlines where the depth bends sharply, pressed harder in some places than others.
 	float w = 0.8 + 0.9 * NOISE(at * 1.9 + 0.5).r;
 	float2 dx = float2(step1.x * w, 0.0), dy = float2(0.0, step1.y * w);
-	float bend = max(abs(DEPTH(p + dx) + DEPTH(p - dx) - 2.0 * depth), abs(DEPTH(p + dy) + DEPTH(p - dy) - 2.0 * depth)) / max(depth, 0.5);
+	float4 around = float4(DEPTH(p + dx), DEPTH(p - dx), DEPTH(p + dy), DEPTH(p - dy));
+	float bend = max(abs(around.x + around.y - 2.0 * depth), abs(around.z + around.w - 2.0 * depth)) / max(depth, 0.5);
 	float outline = smoothstep(0.02, 0.07, bend / (1.0 + depth * 0.03));
 
 	// Tone: solid ink, then a wash whose edge creeps into the paper.
@@ -55,6 +56,8 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	ink = max(ink, 0.075 * nearby * smoothstep(0.35, 0.75, blot));
 
 	// Distance thins the ink until the far hill is hardly there.
+	// A pixel on the rim of a far tree holds some of its ink, so it belongs to the tree and not the sky.
+	depth = min(depth, min(min(around.x, around.y), min(around.z, around.w)));
 	bool sky = depth > SKY_FROM;
 	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (240.0 * exp(-2.4 * mist)));
 	if (sky) { ink = max(ink, SkyInk(TEXARGS, dir, toSun, mist, wash, seconds)); }
