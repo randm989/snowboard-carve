@@ -56,7 +56,7 @@ struct Commands {
     bool settingsChanged = false; // apply `settings` and store `save()`
 };
 
-enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, ActionCount };
+enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, LeanForward, LeanBack, ActionCount };  // saved by number: add new ones at the end
 
 struct Settings {
     enum View { Calm, Learning, Nothing, ViewCount };
@@ -64,7 +64,7 @@ struct Settings {
     int camera = board::RideCamera::Terrain;
     bool goofy = false, onTwos = false, swapSticks = false;
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
-    std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R"};
+    std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S"};
 };
 
 class GameUi {
@@ -276,7 +276,7 @@ private:
         case Levels: for (const board::Level& l : board::levels) all.push_back(l.name); return all;
         case Lessons: for (int i = 0; i < int(board::Lessons::Count); ++i) all.push_back(board::Lessons::titleOf(i)); return all;
         case Options_: return {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Keyboard keys", "Back"};
-        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Start again", "Put them all back", "Back"};
+        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Start again", "Lean forward", "Lean back", "Put them all back", "Back"};
         default: return {""};
         }
     }
@@ -545,6 +545,7 @@ private:
         case board::Fall::OverEdged: head = "Thrown over"; words = "The edge pulled harder than the body was ready for."; break;
         case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The side leading the slide dug in. Keep it lifted with the other edge."; break;
         case board::Fall::Crumpled: head = "Hard landing"; words = "The legs could not soak up the drop."; break;
+        case board::Fall::OverNose: head = "Over the nose"; words = "Deep snow swallowed the nose. Sit back to keep it up, and carry some speed."; break;
         case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks and the sides of boxes stop you dead."; break;
         default: break;
         }
@@ -829,9 +830,10 @@ private:
     }
 
     void drawKeys(const std::vector<std::string>& words) {
-        list(words, 100, 172, 52, 34, 330);
+        constexpr double pitch = 45;
+        list(words, 100, 172, pitch, 33, 330);
         for (int i = 0; i < actions; ++i) {
-            const double y = 172 + 52 * i - 4;
+            const double y = 172 + pitch * i - 4;
             if (waiting_ == i) c_.text(Body, refused_.empty() ? "Press a key" : refused_, 480, y, 22, rust);
             else {
                 const std::string name = shown(settings.keys[i]);
@@ -841,8 +843,8 @@ private:
             }
         }
         const std::string left = settings.goofy ? "Your toes" : "Your heels", right = settings.goofy ? "Your heels" : "Your toes";
-        c_.text(Body, left, 740, 172 + 52 * 2 - 4, 20, wash);
-        c_.text(Body, right, 740, 172 + 52 * 3 - 4, 20, wash);
+        c_.text(Body, left, 740, 172 + pitch * 2 - 4, 20, wash);
+        c_.text(Body, right, 740, 172 + pitch * 3 - 4, 20, wash);
     }
 };
 

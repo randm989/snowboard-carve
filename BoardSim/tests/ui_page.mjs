@@ -33,11 +33,11 @@ const saved = page => page.evaluate(() => rig.ui.text(rig.sim.uiSave()));
 const shot = async (page, name) => { await page.evaluate(() => rig.render()); await page.screenshot({ path: join(folder, name + '.png') }); };
 
 // Rides are steered through a made-up gamepad. `steer` gets the ride and the seconds so far, and
-// returns { lean, left, right, twist }; `until` says when to stop. Both run in the page.
+// returns { lean, left, right, twist, fore }; `until` says when to stop. Both run in the page.
 const ride = (page, steer, until, longest = 60) => page.evaluate(([steer, until, longest]) => {
-  const f = eval('(' + steer + ')'), done = eval('(' + until + ')'), past = v => v ? Math.sign(v) * (0.08 + 0.92 * Math.min(1, Math.abs(v))) : 0; // the page's dead zone
+  const f = eval('(' + steer + ')'), done = eval('(' + until + ')'), past = (v, dead = 0.08) => v ? Math.sign(v) * (dead + (1 - dead) * Math.min(1, Math.abs(v))) : 0; // the page's dead zones
   let s = rig.status(), t = 0;
-  for (; t < longest && !done(s, t); t += 1 / 60) { const p = f(s, t); rig.pad({ ...p, lean: past(p.lean), twist: past(p.twist) }); s = rig.step(); }
+  for (; t < longest && !done(s, t); t += 1 / 60) { const p = f(s, t); rig.pad({ ...p, lean: past(p.lean), twist: past(p.twist), fore: past(p.fore, 0.25) }); s = rig.step(); }
   return { ...s, t };
 }, [String(steer), String(until), longest]);
 
@@ -54,6 +54,14 @@ const RIDES = {
   switch: { steer: `(s, t) => { const across = Math.atan2(-s.heading.x, -s.heading.z); return s.travel < 0 || t < 1 ? {} : across > 1.7 || across < -1.5 ? { twist: across > 2.8 || across < 0 ? 0 : -1, left: 0 } : { lean: -0.2, left: 0.3, twist: -1 }; }`, until: '(s, t) => s.travel < 0 && s.slipAngle < 0.1 || s.fall',
     expect: s => !s.fall && s.travel < 0 },
   finish: { steer: '(s, t) => ({ lean: 0.11 * (s.lean > 0 ? -1 : 1) })', until: '(s, t) => s.finished || s.fall', expect: s => !s.fall && s.finished > 0 },
+  landing: { course: 13, steer: `(s, t) => ({ lean: ${lean} })`, until: '(s, t) => s.pos.z < -80 && !s.airborne && s.sink > 0.13 || s.fall',
+    expect: s => !s.fall && s.sink > 0.13 },
+  floating: { course: 13, steer: `(s, t) => ({ lean: ${lean}, fore: s.depth > 0.25 ? -0.6 : -0.3 })`, until: '(s, t) => s.pos.z < -400 || s.fall',
+    expect: s => !s.fall && s.trim * s.travel > 0.02 && s.nose < 0.3 },
+  diving: { course: 13, steer: `(s, t) => ({ lean: ${lean}, fore: s.pos.z < -300 ? 0.3 : -0.4 })`, until: '(s, t) => s.nose > 0.7 || s.fall',
+    expect: s => !s.fall && s.nose > 0.7 },
+  over: { course: 13, steer: `(s, t) => ({ lean: ${lean}, fore: s.pos.z < -300 ? 0.3 : -0.4 })`, until: '(s, t) => s.fall',
+    expect: s => s.fall === 6 },
 };
 
 const asked = name => !only.length || only.includes(name);
@@ -101,16 +109,16 @@ if (asked('menus')) {
   await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
   await down(page, 5); await step(page, 40); await shot(page, 'lessons-6');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');
-  await down(page, 4); await step(page, 60); await shot(page, 'levels-gully');
-  await down(page, 3); await step(page, 60); await shot(page, 'levels-park');
-  await down(page, 3); await step(page, 60); await shot(page, 'levels-top-to-bottom');
+  await down(page, 5); await step(page, 60); await shot(page, 'levels-gully');
+  await down(page, 4); await step(page, 60); await shot(page, 'levels-park');
+  await down(page, 2); await step(page, 60); await shot(page, 'levels-top-to-bottom');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
   await down(page, 9); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
-  await down(page, 7); await press(page, 'Enter');
+  await down(page, 9); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape');
 
@@ -140,7 +148,7 @@ if (asked('menus')) {
   await shot(page, 'ride-learning-goofy');
 
   // Another level from the pause menu, which the title then offers first.
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 8); s = await press(page, 'Enter', 60);
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
@@ -223,10 +231,11 @@ if (asked('sizes')) for (const [width, height] of [[1024, 768], [2560, 1080]]) {
 
 for (const [name, r] of Object.entries(RIDES)) {
   if (!asked(name)) continue;
-  const page = await open({ hash: '&course=1', saved: 'view=1\n' }); // the Learning view
+  const page = await open({ hash: '&course=' + (r.course ?? 1), saved: 'view=1\n' }); // the Learning view
   const s = await ride(page, r.steer, r.until);
   check(r.expect(s), `${name}: ${s.t.toFixed(1)} s in, ${(s.speed * 3.6).toFixed(0)} km/h, edge ${s.edge.toFixed(2)}, lean ${s.lean.toFixed(2)} of ${s.balanced.toFixed(2)}, strain ${s.strain.toFixed(2)}, skid ${s.skid.toFixed(2)}, travel ${s.travel}, fall ${s.fall}`);
   await shot(page, 'ride-' + name);
+  if (name === 'over') for (const i of [1, 2, 3, 4, 5, 6]) { await step(page, 12); await shot(page, 'over-' + i); }
   if (name === 'finish') { await step(page, 90); await shot(page, 'finish'); check((await saved(page)).includes('time.bunny-hill='), 'the time is kept'); }
   await page.close();
 }
