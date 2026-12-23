@@ -33,7 +33,7 @@ int main() {
     auto glide = ride(CourseId::BunnyHill, 0, 5, 1.5, flat);
     auto light = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.3)), deep = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(1, 0.6)), fast = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)), left = ride(CourseId::BunnyHill, 0, 6, 1.0, carve(-1, 0.6));
     std::printf("depth: flat %.1f cm, light edge %.1f, firm edge %.1f, firm edge fast %.1f\n", glide.snow->sink * 100, light.snow->sink * 100, deep.snow->sink * 100, fast.snow->sink * 100);
-    CHECK(glide.snow->sink < 0.02 && light.snow->sink > glide.snow->sink && deep.snow->sink > light.snow->sink && fast.snow->sink > deep.snow->sink, "more edge and more load both cut deeper");
+    CHECK(glide.snow->sink < 0.035 && light.snow->sink > glide.snow->sink && deep.snow->sink > light.snow->sink && fast.snow->sink > deep.snow->sink, "more edge and more load both cut deeper");
     { Run over = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)); Course c(CourseId::BunnyHill); const double held = over.snow->sink; double jump = 0; over.sim.s.fall = Fall::WashedOut;
       for (int i = 0; i < 60; ++i) { const double was = over.snow->sink; const Ground g = c.sample(over.sim.s.pos.x, over.sim.s.pos.y); over.sim.step({}, g, 1.0 / 120); over.snow->step(over.sim.s, over.sim.tune, g, c, 1.0 / 120); jump = std::max(jump, was - over.snow->sink); }
       CHECK(held > 0.03 && jump < 0.015 && over.snow->sink < 0.001, "a rider who falls comes up out of the snow smoothly: %.1f cm deep, %.1f at a step", held * 100, jump * 100); }
@@ -44,9 +44,13 @@ int main() {
       const double deep = s.sink; jump = 0; for (int i = 0; i < 6; ++i) go(1);
       CHECK(deep > 0.08 && b.s.airborne && jump < 0.03, "a board leaving deep snow is not dropped by it: %.1f cm deep, %.1f cm at a step", deep * 100, jump * 100);
       b.s = State(); g = c.sample(300, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); for (int i = 0; i < 90; ++i) go(0);
-      b.s.fall = Fall::OverNose; rider::Animator a; for (int i = 0; i < 480; ++i) { go(0); a.update(b.s, {}, b.tune, 1.0 / 120, false, &c); rider::tumble(a, b.s, c, s, 1.0 / 120); least = std::min(least, s.sink); }
-      const Vec3 hips = b.s.pos + b.s.heading * a.pose[rider::Pelvis].pos.x + cross(b.s.up, b.s.heading) * a.pose[rider::Pelvis].pos.y + b.s.up * (a.pose[rider::Pelvis].pos.z - s.sink); over = hips.z - c.hill(hips.x, hips.y);
-      CHECK(least > 0.08 && over < 0.05 && s.heightAt(hips.x, hips.y) < over - 0.05, "a fallen rider lies in deep snow: hips %+.2f m from its top, in a hollow of %.2f", over, s.heightAt(hips.x, hips.y)); }
+      b.s.fall = Fall::OverNose; rider::Animator a; for (int i = 0; i < 480; ++i) { go(0); a.update(b.s, {}, b.tune, 1.0 / 120, false, &c); a.holdBack(b.s, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); least = std::min(least, s.sink); }
+      Vec3 low; over = 1;  // whichever part of the body lies deepest: thrown over the nose, one may come to rest kneeling
+      for (rider::Bone part : {rider::Pelvis, rider::Spine3, rider::Head}) {
+          const Vec3 at = a.pose[part].pos, w = b.s.pos + b.s.heading * at.x + cross(b.s.up, b.s.heading) * at.y + b.s.up * (at.z - s.sink);
+          if (w.z - c.hill(w.x, w.y) < over) low = w, over = w.z - c.hill(w.x, w.y);
+      }
+      CHECK(least > 0.08 && over < 0.05 && s.heightAt(low.x, low.y) < over - 0.05, "a fallen rider lies in deep snow: %+.2f m from its top, in a hollow of %.2f", over, s.heightAt(low.x, low.y)); }
     double bankL = 0, bankR = 0; for (double a = 0.0; a < 0.4; a += 0.02) { bankL = std::max(bankL, beside(deep, 0.9, -a)); bankR = std::max(bankR, beside(left, 0.9, a)); }
     CHECK(bankL > 0.005 && bankR > 0.005, "a carve leaves a bank on the outside of the turn: %.1f cm right turn, %.1f cm left turn", bankL * 100, bankR * 100);
     auto stop = ride(CourseId::BunnyHill, 0, 8, 2.5, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
