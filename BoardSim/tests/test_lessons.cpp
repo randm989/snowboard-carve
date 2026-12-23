@@ -224,7 +224,7 @@ static int lesson(int id, unsigned seed, bool goofy, bool keys, int most, std::s
 
 int main(int argc, char** argv) {
     const auto skilled = [](int id) { return [id](const State& s, const LessonView& v, double heel, double t) { return rideSkill(id, s, v, heel, t); }; };
-    if (argc > 3) { std::printf("%d\n", lesson(std::atoi(argv[1]), unsigned(std::atoi(argv[2])), false, argc > 4, std::atoi(argv[3]))); return 0; }  // <lesson> <person> <tries>
+    if (argc > 3) { std::printf("%d\n", lesson(std::atoi(argv[1]), unsigned(std::atoi(argv[2])), std::atoi(argv[2]) % 2, std::atoi(argv[2]) % 4 > 1, std::atoi(argv[3]), nullptr, true)); return 0; }  // <lesson> <person> <tries>, as in the first table
     if (argc > 1) {  // TRACE=1 test_lessons <lesson> [k for keys] prints one ride
         const Result r = attempt(std::atoi(argv[1]), skilled(std::atoi(argv[1])), false, argc > 2);
         std::printf("%s / %s\n", r.result.c_str(), r.tip.c_str());

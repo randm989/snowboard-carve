@@ -157,7 +157,7 @@ public:
         const double worth = worthNow(*step, v, down);
         if (v.speed > 1) standing_ = false;
         still_ = !p.across && !standing_ && v.speed < 0.4 && worth <= 0 ? still_ + dt : 0;
-        if (still_ > 4) { fail(Fault::Stalled); return; }
+        if (still_ > (id_ == StopBox ? 8 : 4)) { fail(Fault::Stalled); return; }
         view_.good = worth > 0;
         if (step->need > 0) {
             const double need = step->need * (1 - 0.2 * easier());
@@ -245,10 +245,10 @@ private:
         // Shared pieces of lessons that come once for each edge.
         static const auto stand = [](const Seen& v) { return v.uphill && v.edge > 0.15 && v.speed < 0.4 ? 1.0 : 0.0; };
         static const auto standFix = [](const Seen& v) -> const char* {
-            return !v.uphill ? "Turn the board back across: {turn}." : v.edge < 0.15 ? "More weight on your {edge}." : "Keep that weight on. Let it settle."; };
+            return !v.uphill || v.across < 0.9 ? "The nose is dropping. Press your {edge} and {turn} to bring it back across." : v.edge < 0.15 || v.speed > 0.5 ? "More weight on your {edge}, until you stand still." : "Keep that weight on. Let it settle."; };
         static const auto slip = [](const Seen& v) { return sideways(v) && v.edge > -0.02 && v.speed > 0.3 && v.speed < 3 ? v.downhill : 0.0; };
         static const auto slipFix = [](const Seen& v) -> const char* {
-            return !v.uphill || v.across < 1.15 ? "The nose is dropping. {Turn} to bring it back across."
+            return !v.uphill || v.across < 1.15 ? v.edge < 0.08 ? "The nose is dropping. Lightly press your {edge} and {turn} to bring it back." : "The nose is dropping. {Turn} to bring it back across."
                  : v.speed >= 3 ? "Too quick. More weight on your {edge}."
                  : v.speed <= 0.3 ? "Ease off your {edge} until it starts to slide." : nullptr; };
         static const auto brakeFix = [](const Seen& v) -> const char* {
@@ -259,7 +259,7 @@ private:
         static const auto carveFix = [](const Seen& v) -> const char* {
             return v.edge < 0 ? "Other edge. Press your {edge}."
                  : v.skid >= 0.4 ? "The edge broke loose. Ease off and let the board point where it is going."
-                 : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : nullptr; };
+                 : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : v.turning <= 0.03 ? "More weight on your {edge}. It hardly turns yet." : nullptr; };
         static const auto flat = [](const Seen& v) { return std::fabs(v.edge) < 0.08 && std::fabs(v.lean - v.balanced) < 0.2 ? 1.0 : 0.0; };
         static const auto flatFix = [](const Seen& v) -> const char* { return std::fabs(v.edge) >= 0.08 ? "Take the weight off your feet." : "Stand back up straight."; };
         // Down to walking pace while the edge scrapes. Coming to rest counts too.
@@ -273,10 +273,10 @@ private:
                  : v.lean < v.balanced - 0.2 ? "Lean against the pull: {lean}." : nullptr; };
         static const auto calm = [](const Seen& v) { return std::fabs(v.edge) < 0.12 && std::fabs(v.lean) < 0.12; };
         static const auto release = [](const Seen& v) { return v.across < 0.6 && v.skid < 0.5 ? std::min(calm(v) ? 1.0 : 0.95, v.speed / 5) : 0.0; };
-        static const auto releaseFix = [](const Seen& v) -> const char* { return v.edge > 0.2 ? "Lighter on your {edge}, and the nose will drop." : v.across >= 0.6 ? "Gently {back}. Too fast and the edge catches." : calm(v) ? nullptr : "Now flat, and stand up straight."; };
+        static const auto releaseFix = [](const Seen& v) -> const char* { return v.edge > 0.2 ? "Lighter on your {edge}, and the nose will drop." : v.across >= 0.6 ? "Stay light on your {edge} and gently {back}. Flat while sideways would catch." : calm(v) ? nullptr : "Now flat, and stand up straight."; };
         static const auto deep = [](const Seen& v) { return v.edge > 0.42 && v.skid < 0.4 && v.speed > 2 ? 1.0 : 0.0; };
         static const auto deepFix = [](const Seen& v) -> const char* {
-            return v.skid >= 0.4 ? "The edge broke loose. Ease off and start again." : v.lean < v.balanced - 0.05 || v.lean < 0.15 ? "Lean in further: {lean}." : "Deeper. Press your {edge} harder as you lean."; };
+            return v.skid >= 0.4 ? "The edge broke loose. Ease off and start again." : v.lean < v.balanced - 0.05 || v.lean < 0.15 ? "Lean in further: {lean}." : "Deeper. {Lean} and press your {edge} harder, both together."; };
         static const auto across = [](const Seen& v) { return v.uphill ? v.across / 1.05 : 0.0; };
         // Before a scrape the edge has to come loose as well, which only a light one does.
         static const auto loosen = [](const Seen& v) { return v.uphill ? std::min(v.skid > 0.5 || v.speed < 3 ? 1.0 : 0.9, v.across / 1.05) : 0.0; };
@@ -320,33 +320,33 @@ private:
 
             {"Hold a heel edge", "Matching lean to edge", "The edge pulls, your lean answers. When they match it feels like nothing.",
              1, 4.5, false, 13, 90, 2,
-             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Heel, 2, true, carve, carveFix, 0.12, 0.45},
+             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Heel, 2, true, carve, carveFix, 0.18, 0.45},
               {"Let both go.", "Let both go together and ride away flat.", Heel, 0.6, true, flat, flatFix}}},
 
             {"Hold a toe edge", "Matching lean to edge", "Both edges work the same way. Now you can turn either way.",
              1, 4.5, false, 13, 90, 2,
-             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Toe, 2, true, carve, carveFix, 0.12, 0.45},
+             {{"Lean and {edge} together.", "Press your {edge} gently and {lean} by the same amount. Hold it.", Toe, 2, true, carve, carveFix, 0.18, 0.45},
               {"Let both go.", "Let both go together and ride away flat.", Toe, 0.6, true, flat, flatFix}}},
 
             {"Garland", "Starting and ending a turn on one edge", "In and out of the same edge, whenever you like. Next, change edges in the middle.",
              1, 4, false, 13, 150, 3,
              {{"Turn on your {edge}.", "Gently press your {edge} and {lean} until you head across the hill.", Heel, 0, false, [](const Seen& v) { return v.uphill && v.edge > 0.1 ? v.across / 0.6 : 0.0; },
-               [](const Seen& v) -> const char* { return v.edge > 0 && v.edge < 0.22 && v.skid < 0.4 && v.turning < 0.12 ? "That turns, but slowly. A little more weight on your {edge}." : v.edge > 0.12 ? nullptr : carveFix(v); }, 0.2, 0.45, false, true},
+               [](const Seen& v) -> const char* { return v.edge > 0 && v.edge < 0.22 && v.skid < 0.4 && v.turning < 0.12 ? "More weight on your {edge}. It turns, but slowly." : v.edge > 0.12 ? nullptr : carveFix(v); }, 0.2, 0.45, false, true},
               {"Flat. Let the nose fall.", "Let both go together. A flat board turns downhill by itself.", Heel, 0, false, [](const Seen& v) { return std::fabs(v.edge) < 0.08 ? 1.3 - v.across : 0.0; }, flatFix},
-              {"And again.", "Again, gently press your {edge} and {lean}.", Heel, 0.8, true, carve, carveFix, 0.12, 0.45}}},
+              {"And again.", "Again, gently press your {edge} and {lean}.", Heel, 0.8, true, carve, carveFix, 0.18, 0.45}}},
 
             {"Link your turns", "Changing edges", "Up through flat, then over onto the new edge. That is riding.",
              1, 4.5, false, 14, 180, 4,
-             {{"{Edge}.", "Gently press your {edge} and {lean}.", Heel, 0.8, true, carve, carveFix, 0.12, 0.45},
-              {"Over to your {edge}.", "Come up to flat, then {lean} and gently press your {edge}.", Toe, 0.8, true, carve, carveFix, 0.12, 0.45},
-              {"And back.", "Up to flat again, then {lean} and gently press your {edge}.", Heel, 0.8, true, carve, carveFix, 0.12, 0.45},
-              {"Once more.", "Once more. Up to flat, then {lean} and gently press your {edge}.", Toe, 0.8, true, carve, carveFix, 0.12, 0.45}}},
+             {{"{Edge}.", "Gently press your {edge} and {lean}.", Heel, 0.8, true, carve, carveFix, 0.18, 0.45},
+              {"Over to your {edge}.", "Come up to flat, then {lean} and gently press your {edge}.", Toe, 0.8, true, carve, carveFix, 0.18, 0.45},
+              {"And back.", "Up to flat again, then {lean} and gently press your {edge}.", Heel, 0.8, true, carve, carveFix, 0.18, 0.45},
+              {"Once more.", "Once more. Up to flat, then {lean} and gently press your {edge}.", Toe, 0.8, true, carve, carveFix, 0.18, 0.45}}},
 
             {"Scrub your speed", "Skidding to slow down without stopping", "Scrape speed off, then ride on. Steep hills just got smaller.",
              1.5, 4.5, false, 14, 130, 5,
              {{"Light {edge}. Turn across.", "Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, loosen, acrossFix, 0.08, 0.22, false, true},
               {"Now scrape.", "Press your {edge} harder and keep leaning. Feel it scrape.", Heel, 0, false, scrub, scrubFix, 0.38, 0.8, false, true},
-              {"Let it run again.", "Ease off your {edge} and stand up with it, then {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
+              {"Let it run again.", "Ease off to a light {edge} and stand up with it, then {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
               {"Light {edge}. Turn across.", "Other side. {Lean} and lightly press your {edge}, then {turn} until the board is across.", Toe, 0, false, loosen, acrossFix, 0.08, 0.22, false, true},
               {"And scrape.", "Press your {edge} harder and keep leaning.", Toe, 0, false, scrub, scrubFix, 0.38, 0.8, false, true}}},
 
@@ -372,7 +372,7 @@ private:
              2, 4.5, false, 16, 150, 5,
              {{"Light {edge}. Get across early.", "Steeper now. Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, loosen, acrossFix, 0.08, 0.22, false, true},
               {"Scrape hard.", "Press your {edge} much harder and keep leaning.", Heel, 0, false, scrub, scrubFix, 0.45, 0.9, false, true},
-              {"Let it run again.", "Ease off your {edge} and stand up with it, then {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
+              {"Let it run again.", "Ease off to a light {edge} and stand up with it, then {back} gently until the nose drops.", Heel, 0, false, release, releaseFix},
               {"Light {edge}. Turn across.", "Other side. {Lean} and lightly press your {edge}, then {turn} until the board is across.", Toe, 0, false, loosen, acrossFix, 0.08, 0.22, false, true},
               {"Scrape hard.", "Press your {edge} much harder and keep leaning.", Toe, 0, false, scrub, scrubFix, 0.45, 0.9, false, true}}},
 
@@ -386,11 +386,12 @@ private:
                [](const Seen& v) -> const char* { return v.edge > 0.05 && v.lean > v.balanced + 0.1 ? "Falling in. Press your {edge} harder to catch it."
                     : std::fabs(v.edge) > 0.1 ? "Ease off your {edge} and stand up with it." : "Stand up straight."; }}}},
 
-            {"Catch an edge on purpose", "Knowing what it feels like", "That is a caught edge: sideways, at speed, with nothing on the uphill side. Now you know it coming.",
+            {"Catch an edge on purpose", "Knowing what it feels like", "That is a caught edge: sideways, at speed, with the downhill side digging in. Now you know it coming.",
              1.25, 5, false, 15, 160, 2,
-             {{"Light {edge}. Turn across.", "Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, [](const Seen& v) { return v.uphill ? v.across / 0.9 : 0.0; }, acrossFix, 0.08, 0.24},
-              {"Now let go.", "Now take all the weight off your {edge}, and feel what happens.", Heel, 1, true, [](const Seen&) { return 0.0; },
-               [](const Seen& v) -> const char* { return v.speed < 3 ? "Too slow to catch. Point it downhill and get some speed." : v.across < 0.7 ? "Get sideways again: {turn}." : "Let go completely, or press your {other}."; }, 0, 0, true}}},
+             {{"Light {edge}. Turn across.", "Lightly press your {edge} and {lean}, then {turn} until the board is across.", Heel, 0, false, loosen,
+               [](const Seen& v) -> const char* { return v.across > 0.96 && v.skid < 0.5 && v.edge > 0.08 ? "It is cutting, not scraping. Lighter on your {edge}." : acrossFix(v); }, 0.08, 0.22, false, true},
+              {"Now your {other}.", "Come up straight, then press your {other}, on the downhill side, and feel what happens.", Heel, 1, true, [](const Seen&) { return 0.0; },
+               [](const Seen& v) -> const char* { return v.speed < 3 && v.across > 0.7 ? "Too slow to catch. Lightly press your {edge}, then {back} until it points downhill." : v.across < 0.7 ? v.speed < 4 ? nullptr : "Get sideways again. Lightly press your {edge} and {lean}, then {turn} until the board is across." : "Press your {other} harder."; }, 0, 0, true}}},
 
             {"Sit back in deep snow", "Keeping the nose up", "Weight back, nose up. Deep snow carries you as long as you keep moving.",
              1, 8, false, 20, 150, 2,
@@ -520,10 +521,11 @@ private:
             // going, not only where it is, or the advice would still be shouting "more" on the way.
             const double pull = dig(v.balanced), missing = (v.balanced - v.target) * pull, late = (v.balanced - v.lean) * pull;
             patience = 0.3;  // the triggers and the sound are for what happens faster than reading
-            if (std::fabs(v.balanced) < 0.05) want = std::fabs(v.target) > 0.08 ? "Stand up straight." : nullptr;
+            if (step.edgeFrom > 0 && late < 0 && v.target > 0.08 && v.edge > 0 && v.edge < step.edgeFrom + 0.1) want = "Press your {edge} harder to hold that lean.";
+            else if (std::fabs(v.balanced) < 0.05) want = std::fabs(v.target) > 0.08 ? "Stand up straight." : nullptr;
             else if (late < 0) want = missing >= -0.05 ? nullptr : id_ == Deep && v.edge > 0 ? "Press your {edge} harder to hold that lean." : "Leaning too far. Come up a little.";
             else if (missing > 0.05 && s.strain < 1.1) want = pull > 0 ? "A little more lean: {lean}." : "A little more lean: {away}.";
-            else if (s.strain > 0.85) want = v.edge * pull > 0 ? "Too much pull. Ease off your {edge}." : "Too much pull. Ease off your {other}.";
+            else if (s.strain > 0.85) want = v.edge * pull < 0.05 ? "Leaning too far. Come up a little." : v.edge > 0 ? "Too much pull. Ease off your {edge}." : "Too much pull. Ease off your {other}.";
         }
         if (!want && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
         // Advice fades once the lesson has been passed, so nobody comes to lean on it.
@@ -545,8 +547,9 @@ private:
 
     const char* boxFix(const Seen& v, double down) const {
         const Step& across = plan(Stop).step[1];
-        if (v.speed < 0.5) return "Not there yet. Let it run a little.";
-        if (down < boxFrom - 14) return nullptr;
+        if (down < boxFrom - 14) return v.speed < 0.5 ? "Not there yet. Let it run a little." : nullptr;
+        if (down < boxFrom && v.uphill && v.across > 0.96 && !v.over) return v.edge < 0.15 && v.speed > 1.5 ? "More weight on your {edge}." : v.speed < 1.5 ? "Short of the box. Ease off your {edge} and let it slide." : nullptr;
+        if (v.uphill && v.speed < 2 && v.edge < 0.4) return "Right here. Press your {edge} harder to stop.";
         return v.uphill && v.across > 0.96 ? (v.speed > 2 ? plan(Stop).step[2].fix(v) : nullptr) : v.edge < 0.06 ? "Now. Lightly press your {edge} and {lean}, then {turn} until the board is across." : across.fix(v);
     }
 
@@ -624,7 +627,7 @@ private:
         case Fault::HitSomething: what = "You hit something solid."; tip = "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
-        case Fault::Stalled: what = "You turned across the hill and came to a stop."; tip = "Let the edge go sooner, while you still have speed."; break;
+        case Fault::Stalled: what = id_ == StopBox ? "You stopped short of the box." : "You turned across the hill and came to a stop."; tip = id_ == StopBox ? "Turn later, or ease off your {edge} and slide the last bit." : "Let the edge go sooner, while you still have speed."; break;
         default: break;
         }
         resultText_ = what;
