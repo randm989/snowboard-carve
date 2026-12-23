@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Courses.h"
 #include "GameFramework/Actor.h"
+#include "Lessons.h"
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
@@ -24,7 +25,9 @@ public:
 	virtual void BeginPlay() override;
 
 	/** Replaces whatever is standing with this course. */
-	void Build(board::CourseId Id);
+	void Build(board::CourseId Id, double Steepness = 1.0);
+	/** Outlines what the lesson points at, in place of the last outlines. */
+	void ShowMarks(const board::Lessons& Lessons);
 
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
@@ -40,6 +43,7 @@ private:
 	TUniquePtr<board::Course> Course;
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
 	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;

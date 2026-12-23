@@ -59,18 +59,6 @@ The model itself is not in this repository.
 
 `core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports.
 
-## Lessons
-
-`core/Lessons.h` holds ten short challenges, each teaching one movement: let it run, brake on the heels, brake on the toes, stop, hold a heel edge, hold a toe edge, find the limit of balance and save it, link turns, get down something steep, and scrub speed. A `Coach` watches the ride and never changes it.
-
-- A lesson is passed by what the board does, such as cutting without skidding or going from fast to slow, and never by which buttons are down.
-- After a fall the coach rides the last 1.5 seconds again with a little more or less lean or foot weight. `fix` names the smallest change that would have kept the rider up, so the advice is known to work.
-- `prompt`, `cue` and `fix` have words in braces. `words` fills them in for a keyboard or a PS5 controller, for either stance, and for riding switch.
-
-The host builds `Course(CourseId::BunnyHill, lesson.steepness)`, calls `begin` and `place`, holds the ride still until `go`, and calls `update` after every step. `passed` is one bit for each lesson, to save.
-
-`tests/learner.h` is a pretend player who sees the ride 0.2 s late and presses inexactly. `tests/test_lessons.cpp` uses it to check that every lesson can be passed in both stances and by a shaky player, that doing nothing does not pass, and that the advice after a fall really would have saved it.
-
 ## Not modelled yet
 
 Fore and aft balance (so rock slows you but cannot pitch you forward), board flex, the length of the board (the ground is sampled at one point), and grinding a rail sideways on purpose.
@@ -82,6 +70,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_coach.cpp -o test_coach && ./test_coach
 
 ## Browser test page
 
@@ -101,6 +90,20 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
+
+## The fall coach
+
+`core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
+
+`glimpse` looks back at the lean the rider had, the lean the ground was asking for, and the lean they would have had with the advice. `tests/test_coach.cpp` takes the advice from hundreds of falls and rides each one again without the coach's help to check that it holds.
+
+## Lessons
+
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, then feel for the limit. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+
+After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
+
+`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
 
 ## The ink look
 

@@ -41,6 +41,19 @@ void URideSoundPlayer::Reset()
 {
 	Feel.reset();
 	Caught = Landed = Fell = 0.0;
+	EndHits();
+}
+
+void URideSoundPlayer::EndHits()
+{
+	for (const TWeakObjectPtr<UAudioComponent>& Hit : Ringing)
+	{
+		if (Hit.IsValid())
+		{
+			Hit->FadeOut(0.05f, 0.0f);
+		}
+	}
+	Ringing.Reset();
 }
 
 void URideSoundPlayer::Step(const board::State& State, const board::Surface& Under, double DeltaSeconds)
@@ -62,12 +75,17 @@ void URideSoundPlayer::Play()
 			Loop->SetPitchMultiplier(Index == board::SoundFeel::Wind ? 1.0f : static_cast<float>(Feel.pitch));
 		}
 	}
+	if (bMuted)
+	{
+		EndHits();
+	}
+	Ringing.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Hit) { return !Hit.IsValid(); });
 	const double Sizes[] = {Caught, Landed, Fell};
 	for (int32 Index = 0; Index < Hits.Num(); ++Index)
 	{
 		if (Hits[Index] && Sizes[Index] > 0.0 && Volume > 0.0f)
 		{
-			UGameplayStatics::PlaySound2D(this, Hits[Index], static_cast<float>(Sizes[Index]) * Volume);
+			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Sizes[Index]) * Volume));
 		}
 	}
 	Caught = Landed = Fell = 0.0;
