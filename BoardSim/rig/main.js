@@ -10,6 +10,7 @@ import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
 import { LifeView } from './life.js';
+import { RidersView } from './riders.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -183,7 +184,7 @@ function beside() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
-const life = new LifeView(sim, scene, propInk);
+const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -361,6 +362,7 @@ function draw(s, dt) {
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);
   if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
+  others.update(dt, camera);
 }
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
@@ -432,6 +434,7 @@ if (location.hash.includes('manual')) window.rig = {
   showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
+  others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
   look, startAt(trail, at) { startAt = [trail, at]; sim.top(); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {

@@ -142,6 +142,24 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
+## Other riders
+
+`core/Riders.h` puts other people on the hill. Each rides the same board physics as the player, steered by `core/Pilot.h`, or by `TrailRider` on the mountain's lines through the trees. `Riders::wanted` says how many: about 12 on the bunny hill, 7 to 9 on the groomed runs, 1 or 2 among trees and on the hard levels. On the mountain it follows `terrainAt().crowd`. There is nobody else in a lesson.
+
+A person is a `Nature` (skill, nerve, how much they turn, jump, rest and show off), up to three `Trait`s that push it one way or another, and a `Mood` that comes from energy and confidence, which change as they ride, fall and rest. So a tired beginner sits down often, and a reckless one falls and is nervous for a while. Friends wait for each other, beginners on easy hills may follow a teacher in a line, and people look up, wave or flinch when the player comes close.
+
+Riding into somebody at more than `RidersTuning::hard` sets `struck`, and the host makes it a fall for the player. Somebody who runs into the player only falls themselves, and they all try to keep clear.
+
+`Riders::events` lists what just happened and to whom (fell, passed you, sat down, waits for a friend...). Nothing reads it yet: it is the place for voice lines.
+
+`core/RiderFigure.h` draws them, in ink and greys only, because red is the player's. The figures and their shadows are one list of triangles, like Life. Three levels of detail go by distance.
+
+`core/Trails.h` keeps everybody's tracks, the player's too, for the whole ride. Near the player they are pressed into `Snow`; further off they are a thin ribbon on the ground.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_riders.cpp -o test_riders && ./test_riders
+
+With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
+
 ## The fall coach
 
 `core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.
