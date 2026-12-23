@@ -107,7 +107,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	{
 		float2 along = board / touching, off = abs(float2(dot(xy - centre, along), dot(xy - centre, float2(-along.y, along.x))));
 		float gap = length(max(off - float2(0.68, 0.11), 0.0));
-		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap);
+		float above = here.x - TRACK(centre / (1024.0 * cell)).x; // snow standing higher than a board sunk in it is not under it
+		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap) * smoothstep(0.10, 0.04, above);
 	}
 	return clamp(value, 0.06, 1.0);
 }
