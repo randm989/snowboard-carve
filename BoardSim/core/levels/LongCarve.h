@@ -1,4 +1,5 @@
-// Linked carves on a wide run whose sides roll up to meet every turn.
+// Linked turns down a wide run. Evenly timed bends, each with a bank of snow and trees on its
+// outside, that get tighter and a little faster, then open out.
 #pragma once
 #include "../Layout.h"
 
@@ -7,13 +8,30 @@ namespace board::levels_ {
 inline Layout longCarve() {
     Layout l;
     l.length = 560;
-    l.pitch = {{0, 8}, {40, 10}, {200, 10}, {260, 12}, {420, 12}, {500, 9}, {560, 7}};
-    l.line = {{0, 0}, {60, 8}, {130, -10}, {200, 12}, {280, -14}, {360, 14}, {440, -12}, {510, 8}, {560, 0}};
-    l.half = 20.0;
-    l.bankLeft = l.bankRight = 0.22;
-    l.woods = 0.5;
-    l.sections = {{0, "Wide open", "One long turn at a time. Lean first, then let the edge follow."},
-                  {200, "Faster", "The same edge pulls harder at speed, so lean further."}};
+    l.pitch = {{0, 7.5}, {40, 6.5}, {180, 6.5}, {300, 8}, {430, 9}, {500, 8}, {560, 6}};
+    // Each key is the outermost point of a bend.
+    const std::vector<Curve::Key> bends = {{65, 7}, {130, -9}, {190, 11}, {248, -12.5}, {304, 13}, {358, -13}, {411, 13}, {470, -8}};
+    std::vector<Curve::Key> line = {{0, 0}}, left = {{0, 0.1}}, right = {{0, 0.1}};
+    for (const Curve::Key& b : bends) {
+        const bool goesRight = b.value > 0;
+        line.push_back(b);
+        (goesRight ? right : left).push_back({b.x, 0.38});
+        (goesRight ? left : right).push_back({b.x, 0});
+    }
+    line.push_back({560, 0});
+    l.line = line;
+    l.bankLeft = left;
+    l.bankRight = right;
+    l.half = {{0, 16}, {130, 13}, {190, 11}, {248, 8.5}, {411, 9}, {520, 18}};
+    l.flat = 7.0;
+    l.woods = {{0, 0.5}, {130, 0.9}, {430, 0.9}, {520, 0.5}};
+    for (const Curve::Key& b : bends) for (double x : {b.x - 7, b.x, b.x + 7}) l.poles.push_back({x, l.line(x) + (b.value > 0 ? 1 : -1) * l.half(x)});
+    // Trees at the inside of the tighter bends close the straight way down.
+    for (const Curve::Key& b : bends) if (b.x > 150 && b.x < 450) for (double x : {b.x - 6, b.x, b.x + 6}) l.tree(x, l.line(x) - (b.value > 0 ? 1 : -1) * (l.half(x) + 1.5));
+    l.sections = {{0, "First bend", "Lean first, then let the edge follow."},
+                  {95, "And back", "Stand up through the middle, then lean the other way."},
+                  {220, "Find the rhythm", "Start each turn before the bank, not on it."},
+                  {425, "Let it run", "Long, easy turns to the bottom."}};
     return l;
 }
 
