@@ -74,7 +74,7 @@ public:
         aside_ = {};
         asideX_ = asideY_ = {};
         swing_ = {};
-        swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = needless_ = 0;
+        swingTo_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = needless_ = 0;
         speed_ = length(s.vel);
         style_ = style;
         judge(s, course);
@@ -82,7 +82,7 @@ public:
         tight_ = {held_, 0};
         swingTo_ = swingFor(s.pos, course, 0);
         swing_ = {swingTo_, 0};
-        lift_ = liftFor(s.pos, course);
+        lift_ = {liftFor(s.pos, course), 0};
         blend_ = 1;
         frame(s, s.pos, course);
     }
@@ -102,8 +102,9 @@ public:
             const Vec3 lost = rode_ - s.vel;
             if (s.fall != Fall::None && length(lost) > 1.5) { asideX_.speed += lost.x; asideY_.speed += lost.y; }
             for (int i = 1; i <= steps; ++i) move(s, start + (pos - start) * (double(i) / steps), body, dt / steps);
-            const double need = liftFor(pos, course);
-            lift_ += (need - lift_) * (1 - std::exp(-dt / (need > lift_ ? 0.12 : 0.7)));
+            // Up over a rock or a roof in good time, and down again slowly.
+            const double need = std::max(liftFor(pos, course), liftFor(pos, course, s.vel * 0.45));
+            lift_.to(need, need > lift_.at ? 0.3 : 1.2, dt);
         }
         from_ = pos;
         rode_ = s.vel;
@@ -143,10 +144,10 @@ private:
     static constexpr double treeWide = 1.75, treeTall = 7.5;  // the skirt of an ordinary tree, a cone
 
     std::vector<Trunk> trunks_;  // of an ordinary course, down the hill
-    Spring yaw_, look_, slope_, height_, tight_, swing_, asideX_, asideY_;
+    Spring yaw_, look_, slope_, height_, tight_, swing_, lift_, asideX_, asideY_;
     Vec3 steady_{1, 0, 0}, from_, rode_, aside_, wasEye_, wasTarget_;
     double wasFov_ = 62, wasRoll_ = 0, blend_ = 1;
-    double fall_ = 0, swingTo_ = 0, lift_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
+    double fall_ = 0, swingTo_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
     double wanted_ = 0, coming_ = 0, held_ = 0, sinceTight_ = 0;
     double needless_ = 0;  // how long the thinned tree has hidden nothing
     int style_ = DownHill;
@@ -335,7 +336,7 @@ private:
             for (int k = 0; k < (soon > 0 ? 2 : 1); ++k) {
                 const Vec3 spot = k ? later : pos;
                 Vec3 from = eyeAt(spot, shot, a);
-                from.z += lift_;
+                from.z += lift_.at;
                 double worst = 0;
                 for (const Trunk& t : close) worst = std::max(worst, inside(t, from, spot + Vec3{0, 0, 0.7}, course) * (std::hypot(t.x - thinX, t.y - thinY) < 0.1 ? 1 - 0.7 * thin : 1));
                 cost += (k ? 0.7 : 1) * 2.2 * std::min(1.2, worst);
@@ -344,9 +345,11 @@ private:
         }
         return swing;
     }
-    // How much higher the eye must be to clear the snow and see the board over it.
-    double liftFor(const Vec3& pos, const Course& course) const {
-        const Vec3 spot{pos.x + aside_.x, pos.y + aside_.y, height_.at}, from = eyeAt(spot, now(), swing_.at);
+    // How much higher the eye must be to clear the snow and see the board over it, `on` from here.
+    double liftFor(const Vec3& pos, const Course& course, const Vec3& on = {}) const {
+        Vec3 spot{pos.x + aside_.x + on.x, pos.y + aside_.y + on.y, height_.at + on.z};
+        if (on.z < 0) spot.z = std::max(spot.z, std::min(height_.at, course.hill(spot.x, spot.y)));  // a drop ends at the snow
+        const Vec3 from = eyeAt(spot, now(), swing_.at);
         double need = ground(course, from.x, from.y) + 0.9 - from.z;
         for (double f : {0.25, 0.5, 0.75}) {  // from the board to the eye
             const Vec3 p = spot + (from - spot) * f;
@@ -368,7 +371,7 @@ private:
             const Shot shot = now();
             const Vec3 middle{pos.x + aside_.x, pos.y + aside_.y, height_.at};
             eye = eyeAt(middle, shot, swing_.at);
-            eye.z += lift_;
+            eye.z += lift_.at;
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
             fov = shot.fov;
             // Tilted so that the board stands where the shot wants it, however high the eye had to go.
