@@ -165,7 +165,7 @@ int main() {
         // Each has marks of their own from before, and only the host's count.
         for (auto& a : all) { std::vector<Pass> old; for (int k = 0; k < 200; ++k) old.push_back({600 + k * 0.4, 20.0 * a->me->offset, 6, 0, 0.3, 0.1, 0.4}); a->tracks.press(a->m, old); }
         all[0]->snow.host = true;
-        for (size_t i = 1; i < 4; ++i) all[i]->snow.join(all[i]->m, all[i]->tracks);
+        for (size_t i = 1; i < 4; ++i) all[i]->snow.join();
         std::vector<int> guests;           // who the host sends to, in the order they get their welcome
         std::vector<int> asking;
         const auto ask = [&](int i) { all[size_t(i)]->asked = true; asking.push_back(i); all[0]->snow.invite(); };

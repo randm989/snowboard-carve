@@ -169,6 +169,22 @@ public:
         return true;
     }
 
+    // A number for the shape of a course, so a ride is not played on ground that has been remade.
+    // Snow that riders have moved does not count.
+    static uint32_t fingerprint(const Course& c) {
+        uint32_t h = 2166136261u;
+        const auto add = [&](double v) { h = (h ^ uint32_t(std::lround(v * 20))) * 16777619u; };
+        if (const Mountain* m = c.mountain) {
+            add(double(m->trails.size()));
+            for (const Trail& t : m->trails) for (size_t i = 0; i < t.points.size(); i += 40) add(m->bare(t.points[i].x, t.points[i].y));
+        } else {
+            add(c.length);
+            for (int i = 0; i <= 80; ++i) { const double x = c.length * i / 80; add(c.trackCentre(x)); add(c.hill(x, c.trackCentre(x) + 3 * std::sin(i * 1.7))); }
+            for (const Feature& f : c.features) { add(f.x0); add(f.y0); add(f.height); }
+        }
+        return h;
+    }
+
 private:
     static constexpr float pale = 0.57f;  // how light its darkest ink is
     const Course* course_ = nullptr;
@@ -199,21 +215,6 @@ private:
 
     void stop() { playing_ = nullptr; strength_ = airTime_ = rest_ = 0; leaving_ = false; }
 
-    // A number for the shape of a course, so a ride is not played on ground that has been remade.
-    // Snow that riders have moved does not count.
-    static uint32_t fingerprint(const Course& c) {
-        uint32_t h = 2166136261u;
-        const auto add = [&](double v) { h = (h ^ uint32_t(std::lround(v * 20))) * 16777619u; };
-        if (const Mountain* m = c.mountain) {
-            add(double(m->trails.size()));
-            for (const Trail& t : m->trails) for (size_t i = 0; i < t.points.size(); i += 40) add(m->bare(t.points[i].x, t.points[i].y));
-        } else {
-            add(c.length);
-            for (int i = 0; i <= 80; ++i) { const double x = c.length * i / 80; add(c.trackCentre(x)); add(c.hill(x, c.trackCentre(x) + 3 * std::sin(i * 1.7))); }
-            for (const Feature& f : c.features) { add(f.x0); add(f.y0); add(f.height); }
-        }
-        return h;
-    }
 
     // ---------- keeping the best ----------
     void offer() {

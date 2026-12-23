@@ -17,6 +17,7 @@ public:
         rider::Outfit outfit;
         Snow::Wake wake;
         double sink = 0;
+        Vec3 before;  // where they were a step ago
     };
 
     void clear() { all_.clear(); }
@@ -35,10 +36,11 @@ public:
     void step(double now, double dt, const Course& course, Riders& riders, Snow& snow) {
         for (auto& each : all_) {
             Member& m = each.second;
+            m.before = m.ride.state().pos;
             m.ride.step(now, dt, &course);
             if (!m.ride.here()) continue;
             const State& s = m.ride.state();
-            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); }
+            if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); m.before = s.pos; }
             const Ground g = course.sample(s.pos.x, s.pos.y);
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
             const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : 0;
@@ -46,12 +48,13 @@ public:
             riders.trails.note(track + each.first, s, tuning_, g, near);
         }
     }
-    // Once a frame, after Riders::draw, which it adds to.
-    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt) {
+    // Once a frame, after Riders::draw, which it adds to. `blend` is how far the frame is between the last two steps.
+    void draw(Riders& riders, const Snow& snow, const Course& course, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
         for (auto& each : all_) {
             Member& m = each.second;
             if (!m.ride.here()) continue;
-            const State& s = m.ride.state();
+            State s = m.ride.state();
+            s.pos = m.before + (s.pos - m.before) * blend;
             const double away = length(s.pos - eye);
             m.body.scarf = m.body.lively = false;  // those are the player's
             m.body.goofy = m.ride.moment().goofy;

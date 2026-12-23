@@ -1,7 +1,7 @@
 // Riding with friends. Each machine works out only its own rider, sends it as moments (Replay.h) and
 // draws the others from theirs a little late, so that a moment which comes late or not at all is
-// seldom missed. Nothing here opens a connection: the host of this code carries the bytes, over
-// Unreal's RPCs or anything else. Standard C++17, no engine dependency.
+// seldom missed. Nothing here opens a connection: Together.h carries the bytes. Standard C++17, no
+// engine dependency.
 //
 // Two kinds of bytes, because losing them matters differently:
 //   moments   many a second, may be lost or come in any order (Voice sends, Friend receives)
@@ -230,8 +230,20 @@ public:
     // and that is numbered like a ride, so that everybody holds exactly what the newcomer gets.
     void invite() { order(Tidy, 0, 0, 0); }
     std::vector<std::vector<uint8_t>> welcome;  // the sender empties it
-    // For the one who joins, before anything arrives: their own marks go, so keep them elsewhere first.
-    void join(Mountain& m, Tracks& tracks) { tracks.clear(m); joining_ = true; }
+    static constexpr uint8_t marks = 4;          // the first byte of the one that each welcome begins with
+    // For the one who joins, before anything arrives. Their own marks go once the host's have come, so
+    // keep them elsewhere first.
+    void join() { joining_ = true; }
+    // For the host, when somebody has gone: what arrived of the ride they were on is their last.
+    void left(uint8_t who) {
+        std::vector<std::pair<uint32_t, uint32_t>> last;
+        for (const auto& r : rides_) {
+            bool numbered = false;
+            for (const auto& o : orders_) numbered = numbered || (o.second.kind == Ride && o.second.who == who && o.second.ride == r.first.second);
+            if (r.first.first == who && !numbered) last.push_back({r.first.second, uint32_t(r.second.size())});
+        }
+        for (const auto& l : last) order(Ride, who, l.first, l.second);
+    }
 
     // What came in, in the order it was sent. False for something that makes no sense.
     bool receive(const std::vector<uint8_t>& m) {
@@ -241,6 +253,12 @@ public:
         if (host) out.push_back(m);
         return take(m);
     }
+    // Whether press() has something to do now. It is quick to ask, and the mountain can be left alone until then.
+    bool due(const Vec3& player, bool riding) const {
+        if (joining_) return !joined_.empty();
+        const auto o = orders_.find(next_);
+        return o != orders_.end() && ready(o->second, player, riding);
+    }
     // Presses whatever is next in line and has arrived. Once a frame or so. Says whether snow changed;
     // Tracks::touched has the tiles.
     bool press(Mountain& m, Tracks& tracks, const Vec3& player, bool riding) {
@@ -249,6 +267,7 @@ public:
             if (joined_.empty()) return false;
             const uint8_t* p = joined_.data() + 4;
             next_ = uint32_t(Moment::take(p, 4));
+            tracks.clear(m);
             tracks.load(m, p, joined_.size() - 8);
             for (const auto& t : tracks.changed()) tracks.touched.push_back(t);
             joined_ = {};
@@ -257,13 +276,13 @@ public:
         }
         for (auto o = orders_.find(next_); o != orders_.end(); o = orders_.find(next_)) {
             const Due d = o->second;
+            if (!ready(d, player, riding)) break;
             if (d.kind == Ride) {
                 const auto r = rides_.find({d.who, d.ride});
-                const size_t have = r == rides_.end() ? 0 : r->second.size();
-                if (have < d.count) break;
-                if (riding) for (const Pass& p : r->second) if (std::fabs(p.x - player.x) < clear && std::fabs(p.y - player.y) < clear) return any;
-                any = tracks.press(m, r->second) || any;
-                rides_.erase(r);
+                if (r != rides_.end()) {
+                    any = tracks.press(m, r->second) || any;
+                    rides_.erase(r);
+                }
             } else {
                 const std::vector<uint8_t> snow = tracks.save(m);
                 tracks.clear(m);
@@ -280,7 +299,7 @@ public:
     size_t waiting() const { return orders_.size(); }
 
 private:
-    enum Kind : uint8_t { Piece = 1, End, Order, Marks, Ride, Tidy };
+    enum Kind : uint8_t { Piece = 1, End, Order, Marks = marks, Ride, Tidy };
     static constexpr size_t piece = 64, passSize = 14;
     struct Due { uint8_t kind, who; uint32_t ride, count; };
 
@@ -293,6 +312,14 @@ private:
     bool joining_ = false;
     std::vector<uint8_t> joined_;  // the snow of the one who hosts
 
+    // It has all arrived, and the player is well away from it.
+    bool ready(const Due& d, const Vec3& player, bool riding) const {
+        if (d.kind != Ride) return true;
+        const auto r = rides_.find({d.who, d.ride});
+        if ((r == rides_.end() ? 0 : r->second.size()) < d.count) return false;
+        if (riding && r != rides_.end()) for (const Pass& p : r->second) if (std::fabs(p.x - player.x) < clear && std::fabs(p.y - player.y) < clear) return false;
+        return true;
+    }
     static void put(std::vector<uint8_t>& out, uint32_t v, int bytes) { for (int i = 0; i < bytes; ++i) out.push_back(uint8_t(v >> (8 * i))); }
     // The snow, the rides that are still under way, and the numbers already given out.
     void greet(const std::vector<uint8_t>& snow) {
