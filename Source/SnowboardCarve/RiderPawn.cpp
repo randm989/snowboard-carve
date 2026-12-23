@@ -652,7 +652,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Course& Hill = *Course->GetCourse();
 		const board::Ground Ground = Hill.sample(Sim.s.pos.x, Sim.s.pos.y);
 		const board::Input Input = Spots->ease(RideInput.ForRide(), StepSeconds);
-		Sim.step(Input, Ground, StepSeconds);
+		Sim.step(Input, Ground, Hill, StepSeconds);
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
 			Course->NoteRide(Sim.s);

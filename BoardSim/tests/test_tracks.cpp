@@ -24,7 +24,7 @@ static Down ride(const Mountain& m, const Trail& t, double offset, Tracks& track
         const Ground g = m.sample(a.x, a.y);
         sim.reset(g.point, onPlane({b.x - a.x, b.y - a.y, 0}, g.normal), 5);
         for (int i = 0; i < 120 * 400 && !rider.finished() && sim.s.fall == Fall::None; ++i) {
-            sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+            sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
             tracks.note(sim.s);
             d.seconds += 1.0 / 120;
             if (i > 600 && length(sim.s.vel) < 0.3) break;

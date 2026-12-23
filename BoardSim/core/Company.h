@@ -82,7 +82,7 @@ public:
             if (m.ride.moved()) { m.wake = {}; m.sink = 0; m.body.reset(); m.before = s.pos; }
             const Ground g = course.sample(s.pos.x, s.pos.y);
             const bool near = snow.reaches(s.pos.x, s.pos.y, 1);
-            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : 0;
+            const double deep = near ? snow.other(m.wake, s, tuning_, g, dt) : s.sink;  // further off the ride itself says how deep
             m.sink += (deep - m.sink) * dt / 0.05;
             riders.trails.note(track + each.first, s, tuning_, g, near);
         }
@@ -98,7 +98,7 @@ public:
             m.body.scarf = m.body.lively = false;  // those are the player's
             m.body.goofy = m.ride.moment().goofy;
             m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
-            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye);
+            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye, m.ride.strength());
         }
     }
 

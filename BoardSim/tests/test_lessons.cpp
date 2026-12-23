@@ -61,7 +61,7 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
         const Want w = pilot(seen[(i + 1) % 19], lessons.view(), heel, i / 120.0);
         const double feet = hands.move(0, w.edge * w.side, 1 / 120.0), lean = hands.move(1, w.lean * w.side * b.s.travel, 1 / 120.0), twist = hands.move(2, w.twist, 1 / 120.0);
         const double fore = id == Lessons::Soft ? hands.move(3, w.fore, 1 / 120.0) : 0;
-        b.step({lean, std::max(0.0, -feet), std::max(0.0, feet), twist, fore}, course.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
+        b.step({lean, std::max(0.0, -feet), std::max(0.0, feet), twist, fore}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120);
         const int was = lessons.view().step;
         lessons.update(b.s, 1.0 / 120);
         if (shown != lessons.view().fix) {
@@ -194,7 +194,7 @@ static int lesson(int id, unsigned seed, bool goofy, bool keys, int most, std::s
         for (int i = 0; i < 90 * 120 && lessons.running(); ++i) {
             Input in = who.act(lessons.view(), std::acos(std::min(1.0, std::fabs(b.s.heading.x))), 1 / 120.0);
             if (keys) { const double feet = hands.move(0, in.right - in.left, 1 / 120.0); in = {hands.move(1, in.lean, 1 / 120.0), std::max(0.0, -feet), std::max(0.0, feet), hands.move(2, in.twist, 1 / 120.0), id == Lessons::Soft ? hands.move(3, in.fore, 1 / 120.0) : 0}; }
-            b.step(in, course.sample(b.s.pos.x, b.s.pos.y), 1 / 120.0);
+            b.step(in, course.sample(b.s.pos.x, b.s.pos.y), course, 1 / 120.0);
             lessons.update(b.s, 1 / 120.0);
             if (std::getenv("TRACE") && i % 60 == 0) std::printf("%d %5.1f st%d p%.2f x%5.1f v%4.1f ang%4.0f edge%5.2f lean%5.2f bal%5.2f str%.2f skid%.2f in %.2f %.2f %.2f  %s\n", go, i / 120.0, lessons.view().step, lessons.view().progress, b.s.pos.x - at.x, length(b.s.vel), std::atan2(b.s.heading.y, b.s.heading.x) * 57.3, b.s.edge, b.s.lean, b.s.balancedLean, b.s.strain, b.s.skid, in.right - in.left, in.lean, in.twist, lessons.view().fix);
         }

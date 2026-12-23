@@ -100,14 +100,19 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	value += heap * (0.24 * saturate(0.6 - turned * 3.0) + 0.6 * saturate(here.x));
 	// Ice hardly dents. What touched it left a pale, brushed scratch in the dark sheen.
 	value = lerp(value, 0.93, saturate(ice * 1.6) * saturate(here.y * 2.0) * (1.0 - pressed) * (0.35 + 0.65 * smoothstep(0.30, 0.62, drag)));
-	value = max(value, 0.34 - 0.16 * cut); // only a deep cut comes near solid ink
+	// Only a firm cut comes near solid ink. It is narrow. A trench in deep snow is wide and lit from all sides, so
+	// it stays a wash: snow pressed down a hand's width away on every side.
+	float2 hand = float2(0.10 / reach, 0.0);
+	float broad = -max(max(TRACK(at + hand.xy).x, TRACK(at - hand.xy).x), max(TRACK(at + hand.yx).x, TRACK(at - hand.yx).x));
+	value = max(value, 0.34 - 0.16 * cut + 0.26 * max(smoothstep(0.065, 0.11, deep), smoothstep(0.02, 0.05, broad)));
 	// The board shades the snow right under and beside it, so that it sits on the hill and does not hover.
 	float touching = length(board);
 	if (touching > 0.01 && away < 1.2)
 	{
 		float2 along = board / touching, off = abs(float2(dot(xy - centre, along), dot(xy - centre, float2(-along.y, along.x))));
 		float gap = length(max(off - float2(0.68, 0.11), 0.0));
-		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap);
+		float above = here.x - TRACK(centre / (1024.0 * cell)).x; // snow standing higher than a board sunk in it is not under it
+		value -= 0.38 * touching * smoothstep(0.09, 0.0, gap) * smoothstep(0.10, 0.04, above);
 	}
 	return clamp(value, 0.06, 1.0);
 }

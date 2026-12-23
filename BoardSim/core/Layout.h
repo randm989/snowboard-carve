@@ -100,8 +100,8 @@ struct Layout {
         features.push_back({Feature::Lead, x - 6, x, y - width / 2 - 0.4, y + width / 2 + 0.4, h + 0.02, surfaces::groomed});
         features.push_back({Feature::Box, x + 0.15, x + 0.15 + len, y - width / 2, y + width / 2, h, surfaces::metal});
     }
-    void jump(double x, double y, double len, double h, double width = 5) {
-        features.push_back({Feature::Ramp, x - len, x, y - width / 2, y + width / 2, h, surfaces::groomed});
+    void jump(double x, double y, double len, double h, double width = 5, const Surface& on = surfaces::groomed) {
+        features.push_back({Feature::Ramp, x - len, x, y - width / 2, y + width / 2, h, on});
     }
 };
 

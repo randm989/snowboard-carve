@@ -58,9 +58,11 @@ public:
         slope_ = {facing.z / flat, 0};
         steady_ = facing * (1 / std::max(1e-6, length(facing)));
         from_ = s.pos;
+        rode_ = s.vel;
         height_ = {s.pos.z, s.vel.z};
         fall_ = s.vel.z;
         aside_ = {};
+        asideX_ = asideY_ = {};
         swing_ = {};
         swingTo_ = lift_ = roll_ = down_ = fallTime_ = sinceTight_ = thin = 0;
         speed_ = length(s.vel);
@@ -84,11 +86,15 @@ public:
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
+            // A trunk stops the rider dead. The view runs on a little way and comes back.
+            const Vec3 lost = rode_ - s.vel;
+            if (s.fall != Fall::None && length(lost) > 1.5) { asideX_.speed += lost.x; asideY_.speed += lost.y; }
             for (int i = 1; i <= steps; ++i) move(s, start + (pos - start) * (double(i) / steps), body, dt / steps);
             const double need = liftFor(pos, course);
             lift_ += (need - lift_) * (1 - std::exp(-dt / (need > lift_ ? 0.12 : 0.7)));
         }
         from_ = pos;
+        rode_ = s.vel;
         frame(s, pos, course);
         const Vec3 lying = pos + body;
         double worst = 0.3;
@@ -121,8 +127,8 @@ private:
     static constexpr double treeWide = 1.75, treeTall = 7.5;  // the skirt of an ordinary tree, a cone
 
     std::vector<Trunk> trunks_;  // of an ordinary course, down the hill
-    Spring yaw_, look_, slope_, height_, tight_, swing_;
-    Vec3 steady_{1, 0, 0}, from_, aside_, wasEye_, wasTarget_;
+    Spring yaw_, look_, slope_, height_, tight_, swing_, asideX_, asideY_;
+    Vec3 steady_{1, 0, 0}, from_, rode_, aside_, wasEye_, wasTarget_;
     double wasFov_ = 62, wasRoll_ = 0, blend_ = 1;
     double fall_ = 0, swingTo_ = 0, lift_ = 0, roll_ = 0, down_ = 0, fallTime_ = 0, speed_ = 0;
     double wanted_ = 0, coming_ = 0, held_ = 0, sinceTight_ = 0;
@@ -216,7 +222,9 @@ private:
         height_.at = std::max(pos.z - 0.5, std::min(pos.z + 0.5, height_.at));
 
         // A body thrown clear of the board stays in the middle of the picture.
-        aside_ = aside_ + ((up ? Vec3{} : Vec3{body.x, body.y, 0}) - aside_) * (1 - std::exp(-dt / 0.2));
+        asideX_.to(up ? 0 : body.x, 0.3, dt);
+        asideY_.to(up ? 0 : body.y, 0.3, dt);
+        aside_ = {asideX_.at, asideY_.at, 0};
         down_ += ((up ? 0 : 1) - down_) * (1 - std::exp(-dt / 0.5));
         fallTime_ = up ? 0 : fallTime_ + dt;
         swing_.to(swingTo_, up ? 0.5 : 0.7, dt);

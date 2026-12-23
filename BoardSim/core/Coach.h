@@ -185,7 +185,7 @@ private:
             if (a.feet != 0) { in.left = std::max(0.0, -feet); in.right = std::max(0.0, feet); }
             if (a.kind == Advice::Twist) in.twist = 0;
             in.fore = clamp(in.fore + a.fore);
-            sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), dt_);
+            sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt_);
             if (sim.s.fall != Fall::None) return 100;
             if (leans && i < n) leans->push_back(sim.s.lean);
             if (i >= n) worst = std::max(worst, sim.s.strain);

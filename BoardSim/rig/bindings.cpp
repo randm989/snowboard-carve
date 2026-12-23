@@ -183,7 +183,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     hands = scripted ? scripted() : Input{lean, left, right, twist, fore};
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
-    sim.step(eased, g, 1.0 / 120);
+    sim.step(eased, g, *course, 1.0 / 120);
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
