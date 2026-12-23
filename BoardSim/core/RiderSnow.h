@@ -21,16 +21,16 @@ inline void tumble(const Animator& animator, const board::State& s, const board:
     // The board is thin, so its round parts lie on top of its lowest edge, or it would dig a hollow and stand over it.
     const auto onEdge = [&](const Vec3& p) {
         const double low = 0.01 + board::Tuning{}.halfWidth * std::fabs((animator.pose[size_t(Board)].turn * Vec3{0, 1, 0}).z);
-        return p + Vec3{0, 0, 0.08 - low};
+        return p + Vec3{0, 0, std::max(0.0, 0.08 - low)};
     };
     for (const auto& part : bulk) {
         const Vec3& p = animator.pose[size_t(part.bone)].pos;
         add(part.bone == Board || part.bone == BoardNose || part.bone == BoardTail ? onEdge(p) : p, part.radius);
     }
-    // The board is long, so it needs more than its three bones to scrape the snow along its whole length.
+    // The board is long, so it needs more than its three bones to scrape the snow along its whole length, close enough to leave no rake marks.
     const Vec3& middle = animator.pose[size_t(Board)].pos;
     for (Bone end : {BoardNose, BoardTail})
-        for (double k : {0.33, 0.67}) add(onEdge(middle + (animator.pose[size_t(end)].pos - middle) * k), 0.08);
+        for (double k : {0.2, 0.4, 0.6, 0.8}) add(onEdge(middle + (animator.pose[size_t(end)].pos - middle) * k), 0.08);
     snow.tumble(limbs, course, dt);
 }
 
