@@ -679,6 +679,13 @@ EXPORT(lifeVertices) const float* lifeVertices() { return &life->mesh.vertices[0
 EXPORT(lifeVertexCount) int lifeVertexCount() { return int(life->mesh.vertices.size()); }
 EXPORT(lifeSounds) const double* lifeSounds() { std::copy(std::begin(life->heard), std::end(life->heard), out); life->hush(); return out; }
 EXPORT(lifeHare) void lifeHare() { life->hareNow(); }
+EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowballs, or tells how many roll, how big and where one is, and where the nearest old one lies
+    if (now) life->rollNow();
+    const Vec3 a = life->rollPlace(), b = life->restPlace();
+    const double v[] = {double(life->rolling()), life->rollSize(), a.x, a.y, double(life->rested()), b.x, b.y};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }
 EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any
