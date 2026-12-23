@@ -88,6 +88,23 @@ public:
     void choose(int i) { id_ = std::max(0, std::min(int(Count) - 1, i)); misses_ = 0; begin(); }
     void retry() { if (id_ >= 0) begin(); }
     void next() { choose(id_ + 1 < Count ? id_ + 1 : 0); }
+    // Carries on from an earlier copy of itself. A plain copy will not do, because the view
+    // points at texts inside the one it was copied from. What was learned since then stays.
+    void resume(const Lessons& then) {
+        const int misses = misses_;
+        const Device hands = device;
+        int stars[Count];
+        std::copy(std::begin(best), std::end(best), stars);
+        *this = then;
+        misses_ = misses;
+        device = hands;
+        std::copy(std::begin(stars), std::end(stars), best);
+        if (id_ < 0) return;
+        filled_ = 0;
+        speak(plan(id_).step[view_.step]);
+        if (view_.failed) { view_.result = resultText_.c_str(); view_.tip = tipText_.c_str(); }
+        if (view_.failed || view_.passed) view_.fix = "";
+    }
 
     LessonStart start() const {
         const Plan& p = plan(std::max(0, id_));

@@ -25,8 +25,8 @@ public:
 
 	/** Replaces whatever is standing with this course. */
 	void Build(board::CourseId Id, double Steepness = 1.0);
-	/** Outlines what the lesson points at, in place of the last outlines. */
-	void ShowMarks(const board::Lessons& Lessons);
+	/** Outlines what the lesson points at, and marks the player's saved spot, in place of the last ones. */
+	void ShowMarks(const board::Lessons& Lessons, const board::Vec3* Spot = nullptr);
 
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
