@@ -43,7 +43,7 @@ int main() {
     auto light = ride(bunny, 0, 6, 2, carve(0.3, 0)), firm = ride(bunny, 0, 8, 2, carve(0.6, 0));
     CHECK(firm.last[S::Hold] > light.last[S::Hold] + 0.2 && firm.last[S::Hold] > 3 * firm.last[S::Glide], "a held edge is louder the firmer it is: %.2f, %.2f", light.last[S::Hold], firm.last[S::Hold]);
     CHECK(firm.last[S::Slipping] + firm.last[S::Biting] < 0.05, "a matched carve settles with no warning");
-    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.42)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.32));
+    auto over = ride(bunny, 0, 8, 2, carve(0.4, 0.42)), under = ride(bunny, 0, 8, 2, carve(0.5, -0.65));
     CHECK(over.last[S::Slipping] > 0.4 && over.last[S::Biting] < 0.1, "leaning too far for the edge slips: %.2f", over.last[S::Slipping]);
     CHECK(under.most[S::Biting] > 0.8 && under.most[S::Slipping] < 0.2, "too much edge for the lean bites: %.2f", under.most[S::Biting]);
     CHECK(under.fall != Fall::None && under.hit[S::OverEdged] > 0 && under.fellAt - under.warnedAt > 0.5, "that warning comes %.2f s before the fall", under.fellAt - under.warnedAt);
@@ -60,7 +60,7 @@ int main() {
       sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11);
       for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
           const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
-          sim.step(t < 0.8 ? stopping(sim.s, t) : Input{sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
+          sim.step(t < 0.8 ? stopping(sim.s, t) : Input{0.3 * sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
           sound.update(sim.s, g.surface, 1.0 / 120);
           if (t > 0.8 && warned < 0 && sound.level[S::Biting] > 0.4) warned = t;
           if (t > 0.8 && tripped < 0 && sim.s.catching) tripped = t;

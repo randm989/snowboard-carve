@@ -16,7 +16,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 2;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 3;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
@@ -227,8 +227,8 @@ private:
         visit_ = uint32_t(r.get(4));
         return !r.good || (other_ && kind != Hello && kind != Old) ? 0 : kind;
     }
-    void say(const std::string& words) { note = words; noted = now_; }
-    void end(const std::string& why) { leave(); say(why); }
+    void say(const std::string& words, double linger = 0) { note = words; noted = now_ + linger; }
+    void end(const std::string& why, double linger = 0) { leave(); say(why, linger); }
 
     // A new hill, with no one's tracks shared on it yet.
     void fresh(bool mountain) {
@@ -298,7 +298,12 @@ private:
             write(here, name_);
             link_->send(from, here);
         } else if (kind == Hello && stage_ == Hosting) {
-            if (other_) { link_->send(from, head(Old, visit_)); return; }
+            if (other_) {
+                link_->send(from, head(Old, visit_));
+                const std::string who = clean(read(r));
+                if (r.good) say(who + " has a different version of the game", 10);
+                return;
+            }
             const std::string name = clean(read(r));
             if (!r.good) return;
             if (known != peers_.end() && known->second.visit != visit_) lose(from, " is coming back");
@@ -320,7 +325,7 @@ private:
             known->second.heard = now_;
             voice_ = Voice();
         } else if (kind == Full && stage_ == Joining) end("There is no room for one more");
-        else if (kind == Old && stage_ == Joining) end("Your copies of the game are not the same version");
+        else if (kind == Old && stage_ == Joining) end("You and the host have different versions of the game", 10);
         else if (kind == Bye) {
             if (stage_ == Hosting) lose(from, " has gone home"); else end("The host has gone home");
         } else if (kind == Data && known->second.in) {

@@ -9,7 +9,7 @@
  */
 struct FKeyAxis
 {
-	static constexpr double TapSize = 0.1, HoldAfter = 0.1, Ramp = 1.6, Cross = 5.0;
+	static constexpr double TapSize = 0.1, HoldAfter = 0.1, Ramp = 2.0, Cross = 10.0;
 
 	double Value = 0.0;
 	double Held = 0.0;

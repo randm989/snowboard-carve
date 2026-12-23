@@ -35,7 +35,7 @@ struct Hands {
         // Keys: 0.1 a tap, held to climb, easing away once released. Twist lets go quickly.
         wait[i] -= dt;
         const double e = want - v[i], toward = want < 0 ? -1 : 1;
-        if (e * toward > (i == 2 ? 0.1 : 0.3)) { v[i] = std::max(-1.0, std::min(1.0, v[i] + toward * (v[i] * toward < 0 ? 5 : 1.6) * dt)); return v[i]; }
+        if (e * toward > (i == 2 ? 0.1 : 0.3)) { v[i] = std::max(-1.0, std::min(1.0, v[i] + toward * (v[i] * toward < 0 ? 10 : 2) * dt)); return v[i]; }
         const int d = e * toward > 0.05 ? int(toward) : e * toward < -0.09 ? -int(toward) : 0;
         if (d && wait[i] <= 0) { v[i] = std::max(-1.0, std::min(1.0, v[i] + d * 0.1)); wait[i] = 0.14; }
         else v[i] *= std::exp(-(i == 2 ? 10 : 1.2) * dt);
@@ -267,9 +267,9 @@ int main(int argc, char** argv) {
     std::printf("\nEach mistake is named:\n");
     struct Mistake { const char* what; int id; Pilot pilot; Fault expect; };
     const Mistake mistakes[] = {
-        {"leans hard on a light edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.42, 0.95, 0}; }, Fault::TooMuchLean},
+        {"leans hard on a light edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.58, 1, 0}; }, Fault::TooMuchLean},
         {"leans with no edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0, 0.7, 0}; }, Fault::TooLittleEdge},
-        {"presses hard, leans a little", Lessons::Deep, [](const State&, const LessonView&, double heel, double) { return Want{heel, 1, 0.2, 0}; }, Fault::TooMuchEdge},
+        {"presses hard, leans a little", Lessons::Deep, [](const State&, const LessonView&, double heel, double) { return Want{heel, 1, 0.1, 0}; }, Fault::TooMuchEdge},
         {"holds a turn until it stops", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.85, 0.2, 0}; }, Fault::Stalled},
         {"presses hard, never leans", Lessons::Deep, [](const State&, const LessonView&, double heel, double) { return Want{heel, 1, 0, 0}; }, Fault::NoLean},
         {"leans the wrong way", Lessons::HoldToe, [](const State&, const LessonView&, double heel, double) { return Want{-heel, 0.45, -0.3, 0}; }, Fault::LeanWrongWay},

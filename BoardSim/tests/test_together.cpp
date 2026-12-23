@@ -306,6 +306,28 @@ static void again() {
 }
 
 // What a stranger might send does no harm.
+// A copy of the game from another day: it marks its packets with the version before, and finds ours strange.
+struct OlderLink : AirLink {
+    using AirLink::AirLink;
+    void send(uint64_t to, const Bytes& b) override { Bytes o = b; --o[2]; AirLink::send(to, o); }
+    bool receive(uint64_t& from, Bytes& b) override { if (!AirLink::receive(from, b)) return false; ++b[2]; return true; }
+};
+static void versions() {
+    std::printf("Two versions of the game:\n");
+    for (bool olderHosts : {false, true}) {
+        Air air;
+        air.weather = weathers[0];
+        AirLink ours(air, 1 + olderHosts);
+        OlderLink theirs(air, 2 - olderHosts);
+        Machine host(0), guest(0);
+        host.go(bunny);
+        host.with.host(olderHosts ? theirs : ours, "Ada", bunny, *host.course, 0);
+        guest.with.join(olderHosts ? ours : theirs, 1, "Ben", 0);
+        for (int k = 0; k < 120 * 3; ++k, air.now += dt) { host.with.step(air.now); guest.with.step(air.now); }
+        CHECK(!guest.with.together() && host.with.people().size() == 1, "they do not ride together");
+        CHECK(guest.with.note == "You and the host have different versions of the game" && host.with.note == "Ben has a different version of the game", "and both are told why");
+    }
+}
 static void nonsense() {
     Air air;
     air.weather = weathers[0];
@@ -323,7 +345,7 @@ static void nonsense() {
         for (int i = 0; i < 3; ++i) {
             Bytes n(any() % 200);
             for (uint8_t& v : n) v = uint8_t(any());
-            if (n.size() > 5) { n[0] = 0x53; n[1] = 0x43; n[2] = 1; n[3] = 0; n[4] = uint8_t(any() % 10); }
+            if (n.size() > 5) { n[0] = 0x53; n[1] = 0x43; n[2] = uint8_t(Together::version); n[3] = 0; n[4] = uint8_t(any() % 10); }
             c.send(any() % 2 + 1, n);
         }
     }
@@ -422,6 +444,7 @@ int main(int argc, char** argv) {
     places();
     again();
     loads();
+    versions();
     nonsense();
     pretend(weathers[1]);
     for (unsigned luck : {0u, 2u, 5u, 8u}) pretend(weathers[3], luck);  // the last three once made friends jump
