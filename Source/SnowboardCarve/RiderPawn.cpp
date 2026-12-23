@@ -392,7 +392,7 @@ void ARiderPawn::ReturnToSpot()
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
-	Course->GetRiders()->Restored(Sim.s);
+	Course->GetRiders()->Restored(Sim.s, RideTime);
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
@@ -524,6 +524,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
 			Sim.s.vel = Sim.s.vel * 0.5;
 		}
+		Course->GetRiders()->StepGhost(Sim.s, Input, Ui.settings.goofy, Ui.settings.ghost, StepSeconds);
 		Sound->Step(Sim.s, Ground.surface, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
 		Coach.record(Sim.s, Input, StepSeconds);

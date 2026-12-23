@@ -1,0 +1,210 @@
+// A ride as a list of small moments, to play back or to send to somebody. A moment is everything that
+// RiderPose.h needs to draw a rider, in 36 bytes, and ten a second are enough: what lies between two of
+// them is a curve through both places at both speeds. A friend's ride over a network and your own
+// ride from yesterday are the same moments, so Ghosts.h and Friends.h both read them. Standard C++17.
+#pragma once
+#include "Courses.h"
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace board {
+
+struct Moment {
+    static constexpr size_t size = 36;    // bytes
+    static constexpr int perSecond = 120; // ticks, the steps of the simulation
+    static constexpr uint32_t longest = 0xffffff;  // ticks that fit, nearly 39 hours
+
+    uint32_t tick = 0;
+    State s;             // what a drawing needs; the rest is left at rest
+    double twist = 0;    // the shoulders lead a twist, so the body needs it too
+    bool goofy = false;
+    bool placed = false; // the rider was put here, and did not ride here from the moment before
+
+    using Bytes = std::array<uint8_t, size>;
+
+    Bytes pack() const {
+        Bytes b{};
+        uint8_t* p = b.data();
+        put(p, tick, 3);
+        *p++ = uint8_t(int(s.fall) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6);
+        for (double v : {s.pos.x, s.pos.y, s.pos.z}) put(p, whole(v * 100, 0x7fffff), 3);
+        for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
+        put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
+        for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
+            put(p, whole(v, 127), 1);
+        for (double v : {s.skid * 255, s.strain * 100, s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
+        return b;
+    }
+    // Any 36 bytes make a moment that is safe to draw, so it can come from a stranger.
+    static Moment unpack(const uint8_t* p) {
+        Moment m;
+        State& s = m.s;
+        m.tick = uint32_t(take(p, 3)) & longest;
+        const int flags = *p++;
+        s.fall = Fall(std::min(flags & 7, int(Fall::OverNose)));
+        s.airborne = flags >> 3 & 1;
+        s.travel = flags >> 4 & 1 ? -1 : 1;
+        m.goofy = flags >> 5 & 1;
+        m.placed = flags >> 6 & 1;
+        for (double* v : {&s.pos.x, &s.pos.y, &s.pos.z}) *v = take(p, 3) / 100.0;
+        for (double* v : {&s.vel.x, &s.vel.y, &s.vel.z}) *v = take(p, 2) / 100.0;
+        const double yaw = take(p, 2) / turnSteps;
+        s.up.x = take(p, 1) / 127.0;
+        s.up.y = take(p, 1) / 127.0;
+        s.up.z = std::sqrt(std::max(0.04, 1 - s.up.x * s.up.x - s.up.y * s.up.y));
+        s.up = s.up * (1 / length(s.up));
+        s.heading = {std::cos(yaw), std::sin(yaw), 0};
+        s.heading.z = -(s.heading.x * s.up.x + s.heading.y * s.up.y) / s.up.z;  // it lies along the board
+        s.heading = s.heading * (1 / length(s.heading));
+        s.lean = take(p, 1) / leanSteps;
+        s.edge = take(p, 1) / edgeSteps;
+        s.balancedLean = take(p, 1) / leanSteps;
+        s.yawRate = take(p, 1) / 20.0;
+        s.sideForce = take(p, 1) / 32.0;
+        m.twist = take(p, 1) / 127.0;
+        s.pitch = take(p, 1) / leanSteps;
+        s.press = take(p, 1) / 200.0;
+        s.trim = take(p, 1) / 200.0;
+        s.skid = *p++ / 255.0;
+        s.strain = *p++ / 100.0;
+        s.load = *p++ / 2.5;
+        s.sink = *p++ / 400.0;
+        m.finish();
+        return m;
+    }
+
+    // Works out what follows from the rest.
+    void finish() {
+        const double across = dot(s.vel, cross(s.up, s.heading)), along = dot(s.vel, s.heading);
+        s.slip = across;
+        s.slipAngle = std::atan2(std::fabs(across), std::fabs(along));
+    }
+
+    // The ride at a tick between two moments.
+    static Moment between(const Moment& a, const Moment& b, double tick) {
+        const double span = double(b.tick) - double(a.tick);
+        if (span <= 0 || tick >= b.tick) return b;
+        if (b.placed || tick <= a.tick) return a;
+        const double u = (tick - a.tick) / span, u2 = u * u, u3 = u2 * u, t = span / perSecond;
+        Moment m = a;  // falls and jumps begin at the moment that says so
+        m.tick = uint32_t(tick);
+        State& s = m.s;
+        const State &p = a.s, &q = b.s;
+        s.pos = p.pos * (2 * u3 - 3 * u2 + 1) + p.vel * (t * (u3 - 2 * u2 + u)) + q.pos * (3 * u2 - 2 * u3) + q.vel * (t * (u3 - u2));
+        const auto mix = [u](double from, double to) { return from + (to - from) * u; };
+        s.vel = p.vel * (1 - u) + q.vel * u;
+        s.up = p.up * (1 - u) + q.up * u;
+        s.up = s.up * (1 / length(s.up));
+        s.heading = turned(p.heading, q.heading, u, s.up);
+        s.lean = mix(p.lean, q.lean);
+        s.pitch = mix(p.pitch, q.pitch);
+        s.press = mix(p.press, q.press);
+        s.trim = mix(p.trim, q.trim);
+        s.sink = mix(p.sink, q.sink);
+        s.edge = mix(p.edge, q.edge);
+        s.balancedLean = mix(p.balancedLean, q.balancedLean);
+        s.yawRate = mix(p.yawRate, q.yawRate);
+        s.sideForce = mix(p.sideForce, q.sideForce);
+        s.skid = mix(p.skid, q.skid);
+        s.strain = mix(p.strain, q.strain);
+        s.load = mix(p.load, q.load);
+        m.twist = mix(a.twist, b.twist);
+        m.finish();
+        return m;
+    }
+
+    // Puts a riding board on the ground as it is here and now, in case the snow has changed since.
+    static void settle(State& s, const Course& course) {
+        if (s.airborne || s.fall != Fall::None) return;
+        const double z = course.height(s.pos.x, s.pos.y);
+        if (std::fabs(z - s.pos.z) < 0.25) s.pos.z = z;
+    }
+
+    // Part of the way round from one heading to another, along a board whose base faces `up`.
+    static Vec3 turned(const Vec3& from, const Vec3& to, double part, const Vec3& up) {
+        const double a = std::atan2(from.y, from.x), b = std::atan2(to.y, to.x), yaw = a + std::remainder(b - a, 6.283185307179586) * part;
+        const Vec3 flat = onPlane({std::cos(yaw), std::sin(yaw), 0}, up);
+        return flat * (1 / std::max(1e-6, length(flat)));
+    }
+
+    // Whole numbers, lowest byte first. The ones for a place are the same in a shared ride in the snow.
+    static long whole(double v, long most) { return std::isfinite(v) ? std::lround(std::max(-double(most), std::min(double(most), v))) : 0; }
+    static void put(uint8_t*& p, long v, int bytes) { for (int i = 0; i < bytes; ++i) *p++ = uint8_t(uint32_t(v) >> (8 * i)); }
+    static int take(const uint8_t*& p, int bytes) {
+        uint32_t v = 0;
+        for (int i = 0; i < bytes; ++i) v |= uint32_t(*p++) << (8 * i);
+        const uint32_t sign = 1u << (8 * bytes - 1);
+        return int(int64_t(v ^ sign) - int64_t(sign));
+    }
+
+private:
+    static constexpr double turnSteps = 0x7fff / 3.14159265358979, leanSteps = 80, edgeSteps = 105;
+};
+
+// Says which steps of a ride are worth keeping: one every so often, and any at which something starts.
+class MomentPicker {
+public:
+    int every;  // steps
+    explicit MomentPicker(int every_ = 12) : every(every_) {}
+    void reset() { *this = MomentPicker(every); }
+    // After each step. `placed` says that the rider has just been put somewhere.
+    bool pick(const State& s, bool placed) {
+        const bool now = placed || ++since_ >= every || s.fall != fall_ || s.airborne != airborne_;
+        fall_ = s.fall;
+        airborne_ = s.airborne;
+        if (now) since_ = 0;
+        return now;
+    }
+
+private:
+    int since_ = 0;
+    Fall fall_ = Fall::None;
+    bool airborne_ = false;
+};
+
+// One ride from its start.
+class Tape {
+public:
+    std::vector<Moment::Bytes> moments;
+
+    void clear() { moments.clear(); picker_.reset(); steps_ = 0; placed_ = true; }
+    void note(const State& s, const Input& in, bool goofy) {
+        if (steps_ >= Moment::longest) return;
+        if (picker_.pick(s, placed_)) {
+            Moment m;
+            m.tick = steps_; m.s = s; m.twist = in.twist; m.goofy = goofy; m.placed = placed_;
+            moments.push_back(m.pack());
+            placed_ = false;
+        }
+        ++steps_;
+    }
+    // Forgets what came after a moment, because the rider went back to it.
+    void rewind(double seconds) {
+        const double tick = seconds * Moment::perSecond;
+        while (!moments.empty() && at(moments.size() - 1).tick > tick) moments.pop_back();
+        steps_ = uint32_t(std::lround(tick));
+        picker_.reset();
+        if (moments.empty()) placed_ = true;
+    }
+
+    bool empty() const { return moments.size() < 2; }
+    Moment at(size_t i) const { return Moment::unpack(moments[i].data()); }
+    double begins() const { return moments.empty() ? 0 : at(0).tick / double(Moment::perSecond); }
+    double ends() const { return moments.empty() ? 0 : at(moments.size() - 1).tick / double(Moment::perSecond); }
+
+    // The ride at a time in seconds, held at either end.
+    Moment play(double seconds) const {
+        const double tick = seconds * Moment::perSecond;
+        size_t lo = 0, hi = moments.size() - 1;
+        while (hi - lo > 1) { const size_t mid = (lo + hi) / 2; (at(mid).tick <= tick ? lo : hi) = mid; }
+        return Moment::between(at(lo), at(hi), tick);
+    }
+
+private:
+    MomentPicker picker_;
+    uint32_t steps_ = 0;
+    bool placed_ = true;
+};
+
+}  // namespace board

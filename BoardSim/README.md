@@ -180,6 +180,19 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
+## Your best ride, and riding with friends
+
+`core/Replay.h` keeps a ride as moments of 36 bytes, ten a second, about 20 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.
+
+`core/Ghosts.h` keeps the player's best ride down each level and along each line on the mountain, and rides it again as a pale figure. It comes out a moment ahead wherever the player crosses its path, waits for nobody and thins away when close or far off. The furthest ride is the best, then the quickest. There is no clock and no score, and "Your best ride" in Settings turns it off. A ride is dropped when its course has changed shape since. The host keeps `save()` whenever `changed` is set.
+
+`core/Friends.h` is what a network has to carry, and does not open one. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders. Friends pass through each other.
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ghosts.cpp -o test_ghosts && ./test_ghosts
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
+
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is.
+
 ## The fall coach
 
 `core/Coach.h` says what would have saved a fall, in free riding or a lesson. It keeps the last 1.8 seconds and, after a fall, rides them again with a little more or less lean or foot weight, trying bigger changes until one holds. `advice().line` names that change, and `before` is how late it would still have worked. It stays quiet when no change helps, or when the rider hit something. A fall takes 1 to 3 ms to work out, and `think` spreads that over several frames.

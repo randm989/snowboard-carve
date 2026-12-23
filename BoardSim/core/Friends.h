@@ -1,0 +1,381 @@
+// Riding with friends. Each machine works out only its own rider, sends it as moments (Replay.h) and
+// draws the others from theirs a little late, so that a moment which comes late or not at all is
+// seldom missed. Nothing here opens a connection: the host of this code carries the bytes, over
+// Unreal's RPCs or anything else. Standard C++17, no engine dependency.
+//
+// Two kinds of bytes, because losing them matters differently:
+//   moments   many a second, may be lost or come in any order (Voice sends, Friend receives)
+//   snow      must all arrive, in the order they were sent by each player (SharedSnow)
+#pragma once
+#include "Replay.h"
+#include "RiderFigure.h"
+#include "Snow.h"
+#include "Tracks.h"
+#include <algorithm>
+#include <deque>
+#include <memory>
+
+namespace board {
+
+// The player's ride on its way out. Each packet carries the last two moments, so one lost packet costs nothing.
+class Voice {
+public:
+    static constexpr int every = 8;  // steps between packets: 15 a second, about 1 KB a second
+    // After each step. An empty answer means there is nothing to send yet.
+    std::vector<uint8_t> step(const State& s, const Input& in, bool goofy) {
+        ++tick_;
+        const bool placed = placed_;
+        if (!picker_.pick(s, placed)) return {};
+        placed_ = false;
+        Moment m;
+        m.tick = tick_ & Moment::longest; m.s = s; m.twist = in.twist; m.goofy = goofy; m.placed = placed;
+        const Moment::Bytes now = m.pack();
+        std::vector<uint8_t> out(now.begin(), now.end());
+        if (spoke_) out.insert(out.end(), last_.begin(), last_.end());
+        last_ = now;
+        spoke_ = true;
+        return out;
+    }
+    void placed() { placed_ = true; }  // the player was put somewhere
+
+private:
+    MomentPicker picker_{every};
+    Moment::Bytes last_{};
+    uint32_t tick_ = 0;
+    bool spoke_ = false, placed_ = true;
+};
+
+struct FriendTuning {
+    double least = 0.09, most = 0.4;  // s behind the newest moment that a friend is drawn
+    double guess = 0.35;              // s to carry on a ride that has gone quiet, before it eases to a halt
+    double mend = 0.15;               // s to close the gap when a guess was wrong
+    double lost = 4;                  // s of silence before a friend fades from the hill
+};
+
+// Somebody else's ride, coming in.
+class Friend {
+public:
+    FriendTuning tune;
+
+    // A packet has come. `now` is this machine's clock in seconds, the same one that step() is given.
+    void receive(const uint8_t* data, size_t size, double now) {
+        if (size == 0 || size > 4 * Moment::size || size % Moment::size) return;
+        const Moment newest = Moment::unpack(data);
+        const double tick = unrolled(newest.tick);
+        // The quickest packets say how the two clocks compare. How much later the others come says how
+        // far behind to stay.
+        const double off = now - tick / Moment::perSecond;
+        if (offs_.empty()) { play_ = tick - tune.least * Moment::perSecond; }
+        offs_.push_back(off);
+        if (offs_.size() > 90) offs_.pop_front();
+        heard_ = now;
+        const bool guessing = !moments_.empty() && play_ > moments_.back().when;
+        const Moment before = guessing ? at(play_) : Moment{};
+        for (size_t i = 0; i < size; i += Moment::size) add(Moment::unpack(data + i));
+        if (guessing) {
+            const Moment after = at(play_);
+            const Vec3 gap = before.s.pos - after.s.pos;
+            const bool jumped = length(gap) > 6 || after.s.fall != before.s.fall;
+            gap_ = jumped ? Vec3{} : gap_ + gap;
+            turn_ = jumped ? 0 : turn_ + yawBetween(after.s.heading, before.s.heading);
+            lean_ = jumped ? 0 : lean_ + before.s.lean - after.s.lean;
+            edge_ = jumped ? 0 : edge_ + before.s.edge - after.s.edge;
+        }
+        aim();
+    }
+
+    // Moves on by dt. Call it at the pace of the simulation or once a frame.
+    void step(double now, double dt, const Course* course = nullptr) {
+        now_ = now;
+        if (moments_.empty()) return;
+        // Time runs a touch fast or slow to get to the right distance behind, which nobody sees.
+        const double want = (now - base_ - delay_) * Moment::perSecond, off = (want - play_) / Moment::perSecond;
+        if (std::fabs(off) > 1) play_ = want;
+        else play_ += dt * Moment::perSecond * (1 + std::max(-0.12, std::min(0.12, off * 1.5)));
+        const double left = std::exp(-dt / tune.mend);
+        gap_ = gap_ * left; turn_ *= left; lean_ *= left; edge_ *= left;
+        while (moments_.size() > 2 && moments_[1].when <= play_) moments_.pop_front();
+        const bool flew = shown_.s.airborne;
+        const Vec3 was = shown_.s.pos;
+        shown_ = at(play_);
+        State& s = shown_.s;
+        s.pos = s.pos + gap_;
+        s.heading = Moment::turned(s.heading, {std::cos(std::atan2(s.heading.y, s.heading.x) + turn_), std::sin(std::atan2(s.heading.y, s.heading.x) + turn_), 0}, 1, s.up);
+        s.lean += lean_;
+        s.edge += edge_;
+        if (course) {  // onto the ground as it is here, but not up the side of a box in one frame
+            State down = s;
+            Moment::settle(down, *course);
+            lift_ += (down.pos.z - s.pos.z - lift_) * (1 - std::exp(-dt / 0.08));
+            s.pos.z += lift_;
+        }
+        air_ = s.airborne ? (flew ? air_ + dt : 0) : 0;
+        s.airTime = air_;
+        moved_ = length(s.pos - was) > 6;
+        strength_ = std::max(0.0, std::min(1.0, strength_ + (now - heard_ > tune.lost ? -dt : dt) / 0.8));
+    }
+
+    bool here() const { return !moments_.empty() && strength_ > 0; }
+    double strength() const { return strength_; }
+    const State& state() const { return shown_.s; }
+    const Moment& moment() const { return shown_; }
+    bool moved() const { return moved_; }          // put somewhere else in the last step
+    double delay() const { return delay_; }        // s behind the quickest packets
+    double seconds() const { return play_ / Moment::perSecond; }  // of their own ride, that is shown now
+    bool guessing() const { return !moments_.empty() && play_ > moments_.back().when; }
+
+private:
+    struct Numbered : Moment { double when = 0; };  // in ticks that never roll over
+    std::deque<Numbered> moments_;
+    std::deque<double> offs_;
+    double play_ = 0, base_ = 0, delay_ = 0.15, heard_ = 0, now_ = 0, strength_ = 0, air_ = 0;
+    double lift_ = 0;
+    double turn_ = 0, lean_ = 0, edge_ = 0;  // what is left of a wrong guess
+    Vec3 gap_;
+    Moment shown_;
+    bool moved_ = false;
+
+    static double yawBetween(const Vec3& a, const Vec3& b) { return std::remainder(std::atan2(b.y, b.x) - std::atan2(a.y, a.x), 6.283185307179586); }
+    double unrolled(uint32_t tick) const {
+        if (moments_.empty()) return tick;
+        const double all = double(Moment::longest) + 1, last = moments_.back().when;
+        return last + std::remainder(double(tick) - last, all);
+    }
+    void add(const Moment& m) {
+        Numbered n;
+        static_cast<Moment&>(n) = m;
+        n.when = unrolled(m.tick);
+        if (!moments_.empty() && n.when <= moments_.front().when) return;
+        auto at = moments_.end();
+        while (at != moments_.begin() && (at - 1)->when > n.when) --at;
+        if (at != moments_.begin() && (at - 1)->when == n.when) return;
+        moments_.insert(at, n);
+        if (moments_.size() > 200) moments_.pop_front();
+    }
+    void aim() {
+        std::vector<double> late(offs_.begin(), offs_.end());
+        std::sort(late.begin(), late.end());
+        base_ = late.front();
+        const double usual = late[size_t(double(late.size() - 1) * 0.95)] - base_;
+        // Two packets apart, since a lost one is made good by the next.
+        const double want = std::max(tune.least, std::min(tune.most, usual + 1.6 * Voice::every / Moment::perSecond));
+        delay_ += (want - delay_) * (want > delay_ ? 0.3 : 0.02);
+    }
+    Moment at(double tick) const {
+        size_t i = 0;
+        while (i + 1 < moments_.size() && moments_[i + 1].when <= tick) ++i;
+        if (tick <= moments_[i].when) return moments_[i];
+        if (i + 1 < moments_.size()) {
+            // Ticks on both sides of a roll-over, counted from the first.
+            Moment a = moments_[i], b = moments_[i + 1];
+            const double from = moments_[i].when;
+            a.tick = 0;
+            b.tick = uint32_t(moments_[i + 1].when - from);
+            return Moment::between(a, b, tick - from);
+        }
+        // Nothing newer yet: keep turning and slowing as they were, then ease to a halt.
+        Moment m = moments_[i];
+        State& s = m.s;
+        const double t = (tick - moments_[i].when) / Moment::perSecond, go = t < tune.guess ? t : tune.guess + 0.3 * (1 - std::exp(-(t - tune.guess) / 0.3));
+        const double bend = s.fall == Fall::None ? s.yawRate * std::min(go, tune.guess) : 0, c = std::cos(bend / 2), k = std::sin(bend / 2);
+        s.pos = s.pos + (s.vel * c + cross(s.up, s.vel) * k) * go;
+        if (s.airborne) s.pos.z -= 0.5 * 9.81 * go * go;
+        s.vel = s.vel * std::cos(bend) + cross(s.up, s.vel) * std::sin(bend);
+        s.heading = s.heading * std::cos(bend) + cross(s.up, s.heading) * std::sin(bend);
+        if (t > tune.guess) s.vel = s.vel * std::exp(-(t - tune.guess) / 0.3);
+        m.finish();
+        return m;
+    }
+};
+
+// The marks that friends make on the mountain, the same on every machine. A ride goes out in pieces
+// while it is ridden. When it is over, the one who hosts gives it a number, and everybody presses the
+// rides in the order of their numbers with Tracks::press. It is the same sum everywhere, so nobody ever
+// sends the snow itself except to somebody who joins. Everything goes through the host, which passes it on.
+//
+// Nobody's ground changes under their own board: a ride waits until this player is well away from it.
+class SharedSnow {
+public:
+    bool host = false;                          // exactly one of the players
+    std::vector<std::vector<uint8_t>> out;      // to be sent, all of it and in order: to the host, or by the host to everybody. The sender empties it.
+    double clear = 40;                          // m to keep from the player while pressing
+
+    explicit SharedSnow(uint8_t me = 0) : me_(me) {}
+
+    // After each step of the player's own ride on the mountain.
+    void note(const State& s) {
+        moved_ += std::hypot(s.pos.x - lastX_, s.pos.y - lastY_);
+        lastX_ = s.pos.x;
+        lastY_ = s.pos.y;
+        if (moved_ < 0.4) return;
+        Pass p;
+        if (moved_ < 3 && Wear::touches(s, moved_, p)) mine_.push_back(p);
+        moved_ = 0;
+        if (mine_.size() >= piece) send();
+    }
+    // The player's ride is over.
+    void finish() {
+        moved_ = 0;
+        send();
+        if (sent_ == 0) return;
+        std::vector<uint8_t> m = {End, me_};
+        put(m, ride_, 2);
+        put(m, sent_, 4);
+        say(m);
+        ++ride_;
+        sent_ = 0;
+    }
+    // For the host, when somebody joins. Soon after, press() leaves in `welcome` what to send to them alone, and
+    // from that moment they must also be sent everything in `out`. The snow is rounded as it is when saved,
+    // and that is numbered like a ride, so that everybody holds exactly what the newcomer gets.
+    void invite() { order(Tidy, 0, 0, 0); }
+    std::vector<std::vector<uint8_t>> welcome;  // the sender empties it
+    // For the one who joins, before anything arrives: their own marks go, so keep them elsewhere first.
+    void join(Mountain& m, Tracks& tracks) { tracks.clear(m); joining_ = true; }
+
+    // What came in, in the order it was sent. False for something that makes no sense.
+    bool receive(const std::vector<uint8_t>& m) {
+        if (m.size() < 4) return false;
+        if (m[0] != Order && m[0] != Marks && m[1] == me_) return true;  // our own, passed round
+        if (host && (m[0] == Order || m[0] == Marks)) return false;      // only the host gives those
+        if (host) out.push_back(m);
+        return take(m);
+    }
+    // Presses whatever is next in line and has arrived. Once a frame or so. Says whether snow changed;
+    // Tracks::touched has the tiles.
+    bool press(Mountain& m, Tracks& tracks, const Vec3& player, bool riding) {
+        bool any = false;
+        if (joining_) {
+            if (joined_.empty()) return false;
+            const uint8_t* p = joined_.data() + 4;
+            next_ = uint32_t(Moment::take(p, 4));
+            tracks.load(m, p, joined_.size() - 8);
+            for (const auto& t : tracks.changed()) tracks.touched.push_back(t);
+            joined_ = {};
+            joining_ = false;
+            any = true;
+        }
+        for (auto o = orders_.find(next_); o != orders_.end(); o = orders_.find(next_)) {
+            const Due d = o->second;
+            if (d.kind == Ride) {
+                const auto r = rides_.find({d.who, d.ride});
+                const size_t have = r == rides_.end() ? 0 : r->second.size();
+                if (have < d.count) break;
+                if (riding) for (const Pass& p : r->second) if (std::fabs(p.x - player.x) < clear && std::fabs(p.y - player.y) < clear) return any;
+                any = tracks.press(m, r->second) || any;
+                rides_.erase(r);
+            } else {
+                const std::vector<uint8_t> snow = tracks.save(m);
+                tracks.clear(m);
+                tracks.load(m, snow.data(), snow.size());
+                tracks.touched.clear();  // 2 mm at most, which nobody sees
+                if (host) greet(snow);
+            }
+            orders_.erase(o);
+            ++next_;
+        }
+        return any;
+    }
+    uint32_t pressed() const { return next_; }
+    size_t waiting() const { return orders_.size(); }
+
+private:
+    enum Kind : uint8_t { Piece = 1, End, Order, Marks, Ride, Tidy };
+    static constexpr size_t piece = 64, passSize = 14;
+    struct Due { uint8_t kind, who; uint32_t ride, count; };
+
+    uint8_t me_;
+    std::vector<Pass> mine_;
+    std::map<std::pair<uint8_t, uint32_t>, std::vector<Pass>> rides_;
+    std::map<uint32_t, Due> orders_;
+    uint32_t ride_ = 0, sent_ = 0, next_ = 0, given_ = 0;
+    double moved_ = 0, lastX_ = 0, lastY_ = 0;
+    bool joining_ = false;
+    std::vector<uint8_t> joined_;  // the snow of the one who hosts
+
+    static void put(std::vector<uint8_t>& out, uint32_t v, int bytes) { for (int i = 0; i < bytes; ++i) out.push_back(uint8_t(v >> (8 * i))); }
+    // The snow, the rides that are still under way, and the numbers already given out.
+    void greet(const std::vector<uint8_t>& snow) {
+        std::vector<uint8_t> marks = {Marks, me_, 0, 0};
+        put(marks, next_ + 1, 4);
+        marks.insert(marks.end(), snow.begin(), snow.end());
+        welcome.push_back(std::move(marks));
+        for (const auto& r : rides_)
+            for (size_t i = 0; i < r.second.size(); i += piece) {
+                std::vector<uint8_t> m = {Piece, r.first.first};
+                put(m, r.first.second, 2);
+                for (size_t k = i; k < std::min(i + piece, r.second.size()); ++k) pack(m, r.second[k]);
+                welcome.push_back(std::move(m));
+            }
+        for (const auto& o : orders_) if (o.first > next_) welcome.push_back(numbered(o.first, o.second));
+    }
+    static std::vector<uint8_t> numbered(uint32_t number, const Due& d) {
+        std::vector<uint8_t> m = {Order, d.who};
+        put(m, d.ride, 2);
+        put(m, number, 4);
+        put(m, d.count, 4);
+        m.push_back(d.kind);
+        return m;
+    }
+    // Everybody hears it, and so does the sender: they press the same rounded numbers as the others.
+    void say(const std::vector<uint8_t>& m) { out.push_back(m); take(m); }
+    bool take(const std::vector<uint8_t>& m) {
+        const uint8_t* p = m.data() + 2;
+        const uint8_t kind = m[0], who = m[1];
+        const uint32_t ride = uint32_t(Moment::take(p, 2)) & 0xffff;
+        if (kind == Piece) {
+            if ((m.size() - 4) % passSize) return false;
+            std::vector<Pass>& r = rides_[{who, ride}];
+            if (r.size() > 60000) return false;  // nobody's run is 24 km long
+            for (const uint8_t* end = m.data() + m.size(); p < end;) r.push_back(unpack(p));
+            return true;
+        }
+        if (kind == End && m.size() == 8) {
+            if (host) order(Ride, who, ride, uint32_t(Moment::take(p, 4)));
+            return true;
+        }
+        if (kind == Order && m.size() == 13) {
+            const uint32_t number = uint32_t(Moment::take(p, 4)), count = uint32_t(Moment::take(p, 4));
+            if (number >= next_) orders_[number] = {*p, who, ride, count};
+            return true;
+        }
+        if (kind == Marks && m.size() > 8) {
+            joined_ = m;
+            return true;
+        }
+        return false;
+    }
+    void send() {
+        if (mine_.empty()) return;
+        std::vector<uint8_t> m = {Piece, me_};
+        put(m, ride_, 2);
+        for (const Pass& p : mine_) pack(m, p);
+        sent_ += uint32_t(mine_.size());
+        mine_.clear();
+        say(m);
+    }
+    void order(uint8_t kind, uint8_t who, uint32_t ride, uint32_t count) {
+        say(numbered(given_++, {kind, who, ride, count}));
+    }
+    static void pack(std::vector<uint8_t>& out, const Pass& p) {
+        uint8_t b[passSize], *at = b;
+        for (double v : {p.x, p.y}) Moment::put(at, Moment::whole(v * 100, 0x7fffff), 3);
+        for (double v : {p.vx, p.vy}) Moment::put(at, Moment::whole(v * 100, 0x7fff), 2);
+        Moment::put(at, Moment::whole(p.push * 40, 127), 1);
+        Moment::put(at, Moment::whole(p.skid * 127, 127), 1);
+        Moment::put(at, Moment::whole(p.moved * 1000, 0x7fff), 2);
+        out.insert(out.end(), b, b + passSize);
+    }
+    static Pass unpack(const uint8_t*& at) {
+        Pass p;
+        for (double* v : {&p.x, &p.y}) *v = std::max(-5000.0, std::min(5000.0, Moment::take(at, 3) / 100.0));
+        for (double* v : {&p.vx, &p.vy}) *v = Moment::take(at, 2) / 100.0;
+        p.push = Moment::take(at, 1) / 40.0;
+        p.skid = std::max(0.0, Moment::take(at, 1) / 127.0);
+        p.moved = std::max(0.0, std::min(3.0, Moment::take(at, 2) / 1000.0));
+        if (std::hypot(p.vx, p.vy) < 0.1) p.vx = 0.1;  // the direction is all that is lost
+        return p;
+    }
+};
+
+}  // namespace board

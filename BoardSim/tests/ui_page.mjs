@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), menus, moments, falls, lessons, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), menus, ghost, moments, falls, lessons, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -115,7 +115,7 @@ if (asked('menus')) {
   await down(page, 4); await step(page, 60); await shot(page, 'levels-park');
   await down(page, 2); await step(page, 60); await shot(page, 'levels-top-to-bottom');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
-  await down(page, 9); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
+  await down(page, 10); await step(page, 20); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
@@ -156,6 +156,21 @@ if (asked('menus')) {
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
   await press(page, 'Escape'); await down(page, 5); s = await press(page, 'Enter'); check(s.paused && s.time === 0, 'and Title screen starts over');
+  await page.close();
+}
+
+if (asked('ghost')) {
+  const page = await open({ hash: '&course=1' });
+  const ghost = () => page.evaluate(() => { const v = new Float64Array(rig.sim.memory.buffer, rig.sim.ghost(), 5); return { strength: v[0], x: v[1], kept: v[4] }; });
+  const again = async n => { await press(page, 'r', 1); await page.evaluate(() => rig.sim.rideItself(1.5)); return step(page, n); };
+  await again(900); check((await ghost()).strength === 0, 'nobody goes ahead on the first ride');
+  let s = await again(400), g = await ghost();
+  check(g.kept === 1 && g.strength === 1 && g.x > -s.pos.z + 3, 'the best ride goes ahead of the next one'); await shot(page, 'ghost');
+  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 9); await press(page, 'ArrowRight'); await shot(page, 'ghost-setting');
+  check((await saved(page)).includes('ghost=0'), 'Settings turns it off');
+  await press(page, 'Escape'); await press(page, 'Escape'); await step(page, 120); check((await ghost()).strength === 0, 'and it fades away');
+  await page.waitForTimeout(500); await page.reload(); await page.waitForFunction('window.rig'); await page.waitForTimeout(500);
+  check((await ghost()).kept === 1, 'the ride is still there after a reload');
   await page.close();
 }
 

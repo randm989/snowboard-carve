@@ -15,8 +15,8 @@ const PER_FRAME = 3; // squares built a frame
 const KEPT = 260;
 const STORE = 'snowboard-trails-found';
 
-// The player's marks in the snow, kept in this browser. They can outgrow localStorage.
-function vault(mode, use) {
+// The player's marks in the snow and best rides, kept in this browser. They can outgrow localStorage.
+export function vault(mode, use) {
   return new Promise((done, fail) => {
     const open = indexedDB.open('snowboard', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('kept');
