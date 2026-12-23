@@ -1,9 +1,9 @@
-// Riders for finding where a level is hard and which skill it asks for. The riding is tests/Pilot.h;
+// Riders for finding where a level is hard and which skill it asks for. The riding is core/Pilot.h;
 // this adds a scale from clumsy to good and the mistakes a learner makes, each of which can be
 // learned on its own. The numbers are guesses about people, so compare results with each other,
 // not with a real player's score.
 #pragma once
-#include "../tests/Pilot.h"
+#include "../core/Pilot.h"
 #include <random>
 
 namespace playtest {
@@ -35,6 +35,8 @@ class Rider {
 public:
     Rider(const Learner& learner, const Course& course, unsigned seed, PilotOptions options = {})
         : learner_(learner), pilot_(course, learner.hands, seed, std::move(options)), random_(seed) { newTurn(1); }
+
+    std::vector<Mover>& others() { return pilot_.others; }  // whoever they can see
 
     Input ride(const State& now, double dt) {
         Input in = pilot_(now, dt);

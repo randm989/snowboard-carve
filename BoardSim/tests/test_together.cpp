@@ -1,10 +1,7 @@
 // Whole machines riding together: they join, change hills, ride the same lines, drop out and come back, over
 // a pretend bad connection and then as separate programs with real packets between them. Run from the
 // repository root. `test_together udp host|guest <port> <name>` is one of those programs.
-#include "../core/Pilot.h"
-#include "../core/PretendNet.h"
-#include "../core/Together.h"
-#include "../core/TrailRider.h"
+#include "Machine.h"
 #include "UdpLink.h"
 #include <chrono>
 #include <cstdio>
@@ -16,137 +13,6 @@ using namespace board;
 
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
-constexpr double dt = 1.0 / 120;
-static std::vector<uint8_t> file;
-constexpr int mountain = int(CourseId::Mountain) + 1, bunny = 1;
-
-// Everybody's packets, by address.
-struct Air {
-    double now = 0;
-    Weather weather;
-    unsigned luck = 0;  // another one gives other delays and losses
-    std::map<std::pair<uint64_t, uint64_t>, std::unique_ptr<PretendNet>> ways;
-    std::map<uint64_t, bool> cut;  // unplugged
-    std::vector<uint64_t> all;
-    void send(uint64_t from, uint64_t to, const Bytes& b) {
-        if (cut[from] || cut[to]) return;
-        auto& w = ways[{from, to}];
-        if (!w) w = std::make_unique<PretendNet>(weather, uint32_t(from * 31 + to + luck * 1000));
-        w->send(b, now);
-    }
-};
-struct AirLink : Link {
-    Air& air;
-    uint64_t me;
-    std::deque<std::pair<uint64_t, Bytes>> in;
-    long bytes = 0;
-    size_t longest = 0;
-    AirLink(Air& a, uint64_t m) : air(a), me(m) { a.all.push_back(m); }
-    void send(uint64_t to, const Bytes& b) override {
-        bytes += long(b.size()); longest = std::max(longest, b.size());
-        if (to == everybody) { for (uint64_t t : air.all) if (t != me) air.send(me, t, b); } else air.send(me, to, b);
-    }
-    bool receive(uint64_t& from, Bytes& b) override {
-        for (auto& w : air.ways) if (w.first.second == me) for (Bytes& p : w.second->arrived(air.now)) in.push_back({w.first.first, std::move(p)});
-        if (in.empty()) return false;
-        from = in.front().first; b = std::move(in.front().second);
-        in.pop_front();
-        return true;
-    }
-};
-
-// One copy of the game: a mountain and tracks of its own, a scripted player, and the session.
-struct Machine {
-    Mountain m;
-    Tracks tracks;
-    Together with;
-    BoardSim sim;
-    TrailRider guide;
-    std::unique_ptr<Course> course;
-    std::unique_ptr<Pilot> pilot;
-    std::unique_ptr<Riders> riders;
-    std::unique_ptr<Snow> snow = std::make_unique<Snow>();
-    int number = 0, rides = 0, most = 3;
-    unsigned turn = 0;
-    size_t line = 0;
-    double jolt = 0, offset = 0, quiet = 0;
-    std::map<int, Vec3> seen, went;
-    bool resting = false, paused = false;
-    double pressing = 0;  // ms, the longest
-    double longest = 1e9, ridden = 0;  // s that a ride may take, and what this one has
-
-    explicit Machine(double off) : offset(off) { m.load(file.data(), file.size()); }
-    void go(int to) {
-        number = to;
-        course = std::make_unique<Course>(CourseId(to - 1));
-        riders = std::make_unique<Riders>(*course);
-        seen.clear(); went.clear();
-        rides = 0; line = 0;
-        start();
-        riders->reset(sim.s, true);
-    }
-    void start() {
-        resting = rides >= most;
-        double x = 0, y = course->startY;
-        Vec3 way{1, 0, 0};
-        if (number == mountain) {
-            std::vector<int> lines;
-            for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed) lines.push_back(int(i));
-            const Trail& t = m.trails[size_t(lines[line++ % 2])];  // the same two for everybody
-            guide.start(t, 0);
-            guide.offset = offset;
-            x = t.points[0].x; y = t.points[0].y; way = {t.points[6].x - x, t.points[6].y - y, 0};
-        } else pilot = std::make_unique<Pilot>(*course, skills::expert, unsigned(rides + 3));
-        const Ground g = ground(x, y);
-        sim.reset(g.point, onPlane(way, g.normal), 5);
-        with.placed();
-        ridden = 0;
-    }
-    Ground ground(double x, double y) const { return number == mountain ? m.sample(x, y) : course->sample(x, y); }
-    void step(double now) {
-        if (with.guest() && with.stage() == Together::Joined && with.turn() != turn && with.course() > 0) {
-            turn = with.turn();
-            go(with.course());
-            with.standing(*course);
-        }
-        if (course && !resting && !paused) {
-            const Input in = number == mountain ? guide.ride(sim.s, sim.tune, dt) : (*pilot)(sim.s, dt);
-            sim.step(in, ground(sim.s.pos.x, sim.s.pos.y), dt);
-            with.ride(sim.s, in, false, now);
-            const bool still = sim.s.fall != Fall::None && length(sim.s.vel) < 0.3;
-            ridden += dt;
-            if (still || ridden > longest || (number == mountain ? guide.finished() : sim.s.pos.x > course->length)) { ++rides; start(); }
-        }
-        if (course && with.together()) {
-            with.company.step(now, dt, *course, *riders, *snow);
-            for (const auto& f : with.company.members()) {
-                const Vec3 at = f.second.ride.state().pos;
-                const Vec3 moved = at - seen[f.first];
-                if (f.second.ride.strength() > 0.05 && !f.second.ride.moved() && length(went[f.first]) > 0) jolt = std::max(jolt, length(moved - went[f.first]));
-                went[f.first] = f.second.ride.moved() ? Vec3{} : moved;
-                seen[f.first] = at;
-            }
-        }
-    }
-    void frame(double now) {
-        with.step(now);
-        if (!with.snowDue(sim.s.pos, !resting)) return;
-        const auto from = std::chrono::steady_clock::now();
-        with.press(m, tracks, sim.s.pos, !resting);
-        pressing = std::max(pressing, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
-    }
-    // Every cell, to the last bit.
-    uint64_t digest() const {
-        uint64_t h = 1469598103934665603ull;
-        std::vector<int64_t> keys = m.wear.keys();
-        std::sort(keys.begin(), keys.end());
-        const auto add = [&](const void* p, size_t n) { for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull; };
-        const Wear::Tile bare{};
-        for (int64_t k : keys) { const Wear::Tile* t = m.wear.tile(k); if (t->height == bare.height && t->packed == bare.packed) continue; add(&k, sizeof k); add(t->height.data(), sizeof t->height); add(t->packed.data(), sizeof t->packed); }
-        return h;
-    }
-};
-
 static void pretend(const Weather& w, unsigned luck = 0) {
     std::printf("Together over the %s connection, luck %u:\n", w.name, luck);
     Air air;
@@ -438,11 +304,7 @@ static void programs(const char* self) {
 }
 
 int main(int argc, char** argv) {
-    FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb");
-    file.resize(1 << 25);
-    file.resize(f ? std::fread(file.data(), 1, file.size(), f) : 0);
-    if (f) std::fclose(f);
-    theMountain().load(file.data(), file.size());
+    readMountain();
     if (argc > 4 && !std::strcmp(argv[1], "udp")) return program(!std::strcmp(argv[2], "host"), std::atoi(argv[3]), argv[4]);
     places();
     again();

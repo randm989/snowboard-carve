@@ -1190,7 +1190,7 @@ private:
             if (m.treesIn(board::Mountain::treeSquare(at.x), board::Mountain::treeSquare(at.y)).size() > 3) woods_.push_back(at);
         }
         // Where the hill first gets down to each height, from one side to the other.
-        constexpr int lines = 17;
+        constexpr int lines = 24;
         const double fall = m.bare(end, 0);
         heights_.assign(lines, {});
         for (double y = -side; y <= side; y += 60) {
@@ -1227,7 +1227,7 @@ private:
         const auto trail = [&](int i, double thick, const Color& color) {
             std::vector<Point> path;
             const auto& points = m.trails[size_t(i)].points;
-            for (size_t p = 0; p < points.size(); p += 20) path.push_back(at(points[p].x, points[p].y));
+            for (size_t p = 0; p < points.size(); p += 40) path.push_back(at(points[p].x, points[p].y));
             c_.stroke(StrokeThin, path, thick, color);
         };
         for (size_t i = 0; i < m.trails.size(); ++i) if (m.trails[i].groomed) { trail(int(i), 15, paper); trail(int(i), 7, wash); }

@@ -55,15 +55,16 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 ## The open mountain
 
-`core/Mountain.h` is one mountain, 3 km long and 6 km wide, with three groomed runs, 22 worn lines, 28 places to find and about 260,000 trees. The valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
+`core/Mountain.h` is one mountain, 6 km long and 6 km wide, with five groomed runs, 65 worn lines, 72 places to find and about 560,000 trees. In the upper half the valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. They end on a broad shelf at 3 km. Below it lie four areas side by side. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
 
 - **Finding the lines:** each one is the cheapest way down between two places, for a rider who wants a steady slope, likes hollows and avoids crossing a hillside. It then weaves in a rhythm that suits the slope. Trees grow close beside it, and one stands inside each sharper turn.
 - **The shape of the land** follows real mountains. The bowl is what a glacier leaves behind: a steep round headwall cut by chutes, a cornice on its rim, a lake on its floor and two moraines with a canyon between them. Where its open snow ends, wind and drifts let trees grow only in ribbons. In the forest, avalanches have cleared straight strips that end in a fan. `country(x, y)` says how much of a spot belongs to the new country and leaves the valley as it was.
+- **The lower areas** are one file each in `core/areas/`: a burnt forest, birch woods, ravines and old farm land. Each holds its own ground, forest, lines, places and shapes, as `core/Areas.h` explains. Build with `-DONLY_AREA=1` to 4 to work on one alone, and wear in only its lines with `lower 1` to `lower 4`.
 - **Wearing them in:** `tools/wear_mountain.cpp` sends scripted riders (`core/TrailRider.h`) down each line, 9 to 70 of them. They use only stick, triggers and twist, through the normal physics. `Wear::press` packs the snow under them, levels it and moves some to the outside of the turn, so banks form by themselves. The fewer riders, the fainter the line.
 - **The player's own:** `core/Tracks.h` notes each ride and presses it into the snow when the ride is over, so the ground never changes under a rider. The player counts as four riders, so a line shows after a few runs. Groomed runs stay smooth. The marks are saved apart from `mountain.bin`: in the browser's own storage on the page, and in `Saved/MountainTracks.bin` in Unreal. One ride hardly changes the ground, so `core/OldTracks.h` also keeps the look of the last eight as lines on the snow, each fainter than the next, saved in `Saved/MountainLines.bin`. They are never felt. A noted ride is a plain list, so friends who press the same rides in the same order get the same snow.
 - **Signposts:** a sign stands where a line leaves a groomed run. `core/Scenery.h` has a plain one. A better model is kept out of this repository, because it may not be shared here: `BoardSim/data/private/signpost.shape`, made with `tools/pack_prop.py` and read by the page's build and by Unreal when it is there.
-- **Places to find:** `core/MountainPlaces.h` puts 28 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
-- **The map** is a screen of `GameUi`, opened by Tab, down on the d-pad or the pause menu. `Mountain::drops` lists where a ride can start: the top, the groomed runs, the bowl and the lines found so far. The host asks `GameUi::drop` for the start on every restart. `tests/test_map.cpp` checks it.
+- **Places to find:** `core/MountainPlaces.h` and the lower areas put 72 of them beside the lines, such as a half-pipe, a hut and a frozen fall. They are worked out from the lines on loading, so they need no room in the file. A place may cut the ground, ice it, keep trees away, add things to look at (`Thing`, drawn by `Scenery`) and add things to hit or ride on (`Solid`). Finding one shows its name and marks it on the map.
+- **The map** is a screen of `GameUi`, opened by Tab, down on the d-pad or the pause menu. `Mountain::drops` lists where a ride can start: the top, the groomed runs, the bowl, the lower areas and the lines found so far. The host asks `GameUi::drop` for the start on every restart. `tests/test_map.cpp` checks it.
 - **What the mountain tells others:** `places` lists every place and line entrance with its position, size, interest and whether it is `found`; call `visit` wherever the rider goes. `terrainAt` says how groomed, steep, wooded, hard and busy a spot is. `treesNear` counts trunks. `quiet` lists clearings away from everybody.
 - **What snowfall and wind leave:** `core/SnowShapes.h` shapes the surface round the trees. Where more than 0.21 m of soft snow lies, branches have kept the snow off the ground below them and a tree stands in a well, up to about 1.7 m deep. Where wind reaches (`windAt`), it has filled the well, dug on its own side and left a drift behind. Pillows lie over buried boulders on steep, deep ground. All of it fades out on groomed runs, on worn lines and where riders pack the snow. Nothing in the ride knows about wells: a slow rider stays in one because of its sides and the soft snow in it. The runs get wells round their trees too, where their snow is deep. The trees near the summit carry frost on the windward side, which is only drawn.
 - **Riding them:** worn snow is a blend of powder and groomed snow plus a change of height. Nothing in the ride knows what a line is.
@@ -77,7 +78,7 @@ After changing the ground, the trees near lines or the wear, make the file again
     g++ -std=c++17 -O2 -IBoardSim/core BoardSim/tests/test_lines.cpp -o test_lines && ./test_lines
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_shapes.cpp -o test_shapes && ./test_shapes
 
-With `beyond` after the file's name, `wear_mountain` keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
+With `lower` after the file's name, `wear_mountain` keeps the upper half as it is and makes everything below the shelf again, which takes about three minutes. A plain run makes the whole mountain. With `beyond`, it keeps the valley's twelve trails and their snow from a file that holds only those, and makes the rest.
 
 In Unreal, `MountainStream` builds the ground in tiles that get coarser with distance and plants trees around the rider. It is not a Landscape in World Partition, because those are made in the editor and this ground is computed. Nothing may change the mountain while tiles are being built: call `Hide` first and `Show` after.
 
@@ -168,7 +169,11 @@ Or one by one:
 
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest 100
 
-They ride with `tests/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
+`crowded.cpp` rides the same levels with and without the other people on them, to see whether they spoil a run.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/playtest/crowded.cpp -o crowded && ./crowded 40
+
+They ride with `core/Pilot.h`, the rider `test_levels` uses, plus a learner's mistakes in matching the feet to the body. How clumsy each level is was guessed, so compare courses and versions with each other and do not read the percentages as real pass rates. They cannot say whether riding feels good.
 
 `compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.
 
@@ -270,7 +275,7 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_names.cpp -o test_names && ./test_names
 
-`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is; `&scarf=1` to `&scarf=7` gives the player another colour. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is; `&scarf=1` to `&scarf=7` gives the player another colour. `stress_together` rides eight whole machines for as long as you like while they quit, crash, lose the network and change hills, and compares the snow after every ride; it takes minutes, so it is not among the quick tests. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
 
 ## The fall coach
 

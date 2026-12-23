@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, KindCount = Own + 40 };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -72,6 +72,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
+        Mountain::eachArea([this](const auto& area) { area.template things<Scenery>(shapes + int(Own) - int(Thing::Own)); });  // so that its own numbers fit
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
@@ -173,6 +174,13 @@ public:
         return a + (b - a) * t - 4 * 1.1 * t * (1 - t);
     }
 
+    enum { BurntTree = 5, Birch };  // the kinds of Tree that are made here and not modelled
+    static Shape madeTree(int kind) {
+        Shape s;
+        if (kind == BurntTree) burntTree(s); else birch(s);
+        return s;
+    }
+
 private:
     static constexpr double pi = 3.14159265358979;
     const Course& course;
@@ -190,6 +198,7 @@ private:
         return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
     }
 
+public:
     // ---------- shapes ----------
     // A flat triangle, turned to face the way `out` points.
     static void face(Shape& s, Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double tone) {
@@ -520,6 +529,50 @@ private:
         quad(s, a, b, c, d, n, tone);
         quad(s, a, b, c, d, n * -1, other);
     }
+    // Trees that lost everything but the trunk and a few stubs, with snow stuck to one side.
+    static void burntTree(Shape& s) {
+        const Vec3 p[] = {{0, 0, -0.4}, {0.10, 0.02, 2.3}, {0.30, 0.10, 4.7}, {0.42, 0.02, 6.6}};  // leaning a little
+        const double r[] = {0.24, 0.18, 0.13, 0.08};
+        for (int i = 0; i < 3; ++i) {
+            bar(s, p[i], p[i + 1], r[i], r[i + 1], 0.02, 6);
+            const Vec3 side{-0.8, 0.6, 0};  // what the last storm left on it
+            bar(s, p[i] + side * (r[i] * 0.55), p[i] + (p[i + 1] - p[i]) * (0.94 - 0.2 * i) + side * (r[i + 1] * 0.6), r[i] * 0.55, r[i + 1] * 0.4, 0.74, 4);
+        }
+        face(s, p[3] + Vec3{0.08, 0, -0.1}, p[3] + Vec3{-0.05, 0.07, -0.1}, p[3] + Vec3{0.05, 0.02, 0.85}, {0, 1, 0}, 0.02);  // where the top broke off
+        face(s, p[3] + Vec3{0.08, 0, -0.1}, p[3] + Vec3{-0.05, -0.07, -0.1}, p[3] + Vec3{0.05, 0.02, 0.85}, {0, -1, 0}, 0.02);
+        face(s, p[3] + Vec3{-0.05, 0.07, -0.1}, p[3] + Vec3{-0.05, -0.07, -0.1}, p[3] + Vec3{0.05, 0.02, 0.85}, {-1, 0, 0}, 0.02);
+        const double high[] = {1.7, 2.6, 3.2, 4.1, 4.5, 5.4, 6.0}, long_[] = {0.35, 1.0, 0.5, 0.95, 0.4, 0.7, 0.3};
+        for (int i = 0; i < 7; ++i) {
+            const double t = high[i] / 6.6, a = i * 2.4 + 0.4, l = long_[i];
+            const Vec3 from{0.42 * t * t + 0.03, 0.05, high[i]}, to = from + Vec3{l * std::cos(a), l * std::sin(a), -0.12 + 0.25 * t};
+            bar(s, from, to, 0.05, 0.014, 0.03, 3);
+        }
+    }
+    // Bare for the winter: a pale trunk with torn dark marks, and thin dark twigs reaching up.
+    static void birch(Shape& s) {
+        const Vec3 p[] = {{0, 0, -0.4}, {0.06, -0.03, 1.4}, {0.02, 0.06, 3.0}, {0.12, 0.0, 4.8}, {0.1, 0.1, 7.6}};
+        const double r[] = {0.15, 0.125, 0.10, 0.07, 0.015};
+        for (int i = 0; i < 4; ++i) bar(s, p[i], p[i + 1], r[i], r[i + 1], i == 3 ? 0.12 : 0.66, 7);
+        for (int i = 0; i < 15; ++i) {  // short, of every length, and never all the way round
+            const double z = 0.15 + 0.3 * i + 0.16 * chance(i, 41), turn = 6.2832 * chance(i, 42), half = 0.35 + 0.75 * chance(i, 43), thick = 0.025 + 0.05 * chance(i, 44);
+            int k = 0;
+            while (k < 2 && z > p[k + 1].z) ++k;
+            const double t = (z - p[k].z) / (p[k + 1].z - p[k].z), wide = (r[k] + (r[k + 1] - r[k]) * t) * 1.04;
+            const Vec3 mid = p[k] + (p[k + 1] - p[k]) * t;
+            for (int n = 0; n < 2; ++n) {
+                const double a = turn + half * (n - 1), b = turn + half * n, A = n ? thick : 0.2 * thick, B = n ? 0.2 * thick : thick;
+                const Vec3 u{wide * std::cos(a), wide * std::sin(a), 0}, v{wide * std::cos(b), wide * std::sin(b), 0};
+                quad(s, mid + u - Vec3{0, 0, A}, mid + v - Vec3{0, 0, B}, mid + v + Vec3{0, 0, B}, mid + u + Vec3{0, 0, A}, u + v, 0.02);
+            }
+        }
+        for (int i = 0; i < 11; ++i) {
+            const double z = 2.4 + 0.4 * i, a = i * 2.4, l = 1.5 - 0.09 * i;
+            const Vec3 from{0.07, 0.03, z}, mid{0.07 + 0.55 * l * std::cos(a), 0.03 + 0.55 * l * std::sin(a), z + 0.75 * l};
+            bar(s, from, mid, 0.035, 0.02, 0.10, 3);
+            for (double turn : {-0.55, 0.5}) bar(s, mid, mid + Vec3{0.4 * l * std::cos(a + turn), 0.4 * l * std::sin(a + turn), 0.5 * l}, 0.018, 0.005, 0.08, 3);
+        }
+    }
+
     // What stands in the country beyond the ridges.
     void placeFarShapes() {
         // A post with arrow boards that point to both sides, along y.

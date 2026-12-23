@@ -40,9 +40,10 @@ public:
         boat();
         piano();
         signposts();
+        Mountain::eachArea([this](const auto& area) { area.places(*this); });
     }
 
-private:
+    // What the places are made with, for the areas too.
     Mountain& m_;
     struct Spot { double x = 0, y = 0, fx = 1, fy = 0; bool good = false; };  // and which way the trail heads there
 
