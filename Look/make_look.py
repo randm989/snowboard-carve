@@ -190,10 +190,13 @@ ART = os.path.join(HERE, "..", "SourceArt")
 def model(file, name, options, paint, slots):
     made = bring(os.path.join(ART, file), MODELS, name, options)
     worn = made.get_editor_property(slots)
-    for slot in worn:
+    for index, slot in enumerate(worn):
         slot.set_editor_property("material_interface", paint)
+        worn[index] = slot  # the loop hands out copies
     made.set_editor_property(slots, worn)
     unreal.EditorAssetLibrary.save_loaded_asset(made)
+    if isinstance(made, unreal.SkeletalMesh):  # its skeleton is a file of its own
+        unreal.EditorAssetLibrary.save_loaded_asset(made.get_editor_property("skeleton"))
 
 
 def options(kind, data):
@@ -217,7 +220,11 @@ wood = material("M_Tree", used_with_instanced_static_meshes=True)
 colour = node(wood, "VertexColor")
 matte(wood, shader(wood, "return 0.04 + 0.5 * (1.0 - Ink) + 0.25 * Bare;", F1, Ink=(colour, "R"), Bare=(colour, "B")), "")
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
-planted.set_editor_property("import_mesh_lods", True)
+detail.set_editor_property("import_mesh_lods", True)
+# The share of the screen a tree fills when it drops to each simpler shape. Left to itself, Unreal drops far too early.
+planted.set_editor_property("auto_compute_lod_distances", False)
+for level, share in enumerate((1.0, 0.4, 0.12)):
+    planted.set_editor_property(f"lod_distance{level}", share)
 detail.set_editor_property("combine_meshes", False)
 for name in ("SM_Fir_Tall", "SM_Fir_Slim", "SM_Fir_Wide", "SM_Fir_Young", "SM_Pine_Twisted"):
     model(f"trees/{name}.fbx", name, planted, wood, "static_materials")
