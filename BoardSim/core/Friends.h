@@ -82,13 +82,13 @@ public:
             const Moment after = at(play_);
             const Vec3 gap = before.s.pos - after.s.pos;
             const bool put = lastPut() > newestPut;
-            put_ = put_ || put;
-            const bool jumped = put || length(gap) > 6 || after.s.fall != before.s.fall;
+            const bool jumped = put || length(gap) > 6, fell = after.s.fall != before.s.fall;  // word of a fall can come late, and they slide on from where they are seen
+            put_ = put_ || jumped;
             gap_ = jumped ? Vec3{} : gap_ + gap;
             closing_ = jumped ? Vec3{} : closing_ + went - pace(after);  // so that they do not change speed at once either
             turn_ = jumped ? 0 : turn_ + yawBetween(after.s.heading, before.s.heading);
-            lean_ = jumped ? 0 : lean_ + before.s.lean - after.s.lean;
-            edge_ = jumped ? 0 : edge_ + before.s.edge - after.s.edge;
+            lean_ = jumped || fell ? 0 : lean_ + before.s.lean - after.s.lean;
+            edge_ = jumped || fell ? 0 : edge_ + before.s.edge - after.s.edge;
         }
         aim();
     }
@@ -100,7 +100,12 @@ public:
         // Time runs a touch fast or slow to get to the right distance behind, which nobody sees.
         const double want = (now - base_ - delay_) * Moment::perSecond, off = (want - play_) / Moment::perSecond;
         const double from = play_;
-        if (std::fabs(off) > 1) play_ = want;
+        if (std::fabs(off) > 1) {
+            const Moment before = at(play_), after = at(want);
+            const Vec3 gap = before.s.pos - after.s.pos;
+            if (length(gap) <= 6) { gap_ = gap_ + gap; closing_ = closing_ + pace(before) - pace(after); }
+            play_ = want;
+        }
         else play_ += dt * Moment::perSecond * (1 + std::max(-0.12, std::min(0.12, off * 1.5)));
         const double left = std::exp(-dt / tune.mend);
         // The gap closes like a spring that never swings past: it starts and ends gently.

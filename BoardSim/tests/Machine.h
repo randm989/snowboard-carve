@@ -74,7 +74,7 @@ struct Machine {
     rider::Animator body;            // it gets the rider up after a fall
     double down = 0;                 // s since the fall
     bool climbs = false;             // gets up in place, instead of starting again
-    int stood = 0;                   // how often that went well
+    int fell = 0, stood = 0;         // how often each happened
     double felt = 0;                 // m of ride in which a track in the snow moved the board
     int number = 0, rides = 0, most = 3;
     unsigned turn = 0;
@@ -151,6 +151,7 @@ struct Machine {
             riders->step(sim.s, sim.tune, g, *snow, dt);
             if (std::fabs(sim.s.rut) > 0.005) felt += length(sim.s.vel) * dt;
             const bool fallen = sim.s.fall != Fall::None;
+            fell += fallen && down == 0;
             down = fallen ? down + dt : 0;
             if (climbs) {
                 if (fallen && down > 1.5) sim.s.rising = true;

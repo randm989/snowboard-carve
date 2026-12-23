@@ -34,6 +34,7 @@ public:
     const std::vector<Person>& people() const { return people_; }  // everybody, the host first and the player too
     int course() const { return course_; }        // the hill that the host has chosen, from 1; 0 for none yet
     unsigned turn() const { return turn_; }       // goes up when the host chooses, also when it is the same hill
+    int round() const { return round_; }          // the host's own count of hills, the same on every machine; it starts again after 255
     const std::vector<Near>& nearby() const { return near_; }
     double trip() const { return stage_ == Joined && !peers_.empty() ? peers_.begin()->second.wire.trip() : 0; }
 

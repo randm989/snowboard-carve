@@ -16,6 +16,7 @@ struct Weather {
     double spike;   // chance that a packet starts a stall
     double stall;   // s that one lasts
     double twice = 0;  // chance that a packet comes a second time
+    double wide = 0;   // bytes a second that fit through; more has to wait, and is lost after half a second. 0 for plenty
 };
 inline constexpr Weather weathers[] = {
     {"same house", 0.004, 0.004, 0, 0, 0},
@@ -62,7 +63,7 @@ private:
     std::map<uint32_t, Waiting> unheard_;
     std::map<uint32_t, Bytes> early_;
     uint32_t next_ = 0, wanted_ = 0, luck_;
-    double stalled_ = 0;
+    double stalled_ = 0, through_ = 0;
 
     double random() { luck_ = luck_ * 1664525u + 1013904223u; return double(luck_ >> 8) / 16777216.0; }
     void fly(Packet p, double now) {
@@ -71,6 +72,10 @@ private:
         if (random() < weather.spike) stalled_ = now + weather.stall;
         if (random() < weather.loss) { ++lost; return; }
         if (weather.twice > 0 && random() < weather.twice) air_.emplace(now + weather.delay + 4 * weather.jitter * random(), p);
+        if (weather.wide > 0) {
+            if (through_ > now + 0.5) { ++lost; return; }
+            now = through_ = std::max(now, through_) + double(p.bytes.size() + 28) / weather.wide;
+        }
         const double r = random();
         air_.emplace(std::max(now, stalled_) + weather.delay + weather.jitter * r * r, std::move(p));
     }
