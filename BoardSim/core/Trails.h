@@ -84,7 +84,9 @@ public:
                 if (m.joined && i > 0) snow.groove(l.marks[i - 1].pos, m.pos, m.wide, m.deep, std::min(1.0, m.ink * 2.8));
             }
         since_ += 0.1;
-        if (since_ < 0.4 && std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y) < 6) return;
+        // Often enough that the end of the ribbon stays under the edge of the fine snow, however fast the ride.
+        const double gone = std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y);
+        if (gone < 1.5 && (since_ < 0.4 || gone < 0.01)) return;
         since_ = 0;
         drawnAt_ = player;
         ribbon(player, snow, day, shade);
