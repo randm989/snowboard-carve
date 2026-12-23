@@ -40,7 +40,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 } };
 
     this.snow = this.snowMaterial(false);
     const side = PATCH / FINE + 1, geo = new THREE.BufferGeometry(), index = [];
@@ -123,16 +123,17 @@ export class Look {
       s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
+        #define BARE(u) textureLod(noise, u, 0.0)
         #define TRACK(u) textureLod(track, u, 0.0).rg
         #define BRANCH
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
         ${wornSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
-        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), lit = (reflectedLight.directDiffuse.r * open + reflectedLight.indirectDiffuse.r) / 0.98;
+        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit = (reflectedLight.directDiffuse.r * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           outgoingLight = vec3(InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
           #include <opaque_fragment>`);
     };
