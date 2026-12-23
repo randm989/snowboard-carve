@@ -28,6 +28,10 @@ public:
 	/** Given the track in the snow as Track, Centre, Hole and Fine. See Look/make_look.py. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Snow;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Spray;
+	/** Falling snow: a square a flake, moved to its place by the material. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flakes;
+	/** Rocks, fences and the lift. Takes its tone from the vertex colour. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Prop;
 	/** Takes a Color. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flat;
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Metal;

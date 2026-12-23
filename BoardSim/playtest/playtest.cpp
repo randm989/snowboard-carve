@@ -1,5 +1,5 @@
 // Sends riders of rising skill down every course and reports where and why they fall.
-//   g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest [rides] [route 0-4]
+//   g++ -std=c++20 -O2 -IBoardSim/core BoardSim/playtest/playtest.cpp -o playtest && ./playtest [rides] [route 0-11]
 #include "../core/SoundFeel.h"
 #include "Rider.h"
 #include <array>
@@ -9,9 +9,17 @@
 using namespace playtest;
 
 static const char* const falls[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
+// Every level in play order, with the park ridden once along each of its lines.
 struct Route { const char* name; CourseId course; double line; };
-static const Route routes[] = {{"Bunny hill, swinging side to side", CourseId::BunnyHill, 0}, {"Park, the boxes", CourseId::Park, -6}, {"Park, the jumps", CourseId::Park, 6},
-                               {"Tree run", CourseId::TreeRun, 0}, {"Boarder cross", CourseId::BoarderCross, 0}};
+static std::vector<Route> everyRoute() {
+    std::vector<Route> all;
+    for (const Level& l : levels) {
+        if (l.id != CourseId::Park) { all.push_back({l.name, l.id, 0}); continue; }
+        all.push_back({"Park, the boxes", l.id, -6});
+        all.push_back({"Park, the jumps", l.id, 6});
+    }
+    return all;
+}
 constexpr double dt = 1.0 / 120;
 
 struct Result { bool finished; double x, seconds, air, spare; Fall fall; bool warned; };
@@ -32,7 +40,7 @@ static bool savable(const BoardSim& from, const Course& course) {
 
 static Result ride(const Course& course, const Skill& skill, unsigned seed, bool lookBack, double line) {
     BoardSim b;
-    const Ground start = course.sample(0, line);
+    const Ground start = course.sample(0, course.startY + line);
     b.reset(start.point, onPlane({1, 0, 0}, start.normal), 2);
     Rider rider(skill, course, seed, line);
     std::vector<BoardSim> past;
@@ -61,11 +69,12 @@ static Result ride(const Course& course, const Skill& skill, unsigned seed, bool
 }
 
 int main(int argc, char** argv) {
+    const std::vector<Route> routes = everyRoute();
     const int rides = argc > 1 ? std::atoi(argv[1]) : 300;
-    for (int id = argc > 2 ? std::atoi(argv[2]) : 0, end = argc > 2 ? id + 1 : int(std::size(routes)); id < end; ++id) {
-        const Course course{routes[id].course};
-        const double line = routes[id].line;
-        std::printf("\n%s\nskill  finish  median m  s  | washed over caught crumpled collided stuck\n", routes[id].name);
+    for (int id = argc > 2 ? std::atoi(argv[2]) : 0, end = argc > 2 ? id + 1 : int(routes.size()); id < end; ++id) {
+        const Course course{routes[size_t(id)].course};
+        const double line = routes[size_t(id)].line;
+        std::printf("\n%s\nskill  finish  median m  s  | washed over caught crumpled collided stuck\n", routes[size_t(id)].name);
         std::map<int, std::array<int, 6>> where[2];  // beginners, then good riders
         std::vector<double> spare[2][6];
         for (int level = 0; level <= 10; ++level) {

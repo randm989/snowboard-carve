@@ -99,23 +99,28 @@ INK = """
 struct FInk
 {
 	float gain;
-	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 1200.0); }
+	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
-	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 1190.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
-""" + text("ink.hlsl") + """
+	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, false).rgb * gain; }
+""" + text("sky.hlsl") + text("ink.hlsl") + """
 };
 FInk K;
 K.gain = Gain;
 float2 at = GetViewportUV(Parameters);
 // Check shows the picture before it is inked, for setting the light: bare snow should read 0.8.
 if (Check > 0.5) { return K.Scene(at); }
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds);
+// The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
+float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash);
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
              Seconds=node(ink, "Time"),
              Gain=node(ink, "ScalarParameter", parameter_name="Gain", default_value=1.0),
              Check=node(ink, "ScalarParameter", parameter_name="Check", default_value=0.0),
+             ToSun=node(ink, "VectorParameter", parameter_name="ToSun", default_value=unreal.LinearColor(0.64, -0.71, 0.29, 0)),
+             Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
+             Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
              # Wired only so that the material is given these two pictures to read.
              Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
@@ -127,15 +132,18 @@ snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=Tr
 where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
 track = node(snow, "TextureObjectParameter", parameter_name="Track", texture=noise, sampler_type=LINEAR)
+standing = node(snow, "TextureObjectParameter", parameter_name="Standing", texture=noise, sampler_type=LINEAR)
 centre = node(snow, "VectorParameter", parameter_name="Centre")
 colour = node(snow, "VertexColor")
 SNOW = """
 #undef TEX
 #undef WASH
 #undef TRACK
-#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS
+#undef SHADE
+#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
 #define WASH(u) noiseT.Sample(noiseS, u)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
+#define SHADE(u) shadeT.Sample(shadeS, u).r
 struct FSnow
 {
 """ + text("snow.hlsl") + """
@@ -143,10 +151,13 @@ struct FSnow
 FSnow K;
 float3 up = normalize(Up);
 // A bank that faces the sun gets no lighter than its own colour, or it would burn out to white paint.
-float lit = max(0.0, dot(up, Sun)) + Shade;
-return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Where.xy / 100.0, up, Centre.xy, Ice) / max(1.0, lit);
+// Standing shadows take away only the sun's share. The engine lights this as if they were not there.
+float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
+float stood = min(1.0, direct * K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy)) + Shade);
+return K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun)) * stood / max(0.01, lit);
 """
-value = shader(snow, SNOW, F1, Noise=grain, Track=track, Where=where, Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"),
+value = shader(snow, SNOW, F1, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Ice=(colour, "R"),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5))
 edit.connect_material_property(value, "", P.MP_BASE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
@@ -171,6 +182,34 @@ edit.connect_material_expressions(colour, "A", solid, "B")
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 finish(spray)
 
+# ---------- falling snow: a quad a flake. The first UV is the corner, the second the flake's number and share of the count.
+flakes = material("M_Flakes", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+FLAKES = """
+struct FFlakes
+{
+""" + text("flakes.hlsl") + """
+};
+FFlakes K;
+float id = round(Number.x);
+float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed);
+float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from));
+"""
+where = node(flakes, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+corner, number = node(flakes, "TextureCoordinate", coordinate_index=0), node(flakes, "TextureCoordinate", coordinate_index=1)
+flake = dict(Number=number, Eye=node(flakes, "VectorParameter", parameter_name="Eye"), EyeSpeed=node(flakes, "VectorParameter", parameter_name="EyeSpeed"),
+             Seconds=node(flakes, "Time"), Snowfall=node(flakes, "ScalarParameter", parameter_name="Snowfall", default_value=0.0))
+moved = shader(flakes, FLAKES + """
+float3 toward = normalize(from);
+float3 along = normalize(drift - toward * dot(drift, toward) + float3(0.0, 0.0, 0.0001));
+float wide = look.w > 0.01 ? max(look.x, length(from) * 0.0025) * 50.0 : 0.0; // never thinner than a pixel or two
+return (Eye + from) * 100.0 + (along * Corner.x * look.y + cross(toward, along) * Corner.y) * wide - Where;
+""", F3, Corner=corner, Where=where, **flake)
+edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
+edit.connect_material_property(shader(flakes, FLAKES + "return look.z;", F1, **flake), "", P.MP_EMISSIVE_COLOR)
+edit.connect_material_property(shader(flakes, FLAKES + "return look.w * smoothstep(1.0, 0.6, length(Corner));", F1, Corner=corner, **flake), "", P.MP_OPACITY)
+finish(flakes)
+
+
 def matte(owner, source, out):
     edit.connect_material_property(source, out, P.MP_BASE_COLOR)
     edit.connect_material_property(node(owner, "Constant", r=0.0), "", P.MP_SPECULAR)
@@ -181,6 +220,10 @@ def matte(owner, source, out):
 # ---------- everything else: one flat colour that the ink pass turns to ink
 flat = material("M_Flat", used_with_instanced_static_meshes=True)
 matte(flat, node(flat, "VectorParameter", parameter_name="Color", default_value=unreal.LinearColor(0.05, 0.05, 0.05, 1)), "")
+
+# ---------- rocks, fences and the lift: the tone is in the vertex colour
+prop = material("M_Prop", used_with_instanced_static_meshes=True)
+matte(prop, node(prop, "VertexColor"), "R")
 
 # ---------- the models. Their paint is already in the values the ink pass reads, so it is not converted from sRGB.
 MODELS = "/Game/Models"
@@ -212,7 +255,10 @@ def options(kind, data):
 
 coat = picture(os.path.join(ART, "rider", "T_Rider_Ink.png"), MODELS, "T_Rider_Ink", unreal.TextureCompressionSettings.TC_DEFAULT)
 person = material("M_Rider", used_with_skeletal_mesh=True)
-matte(person, node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB")
+worn = node(person, "Multiply")  # Sunlit is lower while the rider crosses a standing shadow
+edit.connect_material_expressions(node(person, "TextureSample", texture=coat, sampler_type=LINEAR), "RGB", worn, "A")
+edit.connect_material_expressions(node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), "", worn, "B")
+matte(person, worn, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
 # Tree vertices carry ink: red is how dense it is, blue how much bare paper shows.

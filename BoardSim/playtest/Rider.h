@@ -32,7 +32,7 @@ struct Skill {
     // 0 is a first day, 1 is a good rider. Each trait can also be learned on its own.
     // Good riders suit their riding to the hill: gentle turns by feel in trees, firmer ones elsewhere.
     static Skill at(double level, CourseId where, int only = -1, double onlyLevel = 0) {
-        const bool trees = where == CourseId::TreeRun;
+        const bool trees = where == CourseId::TreeRun || where == CourseId::TopToBottom;
         const auto k = [&](int trait) { return trait == only ? onlyLevel : level; };
         const auto lerp = [](double a, double b, double t) { return a + (b - a) * t; };
         return {lerp(0.35, 0.15, k(0)), lerp(1.4, 1.0, k(1)), lerp(0.5, 0.06, k(1)), lerp(0.1, trees ? 0.8 : 0.5, k(1)), lerp(0.13, 0.02, k(2)),
@@ -112,18 +112,22 @@ private:
         if (chance(skill_.wrongFoot)) wrongFor_ = skill_.delay + 0.25;  // until they notice
     }
 
-    // Down the track if there is one, otherwise swing about and steer around what is solid.
+    // Down the middle of the line, swinging about where there is room, and around what is solid.
     void aim(const State& s) {
         const double x = s.pos.x, y = s.pos.y;
-        if (course_.id == CourseId::BoarderCross) { target_ = course_.trackCentre(x + skill_.look); return; }
-        if (course_.id == CourseId::BunnyHill) { target_ = int(x / 25) % 2 ? 3 : -3; return; }
         if (course_.id == CourseId::Park) { target_ = line_; return; }
+        const double middle = course_.trackCentre(x + skill_.look) + line_;
+        if (course_.id != CourseId::TreeRun && course_.id != CourseId::TopToBottom) {
+            const bool open = course_.id == CourseId::BunnyHill || course_.id == CourseId::LongCarve || course_.id == CourseId::Wall || course_.id == CourseId::FallingLeaf || course_.id == CourseId::Frost;
+            target_ = middle + (open ? int(x / 25) % 2 ? 3 : -3 : 0);
+            return;
+        }
         // The clearest way through: each choice is a smooth swing across to a new line. Too fast,
         // and they would rather go across the hill than down it.
         const double way = s.vel.y / std::max(1.0, s.vel.x), far = 4 * skill_.look, reach = std::max(skill_.look, 1.2 * length(s.vel));
         double best = 1e9;
         for (double to = y - 14; to <= y + 14; to += 0.5) {
-            double cost = 0.6 * std::fabs(to - y - 0.5 * reach * way) + 0.4 * std::fabs(to - target_) + 0.05 * std::fabs(to - line_);
+            double cost = 0.6 * std::fabs(to - y - 0.5 * reach * way) + 0.4 * std::fabs(to - target_) + 0.05 * std::fabs(to - middle);
             for (const Feature& f : course_.features) {
                 const double ahead = (f.x0 + f.x1) / 2 - x;
                 if (f.kind != Feature::Trunk || ahead < 0 || ahead > far) continue;
