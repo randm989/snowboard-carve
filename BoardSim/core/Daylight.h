@@ -1,0 +1,35 @@
+// The light for a ride, shared by the browser page and Unreal. Axes as in Courses.h.
+#pragma once
+#include "BoardSim.h"
+
+namespace board {
+
+struct Daylight {
+    const char* name;
+    double bearing;    // where the sun stands, in degrees: 0 is straight down the hill, positive to the right
+    double elevation;  // degrees above the horizon
+    double sun;        // the share of level snow's light that comes from the sun; the sky gives the rest
+    double mist;       // 0 is clear air, 1 hides everything past a few turns
+    double wash;       // how much ink the sky takes, 0 to 1
+    double snowfall;   // 0 is none, 1 is heavy
+
+    Vec3 toSun() const {
+        const double b = bearing / 57.29578, e = elevation / 57.29578;
+        return {std::cos(e) * std::cos(b), std::cos(e) * std::sin(b), std::sin(e)};
+    }
+    // Direct light on a surface that faces the sun, where level snow gets 1 in all.
+    double facing() const { return sun / std::sin(elevation / 57.29578); }
+    double sky() const { return 1 - sun; }
+};
+
+// The sun's share stays under half: any more and shaded snow turns to solid ink, and the ride can't be read.
+// A low sun ahead of the rider throws shadows toward them, and shades every rise in the snow.
+inline constexpr Daylight daylights[] = {
+    {"Morning", -48, 17, 0.42, 0.25, 0.25, 0.0},
+    {"Midday", 60, 40, 0.42, 0.10, 0.10, 0.0},
+    {"Evening", 32, 9, 0.46, 0.40, 0.65, 0.0},
+    {"Snowfall", -30, 35, 0.12, 0.85, 0.45, 1.0},
+};
+inline constexpr int daylightCount = int(sizeof(daylights) / sizeof(daylights[0]));
+
+}  // namespace board

@@ -1,0 +1,382 @@
+#include "SceneryActor.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureCube.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "MeshDescription.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "ProceduralMeshComponent.h"
+#include "RideLook.h"
+#include "SnowCover.h"
+#include "StaticMeshAttributes.h"
+
+namespace
+{
+	// What a sky of strength 1 makes of a white surface, as measured in the Check view of M_Ink.
+	constexpr float SkyOnWhite = 0.405f;
+	constexpr int32 FlakeCount = 4000;
+	constexpr float ChairStep = 1.0f / 12.0f; // the lift moves on twos, like the trailer
+
+	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
+
+	FTransform ToTransform(const board::Placement& Place)
+	{
+		return FTransform(FRotator(FMath::RadiansToDegrees(Place.tilt), FMath::RadiansToDegrees(Place.yaw), 0.0), ToWorld(Place.x, Place.y, Place.z), FVector(Place.scale));
+	}
+
+	/** Builds a mesh that can be drawn many times. Its tone goes in the vertex colour. */
+	UStaticMesh* MakeMesh(UObject* Outer, const board::Shape& Shape, UMaterialInterface* Material)
+	{
+		FMeshDescription Description;
+		FStaticMeshAttributes Attributes(Description);
+		Attributes.Register();
+		const FPolygonGroupID Group = Description.CreatePolygonGroup();
+		Attributes.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("Ink");
+		TArray<FVertexInstanceID> Corners;
+		for (const board::Shape::Vertex& Vertex : Shape.vertices)
+		{
+			const FVertexID Point = Description.CreateVertex();
+			Attributes.GetVertexPositions()[Point] = FVector3f(Vertex.x, Vertex.y, Vertex.z) * 100.0f;
+			const FVertexInstanceID Corner = Description.CreateVertexInstance(Point);
+			Attributes.GetVertexInstanceNormals()[Corner] = FVector3f(Vertex.nx, Vertex.ny, Vertex.nz);
+			const uint8 Tone = static_cast<uint8>(FMath::RoundToInt32(255.0f * FMath::Clamp(Vertex.tone, 0.0f, 1.0f)));
+			// The build turns colours back into sRGB bytes, so this arrives in the material as Tone.
+			Attributes.GetVertexInstanceColors()[Corner] = FVector4f(FLinearColor::FromSRGBColor(FColor(Tone, Tone, Tone)));
+			Corners.Add(Corner);
+		}
+		for (size_t Index = 0; Index + 2 < Shape.indices.size(); Index += 3)
+		{
+			const FVertexInstanceID Triangle[] = {Corners[Shape.indices[Index]], Corners[Shape.indices[Index + 1]], Corners[Shape.indices[Index + 2]]};
+			Description.CreateTriangle(Group, Triangle);
+		}
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
+		Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Ink")));
+		UStaticMesh::FBuildMeshDescriptionsParams Params;
+		Params.bFastBuild = true; // the only way outside the editor
+		Params.bBuildSimpleCollision = false;
+		Params.bCommitMeshDescription = false;
+		Mesh->BuildFromMeshDescriptions({&Description}, Params);
+		return Mesh;
+	}
+}
+
+AScenery::AScenery()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // after the camera has moved
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+	// The ink pass only needs light and shade, so sun and sky are white. Together they bring bare
+	// snow to 0.8, which it reads as paper; the Check setting of M_Ink shows that number.
+	Sun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Sun"));
+	Sun->SetupAttachment(RootComponent);
+	Sun->SetMobility(EComponentMobility::Movable);
+	// Live shadow maps, used when virtual ones are off. Only the rider and features near them need one.
+	Sun->SetDynamicShadowDistanceMovableLight(6000.0f);
+	Sun->SetDynamicShadowCascades(2);
+	Sun->SetCascadeDistributionExponent(2.5f);
+
+	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
+	Sky->SetupAttachment(RootComponent);
+	Sky->SetMobility(EComponentMobility::Movable);
+	Sky->SourceType = SLS_SpecifiedCubemap;
+	Sky->bLowerHemisphereIsBlack = false;
+
+	Screen = CreateDefaultSubobject<UPostProcessComponent>(TEXT("Screen"));
+	Screen->SetupAttachment(RootComponent);
+	Screen->bUnbound = true;
+
+	Flakes = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Flakes"));
+	Flakes->SetupAttachment(RootComponent);
+	Flakes->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Flakes->SetCastShadow(false);
+}
+
+void AScenery::BeginPlay()
+{
+	Super::BeginPlay();
+	Sky->SetCubemap(LoadObject<UTextureCube>(nullptr, TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube")));
+
+	const URideLook* Look = GetDefault<URideLook>();
+	if (UMaterialInterface* Base = Look->PostProcess.LoadSynchronous())
+	{
+		Ink = UMaterialInstanceDynamic::Create(Base, this);
+		// -inkcheck shows the lit picture before it is inked, for setting the light.
+		Ink->SetScalarParameterValue(TEXT("Check"), FParse::Param(FCommandLine::Get(), TEXT("inkcheck")) ? 1.0f : 0.0f);
+		Screen->Settings.AddBlendable(Ink, 1.0f);
+	}
+	if (UMaterialInterface* Base = Look->Flakes.LoadSynchronous())
+	{
+		Falling = UMaterialInstanceDynamic::Create(Base, this);
+	}
+
+	// One square a flake. The material moves each to its place from the number in its second UV, so
+	// the corners here only give the mesh a size: the box the flakes stay in.
+	TArray<FVector> Points, Normals;
+	TArray<FVector2D> Corners, Numbers;
+	TArray<int32> Triangles;
+	for (int32 Index = 0; Index < FlakeCount; ++Index)
+	{
+		const int32 First = Points.Num();
+		for (int32 Corner = 0; Corner < 4; ++Corner)
+		{
+			const double U = Corner & 1, V = Corner >> 1;
+			Points.Add(FVector(U * 2.0 - 1.0, V * 2.0 - 1.0, U * 2.0 - 1.0) * 1500.0);
+			Normals.Add(FVector::UpVector);
+			Corners.Add(FVector2D(U * 2.0 - 1.0, V * 2.0 - 1.0));
+			Numbers.Add(FVector2D(Index, static_cast<double>(Index) / FlakeCount));
+		}
+		Triangles.Append({First, First + 1, First + 2, First + 1, First + 3, First + 2});
+	}
+	const TArray<FVector2D> None;
+	Flakes->CreateMeshSection(0, Points, Triangles, Normals, Corners, Numbers, None, None, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+	Flakes->SetMaterial(0, Falling);
+	Flakes->SetVisibility(false);
+}
+
+void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
+{
+	Snow = InSnow;
+	Chairs = nullptr;
+	for (USceneComponent* Piece : Pieces)
+	{
+		Piece->DestroyComponent();
+	}
+	Pieces.Reset();
+	Around = MakeUnique<board::Scenery>(Course);
+	AddSurface(Around->landMesh, Snow->GetBroadMaterial());
+	AddShapes();
+	AddTrees();
+	int32 Number = board::lightFor(Course.id);
+	FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
+	SetDaylight(Number);
+}
+
+void AScenery::SetDaylight(int32 Number)
+{
+	Light = FMath::Clamp(Number, 0, board::daylightCount - 1);
+	const board::Daylight& Day = board::daylights[Light];
+	const board::Vec3 To = Day.toSun();
+	const FVector ToSun(To.x, To.y, To.z);
+	Sun->SetWorldRotation((-ToSun).Rotation());
+	Sun->SetIntensity(static_cast<float>(Day.facing() * UE_DOUBLE_PI)); // a matte surface gives back a pi-th
+	Sky->SetIntensity(static_cast<float>(Day.sky() / SkyOnWhite));
+	if (Snow)
+	{
+		Snow->SetLight(ToSun * Day.facing(), static_cast<float>(Day.sky()));
+	}
+	if (Ink)
+	{
+		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(ToSun));
+		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Day.mist));
+		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
+	}
+	if (Falling)
+	{
+		Falling->SetScalarParameterValue(TEXT("Snowfall"), static_cast<float>(Day.snowfall));
+	}
+	Flakes->SetVisibility(Falling && Day.snowfall > 0.0);
+	SendShade();
+}
+
+/** The standing shadows, as a texture with its smaller sizes, so that far ones do not shimmer. */
+void AScenery::SendShade()
+{
+	if (!Around || !Snow)
+	{
+		return;
+	}
+	const board::ShadeMap Map = Around->shadows(board::daylights[Light]);
+	int32 Wide = Map.columns, High = Map.rows;
+	Shade = UTexture2D::CreateTransient(Wide, High, PF_G8);
+	Shade->SRGB = false;
+	Shade->Filter = TF_Trilinear;
+	Shade->AddressX = Shade->AddressY = TA_Clamp;
+	Shade->NeverStream = true;
+	TArray<uint8> Level(Map.light.data(), static_cast<int32>(Map.light.size()));
+	FTexturePlatformData* Data = Shade->GetPlatformData();
+	const auto Fill = [&Level](FTexture2DMipMap& Mip)
+	{
+		Mip.BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Mip.BulkData.Realloc(Level.Num()), Level.GetData(), Level.Num());
+		Mip.BulkData.Unlock();
+	};
+	Fill(Data->Mips[0]);
+	while (Wide > 1 || High > 1)
+	{
+		const int32 W = FMath::Max(1, Wide / 2), H = FMath::Max(1, High / 2);
+		TArray<uint8> Half;
+		Half.SetNumUninitialized(W * H);
+		for (int32 J = 0; J < H; ++J)
+		{
+			for (int32 I = 0; I < W; ++I)
+			{
+				const int32 I0 = FMath::Min(I * 2, Wide - 1), I1 = FMath::Min(I * 2 + 1, Wide - 1), J0 = FMath::Min(J * 2, High - 1) * Wide, J1 = FMath::Min(J * 2 + 1, High - 1) * Wide;
+				Half[J * W + I] = static_cast<uint8>((Level[J0 + I0] + Level[J0 + I1] + Level[J1 + I0] + Level[J1 + I1] + 2) / 4);
+			}
+		}
+		Level = MoveTemp(Half);
+		Wide = W;
+		High = H;
+		FTexture2DMipMap* Mip = new FTexture2DMipMap(Wide, High, 1);
+		Data->Mips.Add(Mip);
+		Fill(*Mip);
+	}
+	Shade->UpdateResource();
+	Snow->SetShade(Shade, FVector2D(Map.x0, Map.y0), FVector2D(1.0 / (Map.columns * Map.cell), 1.0 / (Map.rows * Map.cell)));
+}
+
+UInstancedStaticMeshComponent* AScenery::AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places)
+{
+	UInstancedStaticMeshComponent* Copies = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+	Copies->SetStaticMesh(Mesh);
+	Copies->SetupAttachment(RootComponent);
+	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Copies->SetCastShadow(false); // the shade map has it
+	Copies->RegisterComponent();
+	Copies->AddInstances(Places, false, true);
+	Pieces.Add(Copies);
+	return Copies;
+}
+
+UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMaterialInterface* Material)
+{
+	TArray<FVector> Points, Normals;
+	TArray<FColor> Colors;
+	TArray<int32> Triangles;
+	const bool bSnow = &Shape == &Around->landMesh;
+	for (const board::Shape::Vertex& Vertex : Shape.vertices)
+	{
+		Points.Add(ToWorld(Vertex.x, Vertex.y, Vertex.z));
+		Normals.Add(FVector(Vertex.nx, Vertex.ny, Vertex.nz));
+		const uint8 Tone = static_cast<uint8>(255.0f * Vertex.tone);
+		Colors.Add(bSnow ? FColor::Black : FColor(Tone, Tone, Tone)); // the snow material reads ice in red
+	}
+	Triangles.Reserve(static_cast<int32>(Shape.indices.size()));
+	for (const unsigned Index : Shape.indices)
+	{
+		Triangles.Add(static_cast<int32>(Index));
+	}
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
+	Mesh->SetupAttachment(RootComponent);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCastShadow(false);
+	Mesh->RegisterComponent();
+	Mesh->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	Mesh->SetMaterial(0, Material);
+	Pieces.Add(Mesh);
+	return Mesh;
+}
+
+void AScenery::AddShapes()
+{
+	UMaterialInterface* Material = GetDefault<URideLook>()->Prop.LoadSynchronous();
+	if (Shapes.IsEmpty())
+	{
+		for (const board::Shape& Shape : Around->shapes) // the same for every course
+		{
+			Shapes.Add(MakeMesh(this, Shape, Material));
+		}
+	}
+	for (int32 Kind = 0; Kind < board::Scenery::KindCount; ++Kind)
+	{
+		TArray<FTransform> Places;
+		if (Kind == board::Scenery::Chair)
+		{
+			continue;
+		}
+		for (const board::Placement& Place : Around->placements[Kind])
+		{
+			Places.Add(ToTransform(Place));
+		}
+		if (!Places.IsEmpty())
+		{
+			AddCopies(Shapes[Kind], Places);
+		}
+	}
+	AddSurface(Around->cable, Material);
+
+	Chairs = NewObject<UInstancedStaticMeshComponent>(this);
+	Chairs->SetStaticMesh(Shapes[board::Scenery::Chair]);
+	Chairs->SetupAttachment(RootComponent);
+	Chairs->SetMobility(EComponentMobility::Movable);
+	Chairs->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Chairs->SetCastShadow(false);
+	Chairs->RegisterComponent();
+	Pieces.Add(Chairs);
+	TArray<FTransform> Places;
+	Places.Init(FTransform::Identity, Around->chairCount());
+	Chairs->AddInstances(Places, false, true);
+	MoveChairs();
+}
+
+void AScenery::MoveChairs()
+{
+	TArray<FTransform> Places;
+	const double Seconds = GetWorld()->GetTimeSeconds();
+	for (int32 Index = 0; Index < Around->chairCount(); ++Index)
+	{
+		Places.Add(ToTransform(Around->chairAt(Index, Seconds)));
+	}
+	if (!Places.IsEmpty())
+	{
+		Chairs->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+	}
+}
+
+void AScenery::AddTrees()
+{
+	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Kinds.Num());
+	for (const board::TreePlace& Tree : Around->trees)
+	{
+		if (Places.IsValidIndex(Tree.kind))
+		{
+			Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+		}
+	}
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	{
+		UStaticMesh* Mesh = Kinds[Kind].LoadSynchronous();
+		if (Mesh && !Places[Kind].IsEmpty())
+		{
+			AddCopies(Mesh, Places[Kind]);
+		}
+	}
+}
+
+void AScenery::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ChairWait -= DeltaSeconds;
+	if (Around && Chairs && ChairWait <= 0.0f)
+	{
+		ChairWait = ChairStep;
+		MoveChairs();
+	}
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Camera || !Flakes->IsVisible() || DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+	const FVector Eye = Camera->GetCameraLocation() / 100.0, Speed = (Eye - EyeWas) / DeltaSeconds;
+	EyeWas = Eye;
+	if (Speed.Size() < 60.0) // not a restart
+	{
+		EyeSpeed = FMath::Lerp(EyeSpeed, Speed, 1.0 - FMath::Exp(-DeltaSeconds / 0.1));
+	}
+	Flakes->SetWorldLocation(Eye * 100.0);
+	Falling->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye));
+	Falling->SetVectorParameterValue(TEXT("EyeSpeed"), FLinearColor(EyeSpeed));
+}

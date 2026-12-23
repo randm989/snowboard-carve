@@ -44,16 +44,28 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
-scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 6000);
+const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
-scene.add(look.patch, look.spray);
+scene.add(look.patch, look.spray, look.flakes);
+let lightId = 0;
+function shadows() { // of the land and the trees, which never move
+  const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
+  look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
+}
+function light(i) { // one of the times of day in core/Daylight.h
+  const [x, y, z, , facing, shade, mist, wash, snowfall] = doubles(sim.daylight(i), 9);
+  toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
+  look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
+}
+$('light').onchange = e => { light(e.target.selectedIndex); // until another path is picked
+  e.target.blur(); };
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -111,35 +123,68 @@ function pole(x, y, color) {
   m.position.copy(conv(x, y, sim.hill(x, y) + 0.9)); m.castShadow = true; world.add(m);
 }
 
+// Trees on the run come from the course, the rest from core/Scenery.h. Each is x, y, z, yaw, scale, kind.
 function forest(places) {
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), kinds = places.map((_, i) => { const r = rand(i * 3 + 7); return r > 0.955 ? 4 : r > 0.8 ? 3 : Math.floor(rand(i + 31) * 3); });
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   treeShapes.forEach((shape, kind) => {
-    const mine = places.map((p, i) => [...p, i]).filter(([, , i]) => kinds[i] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
-    mine.forEach(([x, y, i], n) => { const k = 0.85 + rand(i) * 0.35; mesh.setMatrixAt(n, m.compose(conv(x, y, sim.hill(x, y)), q.setFromAxisAngle(WORLD_UP, rand(i + 90) * 6.3), new THREE.Vector3(k, k, k))); });
-    mesh.castShadow = true; mesh.frustumCulled = false; world.add(mesh);
+    const mine = places.filter(p => p[5] === kind), mesh = new THREE.InstancedMesh(shape, treeInk, mine.length);
+    mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, m.compose(conv(x, y, z), q.setFromAxisAngle(WORLD_UP, -yaw), new THREE.Vector3(k, k, k))));
+    mesh.frustumCulled = false; world.add(mesh); // their shadows are in the shade map
   });
 }
-const rand = i => { const v = Math.sin(i * 127.1) * 43758.5453; return v - Math.floor(v); };
+
+// ---------- the mountain around the run, from core/Scenery.h ----------
+const CHAIR = 4, propInk = new THREE.MeshLambertMaterial({ vertexColors: true });
+const ACROSS = new THREE.Vector3(1, 0, 0), placed = new THREE.Matrix4(), turned = new THREE.Quaternion(), tilted = new THREE.Quaternion(), sized = new THREE.Vector3();
+let chairs = null;
+function shape(i, snow) {
+  const n = sim.shapeVertexCount(i), v = new Float32Array(sim.memory.buffer, sim.shapeVertices(i), n * 7), g = new THREE.BufferGeometry();
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tone = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { const a = k * 7; pos.set([v[a + 1], v[a + 2], -v[a]], k * 3); nor.set([v[a + 4], v[a + 5], -v[a + 3]], k * 3); tone.fill(v[a + 6], k * 3, k * 3 + 3); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (snow) g.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sim.memory.buffer, sim.shapeIndices(i), sim.shapeIndexCount(i)).slice(), 1));
+  return g;
+}
+function stand(mesh, address, count) {
+  const v = doubles(address, count * 6);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z, yaw, k, tilt] = v.subarray(i * 6, i * 6 + 6);
+    turned.setFromAxisAngle(WORLD_UP, -yaw).multiply(tilted.setFromAxisAngle(ACROSS, tilt));
+    mesh.setMatrixAt(i, placed.compose(conv(x, y, z), turned, sized.set(k, k, k)));
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+}
+function mountain() {
+  const kinds = sim.shapeKinds();
+  for (let i = 0; i < kinds; i++) {
+    const count = i === CHAIR ? sim.chairCount() : sim.placementCount(i), mesh = new THREE.InstancedMesh(shape(i), propInk, count);
+    if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
+    mesh.frustumCulled = false; world.add(mesh);
+  }
+  const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
+  world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
+}
+function runLift(seconds) { stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has just loaded.
 function buildCourse(id, steepness, count) {
   if (built === id + ',' + steepness) return;
   built = id + ',' + steepness;
-  world.traverse(o => { if (!o.isInstancedMesh) o.geometry?.dispose(); }); world.clear();
+  world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const length = sim.courseLength();
-  sheet(-25, length + 120, -62, 62, id === 3 ? 0.8 : 1, (x, y) => sim.hill(x, y),
+  sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
     snowMat, false);
   const trees = [];
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) { trees.push([(x0 + x1) / 2, (y0 + y1) / 2]); continue; }
+    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.15 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + 0.005 : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true);
   }
-  for (let i = 0; i < 160; i++) trees.push([rand(i + 500) * (length + 110) - 10, (i % 2 ? 1 : -1) * (47 + rand(i) * 13)]); // lining the sides
-  forest(trees);
-  if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
-  for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
+  for (let i = 0; i < sim.treeCount(); i++) trees.push(doubles(sim.tree(i), 6).slice());
+  forest(trees); mountain(); light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  for (let i = 0; i < sim.poleCount(); i++) { const [x, y] = doubles(sim.pole(i), 2); pole(x, y, 0.03); }
 }
 
 // What a lesson marks on the snow, in the red that the ink pass keeps.
@@ -276,7 +321,7 @@ let folded = []; // panels that were open before the lesson
 function readLesson() {
   const v = doubles(sim.lessonView(), 14).slice(), text = i => words(sim.lessonText(i));
   return { id: v[0], progress: v[1], step: v[2], steps: v[3], active: v[4] > 0, passed: v[5] > 0, failed: v[6] > 0, good: v[7] > 0, stars: v[8], fault: v[9],
-    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4) };
+    edgeFrom: v[10], edgeTo: v[11], course: v[12], steepness: v[13], title: text(0), say: text(1), fix: text(2), result: text(3), tip: text(4), brief: text(5) };
 }
 let lesson = readLesson();
 try { const kept = JSON.parse(localStorage.getItem(KEEP)) ?? {}; for (let i = 0; i < LESSONS; i++) sim.lessonSetBest(i, Math.max(0, Math.min(3, kept[words(sim.lessonTitle(i))] | 0))); } catch {}
@@ -323,7 +368,7 @@ function showLesson() {
   $('card').className = 'p' + (l.passed ? ' passed' : l.failed ? ' failed' : l.good ? ' good' : '');
   $('doing').hidden = over; $('after').hidden = !over;
   if (!over) {
-    write('title', l.id + 1 + '. ' + l.title); write('say', l.say); write('fix', l.fix);
+    write('title', l.id + 1 + '. ' + l.title); write('say', $('learn').checked ? l.say : l.brief); write('fix', l.fix);
     $('done').style.width = l.progress * 100 + '%';
     if ($('dots').children.length !== l.steps) $('dots').replaceChildren(...Array.from({ length: l.steps }, () => document.createElement('i')));
     [...$('dots').children].forEach((d, i) => { d.className = i < l.step ? 'on' : i === l.step ? 'now' : ''; }); $('dots').hidden = l.steps < 2;
@@ -353,6 +398,8 @@ function tune() {
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); if (!lesson.active) choose(courseId); }; // a lesson has its own slope
 document.querySelectorAll('summary').forEach(e => { e.onclick = () => e.blur(); });
+const quiet = () => document.body.classList.toggle('quiet', !$('learn').checked);
+$('learn').onchange = e => { quiet(); showLesson(); e.target.blur(); }; quiet();
 $('twos').onchange = e => { stance(); e.target.blur(); };
 $('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
@@ -364,9 +411,9 @@ function draw(s, input, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(input, dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera);
+  look.update(s, camera); runLift(performance.now() / 1000);
 
-  sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
+  sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
   const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
   if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
@@ -406,4 +453,4 @@ addEventListener('resize', resize); resize(); tune(); choose(0);
 if (location.hash.includes('lesson')) nextLesson();
 const manual = location.hash.includes('manual'); // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { startLesson, nextLesson, again, lesson: () => lesson, choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { startLesson, nextLesson, again, lesson: () => lesson, choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

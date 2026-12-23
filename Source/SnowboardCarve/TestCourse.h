@@ -7,14 +7,13 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+class AScenery;
 class ASnowCover;
-class UDirectionalLightComponent;
 class UHierarchicalInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
-class USkyLightComponent;
 class UStaticMesh;
 
-/** Draws one of the shared test courses and lights it. The rider's physics reads the same course directly. */
+/** Draws one of the shared test courses. The rider's physics reads the same course directly. */
 UCLASS()
 class ATestCourse : public AActor
 {
@@ -31,11 +30,11 @@ public:
 
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }
+	AScenery* GetScenery() const { return Scenery; }
 
 private:
 	void BuildHill();
 	void BuildFeature(const board::Feature& Feature);
-	void BuildTrees();
 	void BuildPoles();
 	UHierarchicalInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places);
 	UProceduralMeshComponent* AddSurface(bool bShadow);
@@ -44,7 +43,6 @@ private:
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
-	UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
-	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
+	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run
 };
