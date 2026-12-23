@@ -8,18 +8,30 @@ body{margin:0;overflow:hidden;font:14px/1.4 system-ui,sans-serif;color:#1b1918}c
 .row{display:flex;justify-content:space-between;gap:12px}.bar{position:relative;height:12px;background:#c4b9a5;border-radius:6px;margin:3px 0 9px}
 .bar i{position:absolute;top:-3px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:#1b1918}.bar #want{background:#8b8172}.bar #ideal{background:#4f6b4c}
 .bar{background-image:linear-gradient(90deg,#8b8172 1px,transparent 1px);background-size:25% 100%}.feet{display:grid;grid-template-columns:1fr 1fr;gap:4px}.feet .bar{overflow:hidden}.feet b,.st b{position:absolute;top:0;bottom:0;background:#b8452a}#left{right:0}#right{left:0}.st{overflow:hidden;height:7px;margin-bottom:0}.st b{left:0}
-#set{right:16px;top:16px;width:220px}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
-#courses{left:50%;top:16px;transform:translateX(-50%);text-align:center;width:min(480px,calc(100vw - 560px));min-width:240px}#courses button{margin:2px}#courses button[aria-pressed=true]{background:#1b1918;color:#fff}#courses p{margin:6px 0 0}#msg{left:50%;top:24%;transform:translateX(-50%);text-align:center;padding:16px 24px}#help span{text-transform:lowercase}#msg h1{margin:0 0 4px;font-size:24px}#msg p{margin:0}
-#help{left:16px;top:16px;max-width:250px}#help p{margin:6px 0 0}button{font:inherit;padding:6px 12px;margin-top:10px}
-#sound{left:16px;bottom:16px;width:290px}.sound{display:grid;grid-template-columns:1fr 60px auto auto;gap:6px;align-items:center;margin-top:4px}.sound button{margin:0;padding:1px 7px;font-size:12px}.sound .st{margin:0}.sound .st b{background:#4f6b4c}.warns .st b{background:#b8452a}#sound input[type=range]{width:100%;margin:2px 0}#sound p{margin:8px 0 0}
+.side{position:fixed;top:16px;width:264px;display:flex;flex-direction:column;gap:8px}.side .p{position:static;max-height:calc(100vh - 116px);overflow:auto;box-sizing:border-box}#set{scrollbar-width:thin}#set label{display:block;margin-top:8px}#set input[type=range]{width:100%;margin:2px 0}
+#courses{left:50%;top:16px;transform:translateX(-50%);text-align:center;width:min(480px,calc(100vw - 620px));min-width:240px}#courses button{margin:2px}#courses button[aria-pressed=true]{background:#1b1918;color:#fff}#courses p{margin:6px 0 0}#msg{left:50%;top:24%;transform:translateX(-50%);text-align:center;padding:16px 24px}#help span{text-transform:lowercase}#msg h1{margin:0 0 4px;font-size:24px}#msg p{margin:0}
+#help p{margin:6px 0 0}button{font:inherit;padding:6px 12px;margin-top:10px}
+.sound{display:grid;grid-template-columns:1fr 50px auto auto;gap:6px;align-items:center;margin-top:4px}.sound button{margin:0;padding:1px 7px;font-size:12px}.sound .st{margin:0}.sound .st b{background:#4f6b4c}.warns .st b{background:#b8452a}#sound input[type=range]{width:100%;margin:2px 0}#sound p{margin:8px 0 0}
 summary{cursor:pointer;font-weight:600}
+#list button{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;margin:2px 0 0;padding:4px 8px;border:0;border-radius:6px;background:none;color:inherit;text-align:left;cursor:pointer}#list button:hover{background:#c4b9a5}#list button[aria-current=true]{background:#1b1918;color:#fff}
+.stars{color:#b06a10;letter-spacing:1px}#list button[aria-current=true] .stars{color:#f2b04c}
+kbd{display:inline-block;font:600 .82em/1.3 system-ui,sans-serif;padding:.1em .5em;margin:0 .1em;border:1px solid #1b1918;border-bottom-width:3px;border-radius:5px;background:#fbf6ea;color:#1b1918;white-space:nowrap;vertical-align:.08em}
+#card{left:50%;top:16px;transform:translateX(-50%);box-sizing:border-box;width:min(580px,calc(100vw - 600px));min-width:300px;padding:12px 20px 14px;text-align:center;background:#f1e8d6ee}#card p{margin:0}
+#card .row{align-items:center;font-weight:600}#dots{display:flex;gap:6px}#dots i{width:8px;height:8px;border-radius:50%;border:2px solid #1b1918}#dots i.on{background:#1b1918}#dots i.now{background:#4f6b4c;border-color:#4f6b4c;transform:scale(1.25)}
+#say{font-size:22px;line-height:1.35;font-weight:600;margin:6px 0 8px!important;text-wrap:balance}#card .bar{height:8px;margin:0;overflow:hidden;background:#c4b9a5}#done{position:absolute;inset:0 auto 0 0;background:#8b8172}#card.good #done{background:#4f6b4c}
+#fix{min-height:26px;padding-top:6px;font-size:17px;font-weight:600;color:#a5351d}
+#card h1{margin:2px 0 0;font-size:32px;line-height:1.2}#won{font-size:34px;line-height:1.1;letter-spacing:6px;padding-left:6px;color:#c8780f}#won i{font-style:normal;color:#c4b9a5}#result{font-size:18px}#tip{font-size:19px;font-weight:600;margin-top:4px!important}#go{margin-top:10px!important;font-size:14px;white-space:pre-wrap}
+#card.passed{background:#fdeccb;animation:warm .35s ease-out}#card.failed h1{font-size:22px;color:#a5351d}@keyframes warm{from{transform:translateX(-50%) scale(.92);opacity:.4}}@media(prefers-reduced-motion:reduce){#card.passed{animation:none}}
+.band{position:absolute;top:0;bottom:0;box-sizing:border-box;border:2px solid #3f6b3c;background:#4f6b4c55}
+@media(max-width:920px){#card,#courses{top:70px;width:calc(100vw - 32px)}.side{width:calc(50vw - 20px)}}
 </style></head><body>
-<details class="p" id="help" open><summary>Controls</summary>
-<p><b>Keyboard:</b> A and D lean your upper body, Q and E twist the board, J and L weight your feet (J <span class="leftName"></span>, L <span class="rightName"></span>), R restarts, 1 to 9 pick a run.</p>
+<div class="side" style="left:16px"><details class="p" id="lessons" name="left" open><summary>Lessons <span id="tally"></span></summary><div id="list"></div></details>
+<details class="p" id="help" name="left"><summary>Controls</summary>
+<p><b>Keyboard:</b> A and D lean your upper body, Q and E twist the board, J and L weight your feet (J <span class="leftName"></span>, L <span class="rightName"></span>), R restarts, 1 to 9 pick a run, N starts the next lesson, B goes back to free riding.</p>
 <p>Tap to add a little. Keep tapping to hold that amount, and tap faster for more. Hold the key to go all the way.</p>
 <p><b>To stop:</b> tap J and A for a light edge, hold Q to turn the board across the hill, then add more J. Or mirror it with L, D and E. Twist does little on its own.</p>
-<p><b>Gamepad:</b> left stick leans, right stick twists, left trigger <span class="leftName"></span>, right trigger <span class="rightName"></span>, A restarts.</p><p id="pad"></p></details>
-<details class="p" id="set" open><summary>Tuning</summary>
+<p><b>Gamepad:</b> left stick leans, right stick twists, left trigger <span class="leftName"></span>, right trigger <span class="rightName"></span>, A or cross restarts, Y or triangle starts the next lesson, B or circle goes back to free riding.</p><p id="pad"></p></details></div>
+<div class="side" style="right:16px"><details class="p" id="set" name="right" open><summary>Tuning</summary>
 <label>Light <select id="light"><option>Morning<option>Midday<option>Evening<option>Snowfall</select></label>
 <label>Steepness ×<span id="slopeV"></span> (restarts)<input type="range" id="slope" min="0.5" max="2" step="0.1" value="1"></label>
 <label>Forgiveness <span id="balanceV"></span><input type="range" id="balance" min="0.15" max="0.8" step="0.05" value="0.35"></label>
@@ -30,14 +42,16 @@ summary{cursor:pointer;font-weight:600}
 <label><input type="checkbox" id="hint" checked> Show balanced lean (green)</label>
 <label><input type="checkbox" id="goofy"> Goofy stance</label>
 <label><input type="checkbox" id="twos"> Rider moves on twos, like the trailer</label><button id="reset">Restart</button></details>
-<details class="p" id="sound" open><summary>Sound</summary>
+<details class="p" id="sound" name="right"><summary>Sound</summary>
 <label>Volume<input type="range" id="volume" min="0" max="1.5" step="0.05" value="0.8"></label><label><input type="checkbox" id="mute"> Mute</label>
-<div id="sounds"></div><p id="soundNote">Press any key or click to turn the sound on. Swap tries a file of your own.</p></details>
+<div id="sounds"></div><p id="soundNote">Press any key or click to turn the sound on. Swap tries a file of your own.</p></details></div>
 <div class="p" id="courses"><p id="note"></p></div>
+<div class="p" id="card" hidden><div id="doing"><div class="row"><span id="title"></span><span id="dots"></span></div><p id="say" aria-live="polite"></p><div class="bar"><b id="done"></b></div><p id="fix"></p></div>
+<div id="after" role="status"><h1 id="verdict"></h1><p id="won"></p><p id="result"></p><p id="tip"></p><p id="go"></p></div></div>
 <div class="p" id="msg" hidden><h1 id="why"></h1><p id="detail"></p><p>Press A or R to go again.</p></div>
 <div class="p" id="hud"><div class="row"><span id="speed"></span><span id="slip"></span><span id="time"></span></div>
 Lean<div class="bar"><i id="want"></i><i id="ideal"></i><i id="lean"></i></div>
-<div class="feet"><div><span class="leftName"></span><div class="bar"><b id="left"></b></div></div><div><span class="rightName"></span><div class="bar"><b id="right"></b></div></div></div>
+<div class="feet"><div><span class="leftName"></span><div class="bar"><b id="left"></b><u class="band" id="bandLeft" hidden></u></div></div><div><span class="rightName"></span><div class="bar"><b id="right"></b><u class="band" id="bandRight" hidden></u></div></div></div>
 Twist<div class="bar"><i id="twist"></i></div>
 Balance strain<div class="bar st"><b id="strain"></b></div></div>
 <script type="module">/*SCRIPT*/</script></body></html>

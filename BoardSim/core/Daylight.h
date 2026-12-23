@@ -19,6 +19,8 @@ struct Daylight {
     }
     // Direct light on a surface that faces the sun, where level snow gets 1 in all.
     double facing() const { return sun / std::sin(elevation / 57.29578); }
+    // How light a rider is drawn where `lit` of the sun gets through, against open snow.
+    double onRider(double lit) const { return 1 - sun * (1 - lit) * 0.8; }
     double sky() const { return 1 - sun; }
 };
 

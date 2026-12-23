@@ -196,7 +196,7 @@ void AScenery::SendShade()
 	{
 		return;
 	}
-	const board::ShadeMap Map = Around->shadows(board::daylights[Light]);
+	Map = Around->shadows(board::daylights[Light]);
 	int32 Wide = Map.columns, High = Map.rows;
 	Shade = UTexture2D::CreateTransient(Wide, High, PF_G8);
 	Shade->SRGB = false;
@@ -234,6 +234,19 @@ void AScenery::SendShade()
 	}
 	Shade->UpdateResource();
 	Snow->SetShade(Shade, FVector2D(Map.x0, Map.y0), FVector2D(1.0 / (Map.columns * Map.cell), 1.0 / (Map.rows * Map.cell)));
+}
+
+void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At) const
+{
+	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
+	if (!Coat && Figure->GetMaterial(0))
+	{
+		Coat = Figure->CreateDynamicMaterialInstance(0);
+	}
+	if (Coat)
+	{
+		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(board::daylights[Light].onRider(Map.at(At.X, At.Y))));
+	}
 }
 
 UInstancedStaticMeshComponent* AScenery::AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places)

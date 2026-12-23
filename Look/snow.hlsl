@@ -27,7 +27,7 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// Steep banks take a wash, and so does ground that rises toward the rider, so that a
 	// jump or a roller shows up from far away. A bank turned from the sun is dark enough already.
 	float sunlit = saturate(dot(up, toSun) / toSun.z);
-	float wash = (0.55 + 0.45 * blot) * lerp(0.1, 1.0, sunlit);
+	float wash = (0.80 + 0.20 * blot) * lerp(0.1, 1.0, sunlit);
 	value -= 0.17 * smoothstep(0.02, 0.16, 1.0 - up.z) * wash;
 	value -= 0.34 * smoothstep(0.10, -0.06, up.x) * wash;
 
