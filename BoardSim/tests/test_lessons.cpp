@@ -45,7 +45,7 @@ struct Hands {
 static int lines = 0, flashes = 0;  // advice shown, and gone before it could be read
 struct Result { LessonView view; State s; double t; std::string result, tip, said; };
 
-static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys = false, unsigned seed = 1, double shaky = 0.02, double patience = 90, Device device = Device::Keyboard) {
+static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys = false, unsigned seed = 1, double shaky = 0.02, double patience = 90, Device device = Device::Keyboard, bool stumble = false) {
     Lessons lessons; lessons.goofy = goofy; lessons.device = device; lessons.choose(id);
     const LessonStart at = lessons.start();
     const Course course(at.course, at.steepness);
@@ -56,6 +56,15 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
     Result r;
     const double heel = goofy ? 1 : -1;
     int i = 0, since = 0; std::string shown;
+    if (stumble) {  // rides two seconds, falls, gets up in the same place and stands there for six
+        for (int n = 0; n < 240; ++n) { b.step({}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120); }
+        b.s.fall = Fall::WashedOut; lessons.update(b.s, 1.0 / 120);
+        const Ground here = course.sample(b.s.pos.x, b.s.pos.y);
+        b.reset(here.point, onPlane({1, 0, 0}, here.normal), 0);
+        for (int n = 0; n < 720; ++n) lessons.update(b.s, 1.0 / 120);
+        for (int n = 0; n < 1200 && length(b.s.vel) < at.speed; ++n) { b.step({}, course.sample(b.s.pos.x, b.s.pos.y), course, 1.0 / 120); lessons.update(b.s, 1.0 / 120); }
+        for (auto& past : seen) past = b.s;
+    }
     for (; i < patience * 120 && lessons.running(); ++i) {
         seen[i % 19] = b.s;
         const Want w = pilot(seen[(i + 1) % 19], lessons.view(), heel, i / 120.0);
@@ -114,7 +123,12 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Save: { Want w = carve(s, heel, 0.4); if (v.step == 0 && s.strain < 0.65) w.lean *= 0.3; return w; }
     case Lessons::Catch: { if (v.step == 0) return brake(s, heel, 0.25); return Want{}; }
     case Lessons::Soft: { Want w; w.fore = -std::min(0.95, 0.5 + 5 * s.buried); return w; }
-    case Lessons::Flick: case Lessons::Trees: { Want w; w.fore = 1; return w; }
+    case Lessons::Flick: case Lessons::Trees: { const double side = v.step > 2 ? toe : heel; const Look l = look(s, side); Want w{side, 0, 0, 0, 1};
+        const double soon = l.angle + 0.35 * l.turning;  // the board is quick and the eyes are late
+        if (v.step == 1 || v.step == 3) return {side, 0.25, 0.15, l.lean < -0.08 || soon > 0.5 ? 0 : side, 1};
+        if (std::fabs(soon) > 0.4 && std::fabs(l.angle) > 0.3) w.twist = -cap(soon, -0.8, 0.8) * side;
+        if (soon > 0.3) { w.edge = 0.2; w.lean = follow(l); }
+        return w; }
     case Lessons::Light: { Want w; if (v.step == 3) w = {heel, 0.25, 0.25, heel}; if (v.step > 0) w.fore = -0.8; return w; }
     default: return {};
     }
@@ -161,6 +175,11 @@ struct Beginner {
         if (has(now, "a touch")) { tap += dt; const int way = key(now, "[Q]", "[E]"); twist = way && std::fmod(tap, 1.0) < 0.35 && !(fixing.empty() && v.good) ? way * 0.5 : 0; }
         else if (turn && !has(fixing, ", then")) twist = turn * (has(fixing, "ently") ? 0.5 : 0.9);
         else if (!key(now, "[Q]", "[E]")) twist = 0;
+        if (has(saying, "lick")) {  // a short one, let go of once the board is seen to have swung
+            const bool home = has(saying, "straight");
+            if (has(fixing, "lick") && turn) twist = turn * 0.9;
+            if (home ? acrossNow < 0.4 : acrossNow > 0.45) twist = 0;
+        }
         if ((has(now, "is across") || has(saying, "is across")) && acrossNow > 1.2) twist = 0, laterTurn = 0;
         if (upright(fixing)) {} else if (has(fixing, "front foot")) back = cap(back - 0.8 * dt, -1, 1); else if (has(fixing, "[S]")) back = cap(back + 0.5 * dt, 0, 1); else if (has(fixing, "[W]")) back = cap(back - 0.3 * dt, 0, 1);
         sat += cap(back - sat, -2.5 * dt, 2.5 * dt);
@@ -269,6 +288,20 @@ int main(int argc, char** argv) {
                 return w; }, false, false, seed).view.passed;
         }
         CHECK(idle.view.passed == (id == Lessons::Glide) && random <= 6, "%-25s hands off: %s; random inputs pass %d", Lessons::titleOf(id), idle.view.passed ? "passes" : idle.result.c_str(), random);
+    }
+
+    if (only < 0) {
+        std::printf("\nThe weight has to be in the right place, and a fall is not the end:\n");
+        for (int id : {int(Lessons::Flick), int(Lessons::Trees), int(Lessons::Light)}) {
+            int passed = 0;
+            for (unsigned seed = 1; seed <= 10; ++seed) passed += attempt(id, [id](const State& s, const LessonView& v, double heel, double t) { Want w = rideSkill(id, s, v, heel, t); w.fore = 0; return w; }, false, false, seed).view.passed;
+            CHECK(passed == 0, "%-25s ridden evenly weighted: %d of 10 pass", Lessons::titleOf(id), passed);
+        }
+        for (int id : {int(Lessons::HoldHeel), int(Lessons::Link), int(Lessons::Flick), int(Lessons::Catch)}) {
+            int passed = 0; std::string why;
+            for (unsigned seed = 1; seed <= 10; ++seed) { const Result r = attempt(id, skilled(id), false, false, seed, 0.02, 90, Device::Keyboard, true); passed += r.view.passed; if (!r.view.passed) why = r.result; }
+            CHECK(passed >= 8, "%-25s after getting up: %d of 10 pass  %s", Lessons::titleOf(id), passed, why.c_str());
+        }
     }
 
     std::printf("\nEach mistake is named:\n");
