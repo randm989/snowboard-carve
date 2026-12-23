@@ -17,7 +17,7 @@ static std::vector<Route> everyRoute() {
     for (const Level& l : levels) {
         if (l.id == CourseId::Mountain) continue;
         if (l.id != CourseId::Park) { all.push_back({l.name, l.id, 0}); continue; }
-        all.push_back({"Park, the boxes", l.id, -6});
+        all.push_back({"Park, the boxes", l.id, 0});
         all.push_back({"Park, the jumps", l.id, 6});
     }
     return all;
