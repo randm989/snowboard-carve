@@ -89,7 +89,7 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
-// The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
+// The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
 // Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
 const rimed = { value: 0 };
@@ -97,8 +97,9 @@ const rimed = { value: 0 };
 // shapes further off, which have no dark undersides, take a greyer one.
 const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
   s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin;')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin; varying vec3 vLimb;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
+vLimb = position;
 #ifdef USE_INSTANCING
 vec3 foot = instanceMatrix[3].xyz;
 vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
@@ -112,8 +113,14 @@ if (rimed > 0.0) {
 #else
 vThin = 0.0;
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin; varying vec3 vLimb;')
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (vThin > 0.0) { // a dry brush: broken strokes along the branches, that stay on the tree as the camera moves
+  vec2 at = vec2(atan(vLimb.z, vLimb.x) * 13.0 + length(vLimb.xz) * 1.5, vLimb.y * 9.0 - length(vLimb.xz) * 2.0), cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+  #define DRY(o) fract(sin(dot(cell + o, vec2(12.9898, 78.233))) * 43758.5453)
+  float dry = mix(mix(DRY(vec2(0.0)), DRY(vec2(1.0, 0.0)), f.x), mix(DRY(vec2(0.0, 1.0)), DRY(vec2(1.0)), f.x), f.y);
+  if (dry < vThin * 0.84) discard;
+}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
 }; m.customProgramCacheKey = () => 'tree' + frost; return m; };
 const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
