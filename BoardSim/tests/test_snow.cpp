@@ -63,6 +63,9 @@ int main() {
     { Course c(CourseId::BunnyHill); double d[3]; int k = 0; for (Surface u : {surfaces::powder, surfaces::groomed, surfaces::ice()}) { BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = u; b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
         for (int i = 0; i < 30; ++i) { b.step({0.2, 0, 0.3}, g, 1.0 / 120); g.point = b.s.pos; s.step(b.s, b.tune, g, c, 1.0 / 120); } d[k++] = s.sink * 100; }
       CHECK(d[0] > 1.5 * d[1] && d[2] < 0.3 * d[1], "powder %.1f cm, groomed %.1f cm, ice %.1f cm", d[0], d[1], d[2]); }
+    { Course c(CourseId::BunnyHill); double worn[2]; int k = 0; for (double tilt : {0.0, 0.3}) { BoardSim b; Snow s; Ground g = c.sample(0, 0); g.surface = surfaces::ice(); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 6); s.reset(g.point);
+      b.s.load = 1; b.s.edge = tilt; s.step(b.s, b.tune, g, c, 1.0 / 240); worn[k] = 0; for (const Snow::Cell& e : s.cells) worn[k] = std::max(worn[k], double(e.worn)); ++k; }
+      CHECK(worn[0] > 0.1 && worn[1] > 2 * worn[0], "an edge scratches ice (%.2f), a flat base only dulls it (%.2f)", worn[1], worn[0]); }
     for (const Run* r : {&glide, &deep, &fast, &stop}) { const double off = r->snow->heapedVolume() + r->snow->flyingVolume() + r->snow->packedVolume + r->snow->lostVolume;
       CHECK(std::fabs(off) < 2e-3 * r->snow->packedVolume + 1e-6, "no snow made or lost: off by %.4f of %.1f litres", off * 1000, r->snow->packedVolume * 1000); }
     { auto a = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2)), b = ride(CourseId::BoarderCross, 0, 2, 12, carve(1, 0.2), false);
