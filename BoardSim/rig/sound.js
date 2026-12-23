@@ -12,7 +12,7 @@ const LOOPS = [
   { name: 'Wind', url: wind, gain: 0.35 }];
 const HITS = [caught, landed, fell];
 const $ = id => document.getElementById(id);
-let ctx, master, hits = [];
+let ctx, master, hits = [], loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -44,18 +44,18 @@ function start() {
     master.connect(limiter).connect(ctx.destination);
     hits = await Promise.all(HITS.map(decode));
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); play(l, l.made, 1); }));
-    volume();
+    volume(loudness);
   })();
   ctx?.resume();
   return starting;
 }
 // Browsers allow sound only after a key or click. A gamepad does not count.
 for (const e of ['keydown', 'pointerdown']) addEventListener(e, start);
-function volume() { if (master) master.gain.setTargetAtTime($('mute').checked ? 0 : +$('volume').value, ctx.currentTime, 0.02); }
+export function volume(v) { loudness = v; if (master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.02); }
 
 const rows = LOOPS.map(l => {
   const row = document.createElement('div'); row.className = 'sound' + (l.warns ? ' warns' : '');
-  row.innerHTML = '<span></span><div class="bar st"><b></b></div><button>Hear</button><button>Swap</button><input type="file" accept="audio/*" hidden>';
+  row.innerHTML = '<span></span><div class="bar"><b></b></div><button>Hear</button><button>Swap</button><input type="file" accept="audio/*" hidden>';
   const [name, , hear, swap, file] = row.children; name.textContent = l.name;
   hear.onclick = async () => { hear.blur(); await start(); l.until = performance.now() + 2500; };
   swap.onclick = async () => {
@@ -73,7 +73,6 @@ const rows = LOOPS.map(l => {
   $('sounds').append(row);
   return row.querySelector('b');
 });
-$('volume').oninput = volume; $('mute').onchange = e => { volume(); e.target.blur(); };
 
 // `v` is what the page read from SoundFeel: a level for each loop, then pitch, caught, landed, fell.
 export function hear(v) {

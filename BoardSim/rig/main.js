@@ -1,9 +1,11 @@
-// Test page for BoardSim: input, drawing and feedback only. All physics is in core/BoardSim.h.
+// The game in a browser: input, drawing and feedback only. All physics is in core/BoardSim.h, and
+// the menus and HUD are in core/GameUi.h. Add #tune to the address for the tuning panels.
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
 import { Look } from './look.js';
-import { hear } from './sound.js';
+import { hear, volume } from './sound.js';
+import { Ui, keyName } from './ui.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -15,15 +17,6 @@ sim._initialize?.();
 const doubles = (address, count) => new Float64Array(sim.memory.buffer, address, count);
 
 const $ = id => document.getElementById(id);
-const FALLS = ['', 'Washed out', 'Threw yourself over', 'Caught an edge', 'Landed too hard', 'Hit something solid'];
-const WHY = ['', 'You leaned further than your edge could hold you up.',
-  'Your edge dug in harder than your lean could match.', 'You were sliding sideways and the leading side dug in. Tilt that side up by weighting the other edge.',
-  'Your legs could not soak up the drop.', 'Trees, rocks and the sides of boxes stop you dead.'];
-const NOTES = ['An even, gentle slope.',
-  'Metal boxes down the left, jumps down the right. An edge finds nothing to hold on metal, so ride boxes flat.',
-  'Soft snow, small bumps, a few low rocks, and trees that close in further down.',
-  'Banked turns with rollers between them. The blue bank past halfway is icy.'];
-
 // Simulation axes (X forward, Y right, Z up) to three.js (X right, Y up, Z back).
 const conv = (x, y, z) => new THREE.Vector3(y, z, -x);
 function read() {
@@ -52,6 +45,7 @@ Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, n
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
+const ui = await Ui.load($('ui'), sim);
 scene.add(look.patch, look.spray);
 
 // ---------- courses ----------
@@ -137,8 +131,6 @@ function buildCourse(id) {
   forest(trees);
   if (id === 3) for (let x = 14; x < length; x += 13.75) for (const k of [-1, 1]) pole(x, sim.centre(x) + k * 7.5, 0.03);
   for (let y = -10; y <= 10; y += 2) pole(length, (id === 3 ? sim.centre(length) : 0) + y, 0.03);
-  document.querySelectorAll('#courses button').forEach((b, i) => b.setAttribute('aria-pressed', i === id));
-  $('note').textContent = NOTES[id];
 }
 
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
@@ -162,19 +154,26 @@ function pose(input, dt) {
 }
 
 // ---------- input ----------
+// Keys go by the names Unreal gives them, as in GameUi's settings.
 const keys = new Set();
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.code !== 'KeyR') return; keys.add(e.code); if (!e.repeat) press(e.code); if (/^Digit[1-4]$/.test(e.code)) choose(+e.code[5] - 1); if (e.code === 'KeyR' || e.code === 'Space') { reset(); e.preventDefault(); } });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keydown', e => {
+  const name = keyName(e.code);
+  if (!name || e.target.tagName === 'INPUT' || e.metaKey || (e.ctrlKey && !/^Control/.test(e.code))) return; // the browser's own shortcuts
+  e.preventDefault(); keys.add(name);
+  if (e.repeat) return;
+  ui.key(name); if (!paused) press(name);
+});
+addEventListener('keyup', e => keys.delete(keyName(e.code)));
 addEventListener('blur', () => keys.clear());
 // Keyboard: each control keeps an analog value. A tap moves it one step, holding ramps it,
 // and it eases back to 0 once released. It eases faster the higher it is, so a steady
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = 1.6, CROSS = 5;
-const axis = (neg, pos) => ({ neg, pos, value: 0, held: 0 });
-const keyLean = axis('KeyA', 'KeyD'), keyFeet = axis('KeyJ', 'KeyL'), keyTwist = axis('KeyQ', 'KeyE');
+const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
+const keyLean = axis(), keyFeet = axis(), keyTwist = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
-function press(code) {
-  for (const a of [keyLean, keyFeet, keyTwist]) if (code === a.neg || code === a.pos) { a.value = limit(a.value + (code === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+function press(name) {
+  for (const a of [keyLean, keyFeet, keyTwist]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
 function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
@@ -187,42 +186,42 @@ function updateKeys(a, dt, release = +$('ease').value) {
   }
   return a.value;
 }
-let padWasDown = false, pad = null;
+let pad = null, fakePad = null; // a test can hold the fake one
+function findPad() {
+  const all = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
+  pad = fakePad ?? all.find(p => p.mapping === 'standard') ?? all[0] ?? null;
+}
 function readInput(dt) {
-  pad = [...(navigator.getGamepads?.() ?? [])].find(p => p && p.mapping === 'standard') ?? [...(navigator.getGamepads?.() ?? [])].find(Boolean) ?? null;
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
   let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
     const dead = 0.08, stick = (x, other) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
-    lean = stick(pad.axes[0], lean); twist = stick(pad.axes[2], twist);
+    const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
+    lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    const down = !!pad.buttons[0]?.pressed; if (down && !padWasDown) reset(); padWasDown = down;
   }
-  $('pad').textContent = pad ? 'Gamepad connected' : 'No gamepad detected, using the keyboard.';
   return { lean, left, right, twist };
 }
 let rumbleAt = 0;
-function rumble(strong, weak, ms) { pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); }
+function rumble(strong, weak, ms) { const k = ui.settings.rumble; if (k) pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong * k, weakMagnitude: weak * k })?.catch?.(() => {}); }
 
 // ---------- run ----------
-let lastFall = 0, rideTime = 0, finished = 0, jump = 0;
+let lastFall = 0, rideTime = 0, finished = 0, paused = true;
+const HANDS_OFF = { lean: 0, left: 0, right: 0, twist: 0 }; let input = HANDS_OFF;
 const camDir = new THREE.Vector3(0, 0, -1), up = new THREE.Vector3(0, 1, 0), camFrom = new THREE.Vector3();
 function reset() {
   sim.reset(2);
   const s = read(); up.copy(s.up); camDir.copy(s.heading); camFrom.copy(s.pos);
-  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; jump = 0; stance();
-  $('msg').hidden = true;
+  keyLean.value = keyFeet.value = keyTwist.value = 0; lastFall = 0; rideTime = 0; finished = 0; input = { ...HANDS_OFF };
 }
 function choose(id) { buildCourse(id); reset(); }
-document.querySelectorAll('#courses button').forEach((b, i) => { b.onclick = () => { choose(i); b.blur(); }; });
-// Stance only changes which way the rider faces and what each side is called.
-function stance() {
-  const goofy = $('goofy').checked, names = goofy ? ['Toes', 'Heels'] : ['Heels', 'Toes'];
-  sim.rider(goofy ? 1 : 0, $('twos').checked ? 12 : 0);
-  document.querySelectorAll('.leftName').forEach(e => { e.textContent = names[0]; });
-  document.querySelectorAll('.rightName').forEach(e => { e.textContent = names[1]; });
+function applySettings() {
+  const s = ui.settings;
+  sim.rider(s.goofy ? 1 : 0, s.onTwos ? 12 : 0);
+  volume(0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos] = s.keys;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
@@ -230,8 +229,6 @@ function tune() {
 }
 for (const id of ['balance', 'bite', 'sidecut', 'tap', 'ease']) $(id).oninput = tune;
 $('slope').onchange = () => { tune(); choose(courseId); };
-$('twos').onchange = e => { stance(); e.target.blur(); };
-$('goofy').onchange = e => { reset(); e.target.blur(); };
 $('reset').onclick = e => { reset(); e.target.blur(); };
 
 function draw(s, input, dt) {
@@ -250,17 +247,6 @@ function draw(s, input, dt) {
   camera.position.copy(s.pos).addScaledVector(camDir, -4.6).addScaledVector(WORLD_UP, 2.2);
   camera.position.y = Math.max(camera.position.y, sim.hill(-camera.position.z, camera.position.x) + 0.9); // stay out of the banks
   camera.lookAt(s.pos.clone().addScaledVector(WORLD_UP, 0.1).addScaledVector(camDir, 1));
-
-  // Gauges, in the direction of travel like the stick.
-  const at = v => 50 + 50 * Math.max(-1, Math.min(1, v));
-  $('lean').style.left = at(s.lean * s.travel / s.maxLean) + '%'; $('want').style.left = at(input.lean) + '%';
-  $('ideal').style.left = at(s.balanced * s.travel / s.maxLean) + '%'; $('ideal').hidden = !$('hint').checked;
-  $('left').style.width = input.left * 100 + '%'; $('right').style.width = input.right * 100 + '%';
-  $('twist').style.left = at(input.twist ?? 0) + '%';
-  $('slip').textContent = s.airborne || s.speed < 0.6 ? '' : Math.round(s.slipAngle * 57.3) + '° slip' + (s.skid > 0.5 ? ', skidding' : s.skid > 0.05 ? ', breaking loose' : '') + (Math.abs(s.pile) > 0.4 ? ', snow piling up' : '');
-  $('strain').style.width = Math.min(1, s.strain) * 100 + '%'; $('strain').style.background = s.strain > 1 ? '#d43d2a' : s.strain > 0.6 ? '#d98a1f' : '#3c8f63';
-  $('speed').textContent = Math.round(s.speed * 3.6) + ' km/h' + (s.travel < 0 ? ', switch' : '');
-  $('time').textContent = (finished ? 'Finished in ' + finished.toFixed(1) : rideTime.toFixed(1)) + ' s' + (jump > 0.15 ? ', last jump ' + jump.toFixed(1) + ' s' : '');
 }
 
 const DT = 1 / 120; let acc = 0, last = performance.now();
@@ -269,16 +255,41 @@ function tick(dt, input) {
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist ?? 0); acc -= DT; }
   const s = read();
   if (!s.fall) rideTime += dt;
-  if (s.airborne) jump = s.airTime;
   if (!finished && !s.fall && -s.pos.z > sim.courseLength()) finished = rideTime;
-  if (s.fall && !lastFall) { lastFall = s.fall; $('why').textContent = FALLS[s.fall]; $('detail').textContent = WHY[s.fall]; $('msg').hidden = false; rumble(1, 1, 350); }
+  if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   hear(doubles(sim.sounds(), 11));
   draw(s, input, dt); return s;
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); tune(); choose(0);
-const manual = location.hash === '#manual'; // stepped by a test instead of the clock
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+addEventListener('resize', resize); resize(); tune(); applySettings(); choose(0);
+for (const id of ['set', 'sound']) $(id).hidden = !location.hash.includes('tune');
+
+// The menus go first: they say whether the ride moves.
+const QUIET = new Array(11).fill(0); QUIET[7] = 1; // no loops, at normal pitch
+const showRide = () => sim.uiRide(input.lean, input.left, input.right, input.twist, rideTime, finished);
+function advance(dt) {
+  findPad(); showRide();
+  const asked = ui.step(pad, dt);
+  paused = asked.paused;
+  if (asked.settingsChanged) applySettings();
+  if (asked.course) choose(asked.course - 1); else if (asked.restart) reset();
+  if (paused) { hear(QUIET); draw(read(), input, 0); } else { input = readInput(dt); tick(dt, input); }
+  document.body.style.cursor = paused || location.hash ? '' : 'none';
+}
+function render() { look.render(scene, camera); showRide(); ui.draw(); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
+
+// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press } or null, and
+// press lists button numbers.
+const setPad = p => {
+  const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
+  if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
+  fakePad = p && { mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+};
+if (location.hash.includes('manual')) window.rig = {
+  choose, sim, reset, read, camera, render, ui, pad: setPad,
+  step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
+  status: () => ({ ...read(), paused, time: rideTime, finished, course: courseId, input: { ...input } }),
+}; else requestAnimationFrame(frame);

@@ -1,6 +1,7 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
+#include "../core/GameUi.h"
 #include "../core/RiderSnow.h"
 #include "../core/SoundFeel.h"
 #include <memory>
@@ -102,3 +103,51 @@ EXPORT(pose) const double* pose(double lean, double left, double right, double t
     }
     return bonesOut;
 }
+
+// ---------- menus and HUD ----------
+static ui::GameUi menu;
+static ui::MenuInput menuIn;
+static ui::RideView view;
+static std::string words;  // text going either way
+// Room for text from the page, which then calls uiKey or uiLoad.
+EXPORT(uiWords) char* uiWords(int size) { words.assign(size_t(size), ' '); return words.data(); }
+EXPORT(uiStart) void uiStart() {
+    menu.courses = {{"bunny", "Bunny hill", "An even, gentle slope."},
+                    {"park", "Park", "Metal boxes down the left, jumps down the right. Ride boxes flat: an edge finds nothing to hold on metal."},
+                    {"trees", "Tree run", "Soft snow, small bumps, a few low rocks, and trees that close in further down."},
+                    {"cross", "Boarder cross", "Banked turns with rollers between them. The blue bank past halfway is icy."}};
+}
+EXPORT(uiLoad) void uiLoad() { menu.load(words); }
+EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
+EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
+EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y) {
+    menuIn.hasPad = on != 0; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
+}
+EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x; menuIn.mouseY = y; menuIn.click = click != 0; }
+// What the ride is doing, for uiStep and uiDraw.
+EXPORT(uiRide) void uiRide(double lean, double left, double right, double twist, double time, double finish) {
+    view.state = &sim.s; view.tune = &sim.tune; view.course = course.get();
+    view.input = {lean, left, right, twist}; view.time = time; view.finish = finish;
+}
+EXPORT(uiStep) double* uiStep(double dt) {  // course, lesson, restart, begin, quit, settingsChanged, paused
+    const ui::Commands c = menu.update(menuIn, view, dt);
+    menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    const double v[] = {double(c.course), double(c.lesson), double(c.restart), double(c.begin), double(c.quit), double(c.settingsChanged), double(menu.paused())};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(uiSettings) double* uiSettings() {
+    const ui::Settings& s = menu.settings;
+    const double v[] = {double(s.goofy), double(s.onTwos), double(s.swapSticks), s.volume, s.triggers, s.rumble, double(s.hud)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(uiRideKey) const char* uiRideKey(int action) { return menu.settings.keys[action].c_str(); }
+static_assert(sizeof(ui::Vertex) == 8 * sizeof(float), "the page reads vertices as eight floats");
+static int drawn;
+EXPORT(uiDraw) const ui::Vertex* uiDraw(double aspect) {
+    const std::vector<ui::Vertex>& list = menu.draw(view, aspect);
+    drawn = int(list.size());
+    return list.data();
+}
+EXPORT(uiCount) int uiCount() { return drawn; }

@@ -70,7 +70,7 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_triggers.cpp -o test_triggers && ./test_triggers
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_sound.cpp -o test_sound && ./test_sound
 
-## Browser test page
+## Browser page
 
     npm install --no-save three@0.188.0 esbuild
     pip install ziglang==0.17.1
@@ -79,13 +79,21 @@ Fore and aft balance (so rock slows you but cannot pitch you forward), board fle
 
 `models.json` is the packed rider and trees. Like the models themselves, it is not in this repository.
 
+Open the page with `#tune` on the end of its address for the tuning sliders and the sound panel. `tests/ui_page.mjs` plays it with a manual clock (`#manual`) through the menus and a set of rides, checks each one, and saves a picture of it:
+
+    NODE_PATH=$(npm root -g) node BoardSim/tests/ui_page.mjs board-feel.html pictures
+
+## Menus and HUD
+
+`core/GameUi.h` is every menu and the riding HUD, and `core/Ui.h` turns it into triangles from one picture, `Look/ui.png`. It reads the ride and never changes it. The host passes it keys, pad and mouse, draws the triangles and carries out its `Commands`. In the page that is `rig/ui.js`.
+
 ## Snow
 
 `core/Snow.h` works out what the ride does to the ground, and never changes the ride. The board sinks until the snow carries the load, and what it presses out is packed, pushed aside or thrown as grains that land and stay. No snow is made or lost. It keeps a 41 m square of 4 cm cells around the rider. A carve sprays out of the turn, a skid sprays the way it slides, and a landing squeezes snow out on both sides, each by how fast it is pushed. After a fall, `core/RiderSnow.h` lets each part of the body dig in and throw snow where it lands. Every fifth grain is fine snow that hangs in the air. `tests/test_snow.cpp` checks it.
 
 ## Sound
 
-`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. `tests/test_sound.cpp` checks it. The browser page plays it, and its Swap buttons try any audio file in place of a loop.
+`core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody else holds rights in them. Keep bought or generated sounds out of this repository: their licences allow them inside a game, not as loose files. In Unreal, `RideSound` plays the same sounds. `Sound/import_sounds.py` imports them, and Project Settings > Game > Ride Sound swaps any of them for another; whatever is picked is looped.
 
