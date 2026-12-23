@@ -131,8 +131,8 @@ export class Look {
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.
         ${wornSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`}`)
-        .replace('#include <opaque_fragment>', `float lit = (reflectedLight.directDiffuse.r * StandingLight(0.0, vXY, shadeFrame) + reflectedLight.indirectDiffuse.r) / 0.98;
-          outgoingLight = vec3(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
+        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), lit = (reflectedLight.directDiffuse.r * open + reflectedLight.indirectDiffuse.r) / 0.98;
+          outgoingLight = vec3(InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
