@@ -715,7 +715,7 @@ private:
         if (learning) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
-        if (!down && ended_ <= 0) {
+        if ((!down || l) && ended_ <= 0) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
             if (l) words = *l->fix ? l->fix : learning ? l->say : l->brief;

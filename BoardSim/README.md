@@ -279,11 +279,11 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 
 ## Lessons
 
-`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. The last lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
 
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
-`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. `TRACE=1 ./test_lessons 8` prints one ride.
+`tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. It also has a simulated beginner do literally what the words say. `TRACE=1 ./test_lessons 8` prints one ride.
 
 ## Saved spots
 
