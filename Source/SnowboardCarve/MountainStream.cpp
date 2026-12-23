@@ -83,7 +83,7 @@ namespace
 				const double X = X0 + I * Cell, Y = Y0 + J * Cell;
 				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
 				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
-				Sheet->Colors.Add(FColor(0, 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
+				Sheet->Colors.Add(FColor(static_cast<uint8>(255.0 * Mountain.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
 				if (I < Grid && J < Grid)
 				{
 					const int32 A = I * Row + J;
@@ -276,24 +276,36 @@ const std::string& AMountainStream::LookForTrail(const board::State& State)
 		FFileHelper::LoadFileToStringArray(Found, *File);
 	}
 	const board::Mountain& Mountain = board::theMountain();
+	const auto Seen = [](const std::string& Name) { return Found.Contains(FString(UTF8_TO_TCHAR(Name.c_str()))); };
+	const auto Note = [](const std::string& Name) { Found.Add(UTF8_TO_TCHAR(Name.c_str())); };
+	const int32 Place = Mountain.placeAt(State.pos.x, State.pos.y);
 	const int32 Trail = Mountain.nearest(State.pos.x, State.pos.y, 4.0).trail;
-	if (Trail < 0)
+	int32 Count = 0, All = 0;
+	if (Place >= 0 && !Seen(Mountain.places[Place].name))
+	{
+		Note(Mountain.places[Place].name);
+		for (const board::Place& Each : Mountain.places)
+		{
+			++All;
+			Count += Seen(Each.name) ? 1 : 0;
+		}
+		Latest = Mountain.places[Place].name + ", " + std::to_string(Count) + " of " + std::to_string(All) + " places";
+	}
+	else if (Trail >= 0 && !Seen(Mountain.trails[Trail].name))
+	{
+		Note(Mountain.trails[Trail].name);
+		for (const board::Trail& Each : Mountain.trails)
+		{
+			All += Each.groomed ? 0 : 1;
+			Count += !Each.groomed && Seen(Each.name) ? 1 : 0;
+		}
+		Latest = Mountain.trails[Trail].name + ", " + std::to_string(Count) + " of " + std::to_string(All) + " lines";
+	}
+	else
 	{
 		return Latest;
 	}
-	const FString Name = UTF8_TO_TCHAR(Mountain.trails[Trail].name.c_str());
-	if (!Found.Contains(Name))
-	{
-		Found.Add(Name);
-		FFileHelper::SaveStringArrayToFile(Found, *File);
-		int32 Hidden = 0, Seen = 0;
-		for (const board::Trail& Each : Mountain.trails)
-		{
-			Hidden += Each.groomed ? 0 : 1;
-			Seen += !Each.groomed && Found.Contains(FString(UTF8_TO_TCHAR(Each.name.c_str()))) ? 1 : 0;
-		}
-		Latest = Mountain.trails[Trail].name + ", found " + std::to_string(Seen) + " of " + std::to_string(Hidden);
-	}
+	FFileHelper::SaveStringArrayToFile(Found, *File);
 	return Latest;
 }
 

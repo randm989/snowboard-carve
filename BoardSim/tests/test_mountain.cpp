@@ -1,6 +1,8 @@
 // Run from the repository root: it reads BoardSim/data/mountain.bin.
 #include "../core/Courses.h"
+#include "../core/Scenery.h"
 #include "../core/TrailRider.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -36,6 +38,63 @@ static Down ride(const Mountain& m, const Trail& t, double offset) {
     }
     d.off /= d.seconds;
     return d;
+}
+
+// Straight down over the middle of a thing, or beside it, without touching the controls.
+static BoardSim over(const Mountain& m, const Thing& t, double back, double speed, double right) {
+    BoardSim sim;
+    const double c = std::cos(t.yaw), s = std::sin(t.yaw);
+    const Ground g = m.sample(t.x - c * back - s * right, t.y - s * back + c * right);
+    sim.reset(g.point, onPlane({c, s, 0}, g.normal), speed);
+    return sim;
+}
+static void places(const Course& c, const Mountain& m) {
+    CHECK(m.places.size() == 15, "%zu places to find", m.places.size());
+    double far = 0;
+    bool named = true;
+    for (size_t i = 0; i < m.places.size(); ++i) {
+        const Place& p = m.places[i];
+        double near = 1e9;
+        for (const Trail& t : m.trails) for (const auto& q : t.points) near = std::min(near, std::hypot(q.x - p.x, q.y - p.y));
+        far = std::max(far, near);
+        named = named && m.placeAt(p.x, p.y) == int(i);
+    }
+    CHECK(far < 40 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+
+    const Scenery around(c);
+    size_t drawn = 0, empty = 0;
+    for (int k = 0; k < Scenery::KindCount; ++k) { drawn += around.placements[k].size(); empty += !around.placements[k].empty() && around.shapes[k].vertices.empty(); }
+    CHECK(drawn == m.things.size() && empty == 0, "all %zu things standing there are drawn", drawn);
+
+    size_t trunks = 0;
+    for (const Solid& s : m.solids)
+        for (int tx = Mountain::treeSquare(s.x - 12); tx <= Mountain::treeSquare(s.x + 12); ++tx)
+            for (int ty = Mountain::treeSquare(s.y - 12); ty <= Mountain::treeSquare(s.y + 12); ++ty)
+                for (const Tree& tree : m.treesIn(tx, ty)) trunks += s.covers(tree.x, tree.y);
+    CHECK(trunks == 0, "no tree grows through anything");
+
+    for (const Thing& t : m.things) {
+        if (t.kind == Thing::Hut || t.kind == Thing::Log) {
+            BoardSim sim = over(m, t, t.kind == Thing::Hut ? 24 : 14, 7, t.kind == Thing::Hut ? -0.8 : 0);
+            bool on = false;
+            double air = 0, landed = 0;  // riding with no hands ends at some tree, so look only a second past the landing
+            for (int i = 0; i < 120 * 7 && landed < 1 && sim.s.fall == Fall::None; ++i) {
+                sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+                on = on || (!sim.s.airborne && m.solidAt(sim.s.pos.x, sim.s.pos.y));
+                air += sim.s.airborne / 120.0;
+                if (air > 0.2 && !sim.s.airborne) landed += 1.0 / 120;
+            }
+            CHECK(on && landed >= 1 && sim.s.fall == Fall::None, "you can ride over the %s at 7 m/s and land it (%.1f s of air)", t.kind == Thing::Hut ? "hut" : "log", air);
+        }
+        if (t.kind == Thing::Snowman && &t == &*std::find_if(m.things.begin(), m.things.end(), [](const Thing& o) { return o.kind == Thing::Snowman; })) {
+            BoardSim sim = over(m, t, 6, 6, 0);
+            for (int i = 0; i < 240 && sim.s.fall == Fall::None; ++i) sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
+            std::printf("      riding into a snowman: %s\n", sim.s.fall == Fall::None ? "goes through" : "you fall");
+        }
+    }
+    double ice = 0;
+    for (const Place& p : m.places) if (p.name == "Still Pond") ice = m.iceAt(p.x, p.y);
+    CHECK(ice > 0.95 && m.iceAt(m.trails[0].points[200].x, m.trails[0].points[200].y) == 0, "the pond is ice and a groomed run is not");
 }
 
 int main() {
@@ -99,9 +158,10 @@ int main() {
             banked += high > low;
         }
     }
-    CHECK(lines == 8 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(lines == 10 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.8, "riders banked the outside of %.0f%% of the turns, which nothing told them to", 100 * banked / turns);
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
+    places(c, m);
     {
         const auto start = std::chrono::steady_clock::now();
         const auto& t = m.trails[2];
