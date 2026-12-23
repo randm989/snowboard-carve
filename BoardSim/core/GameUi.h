@@ -460,6 +460,24 @@ private:
         else c_.sprite(Bleed, c_.width - wide, -60, wide, 840, color, true);
     }
 
+    // The board from above, front end up, and how far along it the rider's weight has gone. At
+    // either end it is lost. Not where the feet press: those first push the other way to start a lean.
+    void drawForeAft(const Point& at) {
+        const board::State& s = seen_;
+        const double half = 46;
+        const double weight = std::min(1.0, s.foreStrain) * ((s.pitch - s.upright) * s.travel < 0 ? -1 : 1), under = s.airborne ? 0 : board::noseWarning(s);
+        const double lost = rise(s.foreStrain, 0.72, 1), front = std::max(under, weight > 0 ? lost : 0), back = weight < 0 ? lost : 0;
+        c_.turned(Dot, at, 120, 190, 0, fade(paper, 0.3));
+        c_.line(StrokeBody, {at.x, at.y - half - 10}, {at.x, at.y + half + 10}, 24, fade(wash, 0.35));
+        for (const double end : {-1.0, 1.0}) {
+            const double k = end < 0 ? front : back;
+            c_.line(StrokeBody, {at.x - 15 - 4 * k, at.y + end * (half + 14)}, {at.x + 15 + 4 * k, at.y + end * (half + 14)}, 9 + 6 * k, mix(ink, rust, k));
+        }
+        if (!s.airborne) c_.turned(Dot, {at.x, at.y - weight * half}, 22, 22, 0, mix(ink, rust, std::max(front, back)));
+        c_.text(Body, "Front", at.x + 28, at.y - half - 8, 17, under > 0.5 ? rust : wash);
+        c_.text(Body, "Back", at.x + 28, at.y + half + 20, 17, wash);
+    }
+
     // The body over the board, seen from behind, inside the fan of leans that would hold.
     void drawGauge(const RideView& ride, const board::LessonView* l, bool aside) {
         const double w = c_.width;
@@ -491,6 +509,7 @@ private:
         // A skidding edge is a dry brush, a cutting one is full of ink.
         c_.line(StrokeFull, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 17, fade(s.catching ? rust : ink, 1 - 0.85 * s.skid), 0.02, 0.8);
         if (s.skid > 0.05) c_.line(StrokeDry, {foot.x - c, foot.y - d}, {foot.x + c, foot.y + d}, 19, fade(ink, s.skid));
+        drawForeAft({foot.x + 175, foot.y - 58});
 
         if (aside) return;
         const double y = 690, gap = 70, room = 120;
@@ -507,7 +526,7 @@ private:
         c_.text(Body, t, 28, 692, 20, ink);
         std::snprintf(t, sizeof t, "%.1f s", ride.finish > 0 ? ride.finish : ride.time);
         c_.text(Body, t, w - 28, 692, 20, ink, Align::Right);
-        c_.text(Body, s.airborne ? "In the air" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", 28, 666, 18, wash);
+        c_.text(Body, s.airborne ? "In the air" : board::noseWarning(s) > 0.5 ? "Nose going under" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", 28, 666, 18, wash);
     }
     static Point polar(Point from, double r, double angle) { return {from.x + r * std::sin(angle), from.y - r * std::cos(angle)}; }
 

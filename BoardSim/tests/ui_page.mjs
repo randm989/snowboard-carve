@@ -53,6 +53,8 @@ const RIDES = {
     expect: s => !s.fall && s.catching },
   switch: { steer: `(s, t) => { const across = Math.atan2(-s.heading.x, -s.heading.z); return s.travel < 0 || t < 1 ? {} : across > 1.7 || across < -1.5 ? { twist: across > 2.8 || across < 0 ? 0 : -1, left: 0 } : { lean: -0.2, left: 0.3, twist: -1 }; }`, until: '(s, t) => s.travel < 0 && s.slipAngle < 0.1 || s.fall',
     expect: s => !s.fall && s.travel < 0 },
+  forward: { steer: '(s, t) => ({ stickY: -Math.max(0, Math.min(1, (t - 1) * 0.8)) })', until: '(s, t) => t > 3.5 || s.fall', expect: s => !s.fall && s.pitch * s.travel > 0.05 },
+  back: { steer: '(s, t) => ({ stickY: Math.max(0, Math.min(1, (t - 1) * 0.8)) })', until: '(s, t) => t > 3.5 || s.fall', expect: s => !s.fall && s.pitch * s.travel < -0.05 },
   finish: { steer: '(s, t) => ({ lean: 0.11 * (s.lean > 0 ? -1 : 1) })', until: '(s, t) => s.finished || s.fall', expect: s => !s.fall && s.finished > 0 },
   landing: { course: 13, steer: `(s, t) => ({ lean: ${lean} })`, until: '(s, t) => s.pos.z < -80 && !s.airborne && s.sink > 0.13 || s.fall',
     expect: s => !s.fall && s.sink > 0.13 },
