@@ -338,6 +338,8 @@ EXPORT(state) double* state() {
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
 // Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
 EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
+EXPORT(getUp) void getUp() { sim.s.rising = sim.s.fall != Fall::None; }
+EXPORT(cameraStyle) void cameraStyle(int i) { menu.settings.camera = camera.style = i; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
     for (int i = 0; i < rider::BoneCount; ++i) {
