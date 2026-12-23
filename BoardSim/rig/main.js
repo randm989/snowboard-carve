@@ -7,7 +7,7 @@ import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look } from './look.js';
 import { hear, around, volume } from './sound.js';
-import { Ui, keyName } from './ui.js';
+import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
 import { LifeView } from './life.js';
 
@@ -296,9 +296,9 @@ function findPad() {
   const all = [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
   pad = fakePad ?? all.find(p => p.mapping === 'standard') ?? all[0] ?? null;
 }
-// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last. An Xbox pad can also call itself a "Wireless Controller".
+// 0 keyboard, 1 PlayStation, 2 Xbox, whichever was touched last.
 let usingPad = false;
-const device = () => !pad || !usingPad ? 0 : /DualSense|054c|Wireless Controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id) ? 1 : 2;
+const device = () => !pad || !usingPad ? 0 : isXbox(pad) ? 2 : 1;
 function readInput(dt) {
   let lean = updateKeys(keyLean, dt);
   const feet = updateKeys(keyFeet, dt);
@@ -419,12 +419,12 @@ function advance(dt) {
 function render() { look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
-// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press } or null, and
+// With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and
 // press lists button numbers.
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? 0, p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
   showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,

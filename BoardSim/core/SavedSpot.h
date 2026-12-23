@@ -156,13 +156,13 @@ public:
     std::string line() const {
         const char* const go = device_ == Device::Keyboard ? "[Space]" : device_ == Device::PlayStation ? "[Cross]" : "[A]";
         const char* const top = device_ == Device::Keyboard ? "[R]" : "[D-pad up]";
-        if (note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Steady first, then save";
+        if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Steady first, then save";
         if (stuck() || down_ > 0) return any() ? std::string(go) + " back to your spot" : std::string(top) + " from the top";
         return "";
     }
     double strength() const {
         const auto up = [](double v) { return std::max(0.0, std::min(1.0, v)); };
-        if (note_ != Note::None && noteAge_ < noteFor) return up((noteFor - noteAge_) / 0.6);
+        if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return up((noteFor - noteAge_) / 0.6);
         if (stuck()) return up(rested_ - tune.stuckAfter);
         return up((down_ - 0.6) / 0.4);  // the fall itself comes first
     }

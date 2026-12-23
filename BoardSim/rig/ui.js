@@ -29,6 +29,9 @@ const FRAGMENT = `#version 300 es
 precision highp float; in vec2 vUv; in vec4 vColor; uniform sampler2D atlas; out vec4 result;
 void main() { float a = vColor.a * texture(atlas, vUv, -0.5).a; result = vec4(vColor.rgb * a, a); }`;
 
+// A pad that does not say it is Sony's counts as an Xbox one, whose own can also call themselves a "Wireless Controller".
+export const isXbox = pad => !/DualSense|054c|Wireless Controller/i.test(pad.id) || /xbox|045e/i.test(pad.id);
+
 export class Ui {
   static async load(canvas, sim) {
     const image = new Image(); image.src = atlasUrl; await image.decode();
@@ -72,7 +75,7 @@ export class Ui {
     const { sim, mouse } = this;
     let held = 0;
     for (const [button, bit] of PAD) if (pad?.buttons[button]?.pressed) held |= bit;
-    sim.uiPad(pad ? 1 : 0, held & ~this.held, held, pad?.axes[0] ?? 0, pad?.axes[1] ?? 0, Math.max(pad?.buttons[6]?.value ?? 0, pad?.buttons[7]?.value ?? 0)); this.held = held;
+    sim.uiPad(!pad ? 0 : isXbox(pad) ? 2 : 1, held & ~this.held, held, pad?.axes[0] ?? 0, pad?.axes[1] ?? 0, Math.max(pad?.buttons[6]?.value ?? 0, pad?.buttons[7]?.value ?? 0)); this.held = held;
     sim.uiMouse(mouse.x, mouse.y, mouse.click ? 1 : 0); mouse.click = false;
     const [paused, placed, marked, settingsChanged, quit] = this.doubles(sim.uiStep(dt), 5);
     if (settingsChanged) { this.readSettings(); this.save(); }
