@@ -50,12 +50,12 @@ void ARiders::Clear()
 	Tracks->SetVisibility(false);
 }
 
-void ARiders::Restart(const board::State& State, bool bAlone)
+void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree)
 {
 	if (Riders)
 	{
-		Riders->reset(State, bAlone);
-		Ghosts->begin(*Hill, !bAlone);
+		Riders->reset(State, bEmpty);
+		Ghosts->begin(*Hill, bFree);
 		KeepNew();
 	}
 }
@@ -125,14 +125,27 @@ bool ARiders::Step(board::State& State, const board::Tuning& Tuning, const board
 	return bStruck;
 }
 
-void ARiders::Draw(board::Snow& Snow, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend)
+void ARiders::StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds)
+{
+	if (Riders)
+	{
+		Friends.step(Now, StepSeconds, *Hill, *Riders, Snow);
+	}
+}
+
+void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend)
 {
 	if (!Riders)
 	{
 		return;
 	}
-	Riders->draw(Snow, {Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, {Way.X, Way.Y, Way.Z}, DeltaSeconds, Blend);
-	Ghosts->draw(Riders->mesh, {Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, DeltaSeconds, Blend);
+	const board::Vec3 From{Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, Ahead{Way.X, Way.Y, Way.Z};
+	Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
+	if (Friends)
+	{
+		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
+	}
+	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Riders->events.clear(); // voices will be chosen from these
 	Show(People, Riders->mesh, PeopleRoom);
 	if (TrackVersion != Riders->trails.version)

@@ -186,12 +186,17 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 
 `core/Ghosts.h` keeps the player's best ride down each level and along each line on the mountain, and rides it again as a pale figure. It comes out a moment ahead wherever the player crosses its path, waits for nobody and thins away when close or far off. The furthest ride is the best, then the quickest. There is no clock and no score, and "Your best ride" in Settings turns it off. A ride is dropped when its course has changed shape since. The host keeps `save()` whenever `changed` is set.
 
-`core/Friends.h` is what a network has to carry, and does not open one. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders. Friends pass through each other.
+`core/Friends.h` is what a network has to carry. `Voice` sends the player's moments 15 times a second, about 1 KB a second. `Friend` receives them and draws a little late, by as much as the connection needs. `SharedSnow` sends rides in pieces, which must all arrive in order; the host numbers each finished ride, and everybody presses them with `Tracks::press` in that order, once their own rider is out of the way. The snow comes out the same to the last bit, also for somebody who joins late, who is sent the host's snow. `core/Company.h` draws friends with the other riders. Friends pass through each other.
 
+`core/Together.h` is the session. One player hosts and everybody else talks only to the host, who picks the hill. Each machine is believed about its own rider, so nobody waits for anybody. `core/Wire.h` sends again whatever has to arrive. Packets go through a `Link`; Unreal has one for Steam (`SteamLink`) and one for the home network (`NearbyLink`), and `RideTogether` ties them to the Friends menu. Raise `Together::version` when the messages or the riding change, so that old and new copies do not meet.
+
+Steam is not touched until the Friends menu is opened. Until the game has its own Steam ID it uses 480, Valve's example game, so friends see "Spacewar". Joining is by invitation: both players open Friends, the host picks "Ride with friends" and then the friend's name, and the friend picks "Join". `Ride.bat -nearby` uses the home network instead, where whoever hosts shows up by name; `-nearby=192.168.1.20` also looks at that address, and `-name=` sets the name. `RideTwo.bat` starts two copies on one computer that find each other.
+
+    g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_together.cpp -o test_together && ./test_together
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_ghosts.cpp -o test_ghosts && ./test_ghosts
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_friends.cpp -o test_friends && ./test_friends
 
-`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is.
+`test_friends` runs pretend machines over `core/PretendNet.h`, which delays, shuffles and loses what it carries. On the page, `#course=12&friends=3` brings three scripted friends through the same connection, and `&net=0` to `&net=3` sets how bad it is. `test_together` rides four whole machines through joining, a change of hill, a lost connection and a return, and then runs three separate programs with real packets between them (Linux and macOS).
 
 ## The fall coach
 

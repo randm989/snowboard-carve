@@ -7,6 +7,10 @@
 #include "RideLook.h"
 #include "TestCourse.generated.h"
 
+namespace board
+{
+class Together;
+}
 class ALife;
 class ARiders;
 class AMountainStream;
@@ -36,7 +40,9 @@ public:
 
 	/** On the open mountain, a ride wears its line into the snow. Note every step of it, and press it in once it is over. */
 	void NoteRide(const board::State& State);
-	void PressRide();
+	void PressRide(bool bTogether);
+	/** Friends' finished rides, on the open mountain. */
+	void PressTogether(board::Together& Session, const board::Vec3& Player, bool bRiding);
 
 	const board::Course* GetCourse() const { return Course.Get(); }
 	ASnowCover* GetSnow() const { return Snow; }

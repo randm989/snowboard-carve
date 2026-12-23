@@ -34,7 +34,7 @@ public:
     const std::vector<Person>& people() const { return people_; }  // everybody, the host first and the player too
     int course() const { return course_; }        // the hill that the host has chosen, from 1; 0 for none yet
     unsigned turn() const { return turn_; }       // goes up when the host chooses, also when it is the same hill
-    const std::vector<Near>& near() const { return near_; }
+    const std::vector<Near>& nearby() const { return near_; }
     double trip() const { return stage_ == Joined && !peers_.empty() ? peers_.begin()->second.wire.trip() : 0; }
 
     // Opens the hill to friends. `standing` is the course that the host is on.
@@ -82,7 +82,7 @@ public:
         me_ = 0;
         wrongHill_ = false;
     }
-    // Looks for hosts on the same network, a few times a second at most. They turn up in near().
+    // Looks for hosts on the same network, a few times a second at most. They turn up in nearby().
     void look(Link& link, double now) {
         if (stage_ != Alone) return;
         if (now - looked_ > 1) { looked_ = now; link.send(Link::everybody, head(Who, 0)); }

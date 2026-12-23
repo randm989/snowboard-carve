@@ -30,4 +30,5 @@ if not exist "%~dp0Binaries\Win64\UnrealEditor-SnowboardCarve.dll" (
 )
 set "SCREEN=-windowed -resx=1280 -resy=720"
 echo %* | find /i "-fullscreen" >nul && set "SCREEN="
+echo %* | find /i "-resx=" >nul && set "SCREEN=-windowed"
 start "" "%ENGINE%\Engine\Binaries\Win64\UnrealEditor.exe" "%~dp0SnowboardCarve.uproject" -game %SCREEN% -nosplash %*

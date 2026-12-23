@@ -161,12 +161,12 @@ static void pretend(const Weather& w) {
     host.go(bunny);
     ben.with.look(*links[1], now);
     run(0.01);
-    CHECK(ben.with.near().empty(), "nobody is found while nobody hosts");
+    CHECK(ben.with.nearby().empty(), "nobody is found while nobody hosts");
     host.with.host(*links[0], names[0], bunny, *host.course, now);
     for (int i = 0; i < 6; ++i) { ben.with.look(*links[1], now); run(0.5); }
     ben.with.look(*links[1], now);
-    CHECK(ben.with.near().size() == 1 && ben.with.near()[0].name == "Ada", "a host nearby is found by name");
-    ben.with.join(*links[1], ben.with.near().empty() ? 1 : ben.with.near()[0].address, names[1], now);
+    CHECK(ben.with.nearby().size() == 1 && ben.with.nearby()[0].name == "Ada", "a host nearby is found by name");
+    ben.with.join(*links[1], ben.with.nearby().empty() ? 1 : ben.with.nearby()[0].address, names[1], now);
     cleo.with.join(*links[2], 1, names[2], now);
     run(8);
     CHECK(ben.with.together() && ben.number == bunny && ben.with.people().size() == 3 && !ben.with.wrongHill(), "two friends join and stand on the host's hill");

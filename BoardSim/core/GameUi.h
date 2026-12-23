@@ -126,7 +126,7 @@ public:
         int& at = chosen_[screen_];
         if (screen_ == Friends) {  // people come and go, and the choice stays on the same one
             const auto same = std::find(rows.begin(), rows.end(), row_);
-            if (same != rows.end()) at = int(same - rows.begin());
+            at = int(row_.empty() ? at : same != rows.end() ? same - rows.begin() : n - 1);  // one that has gone gives way to Back
         }
         at = std::max(0, std::min(n - 1, at));
         const int before = at;
@@ -364,6 +364,7 @@ private:
             out.friends = c.act;
             out.who = c.who;
             if (c.act == Commands::GoTo) ready();
+            if (c.act == Commands::Host) lesson_ = -1;  // nobody has lessons in company
             break;
         }
         case Levels: rideCourse(int(board::levels[at].id) + 1, out); break;

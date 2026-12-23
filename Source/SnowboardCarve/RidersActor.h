@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Company.h"
 #include "Ghosts.h"
 #include "Riders.h"
 #include "RidersActor.generated.h"
@@ -25,8 +26,8 @@ public:
 	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
 	void Build(const board::Course& Course, const AScenery& Scenery);
 	void Clear();
-	/** With bAlone nobody else is about, as in a lesson. */
-	void Restart(const board::State& State, bool bAlone);
+	/** With bEmpty nobody else is about: in a lesson, or with friends, whose hills would each have other people on them. Only free rides leave a ghost. */
+	void Restart(const board::State& State, bool bEmpty, bool bFree);
 	/** The snow was put back as it was at a saved spot, RideSeconds into the ride. */
 	void Restored(const board::State& State, double RideSeconds);
 
@@ -34,8 +35,10 @@ public:
 	void StepGhost(const board::State& State, const board::Input& Input, bool bGoofy, bool bShow, double StepSeconds);
 	/** After each step of the ride. True when the player has just ridden into somebody. A brush only tips State a little. */
 	bool Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
-	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. */
-	void Draw(board::Snow& Snow, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
+	/** Moves friends on by a step. Now is the clock that their messages are timed by. */
+	void StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds);
+	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
+	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
