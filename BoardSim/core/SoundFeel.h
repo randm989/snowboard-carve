@@ -65,7 +65,8 @@ public:
         if (!wasUp_ && told_ && moved && sinceTouch_ > 0) {
             for (int i = 0; i < Touching::PartCount; ++i) {
                 const double fell = watched_ && t.kneeling == touching_.kneeling ? (touching_.gap[i] - t.gap[i]) / sinceTouch_ : 0;
-                if (fell < 0.4 * coming_[i] && coming_[i] > 0.3 && std::min(t.gap[i], touching_.gap[i]) < close) met_[i] = std::max(met_[i], coming_[i]), coming_[i] = 0;
+                const bool there = touching_.gap[i] >= 0.02 && t.gap[i] < 0.02;  // set down so gently that it never stops short
+                if ((there || fell < 0.4 * coming_[i]) && coming_[i] > 0.3 && std::min(t.gap[i], touching_.gap[i]) < close) met_[i] = std::max(met_[i], coming_[i]), coming_[i] = 0;
                 else coming_[i] = std::max(fell, fell > 0 ? 0.7 * coming_[i] : 0.0);
             }
             watched_ = true;

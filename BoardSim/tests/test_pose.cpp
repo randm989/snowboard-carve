@@ -42,11 +42,13 @@ int main() {
             for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
             rider.update(sim.s, in, sim.tune, dt);
             holdsTogether(rider, ride.name);
+            // As seen, from the board but not turned with it: a lump tips the board in one frame, and not the rider.
+            const auto seen = [&](Bone b) { const Vec3& p = rider.pose[b].pos; return sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
             if (i > 0 && sim.s.fall == board::Fall::None) {
-                check(length(rider.pose[Head].pos - head) < 0.12, std::string(ride.name) + ": the head jumped");
-                check(length(rider.pose[HandL].pos - hand) < 0.25, std::string(ride.name) + ": the hand jumped");
+                check(length(seen(Head) - head) < 0.12, std::string(ride.name) + ": the head jumped");
+                check(length(seen(HandL) - hand) < 0.25, std::string(ride.name) + ": the hand jumped");
             }
-            head = rider.pose[Head].pos; hand = rider.pose[HandL].pos;
+            head = seen(Head); hand = seen(HandL);
         }
     }
     // Losing balance, the rider fights for it with the feet where they are. Over the toes the hips go

@@ -60,6 +60,20 @@ inline Mountain& theMountain() {
     return mountain;
 }
 
+// A number from 0 to 1, the same every time for the same two.
+inline double sameChance(int a, int b) {
+    unsigned h = unsigned(a) * 374761393u + unsigned(b) * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h = (h ^ (h >> 16)) * 2246822519u;
+    return double((h ^ (h >> 15)) >> 8) / 16777216.0;
+}
+// The tree drawn for a course's trunk, counted from 1: its size against the model, and its kind as in Tree.
+struct TrunkLook { double size; int kind; };
+inline TrunkLook lookOfTrunk(int i) {
+    const double luck = sameChance(i, 950);
+    return {0.85 + 0.35 * sameChance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * sameChance(i, 953))};
+}
+
 class Course {
 public:
     static constexpr double halfWidth = 45;  // nothing solid stands further out than this
@@ -165,6 +179,15 @@ public:
     }
 
     double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
+    // The top of the snow that tracks are drawn in: the hill, and the jumps built on it but for their last 10 cm,
+    // where the sides that a host draws come down.
+    double snowTop(double x, double y) const {
+        const int f = mountain ? -1 : featureAt(x, y);
+        if (f < 0) return hill(x, y);
+        const Feature& shape = features[size_t(f)];
+        const bool snow = shape.kind == Feature::Ramp || shape.kind == Feature::Lead;
+        return snow && x > shape.x0 + 0.1 && x < shape.x1 - 0.1 && y > shape.y0 + 0.1 && y < shape.y1 - 0.1 ? heightOn(f, x, y) : hill(x, y);
+    }
 
     Surface surfaceAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);

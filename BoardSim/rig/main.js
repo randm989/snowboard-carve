@@ -75,6 +75,13 @@ const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
 const metalMat = grey(0.12), dyeMat = grey(0.08), rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+// A board takes the dye on a jump away with the snow it lay on.
+dyeMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { track: look.shared.track, centre: look.shared.centre });
+  s.vertexShader = 'varying vec2 vXY;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vXY = vec2(-position.z, position.x);');
+  s.fragmentShader = 'varying vec2 vXY; uniform sampler2D track; uniform vec2 centre;\n' + s.fragmentShader.replace('void main() {', `void main() { vec2 off_ = abs(vXY - centre);
+    if (max(off_.x, off_.y) < 20.0 && textureLod(track, vXY / 40.96, 0.0).r < -0.012) discard;`);
+};
 const world = new THREE.Group(); scene.add(world);
 
 // A packed model: whole numbers, `scale` to the metre, on the simulation's axes.
@@ -90,7 +97,7 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
-// The one tree that lies over a fallen rider is drawn in scattered ink: its x and z, and how thin.
+// The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
 // Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
 const rimed = { value: 0 };
@@ -98,8 +105,9 @@ const rimed = { value: 0 };
 // shapes further off, which have no dark undersides, take a greyer one.
 const treeMaterial = frost => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
   s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin;')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin; varying vec3 vLimb;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
+vLimb = position;
 #ifdef USE_INSTANCING
 vec3 foot = instanceMatrix[3].xyz;
 vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
@@ -113,8 +121,14 @@ if (rimed > 0.0) {
 #else
 vThin = 0.0;
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vThin > 0.0 && fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453) < vThin * 0.9) discard;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin; varying vec3 vLimb;')
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if (vThin > 0.0) { // a dry brush: broken strokes along the branches, that stay on the tree as the camera moves
+  vec2 at = vec2(atan(vLimb.z, vLimb.x) * 13.0 + length(vLimb.xz) * 1.5, vLimb.y * 9.0 - length(vLimb.xz) * 2.0), cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+  #define DRY(o) fract(sin(dot(cell + o, vec2(12.9898, 78.233))) * 43758.5453)
+  float dry = mix(mix(DRY(vec2(0.0)), DRY(vec2(1.0, 0.0)), f.x), mix(DRY(vec2(0.0, 1.0)), DRY(vec2(1.0)), f.x), f.y);
+  if (dry < vThin * 0.84) discard;
+}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
 }; m.customProgramCacheKey = () => 'tree' + frost; return m; };
 const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5');
 const treeShapes = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'].map(name => {
@@ -135,7 +149,7 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
     const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
     const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
     pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
-    ice.push(skirt ? -1 : sim.ice(x, y)); // below 0 marks a shape standing on the hill
+    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
   }
   const row = ny + 1 + 2 * rim;
   for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
@@ -145,12 +159,12 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
-  if (toneAt) { // one tone a face
-    const p = geo.attributes.position, tone = new Float32Array(p.count * 3), mid = (get, i) => (get(i) + get(i + 1) + get(i + 2)) / 3;
-    for (let i = 0; i < p.count; i += 3) tone.fill(toneAt(-mid(k => p.getZ(k), i), mid(k => p.getX(k), i)), i * 3, i * 3 + 9);
+  if (toneAt) {
+    const p = geo.attributes.position, tone = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) tone.fill(toneAt(-p.getZ(i), p.getX(i)), i * 3, i * 3 + 3);
     geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   }
-  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; world.add(mesh);
+  const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; if (skirt && material === snowMat) mesh.customDepthMaterial = look.jumpShade; world.add(mesh);
 }
 
 function pole(x, y, color) {
@@ -342,7 +356,7 @@ function readInput(dt) {
     lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
     fore = stick(-(pad.axes[l + 1] ?? 0), fore);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
-    if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 2].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
+    if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 1, 2, 3].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
   return { lean, left, right, twist, fore };
 }
@@ -503,6 +517,7 @@ if (location.hash.includes('manual')) window.rig = {
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },
+  getUp: () => sim.getUp(), style(i) { sim.cameraStyle(i); settle(); }, // one of the cameras, by its place in core/RideCamera.h
   look, startAt(trail, at) { sim.startOn(trail, at); settle(); },
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {

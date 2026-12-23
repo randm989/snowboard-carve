@@ -47,7 +47,7 @@ public:
         for (int k = 0; k < fitting; ++k) hold();  // a drawn pose does not quite fit the joints
         shock = settled = 0;
         rough = 1;
-        topple = middleSpeed = {};
+        topple = tip = sag = middleSpeed = {};
         touched = blocked = leading = false;
         awake = true;
     }
@@ -84,9 +84,13 @@ public:
     Vec3 middle() const { return mean([](const Body& b) { return b.pos; }); }
     Vec3 speed() const { return mean([](const Body& b) { return b.vel; }); }
 
+    void shift(const Vec3& by) { for (Body& b : body_) b.pos = b.pos + by; }  // all of it, as it lies
+
     double settled = 0;    // 0 to 1, set by the rider once the ride has stopped: the snow packs round the body and holds it
     Vec3 middleSpeed;      // how the ride it belongs to is moving, m/s
     Vec3 topple;           // extra pull on the board, m/s2, to bring raised feet down
+    Vec3 tip;              // and on the chest, to bring down one still crouched over the board
+    Vec3 sag;              // and on the hips, when they are propped up in the air
     double rough = 1;      // how much the snow drags on it, 1 on a groomed run
     bool leading = false;  // the ride follows the body, so nothing holds the body back
     double shock = 0;      // 0 to 1, how stunned by the last hit
@@ -189,6 +193,8 @@ private:
         std::array<Body, PartCount> old = body_;
         body_[Deck].vel = body_[Deck].vel + topple * h;
         for (int i : {int(ShinL), int(ShinR)}) body_[i].vel = body_[i].vel + topple * h;
+        body_[Chest].vel = body_[Chest].vel + tip * h;
+        body_[Hips].vel = body_[Hips].vel + sag * h;
         for (Body& b : body_) {
             // Packed in, the snow carries it, or a body propped on its knees would sink a little for ever.
             b.vel = cap(b.vel * (1 - 25 * settled * h) + (Vec3{0, 0, -9.81 * (1 - settled)} + back) * h, 40);

@@ -20,15 +20,14 @@ struct Trials {
         static const About list[] = {
             {"weight", "Quick weight shift", "Edge to edge in a third of a second, and weight on the front foot swings the tail.", "The slower feet and body from before."},
             {"falls", "Physical falls", "The body is loose from the first moment of a fall.", "Each kind of fall starts the same way, and the body goes loose after that. Getting up is the same."},
-            {"tracks", "Tracks you can feel", "Riding over a track knocks the board, and a trench guides it.", "Tracks look the same, but the board does not feel them. Off for now, because following an old one can stop the board."},
+            {"tracks", "Tracks you can feel", "Riding over a track knocks the board, and a trench guides it.", "Tracks look the same, but the board does not feel them."},
             {"stance", "Low stance steadies you", "The lower you get at speed, the more your legs can hold, so fast is about as hard as slow.", "You still crouch at speed, but it does not help."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    // Tracks wait for a fix: following an old one all but stops the board.
-    bool on[Count] = {true, true, false, true};
+    bool on[Count] = {true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought.
