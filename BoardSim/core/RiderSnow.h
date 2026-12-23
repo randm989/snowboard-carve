@@ -32,21 +32,35 @@ inline board::Touching touching(const Animator& animator, const board::State& s,
     if (s.fall == board::Fall::None) return t;
     const Vec3 right = cross(s.up, s.heading);
     double low[2] = {1, 1};  // board and body: the least gap to the snow, m
+    t.kneeling = animator.leaning();
+    const double kneels = t.kneeling ? 0.09 : 0;  // on all fours a shin is drawn this far above the snow it rests on, m
     for (const auto& part : bulk) {
         if (part.bone == FootL || part.bone == FootR) continue;  // they are strapped to the board
         const Vec3& p = animator.pose[size_t(part.bone)].pos;
         const Vec3 at = s.pos + s.heading * p.x + right * p.y + s.up * p.z;
         const double top = course.height(at.x, at.y), hill = course.hill(at.x, at.y);
+        const double off = (at.z - (top > hill + 2 ? hill : top)) * s.up.z - part.radius;  // a tree is not snow
+        switch (part.bone) {
+            case HandL: t.gap[board::Touching::HandL] = t.kneeling ? animator.handUp(0) : off; break;
+            case HandR: t.gap[board::Touching::HandR] = t.kneeling ? animator.handUp(1) : off; break;
+            case CalfL: t.gap[board::Touching::KneeL] = off - kneels; break;
+            case CalfR: t.gap[board::Touching::KneeR] = off - kneels; break;
+            case BoardNose: t.gap[board::Touching::Nose] = off; break;
+            case BoardTail: t.gap[board::Touching::Tail] = off; break;
+            default: break;
+        }
         const bool ofBoard = part.bone == Board || part.bone == BoardNose || part.bone == BoardTail;
         double& gap = low[ofBoard ? 0 : 1];
-        gap = std::min(gap, (at.z - (top > hill + 2 ? hill : top)) * s.up.z - part.radius);  // a tree is not snow
+        gap = std::min(gap, off);
     }
     const auto on = [](double gap) { return std::max(0.0, std::min(1.0, (0.08 - gap) / 0.05)); };
     t.board = on(low[0]); t.body = on(low[1]);
     const Ragdoll& doll = animator.ragdoll();
     const auto along = [&](const Vec3& v) { return length(v - s.up * dot(v, s.up)); };
     const Vec3 body = doll.awake ? doll.speed() : s.vel;
-    t.bodySpeed = along(body); t.boardSpeed = along(doll.awake ? doll.speedOf(Ragdoll::Deck) : s.vel);
+    t.bodySpeed = along(body);
+    if (doll.awake) for (int part : {Ragdoll::Hips, Ragdoll::Chest}) t.bodySpeed = std::max(t.bodySpeed, along(doll.speedOf(part)));  // rolling over
+    t.boardSpeed = along(doll.awake ? doll.speedOf(Ragdoll::Deck) : s.vel);
     t.into = -dot(body, s.up);
     return t;
 }

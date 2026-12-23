@@ -55,7 +55,7 @@ static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
-static double out[32];
+static double out[64];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
 static void raise(CourseId id, double steepness) {
@@ -225,7 +225,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
     }
     spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
-    sound.update(sim.s, g.surface, 1.0 / 120);
+    sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
 EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then each hit
