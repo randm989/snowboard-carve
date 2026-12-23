@@ -140,7 +140,7 @@ if (asked('menus')) {
   await shot(page, 'ride-learning-goofy');
 
   // Another level from the pause menu, which the title then offers first.
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 7); s = await press(page, 'Enter', 60);
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 8); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await step(page, 40);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
