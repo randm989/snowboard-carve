@@ -91,7 +91,7 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
 ## The ink look
 
-`Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, and `spray.hlsl` paints flying snow. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
+`Look/*.hlsl` is compiled by both the browser page and Unreal, so tune it in the page and it carries over. `ink.hlsl` turns the finished picture into ink on paper: dark becomes ink, pale snow is bare paper, white is paint, and a strong red keeps its colour. `snow.hlsl` tones the snow and the track, `spray.hlsl` paints flying snow, `sky.hlsl` paints the ridges, valley, cloud and sun behind everything, and `flakes.hlsl` places falling snow. `core/Daylight.h` lists the times of day that set them. After a change, rebuild the Unreal materials with `Look/make_look.py`; the command is at its top. `Look/make_textures.py` makes the textures.
 
 ## Using it in Unreal
 

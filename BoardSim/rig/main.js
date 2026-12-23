@@ -44,15 +44,22 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color().setRGB(0.8, 0.8, 0.8, THREE.LinearSRGBColorSpace); // bare paper
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
-scene.add(new THREE.AmbientLight(0xffffff, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene.add(sky);
+const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const look = await Look.load(renderer, sim);
-scene.add(look.patch, look.spray);
+scene.add(look.patch, look.spray, look.flakes);
+function light(i) { // one of the times of day in core/Daylight.h
+  const [x, y, z, , facing, shade, mist, wash, snowfall] = doubles(sim.daylight(i), 9);
+  toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
+  look.setLight({ toSun: [x, y, z], mist, wash, snowfall });
+}
+$('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); };
+light(0);
 
 // ---------- courses ----------
 const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
@@ -243,7 +250,7 @@ function draw(s, input, dt) {
   rider.position.addScaledVector(up, -sim.snowSink());
   look.update(s, camera);
 
-  sun.position.copy(s.pos).add(new THREE.Vector3(-26, 17, -20)); sun.target.position.copy(s.pos);
+  sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
   const moved = s.pos.clone().sub(camFrom); camFrom.copy(s.pos);
   if (!s.fall && dt > 0 && s.speed > 1 && moved.lengthSq() > 1e-8) camDir.lerp(moved.normalize(), 1 - Math.exp(-dt / 0.45)).normalize();
@@ -281,4 +288,4 @@ function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); ca
 addEventListener('resize', resize); resize(); tune(); choose(0);
 const manual = location.hash === '#manual'; // stepped by a test instead of the clock
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; tick(dt, readInput(dt)); look.render(scene, camera); requestAnimationFrame(frame); }
-if (manual) window.rig = { choose, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);
+if (manual) window.rig = { choose, light, sim, tick, reset, read, readInput, camera, render: () => look.render(scene, camera) }; else requestAnimationFrame(frame);

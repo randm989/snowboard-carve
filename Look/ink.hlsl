@@ -1,7 +1,10 @@
 // Turns the finished picture into ink on warm paper. The browser page and Unreal compile this same
 // text; each defines TEX, NOISE(uv), SCENE(uv) (display colour) and DEPTH(uv) (metres) first.
 // Anything dark becomes ink, pale snow becomes bare paper, white becomes white paint, and a strong
-// red is the one colour that survives.
+// red is the one colour that survives. sky.hlsl goes above this text and paints whatever is SKY_FROM
+// metres away or more.
+
+#define SKY_FROM 1150.0
 
 float Lum(float3 c) { return dot(c, float3(0.30, 0.59, 0.11)); }
 
@@ -13,7 +16,8 @@ float3 Paper(TEX, float2 at)
 	return float3(0.862, 0.814, 0.735) * (1.0 + 0.055 * fibre) + stain * float3(0.030, 0.012, -0.030);
 }
 
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds)
+// dir is the way this pixel looks and toSun points at the sun, as in sky.hlsl. mist and wash: 0 to 1.
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float scale = pixel.y * 720.0; // sizes below are for a picture 720 high
@@ -51,12 +55,15 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds)
 	ink = max(ink, 0.075 * nearby * smoothstep(0.35, 0.75, blot));
 
 	// Distance thins the ink until the far hill is hardly there.
-	float haze = exp(-max(depth - 14.0, 0.0) / 60.0);
-	ink = saturate(max(ink, outline * 0.85) * lerp(0.16, 1.0, haze)) * smoothstep(900.0, 500.0, depth);
+	bool sky = depth > SKY_FROM;
+	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (240.0 * exp(-2.4 * mist)));
+	if (sky) { ink = max(ink, SkyInk(TEXARGS, dir, toSun, mist, wash, seconds)); }
+	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - mist), 1.0, haze)); }
 
 	float3 paper = Paper(TEXARGS, at);
 	float2 middle = uv - 0.5;
 	paper *= 1.0 - 0.22 * dot(middle, middle);
+	paper *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.77, 0.74), wash * wash); // a late sky dims the sheet
 	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
 	float3 black = float3(0.105, 0.098, 0.094);
 	float3 result = lerp(paper, black, ink);

@@ -1,6 +1,7 @@
 // Exposes BoardSim and the test courses to the browser page. Not needed in Unreal.
 #include "../core/BoardSim.h"
 #include "../core/Courses.h"
+#include "../core/Daylight.h"
 #include "../core/RiderSnow.h"
 #include "../core/SoundFeel.h"
 #include <memory>
@@ -55,6 +56,14 @@ EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocit
     float* p = list;
     for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.vel.x, g.vel.y, g.vel.z}) *p++ = float(v);
     return list;
+}
+EXPORT(daylightCount) int lightCount() { return daylightCount; }
+EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall
+    const Daylight& d = daylights[i];
+    const Vec3 to = d.toSun();
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
