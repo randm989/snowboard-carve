@@ -8,6 +8,7 @@ import { Look } from './look.js';
 import { hear, volume } from './sound.js';
 import { Ui, keyName } from './ui.js';
 import { MountainView } from './mountain.js';
+import { LifeView } from './life.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -162,6 +163,7 @@ function beside() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
+const life = new LifeView(sim, scene, propInk);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -325,7 +327,8 @@ function draw(s, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  look.update(s, camera); runLift(performance.now() / 1000); lookAround(s);
+  const now = performance.now() / 1000;
+  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s);
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   // Follow where the rider is going, not where the board points, so a stop keeps the hill in view.
@@ -355,7 +358,7 @@ function tick(dt, input) {
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
   if (!s.fall && now > rumbleAt && s.strain > 0.6) { rumble(s.catching ? 0.9 : 0, Math.min(1, (s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  hear(doubles(sim.sounds(), 11));
+  hear(doubles(sim.sounds(), 11).slice(), doubles(sim.lifeSounds(), 3));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }

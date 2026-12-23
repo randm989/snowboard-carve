@@ -2,6 +2,7 @@
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
+#include "LifeActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
 #include "SceneryActor.h"
@@ -63,6 +64,7 @@ void ATestCourse::BeginPlay()
 	Super::BeginPlay();
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
+	Life = GetWorld()->SpawnActor<ALife>();
 }
 
 void ATestCourse::Build(board::CourseId Id, double Steepness)
@@ -81,6 +83,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	{
 		LoadMountain();
 	}
+	Life->Clear(); // it reads the course
 	Course = MakeUnique<board::Course>(Id, Steepness);
 	Snow->ShowOldTracks(!Course->mountain);
 	if (Course->mountain)
@@ -92,6 +95,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
 		BuildPoles();
 		Scenery->Build(*Course, Snow); // only the light
+		Life->Build(*Course, *Scenery);
 		return;
 	}
 	BuildHill();
@@ -104,6 +108,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	BuildPoles();
 	Scenery->Build(*Course, Snow);
+	Life->Build(*Course, *Scenery);
 }
 
 void ATestCourse::Follow(const FVector& Eye)

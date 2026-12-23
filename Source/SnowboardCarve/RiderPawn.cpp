@@ -16,6 +16,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MountainStream.h"
+#include "LifeActor.h"
 #include "RideLook.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
@@ -161,6 +162,7 @@ void ARiderPawn::ResetRide()
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
+	Course->GetLife()->Restart(Sim.s);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -362,6 +364,7 @@ void ARiderPawn::ReturnToSpot()
 	Up = ToUnreal(Sim.s.up);
 	LeanKeys = FeetKeys = TwistKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
+	Course->GetLife()->Restored();
 	Coach.reset();
 	Feel.reset();
 	Sound->Reset();
@@ -532,6 +535,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
