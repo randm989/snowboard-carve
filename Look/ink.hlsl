@@ -57,6 +57,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 
 	// Tone: solid ink, then a wash whose edge creeps into the paper.
 	float light = Lum(c);
+	outline *= 1.0 - smoothstep(0.82, 0.90, light); // flying snow has no depth, so what it hides would show through as lines
 	// Broad washes on snow stay calm, so that a track shows on them. Shadow edges, the darkest ink and
 	// the palest wash still creep and speckle.
 	float calm = smoothstep(0.38, 0.46, light) * smoothstep(0.72, 0.62, light);
