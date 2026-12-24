@@ -127,8 +127,10 @@ struct Layout {
     Curve line{0.0};              // middle of the ridden line, across the hill
     Curve half{45.0};             // half the width of the ridden line
     // Across the line the snow is flat out to `flat`, curves up to `half` and rounds off into
-    // a shoulder over the next 12 m or so. The bank is its slope at `half`, for each side.
+    // a shoulder over the next `shoulder` metres or so. The bank is its slope at `half`, for each side.
     Curve flat{0.0}, bankLeft{0.0}, bankRight{0.0};
+    Curve wall{0.0};              // how far right of the line the banks have their middle, so the line can climb one
+    double shoulder = 12;         // short makes a wall with a top, long makes a valley
     Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
     Curve chop{0.0};              // height of small uneven bumps
     Curve woods{0.0};             // how thick trees stand outside the line, 0..1

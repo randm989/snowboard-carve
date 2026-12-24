@@ -1,6 +1,8 @@
-// Timing: banked turns with rollers between them, and one bank scraped to ice. The first bank is
-// steep enough to turn a rider who only leans. Each one after it is lower, so more of the turn has
-// to come from an edge, and a rider without one runs over the top into the trees.
+// Timing: a race course built like the real ones. FIS cross courses are about 1,000 m long, fall 8 to 12 degrees,
+// take about a minute, and string some twenty features together: a straight start over rollers, turns of
+// about a right angle against walls of snow, and rollers and jumps wherever the line runs straight, the last one
+// square to the finish. Each wall stands only on the outside of its turn and has a top: too fast or without an
+// edge, a rider goes over it into the trees.
 #pragma once
 #include "../Layout.h"
 
@@ -8,18 +10,49 @@ namespace board::levels_ {
 
 inline Layout boarderCross() {
     Layout l;
-    l.length = 400;
-    l.pitch = 7.0;
-    l.line = {{0, 0}, {33.5, 10.5}, {82.5, -12}, {137.5, 12}, {192.5, -12}, {247.5, 12}, {302.5, -12}, {357.5, 12}, {400, 0}};
+    l.length = 960;
+    // Steep out of the gate and over the rollers, so that nobody gets stuck between two, easier up to each lip, steeper where the jumps land.
+    l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {336, 8.5}, {352, 13}, {372, 9}, {540, 9}, {556, 11}, {588, 11}, {604, 8.5}, {622, 14}, {645, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {900, 8.5}, {920, 14}, {942, 8}};
+    // The gate stands a little across the hill, so whoever only stands there is tipped over by the rollers.
+    l.tilt = {{0, 0.12}, {60, 0.12}, {90, 0}};
+    // Level keys side by side are the straights; the keys between them are the middles of the turns.
+    struct Turn { double x, y; };
+    const Turn turns[] = {{148, -17}, {212, 17}, {276, -14}, {441, 17}, {504, -17}, {698, 17}, {762, -17}, {823, 14}};
+    l.line = {{0, 0}, {106, 0}, {148, -17}, {212, 17}, {276, -14}, {375, -14}, {441, 17}, {504, -17}, {548, 0}, {650, 0}, {698, 17}, {762, -17}, {823, 14}, {858, 0}, {960, 0}};
     l.half = 9.0;
-    l.bankLeft = l.bankRight = {{60, 0.504}, {150, 0.3}, {250, 0.15}};
-    l.woods = {{60, 0}, {75, 0.9}};
+    l.flat = 1.0;
+    l.shoulder = 3;
+    std::vector<Curve::Key> left{{0, 0.12}}, right{{0, 0.12}}, wall{{0, 0}};
+    for (const Turn& t : turns) {
+        std::vector<Curve::Key>& outside = t.y < 0 ? left : right;
+        for (const Curve::Key& k : {Curve::Key{t.x - 30, 0.12}, {t.x - 8, 0.75}, {t.x + 10, 0.75}, {t.x + 32, 0.12}}) outside.push_back(k);
+        for (const Curve::Key& k : {Curve::Key{t.x - 28, 0}, {t.x - 6, t.y < 0 ? 5.0 : -5.0}, {t.x + 6, t.y < 0 ? 5.0 : -5.0}, {t.x + 28, 0}}) wall.push_back(k);
+        for (double x : {t.x - 14, t.x, t.x + 14}) l.poles.push_back({x, l.line(x) - (t.y < 0 ? -1 : 1) * 4.5});  // on the inside
+    }
+    l.bankLeft = left;
+    l.bankRight = right;
+    l.wall = wall;  // the way round is part of the way up it
+    l.woods = {{60, 0}, {110, 0.8}};
     l.marked = true;
-    l.rollers = {{92, 3, 10, 0.2}, {202, 3, 10, 0.2}, {312, 3, 10, 0.2}};
-    l.patches = {{236, 262, -45, 45, surfaces::ice(), 0.6}};
-    l.sections = {{0, "Into the bank", "Let the bank turn you."}, {75, "Lower banks", "The banks turn you less now. Set an edge, and change it over the bumps."},
-                  {200, "Icy bank", "Set your edge before the grey ice, then hold it still."},
-                  {285, "Keep the beat", "Bank, bumps, bank. Start each turn a little early."}};
+    // Heights and spacings vary, as on real courses, so there is no one rhythm to settle into.
+    l.rollers = {{22, 1, 14, 0.6}, {38, 1, 11, 0.4}, {52, 1, 16, 0.8}, {72, 2, 10, 0.4},
+                 {290, 2, 11, 0.45}, {316, 1, 14, 0.6},
+                 {556, 1, 12, 0.5}, {570, 2, 10, 0.4},
+                 {862, 1, 15, 0.65}, {879, 1, 11, 0.4}};
+    for (const Rollers& r : l.rollers) for (int i = 0; i < r.count; ++i) for (double s : {-1.0, 1.0})  // poles at each crest, which is hard to see from above
+        l.poles.push_back({r.x0 + (i + 0.5) * r.spacing, l.line(r.x0) + s * 5});
+    struct Jump { double from, lip, deck, landing, y, high; };
+    for (const Jump& j : {Jump{334, 344, 5, 16, -14, 1.1}, {604, 614, 7, 18, 0, 1.4}, {900, 911, 8, 20, 0, 1.6}}) {
+        l.tabletop(j.from, j.lip, j.deck, j.landing, j.y, 12, j.high);
+        for (double x : {j.lip, j.lip + j.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, j.y + s * 6.5});
+    }
+    l.sections = {{0, "Out of the gate", "Soak up the rollers. They come in different sizes."},
+                  {92, "The big banks", "Ride up the wall on an edge. Change edges between the walls."},
+                  {282, "Rollers and a jump", "Stand still over the lip. Clear the second poles."},
+                  {372, "Two more walls", "Start each turn early, before the wall does it for you."},
+                  {545, "The middle straight", "Rollers again, then a longer jump."},
+                  {648, "Three in a row", "Left, right, left. Keep your speed."},
+                  {850, "Last jump", "Land it straight. The finish is right behind."}};
     return l;
 }
 

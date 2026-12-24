@@ -48,7 +48,7 @@ inline constexpr Level levels[] = {
     {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost, Rating::Blue},
     {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully, Rating::Blue},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross, Rating::Blue},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full race course: rollers, high banked turns and jumps.", levels_::boarderCross, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun, Rating::Black},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder, Rating::Black},
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park, Rating::Park},
@@ -234,10 +234,10 @@ public:
     double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
         double z = -dropTo(x) - l_.tilt(x) * y + rim(y > 0 ? y - terrace(x, y) : y);
-        const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
+        const double off = y - l_.line(x) - l_.wall(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
         if (bank != 0) {
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
-            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + 12 * (1 - std::exp(-(rise - wide) / 12)));
+            if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + l_.shoulder * (1 - std::exp(-(rise - wide) / l_.shoulder)));
         }
         if (const Dug d = dugAt(x, y); d.hold > 0) z += d.hold * d.height;
         const double chop = l_.chop(x);
