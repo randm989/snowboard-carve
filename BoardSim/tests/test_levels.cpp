@@ -127,6 +127,10 @@ int main(int argc, char** argv) {
             j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
             j.riders.push_back({"round it all", skills::intermediate, false, [](double) { return 15.0; }, false});
         }
+        if (l.id == CourseId::BigPark) j.riders.push_back({"on the boxes", skills::intermediate, false, [](double x) {  // over to the left, along the boxes, and back above the pipe
+            static const Course park(CourseId::BigPark);
+            const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+            return 8 - 18 * ease((x - 8) / 60) + (park.trackCentre(x) + 10) * ease((x - 235) / 125); }, false});
         j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
         j.riders.push_back({"hands off", skills::expert, true, {}, false});
@@ -171,6 +175,14 @@ int main(int argc, char** argv) {
             for (const Run& a : j.runs[1]) ridden += a.metal / seeds;
             std::printf("  an intermediate rides %.0f of %.0f m of box\n", ridden, boxes);
             if (ridden < 0.6 * boxes) { ++failed; std::printf("FAIL  the boxes are easier to miss than to ride\n"); }
+        }
+        if (j.level->id == CourseId::BigPark) {
+            double air = 0, boxes = 0, ridden = 0;
+            for (const Feature& f : j.course.features) if (f.kind == Feature::Box) boxes += f.x1 - f.x0;
+            for (const Run& a : j.runs[1]) air += a.air / seeds;
+            for (const Run& a : j.runs[3]) ridden += a.metal / seeds;
+            std::printf("  an intermediate is %.1f s in the air, or lands on and rides %.0f of %.0f m of box\n", air, ridden, boxes);
+            if (air < 1.2) { ++failed; std::printf("FAIL  the jumps are easier to miss than to ride\n"); }
         }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
