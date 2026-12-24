@@ -150,7 +150,8 @@ namespace
 	void AddBare(FMountainMesh& Sheet, const board::Tree& Tree, const FVector& Foot, double Height, double Turn, int32 Thin)
 	{
 		const double Radius = (Tree.kind == board::Scenery::BurntTree ? 0.04 : 0.024) * Height * FMath::Sqrt(static_cast<double>(Thin));
-		AddStick(Sheet, Foot, Foot + FVector(0.04 * Height * FMath::Cos(Turn), 0.04 * Height * FMath::Sin(Turn), Height * (Tree.kind == board::Scenery::BurntTree ? 1.2 : 1.0)), Radius);
+		const double Lean = Tree.kind == board::Scenery::BurntTree ? 0.06 * Height : 0.0;
+		AddStick(Sheet, Foot, Foot + FVector(Lean * FMath::Cos(Turn), Lean * FMath::Sin(Turn), Height), Radius); // as tall as the near one, or it would shrink as you come up to it
 		for (int32 N = 0; N < 3 && Tree.kind == board::Scenery::Birch && Thin < 4; ++N)
 		{
 			const double Way = Turn + N * 2.4;
@@ -186,7 +187,7 @@ namespace
 					const double Radius = Shape.Y * Wider, Turn = Tree.turn * Thin * UE_DOUBLE_HALF_PI;
 					if (Tree.kind >= board::Scenery::BurntTree)
 					{
-						AddBare(*Sheet, Tree, Foot, Shape.X, Turn, Thin);
+						AddBare(*Sheet, Tree, Foot, Shape.X, Tree.turn * UE_DOUBLE_TWO_PI, Thin);
 						continue;
 					}
 					if (Thin > 1)

@@ -84,7 +84,14 @@ LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
 P = unreal.MaterialProperty
 RAW = unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP
 noise = picture(os.path.join(HERE, "noise.png"), HOME, "T_Noise", RAW)
-splats = picture(os.path.join(HERE, "splats.png"), HOME, "T_Splats", RAW)
+# The brush marks painted for the game are kept out of the repository with the models. Without them it uses plainer ones.
+BRUSH = os.path.join(HERE, "..", "SourceArt", "brush")
+own = os.path.exists(os.path.join(BRUSH, "splats.png")) and os.path.exists(os.path.join(BRUSH, "bristles.png"))
+if not own:
+    unreal.log_warning("SourceArt/brush is missing: the flying snow and the tracks get plainer brush marks. Fetch the newest SourceArt.zip.")
+MARKS = dict(mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
+splats = picture(os.path.join(BRUSH if own else HERE, "splats.png"), "/Game/Models" if own else HOME, "T_Splats", RAW, **MARKS)
+bristles = picture(os.path.join(BRUSH if own else HERE, "bristles.png"), "/Game/Models" if own else HOME, "T_Bristles", RAW, **MARKS)
 # The menus and gauges, uncompressed. The smaller copies keep small letters smooth. Always all in
 # memory, because the engine does not know how large the canvas draws it.
 picture(os.path.join(HERE, "ui.png"), HOME, "T_Ui", unreal.TextureCompressionSettings.TC_EDITOR_ICON,
@@ -145,6 +152,7 @@ where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPos
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
 track = node(snow, "TextureObjectParameter", parameter_name="Track", texture=noise, sampler_type=LINEAR)
 standing = node(snow, "TextureObjectParameter", parameter_name="Standing", texture=noise, sampler_type=LINEAR)
+strokes = node(snow, "TextureObjectParameter", parameter_name="Bristles", texture=bristles, sampler_type=LINEAR)
 centre = node(snow, "VectorParameter", parameter_name="Centre")
 colour = node(snow, "VertexColor")
 SNOW = """
@@ -154,14 +162,16 @@ SNOW = """
 #undef BARE
 #undef TRACK
 #undef SHADE
+#undef BRISTLES
 #undef BRANCH
 #define BRANCH [branch]
-#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
-#define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS
+#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS, Texture2D brushT, SamplerState brushS
+#define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS, brushT, brushS
 #define WASH(u) noiseT.Sample(noiseS, u)
 #define BARE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 #define SHADE(u) shadeT.Sample(shadeS, u).r
+#define BRISTLES(u, x, y) brushT.SampleGrad(brushS, u, x, y).r
 struct FSnow
 {
 """ + text("snow.hlsl") + text("worn.hlsl") + """
@@ -173,12 +183,12 @@ float3 up = normalize(Up);
 // the colour, which takes the sun away and lets a live shadow add nothing on top, and the sky light
 // that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
-float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
-float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
+float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
+float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
+float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
 return float2(paint * open * low, paint * Shade * (1.0 - open * low));
 """
-value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
@@ -195,14 +205,12 @@ bend = shader(snow, "float2 off = abs(Where.xy / 100.0 - Middle.xy); return floa
 edit.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
 finish(snow)
 
-# ---------- flying snow: vertex colour red is the paint, alpha how solid it is
+# ---------- flying snow: vertex colour red is the paint, alpha how much of the mark has not dried away
 spray = material("M_Spray", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
 colour = node(spray, "VertexColor")
 blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
 edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
-solid = node(spray, "Multiply")
-edit.connect_material_expressions(blot, "R", solid, "A")
-edit.connect_material_expressions(colour, "A", solid, "B")
+solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left);", F1, Mark=(blot, "R"), Left=(colour, "A"))
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 finish(spray)
 
@@ -316,8 +324,7 @@ def grows(name):
 grown = all(grows(name) for name in KINDS)
 if not grown:
     unreal.log_warning("SourceArt/trees holds older trees: they will jump from one shape to the next. Fetch the newest SourceArt.zip.")
-wood = material("M_Tree", used_with_instanced_static_meshes=True, tangent_space_normal=not grown)
-# A tree over a fallen rider draws its branches in, so that the rider shows. ARiderPawn says which one.
+# DrawnIn in the collection says which tree is drawn thin, so that the rider behind it shows, and how thin.
 shared_path = HOME + "/PC_Look"
 if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
     shared = unreal.load_asset(shared_path)
@@ -344,52 +351,73 @@ def minus(owner, a, b):
     return made
 
 
-def placed(source):
-    """A point on the model, in cm, where it stands in the world."""
-    made = node(wood, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
-    edit.connect_material_expressions(source, "", made, "")
-    return made
+GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
 
 
-foot = placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)))
-drawn = node(wood, "CollectionParameter", collection=shared, parameter_name="DrawnIn")  # x and y in cm, 1, and how far in
-spot = node(wood, "ComponentMask", r=True, g=True, b=True, a=False)
-edit.connect_material_expressions(drawn, "", spot, "")
-share = node(wood, "ComponentMask", r=False, g=False, b=False, a=True)
-edit.connect_material_expressions(drawn, "", share, "")
-where = node(wood, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
-pulled = shader(wood, "return length(Off.xy) < 30.0 ? float3(-0.8 * Share * Reach.xy, 0.0) : float3(0.0, 0.0, 0.0);", F3,
-                Off=minus(wood, foot, spot), Reach=minus(wood, where, foot), Share=share)
-colour, facing, eye = node(wood, "VertexColor"), node(wood, "VertexNormalWS"), node(wood, "CameraPositionWS")
-tone = shader(wood, "return float2(Ink, Bare);", F2, Ink=(colour, "R"), Bare=(colour, "B"))
-if grown:
-    GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
-    to, size, turned, painted = (node(wood, "TextureCoordinate", coordinate_index=k) for k in (1, 2, 3, 4))
+def tree(name, thin):
+    """The material of the trees. With thin, of the one between the camera and the rider: AScenery puts it in that tree's place."""
+    wood = material(name, used_with_instanced_static_meshes=True, tangent_space_normal=not grown, blend_mode=unreal.BlendMode.BLEND_MASKED if thin else unreal.BlendMode.BLEND_OPAQUE)
+
+    def placed(source):
+        """A point on the model, in cm, where it stands in the world."""
+        made = node(wood, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        edit.connect_material_expressions(source, "", made, "")
+        return made
+
+    foot = placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)))
+    drawn = node(wood, "CollectionParameter", collection=shared, parameter_name="DrawnIn")  # x and y in cm, 1, and how thin
+    spot = node(wood, "ComponentMask", r=True, g=True, b=True, a=False)
+    edit.connect_material_expressions(drawn, "", spot, "")
+    share = node(wood, "ComponentMask", r=False, g=False, b=False, a=True)
+    edit.connect_material_expressions(drawn, "", share, "")
+    where = node(wood, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    reach = minus(wood, where, foot)
+    pulled = node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
+    colour, facing, eye = node(wood, "VertexColor"), node(wood, "VertexNormalWS"), node(wood, "CameraPositionWS")
+    tone = shader(wood, "return float2(Ink, Bare);", F2, Ink=(colour, "R"), Bare=(colour, "B"))
     upward = minus(wood, placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 100, 0))), foot)  # as long as the tree is large
-    drawing = shader(wood, GROW + """
-float3 Middle = From + Up * abs(Size.y) * 0.85;
-return K.DrawnIn(Size.y * length(Up) / 100.0, length(Middle) / 100.0, max(abs(ResolvedView.ViewToClip[0][0]), abs(ResolvedView.ViewToClip[1][1])));""", F1,
-                     Size=size, Up=upward, From=minus(wood, foot, eye))
-    way = minus(wood, placed(shader(wood, "return float3(To, Size.x) * 100.0;", F3, To=to, Size=size)), foot)
-    there = minus(wood, placed(shader(wood, GROW + "return K.Unfolded(Turned) * 100.0;", F3, Turned=turned)), foot)
-    pulled = shader(wood, "return Pulled + Way * In;", F3, Pulled=pulled, Way=way, In=drawing)
-    smooth_facing, smooth_tone = node(wood, "VertexInterpolator"), node(wood, "VertexInterpolator")
-    edit.connect_material_expressions(shader(wood, "return normalize(lerp(Out, normalize(There), In));", F3, Out=facing, There=there, In=drawing), "", smooth_facing, "")
-    edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
-    edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
-    tone = smooth_tone
-edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
-# Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
-rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
-edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
-frost = node(wood, "VertexInterpolator")
-edit.connect_material_expressions(shader(wood, """
-float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
-float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
-return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=facing), "", frost, "")
-# Far off a white tree would vanish against the snow, so there the frost is greyer.
-matte(wood, shader(wood, "return lerp(0.04 + 0.5 * (1.0 - Tone.x) + 0.25 * Tone.y, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost);", F1,
-                   Tone=tone, Frost=frost, Where=where, Eye=eye), "")
+    if grown:
+        to, size, turned, painted = (node(wood, "TextureCoordinate", coordinate_index=k) for k in (1, 2, 3, 4))
+        drawing = shader(wood, GROW + """
+    float3 Middle = From + Up * abs(Size.y) * 0.85;
+    return K.DrawnIn(Size.y * length(Up) / 100.0, length(Middle) / 100.0, max(abs(ResolvedView.ViewToClip[0][0]), abs(ResolvedView.ViewToClip[1][1])));""", F1,
+                         Size=size, Up=upward, From=minus(wood, foot, eye))
+        way = minus(wood, placed(shader(wood, "return float3(To, Size.x) * 100.0;", F3, To=to, Size=size)), foot)
+        there = minus(wood, placed(shader(wood, GROW + "return K.Unfolded(Turned) * 100.0;", F3, Turned=turned)), foot)
+        pulled = shader(wood, "return Way * In;", F3, Way=way, In=drawing)
+        smooth_facing, smooth_tone = node(wood, "VertexInterpolator"), node(wood, "VertexInterpolator")
+        edit.connect_material_expressions(shader(wood, "return normalize(lerp(Out, normalize(There), In));", F3, Out=facing, There=there, In=drawing), "", smooth_facing, "")
+        edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
+        edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
+        tone = smooth_tone
+    if thin:
+        limb = node(wood, "VertexInterpolator")
+        edit.connect_material_expressions(shader(wood, "return Reach / length(Up);", F3, Reach=reach, Up=upward), "", limb, "")
+        edit.connect_material_property(shader(wood, GROW + "return K.Held(Limb) < Share * 0.84 ? 0.0 : 1.0;", F1, Limb=limb, Share=share), "", P.MP_OPACITY_MASK)
+    else:  # the tree that is drawn thin elsewhere shrinks to nothing, but keeps its shadow
+        pulled = shader(wood, """
+    #if SHADOW_DEPTH_SHADER
+    return Pulled;
+    #else
+    return Share > 0.0 && length(Off.xy) < 30.0 ? -Reach : Pulled;
+    #endif""", F3, Pulled=pulled, Off=minus(wood, foot, spot), Reach=reach, Share=share)
+    edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
+    # Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
+    rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
+    edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
+    frost = node(wood, "VertexInterpolator")
+    edit.connect_material_expressions(shader(wood, """
+    float Own = frac(sin(dot(floor(Foot.xy / 25.0), float2(12.9898, 78.233))) * 43758.5453);
+    float High = 1.0 - smoothstep(28000.0, 76000.0, Foot.x - 100000.0 * smoothstep(100000.0, 150000.0, -Foot.y) + 26000.0 * (Own - 0.5));
+    return On * High * smoothstep(-0.05, 0.35, dot(Out, float3(-0.55, -0.835, 0.35)));""", F1, On=rime, Foot=foot, Out=facing), "", frost, "")
+    # Far off a white tree would vanish against the snow, so there the frost is greyer.
+    matte(wood, shader(wood, "return lerp(lerp(0.04 + 0.5 * (1.0 - Tone.x) + 0.25 * Tone.y, lerp(1.0, 0.5, smoothstep(6000.0, 16000.0, distance(Where, Eye))), Frost), 0.5, 0.75 * Thin);", F1,
+                       Tone=tone, Frost=frost, Where=where, Eye=eye, Thin=share if thin else node(wood, "Constant", r=0.0)), "")
+    return wood
+
+
+wood = tree("M_Tree", False)
+tree("M_TreeThin", True)
 planted, detail = options(unreal.FBXImportType.FBXIT_STATIC_MESH, "static_mesh_import_data")
 detail.set_editor_property("import_mesh_lods", True)
 detail.set_editor_property("generate_lightmap_u_vs", False)  # nothing is baked, and they would take a channel

@@ -42,6 +42,8 @@ public:
 	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const;
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
+	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
+	void ThinTree(const board::Course& Course, double X, double Y, double Share);
 	int32 GetDaylight() const { return Light; }
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
@@ -77,4 +79,6 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Thinned; // stands in for the tree that hides the rider
+	FVector2D ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);		   // metres
 };

@@ -29,6 +29,12 @@ The slip angle is the angle between where the board points and where it goes. Be
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
 
+## Jumping
+
+`Input::jump` is a button held and let go. Held, the rider gets down (`State::coil`) and a twist turns the shoulders against the board (`State::wind`) instead of turning the board. Let go, the legs push for about 0.12 s, which presses the board down that much harder, and the body comes undone against a board that the surface holds. Where the board leaves the ground, `leaveGround` adds whatever the legs and the body have put in by then, so a jump let go too late at a lip is a smaller one, and one let go in the air is none.
+
+A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
+
 ## Snow pile
 
 A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
@@ -90,6 +96,7 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 `core/RiderPose.h` turns `State` and the inputs into a position and rotation for every bone, so the body always shows what the physics is doing. It only reads the simulation. There are no clips to disagree with it:
 
 - **Riding:** lean, edge, twist, slip, load, strain, switch and air time blend continuously into hips, spine, head and hand targets. Those trail on springs, the feet are fixed to the board, and the scarf is simulated.
+- **Scarf:** two tails of cloth in `hangScarf()`. The wind of the ride grows with speed: they hang when slow, trail at 30 km/h, and stand back and snap flat out, with gusts.
 - **Speed:** `lowAt(speed)` in `BoardSim.h` is how far down into a careful crouch people go, none up to 3 m/s and all of it, 27 cm at the hips, at 15. It comes from ankles, knees and hips with the back fairly straight, and the hands go out over nose and tail. A rider at work also gets something out of it (`State::low`): bent legs let the board move under them, so a sudden sideways push reaches the body up to 0.4 s later. A steady one gets through in full, so lean and edge have to match as much as ever, and one who does nothing gets no help. Without it the same unsteady hands fell 3 to 6 times as often at 60 km/h as at 20.
 - **The board** has camber at rest and springs back to it in the air. Weight presses it flat, and on edge it bows by the sidecut's depth times how steeply it is tipped, so its whole curved side meets the snow. `Figure::flex` is that bend in metres. The nose and tail bones turn about the middle, and the model is weighted to them in proportion to distance, which makes an even curve. `boardCamber` and `boardContact` must match the model.
 - **The board is springy:** `core/BoardFlex.h` moves the nose, the tail and the twist each on their own, on top of `Figure::flex`. A sudden load slaps the ends up and they ring for about half a second, bumps lift the end that is on them, `State::press` bends the end that is stood on and rocks the board onto it, `Input::twist` twists it between the feet, and a skid makes it chatter, most on ice.
@@ -109,6 +116,7 @@ The model itself is not in this repository.
 
 `core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits close behind and looks over the rider's head, with the board near the bottom of the picture, so most of what shows is still to come. When trees crowd the way ahead, or the ground hides it from there, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
 
+- The faster the ride, the wider the lens (60 to 74 degrees from top to bottom) and the nearer the eye is to the snow. Dials: `wider`, `nearer`, `fastFrom`, `fastBy`.
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - Some trees can't be stepped round, in thick woods or when a fallen rider lies under one. `thinX`, `thinY` and `thin` name the tree the host should draw thinner, one at a time and starting a moment before it covers the rider.
 - A fallen rider stays in the middle.
@@ -137,6 +145,8 @@ The model itself is not in this repository.
 - **The nose:** weight forward sinks the leading half. Once snow runs over the raised tip it drags, by speed and by how deep the tip is, and the rider goes over it: `Fall::OverNose`. In 0.2 m (`surfaces::medium`) a centred rider does not lose the nose. The deeper it is past about 0.3 m, the more surely they do unless they sit back, and sitting too far back is a brake.
 - **Warnings:** `noseWarning()` is felt well before the fall, as spray over the nose, a dragging sound, slow drumming in both triggers and the arms going back.
 - `foreFor()` is where a scripted rider should keep their weight.
+
+"Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 6.5 g, or a drop of about 1.5 m onto the flat: a landing that falls away as steeply as the rider comes down keeps that to about 1 m. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. Let go of a jump just below it and the push, square to the wall, brings them back in.
 
 "Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
 
@@ -191,10 +201,10 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 4 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 6 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
-- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, and for the low stance nothing but its line in `apply`.
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, and for the faster ride the same (`ridePace` stays).
 
 ## Browser page
 
@@ -221,11 +231,15 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 
 **How deep it looks.** `SnowTuning::strength` sets how deep groomed snow gives way, `settled` how far a rider is drawn into soft snow, and `slump` and `lumps` how wide and torn a deep track is. `snow.hlsl` draws a track by the light in it: the wall toward the sun shades the floor, and the far wall and the bank are lit. `Trails.h` draws the far-off ribbon from the same cross-section (`Snow::section`) and the same tones, so a track does not change as you ride up to it. Change both together.
 
+**Brush marks.** Flying snow and tracks are painted with two pictures, `splats.png` (sixteen marks flying to the right) and `bristles.png` (dry strokes that tile). `spray.hlsl` picks a mark, a size and white, ink or wash for each clump, by its number, volume and age. It never changes where the snow goes or how much there is. Marks dry away from their thin ends and never fade, because faded marks look like smoke. In `snow.hlsl` a track near the rider is laid on in strokes that run along it, as many as give the tone it would have as a plain wash, so it still matches the ribbon in `Trails.h` further off. The marks in `Look` are plain stand-ins made from random numbers. The game's own are painted and stay out of this repository: `tools/paint_brushes.py` makes them from scans, into `BoardSim/data/private` for the page and `SourceArt/brush` for Unreal.
+
 ## Sound
 
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
+
+The wind of the ride is two loops, *wind* and, from about 7 m/s, the higher *rush*. They grow with speed all the way up to `windFull`, both sharpen (`windPitch`) and swell a little out of step, and they open up in the air. A warning turns them down by two thirds within a quarter of a second, and a held edge by up to a quarter, so they never cover the board.
 
 Deep snow has a loop of its own, *powder*, and *sinking* while the board goes deeper (`State::plunge`). *Sweeping* is the tail swung round the front foot: turning faster than the ride is curving. *Crossed* is a track going by underneath, once for each knock. For that, pass `Snow::jolt` as the last argument of `update`.
 
@@ -290,7 +304,7 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 
 ## Lessons
 
-`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. The last lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. One lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. The last one is about the jump button: hop, hop over a painted line, then wind up and land half a turn. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
 
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
@@ -320,4 +334,4 @@ The project in the repository root (Unreal 5.9) runs this physics and these cour
 
 `tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
 
-Materials, models and the ink pass are set in Project Settings > Game > Ride Look. The models are not in this repository: put them in `SourceArt/rider` and `SourceArt/trees`, then run `Look/make_look.py` to import them. The `RiderModelMatchesPose` test checks that the import is the right way round and the right size. `-course=1` to `-course=4` picks the first course.
+Materials, models and the ink pass are set in Project Settings > Game > Ride Look. The models are not in this repository: put them in `SourceArt/rider`, `SourceArt/trees` and `SourceArt/brush`, then run `Look/make_look.py` to import them. The `RiderModelMatchesPose` test checks that the import is the right way round and the right size. `-course=1` to `-course=4` picks the first course.

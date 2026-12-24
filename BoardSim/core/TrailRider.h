@@ -19,7 +19,8 @@ public:
     void start(const Trail& t, double from = 0) { trail = &t; at = from; feet_ = lean_ = 0; }
     bool finished() const { return trail && at >= double(trail->points.size()) - 12; }
 
-    Input ride(const State& s, const Tuning& tune, double dt) {
+    Input ride(const State& now, const Tuning& tune, double dt) {
+        const State s = unhurried(now, tune.pace);
         const auto& p = trail->points;
         const int last = int(p.size()) - 1;
         // Where the rider is along the trail.
@@ -36,7 +37,7 @@ public:
         // Turn as the trail is about to, and steer off any distance and angle from it. The body
         // takes about a third of a second to get into a turn, so look that far ahead.
         const auto spot = [&](int i) { return p[size_t(std::max(0, std::min(last, i)))]; };
-        const int soon = best + int(speed * habits.preview);
+        const int soon = best + int(speed * habits.preview * tune.pace);
         const auto a = spot(best - 2), b = spot(best + 2);
         const double l = std::max(1e-6, std::hypot(b.x - a.x, b.y - a.y));
         const double fx = (b.x - a.x) / l, fy = (b.y - a.y) / l;

@@ -87,7 +87,7 @@ static void place(double x, double y, const Vec3& heading, double speed) {
 }
 static void resetRide() {
     LessonStart from;
-    from.x = 0; from.y = course->startY; from.speed = 2;
+    from.x = 0; from.y = course->startY; from.speed = 2 * ridePace;
     if (lessons.current() >= 0) {
         lessons.goofy = menu.settings.goofy;
         lessons.stick = &stick;
@@ -193,7 +193,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
-    const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping()}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
@@ -230,9 +230,10 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
-EXPORT(sounds) double* sounds() {  // a level for each loop, then pitch, then each hit
+EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, then each hit
     double* p = std::copy(std::begin(sound.level), std::end(sound.level), out);
     *p++ = sound.pitch;
+    *p++ = sound.windPitch;
     std::copy(std::begin(hits), std::end(hits), p);
     std::fill(std::begin(hits), std::end(hits), 0.0);
     return out;
@@ -261,10 +262,10 @@ EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
 EXPORT(snowJolt) double snowJolt() { return snow.jolt; }  // how hard a rut just knocked the board
 EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
-EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity
+EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity to paint it along
     static float list[Snow::maxGrains * 9];
     float* p = list;
-    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.vel.x, g.vel.y, g.vel.z}) *p++ = float(v);
+    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.stroke().x, g.stroke().y, g.stroke().z}) *p++ = float(v);
     return list;
 }
 EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
@@ -279,6 +280,7 @@ EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, f
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
+EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
 EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
 EXPORT(half) double half(double x) { return course->trackHalf(x); }
@@ -551,6 +553,7 @@ EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiHold) void uiHold(int down) { menuIn.holding = down != 0; }  // the key for getting up
+EXPORT(uiHoldJump) void uiHoldJump(int down) { menuIn.jumping = down != 0; }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;

@@ -200,7 +200,7 @@ void ATestCourse::BuildHill()
 			for (int32 J = 0; J <= Across; ++J)
 			{
 				const double X = Start + I, Y = J - Side;
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, 0));
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y))));
 				if (I < Along && J < Across)
 				{
 					const int32 A = I * (Across + 1) + J;

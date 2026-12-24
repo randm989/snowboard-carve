@@ -20,6 +20,7 @@ namespace Paint
 	static double fmod(double A, double B) { return std::fmod(A, B); }
 	static double min(double A, double B) { return FMath::Min(A, B); }
 	static double floor(double V) { return std::floor(V); }
+	static double smoothstep(double A, double B, double V) { V = saturate((V - A) / (B - A)); return V * V * (3.0 - 2.0 * V); }
 #define float double
 #include "../../Look/spray.hlsl"
 #undef float
@@ -204,7 +205,7 @@ void ASnowCover::LayPatch(const board::Course& Course)
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			Points.Add(FVector(X, Y, Course.snowTop(X, Y)) * 100.0);
 			// Blue is packed snow, as on the mountain's own tiles.
-			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(Course.mountain ? 255.0 * Course.mountain->shown(X, Y) : 0.0)));
+			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y))));
 		}
 	}
 	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };
@@ -266,10 +267,10 @@ void ASnowCover::PaintSpray(const FVector& Eye)
 			Clump.X = FMath::Min(Clump.X, FVector::Distance(Eye, Centre) * 0.0033);
 			const FVector Toward = (Eye - Centre).GetSafeNormal();
 			// Drawn out along its flight, as the eye sees it.
-			const FVector Going(Grain.vel.x, Grain.vel.y, Grain.vel.z);
+			const FVector Going(Grain.stroke().x, Grain.stroke().y, Grain.stroke().z);
 			Across = FVector::VectorPlaneProject(Going, Toward).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector ^ Toward) * Clump.X * 50.0;
-			Over = (Toward ^ Across) / Paint::ClumpStretch(Going.Size(), Id);
-			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Id));
+			Over = (Toward ^ Across) / Paint::ClumpStretch(Grain.volume * 1000.0, Going.Size(), Id);
+			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Grain.volume * 1000.0, Id));
 			Color = FColor(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
 		}
 		for (int32 Corner = 0; Corner < 4; ++Corner)

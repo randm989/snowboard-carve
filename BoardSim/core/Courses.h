@@ -12,6 +12,7 @@
 #include "levels/LongCarve.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
+#include "levels/BigPark.h"
 #include "levels/Powder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
@@ -20,7 +21,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark };
 
 struct Level {
     CourseId id;
@@ -44,6 +45,7 @@ inline constexpr Level levels[] = {
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
 };
@@ -134,6 +136,8 @@ public:
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
             if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
+        for (const Table& t : l_.tables) z += stands(t, x, y);
+        for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         return z + shapes_.at(x, y);
     }
 
@@ -205,6 +209,8 @@ public:
         return s;
     }
 
+    // How strongly to draw snow that others have packed, 0..1.
+    double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : dugAt(x, y).packed; }
     // How icy the hill is, 0..1, for drawing.
     double iceAt(double x, double y) const {
         if (mountain) return mountain->iceAt(x, y);
@@ -248,7 +254,15 @@ private:
         d.packed = share * run_.packed(out, slope);
         return d;
     }
-    TreeRunShape run_;
+    static TreeRunShape easier() {  // the level is there to learn on, so its walls are softer than the mountain's
+        TreeRunShape r;
+        r.tread = 0.50;
+        r.dig = 0.32;
+        r.bend = 1.5;
+        r.side = 0.36;
+        return r;
+    }
+    TreeRunShape run_ = easier();
 
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));
@@ -258,6 +272,20 @@ private:
     static double rim(double y) {
         const double out = std::fabs(y) - (halfWidth - 7), curved = 10, steep = 0.35;
         return out <= 0 ? 0 : out < curved ? steep * out * out / (2 * curved) : steep * (out - curved / 2);
+    }
+
+    static double stands(const Table& t, double x, double y) {
+        if (x <= t.x0 || x >= t.foot) return 0;
+        const double u = (x - t.x0) / (t.lip - t.x0), along = u < 1 ? u * u : 1 - ease((x - t.knuckle) / (t.foot - t.knuckle));
+        return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / t.side));
+    }
+    static double stands(const Pipe& p, double x, double y) {
+        if (x <= p.x0 || x >= p.x1) return 0;
+        const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.grow);
+        const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(steep);
+        if (out <= 0) return 0;
+        if (out < wide) return p.radius - std::sqrt(p.radius * p.radius - out * out);
+        return p.radius * (1 - std::cos(steep)) * (1 - ease((out - wide - p.deck) / 9));
     }
 
     static double cover(const Patch& p, double x, double y) {

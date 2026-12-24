@@ -68,7 +68,7 @@ struct Terraces : Plain {
         f.find({"Hedge and Ditch", false, 16, 3100, 4350, -1, run, 1850, 0, 0, 0.14, 38, 0.053, {{3700, 1810}}});
         f.find({"Among the Rows", false, 30, 3160, 4850, f.trail("Old Church Road"), -1, 0, 2570, 0, 0.14, 44, 0.045, {{3560, 2560}, {4000, 2560}, {4500, 2530}}});
         f.find({"Down the Fields", false, 34, 3950, 5250, run, -1, 0, 1840, 0, 0.16, 44, 0.050, {{4500, 1790}}});
-        f.find({"Taken Back", false, 18, 4400, 5930, run, -1, 0, 2370, 0, 0.14, 42, 0.047, {{4950, 2280}}});
+        f.find({"Taken Back", false, 18, 4400, 5930, run, -1, 0, 2370, 0, 0.14, 46, 0.038, {{4950, 2280}}});
         f.find({"Evensong", false, 12, 4700, 5940, f.trail("Old Church Road"), run, 0, 0, 0, 0.14, 46, 0.054, {{5300, 2480}}});
         f.find({"Drystone", false, 40, 4650, 5940, f.trail("Headland"), -1, 0, 1680, 0, 0.15, 74, 0.030, {{5200, 1640}}});
         f.find({"Gleaner", false, 14, 4500, 5900, f.trail("The Far Acre"), -1, 0, 2540, 0, 0.13, 41, 0.052, {{5100, 2600}, {5560, 2550}}});

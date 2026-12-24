@@ -41,6 +41,9 @@ struct Grain {
     double volume = 0;  // m^3
     double age = 0;     // s
     uint32_t id = 0;    // steady for its whole flight, to pick a shape by
+    Vec3 thrown;        // how it set off, m/s
+    // Along which it is painted. Fine snow stops at once, and keeps the way it was thrown.
+    const Vec3& stroke() const { return mist() ? thrown : vel; }
     bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
 };
 
@@ -132,7 +135,7 @@ public:
         const double speed = length(s.vel), rise = s.airborne || moved < 1e-4 || moved > 1 ? 0 : (rides_ - was) / std::max(moved, 0.01);
         const double before = climbs_;
         climbs_ = clamp(rise, -tune.steep, tune.steep) * smooth(speed);
-        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / 45));
+        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / (45 * ride.pace)));
         g.rut = rides_ / n.z;
         g.point.z += g.rut;
         // A rut in deep snow is snow that has been pressed already, with less of it left to sink through.
@@ -150,14 +153,14 @@ public:
         follow(s.pos);
         // A board that leaves the snow comes up out of it over a moment. The ride has already moved a
         // board that was in deep snow down to where it lay. A fallen rider stays in deep snow, and settles.
-        if (s.airborne && !airborne_) sink = std::max(0.0, sink - deep_);
+        if (s.airborne && !airborne_ && !s.hopped) sink = std::max(0.0, sink - deep_);
         airborne_ = s.airborne;
         deep_ = s.sink;
         const double rests = s.fall != Fall::None && !s.airborne ? lying(ground.surface) : 0;
         sink = ground.surface.loose > 0 ? rests + (sink - rests) * std::exp(-dt / (rests > 0 ? 0.25 : 0.08)) : 0;
         // How fast the board is being driven down into the snow. The legs take that up over the
         // same moment that the physics gives them.
-        drive_ = s.airborne ? 0 : std::max(-dot(before_, s.up), drive_ * std::exp(-dt / ride.absorbTime));
+        drive_ = s.airborne ? 0 : std::max({-dot(before_, s.up), s.spring, drive_ * std::exp(-dt / ride.absorbTime)});
         before_ = s.vel;
         // Everything the ground pushes back with, sideways as well as up.
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
@@ -692,7 +695,7 @@ private:
     void throwGrain(const Vec3& pos, const Vec3& vel, double volume) {
         Grain g;
         g.pos = pos;
-        g.vel = vel;
+        g.vel = g.thrown = vel;
         g.volume = volume;
         g.id = ++nextId_;
         grains.push_back(g);

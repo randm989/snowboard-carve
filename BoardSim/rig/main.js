@@ -131,14 +131,10 @@ if (rimed > 0.0) {
 #else
 vThin = 0.0;
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin; varying vec3 vLimb;')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vThin; varying vec3 vLimb;\n#undef saturate\n${HLSL} ${growSource}`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if (vThin > 0.0) { // a dry brush: broken strokes along the branches, that stay on the tree as the camera moves
-  vec2 at = vec2(atan(vLimb.z, vLimb.x) * 13.0 + length(vLimb.xz) * 1.5, vLimb.y * 9.0 - length(vLimb.xz) * 2.0), cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
-  #define DRY(o) fract(sin(dot(cell + o, vec2(12.9898, 78.233))) * 43758.5453)
-  float dry = mix(mix(DRY(vec2(0.0)), DRY(vec2(1.0, 0.0)), f.x), mix(DRY(vec2(0.0, 1.0)), DRY(vec2(1.0)), f.x), f.y);
-  if (dry < vThin * 0.84) discard;
-}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
+if (vThin > 0.0 && Held(vec3(vLimb.x, vLimb.z, vLimb.y)) < vThin * 0.84) discard;
+`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
 }; m.customProgramCacheKey = () => 'tree' + frost + !!grows; return m; };
 const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5'), growInk = treeMaterial('1.25', true);
 const TREES = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'], SWAPS = [0.30, 0.12]; // the shares of the picture where a tree changes shape
@@ -162,18 +158,19 @@ const MOUNTAIN = mountain.id;
 // A grid over a rectangle of the course, following `heightAt`.
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
-  const pos = [], ice = [], idx = [], rim = skirt ? 1 : 0;
+  const pos = [], ice = [], worn = [], idx = [], rim = skirt ? 1 : 0;
   for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
     const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
     const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
     pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
-    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
+    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); worn.push(material === snowMat ? sim.wornAt(x, y) : 0); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
   }
   const row = ny + 1 + 2 * rim;
   for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
   let geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('ice', new THREE.Float32BufferAttribute(ice, 1));
+  geo.setAttribute('worn', new THREE.Float32BufferAttribute(worn, 1));
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();
@@ -305,6 +302,7 @@ function drawMarks() {
   for (let i = 0; i < sim.lessonMarkCount(); i++) {
     const [kind, x, y, length, width] = doubles(sim.lessonMark(i), 5), x0 = x - length / 2, x1 = x + length / 2, y0 = y - width / 2, y1 = y + width / 2, w = 0.3;
     flag(x0, y0); flag(x0, y1);
+    if (kind === 2) strip(x0, x1, y0, y1); // a line to hop over
     if (kind !== 0) continue; // a gate is only its two poles
     flag(x1, y0); flag(x1, y1);
     strip(x0, x0 + 3 * w, y0, y1); strip(x1 - 3 * w, x1, y0, y1); // wide enough to see from the start
@@ -492,7 +490,7 @@ function lookAround(s) {
   if (name) ui.found(name);
 }
 
-const HEARD = 25; // what sim.sounds() gives: 11 loops, pitch and 13 hits
+const HEARD = 27; // what sim.sounds() gives: 12 loops, two pitches and 13 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
@@ -525,11 +523,11 @@ function runFilm() {
 }
 
 // The menus go first: they say whether the ride moves.
-const QUIET = new Array(HEARD).fill(0); QUIET[11] = 1; // no loops, at normal pitch
+const QUIET = new Array(HEARD).fill(0); QUIET[12] = QUIET[13] = 1; // no loops, at normal pitch
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
-  ui.hold(keys.has(ui.settings.keys[6]));
+  ui.hold(keys.has(ui.settings.keys[6]), keys.has(ui.settings.keys[9]));
   const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();

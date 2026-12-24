@@ -805,7 +805,7 @@ private:
 
     // ---------- bears ----------
     // Not where people learn, nor among the park's metal and gates.
-    bool hasBears() const { return course.id != CourseId::BunnyHill && course.id != CourseId::FallingLeaf && course.id != CourseId::Park && course.id != CourseId::BoarderCross; }
+    bool hasBears() const { return course.id != CourseId::BunnyHill && course.id != CourseId::FallingLeaf && course.id != CourseId::Park && course.id != CourseId::BigPark && course.id != CourseId::BoarderCross; }
     bool wild(double x, double y) const {
         if (!clear(x, y) || length(fall(x, y)) > 0.75) return false;
         return course.mountain ? course.mountain->groomed(x, y) < 0.05 : std::fabs(y - course.trackCentre(x)) > 7;

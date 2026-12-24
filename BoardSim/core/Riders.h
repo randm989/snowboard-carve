@@ -47,8 +47,8 @@ struct RidersTuning {
     double far = 150, farther = 270;  // and where new ones begin, out of the way
     double curious = 9;               // m within which a resting rider looks at the player
     double bump = 0.75;               // m between two riders who touch
-    double hard = 4.0;                // m/s between them that knocks somebody over
-    double firm = 5.5, firmEasy = 8;  // and the player, who keeps their feet more easily, most of all on the easy runs
+    double hard = 4.0 * ridePace;                // m/s between them that knocks somebody over
+    double firm = 5.5 * ridePace, firmEasy = 8 * ridePace;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
     double room = 5;                  // m that people try to leave beside the player's way
     double live = 30;                 // m from the camera within which shadows are cast and not laid flat
@@ -280,7 +280,7 @@ private:
         case CourseId::TopToBottom: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
-        case CourseId::Frost: case CourseId::BoarderCross: return 0.65;
+        case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
         case CourseId::TreeRun: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
@@ -294,7 +294,7 @@ private:
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::TopToBottom: n = 7; break;
-        case CourseId::Park: n = 5; break;
+        case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
         case CourseId::Gully: case CourseId::Wall: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
@@ -334,6 +334,10 @@ private:
         }
         // In the park rock lies between the boxes, which the run follows, and the jumps: 0 is one and 12 the other.
         if (course.id == CourseId::Park) return mix(middle(p, x), 6, clamp(p.offset / 12, 0, 1));
+        if (course.id == CourseId::BigPark) {  // there 12 is the boxes, until both ways meet above the pipe
+            const double t = clamp((x - 245) / 115, 0, 1);
+            return mix(middle(p, x), mix(-10, middle(p, x), t * t * (3 - 2 * t)), clamp(p.offset / 12, 0, 1));
+        }
         const double wide = std::max(0.5, half(x) - 1.5);
         return middle(p, x) + clamp(p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase), -wide, wide);
     }
@@ -453,7 +457,7 @@ private:
         }
         const Ground g = course.sample(x, y);
         const double next = p.inWoods ? middle(p, x + 2) : lane(p, x + 2);
-        p.sim.reset(g.point, onPlane({2, waiting ? 0 : next - y, 0}, g.normal), waiting ? 0 : std::min(6.0, speedOf(p) * 0.7));
+        p.sim.reset(g.point, onPlane({2, waiting ? 0 : next - y, 0}, g.normal), waiting ? 0 : ridePace * std::min(6.0, speedOf(p) * 0.7));
         p.sim.s.up = g.normal;
         p.before = g.point;
         steerWith(p);
@@ -520,6 +524,7 @@ private:
     }
 
     // ---------- how they ride ----------
+    // In the ride's own time, like all of Pilot's speeds. ridePace times that is what they do over the snow.
     double speedOf(const Person& p) const {
         const Nature& n = p.nature;
         double v = mix(4.6, 11.5, n.skill) * mix(0.72, 1.4, n.nerve) * mix(0.82, 1.1, p.energy) * mix(0.7, 1.06, p.heart) * mix(1.2, 0.95, n.turns);
@@ -540,8 +545,9 @@ private:
         const Nature& n = p.nature;
         const double x = p.sim.s.pos.x, room = std::max(0.5, half(x) - 2), v = speedOf(p);
         p.leg = p.random(5, 13);
-        if (course.id == CourseId::Park) {  // jumps down the right, boxes down the left: whichever the player is not on
-            p.offsetTo = me_.pos.y < (middle(p, me_.pos.x) + 6) / 2 ? 12 : 0;
+        if (course.id == CourseId::Park || course.id == CourseId::BigPark) {  // jumps down the right, boxes down the left: whichever the player is not on
+            const bool left = me_.pos.y < (course.id == CourseId::Park ? (middle(p, me_.pos.x) + 6) / 2 : -1);
+            p.offsetTo = left == (course.id == CourseId::Park) ? 12 : 0;
             p.swingTo = 0;
         } else {
             p.swingTo = std::min(mix(0.3, 8.5, n.turns) * p.random(0.75, 1.15), 0.7 * room);
@@ -674,7 +680,7 @@ private:
             if (int(p.since * 4) != int((p.since - dt) * 4)) { k = skillOf(p); if (p.pupil) k.speed = keepUp(p); }
             // The unsure turn the board across and slide until it feels slow again.
             p.scrub = v < 2.6 ? 0 : p.scrub - dt;
-            if (v > 13 && v > 1.35 * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
+            if (v > 13 * ridePace && v > 1.35 * ridePace * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
             p.pilot->halt = p.wantsStop || p.scrub > 0;
             p.hands = (*p.pilot)(s, dt);
         }
@@ -720,7 +726,7 @@ private:
     }
     // Far from the player people slide along the line they mean to ride, at the pace and lean it takes.
     // Every fourth step looks at the ground, and in between they go straight on.
-    bool canGlide(const Person& p) const { return !p.inWoods && course.id != CourseId::Park && course.id != CourseId::BoarderCross && course.id != CourseId::TreeRun; }
+    bool canGlide(const Person& p) const { return !p.inWoods && course.id != CourseId::Park && course.id != CourseId::BigPark && course.id != CourseId::BoarderCross && course.id != CourseId::TreeRun; }
     void rest_(Person& p) {
         State& s = p.sim.s;
         if (p.gliding || !canGlide(p) || p.doing != Doing::Ride || s.airborne || s.fall != Fall::None || s.slipAngle > 0.35) return;
@@ -742,9 +748,11 @@ private:
         State& s = p.sim.s;
         if (--p.tick < 0) {
             p.tick = 3;
-            const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : p.pupil ? keepUp(p) : speedOf(p);
-            double v = length(s.vel);
-            v = std::max(0.0, v + clamp(want - v, -2.5 * t, 1.6 * t));
+            const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : ridePace * (p.pupil ? keepUp(p) : speedOf(p));
+            // Over the ground as seen from above. The length down the slope is more, and stepping that far
+            // each time would make them faster at every step.
+            double v = flat(s.vel);
+            v = std::max(0.0, v + clamp(want * s.up.z - v, -2.5 * t, 1.6 * t));
             const double side = (lane(p, x + 1) - lane(p, x - 1)) / 2 + clamp((lane(p, x) - s.pos.y) / 8, -0.5, 0.5);
             const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
             const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);
@@ -752,7 +760,7 @@ private:
             if (v > 0.3) s.heading = onPlane(s.vel, g.normal) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, g.normal))));
             s.up = g.normal;
             s.yawRate = v > 0.3 ? turn / t : 0;
-            s.sideForce = v * s.yawRate / 9.81;
+            s.sideForce = v * s.yawRate / (9.81 * ridePace * ridePace);
             const double lean = clamp(1.2 * std::atan(s.sideForce), -0.9, 0.9);
             s.lean += (lean - s.lean) * t / 0.15;
             s.edge = s.balancedLean = s.leanTarget = s.lean;
@@ -803,7 +811,7 @@ private:
             if ((p.pop -= dt) > 0) return;
             if (s.airborne || s.strain > 0.6) return;
             const double strong = mix(1.7, 3.1, p.nature.skill) * p.random(0.75, 1.1);
-            s.vel = s.vel + s.up * strong;
+            s.vel = s.vel + s.up * (strong * ridePace);
             s.airborne = true;
             s.airTime = s.load = s.pile = 0;
             s.leanRate *= 0.3;
@@ -979,7 +987,7 @@ private:
         if (behind) {
             p->nature.skill = std::max(p->nature.skill, 0.6);
             p->nature.nerve = std::max(p->nature.nerve, 0.55);
-            p->sim.s.vel = p->sim.s.heading * std::min(12.0, std::max(speedOf(*p), pace_ + 2));
+            p->sim.s.vel = p->sim.s.heading * std::min(12.0 * ridePace, std::max(speedOf(*p) * ridePace, pace_ + 2));
             plan(*p);
             steerWith(*p);
         } else if (random() < 0.3 && people_.size() > 1) {

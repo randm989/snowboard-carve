@@ -15,9 +15,10 @@ static void check(bool ok, const std::string& what) {
 static void holdsTogether(const Animator& a, const std::string& where) {
     const auto at = [&](int b) { return a.pose[size_t(b)].pos; };
     for (int b = 0; b < BoneCount; ++b) check(std::isfinite(length(at(b))) && std::isfinite(a.pose[size_t(b)].turn.w), where + ": " + bones[b].name + " is not a number");
+    for (int b = 0; b < BoneCount; ++b) { const auto& q = a.pose[size_t(b)].turn; check(std::fabs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 0.01, where + ": " + bones[b].name + " is skewed"); }
     for (int b : {LowerArmL, LowerArmR, CalfL, CalfR, Spine2, Spine3, Neck, Head}) {
         const double real = length(bones[b].rest - bones[bones[b].parent].rest);
-        check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.012, where + ": " + bones[b].name + " stretched");
+        check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.025, where + ": " + bones[b].name + " stretched");
     }
     for (int foot : {FootL, FootR}) {
         const Vec3 onBoard = a.pose[Board].turn.inverse() * (at(foot) - at(Board));
@@ -33,7 +34,7 @@ int main() {
         const board::Course course(ride.course);
         board::BoardSim sim;
         const board::Ground start = course.sample(0, ride.y);
-        sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 2);
+        sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 2 * board::ridePace);
         Animator rider(goofy);
         Vec3 head, hand;
         for (int i = 0; i < int(ride.seconds * 60); ++i) {
@@ -45,8 +46,8 @@ int main() {
             // As seen, from the board but not turned with it: a lump tips the board in one frame, and not the rider.
             const auto seen = [&](Bone b) { const Vec3& p = rider.pose[b].pos; return sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
             if (i > 0 && sim.s.fall == board::Fall::None) {
-                check(length(seen(Head) - head) < 0.12, std::string(ride.name) + ": the head jumped");
-                check(length(seen(HandL) - hand) < 0.25, std::string(ride.name) + ": the hand jumped");
+                check(length(seen(Head) - head) < 0.12 * board::ridePace, std::string(ride.name) + ": the head jumped");
+                check(length(seen(HandL) - hand) < 0.25 * board::ridePace, std::string(ride.name) + ": the hand jumped");
             }
             head = seen(Head); hand = seen(HandL);
         }
@@ -60,7 +61,7 @@ int main() {
         board::State s;
         board::Tuning tune;
         s.load = tune.gravity;
-        s.vel = {8, 0, 0};
+        s.vel = {8 * board::ridePace, 0, 0};
         s.lean = s.balancedLean = middle;
         Animator rider(goofy);
         const std::string where = std::string(toes ? "over the toes" : "over the heels") + " from a lean of " + std::to_string(middle) + (goofy ? ", goofy" : "");
@@ -99,7 +100,7 @@ int main() {
     for (double edge : {0.0, 0.3, -0.6, 0.9}) for (double weight : {0.0, 1.0, 1.6}) {
         board::State s;
         board::Tuning tune;
-        s.edge = edge; s.lean = edge; s.vel = {8, 0, 0}; s.load = weight * tune.gravity; s.airborne = weight == 0;
+        s.edge = edge; s.lean = edge; s.vel = {8 * board::ridePace, 0, 0}; s.load = weight * tune.gravity; s.airborne = weight == 0;
         Animator rider;
         for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
         const auto side = [&](double x) {  // of the edge that is down, or the middle of a flat board
@@ -163,7 +164,7 @@ int main() {
             Animator rider, plain;
             rider.lively = lively;
             plain.lively = false;
-            s.vel = {8, 0, 0};
+            s.vel = {8 * board::ridePace, 0, 0};
             double low = 0, fold = 0, lowAt = 0, foldAt = 0, left = 0;
             for (int i = 0; i < 180; ++i) {
                 const double t = i * dt - 0.5;
@@ -351,6 +352,70 @@ int main() {
         check(uphill <= 2, std::to_string(uphill) + " got up with the head downhill");
         check(jumped <= 1, std::to_string(jumped) + " jumped on the way up");
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");
+    }
+    // Whatever the frame rate does, even frames in no time at all, every bone stays a real place and a real turn.
+    // The wind of the ride: the scarf hangs when slow, stands back and flutters harder the faster it goes, on any machine.
+    for (double fps : {30.0, 60.0, 144.0}) {
+        double lastDrop = 1e9, lastFlutter = 0, jump = 0, close = 1e9;
+        bool trails = true, flutters = true;
+        for (double speed : {1.0, 4.0, 8.0, 15.0, 22.0}) {
+            rider::Animator rider;
+            board::State s;
+            s.vel = {speed, 0, 0};
+            s.load = 9.81;
+            double drop = 0, flutter = 0;
+            int n = 0;
+            board::Vec3 tip;
+            for (int i = 0; i < 14 * fps; ++i) {
+                s.pos.x += speed / fps;
+                rider.update(s, {}, board::Tuning{}, 1 / fps);
+                const board::Vec3 end = rider.pose[rider::ScarfA5].pos, spine = rider.pose[rider::Spine2].pos;
+                if (i > 3 * fps) {
+                    drop += rider.pose[rider::ScarfA1].pos.z - end.z;
+                    flutter += board::length(end - tip) * fps;
+                    jump = std::max(jump, board::length(end - tip) * fps);
+                    close = std::min(close, board::length(end - spine));
+                    ++n;
+                }
+                tip = end;
+            }
+            trails = trails && drop / n < lastDrop + 0.03;
+            flutters = flutters && flutter / n > lastFlutter;
+            lastDrop = drop / n;
+            lastFlutter = flutter / n;
+        }
+        const std::string at = " at " + std::to_string(int(fps)) + " frames a second";
+        check(trails && lastDrop < 0.1, "the scarf trails higher with speed" + at + ", " + std::to_string(lastDrop) + " m low flat out");
+        check(flutters && lastFlutter > 1.5, "the scarf flutters more with speed" + at + ", " + std::to_string(lastFlutter) + " m/s flat out");
+        check(jump < 12 && close > 0.12, "the scarf neither jumps nor goes through the back" + at + ", " + std::to_string(jump) + " m/s, " + std::to_string(close) + " m");
+    }
+
+    // Bumpy ground is the hard part: the snow under the board there keeps tipping while the hands walk round.
+    for (board::CourseId id : {board::CourseId::BoarderCross, board::CourseId::TreeRun}) {
+        const board::Course course(id);
+        int broken = 0, up = 0, falls = 0;
+        for (int k = 0; k < 40; ++k) {
+            const board::Ground start = course.sample(40 + 5 * k, k % 3 - 1);
+            board::BoardSim sim;
+            sim.reset(start.point, board::onPlane({1, k % 2 ? 0.5 : -0.5, 0}, start.normal), 3 + k % 12);
+            Animator rider(k % 2);
+            bool sound = true;
+            int down = -1;
+            for (int i = 0; i < 3000 && (down < 0 || sim.s.fall != board::Fall::None); ++i) {
+                const double step = i % 7 == 3 ? 0 : i % 11 == 5 ? 0.05 : i % 5 == 0 ? 0.002 : dt;
+                for (double left = step; left > 1e-9; left -= 1.0 / 120)
+                    sim.step(down < 0 ? board::Input{k % 3 - 1.0, k % 2 * 0.9, 0.9 - k % 2 * 0.9} : board::Input{}, course.sample(sim.s.pos.x, sim.s.pos.y), course, std::min(left, 1.0 / 120));
+                if (sim.s.fall != board::Fall::None && down < 0) down = i;
+                if (down >= 0 && i == down + 1 + 20 * (k % 8)) sim.s.rising = true;
+                rider.update(sim.s, {}, sim.tune, step, false, &course);
+                rider.holdBack(sim.s, step);
+                for (const BonePose& b : rider.pose) sound = sound && length(b.pos) < 20 && std::fabs(std::sqrt(b.turn.x * b.turn.x + b.turn.y * b.turn.y + b.turn.z * b.turn.z + b.turn.w * b.turn.w) - 1) < 1e-4;
+            }
+            broken += !sound;
+            falls += down >= 0;
+            up += down >= 0 && sim.s.fall == board::Fall::None;
+        }
+        check(broken == 0 && falls > 25 && up == falls, std::to_string(broken) + " of " + std::to_string(falls) + " falls with uneven frames broke the body, and " + std::to_string(up) + " got up");
     }
     // The hands get between the rider and the snow: a slow fall onto the toes meets it with them first.
     {

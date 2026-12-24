@@ -36,6 +36,8 @@ public:
 	/** Ice and metal. */
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Hard;
 	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Wind;
+	/** The higher part of the wind, which comes in as the ride gets fast. */
+	UPROPERTY(Config, EditAnywhere, Category = "What the board is doing") TSoftObjectPtr<USoundBase> Rush;
 
 	/** Leaning further than the edge holds. */
 	UPROPERTY(Config, EditAnywhere, Category = "Warnings") TSoftObjectPtr<USoundBase> Slipping;

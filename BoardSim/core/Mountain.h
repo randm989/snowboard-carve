@@ -470,7 +470,7 @@ public:
     // Its name, and how many of its sort are found.
     // Where a ride can start: the top, the groomed runs, the way into the bowl, and the lines found so far.
     struct Drop { std::string name; int trail, point; };  // the trail is -1 for the top
-    static constexpr double dropSpeed = 5;
+    static constexpr double dropSpeed = 5 * ridePace;
     std::vector<Drop> drops() const {
         std::vector<Drop> all = {{"The top", -1, 0}};
         for (size_t i = 1; i < trails.size(); ++i) if (trails[i].groomed) all.push_back({trails[i].name, int(i), 0});  // the first run begins at the top

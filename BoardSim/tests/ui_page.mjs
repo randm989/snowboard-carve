@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), notice, menus, newcomer, friend, ghost, friends, moments, falls, lessons, getup, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), notice, menus, newcomer, friend, ghost, friends, moments, falls, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -152,7 +152,7 @@ if (asked('menus')) {
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
-  await down(page, 9); await press(page, 'Enter');
+  await down(page, 10); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape');
 
@@ -322,6 +322,21 @@ if (asked('getup')) for (const pad of [false, true]) {
   s = await rise(page); check(!s.fall && s.lesson.step === 2, `${name}: up again`); await step(page, 50); await shot(page, `getup-3-${name}`);
   s = await ride(page, `(s, t) => { const off = Math.atan2(s.heading.x * s.travel, -s.heading.z * s.travel), up = s.heading.x > 0, k = Math.abs(off) > 0.4 ? 0.25 : 0; return { left: up ? 0 : k, right: up ? k : 0, twist: Math.abs(off) > 0.15 ? Math.max(-0.9, Math.min(0.9, -off * 1.5)) : 0 }; }`, '(s, t) => s.lesson.passed || s.fall', 20);
   check(s.lesson.passed, `${name}: riding off passes it`); await step(page, 90); await shot(page, `getup-4-${name}`); await page.close();
+}
+
+// The lesson on jumping: a hop, one over a painted line, and half a turn.
+if (asked('hop')) for (const pad of [false, true]) {
+  const name = pad ? 'pad' : 'keys', page = await open({ hash: '&lesson=22' });
+  const set = async (on, twist) => { if (pad) await page.evaluate(([on, twist]) => rig.pad({ press: on ? [0] : [], twist: on ? twist : 0 }), [on, twist]); else for (const key of twist ? ['Space', 'q'] : ['Space']) await page.keyboard[on ? 'down' : 'up'](key); };
+  const hop = async (frames, twist = 0, picture) => { await set(true, twist); await step(page, frames); if (picture) await shot(page, `${picture}-${name}`); await set(false, twist); return step(page, 1); };
+  let s = await step(page, 30); await shot(page, `hop-1-${name}`);
+  await hop(30); s = await step(page, 12); check(s.airborne, `${name}: letting go hops`); s = await step(page, 45); check(s.lesson.step === 1, `${name}: which is the first step`);
+  const line = 48; // m from the top; the sim's x is -z here
+  for (let i = 0; i < 400 && -s.pos.z < line - 9; i++) s = await step(page); await shot(page, `hop-line-${name}`);
+  await set(true, 0); for (let i = 0; i < 200 && -s.pos.z < line - 0.6 - s.speed * 0.25; i++) s = await step(page); await set(false, 0);
+  await step(page, 14); await shot(page, `hop-over-${name}`); s = await step(page, 45); check(s.lesson.step === 2, `${name}: over the line`);
+  await hop(40, -1, 'hop-wind'); await step(page, 12); await shot(page, `hop-spin-${name}`); s = await step(page, 60); check(s.lesson.passed && !s.fall && s.travel < 0, `${name}: half a turn, and riding switch`);
+  await step(page, 60); await shot(page, `hop-end-${name}`); await page.close();
 }
 
 if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['learning', 'view=1\n', false], ['pad', 'view=1\n', true]]) {

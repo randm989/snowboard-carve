@@ -8,16 +8,16 @@
 namespace board {
 
 struct TreeRunShape {
-    double tread = 0.50;      // half the width of the flat floor
-    double dig = 0.33;        // how deep the floor lies in the snow
-    double bend = 1.50;       // how far out from the floor the wall steepens
-    double side = 0.36;       // slope of the wall inside a bend and along a straight
+    double tread = 0.40;      // half the width of the flat floor
+    double dig = 0.42;        // how deep the floor lies in the snow
+    double bend = 1.00;       // how far out from the floor the wall steepens
+    double side = 0.45;       // slope of the wall inside a bend and along a straight
     double share = 1.50;      // slope of a bank at its top, against the pull of its bend
-    double steepest = 0.85;   // slope of a bank
+    double steepest = 1.00;   // slope of a bank
     double lift = 0.55;       // how far the tightest banks rise above the snow around
     double roll = 0.06;       // rise between two bends, and fall into each
     double dip = 0.38;        // how far the last dip lies below the floor
-    double lip = 0.30;        // how far the kicker stands above the snow around
+    double lip = 0.36;        // how far the kicker stands above the snow around
     double ramp = 9, into = 13;  // length of the kicker, and of the way down into the dip before it
     double behind = 1.2;      // and of its back
     double reach = 4.6;       // nothing changes further out than this
@@ -41,7 +41,7 @@ struct TreeRunShape {
     // How much of the ground the run decides at `out`, 0 to 1. Further out the hill's own shape comes back.
     double hold(double out) const { return 1 - ease((std::fabs(out) - 2.4) / (reach - 2.4)); }
     // How firmly it is packed there.
-    double packed(double out, double slope) const { return 1 - ease((std::fabs(out) - tread - (out > 0 ? 0.8 + 1.2 * ease((slope - side) / 0.3) : 0.8)) / 0.8); }
+    double packed(double out, double slope) const { return 1 - ease((std::fabs(out) - tread - (out > 0 ? 0.6 + 1.0 * ease((slope - side) / 0.3) : 0.6)) / 0.7); }
 
     // The floor `left` metres before the lip, against the snow around. Behind the lip it falls away.
     double floorAt(double left) const {

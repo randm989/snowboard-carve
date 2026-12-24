@@ -38,6 +38,7 @@ struct Input {
     double right = 0;  // right trigger
     double twist = 0;  // right stick, -1..1: hips and shoulders turning the board under the rider
     double fore = 0;   // left stick up and down, -1..1: 1 leans over the end that leads, -1 sits back from it
+    bool jump = false; // held, the rider gets down for a jump and a twist winds up the body; let go, both come undone
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -79,7 +80,13 @@ inline double lowAt(double speed) {
     return t * t * (3 - 2 * t);
 }
 
+// How fast the whole ride runs against the slope it is on. The hill, the snow and the board work in the ride's own
+// time, which passes this much quicker than the clock, so every speed is higher by as much and the lines, the grip in
+// g, the jumps and the stopping distances are what they were. The rider's feet, body and balance stay in real time.
+inline constexpr double ridePace = 1.25;
+
 struct Tuning {
+    double pace = ridePace;       // see above; 1 is the slope as physics has it
     double gravity = 9.81;
     double maxLean = 0.90;        // full stick, rad
     double maxEdge = 1.05;        // full trigger, rad
@@ -93,7 +100,7 @@ struct Tuning {
     double lowReach = 0.30;       // the most of it that bent legs have room for, in g
     double lowFeels = 0.40;       // how long until a new push is through to the body, s
     double lowTime = 0.5;         // how long a rider takes to get down for the speed, s
-    double balance = 0.476;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
+    double balance = 0.465;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
     double reflexes = 0.35;       // the same for one who touches nothing
     double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
     double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s
@@ -148,6 +155,14 @@ struct Tuning {
     double noseGive = 0.5;        // share of a bump's tilt that a nose with no weight on it takes up
     double noseSoaks = 1.5;       // how much longer it spreads the bump's push over
     double foreP = 18, foreD = 8;
+    // Jumping. The legs push from however far down the rider got, and that gives the speed off the snow.
+    double jumpDown = 0.15;       // how quickly the rider gets down for it, s; a tap gets a little way
+    double jumpReach = 0.21;      // how far the legs push from all the way down, m
+    double jumpPush = 2.0;        // how hard, on top of carrying the rider, in g
+    double windMost = 1.0;        // how far the shoulders turn against the board, rad
+    double windSpeed = 4.0;       // how fast, rad/s
+    double windSpin = 4.6;        // turning speed that the whole rider gets out of each radian, 1/s
+    double windBack = 1;          // 1 spins the way the body comes undone, -1 the way it was twisted; see Trials.h
     // Soft snow. Planing is what 0.36 m^2 of base gets from throwing 130 kg/m^3 of snow downward,
     // with a rider of 80 kg. The rest is chosen for feel.
     double bearing = 1.0;         // load that sinks the board half way through soft snow, in g
@@ -183,6 +198,12 @@ struct State {
     double braced = 0;        // 0 slack, 1 actively working to balance
     double low = 0;           // how far the rider has got down for the speed, 0 to 1
     double sideUsual = 0;     // the sideways push that has got through to the body, m/s^2
+    double coil = 0;          // how far down for a jump, 0 to 1
+    double spring = 0;        // how fast the legs are straightening in one, m/s in the ride's own time, as is `spin`
+    double wind = 0;          // how far the shoulders are twisted against the board for it, rad, positive right
+    double spin = 0;          // turning speed the body has got out of coming undone, rad/s; the board joins in off the snow
+    bool hopped = false;      // the current or last time in the air began with the legs, not only with the ground
+    double spun = 0;          // how far the board has turned since it last left the ground, kept after landing, rad, positive right
     int travel = 1;           // +1 nose first, -1 tail first
     Fall fall = Fall::None;
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
@@ -228,7 +249,9 @@ public:
     void step(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
         const Input hands = s.steady > 0 ? steadied(in, dt) : in;
-        for (int i = 0; i < sub; ++i) advance(hands, g, dt / sub);
+        hurry(1 / tune.pace);
+        for (int i = 0; i < sub; ++i) advance(hands, g, tune.pace * dt / sub, dt / sub);
+        hurry(tune.pace);
         s.rut = s.airborne ? 0 : g.rut;
     }
 
@@ -251,17 +274,26 @@ private:
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     static double sign(double v) { return v < 0 ? -1.0 : 1.0; }
 
+    // Between the speeds that everybody else sees and those in the ride's own time.
+    void hurry(double by) {
+        s.vel = s.vel * by;
+        s.yawRate *= by;
+        s.plunge *= by;
+        s.slip *= by;
+    }
+
     // Somebody who has just got up lands with the board flat and pointing down the hill, and balances for the
     // first two seconds. It gives way to the player's own hands sooner, from the first press on.
     Input steadied(const Input& in, double dt) {
-        const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15;
+        const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15 || in.jump;
         if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
         const double w = smooth(2 * s.steady);
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0)};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump};
     }
 
-    void advance(const Input& in, const Ground& ground, double dt) {
+    // `dt` is in the ride's own time and `real` by the clock, for what the rider's body does.
+    void advance(const Input& in, const Ground& ground, double dt, double real) {
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
         const Vec3 gravity{0, 0, -tune.gravity};
         const double height = dot(s.pos - ground.point, n);
@@ -271,6 +303,7 @@ private:
         if (s.airborne) {
             if (height <= 0) {
                 s.airborne = false;
+                if (!in.jump) s.coil = s.wind = 0;
                 s.sink = std::min(-height, ground.surface.depth);
                 if (s.steady > 0) s.yawRate = 0;  // the hop ends where they meant it to
             }
@@ -278,13 +311,15 @@ private:
             leaveGround();
         }
         if (!s.airborne) {
-            const double raw = support(ground.surface, -dot(gravity, n), -dot(s.vel, n), dt);
+            const double push = legs(in, ground.surface, dt, real);
+            const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt);
             if (s.load < 0) s.load = -dot(gravity, n);
             const double bump = 1 - smooth(-dot(s.vel, n) / 1.5);  // the raised nose can bend over a bump, but does nothing for a landing
             s.load += (raw - s.load) * (1 - std::exp(-dt / (tune.absorbTime * (1 + tune.noseSoaks * overFoot(-1) * bump))));
             if (s.load <= 0) leaveGround();
+            else if (s.spring > 0 && s.coil <= 0) jumpOff(-dot(gravity, n));
         }
-        if (s.airborne) { fly(in, gravity, dt); return; }
+        if (s.airborne) { fly(in, gravity, dt, real); return; }
 
         standOn(n);
         s.vel = onPlane(s.vel, n);
@@ -305,7 +340,7 @@ private:
         if (std::fabs(vLong) > std::max(1.5, 0.7 * speed) && std::fabs(in.lean) < 0.15) s.travel = leadingEnd;
 
         // Feet.
-        moveFeet(in, dt);
+        moveFeet(in, real);
         const double tilt = std::fabs(s.edge);
         const double engaged = smooth(tilt / 0.35);
 
@@ -351,7 +386,7 @@ private:
         // Twist is one foot pushing while the other pulls. It has to beat the friction under the
         // base, which a flat board feels in full and a tilted one hardly at all, and it is weak
         // without body weight and an edge behind it. An edge that is cutting holds its line.
-        const double twist = clamp(in.twist, -1, 1);
+        const double twist = in.jump || s.coil > 0 ? 0 : clamp(in.twist, -1, 1);  // winding up is done above the feet
         const double onEdge = smooth(tilt / 0.15);
         const double evenly = tune.twistFlat + tune.twistLean * std::min(1.0, std::fabs(s.lean) / 0.2)
                               + (1 - tune.twistFlat - tune.twistLean) * onEdge;
@@ -370,13 +405,13 @@ private:
         // is off to one side of the rider. Balancing means pushing on the ground, through the
         // flat base or through grip, so with neither there is little effort to be had.
         const double footing = std::min(1.0, std::max(0.0, 1 - tilt / (tune.hardTilt + tune.softTilt * cut)) + grip / tune.balance);
-        moveBody(in, footing, dt);
+        moveBody(in, footing, real);
         const double perch = tune.halfWidth * clamp(s.edge / 0.06, -1, 1) * (1 - cut);
         // Someone at work gets lower as they speed up. One who does nothing stays as they stand.
-        s.low += (lowAt(speed) * s.braced - s.low) * (1 - std::exp(-dt / tune.lowTime));
+        s.low += (lowAt(speed) * s.braced - s.low) * (1 - std::exp(-real / tune.lowTime));
         // Bent legs let the board move under them, so a push that comes suddenly reaches the body a little later.
         // One that stays gets through in full, so lean and edge have to match as much as ever.
-        s.sideUsual += (sideAcc - s.sideUsual) * (1 - std::exp(-dt / tune.lowFeels));
+        s.sideUsual += (sideAcc - s.sideUsual) * (1 - std::exp(-real / tune.lowFeels));
         const double reach = tune.lowReach * tune.gravity, soaked = s.low * clamp(tune.lowSoaks * (sideAcc - s.sideUsual), -reach, reach);
         const double tipping = (load * (std::sin(s.lean) - perch) - (sideAcc - soaked) * std::cos(s.lean)) / tune.comHeight;
         // Reflexes handle small upsets, but the faster the ride the less they can keep up with.
@@ -384,8 +419,8 @@ private:
         // a moment after they ease off. One who does nothing goes slack.
         const double pace = speed / tune.reflexSpeed;
         const double reflex = tune.reflexLeast + (1 - tune.reflexLeast) / (1 + pace * pace);
-        const double busy = std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
-        s.braced = std::max(busy, s.braced * std::exp(-dt / tune.slackTime));
+        const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
+        s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
         const double limit = footing * absorbs * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
@@ -393,12 +428,12 @@ private:
         // With footing the body swings about planted feet. Without it the feet shoot out and
         // the body spins about its own middle, which has far less inertia.
         const double inertia = tune.bodyInertia + (1 - tune.bodyInertia) * footing;
-        s.leanRate += (tipping + effort) / inertia * dt;
-        s.lean += s.leanRate * dt;
-        balanceAlong(baseAcc, load, dt);
+        s.leanRate += (tipping + effort) / inertia * real;
+        s.lean += s.leanRate * real;
+        balanceAlong(baseAcc, load, real);
 
         s.sideForce = sideAcc / tune.gravity;
-        s.push += (s.sideForce - s.push) * (1 - std::exp(-dt / 0.25));
+        s.push += (s.sideForce - s.push) * (1 - std::exp(-real / 0.25));
         s.balancedLean = std::atan2(sideAcc, load) + perch;
         s.strain = std::fabs(tipping) / limit;
         s.slip = vLat;
@@ -526,11 +561,46 @@ private:
         s.heading = s.heading * (1.0 / length(s.heading));
     }
 
+    // A jump. Held, the rider gets down and twists the shoulders against the board. Let go, the legs push,
+    // which presses the board down that much harder, and the body comes undone, turning against a board that
+    // the surface holds. Returns the push, m/s^2. What it is worth is settled where the board leaves the ground.
+    double legs(const Input& in, const Surface& under, double dt, double real) {
+        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; return 0; }
+        if (in.jump) {
+            s.spring = s.spin = 0;
+            s.coil += (1 - s.coil) * (1 - std::exp(-real / tune.jumpDown));
+            s.wind += clamp(clamp(in.twist, -1, 1) * tune.windMost - s.wind, -tune.windSpeed * real, tune.windSpeed * real);
+            return 0;
+        }
+        if (s.coil <= 0) return 0;
+        const double push = tune.jumpPush * tune.gravity;
+        s.spring += push * dt;
+        const double left = std::max(0.0, 1 - s.spring * dt / (tune.jumpReach * s.coil));
+        s.spin -= tune.windBack * tune.windSpin * s.wind * (1 - left) * std::min(1.0, under.hold + 2 * under.scrape);
+        s.wind *= left;
+        s.coil = left > 0 ? s.coil * left : 0;
+        return push;
+    }
+
+    // The legs are straight. In soft snow the board went down while they pushed, and first has to come up out of it.
+    void jumpOff(double pull) {
+        const double up = s.spring - s.plunge, left = up > 0 ? up * up - 2 * pull * s.sink : 0;
+        if (left <= 0) { s.spring = s.spin = 0; return; }
+        s.sink = s.plunge = 0;
+        s.spring = std::sqrt(left);
+        leaveGround();
+    }
+
+    // Whatever the legs and the body have put into a jump by then goes along, so one let go too late at a lip is a smaller one.
     void leaveGround() {
         s.airborne = true;
         s.airTime = 0;
         s.load = 0;
-        s.vel = s.vel - s.up * s.plunge;
+        s.vel = s.vel + s.up * (s.spring - s.plunge);
+        s.yawRate += s.spin;
+        s.hopped = s.spring > 0;
+        s.spun = 0;
+        s.spring = s.spin = 0;
         s.pos = s.pos - s.up * s.sink;
         s.plunge = s.lift = 0;
         s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = 0;
@@ -539,18 +609,23 @@ private:
     }
 
     // Nothing to push against: spin and tipping carry on from takeoff.
-    void fly(const Input& in, const Vec3& gravity, double dt) {
-        s.airTime += dt;
+    void fly(const Input& in, const Vec3& gravity, double dt, double real) {
+        s.airTime += real;
         s.vel = s.vel + (gravity - s.vel * (tune.airDrag * length(s.vel))) * dt;
         s.pos = s.pos + s.vel * dt;
         if (s.fall != Fall::None) return;
-        moveFeet(in, dt);
-        moveBody(in, 0, dt);
-        s.leanRate += clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate, -tune.airControl, tune.airControl) * dt;
-        s.lean += s.leanRate * dt;
-        s.pitchRate += clamp(tune.foreP * (s.pitchTarget + s.upright - s.pitch) - tune.foreD * s.pitchRate, -tune.airControl, tune.airControl) * dt;
-        s.pitch += s.pitchRate * dt;
+        // They can get down for the next jump already, but there is nothing to push or to turn against.
+        s.coil += ((in.jump ? 1 : 0) - s.coil) * (1 - std::exp(-real / tune.jumpDown));
+        if (!in.jump) s.wind *= std::exp(-real / tune.jumpDown);
+        if (s.coil < 0.01) s.coil = 0;
+        moveFeet(in, real);
+        moveBody(in, 0, real);
+        s.leanRate += clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate, -tune.airControl, tune.airControl) * real;
+        s.lean += s.leanRate * real;
+        s.pitchRate += clamp(tune.foreP * (s.pitchTarget + s.upright - s.pitch) - tune.foreD * s.pitchRate, -tune.airControl, tune.airControl) * real;
+        s.pitch += s.pitchRate * real;
         turn(dt);
+        s.spun += s.yawRate * dt;
         if (std::max(std::fabs(s.lean), std::fabs(s.pitch)) > tune.fallAngle) s.fall = cause();
     }
 
@@ -607,9 +682,18 @@ private:
     }
 };
 
+// The same moment in the ride's own time, for whoever judges it by what an edge or a slope does at a speed.
+inline State unhurried(State s, double by = ridePace) {
+    s.vel = s.vel * (1 / by);
+    s.yawRate /= by;
+    s.plunge /= by;
+    s.slip /= by;
+    return s;
+}
+
 // How plainly the nose can be felt going under, 0 to 1. It comes well before the fall.
 inline double noseWarning(const State& s) {
-    return s.fall != Fall::None ? 0 : std::min(1.0, s.buried * length(s.vel));
+    return s.fall != Fall::None ? 0 : std::min(1.0, s.buried * length(s.vel) / ridePace);
 }
 
 // Where a rider who knows this snow keeps their weight, as Input::fore: centred on anything firm,

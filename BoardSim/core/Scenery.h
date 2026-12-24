@@ -18,13 +18,13 @@ struct Placement { double x, y, z, yaw, scale, tilt; };
 struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are tall firs, 3 young, 4 a twisted pine
 
 // The light that suits a course: which of `daylights`. Banks and jumps want an open sky, so that no
-// rider meets them in shade.
+// rider meets them in shade, and the carved run a low sun that shows its walls.
 inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall };
     switch (id) {
-    case CourseId::Park: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
+    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
     case CourseId::LongCarve: case CourseId::Wall: return Evening;
-    case CourseId::TreeRun: case CourseId::Powder: return Snowfall;
+    case CourseId::Powder: return Snowfall;
     default: return Morning;
     }
 }
