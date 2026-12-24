@@ -578,14 +578,16 @@ private:
     static double lineAt(int i) { return plan(Hop).x + hopFirst + hopApart * i; }  // its middle
     void followJump(const State& s, double dt) {
         crouch_ = s.coil; wound_ = std::fabs(s.wind);
-        if (s.airborne && !hop_.up) { const double coil = hop_.coil; hop_ = {}; hop_.up = true; hop_.by = s.hopped; hop_.coil = coil; hop_.from = s.pos.x; }
+        if (s.airborne && s.hopped && !hop_.up) {  // a bounce on landing is still the same hop
+            const double coil = hop_.coil; hop_ = {}; hop_.up = true; hop_.by = s.hopped; hop_.coil = coil; hop_.from = s.pos.x;
+        }
+        if (hop_.up) hop_.spun = std::fabs(s.spun);
         if (!s.airborne) {
             if (hop_.up) { hop_.up = false; hop_.to = s.pos.x; hop_.landed = 0; judgeHop(); }
             // The legs are straight again by the time the board is off the snow, so keep how far down they were.
             else if (s.coil > 0.02) hop_.coil = std::max(s.coil, hop_.coil * std::exp(-dt / 0.3));
             hop_.landed += dt;
         }
-        hop_.spun = std::fabs(s.spun);
         if (s.coil > 0.5) hop_.note = nullptr;  // the next one is on its way
         for (int i = 0; i < hopLines; ++i) if (view_.step == 1 && s.pos.x > lineAt(i) + hopLine && passed_ < i + 1) {
             passed_ = i + 1;
@@ -717,7 +719,7 @@ private:
     // A fall takes a while to finish, so go back to the last moment the rider could still hold it.
     Fault blame(const State& s) {
         faultSide_ = 0;
-        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 1)) return Fault::HalfSpin;
+        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 2)) return Fault::HalfSpin;
         if (s.fall == Fall::Crumpled) return Fault::HardLanding;
         if (s.fall == Fall::Collided) return Fault::HitSomething;
         if (s.fall == Fall::OverNose) return Fault::NoseUnder;

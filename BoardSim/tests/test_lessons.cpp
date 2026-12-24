@@ -379,7 +379,7 @@ int main(int argc, char** argv) {
         {"drops the edge mid turn", Lessons::HoldHeel, [](const State& s, const LessonView&, double heel, double t) { return t < 1.6 ? carve(s, heel, 0.55) : Want{heel, 0, 0.7, 0}; }, Fault::LetGoEarly},
         {"sideways on the downhill edge", Lessons::Scrub, [](const State& s, const LessonView&, double heel, double t) { return t < 1.4 ? brake(s, heel, 0.25) : Want{-heel, 0.35, 0, 0}; }, Fault::WrongEdge},
         {"goes flat while sideways", Lessons::Scrub, [](const State& s, const LessonView&, double heel, double t) { return t < 1.4 ? brake(s, heel, 0.25) : Want{}; }, Fault::FlatSideways},
-        {"winds up only half way", Lessons::Hop, [](const State& s, const LessonView& v, double heel, double t) { Want w = rideSkill(Lessons::Hop, s, v, heel, t); if (v.step == 2) { w.jump = s.coil < 0.9 && s.spring <= 0; w.twist = heel * 0.5; } return w; }, Fault::HalfSpin},
+        {"winds up only half way", Lessons::Hop, [](const State& s, const LessonView& v, double heel, double t) { Want w = rideSkill(Lessons::Hop, s, v, heel, t); if (v.step == 2) { w.jump = s.coil < 0.9 && s.spring <= 0 && std::fabs(s.spun) < 0.3; w.twist = w.jump ? heel * 0.5 : 0; } return w; }, Fault::HalfSpin},
         {"stays centred in deep snow", Lessons::Soft, [](const State&, const LessonView&, double, double) { return Want{}; }, Fault::NoseUnder},
     };
     for (const Mistake& m : mistakes) if (only < 0 || m.id == only) for (bool goofy : {false, true}) for (bool keys : {false, true}) {
