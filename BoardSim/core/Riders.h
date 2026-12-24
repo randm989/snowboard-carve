@@ -333,7 +333,7 @@ private:
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
         case CourseId::CatTrack: return 0.3;
-        case CourseId::LongCarve: return 0.35;
+        case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::TopToBottom: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
@@ -351,6 +351,7 @@ private:
         case CourseId::Impossible: n = 0; break;  // they only know hills
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
+        case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it
         case CourseId::TopToBottom: n = 7; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;

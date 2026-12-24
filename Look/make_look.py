@@ -127,6 +127,7 @@ float2 at = GetViewportUV(Parameters);
 if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
+dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
 return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, View.ViewForward, float4(Place, PlaceSize), Beckon);
 """
 out = shader(ink, INK, F3,
@@ -138,6 +139,8 @@ out = shader(ink, INK, F3,
              Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
              Night=node(ink, "ScalarParameter", parameter_name="Night", default_value=0.0),
+             # How the land under the rider has turned, as a quaternion, where it folds. All 0 is not at all.
+             Lies=(node(ink, "VectorParameter", parameter_name="Lies", default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA"),
              # A place worth finding, from the eye in metres. AScenery moves it.
              Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
@@ -147,6 +150,75 @@ out = shader(ink, INK, F3,
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
 finish(ink)
+
+# DrawnIn in the collection says which tree is drawn thin, so that the rider behind it shows, and how thin.
+shared_path = HOME + "/PC_Look"
+if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
+    shared = unreal.load_asset(shared_path)
+else:
+    shared = tools.create_asset("PC_Look", HOME, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    drawn = unreal.CollectionVectorParameter()
+    drawn.set_editor_property("parameter_name", "DrawnIn")
+    drawn.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    shared.set_editor_property("vector_parameters", [drawn])
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Rimed" for one in known):  # 1 where the trees near the summit are frosted
+    rimed = unreal.CollectionVectorParameter()
+    rimed.set_editor_property("parameter_name", "Rimed")
+    rimed.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    shared.set_editor_property("vector_parameters", known + [rimed])
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
+# Shaken0 to Shaken7: the trees that sway in a gust. Where they stand in cm, then how far they lean, as in BoardSim/core/Gusts.h.
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one in known):
+    for k in range(8):
+        sways = unreal.CollectionVectorParameter()
+        sways.set_editor_property("parameter_name", f"Shaken{k}")
+        sways.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        known.append(sways)
+    shared.set_editor_property("vector_parameters", known)
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
+# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level that has any, then come its rows, three each. A material reads them
+# straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
+# ones. That works only while a material uses no other collection.
+ROWS = int(re.search(r"count = (\d+)", text(os.path.join("..", "BoardSim", "core", "Fold.h"))).group(1))
+known = list(shared.get_editor_property("vector_parameters"))
+names = [str(one.get_editor_property("parameter_name")) for one in known]
+for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 3)]:
+    if name not in names:
+        one = unreal.CollectionVectorParameter()
+        one.set_editor_property("parameter_name", name)
+        one.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        known.append(one)
+        names.append(name)
+shared.set_editor_property("vector_parameters", known)
+unreal.EditorAssetLibrary.save_loaded_asset(shared)
+FOLD_FROM = (len(shared.get_editor_property("scalar_parameters")) + 3) // 4 + names.index("Fold0")
+FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 3 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
+
+
+def folded(owner, moved=None):
+    """Sets where a material's corners are drawn: moved by `moved`, then bent with the land. Shadows are cast by the land at rest."""
+    spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    moved = moved or node(owner, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
+    edit.connect_material_property(shader(owner, FOLD + """
+#if !SHADOW_DEPTH_SHADER
+if (Folds.x > 0.5) { return K.Folded((Spot + Moved) / 100.0, float3(0.0, 0.0, 0.0), 0.0) * 100.0 - Spot; }
+#endif
+return Moved;""", F3, Spot=spot, Moved=moved, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", P.MP_WORLD_POSITION_OFFSET)
+
+
+def shaded(owner):
+    """How light the land is where it has folded, 1 where it has not."""
+    spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    across = node(owner, "VertexInterpolator")
+    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.x > 0.5 ? K.FoldShade(K.Folded(Spot / 100.0, float3(0.0, 0.0, 1.0), 1.0).z) : 1.0;", F1,
+                                             Spot=spot, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", across, "")
+    return across
+
 
 # ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, blue is snow packed by riders.
 snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
@@ -206,9 +278,10 @@ value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bris
                Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
                Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
-TINT = "return %s * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.96, 0.70), Both.z);"  # LampTint in groom.hlsl
-edit.connect_material_property(shader(snow, TINT % "Both.x", F3, Both=value), "", P.MP_BASE_COLOR)
-edit.connect_material_property(shader(snow, TINT % "Both.y", F3, Both=value), "", P.MP_EMISSIVE_COLOR)
+dim = shaded(snow)
+TINT = "return Dim * %s * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.96, 0.70), Both.z);"  # LampTint in groom.hlsl
+edit.connect_material_property(shader(snow, TINT % "Both.x", F3, Both=value, Dim=dim), "", P.MP_BASE_COLOR)
+edit.connect_material_property(shader(snow, TINT % "Both.y", F3, Both=value, Dim=dim), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
 edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)
 # Hole is where the fine patch lies: centre in metres, then half its size, or 0 for no hole.
@@ -217,7 +290,7 @@ hole = shader(snow, "float2 off = abs(Where.xy / 100.0 - Hole.xy); return (Shape
 edit.connect_material_property(hole, "", P.MP_OPACITY_MASK)
 bend = shader(snow, "float2 off = abs(Where.xy / 100.0 - Middle.xy); return float3(0.0, 0.0, Fine * 100.0 * Track.SampleLevel(TrackSampler, Where.xy / 4096.0, 0).r * smoothstep(3.4, 2.4, max(off.x, off.y)));", F3,
               Where=where, Middle=node(snow, "VectorParameter", parameter_name="Middle"), Track=track, Fine=node(snow, "ScalarParameter", parameter_name="Fine", default_value=0.0))
-edit.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
+folded(snow, bend)
 finish(snow)
 
 # ---------- flying snow: vertex colour red is the paint, alpha how much of the mark has not dried away
@@ -227,6 +300,7 @@ blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
 edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
 solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left, Tone);", F1, Mark=(blot, "R"), Left=(colour, "A"), Tone=(colour, "R"))
 edit.connect_material_property(solid, "", P.MP_OPACITY)
+folded(spray)
 finish(spray)
 
 # ---------- falling snow: a quad a flake. The first UV is the corner, the second the flake's number and share of the count.
@@ -257,8 +331,11 @@ edit.connect_material_property(shader(flakes, FLAKES + "return look.w * smoothst
 finish(flakes)
 
 
-def matte(owner, source, out):
-    edit.connect_material_property(source, out, P.MP_BASE_COLOR)
+def matte(owner, source, out, bends=True):
+    if bends:
+        edit.connect_material_property(shader(owner, "return Colour.rgb * Dim;", F3, Colour=(source, out), Dim=shaded(owner)), "", P.MP_BASE_COLOR)
+    else:
+        edit.connect_material_property(source, out, P.MP_BASE_COLOR)
     edit.connect_material_property(node(owner, "Constant", r=0.0), "", P.MP_SPECULAR)
     edit.connect_material_property(node(owner, "Constant", r=1.0), "", P.MP_ROUGHNESS)
     finish(owner)
@@ -266,10 +343,12 @@ def matte(owner, source, out):
 
 # ---------- everything else: one flat colour that the ink pass turns to ink
 flat = material("M_Flat", used_with_instanced_static_meshes=True)
+folded(flat)
 matte(flat, node(flat, "VectorParameter", parameter_name="Color", default_value=unreal.LinearColor(0.05, 0.05, 0.05, 1)), "")
 
 # ---------- rocks, fences and the lift: the tone is in the vertex colour
 prop = material("M_Prop", used_with_instanced_static_meshes=True)
+folded(prop)
 matte(prop, node(prop, "VertexColor"), "")  # grey, but for the scarves of friends
 
 # ---------- the models. Their paint is already in the values the ink pass reads, so it is not converted from sRGB.
@@ -325,7 +404,7 @@ float Thick = 0.0;
 for (int i = 0; i < %d; i++) { Thick = max(Thick, K.CakedAt(Rest / 100.0, Where[i], On[i / 3][i %% 3])); }
 return lerp(Worn, Sunlit * float3(0.95, 0.95, 0.95), K.CakedShows(Rest / 100.0, Thick));""" % len(patches), F3,
                 Rest=resting, Worn=worn, Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), **amounts)
-matte(person, snowed, "")
+matte(person, snowed, "", bends=False)  # the land lies still where the rider is
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
 # The other riders: light models on the rider's own skeleton, one material each. `Paint` picks between the
@@ -334,6 +413,7 @@ for file in sorted(glob.glob(os.path.join(ART, "others", "SK_Other_*.fbx"))):
     name = os.path.basename(file)[9:-4]
     first, second = (picture(os.path.join(ART, "others", f"T_Other_{name}_{k}.png"), MODELS, f"T_Other_{name}_{k}", unreal.TextureCompressionSettings.TC_DEFAULT) for k in "AB")
     dressed = material(f"M_Other_{name}", used_with_skeletal_mesh=True)
+    folded(dressed)
     matte(dressed, node(dressed, "TextureSampleParameter2D", parameter_name="Paint", texture=first, sampler_type=LINEAR), "RGB")
     same = options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0]
     same.set_editor_property("skeleton", unreal.load_asset(MODELS + "/SK_Rider").get_editor_property("skeleton"))
@@ -353,37 +433,6 @@ def grows(name):
 grown = all(grows(name) for name in KINDS)
 if not grown:
     unreal.log_warning("SourceArt/trees holds older trees: they will jump from one shape to the next. Fetch the newest SourceArt.zip.")
-# DrawnIn in the collection says which tree is drawn thin, so that the rider behind it shows, and how thin.
-shared_path = HOME + "/PC_Look"
-if unreal.EditorAssetLibrary.does_asset_exist(shared_path):
-    shared = unreal.load_asset(shared_path)
-else:
-    shared = tools.create_asset("PC_Look", HOME, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    drawn = unreal.CollectionVectorParameter()
-    drawn.set_editor_property("parameter_name", "DrawnIn")
-    drawn.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
-    shared.set_editor_property("vector_parameters", [drawn])
-    unreal.EditorAssetLibrary.save_loaded_asset(shared)
-known = list(shared.get_editor_property("vector_parameters"))
-if not any(str(one.get_editor_property("parameter_name")) == "Rimed" for one in known):  # 1 where the trees near the summit are frosted
-    rimed = unreal.CollectionVectorParameter()
-    rimed.set_editor_property("parameter_name", "Rimed")
-    rimed.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
-    shared.set_editor_property("vector_parameters", known + [rimed])
-    unreal.EditorAssetLibrary.save_loaded_asset(shared)
-
-# Shaken0 to Shaken7: the trees that sway in a gust. Where they stand in cm, then how far they lean, as in BoardSim/core/Gusts.h.
-known = list(shared.get_editor_property("vector_parameters"))
-if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one in known):
-    for k in range(8):
-        sways = unreal.CollectionVectorParameter()
-        sways.set_editor_property("parameter_name", f"Shaken{k}")
-        sways.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
-        known.append(sways)
-    shared.set_editor_property("vector_parameters", known)
-    unreal.EditorAssetLibrary.save_loaded_asset(shared)
-
-
 def minus(owner, a, b):
     made = node(owner, "Subtract")
     edit.connect_material_expressions(a, "", made, "A")
@@ -448,7 +497,7 @@ def tree(name, thin):
     #else
     return Share > 0.0 && length(Off.xy) < 30.0 ? -Reach : Pulled;
     #endif""", F3, Pulled=pulled, Off=minus(wood, foot, spot), Reach=reach, Share=share)
-    edit.connect_material_property(pulled, "", P.MP_WORLD_POSITION_OFFSET)
+    folded(wood, pulled)
     # Frost that cloud and wind have built up on the side the wind comes from, as in treeMaterial of BoardSim/rig/main.js.
     rime = node(wood, "ComponentMask", r=True, g=False, b=False, a=False)
     edit.connect_material_expressions(node(wood, "CollectionParameter", collection=shared, parameter_name="Rimed"), "", rime, "")
@@ -490,7 +539,7 @@ float away = max(length(from), 1.0);
 float3 across = normalize(ResolvedView.ViewRight), upward = normalize(ResolvedView.ViewUp);
 return (across * Corner.x + upward * Corner.y) * K.BulbReach(away / 100.0, Dusk) * 100.0 - from * min(15.0, 0.5 * away) / away; // in front of the twig it hangs on
 """, F3, Where=where, Eye=eye, Corner=corner, Dusk=dusk)
-edit.connect_material_property(swayed(bulbs, moved, minus(bulbs, where, foot), foot), "", P.MP_WORLD_POSITION_OFFSET)
+folded(bulbs, swayed(bulbs, moved, minus(bulbs, where, foot), foot))
 paint = node(bulbs, "VertexInterpolator")  # worked out at the corners, as only they know which tree they belong to
 edit.connect_material_expressions(shader(bulbs, BULBS + """
 float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin

@@ -177,6 +177,15 @@ EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider st
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
+// Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
+// rider as a quaternion, for the sky. Else 0.
+EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x); }
+EXPORT(foldCount) int foldCount() { return Folding::count; }
+EXPORT(foldLies) const double* foldLies() {
+    const Turned q = course->fold.lies(sim.s.pos.x);
+    out[0] = q.v.x; out[1] = q.v.y; out[2] = q.v.z; out[3] = q.w;
+    return out;
+}
 // Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
 // terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
 EXPORT(cameraAt) const double* cameraAt(double dt) {
@@ -382,7 +391,7 @@ EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
 static double* tell(const Daylight& d) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall, night, toward the painted sun
     const Vec3 to = d.toSun(), painted = d.paintedSun();
-    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), course ? course->fold.mist(d.mist) : d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -740,7 +749,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
     menu.canQuit = menu.canTime = false;
     menu.autoLight = 0;
-    chooseCourse(number > 0 && number <= levelCount ? number : menu.course());
+    chooseCourse(number > 0 && number <= courseCount ? number : menu.course());
     if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
     const bool ride = number > 0 || lessons.current() >= 0;
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
@@ -799,7 +808,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
-    if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
+    if (c.course > 0 && c.course <= courseCount) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.mission >= 0) chooseMission(c.mission);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance

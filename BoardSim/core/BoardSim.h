@@ -83,6 +83,9 @@ struct Ground {
     Surface surface;
     double rut = 0;  // how far tracks in the snow put `point` above or below the hill itself, m
     bool bends = false;  // snow that may turn over, as in a loop (Paths.h): see carryTime in Tuning
+    // Where the whole land folds (Fold.h) the ride goes on as if its hill lay still, and gravity leans instead.
+    Vec3 down{0, 0, -1};
+    Vec3 turns{0, 0, 0};  // how fast the land turns under someone going down the hill, rad/m about each axis
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
@@ -335,7 +338,7 @@ private:
     // `dt` is in the ride's own time and `real` by the clock, for what the rider's body does.
     void advance(const Input& in, const Ground& ground, double dt, double real) {
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
-        const Vec3 gravity{0, 0, -tune.gravity};
+        const Vec3 gravity = ground.down * tune.gravity - cross(ground.turns * s.vel.x, s.vel);
         const double height = dot(s.pos - ground.point, n);
         if (height < -tune.stepHeight) { collide(dt); return; }
 

@@ -491,7 +491,7 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used
 	}
-	if (Wanted.course > 0 && Wanted.course <= board::levelCount)
+	if (Wanted.course > 0 && Wanted.course <= board::courseCount)
 	{
 		ChooseCourse(Wanted.course);
 	}
@@ -761,7 +761,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Course = *Found;
 		int32 First = Ui.course();
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
+		ChooseCourse(FMath::Clamp(First, 1, board::courseCount));
 		int32 Lesson = 0; // counted from 1 here, like the courses
 		const bool bLesson = FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson);
 		if (bLesson)
@@ -989,6 +989,8 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	const FVector Position = FMath::Lerp(PreviousPosition, ToUnreal(State.pos), Blend) * ToCentimetres;
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();
 	SetActorLocationAndRotation(Position, FRotationMatrix::MakeFromXZ(ToUnreal(State.heading), Up).ToQuat());
+
+	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres);
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
