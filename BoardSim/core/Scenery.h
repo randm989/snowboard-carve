@@ -72,6 +72,9 @@ public:
         return true;
     }
 
+    // A chair with few corners, for those far off.
+    static Shape farChair() { return chair(); }
+
     explicit Scenery(const Course& c) : course(c) {
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
@@ -405,7 +408,7 @@ public:
     // The way in: two posts and a board over them, with a chair painted on it. Seen from behind, x is the way in.
     static Shape entrance() {
         Shape s;
-        const double w = 3.1, h = 3.9;
+        const double w = 3.1, h = 5.2;  // the camera follows through under the board
         for (double y : {-w, w}) {
             bar(s, {0, y, -1}, {0, y, h}, 0.11, 0.09, 0.07, 6);
             for (double z : {0.9, 1.5}) bar(s, {0, y, z}, {0, y, z + 0.28}, 0.125, 0.125, 0.72, 6);  // bands

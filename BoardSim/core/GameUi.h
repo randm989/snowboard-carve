@@ -677,7 +677,7 @@ private:
         }
         ended_ = over ? ended_ + dt : 0;
 
-        const board::Section* here = ride.course && !l ? ride.course->sectionAt(s.pos.x) : nullptr;
+        const board::Section* here = ride.course && !l && !ride.lifted ? ride.course->sectionAt(s.pos.x) : nullptr;
         const std::string words = here && here->hint && !drop() ? here->hint : "";
         if (ride.found != found_) { found_ = ride.found; foundSince_ = 0; }
         foundSince_ += dt;
@@ -740,7 +740,7 @@ private:
         if (learning) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
-        if ((!down || l) && ended_ <= 0) {  // a lesson can go on talking to somebody who lies in the snow
+        if ((!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
             if (l) words = *l->fix ? l->fix : learning ? l->say : l->brief;

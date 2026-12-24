@@ -908,7 +908,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         besideMe.lively = false;
         besideMe.goofy = LiftRide::goofy(seed);
         besideMe.update(s, theirs, sim.tune, dt, false, course.get());
-        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
+        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z}, 1, LiftRide::beside);
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
     voices.update(*riders, sim.s, dt);

@@ -1901,7 +1901,7 @@ private:
                         // Outside the back, and above the snow.
                         const Vec3 spine = high - low;
                         const Vec3 near = low + spine * clamp(dot(p[i] - low, spine) / dot(spine, spine), 0, 1);
-                        const double away = length(p[i] - near), keep = 0.19;
+                        const double away = length(p[i] - near), keep = 0.19 - 0.06 * sit_;
                         if (away < keep) p[i] = near + unit(p[i] - near) * keep;
                         const Vec3 skull = out(pose[Head].pos + pose[Head].turn * Vec3{0, 0, 0.12});
                         if (length(p[i] - skull) < 0.17) p[i] = skull + unit(p[i] - skull) * 0.17;
@@ -1910,9 +1910,9 @@ private:
                             const double from = length(off);
                             if (from < 0.085) p[i] = p[i] + unit(off) * ((0.085 - from) * 0.5);
                         }
-                        if (sit_ > 0.5 && dot(p[i] - s.pos, up) < 1.05) {  // in front of the back of the chair, or over it
+                        if (sit_ > 0.5 && dot(p[i] - s.pos, up) < 1.25) {  // in front of the back of the chair, or over it
                             const Vec3 toes = right * (goofy ? -1 : 1);
-                            p[i] = p[i] + toes * std::max(0.0, -0.68 - dot(p[i] - s.pos, toes));
+                            p[i] = p[i] + toes * std::max(0.0, -0.60 - dot(p[i] - s.pos, toes));
                         }
                         const double height = dot(p[i] - s.pos, facing[i]);
                         if (height < floor[i] + 0.03) p[i] = p[i] + facing[i] * (floor[i] + 0.03 - height);
