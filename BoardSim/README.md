@@ -63,6 +63,10 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Christmas lights
+
+`core/TreeLights.h` picks the trees that wear lights in December: near the start, the finish and the lift, and in groups along a run. The numbers at its top say how many, and `woodsShare` lights the woods as well. `Look/bulbs.hlsl` draws a bulb. `core/BulbSpots.h` says where they hang on each tree model and is made by `tools/hang_lights.py`. To see them in another month, start the game with `-lights` or the page with `#month=12`; `-nolights` or `#month=1` takes them down. Tests: `test_lights`.
+
 ## The open mountain
 
 `core/Mountain.h` is one mountain, 6 km long and 6 km wide, with five groomed runs, 83 worn lines, 72 places to find and about 560,000 trees. In the upper half the valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. They end on a broad shelf at 3 km. Below it lie four areas side by side. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
@@ -110,6 +114,7 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 - **Falling:** the moment a `Fall` starts, `core/Ragdoll.h` has the body: twelve jointed parts with weight, strapped to the board, that start with the pose and speed of the ride and then hit, slide and tumble on the real ground. So the way balance was lost throws the body by itself. The muscles only try to help, and `protect()` says with what: hands out to the snow, chin tucked, arms over the head, curling to roll, then going loose. They have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for. Once still, the rider breathes, then lifts the head to look about. Riders with `limp` off, such as others far away, play a short keyed sequence instead, which costs next to nothing.
 - **Call `holdBack` with the ride after `update`:** the ride follows the fallen body, so the camera does too, and a rider getting up is moved and stood up there. A fallen body goes round trunks, never through them. At rest the snow holds it still.
 - **Getting up:** set `State::rising` on a fallen rider. From the back they get onto both elbows, throw one arm across the chest and go over with it. With their head downhill the hands walk round on the snow until the board is below it. Then they push up on all fours, turn the board across the hill, walk the hands back to the feet and stand. A small hop turns the board to point down the hill, nose first, or at a gap when a tree is in the way. All of that takes about 6 seconds. The hop is a real one: the fall is over, `State::airborne` is set and the ride flies and lands it. `State::steady` then keeps the balance for up to 2 seconds, less once the player touches something. `update(..., rising = true)` is only for standing up from sitting, before the first ride.
+- **Snow on the clothes:** `core/Caked.h` keeps how much snow sticks to each of 32 places on the body. A place gathers it only while it faces the snow and lies in it, more in deep snow, hardly any on ice. A hop, a landing and the wind of the ride shake it off again as small lumps. `Look/caked.hlsl` draws it for both hosts by where a point is on the rest pose. Call `Caked::update` after `tumble`. `tests/test_caked.cpp` checks it.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
@@ -132,7 +137,9 @@ The model itself is not in this repository.
 
 ## Controller feel
 
-`core/TriggerFeel.h` turns the force on each edge into something an adaptive trigger can play, left trigger for the left edge and right for the right. Holding an edge pushes back, scrubbing chatters at the rate the board slides, and a catch goes hard on the side that is digging in. Nothing to push on means a slack trigger, so air and metal feel empty. It reads the simulation and never changes it.
+`core/TriggerFeel.h` turns the force on each edge into something an adaptive trigger can play, left trigger for the left edge and right for the right. A trigger is loose for as far as the rider's lean can carry that edge. Pressed past that, where it would throw them over, it waits `wallDelay` and then turns firm within `wallRamp`, so going from flat onto an edge is never felt. Leaning further moves the wall down the pull; leaning the other way brings it to the top. The trigger that would save the rider stays loose. It works out the strain that each place along the pull would bring, with the same sums as the balance, and starts at the strain where the biting sound does. So nothing in it is about snow or metal: on a box the wall is right at the top. A slow drumming means a buried nose, a catch goes hard on the side that is digging in, and in the air both are slack. It reads the simulation and never changes it.
+
+`pastLean = false` is the way it was before: holding an edge pushes back harder the more it carries, and scrubbing chatters. It is a switch in `core/Trials.h`.
 
 `core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports. A PS4 controller on a cable works too, with rumble but no push in the triggers.
 
@@ -209,10 +216,10 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 6 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 7 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
-- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, and for the faster ride the same (`ridePace` stays).
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, for the faster ride the same (`ridePace` stays), and for the triggers `TriggerFeel::pastLean` with `edges()`.
 
 ## Browser page
 

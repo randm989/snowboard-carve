@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BoardSim.h"
+#include "Caked.h"
 #include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
@@ -112,6 +113,7 @@ private:
 
 	board::BoardSim Sim;
 	rider::Animator Animator;
+	rider::Caked Caked; // the snow stuck to the clothes
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
 	board::Coach Coach;

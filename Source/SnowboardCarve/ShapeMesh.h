@@ -9,5 +9,11 @@ class UStaticMesh;
 /** Builds a mesh that can be drawn many times. Its tone goes in the vertex colour. */
 UStaticMesh* MakeShapeMesh(UObject* Outer, const board::Shape& Shape, UMaterialInterface* Material);
 
+/**
+ * The string of lights for one kind of tree: a square a bulb, which Look/bulbs.hlsl turns to the eye and sizes. The first UV
+ * is the corner, from -1 to 1, and the second the bulb's number.
+ */
+UStaticMesh* MakeBulbMesh(UObject* Outer, int32 TreeKind, UMaterialInterface* Material);
+
 /** Reads the models that are kept out of the repository, the first time. Call it before anything they stand in for is made. */
 void GiveModels();

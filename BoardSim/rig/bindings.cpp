@@ -2,6 +2,7 @@
 #include "../core/Ambience.h"
 #include "../core/Nearby.h"
 #include "../core/Beckon.h"
+#include "../core/TreeLights.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
@@ -16,6 +17,7 @@
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
+#include "../core/Caked.h"
 #include "../core/Riders.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -29,6 +31,7 @@ static Snow snow;
 static SoundFeel sound;
 static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
+static rider::Caked caked;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
@@ -403,6 +406,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    caked.update(animator, sim.s, *course, snow, dt);
     animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -411,6 +415,18 @@ EXPORT(pose) const double* pose(double dt) {
     }
     return bonesOut;
 }
+// Snow stuck to the rider, core/Caked.h: where and how far round, four numbers a patch, and how much is on each.
+EXPORT(cakedCount) int cakedCount() { return rider::patchCount; }
+EXPORT(cakedWhere) const float* cakedWhere() {
+    static float where[rider::patchCount * 4];
+    for (int i = 0; i < rider::patchCount; ++i) {
+        const rider::Patch& p = rider::patches[i];
+        const double v[] = {p.at.x, p.at.y, p.at.z, p.reach};
+        std::copy(std::begin(v), std::end(v), where + i * 4);
+    }
+    return where;
+}
+EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
 static std::vector<uint8_t> given;
 static std::vector<float> many;
@@ -568,6 +584,17 @@ EXPORT(trees) int trees(double x, double y, double from, double to) {
 }
 EXPORT(treeList) const float* treeList() { return many.data(); }
 
+// Christmas lights: the trees that wear them in this course, laid out like tree(), and the bulbs of each kind of tree.
+static std::vector<double> lit;
+EXPORT(litTrees) int litTrees(int month) {
+    lit.clear();
+    if (TreeLights::season(month)) for (const TreePlace& t : TreeLights::hang(*course, *scenery)) for (double v : {t.x, t.y, t.z, t.yaw, t.scale, double(t.kind)}) lit.push_back(v);
+    return int(lit.size() / 6);
+}
+EXPORT(litList) const double* litList() { return lit.data(); }
+EXPORT(bulbCount) int bulbCount(int kind) { return kind < TreeLights::kinds ? TreeLights::count(kind) : 0; }
+EXPORT(bulbList) const int16_t* bulbList(int kind) { return &TreeLights::spots(kind)->x; }
+
 // ---------- menus and what is drawn over the ride ----------
 static ui::MenuInput menuIn;
 static bool looking = false;  // back at the fall, for whoever asks
@@ -671,7 +698,8 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     static bool wasUp = true;
     const State& s = sim.s;
     if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
-    feel.update(s, dt);
+    feel.pastLean = menu.trials().on[Trials::Triggers];
+    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None, hard = up && s.catching;
     shake = wasUp && !up ? 0.35 : shake - dt;
     wasUp = up;

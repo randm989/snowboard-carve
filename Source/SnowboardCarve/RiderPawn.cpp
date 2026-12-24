@@ -853,6 +853,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->OpenGates(Sim.s);
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last
 	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along
@@ -895,7 +896,8 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const board::State& State = Sim.s;
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
-	Feel.update(State, DeltaSeconds);
+	Feel.pastLean = Ui.trials().on[board::Trials::Triggers];
+	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
 	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
 	const double Rumble = FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt) * Ui.settings.rumble;

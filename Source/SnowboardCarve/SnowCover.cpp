@@ -1,5 +1,6 @@
 #include "SnowCover.h"
 
+#include "Components/MeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -158,6 +159,23 @@ void ASnowCover::Step(const board::State& State, const board::Tuning& Ride, cons
 void ASnowCover::Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
 {
 	rider::tumble(Animator, State, Course, Snow, DeltaSeconds);
+}
+
+void ASnowCover::Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
+{
+	const bool bHad = Caked.most() > 0.0;
+	Caked.update(Animator, State, Course, Snow, DeltaSeconds);
+	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
+	if (!Coat || (!bHad && Caked.most() <= 0.0))
+	{
+		return;
+	}
+	// Three patches to a parameter, as Look/make_look.py reads them: Caked_0, Caked_1 and so on.
+	const auto On = [&Caked](int32 Index) { return Index < rider::patchCount ? Caked.on[Index] : 0.0f; };
+	for (int32 Index = 0; Index < rider::patchCount; Index += 3)
+	{
+		Coat->SetVectorParameterValue(FName(TEXT("Caked"), Index / 3 + 1), FLinearColor(On(Index), On(Index + 1), On(Index + 2)));
+	}
 }
 
 void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
