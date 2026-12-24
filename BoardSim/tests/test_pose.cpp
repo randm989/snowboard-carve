@@ -353,6 +353,42 @@ int main() {
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");
     }
     // Whatever the frame rate does, even frames in no time at all, every bone stays a real place and a real turn.
+    // The wind of the ride: the scarf hangs when slow, stands back and flutters harder the faster it goes, on any machine.
+    for (double fps : {30.0, 60.0, 144.0}) {
+        double lastDrop = 1e9, lastFlutter = 0, jump = 0, close = 1e9;
+        bool trails = true, flutters = true;
+        for (double speed : {1.0, 4.0, 8.0, 15.0, 22.0}) {
+            rider::Animator rider;
+            board::State s;
+            s.vel = {speed, 0, 0};
+            s.load = 9.81;
+            double drop = 0, flutter = 0;
+            int n = 0;
+            board::Vec3 tip;
+            for (int i = 0; i < 14 * fps; ++i) {
+                s.pos.x += speed / fps;
+                rider.update(s, {}, board::Tuning{}, 1 / fps);
+                const board::Vec3 end = rider.pose[rider::ScarfA5].pos, spine = rider.pose[rider::Spine2].pos;
+                if (i > 3 * fps) {
+                    drop += rider.pose[rider::ScarfA1].pos.z - end.z;
+                    flutter += board::length(end - tip) * fps;
+                    jump = std::max(jump, board::length(end - tip) * fps);
+                    close = std::min(close, board::length(end - spine));
+                    ++n;
+                }
+                tip = end;
+            }
+            trails = trails && drop / n < lastDrop + 0.03;
+            flutters = flutters && flutter / n > lastFlutter;
+            lastDrop = drop / n;
+            lastFlutter = flutter / n;
+        }
+        const std::string at = " at " + std::to_string(int(fps)) + " frames a second";
+        check(trails && lastDrop < 0.1, "the scarf trails higher with speed" + at + ", " + std::to_string(lastDrop) + " m low flat out");
+        check(flutters && lastFlutter > 1.5, "the scarf flutters more with speed" + at + ", " + std::to_string(lastFlutter) + " m/s flat out");
+        check(jump < 12 && close > 0.12, "the scarf neither jumps nor goes through the back" + at + ", " + std::to_string(jump) + " m/s, " + std::to_string(close) + " m");
+    }
+
     // Bumpy ground is the hard part: the snow under the board there keeps tipping while the hands walk round.
     for (board::CourseId id : {board::CourseId::BoarderCross, board::CourseId::TreeRun}) {
         const board::Course course(id);
