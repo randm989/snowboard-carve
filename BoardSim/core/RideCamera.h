@@ -50,7 +50,7 @@ public:
     double fastFrom = 6, fastBy = 22;  // m/s
     double wider = 14;         // degrees more at full speed
     double nearer = 0.10;      // share of the height and distance given up for it
-    double aloft = 0.50;       // where the board may stand at most in a jump: higher in the picture, with all of it and the landing in view
+    double aloft = 0.24;       // where the board may stand at most in a jump: higher in the picture, with all of it and the landing in view
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
