@@ -293,25 +293,65 @@ void ASnowCover::LayPatch(const board::Course& Course)
 /** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
 void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze)
 {
-	constexpr int32 Count = board::Snow::maxGrains + board::Gusts::mostHaze;
+	// In blocks, so that what is not in the air costs nothing: a block is a section of its own, and an empty one is hidden and left alone.
+	constexpr int32 Block = 120, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
+	const int32 Clumps = static_cast<int32>(Snow.grains.size()), Flying = Clumps + static_cast<int32>(Haze.size());
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UVs;
 	TArray<FColor> Colors;
-	Points.SetNumZeroed(Count * 4);
-	Normals.Init(FVector::UpVector, Count * 4);
-	UVs.SetNumZeroed(Count * 4);
-	Colors.SetNumZeroed(Count * 4);
-	const FVector Middle = Snow.grains.empty() ? Eye : FVector(Snow.grains[0].pos.x, Snow.grains[0].pos.y, Snow.grains[0].pos.z) * 100.0;
-	for (int32 Index = 0; Index < Count; ++Index)
+	Points.SetNumZeroed(Block * 4);
+	Normals.Init(FVector::UpVector, Block * 4);
+	UVs.SetNumZeroed(Block * 4);
+	Colors.SetNumZeroed(Block * 4);
+	if (Spray->GetNumSections() == 0)
 	{
-		const int32 Beyond = Index - static_cast<int32>(Snow.grains.size()); // the haze of the gusts comes after the clumps
-		const bool bFlying = Beyond < static_cast<int32>(Haze.size());
+		TArray<int32> Triangles;
+		for (int32 A = 0; A < Block * 4; A += 4)
+		{
+			Triangles.Append({A, A + 1, A + 2, A + 1, A + 3, A + 2});
+		}
+		UMaterialInterface* Material = Spray->GetMaterial(0);
+		for (int32 Section = 0; Section < Blocks; ++Section)
+		{
+			Spray->CreateMeshSection(Section, Points, Triangles, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
+			Spray->SetMaterial(Section, Material);
+			Spray->SetMeshSectionVisible(Section, false);
+		}
+	}
+	for (int32 Section = 0; Section < Blocks; ++Section)
+	{
+		const bool bUsed = Section * Block < Flying;
+		if (Spray->IsMeshSectionVisible(Section) != bUsed)
+		{
+			Spray->SetMeshSectionVisible(Section, bUsed);
+		}
+		if (bUsed)
+		{
+			FillSpray(Section * Block, Eye, Haze, Points, UVs, Colors);
+			Spray->UpdateMeshSection(Section, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
+		}
+	}
+}
+
+/** Lays out as many squares as Points has room for, from the clump or haze numbered First on. Those left over have no size. */
+void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const
+{
+	const auto Find = [&](int32 Number) -> const board::Grain* // the haze of the gusts comes after the clumps
+	{
+		const int32 Beyond = Number - static_cast<int32>(Snow.grains.size());
+		return Beyond < 0 ? &Snow.grains[static_cast<size_t>(Number)] : Beyond < static_cast<int32>(Haze.size()) ? &Haze[static_cast<size_t>(Beyond)] : nullptr;
+	};
+	const board::Grain* Leader = Find(First);
+	const FVector Middle = Leader ? FVector(Leader->pos.x, Leader->pos.y, Leader->pos.z) * 100.0 : Eye;
+	for (int32 Index = 0; Index < Points.Num() / 4; ++Index)
+	{
+		const board::Grain* Found = Find(First + Index);
 		FVector Centre = Middle, Across = FVector::ZeroVector, Over = FVector::ZeroVector;
 		Paint::float4 Clump(0.0, 0.0, 0.0, 0.0);
 		FColor Color(0, 0, 0, 0);
-		if (bFlying)
+		if (Found)
 		{
-			const board::Grain& Grain = Beyond < 0 ? Snow.grains[static_cast<size_t>(Index)] : Haze[static_cast<size_t>(Beyond)];
+			const board::Grain& Grain = *Found;
 			const double Id = Grain.id % 4095;
 			Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
 			if (Clump.Y <= 0.0)
@@ -337,17 +377,4 @@ void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>&
 			Colors[Index * 4 + Corner] = Color;
 		}
 	}
-	if (Spray->GetNumSections() > 0)
-	{
-		Spray->UpdateMeshSection(0, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
-		return;
-	}
-	TArray<int32> Triangles;
-	for (int32 A = 0; A < Count * 4; A += 4)
-	{
-		Triangles.Append({A, A + 1, A + 2, A + 1, A + 3, A + 2});
-	}
-	UMaterialInterface* Material = Spray->GetMaterial(0);
-	Spray->CreateMeshSection(0, Points, Triangles, Normals, UVs, Colors, TArray<FProcMeshTangent>(), false);
-	Spray->SetMaterial(0, Material);
 }

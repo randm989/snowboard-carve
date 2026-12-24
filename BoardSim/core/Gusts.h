@@ -22,7 +22,7 @@ struct GustTuning {
 class Gusts {
 public:
     static constexpr int lanes = 9;     // a gust is a row of these, side by side, so a tree shelters what is behind it
-    static constexpr int mostHaze = 240;
+    static constexpr int mostHaze = 480;
     static constexpr int shakes = 8;    // trees that sway at a time
     GustTuning tune;
 
@@ -255,7 +255,7 @@ private:
             if (o.x == x && o.y == y) { s = &o; break; }
             if (left(o) < left(*s)) s = &o;
         }
-        *s = {x, y, power, 0, 0.17 * power / std::max(2.0, tall), way};
+        *s = {x, y, power, 0, 0.25 * power / std::max(2.0, tall), way};
     }
     static double left(const Swing& s) { return s.power * std::exp(-0.9 * s.since); }
     void sway(double dt) {
