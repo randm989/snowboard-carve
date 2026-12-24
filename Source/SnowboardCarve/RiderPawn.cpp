@@ -1013,11 +1013,14 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres, Position.Y / ToCentimetres);
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
-	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
+	// A landing goes to its full depth in one step, which slow motion would show as a jolt.
+	const double Sink = Course->GetSnow()->GetSink();
+	Sunk = Shoot ? FMath::Min(Sink, Sunk + 4.0 * DeltaSeconds) : Sink; // m, at 4 m/s
+	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Sunk * ToCentimetres));
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
-	Animator.sunk = Course->GetSnow()->GetSink();
+	Animator.sunk = Sunk;
 	const board::Life* Life = Course->GetLife()->GetLife();
 	Animator.wind = Life ? Life->wind() : board::Vec3{};
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
