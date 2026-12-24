@@ -261,6 +261,21 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     air->heard.clear();
     return said;
 }
+// How the place answers: how loud each room is, how loud, how late and where from each echo, then how much of each loop and each hit goes in.
+EXPORT(space) const double* spaceAround() {
+    static double said[Space::RoomCount + 6 + SoundFeel::LoopCount + SoundFeel::HitCount];
+    double* p = std::copy(std::begin(air->space.room), std::end(air->space.room), said);
+    for (const Space::Echo& e : air->space.echo) for (double v : {e.loud, e.delay, e.pan}) *p++ = v;
+    for (int i = 0; i < SoundFeel::LoopCount; ++i) *p++ = air->space.send(SoundFeel::Loop(i));
+    for (int i = 0; i < SoundFeel::HitCount; ++i) *p++ = Space::send(SoundFeel::Hit(i));
+    return said;
+}
+// What a room answers to one click, for the browser to play everything else through: SpaceEffect::longest seconds for each ear.
+EXPORT(clicked) const float* clickedIn(int room, double rate) {
+    static std::vector<float> answer;
+    answer = SpaceEffect::clicked(Space::Room(room), rate);
+    return answer.data();
+}
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }

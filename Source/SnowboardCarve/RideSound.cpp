@@ -1,5 +1,6 @@
 #include "RideSound.h"
 
+#include "AudioDevice.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -7,7 +8,9 @@
 #include "Misc/PackageName.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
+#include "Sound/SoundSubmix.h"
 #include "Sound/SoundWave.h"
+#include "SpaceSound.h"
 
 namespace
 {
@@ -48,6 +51,7 @@ void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
 	const URideSound* Set = GetDefault<URideSound>();
+	OpenSpace();
 	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping, &Set->Rush};
 	static_assert(UE_ARRAY_COUNT(Chosen) == board::SoundFeel::LoopCount, "one sound for each loop");
 	for (const TSoftObjectPtr<USoundBase>* Sound : Chosen)
@@ -99,6 +103,7 @@ void URideSoundPlayer::BeginPlay()
 		if (Loop)
 		{
 			Loop->SetLowPassFilterEnabled(true);
+			SendToSpace(Loop, board::Space::sendOther);
 		}
 		Passers.Add(Loop);
 	}
@@ -107,6 +112,41 @@ void URideSoundPlayer::BeginPlay()
 		Voices.Add(Voice->LoadSynchronous());
 	}
 	check(Beds.Num() == board::Ambience::BedCount && Voices.Num() == board::Ambience::VoiceCount);
+}
+
+void URideSoundPlayer::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Space)
+	{
+		if (FAudioDevice* Device = GetWorld()->GetAudioDeviceRaw())
+		{
+			Device->UnregisterSoundSubmix(Space, true);
+		}
+		Space = nullptr;
+	}
+	Super::EndPlay(Reason);
+}
+
+void URideSoundPlayer::OpenSpace()
+{
+	FAudioDevice* Device = GetWorld()->GetAudioDeviceRaw();
+	if (!Device)
+	{
+		return; // running without sound
+	}
+	Answers = NewObject<USubmixEffectSpacePreset>(this);
+	Space = NewObject<USoundSubmix>(this);
+	Space->bAutoDisable = false; // or a ring would be cut off as soon as the sound that made it ends
+	Space->SubmixEffectChain.Add(Answers);
+	Device->RegisterSoundSubmix(Space, true);
+}
+
+void URideSoundPlayer::SendToSpace(UAudioComponent* Heard, float Share)
+{
+	if (Heard && Space)
+	{
+		Heard->SetSubmixSend(Space, Share);
+	}
 }
 
 void URideSoundPlayer::Surround(const board::Course& Course, const AScenery& InScenery)
@@ -171,6 +211,12 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * Volume);
 			const bool bAir = Index == board::SoundFeel::Wind || Index == board::SoundFeel::Rush;
 			Loop->SetPitchMultiplier(static_cast<float>(bAir ? Feel.windPitch : Feel.pitch));
+			const float Share = Around ? static_cast<float>(Around->space.send(static_cast<board::SoundFeel::Loop>(Index))) : 0.0f;
+			if (FMath::Abs(Share - Shares[Index]) > 0.01f)
+			{
+				Shares[Index] = Share;
+				SendToSpace(Loop, Share);
+			}
 		}
 	}
 	if (bMuted)
@@ -184,7 +230,9 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 		{
 			// Tracks, hands and knees come several in a row, and no two sound the same.
 			const float Pitch = Index < board::SoundFeel::Crossed ? 1.0f : FMath::FRandRange(0.92f, 1.08f);
-			Ringing.Add(UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Loudest[Index]) * Volume, Pitch));
+			UAudioComponent* Hit = UGameplayStatics::SpawnSound2D(this, Hits[Index], static_cast<float>(Loudest[Index]) * Volume, Pitch);
+			SendToSpace(Hit, static_cast<float>(board::Space::send(static_cast<board::SoundFeel::Hit>(Index))));
+			Ringing.Add(Hit);
 		}
 		Loudest[Index] = 0.0;
 	}
@@ -212,6 +260,10 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 	Around->music = Music;
 	Around->setLight(board::daylights[Scenery->GetDaylight()]);
 	Around->update(State, Feel, Scenery->GetLiftSeconds(), bInMenu, DeltaSeconds);
+	if (Answers)
+	{
+		Answers->Follow(Around->space);
+	}
 	for (int32 Index = 0; Index < Beds.Num(); ++Index)
 	{
 		if (UAudioComponent* Bed = Beds[Index])
@@ -246,6 +298,10 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 			{
 				Voice->SetLowPassFilterEnabled(true);
 				Voice->SetLowPassFilterFrequency(static_cast<float>(Around->cutoff));
+				if (Heard.what != board::Ambience::Pluck) // the music is not on the mountain
+				{
+					SendToSpace(Voice, board::Space::sendOther);
+				}
 			}
 		}
 	}

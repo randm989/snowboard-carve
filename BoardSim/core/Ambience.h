@@ -9,6 +9,7 @@
 #pragma once
 #include "Scenery.h"
 #include "SoundFeel.h"
+#include "Space.h"
 #include <map>
 
 namespace board {
@@ -45,6 +46,8 @@ public:
     static constexpr double passingGain = 0.45;
     struct Heard { Voice what; double loud, pan, pitch; };
     std::vector<Heard> heard;                                         // since the host last cleared it
+
+    Space space;  // how the place around the rider answers all of it
 
     AmbienceTuning tune;
     double music = 0;  // how loud the player wants it, 0 to 1
@@ -93,6 +96,8 @@ public:
         const double busy = menu ? 0 : std::max(board.level[SoundFeel::Hold], board.level[SoundFeel::Scrub]);
         const double room = (1 - tune.giveWay * rise(warning, 0.1, 0.5)) * (1 - 0.3 * busy) * (menu ? 0.6 : 1);
         room_ += (room - room_) * (1 - std::exp(-dt / (room < room_ ? 0.08 : 1.6)));
+        space.update(course, s.pos, way_, woods, room_, dt);
+        const double out = 1 - 0.8 * space.inside;  // little of the mountain gets in under a roof
         // How long the ride has been calm. After a fall the mountain is what is left to hear.
         calm_ = warning > 0.2 || (s.airborne && !menu) ? 0 : calm_ + dt;
 
@@ -114,7 +119,7 @@ public:
             if (!menu) passTowers(s.pos, liftSeconds);
         }
         liftWas_ = liftSeconds;
-        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
+        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * out * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
 
         pass(s, menu, dt);
         if (!menu) sift(s, dt);
@@ -274,7 +279,7 @@ private:
         for (int i = 0; i < 4; ++i) if (fits[i] && i != lastFar_ && random() * ++n < 1) found = i;
         lastFar_ = found;
         if (found < 0) return;
-        say(Voice(found), random(0.5, 1) * hush() * room_ * (1 - 0.6 * muffled), random(-0.8, 0.8), found == Bell ? 1 : random(0.92, 1.08));
+        say(Voice(found), random(0.5, 1) * hush() * room_ * (1 - 0.8 * space.inside) * (1 - 0.6 * muffled), random(-0.8, 0.8), found == Bell ? 1 : random(0.92, 1.08));
     }
 
     // A few plucked notes and then a long rest. The scale goes with the light.
