@@ -22,7 +22,7 @@ struct GustTuning {
 class Gusts {
 public:
     static constexpr int lanes = 9;     // a gust is a row of these, side by side, so a tree shelters what is behind it
-    static constexpr int mostHaze = 480;
+    static constexpr int mostHaze = 240;
     static constexpr int shakes = 8;    // trees that sway at a time
     GustTuning tune;
 

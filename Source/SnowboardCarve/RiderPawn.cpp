@@ -351,7 +351,9 @@ void ARiderPawn::WatchFriends(double DeltaSeconds)
 	}
 	Course->GetRiders()->Draw(Snow, &Together->Session.company, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, WatchTime / StepSeconds);
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
-	Course->GetSnow()->Draw(Sim.s, *Course->GetCourse(), Camera->GetComponentLocation());
+	static const std::vector<board::Grain> Still;
+	const board::Life* Life = Course->GetLife()->GetLife();
+	Course->GetSnow()->Draw(Sim.s, *Course->GetCourse(), Camera->GetComponentLocation(), Life ? Life->gusts.haze : Still);
 }
 
 ui::MenuInput ARiderPawn::ReadMenuInput()
