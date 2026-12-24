@@ -108,14 +108,14 @@ static int list(const RideLog& log) {
     std::vector<Event> events;
     char text[160];
     const auto say = [&](size_t i, auto... with) { std::snprintf(text, sizeof text, with...); events.push_back({double(i) / RideLog::perSecond, text}); };
-    size_t turnFrom = 0, sharpest = 0;
+    size_t turnFrom = 0, sharpest = 0, skids = 0;  // skids: how many steps of the turn
     int side = 0;
     State was = s(0);
     double lengthways = 0;
     const auto turnOver = [&](size_t now) {
         const State top = s(sharpest);
         if (side && std::fabs(top.edge) > 0.35 && now - turnFrom > 60)
-            say(sharpest, "deepest of a %.1f s %s-side turn: board tilted %.0f degrees, %.1f g sideways, %.0f km/h%s", double(now - turnFrom) / RideLog::perSecond, side > 0 ? "right" : "left", std::fabs(top.edge) * 57.3, std::fabs(top.sideForce), length(top.vel) * 3.6, top.skid > 0.5 ? ", skidding" : ", carving");
+            say(sharpest, "deepest of a %.1f s %s-side turn: board tilted %.0f degrees, %.1f g sideways, %.0f km/h%s", double(now - turnFrom) / RideLog::perSecond, side > 0 ? "right" : "left", std::fabs(top.edge) * 57.3, std::fabs(top.sideForce), length(top.vel) * 3.6, skids > now - turnFrom - skids ? ", skidding" : skids > 24 ? ", skidding for part of it" : ", carving");
     };
     size_t left = 0;
     for (size_t i = 1; i < log.size(); ++i) {
@@ -131,8 +131,9 @@ static int list(const RideLog& log) {
         if (now.fall != Fall::None && was.fall == Fall::None) say(i, "falls: %s, at %.0f km/h", falls[int(now.fall)], length(was.vel) * 3.6);
         if (now.fall == Fall::None && was.fall != Fall::None) say(i, "%s", "is up again");
         const int leans = now.airborne || now.fall != Fall::None || std::fabs(now.edge) < 0.12 ? 0 : now.edge > 0 ? 1 : -1;
-        if (leans != side) { turnOver(i); side = leans; turnFrom = sharpest = i; }
+        if (leans != side) { turnOver(i); side = leans; turnFrom = sharpest = i; skids = 0; }
         else if (std::fabs(now.edge) > std::fabs(s(sharpest).edge)) sharpest = i;
+        skids += side && now.skid > 0.5;
         was = now;
     }
     turnOver(log.size());
