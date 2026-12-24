@@ -115,7 +115,7 @@ int main() {
         press("Escape"); press("Down"); press("Down"); press("Enter"); for (int i = 0; i < 3; ++i) press("Down");
         press("Enter");  // Controls, Keyboard keys
         CHECK(menu.paused(), "the other parts open and close");
-        press("Escape"); press("Down"); press("Enter"); press("Down"); press("Enter"); press("Escape");
+        press("Escape"); press("Down"); press("Enter"); press("Down"); press("Down"); press("Enter"); press("Escape");  // past New features
         CHECK(!menu.paused(), "and Back goes back");
     }
 
