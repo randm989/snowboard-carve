@@ -383,7 +383,9 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 			In.keys.emplace_back(TCHAR_TO_UTF8(*Key.ToString()));
 		}
 	}
-	In.holding = Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(ui::Action::Restart)].c_str()))));
+	const auto IsDown = [&](ui::Action Action) { return Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str())))); };
+	In.holding = IsDown(ui::Action::Restart);
+	In.jumping = IsDown(ui::Action::Jump);
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
@@ -660,6 +662,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
+	RideInput.bJump = Ui.jumping();
 }
 
 void ARiderPawn::CoverStart(double DeltaSeconds)

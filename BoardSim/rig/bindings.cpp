@@ -193,7 +193,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
-    const Input asked = stick.aim({lean, left, right, twist, fore}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping()}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
@@ -552,6 +552,7 @@ EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiHold) void uiHold(int down) { menuIn.holding = down != 0; }  // the key for getting up
+EXPORT(uiHoldJump) void uiHoldJump(int down) { menuIn.jumping = down != 0; }
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
