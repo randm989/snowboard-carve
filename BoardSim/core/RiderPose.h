@@ -768,7 +768,7 @@ private:
         if (up_ == Up::Swinging) {
             swung_ += dt;
             const double turn = clamp(away, -1, 1) / std::max(0.35, std::min(1.0, std::fabs(away))) * 1.9 * smooth(swung_ / 0.35) * dt;
-            head_ = unit(board::onPlane(head_ * std::cos(turn) + cross(s.up, head_) * std::sin(turn), s.up));
+            head_ = unit(board::onPlane(head_ * std::cos(turn) + cross(lieUp_, head_) * std::sin(turn), lieUp_));  // not s.up, which moves with the bumps and would skew the body
         }
     }
 

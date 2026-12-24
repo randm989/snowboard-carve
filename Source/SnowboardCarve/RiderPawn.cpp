@@ -833,7 +833,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];
-		const FQuat Turn(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w);
+		const FQuat Turn = FQuat(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w).GetNormalized(); // Unreal closes the game over one that is not
 		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres), EBoneSpaces::ComponentSpace);
 	}
 

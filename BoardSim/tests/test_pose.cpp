@@ -15,6 +15,7 @@ static void check(bool ok, const std::string& what) {
 static void holdsTogether(const Animator& a, const std::string& where) {
     const auto at = [&](int b) { return a.pose[size_t(b)].pos; };
     for (int b = 0; b < BoneCount; ++b) check(std::isfinite(length(at(b))) && std::isfinite(a.pose[size_t(b)].turn.w), where + ": " + bones[b].name + " is not a number");
+    for (int b = 0; b < BoneCount; ++b) { const auto& q = a.pose[size_t(b)].turn; check(std::fabs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 0.01, where + ": " + bones[b].name + " is skewed"); }
     for (int b : {LowerArmL, LowerArmR, CalfL, CalfR, Spine2, Spine3, Neck, Head}) {
         const double real = length(bones[b].rest - bones[bones[b].parent].rest);
         check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.012, where + ": " + bones[b].name + " stretched");
