@@ -42,21 +42,21 @@ struct Level {
 
 // In the order a new rider should meet them.
 inline constexpr Level levels[] = {
-    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill, Rating::Green},
-    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf, Rating::Green},
-    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
-    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost, Rating::Blue},
-    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully, Rating::Blue},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full race course: rollers, high banked turns and jumps.", levels_::boarderCross, Rating::Blue},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun, Rating::Black},
-    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder, Rating::Black},
-    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park, Rating::Park},
-    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
-    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark, Rating::Park},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom, Rating::Black},
-    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
-    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
+    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "A mellow slope to get your feet under you.", levels_::bunnyHill, Rating::Green},
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Side-slipping", "Short steps with breaks in between. Side-slip down to where the snow opens up.", levels_::fallingLeaf, Rating::Green},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Even turns that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::Frost, "frost", "First Frost", "A light touch", "Firm morning snow with stretches of gray ice.", levels_::frost, Rating::Blue},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
+    {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park},
+    {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Black},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
+    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {

@@ -14,8 +14,8 @@ inline Layout gully() {
     l.flat = {{0, 0}, {110, 0}, {220, 5}};
     l.bankLeft = l.bankRight = {{0, 0.35}, {220, 0.35}, {308, 0.6}, {396, 0.6}, {440, 0.3}};
     l.woods = 1.0;
-    l.sections = {{0, "Low walls", "Ride up the wall. Turn at the top. Let it bring you back."},
-                  {130, "Wall to wall", "Change edge in the middle, while the snow is level."},
+    l.sections = {{0, "Low walls", "Ride up the wall. Turn at the top. Let it bring you back down."},
+                  {130, "Wall to wall", "Switch edges in the middle, while the snow is flat."},
                   {225, "High walls", "Quicker now. Bend your knees and lean in off each wall."}};
     return l;
 }

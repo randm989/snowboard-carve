@@ -444,8 +444,8 @@ private:
                 if (canQuit) all.push_back("Quit");
                 return all;
             }
-            all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name}; places(all); if (alone()) all.push_back("Hand to a friend"); if (canQuit) all.push_back("Quit"); return all;
-        case Pause: all = {"Carry on", "Start again"}; if (onMountain()) all.push_back("Map"); places(all); all.push_back("How to ride"); if (alone()) all.push_back(settings.trials.off() ? "New changes, " + std::to_string(settings.trials.off()) + " off" : "New changes"); all.push_back("Title screen"); return all;
+            all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name}; places(all); if (alone()) all.push_back("Pass to a friend"); if (canQuit) all.push_back("Quit"); return all;
+        case Pause: all = {"Resume", "Restart"}; if (onMountain()) all.push_back("Map"); places(all); all.push_back("How to ride"); if (alone()) all.push_back(settings.trials.off() ? "New features, " + std::to_string(settings.trials.off()) + " off" : "New features"); all.push_back("Main menu"); return all;
         case Friends: for (const Choice& c : company()) all.push_back(c.words); return all;
         case Where: for (const Back& b : backs()) all.push_back(b.words); return all;
         case Stance: return {"Left foot", "Right foot"};
@@ -457,7 +457,7 @@ private:
         case News: for (int i = 0; i < board::Trials::Count; ++i) all.push_back(board::Trials::about(i).name); all.push_back("Back"); return all;
         case Options_: for (const char* name : optionGroups) all.push_back(name); all.push_back("Back"); return all;
         case Group: for (int i : inside()) all.push_back(optionNames[i]); all.push_back("Back"); return all;
-        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Jump", "Press front foot", "Press back foot", "Put them all back", "Back"};
+        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Jump", "Press front foot", "Press back foot", "Reset to default", "Back"};
         default: return {""};
         }
     }
@@ -466,7 +466,7 @@ private:
     // Settings are screens of their own, because left and right change a setting there.
     struct Tab { const char* name; board::Rating rating; };
     static const std::vector<Tab>& tabsOf(Screen of) {
-        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Harder", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Free ride", board::Rating::Open}};
+        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}};
         static const std::vector<Tab> lessons(levels.begin(), levels.begin() + 3), none;
         return of == Levels ? levels : of == Lessons ? lessons : none;
     }
@@ -480,8 +480,8 @@ private:
         return 0;
     }
     enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, OptionCount };
-    static constexpr const char* optionNames[OptionCount] = {"On screen", "Stance", "Sound", "Music", "Trigger strength", "Rumble", "Rider moves", "Sticks", "Camera", "Your best ride", "Lean", "Light", "Keyboard keys"};
-    static constexpr const char* optionGroups[] = {"Riding", "Picture", "Sound", "Controls"};
+    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings"};
+    static constexpr const char* optionGroups[] = {"Riding", "Graphics", "Sound", "Controls"};
     static const std::vector<int>& optionsIn(int group) {
         static const std::vector<int> all[] = {{StanceIs, LeanBy, BestRide}, {OnScreen, CameraIs, Light, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
         return all[group];
@@ -567,11 +567,11 @@ private:
             for (const auto& p : friends_.asking) add("Join ", Commands::Join, p);
             all.push_back({"Ride with friends", Commands::Host});
         }
-        if (friends_.stage == FriendsView::Joining) all.push_back({"Stop waiting", Commands::Leave});
+        if (friends_.stage == FriendsView::Joining) all.push_back({"Cancel", Commands::Leave});
         if (friends_.stage == FriendsView::Hosting || friends_.stage == FriendsView::Joined) {
             for (const auto& p : friends_.here) add("Go to ", Commands::GoTo, p);
-            for (const auto& p : friends_.around) add(p.asked ? "Ask again: " : "Ask ", Commands::Invite, p);
-            all.push_back({friends_.stage == FriendsView::Hosting ? "Send everybody home" : "Ride alone again", Commands::Leave});
+            for (const auto& p : friends_.around) add(p.asked ? "Invite again: " : "Invite ", Commands::Invite, p);
+            all.push_back({friends_.stage == FriendsView::Hosting ? "End the session" : "Ride solo", Commands::Leave});
         }
         all.push_back({"Back"});
         return all;
@@ -582,7 +582,7 @@ private:
         const auto lead = [&] { open(words == "Lessons" ? Lessons : words == "Levels" ? Levels : words == "Missions" ? Errands : words == "Friends" ? Friends : Options_); };
         switch (screen_) {
         case Title:
-            if (words == "Learn to ride" || words == "Hand to a friend") {
+            if (words == "Learn to ride" || words == "Pass to a friend") {
                 if (met_) welcome();
                 starting_ = true; open(Stance); chosen_[Stance] = settings.goofy;
             }
@@ -595,8 +595,8 @@ private:
             else if (at == 1) { ready(); out.restart = true; }
             else if (words == "Map") open(Map);
             else if (words == "How to ride") { starting_ = false; open(How); }
-            else if (words.rfind("New changes", 0) == 0) open(News);
-            else if (words == "Title screen") { under_.clear(); show(Title); leave(out); }
+            else if (words.rfind("New features", 0) == 0) open(News);
+            else if (words == "Main menu") { under_.clear(); show(Title); leave(out); }
             else lead();
             break;
         case Friends: {
@@ -674,7 +674,7 @@ private:
         const std::string key = in.keys.front();
         if (key == "Escape") { waiting_ = -1; return; }
         for (const char* taken : {"BackSpace", "Enter", "Tab", "F", "M", "P", "C", "V", "LeftMouseButton", "RightMouseButton"})
-            if (key == taken) { refused_ = shown(key) + " is already used"; return; }
+            if (key == taken) { refused_ = shown(key) + " is taken"; return; }
         for (std::string& other : settings.keys) if (other == key) other = settings.keys[waiting_];  // they swap
         settings.keys[waiting_] = key;
         waiting_ = -1;
@@ -820,7 +820,7 @@ private:
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), side, remark, 20, 320, 1 - rise(cameraSince_, 2, 2.5));
         else if (trialSince_ < 2.5) strip(std::string(board::Trials::about(trial_).name) + (settings.trials.on[trial_] ? ": on" : ": off"), side, remark, 20, 320, 1 - rise(trialSince_, 2, 2.5));
         else if (leanSince_ < 2.5) strip(std::string("Lean: ") + leanName(), side, remark, 20, 320, 1 - rise(leanSince_, 2, 2.5));
-        else if (ride.skip > 0) strip(key("cross", settings.keys[int(Action::Jump)].c_str()) + " skip to the top", side, remark, 20, 320, ride.skip);
+        else if (ride.skip > 0) strip(key("cross", settings.keys[int(Action::Jump)].c_str()) + " skip to top", side, remark, 20, 320, ride.skip);
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 
@@ -977,7 +977,7 @@ private:
         c_.text(Body, t, w - 28, 666, 20, ink, Align::Right);
         std::snprintf(t, sizeof t, "%.1f s", ride.finish > 0 ? ride.finish : ride.time);
         c_.text(Body, t, w - 28, 692, 20, ink, Align::Right);
-        c_.text(Body, s.airborne ? "In the air" : board::noseWarning(s) > 0.5 ? "Nose going under" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Edge breaking loose" : std::fabs(s.pile) > 0.4 ? "Snow piling up" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", w - 28, 640, 18, wash, Align::Right);
+        c_.text(Body, s.airborne ? "In the air" : board::noseWarning(s) > 0.5 ? "Nose diving" : s.skid > 0.5 ? "Skidding" : s.skid > 0.05 ? "Losing the edge" : std::fabs(s.pile) > 0.4 ? "Pushing snow" : std::fabs(s.edge) > 0.08 ? "Edge holding" : "Flat", w - 28, 640, 18, wash, Align::Right);
     }
     static Point polar(Point from, double r, double angle) { return {from.x + r * std::sin(angle), from.y - r * std::cos(angle)}; }
 
@@ -1001,7 +1001,7 @@ private:
     }
 
     // Saved spots say where going back leads.
-    std::string retry(const RideView& ride) const { return getUpKey() + " get up    " + (ride.note.empty() ? "Hold " + getUpKey() + " try again" : note(ride)) + "    " + key("options", "Escape") + " menu"; }
+    std::string retry(const RideView& ride) const { return getUpKey() + " get up    " + (ride.note.empty() ? "Hold " + getUpKey() + " to restart" : note(ride)) + "    " + key("options", "Escape") + " menu"; }
     std::string getUpKey() const { return key("circle", settings.keys[int(Action::Restart)].c_str()); }
     // The notes know only the key it is by default, and can be a moment behind when the player picks up a controller or puts it down.
     std::string note(const RideView& ride) const {
@@ -1020,8 +1020,8 @@ private:
         const double body = seenInput_.lean * seen_.travel, feet = seenInput_.right - seenInput_.left;
         const bool right = seen_.lean > 0, against = body * feet < 0 && std::fabs(body) > 0.12 && std::fabs(feet) > 0.12;
         const std::string side = right != settings.goofy ? "toes" : "heels", foot = "[" + footKey(right) + "]";
-        if (against) return "You leaned one way and pressed the other. Lean and press on the same side.";
-        if (fall == board::Fall::WashedOut && edgeHad_ < 0.08) return "There was no edge under you to lean on. Press your " + side + " " + foot + " as you lean over them, about as much.";
+        if (against) return "You leaned one way but pressed the other. Lean and press the same side.";
+        if (fall == board::Fall::WashedOut && edgeHad_ < 0.08) return "You leaned with no edge to hold you. Press your " + side + " " + foot + " as you lean, about as hard.";
         return "";
     }
     std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
@@ -1032,15 +1032,15 @@ private:
         switch (ride.state->fall) {
         case board::Fall::WashedOut: 
             head = "Washed out";
-            words = edgeHad_ < 0.08 ? "There was no edge under you to lean on."
-                  : edgeUnder(seen_) < 0.6 * edgeHad_ || seen_.skid > 0.5 ? "The edge let go before the lean did."
-                  : "You leaned further than the edge could hold.";
+            words = edgeHad_ < 0.08 ? "You leaned with no edge to hold you."
+                  : edgeUnder(seen_) < 0.6 * edgeHad_ || seen_.skid > 0.5 ? "Your edge let go while you were still leaning."
+                  : "You leaned too far for the edge to hold.";
             break;
-        case board::Fall::OverEdged: head = "Thrown over"; words = "The edge pulled harder than the body was ready for."; break;
-        case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The side leading the slide dug in. Keep it lifted with the other edge."; break;
-        case board::Fall::Crumpled: head = "Hard landing"; words = "The legs could not soak up the drop."; break;
-        case board::Fall::OverNose: head = "Over the nose"; words = "Deep snow swallowed the nose. Sit back to keep it up, and carry some speed."; break;
-        case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks and the sides of boxes stop you dead."; break;
+        case board::Fall::OverEdged: head = "Thrown over"; words = "The edge gripped harder than you were ready for."; break;
+        case board::Fall::CaughtEdge: head = "Caught an edge"; words = "The downhill edge caught. Keep it lifted with the other edge."; break;
+        case board::Fall::Crumpled: head = "Heavy landing"; words = "Your legs couldn't soak up the drop."; break;
+        case board::Fall::OverNose: head = "Went over the nose"; words = "The nose sank in the pow. Sit back to keep it up, and carry some speed."; break;
+        case board::Fall::Collided: head = "Hit something"; words = "Trees, rocks, and box edges don't move."; break;
         default: break;
         }
         const std::string plain = basics(ride.state->fall);
@@ -1050,10 +1050,10 @@ private:
     void drawFinish(const RideView& ride) {
         const double best = record("time.", level().key);
         char t[96];
-        if (newBest_) std::snprintf(t, sizeof t, "%.1f s, your best yet", ride.finish);
+        if (newBest_) std::snprintf(t, sizeof t, "%.1f s, new personal best", ride.finish);
         else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
-        else std::snprintf(t, sizeof t, "%.1f s. Ride it top to bottom to set a time.", ride.finish);
-        card("Down in one piece", t, (together_ && friends_.guest() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
+        else std::snprintf(t, sizeof t, "%.1f s. Ride top to bottom to set a time.", ride.finish);
+        card("Made it down", t, (together_ && friends_.guest() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
     }
     // What it asks for, for as long as that takes to read, then only how it stands.
     void drawMission(const board::MissionView& m) {
@@ -1067,7 +1067,7 @@ private:
         const std::string said = m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const bool down = m.failed && ride.state->fall != board::Fall::None;
         const std::string words = m.passed ? "\"" + said + "\"  " + m.result : (said.empty() ? "" : said + "  ") + m.result;
-        const double top = card(m.passed ? "Done" : "Not this time", words, (m.passed ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
+        const double top = card(m.passed ? "Nailed it" : "Not quite", words, (m.passed ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
         if (m.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < m.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < m.stars ? rust : wash, show));
@@ -1078,7 +1078,7 @@ private:
         const std::string plain = l.failed && ride.state->fall != board::Fall::None ? basics(ride.state->fall) : "";
         if (l.failed) { if (l.fault == board::Fault::HalfSpin) words += std::string(" ") + l.tip; else if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
         const std::string again = (!l.passed && ride.state->fall != board::Fall::None ? getUpKey() + " get up    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        const double top = card(l.passed ? "That's it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " leave it for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
+        const double top = card(l.passed ? "You got it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " skip for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < l.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < l.stars ? rust : wash, show));
@@ -1226,7 +1226,7 @@ private:
 
     void drawMenu(const RideView& ride) {
         const std::vector<std::string> words = choices();
-        const std::string choose = key("cross", "Enter") + " choose    ", back = key("circle", "Escape") + " back";
+        const std::string choose = key("cross", "Enter") + " select    ", back = key("circle", "Escape") + " back";
         const std::string sides = pad_ ? key("d-pad", "") : "[Left] [Right]";
         const double w = c_.width;
         switch (screen_) {
@@ -1249,7 +1249,7 @@ private:
             heading("Paused");
             c_.text(Body, mission_ >= 0 ? missionNow().title : lesson_ >= 0 ? board::Lessons::titleOf(lesson_) : level().name, 72, 142, 20, wash);
             list(words, 100, 222, std::min(58.0, 440.0 / double(words.size())), 40, 420);
-            footer(choose + key("circle", "Escape") + " carry on");
+            footer(choose + key("circle", "Escape") + " resume");
             break;
         case Friends: backdrop(0.9); heading("Friends"); drawFriends(words); footer(choose + back); break;
         case Map: backdrop(1); drawMap(words); rich(layout(key("cross", "Enter") + " drop in   " + back, 16, 260), 42, 697, 16, wash); break;
@@ -1258,23 +1258,23 @@ private:
             drawNames(ride, false);
             const double pitch = std::min(46.0, 380.0 / double(words.size())), tall = 92 + pitch * double(words.size()), y = 360 - tall / 2;
             sheet(56, y, 400, tall);
-            c_.text(ui::Title, "Start again", 92, y + 54, 40, ink);
+            c_.text(ui::Title, "Restart", 92, y + 54, 40, ink);
             list(words, 118, y + 104, pitch, pitch * 0.72, 300);
             const auto all = backs();
             for (size_t i = 0; i < all.size(); ++i) if (all[i].color >= 0) c_.turned(Dot, {84, y + 104 + pitch * double(i) - pitch * 0.2}, 15, 15, double(i), dyeOf(all[i].color));
             footer(choose + key("circle", "Escape") + " stay here");
             break;
         }
-        case Stance: backdrop(0.9); heading("Which foot goes first?"); list(words, 100, 222, 64, 44, 330); drawStance(); footer(choose + back); break;
+        case Stance: backdrop(0.9); heading("Which foot goes forward?"); list(words, 100, 222, 64, 44, 330); drawStance(); footer(choose + back); break;
         case How: backdrop(0.9); heading("How to ride"); drawHow(); list(words, 100, 640, 58, 40, 330); footer(choose + back); break;
-        case Levels: backdrop(0.9); heading("Levels"); drawTabs(); list(words, 100, 250, 58, 40, 330); drawLevel(board::levels[insideAt(Levels)], 470, 182, w - 470 - 60, 478); footer(choose + sides + " how hard    " + back); break;
-        case Lessons: backdrop(0.9); heading("Lessons"); drawTabs(); drawLessons(words); footer(choose + sides + " how hard    " + back); break;
+        case Levels: backdrop(0.9); heading("Levels"); drawTabs(); list(words, 100, 250, 58, 40, 330); drawLevel(board::levels[insideAt(Levels)], 470, 182, w - 470 - 60, 478); footer(choose + sides + " difficulty    " + back); break;
+        case Lessons: backdrop(0.9); heading("Lessons"); drawTabs(); drawLessons(words); footer(choose + sides + " difficulty    " + back); break;
         case Errands: backdrop(0.9); heading("Missions"); drawMissions(words); footer(choose + back); break;
         case Brief: drawBrief(missionNow()); break;
-        case News: backdrop(0.9); heading("New changes"); drawNews(words); footer(choose + back); break;
+        case News: backdrop(0.9); heading("New features"); drawNews(words); footer(choose + back); break;
         case Options_: backdrop(0.9); heading("Settings"); drawSettings(words); footer(choose + back); break;
-        case Group: backdrop(0.9); heading(optionGroups[group_[Group]]); drawOptions(words); footer(key("d-pad", "Left") + (pad_ ? "" : " [Right]") + " change    " + back); break;
-        case Keys: backdrop(0.9); heading("Keyboard keys"); drawKeys(words); footer(waiting_ >= 0 ? "Press the new key, or [Escape] to leave it" : choose + back); break;
+        case Group: backdrop(0.9); heading(optionGroups[group_[Group]]); drawOptions(words); footer(key("d-pad", "Left") + (pad_ ? "" : " [Right]") + " adjust    " + back); break;
+        case Keys: backdrop(0.9); heading("Key bindings"); drawKeys(words); footer(waiting_ >= 0 ? "Press a new key, or [Escape] to keep it" : choose + back); break;
         default: break;
         }
     }
@@ -1436,7 +1436,7 @@ private:
             rimmed(ui::Title, name, p.x, p.y, size, ink);
             if (!below.empty()) rimmed(Body, below, p.x, p.y + 15 * k, 12.5 * k, ink);
         };
-        title("The top", {starts[0].x, starts[0].y - 34 * k}, 27 * k, std::to_string(int(fall + 0.5)) + " m above the valley");
+        title("The top", {starts[0].x, starts[0].y - 34 * k}, 27 * k, std::to_string(int(fall + 0.5)) + " m above base");
         for (const board::TrailMap::Country& c : board::TrailMap::countries()) title(c.name, at(c.x, c.y), 31 * k);
         for (size_t i = 0; i < m.lifts.size(); ++i) {
             const Point a = at(m.lifts[i].bx, m.lifts[i].by + Map_::liftAside), b = at(m.lifts[i].tx, m.lifts[i].ty + Map_::liftAside);
@@ -1470,7 +1470,7 @@ private:
         const int room = 10;
         c_.text(ui::Title, "Map", 40, 76, 54, ink);
         c_.line(StrokeFull, {40, 94}, {40 + std::min(1.0, since_ / 0.25) * 190, 94}, 12, rust, 0, std::max(0.05, std::min(1.0, since_ / 0.25)));
-        c_.text(Body, "Where to drop in", 42, 118, 16, wash);
+        c_.text(Body, "Choose your drop", 42, 118, 16, wash);
         const size_t before = rows_.size();
         list(words, 66, top, pitch, 24, 200, room);
         for (size_t i = 0; i < drops.size(); ++i) {
@@ -1484,7 +1484,7 @@ private:
         }
         double y = top + pitch * room + 30;
         c_.line(StrokeThin, {40, y - 22}, {236, y - 22}, 7, fade(wash, 0.7));
-        const std::pair<Grade, const char*> grades[] = {{Grade::Easy, "Easy"}, {Grade::Middling, "Harder"}, {Grade::Hard, "Hard"}, {Grade::Hardest, "Hardest"}};
+        const std::pair<Grade, const char*> grades[] = {{Grade::Easy, "Easy"}, {Grade::Middling, "Medium"}, {Grade::Hard, "Hard"}, {Grade::Hardest, "Expert"}};
         for (int i = 0; i < 4; ++i) {
             const double x = 52 + (i % 2) * 104, line = y + (i / 2) * 24;
             gradeSign(grades[i].first, {x, line - 5}, grades[i].first == Grade::Hardest ? 9.5 : 12, gradeColor(grades[i].first));
@@ -1532,7 +1532,7 @@ private:
     void drawNotice() {
         backdrop(1);
         const double x = c_.width / 2, y = 318, k = 1.75, show = rise(since_, 0.3, 0.9);
-        c_.text(ui::Title, "Best with a gamepad", x, 122, 64, fade(ink, show), Align::Centre);
+        c_.text(ui::Title, "Best with a controller", x, 122, 64, fade(ink, show), Align::Centre);
         static const Point half[] = {{0, -38}, {30, -38}, {56, -46}, {80, -38}, {97, -8}, {110, 34}, {108, 62}, {92, 70}, {73, 54}, {52, 28}, {22, 23}, {0, 23}};
         std::vector<Point> corners(std::begin(half), std::end(half)), outline;
         for (int i = int(std::size(half)) - 2; i > 0; --i) corners.push_back({-half[i].x, half[i].y});
@@ -1552,8 +1552,8 @@ private:
         c_.turned(Dot, {x - k * 31, y + k * 3}, 20, 20, 0, fade(rust, show));
         c_.text(Body, "Your balance", x - 230, y + 12, 22, fade(rust, show), Align::Right);
         c_.text(Body, "Your heels and toes", x + 200, y - k * 50, 22, fade(rust, show));
-        rich(balanced("Riding here comes down to small, exact movements, and a stick and two triggers are made for them. The keyboard works too, but it makes everything much harder.", 23, 800), x, 540, 23, fade(ink, show), Align::Centre);
-        rich(layout(pad_ || pads_ ? "Gamepad connected. Press any button." : "Plug one in and press a button, or press any key to go on.", 18, c_.width - 80), x, 672, 18, fade(wash, show), Align::Centre);
+        rich(balanced("It's all small, smooth shifts in weight, and a controller's stick and triggers are made for that. The keyboard works too, but it's a lot harder.", 23, 800), x, 540, 23, fade(ink, show), Align::Centre);
+        rich(layout(pad_ || pads_ ? "Controller connected. Press any button." : "Plug one in and press a button, or hit any key to continue.", 18, c_.width - 80), x, 672, 18, fade(wash, show), Align::Centre);
     }
 
     // The board from above, riding up the page, with the feet the way they are chosen.
@@ -1581,7 +1581,7 @@ private:
             rich(layout(words + " [" + footKey(right) + "]", 21, 200), cx + (right ? 92 : -92), cy + 12, 21, ink, right ? Align::Left : Align::Right);
         };
         side(false); side(true);
-        c_.paragraph(Body, "Not sure? It is the foot you would slide out first on ice. Most people say left. Settings can change it later.", x + 42, 496, 19, w - 84, wash);
+        c_.paragraph(Body, "Not sure? Picture sliding on ice. Which foot goes first? Most people ride left foot forward. You can change it later.", x + 42, 496, 19, w - 84, wash);
     }
 
     // The one idea everything rests on: a lean and an edge hold each other up. Seen from behind.
@@ -1591,9 +1591,9 @@ private:
         const double t = std::fmod(since_, 4.5), go = rise(t, 0.4, 1.6) * (1 - rise(t, 3.9, 4.4)), lost = rise(t, 1.5, 2.4) * (1 - rise(t, 3.9, 4.4));
         const std::string feet = "[" + footKey(false) + "] [" + footKey(true) + "]";
         const struct { std::string keys, does; const char* end; double lean, edge, gone; } ways[] = {
-            {leanKeys(), "Lean", "on its own, and you fall over.", 0.45, 0, 0.75},
-            {feet, "Press an edge", "on its own, and it throws you.", 0, 0.4, -1.0},
-            {(pad_ ? leanKeys() : "[D]") + " + [" + footKey(true) + "]", "Both, the same way", settings.screenLean ? "That is a turn. To stop, twist the board across and lean back up the hill." : "and as much of each. That is a turn.", 0.5, 0.4, 0}};
+            {leanKeys(), "Lean", "without an edge, and you wash out.", 0.45, 0, 0.75},
+            {feet, "Set an edge", "on its own, and it throws you.", 0, 0.4, -1.0},
+            {(pad_ ? leanKeys() : "[D]") + " + [" + footKey(true) + "]", "Both, together", settings.screenLean ? "That's a turn. To stop, twist the board across the slope and lean uphill." : "with matching pressure. That's a turn.", 0.5, 0.4, 0}};
         for (int i = 0; i < 3; ++i) {
             const auto& way = ways[i];
             const double x = 70 + each * (i + 0.5), lean = way.lean * go + way.gone * lost, edge = way.edge * go;
@@ -1787,7 +1787,7 @@ private:
         c_.line(StrokeThin, {x + 44, y + 98}, {x + 44 + 300 * rise(moved_, 0, 0.3), y + 98}, 14, ink);
         c_.paragraph(Body, board::Lessons::teaches(at), x + 46, y + 142, 23, w - 90, ink);
         for (int i = 0; i < 3; ++i) c_.turned(i < stars(at) ? Blot : Ring, {x + 66 + i * 54, y + 244}, 44, 44, i * 1.3, i < stars(at) ? rust : fade(wash, 0.6));
-        c_.text(Body, stars(at) == 0 ? "Not passed yet" : stars(at) == 3 ? "Calm and steady" : "Passed. A calmer ride earns more.", x + 220, y + 251, 19, wash);
+        c_.text(Body, stars(at) == 0 ? "Not passed yet" : stars(at) == 3 ? "Smooth and steady" : "Passed. Smoother riding earns more.", x + 220, y + 251, 19, wash);
     }
 
     void drawMissions(const std::vector<std::string>& words) {
@@ -1823,15 +1823,15 @@ private:
         const FriendsView& f = friends_;
         const double x = 600, w = c_.width - x - 60;
         const bool in = f.stage == FriendsView::Hosting || f.stage == FriendsView::Joined;
-        const std::string state = !f.ready ? "Nobody to reach yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding along" : "On your own";
-        const std::string about = !f.ready ? "" : f.stage == FriendsView::Joining ? "This takes a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you ask can come. They ride wherever you pick, and it ends when you leave."
-            : f.stage == FriendsView::Joined ? "The one who hosts picks the hill. You leave your tracks in the same snow." : "Ask friends along, or join one who asked you. Everybody rides the same hill and shares its snow.";
+        const std::string state = !f.ready ? "Can't connect yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding together" : "Riding solo";
+        const std::string about = !f.ready ? "" : f.stage == FriendsView::Joining ? "Give it a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you invite can join. You pick the hill, and the session ends when you leave."
+            : f.stage == FriendsView::Joined ? "The host picks the hill. You all leave tracks in the same snow." : "Invite friends to ride, or join someone's session. You all share the same hill and snow.";
         sheet(x, 140, w, 420);
         c_.text(ui::Title, state, x + 40, 206, 44, ink);
         double y = c_.paragraph(Body, about, x + 42, 246, 21, w - 84, ink) + 14;
         if (in) { c_.turned(Dot, {x + 50, y - 6}, 15, 15, 0, dyeOf(f.color)); c_.text(Body, std::string("You, in the ") + scarf::of(f.color).name + " scarf", x + 70, y, 23, ink); y += 34; }
         if (in) for (const auto& p : f.here) { c_.turned(Dot, {x + 50, y - 6}, 15, 15, 0, dyeOf(p.color)); c_.text(Body, p.name, x + 70, y, 23, ink); y += 34; }
-        if (in && f.here.empty()) c_.text(Body, "Nobody has come yet.", x + 42, y, 21, wash);
+        if (in && f.here.empty()) c_.text(Body, "Nobody's shown up yet.", x + 42, y, 21, wash);
         if (!f.hint.empty()) c_.paragraph(Body, f.hint, x + 42, 516 - 27 * double(Canvas::wrap(Body, f.hint, 19, w - 84).size() - 1), 19, w - 84, wash);
         if (!f.news.empty() && f.newsStrength > 0) c_.text(Body, f.news, x + 42, 600, 20, fade(rust, f.newsStrength));
     }
@@ -1847,12 +1847,12 @@ private:
         case Music: return much(settings.music);
         case Triggers: return much(settings.triggers);
         case Rumble: return much(settings.rumble);
-        case Moves: return settings.onTwos ? "On twos" : "Smoothly";
-        case Sticks: return settings.swapSticks ? "Left for feet, right leans" : "Left leans, right for feet";
+        case Moves: return settings.onTwos ? "On twos" : "Smooth";
+        case Sticks: return settings.swapSticks ? "Left for feet, right to lean" : "Left to lean, right for feet";
         case CameraIs: return board::RideCamera::nameOf(settings.camera);
         case BestRide: return settings.ghost ? "Rides ahead of you" : "Off";
         case LeanBy: return leanName();
-        case Light: return settings.light > 0 ? board::lightLevels[lightLevel()].name : std::string("Automatic (") + board::lightLevels[lightLevel()].name + ")";
+        case Light: return settings.light > 0 ? board::lightLevels[lightLevel()].name : std::string("Auto (") + board::lightLevels[lightLevel()].name + ")";
         default: return "";
         }
     }
@@ -1874,9 +1874,9 @@ private:
 
     void drawOptions(const std::vector<std::string>& words) {
         static const char* about[] = {
-            "", "Which foot is forward. Goofy puts the toes on the left.", "Everything you hear.", "A few notes now and then. They stop whenever the board needs hearing.", "How hard the PS5 triggers push back.", "Shaking in the controller.",
-            "On twos holds each pose for a moment, like the trailer.", "Which stick leans and which one twists.", "", "Leaves a pale figure on the hill, riding it as you did at your best. Follow it or leave it be.", "", "", "Choose your own keys.", ""};
-        static const char* seen[] = {"A few words when a lesson has some. The rider, the snow and the sound tell you the rest.", "Shows the balance, the edge and your feet as you ride, to see how it all works.", "Only the hill. Lessons still say what to do."};
+            "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "A few notes here and there. They fade out when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
+            "On twos holds each pose for a beat, like the trailer.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", ""};
+        static const char* seen[] = {"A few tips during lessons. Watch the rider and listen to the snow for the rest.", "Shows your balance, edge, and weighting as you ride, to see how it all works.", "Just you and the hill. Lessons will still give you pointers."};
         constexpr double pitch = 62, top = 210;
         list(words, 100, top, pitch, 42, 330);
         const std::vector<int> all = inside();
@@ -1891,19 +1891,19 @@ private:
         }
         if (chosen_[Group] >= int(all.size())) return;
         const int at = all[size_t(chosen_[Group])];
-        const std::string leaning = std::string(settings.screenLean ? "Lean toward where the stick points on the screen. In a stop, pull back. " : "Left and right lean across the board, whichever way it lies. ") + (pad_ ? xbox_ ? "Y" : "Triangle" : "V") + " changes it as you ride.";
-        const std::string lighting = std::string("Longer, finer shadows. ") + (canTime ? "Automatic picks by how fast your graphics are, between rides." : "In a browser, Automatic is always Simple.");
-        c_.paragraph(Body, at == LeanBy ? leaning : at == Light ? lighting : at == OnScreen ? seen[settings.view] : at == CameraIs ? board::RideCamera::aboutOf(settings.camera) + std::string(" Change it as you ride with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 590, 22, c_.width - 200, wash);
+        const std::string leaning = std::string(settings.screenLean ? "Lean where the stick points on screen. To stop, pull back. " : "Left and right lean across the board, no matter which way it points. ") + (pad_ ? xbox_ ? "Y" : "Triangle" : "V") + " changes this while riding.";
+        const std::string lighting = std::string("Longer, sharper shadows. ") + (canTime ? "Auto adjusts between runs based on how fast your graphics are." : "In a browser, Auto is always Simple.");
+        c_.paragraph(Body, at == LeanBy ? leaning : at == Light ? lighting : at == OnScreen ? seen[settings.view] : at == CameraIs ? board::RideCamera::aboutOf(settings.camera) + std::string(" Switch this while riding with ") + (pad_ ? "left or right on the d-pad." : "C.") : about[at], 100, 590, 22, c_.width - 200, wash);
     }
 
     void drawNews(const std::vector<std::string>& words) {
         constexpr double pitch = 38;
         list(words, 100, 222, pitch, 32, 420);
-        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, as before", 600, 222 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
+        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 222 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         c_.paragraph(Body, said, 100, 560, 23, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feels off? Switch one off and ride the same bit again. The next start of the game puts them back") + (pad_ ? "." : ". While riding, the keys 1 to 9 do the same."), 100, 628, 19, c_.width - 200, wash);
+        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game") + (pad_ ? "." : ". You can also hit keys 1 to 9 while riding."), 100, 628, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {

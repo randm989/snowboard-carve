@@ -225,15 +225,15 @@ private:
         const double size = std::max(std::fabs(advice_.lean), std::fabs(advice_.feet));
         if (advice_.kind == Advice::Fore) {
             const double more = -advice_.fore;
-            advice_.line = std::string("Sitting ") + (more < 0.12 ? "a touch" : more < 0.3 ? "a little" : "much") + " further back " + back() + " would have kept the nose up.";
+            advice_.line = std::string("Sitting ") + (more < 0.12 ? "a touch" : more < 0.3 ? "a little" : "much") + " further back " + back() + " would've kept the nose up.";
             return;
         }
         std::string text = size < 0.12 ? "A touch " : size < 0.3 ? "A little " : "A lot ";
-        if (advice_.kind == Advice::Twist) text = std::string("Letting go of the twist ") + (device == Device::Keyboard ? "[Q] [E]" : "[right stick]");
+        if (advice_.kind == Advice::Twist) text = std::string("Letting off the twist ") + (device == Device::Keyboard ? "[Q] [E]" : "[right stick]");
         if (advice_.lean != 0) text += part(true, advice_.lean, leaning());
         if (advice_.kind == Advice::Both) text += " and ";
         if (advice_.feet != 0) text += part(false, advice_.feet, standing());
-        advice_.line = text + " would have held it.";
+        advice_.line = text + " would've saved it.";
     }
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }

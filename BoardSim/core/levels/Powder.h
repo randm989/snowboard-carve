@@ -27,8 +27,8 @@ inline Layout powder() {
     l.jump(165, 0, 7, 0.8, 9, surfaces::medium);
     l.mounds = {{290, -9, 14, 9, 0.7}, {325, 8, 14, 9, 0.7}, {435, -4, 16, 10, 0.9}, {495, 9, 16, 10, 0.8}};
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
-                  {195, "Knee deep", "Go round the trees, then sit back. Pull the left stick toward you, or hold S."},
-                  {380, "Bottomless", "Feel for the nose going under. Too far back is a brake."}};
+                  {195, "Knee deep", "Go around the trees, then sit back. Pull the left stick toward you, or hold S."},
+                  {380, "Bottomless", "Feel for the nose dipping under. Too far back just scrubs speed."}};
     return l;
 }
 

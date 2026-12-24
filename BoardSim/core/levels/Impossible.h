@@ -52,10 +52,10 @@ inline Layout impossible() {
     loop.left = loop.right = {{0, 0}, {25, 30}, {82, 30}, {98, 0}, {165.9, 0}, {181.9, 180}, {214.9, 180}, {229.9, 88}, {269.9, 88}, {289.9, 35}, {419.9, 35}, {434.9, 0}};
     l.paths = {air, tunnel, loop};
 
-    l.sections = {{0, "Into the air", "Nothing here is fair. See what holds."},
+    l.sections = {{0, "Into the air", "Nothing here makes sense. See what holds."},
                   {318, "Under the hill", "Stay low and let it carry you up and out."},
-                  {446, "Over yourself", "Point it straight, let it run, and stay off the edges."},
-                  {602, "The pipe", "Ride up the wall. There is no top."}};
+                  {446, "Over yourself", "Point it straight, let it run, and stay off your edges."},
+                  {602, "The pipe", "Ride up the wall. There's no top."}};
     return l;
 }
 

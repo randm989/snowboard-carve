@@ -155,8 +155,8 @@ public:
     // nothing to say.
     std::string line() const {
         const char* const hold = device_ == Device::Keyboard ? "Hold [R]" : device_ == Device::PlayStation ? "Hold [Circle]" : "Hold [B]";
-        if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Steady first, then save";
-        if (stuck() || down_ > 0) return std::string(hold) + (any() ? " back to your spot" : " start again");
+        if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Get steady first, then save";
+        if (stuck() || down_ > 0) return std::string(hold) + (any() ? " to go back to your spot" : " to restart");
         return "";
     }
     double strength() const {
