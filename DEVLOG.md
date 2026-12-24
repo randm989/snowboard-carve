@@ -1,6 +1,6 @@
 # How Heelside was made
 
-Notes for anyone explaining this game on video: what was built, why, and what went wrong on the way. They cover the start of the project on the night of 21 December 2026 up to midday on 23 December, about 38 hours. Add to them as the work goes on (see the end).
+Notes for anyone explaining this game on video: what was built, why, and what went wrong on the way. They cover the start of the project on the night of 21 December 2026 up to late evening on 23 December, about 47 hours. Add to them as the work goes on (see the end).
 
 **Who did what.** One person designed the game, rode it and judged how it felt. In these notes that is "the designer". Claude, an AI, wrote the code and ran the tests, for much of the time as several sessions working side by side on different parts. The commit history shows this too, so a video can say it plainly.
 
@@ -11,7 +11,7 @@ Codes such as `7a8c934` are commits in this repository. Put one after `https://g
 Most snowboarding games are about tricks. Heelside is about standing up. The stick leans your body, the two triggers put weight on your heels and toes, and the skill is matching one to the other. Get it wrong and you catch an edge, as real beginners do all day.
 
 - The first rideable version was a plain slope in a web page, about 15 minutes after the idea was described. The first Unreal version ran about two hours after the start.
-- It now has twelve levels in a learning order, 17 short lessons, one open mountain 6 km wide and 3 km long, other riders, and riding together.
+- It now has twelve levels in a learning order, a big park, a level that no hill could be, 22 short lessons, one open mountain 6 km wide and 6 km long, other riders, and riding together.
 - It runs at roughly 100 frames a second at 1280x720 on a laptop with no separate graphics card.
 
 Three threads run through the story, and any of them could carry a video:
@@ -117,6 +117,8 @@ The designer then picked seven of the sounds from a set made with ElevenLabs, an
 2. **Hands in the wrong place.** Falling forward, the rider threw both hands *behind*. The designer described what people really do: hips back, arms windmilling, and then, once it is lost, hands up to protect the face. That is what the rider does now, and the windmilling also works as a warning that needs no meter (`2aefb1c`).
 3. **Bodies inside trees.** The ride was treated as a single point in the middle of the board, so the nose went 0.8 m into a trunk before anything stopped (`6c0da6f`). An early check said 3 falls in 402 still sank into a trunk. A wider one found 56 in 1,004. The first test had been too narrow, and that had to be corrected.
 4. **Twitching.** About 1 fallen rider in 30 kept twitching, because the snow let go of the body at every tiny shift. It is now about 1 in 500 (`a6a5dd5`).
+5. **A fall that began as a film.** The first half second of every fall was a fixed movement, and physics took over after it. Now the body falls from the pose and speed it had on the board, and its muscles only brace, cover up and go loose (`515cac8`).
+6. **Getting up closed the game.** A fallen rider gets up from however they lie: the board swings below the head, they roll onto the stomach, push up on all fours and walk the hands back. Someone lying on their back first turned over like a log, so that way up was made again, over the elbows (`03866fb`). Then the whole game closed once while the designer was getting up. On bumpy ground the swinging body had been turned a tiny bit out of square, and Unreal stops the game when a bone does that. The body is now kept square, and the tests get up on bumps with uneven frames, because the older ones had not (`4f33b78`, `c2fa33a`).
 
 **The board bends too.** A stiff board looked lifeless, so it now has the arch of a real one. It flattens under weight, bows in a carve and rings after a landing.
 
@@ -143,7 +145,7 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 - Early on, touching nothing got you down four of the levels every time, *faster* than riding properly.
 - A simulated beginner who followed the lesson text word for word got stuck on 7 of the first 14 lessons, so the wording was rewritten (`e937382`).
 - When other people were added to the hill, the best scripted rider went from always finishing the Bunny Hill to 78%. Now others move out of the way, and a light brush is only a wobble. The rule became that a fall should be your own doing (`73a7247`).
-- Other people far away glide along their line instead of riding for real. Their speed was measured down the slope but spent across the map, so every step made them slightly faster. Starting over cleared them away, but going back to a saved spot kept them, so after a few returns they shot past. In a test one reached 436 m/s. The tests had only looked at falls and collisions, never at how fast anybody went.
+- Other people far away glide along their line instead of riding for real. Their speed was measured down the slope but spent across the map, so every step made them slightly faster. Starting over cleared them away, but going back to a saved spot kept them, so after a few returns they shot past. In a test one reached 436 m/s. The tests had only looked at falls and collisions, never at how fast anybody went. It took the designer to see it: "absolutely breakneck" (`0d62fc2`).
 
 **What the scripted riders got wrong.** For a while they reported that good riders could not finish several levels. The levels were fine. The test rider was bad at riding.
 
@@ -155,13 +157,24 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 
 ## 11. The open mountain
 
-**What.** One mountain with three groomed runs and 22 lines through the trees, worn into the snow.
+**What.** One mountain, 6 km by 6 km, with five groomed runs, 83 lines through the trees and about 560,000 trees. It began with three runs and 22 lines.
 
 **Why.** The designer loves tree runs where the turns seem carved by the people who came before you.
 
 **How the lines were made.** Nobody drew the banks. Scripted riders went down each line, up to 70 of them, using the same controls and physics as the player. Their boards packed the snow and pushed some to the outside of each turn, and the banks formed by themselves (`13abd1b`). Your own rides wear in lines too, and they are still there next time (`a77df51`).
 
 **Research as detail.** Trees in deep snow stand in wells, because the branches keep the snow off the ground around the trunk. Wind fills the wells and leaves drifts. No rule says you are stuck in one. It is simply a hole with soft snow in it (`2649220`).
+
+**The lines were too wide.** After riding them, the designer described real tree runs: small, well carved, one person wide, weaving through the trees a bit like boarder cross, and nearly always ending in a dip and a small kicker back onto the main run. So every line is now a dug track one rider wide, with a bank round each bend, and a dip and a kicker at its end. Eighteen short ones were added beside the groomed runs (`42d71c6`). At the faster speed, scripted riders fell about once in six rides.
+
+What went wrong with them:
+
+- Only 38 of the 83 lines end back on a groomed run. The others have none near, so their kicker lands in a clearing.
+- The same narrow walls made the Tree Run level far too hard, so it has softer ones.
+- The mountain froze for about 3.5 seconds when it started. It is now made in half the time and in the background, and started from the menu its longest pause is about 0.1 seconds (`0cab355`).
+- Black blots appeared on shaded snow. The grey of packed snow and the grey of shade added up until the ink look took them for ink (`cf9d7b8`). A few are still there.
+
+**Trees that shrank.** The designer noticed that trees seemed to shrink when you got near. They did. A tree between the camera and the rider pulled its branches in by up to 80 percent, so that the rider stayed visible. We first blamed a different change, the new blending between far and near trees. Now the tree in the way keeps its size and is drawn in broken brush strokes that you can see through (`e7777a0`).
 
 There are places to find on the mountain. **Please don't show or list them in a video:** finding them is the point, and the designer hasn't been told what they are.
 
@@ -173,21 +186,21 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 **What went wrong.** The first try on the laptop failed because Windows had already reserved the network port that was chosen. It now tries several. When two riders did meet, they started inside each other (`3077330`).
 
-Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (0db0efd). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (575f91a).
+Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (`0db0efd`). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (`575f91a`).
 
 ## 13. Snow with depth
 
-**What.** The board now rides on the tracks that others left. Crossing a carve bumps the rider's weight and tips the board, and in deep snow a trench is quicker to follow. Tracks look like dents too, with a shaded wall, a lit wall and torn lumps along the edge.
+**What.** The board now rides on the tracks that others left (`bd8e0fc`). Crossing a carve bumps the rider's weight and tips the board, and in deep snow a trench is quicker to follow. Tracks look like dents too, with a shaded wall, a lit wall and torn lumps along the edge.
 
 **Why.** The designer saw that the snow had no depth: a carve by the rider in front was a grey stripe, and riding over it did nothing. The snow had been written to read the ride and never change it.
 
 **How it works.** No rule says "bump here". The board settles wherever the snow under it pushes back as hard as fresh snow would, so it bridges a narrow cut and drops into a wide one by itself.
 
-**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. The worst one got through the first checks, which only crossed tracks: riding along somebody's narrow carve brought the board almost to a stop. It rested a little higher on one step and a little lower on the next, sixty times a second, and each turn of the ground took some speed. The snow's firmness and the rider's load both depended on where the board had just been. They now come from the snow itself and from the load over the last moment, and scripted riders are as quick on tracks as beside them. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
+**What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. The worst one got through the first checks, which only crossed tracks: riding along somebody's narrow carve brought the board almost to a stop. It rested a little higher on one step and a little lower on the next, sixty times a second, and each turn of the ground took some speed. The snow's firmness and the rider's load both depended on where the board had just been. They now come from the snow itself and from the load over the last moment, and scripted riders are as quick on tracks as beside them (`758853b`). Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
 
 ## 14. Snow painted with a brush
 
-**What.** Flying snow is now splashes of white paint and black ink, and tracks are dry brush strokes that run along them.
+**What.** Flying snow is now splashes of white paint and black ink, and tracks are dry brush strokes that run along them (`0a6e1a2`). The brush marks themselves are not in this repository, which has plainer ones in their place.
 
 **Why.** The snow flew the right way in the right amounts, but it was drawn as soft blobs that faded out. In an ink world that looks like smoke.
 
@@ -201,37 +214,40 @@ It was nearly called "Carved", but there were already games with very similar na
 
 ## 16. A park with somewhere to land
 
-The first park's jumps landed on the flat, and the rider rightly folded. The big park answers that with three tabletops of 5, 9 and 12 m, two jumps up onto a box, and a halfpipe with 4.4 m walls. The legs give way at 6.5 g, which works out as a drop of about 1.5 m onto packed flat snow. A Swiss safety body recommends the same limit for easy park jumps, and we had not aimed for it. So each landing slopes away about as steeply as the rider comes down.
+The first park's jumps landed on the flat, and the rider rightly folded. The big park answers that with three tabletops of 5, 9 and 12 m, two jumps up onto a box, and a halfpipe with 4.4 m walls (`1ae48fb`). The legs give way at 6.5 g, which works out as a drop of about 1.5 m onto packed flat snow. A Swiss safety body recommends the same limit for easy park jumps, and we had not aimed for it. So each landing slopes away about as steeply as the rider comes down.
 
 - Shapes alone were not enough. On an early version of the longest jump, a good fast run ended in a fall after a soft landing: the lip threw the body back so far that it could not catch up with the slope. A longer, gentler run-up fixed it.
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
-- The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line.
+- The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line (`42584d6`).
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
 
 ## 17. A jump button
 
-Hold it and the rider gets down, let go and they hop. Twist while it is held and the shoulders wind up against the board; let go and the body comes undone and spins. There is no trick code: the legs push on the snow, the body turns against a board that the snow holds, and whatever they have put in when the board leaves the ground is the jump. So one let go too late at a lip is small, deep snow swallows it, and on a metal box the feet have nothing to turn against and it hardly spins. All the way wound up it is a 180, and half way wound up lands sideways and catches an edge, without either being written down.
+Hold it and the rider gets down, let go and they hop, about 40 cm high (`7e5c456`, `8b770cb`). Twist while it is held and the shoulders wind up against the board; let go and the body comes undone and spins. There is no trick code: the legs push on the snow, the body turns against a board that the snow holds, and whatever they have put in when the board leaves the ground is the jump. So one let go too late at a lip is small, deep snow swallows it, and on a metal box the feet have nothing to turn against and it hardly spins. All the way wound up it is a 180, and half way wound up lands sideways and catches an edge, without either being written down.
 
 What went wrong: an unfinished crouch carried through the air pushed off again by itself on landing.
 
 ## 18. A quarter faster, and just as hard
 
-**What.** Every speed went up by 25 percent, and the camera came down and widens its lens as the ride speeds up.
+**What.** Every speed went up by 25 percent (`2579134`). The camera sits about 18 percent lower in the open, and its lens widens from 60 to 74 degrees as the ride speeds up (`333c5e2`).
 
 **Why.** The difficulty was right, but the ride did not feel fast.
 
 **How it works.** Raising speed alone would have changed everything else: the push in a turn grows with the square of speed, and jumps fly past their landings. So the hill, the snow and the board run on a clock that is a quarter quicker, and the rider's body stays on the real one. The lines and jumps are the old ones, ridden faster. Over 936 scripted rides, falls per km went from 0.93 to 0.99, and as many riders got down clean.
 
-**What went wrong.** One mistake stopped being a mistake: a skid stop without leaning was over before the rider had time to fall. The balance had to become about 2 percent stricter to bring that fall back.
+**What went wrong.** One mistake stopped being a mistake: a skid stop without leaning was over before the rider had time to fall. The balance had to become about 2 percent stricter to bring that fall back (`1ee402e`). And the average hides one level: Cat Track, a narrow road, went from 0.34 falls per km to 0.93.
+
+**What came of it.** The designer called it a good change on the bunny hill. Next to published speeds of real riders, the scripted experts are about right and the scripted beginners are too fast.
 
 ## 19. A level that no hill could be
 
+- What: The Impossible, a playground for the physics (`fcb2ba9`).
 - Why: to see how far the physics goes when the ground stops being reasonable. Snow through the air, a tunnel, walls on end, a loop.
 - The board never knew about hills, only a point and a direction to stand on, so it rode walls and ceilings with no new physics. Everything around it did assume a hill: the camera, the stick, the falls, the drawing.
-- Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and still only holds between about 92 and 108 km/h.
+- Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and even that one only held between about 92 and 108 km/h.
 - Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
-- Mistake: that loop passed every test because the scripted rider reacts at once. With a person's reaction time added, it never got round. The loop now runs through its own snow instead of slipping sideways, and holding the stick all the way back is enough. A test rider needs a human's delay before it can say that something is rideable.
-- Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass.
+- Mistake: that loop passed every test because the scripted rider reacts at once. With a person's reaction time added, it never got round. The loop now runs through its own snow instead of slipping sideways, and going in straight with the board flat and the stick held all the way back is enough (`6a045e2`). It holds from about 86 to 105 km/h. A test rider needs a human's delay before it can say that something is rideable.
+- Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass (`d0fb8ee`).
 - Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
 
 ## Say this carefully
@@ -239,14 +255,15 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
 - **Scripted riders are not people.** Their skill levels are guesses. Use their numbers to compare two versions, never as "so many percent of players".
 - **No real beginner** has tried the lessons yet.
+- **The newest parts are hardly ridden.** The big park, the jump, the narrow tree runs and the loop were checked by scripted riders and in pictures. The designer has not given a verdict on them yet, or on the new speed on steep runs.
 - **The physics numbers were chosen for feel**, not measured on a mountain.
-- **Not everything is made from scratch.** The rider, trees and boulders come from our own scripts. The opening film and the brush marks for snow were made with Kling, the picked board sounds with ElevenLabs, and the signpost model with Tripo, all of them AI tools. Label the film as generated and not as gameplay.
+- **Not everything is made from scratch.** The rider, the living trees and the boulders come from our own scripts. The bear, the hare, the lift chairs, the burnt trunks, the signposts and some of the things to find on the mountain are models made with Tripo (`db134ad`). The opening film and the brush marks for snow were made with Kling, and the picked board sounds with ElevenLabs. All three are AI tools. The Tripo models, the brush marks and those sounds are not in this repository, so a copy built from it shows and plays simpler ones made in code. Until the evening of 23 December only the signpost was from Tripo, so older footage shows our own versions. Label the film as generated and not as gameplay.
 - **Speeds in frames per second** are from one laptop at 1280x720 and change from version to version.
 
 ## Being worked on
 
-- Falls that are physics from the first instant, and getting up from wherever you land.
-- A version that runs without Unreal installed.
+- Trying riding together between two real computers.
+- The last dark blots on shaded snow.
 
 ## Adding to these notes
 
