@@ -862,7 +862,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			Course->GetScenery()->AskHours(Missions->hours());
 		}
 		Coach.record(Sim.s, Input, StepSeconds);
-		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
+		if (!Missions->chosen()) // these start over instead
+		{
+			Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
+		}
 	}
 	if (Lift->on())
 	{

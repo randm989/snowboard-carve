@@ -82,6 +82,8 @@ public:
             ids_.push_back(riders.bring(spot.x, spot.y, p));
         }
         ways_.resize(ids_.size());
+        // The snowcats would take a leap in time for a night's work, and comb the hill smooth.
+        if (riders.groomer && hours() >= 0) { riders.hours = hours(); riders.groomer->set(riders.hours); }
         done_.assign(ids_.size(), 0.0);
         layTracks(riders, course);
         end_ = endOf(course);
@@ -225,7 +227,8 @@ private:
             s.heading = s.heading * (1 / std::max(1e-6, length(s.heading)));
             s.vel = s.heading * 6;
             s.edge = std::max(-0.6, std::min(0.6, 5 * (turned.x * way.y - turned.y * way.x)));
-            riders.trails.note(ids_[size_t(who)], s, tune, g, false);
+            s.edge = s.edge < 0 ? -0.6 : 0.6; s.slipAngle = 0.45;  // scraped wide and deep, to be read at a glance
+            riders.trails.note(ids_[size_t(who)], s, tune, g, false, true);
             turned = way;
         }
         last = to;

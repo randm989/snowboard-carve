@@ -242,7 +242,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 `models.json` is the packed rider and trees. Like the models themselves, it is not in this repository.
 
-Open the page with `#tune` on the end of its address for the light, the tuning sliders and the sound panel. `#course=3` or `#lesson=2`, counted from 1, goes straight to a ride. `tests/ui_page.mjs` plays it with a manual clock (`#manual`) through the menus and a set of rides, checks each one, and saves a picture of it:
+Open the page with `#tune` on the end of its address for the light, the tuning sliders and the sound panel. `#course=3`, `#lesson=2` or `#mission=4`, counted from 1, goes straight to a ride. `tests/ui_page.mjs` plays it with a manual clock (`#manual`) through the menus and a set of rides, checks each one, and saves a picture of it:
 
     NODE_PATH=$(npm root -g) node BoardSim/tests/ui_page.mjs board-feel.html pictures
 
@@ -358,6 +358,20 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 
 `tests/test_lessons.cpp` rides each lesson with simulated players on a controller and on keys, in both stances, and checks that every typical mistake gets its own name. It also has a simulated beginner do literally what the words say. `TRACE=1 ./test_lessons 8` prints one ride.
+
+## Missions
+
+`core/missions/List.h` holds the missions and `core/missions/Mission.h` says what one is made of: a place, a start, the people in it, what it takes, and the words before and after. There are no kinds of mission in the code. A chase is somebody who rides ahead and has to be met, a delivery is something that spills and a limit on falls, and one mission may ask for both. Whatever is set has to be done:
+
+- `to`, `seconds`, `falls`, `first`, `fragile`: get there, in time, on your feet, ahead of the others, with most of it left.
+- `meet` and `within`: get this close to somebody. Riding close is enough, because nothing here needs a stop.
+- `tie`: stay near somebody, or in their track. It can go wrong for a few seconds and come back.
+
+To add one, write a function in `List.h` and put it in the list. Its `key` is what stars are saved under, so never change that. `who`, `before`, `after` and `lost` are where a story goes.
+
+The people in it are `Riders` with a `Part`: the same physics as everybody else, but they keep to their own speed, don't rest and don't make way. `core/Missions.h` runs whatever is on, and never touches the player's ride. Its first lines say how a host uses it. `core/GameUi.h` draws the list, the words, the names over heads and the result. There are no saved spots, ghosts or lifts in a mission, and a mission on the mountain can bring its own time of day.
+
+`tests/test_missions.cpp` gives each one to four scripted players, from careful to one who does nothing, and tries the same rules on other hills. `./test_missions last-sweep 6` tries one, six times each. They ride well but judge nothing: whether a mission is fun, or its tracks can be read, takes a person.
 
 ## Saved spots
 

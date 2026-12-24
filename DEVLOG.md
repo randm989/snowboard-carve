@@ -285,6 +285,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **A detail worth showing.** Dropping in was never given a rule. Lean in with the feet even and the steep wall pitches you over the nose. Pull the front foot up as well and the snow comes up under it, so you ride out. Press key 8 to feel the old way.
 
+## 23. Missions made of parts
+
+**What.** Seven missions: lead a beginner down, catch the last chair, carry soup, chase a stolen board, race three others, follow a local through the trees, and find a lost rider by their tracks at dusk.
+
+**Why.** The designer wanted a set of missions first, to tell a story with later. So a mission is only a list of facts: a place, some people, what it takes, and the words before and after. A story can change all of that without touching the code.
+
+**No kinds of mission.** The code has no "race" and no "delivery". A delivery is something that spills and a limit on falls. A chase is somebody ahead who has to be met. One mission can ask for several of these at once.
+
+**What went wrong.** The lost rider's tracks were not there. The mission starts at sunset, and that jump in time made the snowcats comb a whole evening's work in one go, tracks included. Every scripted test had passed, because the scripted rider already knew the way. One look at a picture showed it.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

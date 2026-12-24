@@ -307,7 +307,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         clock_ += 1.0 / 120;
         if (finish == 0 && !errands.chosen() && sim.s.pos.x > course->length) finish = clock_;
     }
-    spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
+    if (!errands.chosen()) spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
@@ -755,6 +755,22 @@ EXPORT(mission) const double* missionNow() {
     return out;
 }
 EXPORT(missionWords) const char* missionWords() { static std::string said; said = errands.view().status + " | " + errands.view().warning + " | " + errands.view().result; return said.c_str(); }
+// For films and tests: a scripted rider for the one that is on, along its tracks from one line to the next.
+EXPORT(rideMission) void rideMission() {
+    if (!course->mountain || !errands.chosen()) { rideItself(0); return; }
+    const auto line = [](const char* name) { for (const Trail& t : theMountain().trails) if (t.name == name) return &t; return (const Trail*)nullptr; };
+    const Mission& m = errands.mission();
+    std::vector<const Trail*> legs{line(m.from.line)};
+    for (const auto& t : m.tracks) if (line(t.line) != legs.back()) legs.push_back(line(t.line));
+    auto w = std::make_shared<TrailRider>();
+    w->start(*legs[0], m.from.at);
+    w->boldness = 0.8;
+    size_t leg = 0;
+    scripted = [w, legs, leg]() mutable {
+        if (leg + 1 < legs.size()) { const auto& p = legs[leg + 1]->points[8]; if (std::hypot(p.x - sim.s.pos.x, p.y - sim.s.pos.y) < 12) w->start(*legs[++leg], 4); }
+        return w->ride(sim.s, sim.tune, 1.0 / 120);
+    };
+}
 EXPORT(missionHours) double missionHours() { return errands.chosen() ? errands.hours() : -1; }
 EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }

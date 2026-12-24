@@ -50,8 +50,8 @@ public:
     }
 
     // After every step of a ride. `who` is any number that stays the rider's own.
-    // `pressing` says that Snow is already marking the fine snow for this rider.
-    void note(int who, const State& s, const Tuning& tune, const Ground& g, bool pressing) {
+    // `pressing` says that Snow is already marking the fine snow for this rider. With `lasting` no snowcat wipes it out.
+    void note(int who, const State& s, const Tuning& tune, const Ground& g, bool pressing, bool lasting = false) {
         Line* l = find(who);
         if (!l) { lines_.push_back({}); l = &lines_.back(); l->who = who; }
         if (s.airborne || g.surface.loose <= 0) { l->broken = true; return; }
@@ -85,7 +85,7 @@ public:
         m.pos.z -= s.rut;  // on the hill itself, for the ribbon
         m.joined = joined;
         m.laid = pressing;
-        if (groomer) m.born = groomer->stamp();
+        if (groomer) m.born = lasting ? 1e9f : groomer->stamp();
         l->marks.push_back(m);
         if (l->marks.size() > longest) l->marks.pop_front();
     }
