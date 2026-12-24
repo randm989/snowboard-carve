@@ -184,7 +184,17 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 **What went wrong.** The first version felt its own track, right after riding over a rock. Then a deep trench counted as a wall, because its sides stood higher than the board could climb, and following a friend in powder ended in a crash. In the first drawing the whole floor of a track was in shadow, which made it a stripe again. The worst one got through the first checks, which only crossed tracks: riding along somebody's narrow carve brought the board almost to a stop. It rested a little higher on one step and a little lower on the next, sixty times a second, and each turn of the ground took some speed. The snow's firmness and the rider's load both depended on where the board had just been. They now come from the snow itself and from the load over the last moment, and scripted riders are as quick on tracks as beside them. Riding on fresh packed snow had to stay exactly the same, and a test compares it to the last bit.
 
-## 14. The name
+## 14. Snow painted with a brush
+
+**What.** Flying snow is now splashes of white paint and black ink, and tracks are dry brush strokes that run along them.
+
+**Why.** The snow flew the right way in the right amounts, but it was drawn as soft blobs that faded out. In an ink world that looks like smoke.
+
+**How it works.** Real-looking brush marks were painted with Kling, an AI tool, and cut into two small pictures. Every clump of snow that the physics throws picks one and lays it along its flight. A mark never fades: it dries away from its thin ends, redrawn twelve times a second like the film. In a track, each spot looks at the snow round it to find which way the track runs, so the strokes follow a curve without being told about it.
+
+**What went wrong.** The first strokes in a skid pointed every way, like straw, because small lumps on the floor fooled that search. It now looks in two rings, near and further out. The first splashes were also so large that a hard stop hid the rider's legs.
+
+## 15. The name
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
 
@@ -194,7 +204,7 @@ It was nearly called "Carved", but there were already games with very similar na
 - **Scripted riders are not people.** Their skill levels are guesses. Use their numbers to compare two versions, never as "so many percent of players".
 - **No real beginner** has tried the lessons yet.
 - **The physics numbers were chosen for feel**, not measured on a mountain.
-- **Not everything is made from scratch.** The rider, trees and boulders come from our own scripts. The opening film was made with Kling, the picked board sounds with ElevenLabs, and the signpost model with Tripo, all of them AI tools. Label the film as generated and not as gameplay.
+- **Not everything is made from scratch.** The rider, trees and boulders come from our own scripts. The opening film and the brush marks for snow were made with Kling, the picked board sounds with ElevenLabs, and the signpost model with Tripo, all of them AI tools. Label the film as generated and not as gameplay.
 - **Speeds in frames per second** are from one laptop at 1280x720 and change from version to version.
 
 ## Being worked on

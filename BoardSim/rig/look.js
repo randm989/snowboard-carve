@@ -9,6 +9,7 @@ import wornSource from '../../Look/worn.hlsl';
 import spraySource from '../../Look/spray.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
+import bristleUrl from '../../Look/bristles.png';
 
 const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500, FLAKES = 4000;
 const IN_HOLE = `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`; // the fine patch lies here
@@ -19,6 +20,8 @@ export const HLSL = `
 #define fmod mod
 #define lerp mix
 #define frac fract
+#define ddx dFdx
+#define ddy dFdy
 #define atan2(y, x) atan(y, x)
 #define saturate(x) clamp(x, 0.0, 1.0)
 #define TEX float unused
@@ -32,16 +35,16 @@ const texture = async (url, repeat) => {
 };
 
 export class Look {
-  static async load(renderer, sim) { return new Look(renderer, sim, await texture(noiseUrl, true), await texture(splatUrl, false)); }
+  static async load(renderer, sim) { return new Look(renderer, sim, await texture(noiseUrl, true), await texture(splatUrl, false), await texture(bristleUrl, true)); }
 
-  constructor(renderer, sim, noise, splats) {
+  constructor(renderer, sim, noise, splats, bristles) {
     this.renderer = renderer; this.sim = sim;
     const gl = renderer.getContext(); gl.getExtension('OES_texture_float_linear');
     this.cells = new Float32Array(SIZE * SIZE * 2);
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 } };
 
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
@@ -70,15 +73,16 @@ export class Look {
       vertexShader: `attribute vec3 kind, going; uniform float tall; varying vec2 sheet, turn; varying vec2 paint; varying float thin;
         ${HLSL} ${spraySource}
         void main() {
-          thin = ClumpStretch(length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.z), look.y);
+          thin = ClumpStretch(kind.x, length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.x, kind.z), look.y);
           vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
           gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, 200.0);
         }`,
       fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint; varying float thin;
+        ${HLSL} ${spraySource}
         void main() {
           vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(q.x * turn.x + q.y * turn.y, (q.y * turn.x - q.x * turn.y) * thin) + 0.5;
           if (min(q.x, q.y) < 0.02 || max(q.x, q.y) > 0.98) discard;
-          gl_FragColor = vec4(vec3(paint.x), paint.y * texture2D(splats, sheet + q * 0.25).r);
+          gl_FragColor = vec4(vec3(paint.x), ClumpPaint(texture2D(splats, sheet + q * 0.25).r, paint.y));
         }` }));
     this.spray.frustumCulled = false; this.spray.renderOrder = 1;
 
@@ -132,11 +136,12 @@ export class Look {
       s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define BARE(u) textureLod(noise, u, 0.0)
         #define TRACK(u) textureLod(track, u, 0.0).rg
+        #define BRISTLES(u, x, y) textureGrad(bristles, u, x, y).r
         #define BRANCH
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Other courses give no worn, which reads as 0.

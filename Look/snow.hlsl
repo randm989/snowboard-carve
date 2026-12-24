@@ -1,5 +1,6 @@
 // How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX,
-// WASH(uv) (the noise texture, filtered), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear) and BRANCH
+// WASH(uv) (the noise texture, filtered), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear),
+// BRISTLES(uv, across, up) (dry brush strokes along u, evenly spread over 0 to 1, with how uv changes from pixel to pixel) and BRANCH
 // (skip what an if leaves out; reading the heights is a good part of the snow's cost).
 
 // One old track: a rider's line down the hill, wandering between long turns. Returns its ink.
@@ -31,6 +32,43 @@ float Crumbs(float2 xy, float2 sunward)
 	return here * (shade * (1.0 - lit) - 0.30 * lit);
 }
 
+// How much ink Ink lays on snow of this value, near enough.
+float Inked(float value) { return 0.93 * smoothstep(0.40, 0.06, value) + 0.42 * smoothstep(0.74, 0.42, value); }
+
+// Which way a track runs at this spot, from the snow round it: across it the ground rises on both sides, or falls one
+// way. Returns the direction across, as a vector turned twice as far, so that both ways along a track are the same.
+float2 Across(TEX, float2 at, float2 lean, float here)
+{
+	const float reach = 1024.0 * 0.04;
+	float2 turn = float2(lean.x * lean.x - lean.y * lean.y, 2.0 * lean.x * lean.y) * 0.5;
+	for (float i = 0.0; i < 8.0; i += 1.0)
+	{
+		float a = i * 0.7853982 + step(4.0, i) * 0.3926991, arm = i < 4.0 ? 0.14 : 0.30;
+		float2 way = float2(cos(a), sin(a)) * arm / reach;
+		float ahead = TRACK(at + way).x - here, behind = TRACK(at - way).x - here;
+		turn += (max(ahead + behind, 0.0) + 0.7 * abs(ahead - behind)) / arm * float2(cos(2.0 * a), sin(2.0 * a));
+	}
+	return turn;
+}
+
+// The strokes of a brush dragged along a track. cover: how much of the snow the paint covers, 0 to 1. The strokes lie in
+// one of 16 directions and are mixed where two meet, because a grain that turned with the track would swim.
+float Dragged(TEX, float2 xy, float2 across, float cover, float2 dx, float2 dy)
+{
+	const float2 size = float2(0.42, 0.85); // strokes to a metre: along, across
+	float a = (atan2(across.y, across.x) * 0.5 + 1.5707963) * 16.0 / 3.1415927;
+	float first = floor(a), mixed = smoothstep(0.3, 0.7, a - first), paint = 0.0;
+	for (float i = 0.0; i < 2.0; i += 1.0)
+	{
+		float k = first + i, b = k * 3.1415927 / 16.0;
+		k -= 16.0 * floor(k / 16.0);
+		float2 u = float2(cos(b), sin(b)), v = float2(-u.y, u.x);
+		float bristle = BRISTLES(float2(dot(xy, u), dot(xy, v)) * size + k * 0.37, float2(dot(dx, u), dot(dx, v)) * size, float2(dot(dy, u), dot(dy, v)) * size);
+		paint += (i < 0.5 ? 1.0 - mixed : mixed) * smoothstep(-0.10, 0.10, bristle - 1.0 + cover * 1.2 - 0.1);
+	}
+	return paint;
+}
+
 // seconds: for snow blowing low across the hill. xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
 // metres. ice: how icy it is, 0 to 1. toSun: at the sun, of length 1.
 // oldTracks: 1 to draw other riders' faint lines, 0 on the open mountain, where every line is a real one.
@@ -39,6 +77,7 @@ float Crumbs(float2 xy, float2 sunward)
 float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks, float2 board)
 {
 	const float cell = 0.04, reach = 1024.0 * 0.04;
+	float2 dx = ddx(xy), dy = ddy(xy);
 	// The grid follows the rider, so what it holds is only good near them.
 	float2 off = abs(xy - centre) / (reach * 0.5);
 	float inside = 1.0 - smoothstep(0.85, 0.97, max(off.x, off.y));
@@ -126,6 +165,17 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// Ice hardly dents. What touched it left a pale, brushed scratch in the dark sheen.
 	value = lerp(value, 0.93, saturate(ice * 1.6) * saturate(here.y * 2.0) * (1.0 - pressed) * (0.35 + 0.65 * smoothstep(0.30, 0.62, drag)));
 	value = max(value, 0.22 + 0.10 * smoothstep(0.10, 0.20, deep)); // a trench is lit from all sides
+	// Near the eye all of that is laid on with a dry brush: strokes of real ink and white paint along the track, as much of
+	// each as gives the same tone, so that further off they run together into the plain washes above and in Trails.h.
+	float brushed = smoothstep(0.02, 0.14, here.y) * near * (1.0 - ice);
+	BRANCH if (brushed > 0.01 && abs(value - 0.8) > 0.01)
+	{
+		float2 across = Across(TEXARGS, at, lean, here.x);
+		const float inky = 0.20, white = 1.0;
+		float painted = value < 0.8 ? lerp(lerp(0.8, value, 0.5), inky, 0.8 * Dragged(TEXARGS, xy, across, saturate(1.3 * Inked(value) / Inked(inky) + 0.06 * pressed), dx, dy))
+			: lerp(0.8, white, Dragged(TEXARGS, xy + 0.5, across, saturate((value - 0.8) / 0.16), dx, dy));
+		value = lerp(value, painted, brushed);
+	}
 	// The board shades the snow right under and beside it, so that it sits on the hill and does not hover.
 	float touching = length(board);
 	if (touching > 0.01 && away < 1.2)
