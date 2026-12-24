@@ -55,7 +55,7 @@ public:
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
     Vec3 eye, target;
     double fov = 62, roll = 0;
-    Vec3 up{0, 0, 1};          // of the picture, before the roll. It leaves the vertical only on a course with paths
+    Vec3 overhead{0, 0, 1};          // of the picture, before the roll. It leaves the vertical only on a course with paths
     // Some trees can't be looked round: one that hides the rider from close to the eye in thick woods,
     // or one that a fallen rider lies under. The host draws the tree at this spot thinner, by 0 to 1.
     double thinX = 0, thinY = 0, thin = 0;
@@ -90,7 +90,7 @@ public:
         swing_ = {swingTo_, 0};
         lift_ = {liftFor(s.pos, course), 0};
         blend_ = 1;
-        up = {0, 0, 1};
+        overhead = {0, 0, 1};
         along_ = steady_;
         over_ = s.up;
         if (!course.paths.empty()) { frameOnPath(s, s.pos, course); return; }
@@ -291,7 +291,7 @@ private:
         at = head + (at - head) * near_;
         eye = at;
         fov = shot.fov;
-        up = over_;
+        overhead = over_;
         roll = 0;
         const Vec3 away = middle - eye;
         const double tilt = std::atan2(-dot(away, over_), std::max(0.1, dot(away, along_))) - std::atan((s.fall == Fall::None ? shot.foot : 0.2) * std::tan(fov / 2 / 57.29578));

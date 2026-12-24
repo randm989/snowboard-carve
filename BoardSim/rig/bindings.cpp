@@ -165,7 +165,7 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
-    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.up.x, camera.up.y, camera.up.z};
+    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

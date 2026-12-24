@@ -871,7 +871,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
 
 	const FVector Eye = ToUnreal(Watch.eye) * ToCentimetres;
-	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, ToUnreal(Watch.up)).Rotator();
+	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();
 	Facing.Roll += Watch.roll;
 	Camera->SetWorldLocationAndRotation(Eye, Facing);
 	// RideCamera gives the lens from top to bottom, and Unreal wants it from side to side.

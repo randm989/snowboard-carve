@@ -169,10 +169,10 @@ public:
         const double wx = (x1 - x0) / nx, wy = (y1 - y0) / ny;
         std::vector<char> gone;
         for (int i = 0; i <= nx; ++i) for (int j = 0; j <= ny; ++j) { put(x0 + i * wx, y0 + j * wy); gone.push_back(dug(x0 + i * wx, y0 + j * wy)); }
-        const auto id = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
+        const auto corner = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
         for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) {
-            const int open = gone[id(i, j)] + gone[id(i + 1, j)] + gone[id(i, j + 1)] + gone[id(i + 1, j + 1)];
-            if (open == 0) { quad(id(i, j), id(i, j + 1), id(i + 1, j), id(i + 1, j + 1)); continue; }
+            const int open = gone[corner(i, j)] + gone[corner(i + 1, j)] + gone[corner(i, j + 1)] + gone[corner(i + 1, j + 1)];
+            if (open == 0) { quad(corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)); continue; }
             if (open == 4) continue;
             const int fine = std::max(1, int(std::ceil(step / 0.1)));
             for (int a = 0; a < fine; ++a) for (int b = 0; b < fine; ++b) {
