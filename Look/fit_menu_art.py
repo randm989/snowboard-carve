@@ -1,7 +1,7 @@
 # Fits the paintings from make_menu_art.py to the menus: takes the paper away, so only the ink lies on the game's own
 # paper, fades the edges, crops to what is painted and writes BoardSim/data/private/menu/<name>.png.
 #   python Look/fit_menu_art.py powder=SourceArt/menu/powder-2.png title=SourceArt/menu/title-1.png ...
-# Needs numpy and Pillow.
+# With no names it fits the ones chosen below. Needs numpy and Pillow.
 import os
 import sys
 
@@ -9,9 +9,12 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BoardSim", "data", "private", "menu")
+MADE = os.environ.get("MADE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "SourceArt", "menu"))
 PAPER = np.array([0.905, 0.862, 0.785])  # as in core/Ui.h
-SHAPE = 2.35  # a level's painting, width over height
+RUST = np.array([0.74, 0.23, 0.12])
 WIDE = 1280  # px at most
+CHOSEN = {"title": 2, "bunny-hill": 1, "falling-leaf": 1, "long-carve": 1, "frost": 1, "cat-track": 3, "gully": 2, "boarder-cross": 1, "tree-run": 1,
+          "powder": 3, "park": 1, "wall": 2, "big-park": 2, "top-to-bottom": 2, "mountain": 2, "impossible": 3}  # of what Recraft made on 2026-12-23
 
 
 def fit(name, path):
@@ -30,28 +33,25 @@ def fit(name, path):
     amount = np.clip((1 - seen.min(axis=2) - 0.05) / 0.80, 0, 1)
     ink = np.clip((seen - (1 - amount[..., None])) / np.maximum(amount[..., None], 0.02), 0, 1) * PAPER
     ink = np.where(amount[..., None] > 0.02, ink, 0.1)
+    if name == "title":  # its red is not from the film, so it takes the menus' own
+        red = np.clip((seen[..., 0] - seen[..., 1] - 0.1) / 0.2, 0, 1)[..., None]
+        ink = ink + (RUST - ink) * red
     h, w = amount.shape
-    if name == "title":
-        ys, xs = np.where(amount > 0.25)
-        x0, x1, y0, y1 = max(0, xs.min() - 12), min(w, xs.max() + 12), max(0, ys.min() - 12), min(h, ys.max() + 12)
-        ink, amount = ink[y0:y1, x0:x1], amount[y0:y1, x0:x1]
-    else:
-        # The band with the most ink in it.
-        tall = min(h, round(w / SHAPE))
-        rows = np.concatenate([[0], np.cumsum(amount.sum(axis=1))])
-        top = int(np.argmax(rows[tall:] - rows[:h - tall + 1]))
-        ink, amount = ink[top:top + tall], amount[top:top + tall]
-        h, w = amount.shape
-        # Ragged edges: the fade starts nearer or further in from place to place.
-        rough = Image.fromarray(np.random.default_rng(7).integers(0, 256, (h // 24 + 2, w // 24 + 2), np.uint8)).resize((w, h), Image.BICUBIC)
-        y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-        inside = np.minimum(np.minimum(x, w - 1 - x) / (0.09 * w), np.minimum(y, h - 1 - y) / (0.13 * h))
-        amount = amount * np.clip((inside - 0.5 * np.asarray(rough, np.float32) / 255) / 0.5, 0, 1)
+    # What runs off the picture fades out raggedly: the fade starts nearer or further in from place to place.
+    rough = Image.fromarray(np.random.default_rng(7).integers(0, 256, (h // 24 + 2, w // 24 + 2), np.uint8)).resize((w, h), Image.BICUBIC)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    inside = np.minimum(np.minimum(x, w - 1 - x) / (0.07 * w), np.minimum(y, h - 1 - y) / (0.07 * h))
+    amount = amount * np.clip((inside - 0.5 * np.asarray(rough, np.float32) / 255) / 0.5, 0, 1)
+    # Only as much as is painted, leaving out specks in the paper, which blurring thins out.
+    dark = np.asarray(Image.fromarray((amount * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(8))) > 14
+    ys, xs = np.where(dark.any(axis=1))[0], np.where(dark.any(axis=0))[0]
+    x0, x1, y0, y1 = max(0, xs[0] - 16), min(w, xs[-1] + 17), max(0, ys[0] - 16), min(h, ys[-1] + 17)
+    ink, amount = ink[y0:y1, x0:x1], amount[y0:y1, x0:x1]
     os.makedirs(OUT, exist_ok=True)
     rgba = np.dstack([ink, amount])
     Image.fromarray((rgba * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, name + ".png"))
     print(name, amount.shape[1], "x", amount.shape[0], os.path.getsize(os.path.join(OUT, name + ".png")) // 1024, "KB")
 
 
-for wish in sys.argv[1:]:
+for wish in sys.argv[1:] or [f"{n}={os.path.join(MADE, f'{n}-{i}.png')}" for n, i in CHOSEN.items()]:
     fit(*wish.split("=", 1))
