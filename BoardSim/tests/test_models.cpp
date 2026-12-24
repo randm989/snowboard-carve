@@ -50,9 +50,10 @@ int main() {
     const Shape& hollow = s.shapes[Scenery::Hollow];
     for (const auto& v : hollow.vertices) if (v.z > 0.4) most = std::min(most, std::hypot(v.y, v.z - 0.9));
     CHECK(most > 2.1, "the hollow giant is open for %.2f m around", most);
-    double top = -9, flat = 9;
-    for (const auto& v : s.shapes[Scenery::Stump].vertices) { top = std::max(top, double(v.z)); if (std::hypot(v.x, v.y) < 1.5 && v.z > 0) flat = std::min(flat, double(v.z)); }
-    CHECK(top < 1.5 && flat > 1.35, "the great stump is level on top, from %.2f to %.2f m", flat, top);
+    double top = -9;
+    int level = 0;
+    for (const auto& v : s.shapes[Scenery::Stump].vertices) { top = std::max(top, double(v.z)); level += v.nz > 0.99 && std::fabs(v.z - 1.4) < 0.01; }
+    CHECK(level > 100 && top < 1.45, "the great stump is level on top, and nothing on it is higher than %.2f m", top);
     std::printf(failed ? "%d failed\n" : "all good\n", failed);
     return failed != 0;
 }
