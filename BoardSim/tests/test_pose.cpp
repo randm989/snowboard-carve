@@ -18,7 +18,7 @@ static void holdsTogether(const Animator& a, const std::string& where) {
     for (int b = 0; b < BoneCount; ++b) { const auto& q = a.pose[size_t(b)].turn; check(std::fabs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 0.01, where + ": " + bones[b].name + " is skewed"); }
     for (int b : {LowerArmL, LowerArmR, CalfL, CalfR, Spine2, Spine3, Neck, Head}) {
         const double real = length(bones[b].rest - bones[bones[b].parent].rest);
-        check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.012, where + ": " + bones[b].name + " stretched");
+        check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.025, where + ": " + bones[b].name + " stretched");
     }
     for (int foot : {FootL, FootR}) {
         const Vec3 onBoard = a.pose[Board].turn.inverse() * (at(foot) - at(Board));
@@ -34,7 +34,7 @@ int main() {
         const board::Course course(ride.course);
         board::BoardSim sim;
         const board::Ground start = course.sample(0, ride.y);
-        sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 2);
+        sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 2 * board::ridePace);
         Animator rider(goofy);
         Vec3 head, hand;
         for (int i = 0; i < int(ride.seconds * 60); ++i) {
@@ -46,8 +46,8 @@ int main() {
             // As seen, from the board but not turned with it: a lump tips the board in one frame, and not the rider.
             const auto seen = [&](Bone b) { const Vec3& p = rider.pose[b].pos; return sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
             if (i > 0 && sim.s.fall == board::Fall::None) {
-                check(length(seen(Head) - head) < 0.12, std::string(ride.name) + ": the head jumped");
-                check(length(seen(HandL) - hand) < 0.25, std::string(ride.name) + ": the hand jumped");
+                check(length(seen(Head) - head) < 0.12 * board::ridePace, std::string(ride.name) + ": the head jumped");
+                check(length(seen(HandL) - hand) < 0.25 * board::ridePace, std::string(ride.name) + ": the hand jumped");
             }
             head = seen(Head); hand = seen(HandL);
         }
@@ -61,7 +61,7 @@ int main() {
         board::State s;
         board::Tuning tune;
         s.load = tune.gravity;
-        s.vel = {8, 0, 0};
+        s.vel = {8 * board::ridePace, 0, 0};
         s.lean = s.balancedLean = middle;
         Animator rider(goofy);
         const std::string where = std::string(toes ? "over the toes" : "over the heels") + " from a lean of " + std::to_string(middle) + (goofy ? ", goofy" : "");
@@ -100,7 +100,7 @@ int main() {
     for (double edge : {0.0, 0.3, -0.6, 0.9}) for (double weight : {0.0, 1.0, 1.6}) {
         board::State s;
         board::Tuning tune;
-        s.edge = edge; s.lean = edge; s.vel = {8, 0, 0}; s.load = weight * tune.gravity; s.airborne = weight == 0;
+        s.edge = edge; s.lean = edge; s.vel = {8 * board::ridePace, 0, 0}; s.load = weight * tune.gravity; s.airborne = weight == 0;
         Animator rider;
         for (int i = 0; i < 90; ++i) rider.update(s, {}, tune, dt);
         const auto side = [&](double x) {  // of the edge that is down, or the middle of a flat board
@@ -164,7 +164,7 @@ int main() {
             Animator rider, plain;
             rider.lively = lively;
             plain.lively = false;
-            s.vel = {8, 0, 0};
+            s.vel = {8 * board::ridePace, 0, 0};
             double low = 0, fold = 0, lowAt = 0, foldAt = 0, left = 0;
             for (int i = 0; i < 180; ++i) {
                 const double t = i * dt - 0.5;

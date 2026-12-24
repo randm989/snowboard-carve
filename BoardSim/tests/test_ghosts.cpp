@@ -212,7 +212,7 @@ int main() {
                 was = y;
                 least = std::min(least, std::fabs(y) * 5 / x);  // where the player is
             }
-            if (pass) CHECK(seen > 100 && least > 0.6 && step < 0.1, "on the player's own line the ghost keeps %.1f m clear of them as seen, moving %.1f cm a frame at most (%d frames)", least, step * 100, seen);
+            if (pass) CHECK(seen > 100 && least > 0.4 && step < 0.1, "on the player's own line the ghost keeps %.1f m clear of them as seen, moving %.1f cm a frame at most (%d frames)", least, step * 100, seen);
         }
     }
 

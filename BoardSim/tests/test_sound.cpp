@@ -16,7 +16,7 @@ struct Heard {
 template <class F> static Heard ride(CourseId id, double y, double speed, double secs, F input) {
     Course c(id); BoardSim sim; SoundFeel sound; Heard h;
     const Ground start = c.sample(0, y);
-    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
     for (int i = 0; i < int(secs * 120); ++i) {
         const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
         sim.step(input(sim.s, i / 120.0), g, 1.0 / 120);
@@ -59,7 +59,7 @@ int main() {
     { // The same skid, but the edge is slowly let go. The board trips once it is flat.
       Course c(bunny); BoardSim sim; SoundFeel sound; double warned = -1, tripped = -1;
       const Ground start = c.sample(0, 0);
-      sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11);
+      sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11 * ridePace);
       for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
           const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
           sim.step(t < 0.8 ? stopping(sim.s, t) : Input{0.3 * sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
@@ -76,7 +76,7 @@ int main() {
       const Surface grounds[] = {surfaces::groomed, surfaces::powder, surfaces::metal};
       const int heard[] = {S::Landed, S::Puffed, S::Clapped};
       for (int k = 0; k < 3; ++k) {
-          SoundFeel sound; State s; s.vel = {5, 0, -5}; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
+          SoundFeel sound; State s; s.vel = Vec3{5, 0, -5} * ridePace; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
           s.airborne = false; s.vel = {5, 0, 0}; sound.update(s, grounds[k], 1.0 / 120);
           double all = 0; for (int i = S::Landed; i <= S::Clapped; ++i) all += sound.hit[i];
           CHECK(sound.hit[heard[k]] > 0.75 * all && all > 0.5, "landing %d sounds like its ground: %.2f of %.2f", k, sound.hit[heard[k]], all);
@@ -98,7 +98,7 @@ int main() {
       const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
       for (int kind = 1; kind <= int(Fall::OverNose); ++kind) for (double speed : {5.0, 11.0}) {
           Course c(CourseId::LongCarve); BoardSim sim; SoundFeel sound; rider::Animator body; const Input in;
-          const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+          const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
           double off = 0, stray = 0, slid = 0, hitAt = -1, metAt = -1; int blows = 0;
           for (int f = 0; f < 240; ++f) {
               if (f == 30) sim.s.fall = Fall(kind), sim.s.lean = 0.3;
@@ -126,7 +126,7 @@ int main() {
       const auto crossing = [](double speed, bool track) {
           Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; auto snow = std::make_unique<Snow>(); Ground g = c.sample(60, 0); snow->reset(g.point);
           for (double a = -14; track && a < 14; a += 0.45) snow->groove({66 + 0.17 * a, a, 0}, {66 + 0.17 * (a + 0.45), a + 0.45, 0}, 0.13, 0.08, 1);
-          sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+          sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * ridePace);
           std::pair<int, double> heard{0, 0};
           for (int i = 0; i < 1200 && sim.s.pos.x < 72; ++i) {
               g = snow->under(c.sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120); sim.step({0.01, 0, 0, 0}, g, c, 1.0 / 120); snow->step(sim.s, sim.tune, g, c, 1.0 / 120);
@@ -147,7 +147,7 @@ int main() {
       CHECK(deep.first > 0.3 && deep.second < 0.1 && firmly.first == 0, "deep snow packs down under a drop, %.2f, and then is quiet, %.2f", deep.first, deep.second); }
     { // Getting up: hands, knees and board come down one after the other, whether poses are held or not, and nothing is hit in one that lies still.
       for (double held : {0.0, 12.0}) for (int kind : {1, 3, 6}) {
-          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8);
+          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8 * ridePace);
           double pat = 0; int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0, high[2] = {}; bool up = false, kneels = false, fours = false;  // whether a knee comes down at all: one who lies on them already has them there
           for (int f = 0, late = 0; f < 1000 && late < 60; ++f) {
               if (f == 30) sim.s.fall = Fall(kind);

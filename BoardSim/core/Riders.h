@@ -47,8 +47,8 @@ struct RidersTuning {
     double far = 150, farther = 270;  // and where new ones begin, out of the way
     double curious = 9;               // m within which a resting rider looks at the player
     double bump = 0.75;               // m between two riders who touch
-    double hard = 4.0;                // m/s between them that knocks somebody over
-    double firm = 5.5, firmEasy = 8;  // and the player, who keeps their feet more easily, most of all on the easy runs
+    double hard = 4.0 * ridePace;                // m/s between them that knocks somebody over
+    double firm = 5.5 * ridePace, firmEasy = 8 * ridePace;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
     double room = 5;                  // m that people try to leave beside the player's way
     double live = 30;                 // m from the camera within which shadows are cast and not laid flat
