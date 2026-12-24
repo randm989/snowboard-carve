@@ -15,6 +15,7 @@ static void check(bool ok, const std::string& what) {
 static void holdsTogether(const Animator& a, const std::string& where) {
     const auto at = [&](int b) { return a.pose[size_t(b)].pos; };
     for (int b = 0; b < BoneCount; ++b) check(std::isfinite(length(at(b))) && std::isfinite(a.pose[size_t(b)].turn.w), where + ": " + bones[b].name + " is not a number");
+    for (int b = 0; b < BoneCount; ++b) { const auto& q = a.pose[size_t(b)].turn; check(std::fabs(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w - 1) < 0.01, where + ": " + bones[b].name + " is skewed"); }
     for (int b : {LowerArmL, LowerArmR, CalfL, CalfR, Spine2, Spine3, Neck, Head}) {
         const double real = length(bones[b].rest - bones[bones[b].parent].rest);
         check(std::fabs(length(at(b) - at(bones[b].parent)) - real) < 0.025, where + ": " + bones[b].name + " stretched");
@@ -351,6 +352,34 @@ int main() {
         check(uphill <= 2, std::to_string(uphill) + " got up with the head downhill");
         check(jumped <= 1, std::to_string(jumped) + " jumped on the way up");
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");
+    }
+    // Whatever the frame rate does, even frames in no time at all, every bone stays a real place and a real turn.
+    // Bumpy ground is the hard part: the snow under the board there keeps tipping while the hands walk round.
+    for (board::CourseId id : {board::CourseId::BoarderCross, board::CourseId::TreeRun}) {
+        const board::Course course(id);
+        int broken = 0, up = 0, falls = 0;
+        for (int k = 0; k < 40; ++k) {
+            const board::Ground start = course.sample(40 + 5 * k, k % 3 - 1);
+            board::BoardSim sim;
+            sim.reset(start.point, board::onPlane({1, k % 2 ? 0.5 : -0.5, 0}, start.normal), 3 + k % 12);
+            Animator rider(k % 2);
+            bool sound = true;
+            int down = -1;
+            for (int i = 0; i < 3000 && (down < 0 || sim.s.fall != board::Fall::None); ++i) {
+                const double step = i % 7 == 3 ? 0 : i % 11 == 5 ? 0.05 : i % 5 == 0 ? 0.002 : dt;
+                for (double left = step; left > 1e-9; left -= 1.0 / 120)
+                    sim.step(down < 0 ? board::Input{k % 3 - 1.0, k % 2 * 0.9, 0.9 - k % 2 * 0.9} : board::Input{}, course.sample(sim.s.pos.x, sim.s.pos.y), course, std::min(left, 1.0 / 120));
+                if (sim.s.fall != board::Fall::None && down < 0) down = i;
+                if (down >= 0 && i == down + 1 + 20 * (k % 8)) sim.s.rising = true;
+                rider.update(sim.s, {}, sim.tune, step, false, &course);
+                rider.holdBack(sim.s, step);
+                for (const BonePose& b : rider.pose) sound = sound && length(b.pos) < 20 && std::fabs(std::sqrt(b.turn.x * b.turn.x + b.turn.y * b.turn.y + b.turn.z * b.turn.z + b.turn.w * b.turn.w) - 1) < 1e-4;
+            }
+            broken += !sound;
+            falls += down >= 0;
+            up += down >= 0 && sim.s.fall == board::Fall::None;
+        }
+        check(broken == 0 && falls > 25 && up == falls, std::to_string(broken) + " of " + std::to_string(falls) + " falls with uneven frames broke the body, and " + std::to_string(up) + " got up");
     }
     // The hands get between the rider and the snow: a slow fall onto the toes meets it with them first.
     {

@@ -253,6 +253,12 @@ def places():
     save('thumped', thud + 0.6 * shaped(len(x), band(220, 1500, 1)) * np.minimum(1, x / 0.008) * np.exp(-x / 0.06), 0.09)
 
 
+def speed():
+    """The air at speed, above the low 'wind': it flutters past the ears, and stays under the edge's own sounds."""
+    n = 6 * RATE
+    save('rush', shaped(n, band(420, 1300, 1.5)) * drift(n, 9, 0.22) * sway(n, 5, 0.12), 0.12)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
@@ -265,3 +271,5 @@ rng = np.random.default_rng(19)
 moves()
 rng = np.random.default_rng(23)
 places()
+rng = np.random.default_rng(29)
+speed()

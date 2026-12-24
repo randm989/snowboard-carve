@@ -63,14 +63,14 @@ export class Ui {
 
   readSettings() {
     const [swapSticks, volume, rumble] = this.doubles(this.sim.uiSettings(), 3); // the simulation itself reads the rest
-    this.settings = { swapSticks: !!swapSticks, volume, rumble, keys: Array.from({ length: 9 }, (_, i) => this.text(this.sim.uiRideKey(i))) };
+    this.settings = { swapSticks: !!swapSticks, volume, rumble, keys: Array.from({ length: 10 }, (_, i) => this.text(this.sim.uiRideKey(i))) };
   }
   save() { try { localStorage.setItem(SAVED, this.text(this.sim.uiSave())); } catch { /* storage is turned off */ } }
 
   point(e) { const k = 720 / innerHeight; this.mouse.x = e.clientX * k; this.mouse.y = e.clientY * k; }
   found(name) { this.write(name); this.sim.uiFound(); }
   key(name) { this.write(name); this.sim.uiKey(); }
-  hold(down) { this.sim.uiHold(down ? 1 : 0); }
+  hold(down, jump) { this.sim.uiHold(down ? 1 : 0); this.sim.uiHoldJump(jump ? 1 : 0); }
 
   // One frame. The simulation carries out what the menus ask, and says what is left for the page.
   step(pad, dt) {

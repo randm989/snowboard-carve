@@ -92,6 +92,7 @@ public:
     // the last fall, or from sitting on the snow if there was none. With a course, a falling body
     // lands on its real bumps, banks and trunks. Without one the snow is flat under the board.
     void update(const board::State& s, const board::Input& in, const board::Tuning& tune, double dt, bool rising = false, const board::Course* course = nullptr) {
+        dt = std::max(dt, 1e-4);  // also when no time has gone by, or speeds would be nothing over nothing
         dt = clamp(dt, 0, 0.05);
         clock_ += dt;
         quick_ = tune.pace;
@@ -328,6 +329,7 @@ private:
         aimed_ = s.leanTarget;
         fold_ += ((s.airborne ? 0 : smooth(across_ / 3.5) * smooth(1 - std::fabs(s.lean) / 0.5)) - fold_) * (1 - std::exp(-dt / 0.03));
         crouch += 0.06 * fold_;
+        crouch += 0.27 * (1 - 0.4 * low) * s.coil;  // down for a jump, and straight again as the legs push
         const double height = 0.95 - crouch;
 
         // Hips go into the turn further than the chest does, so the body bends over the edge:
@@ -358,7 +360,10 @@ private:
         // With the weight over the front foot the back leg swings the light tail round instead, and all it
         // has to push against is the rest of the body, so the shoulders go a little the other way.
         const double light = smooth((s.travel * s.pitchTarget / tune.maxFore - 0.2) / 0.7);
-        lead_ += (clamp(-in.twist, -1, 1) * (1 - 1.4 * light) - lead_) * (1 - std::exp(-dt / 0.05));
+        // For a jump the shoulders wind up much further than that against the board, and in a spin they are ahead of it.
+        const double spinning = s.airborne ? smooth(std::fabs(s.yawRate) / 3) : 0;
+        const double twisted = s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
+        lead_ += (twisted - lead_) * (1 - std::exp(-dt / 0.05));
         const double lead = lead_;
         const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid) * (1 - light);
         f.hipsTurn = ahead * (0.20 + 0.12 * heel - 0.08 * toe) + 0.35 * lead + 0.5 * turning;
@@ -389,6 +394,7 @@ private:
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
+            else h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
             const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
             const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}
@@ -771,7 +777,7 @@ private:
         if (up_ == Up::Swinging) {
             swung_ += dt;
             const double turn = clamp(away, -1, 1) / std::max(0.35, std::min(1.0, std::fabs(away))) * 1.9 * smooth(swung_ / 0.35) * dt;
-            head_ = unit(board::onPlane(head_ * std::cos(turn) + cross(s.up, head_) * std::sin(turn), s.up));
+            head_ = unit(board::onPlane(head_ * std::cos(turn) + cross(lieUp_, head_) * std::sin(turn), lieUp_));  // not s.up, which moves with the bumps and would skew the body
         }
     }
 
@@ -1549,7 +1555,7 @@ private:
         return about({1, 0, 0}, -forward) * about({0, 1, 0}, side) * about({0, 0, 1}, -turn);
     }
 
-    void put(Bone b, const Vec3& pos, const Quat& turn) { pose[size_t(b)] = {pos, turn}; }
+    void put(Bone b, const Vec3& pos, const Quat& turn) { pose[size_t(b)] = {pos, rider::unit(turn)}; }  // from one frame to the next, rounding would add up
     // Carried along by its parent, with an extra turn of its own.
     void carry(Bone b, const Quat& extra = {}) {
         const BonePose& p = pose[size_t(bones[b].parent)];

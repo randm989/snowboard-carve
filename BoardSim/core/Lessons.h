@@ -37,6 +37,7 @@ enum class Fault {
     HardLanding, HitSomething,
     TooFast, RanOut, Stalled, OtherFall,
     NoseUnder,     // the nose went under in deep snow
+    HalfSpin,      // came down from a spin with the board across
 };
 
 struct LessonStart {
@@ -49,7 +50,7 @@ struct LessonStart {
 
 // Something to draw on the snow, in metres.
 struct LessonMark {
-    enum Kind { StopBox, Gate } kind;
+    enum Kind { StopBox, Gate, Line } kind;  // a line is painted across the hill
     double x, y;               // centre
     double length, width;      // down the hill, across it
 };
@@ -74,7 +75,7 @@ struct LessonView {
 
 class Lessons {
 public:
-    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Soft, Flick, Light, Trees, GetUp, Count };  // stars are kept by number: add new ones at the end
+    enum Id { Glide, HeelSlide, ToeSlide, Leaf, Stop, HoldHeel, HoldToe, Garland, Link, Scrub, StopBox, Deep, Slow, Steep, Save, Catch, Soft, Flick, Light, Trees, GetUp, Hop, Count };  // stars are kept by number: add new ones at the end
 
     bool goofy = false;
     Device device = Device::Keyboard;
@@ -118,13 +119,16 @@ public:
         at.steepness = p.steepness;
         at.x = p.x;
         at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
-        at.speed = p.speed * ridePace * (1 - 0.1 * easier());
+        at.speed = ridePace * p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
     }
 
-    int markCount() const { return id_ == StopBox ? 1 : 0; }
-    LessonMark mark(int) const { return {LessonMark::StopBox, start().x + boxFrom + boxLength / 2, 0, boxLength, 14}; }
+    int markCount() const { return id_ == StopBox ? 1 : id_ == Hop ? hopLines : 0; }
+    LessonMark mark(int i) const {
+        if (id_ == Hop) return {LessonMark::Line, lineAt(i), 0, hopLine, 14};
+        return {LessonMark::StopBox, start().x + boxFrom + boxLength / 2, 0, boxLength, 14};
+    }
 
     const LessonView& view() const { return view_; }
 
@@ -141,6 +145,7 @@ public:
         if (v.across > 0.3) hillSide_ = v.uphill ? sideOf(step->side) : -sideOf(step->side);
         if (v.across > 0.2) backWay_ = v.backWay;  // nearly straight, the word would flip back and forth
         remember(s, dt);
+        if (id_ == Hop) followJump(s, dt);
         time_ += dt;
         if (!placed_) { from_ = s.pos; placed_ = true; }
 
@@ -164,7 +169,7 @@ public:
         view_.good = worth > 0;
         if (step->need > 0) {
             const double need = step->need * (1 - 0.2 * easier());
-            if (worth > 0) { done_ += worth * dt; off_ = 0; }
+            if (worth > 0) { done_ += worth * (step->hold ? dt : ridePace * dt); off_ = 0; }
             else {
                 off_ += dt;
                 if (step->hold && off_ > 0.2) done_ = std::max(0.0, done_ - 1.5 * need * dt);
@@ -179,6 +184,7 @@ public:
         if (view_.progress >= 1) {
             if (++view_.step >= view_.steps) { --view_.step; pass(); return; }
             view_.progress = done_ = off_ = 0;
+            hop_ = {};
             fixText_.clear(); fix_ = nullptr; stepFor_ = 0;
             step = &p.step[view_.step];
         }
@@ -195,9 +201,12 @@ private:
     static constexpr double heard = 0.6;      // the same for a line about balance, which may be wrong a moment later
     static constexpr double crossing = 0.6;   // a new step is quiet about balance while the edges change
     static constexpr double boxFrom = 24, boxLength = 10;
+    static constexpr double hopLine = 1.2, hopFirst = 28, hopApart = 24;  // painted lines to hop over, m
+    static constexpr int hopLines = 6;
     enum Side { Heel = 1, Toe = -1 };
 
-    // The ride as this step sees it. Positive is toward the edge the step wants.
+    // The ride as this step sees it. Positive is toward the edge the step wants. Speeds are in the ride's own time,
+    // as are those in the plans below, so a lesson asks for the same riding whatever `ridePace` is.
     struct Seen {
         double edge, lean, target, balanced;  // target is where the body is on its way to
         double across;          // 0 pointing downhill, pi/2 straight across
@@ -244,7 +253,7 @@ private:
     // wanted edge, {away} leaning off it, {turn} twisting the board across, {far} on past it, {back} twisting it downhill,
     // {sit} the control for sitting back, {rise} for coming forward again,
     // {front} for standing on the front foot, which stays the same while the tail swings, {up} for getting up,
-    // {hill} the foot weight on the uphill side, whichever that is.
+    // {hill} the foot weight on the uphill side, whichever that is, {jump} the jump button, {wind} winding up for a spin.
     static const Plan& plan(int i) {
         static constexpr double wide = 0.96;  // rad across the hill that counts as sideways
         static const auto sideways = [](const Seen& v) { return v.uphill && v.across > wide; };
@@ -471,6 +480,12 @@ private:
                [](const Seen& v) -> const char* {
                    const double hill = v.uphill ? v.edge : -v.edge;
                    return v.across < 0.8 ? nullptr : hill < 0.06 ? "Lightly press your {hill}, or the downhill side catches." : hill > 0.4 ? "Lighter on your {hill}, so the nose can drop." : "Point it downhill: {back}."; }}}},
+
+            {"Hop, then spin", "The jump button: when to let go, and half a turn", "Wound up all the way, half a turn. The tail leads now, which is called riding switch.",
+             0.6, 5, false, 20, 175, 3,
+             {{"Hold {jump}. Let go to hop.", "Hold {jump} to get down, then let go to hop.", Heel, 0, false, nullptr, nullptr},
+              {"Hop over a line. {jump}", "Hold {jump} as a painted line comes, and let go just before it.", Heel, 0, false, nullptr, nullptr},
+              {"Hold {jump}, {wind}. Let go.", "Now a spin. Hold {jump} and {wind} all the way, then let both go.", Heel, 0, false, nullptr, nullptr}}},
         };
         return plans[std::max(0, std::min(int(Count) - 1, i))];
     }
@@ -488,6 +503,8 @@ private:
         view_.active = true;
         done_ = off_ = strainSum_ = time_ = fixFor_ = wrongFor_ = still_ = stepFor_ = 0;
         placed_ = fell_ = standing_ = urgent_ = false;
+        hop_ = {};
+        passed_ = 0;
         fix_ = nullptr;
         fixText_.clear();
         travel_ = 1;
@@ -504,6 +521,7 @@ private:
         view_.progress = done_ = off_ = still_ = wrongFor_ = stepFor_ = 0;
         fix_ = nullptr;
         fixText_.clear();
+        hop_ = {};
         standing_ = true;                       // nobody is hurried off their first moment upright
         if (id_ != StopBox) placed_ = false;    // the box stays where it is, but the hill starts again here
         logged_ = 0;
@@ -544,14 +562,59 @@ private:
         v.turning = s.yawRate * side * (dot(s.vel, s.heading) < 0 ? -1 : 1);
         v.twistWay = dig(dot(right, goal));
         v.backWay = dig(sideDown * s.travel);
-        v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(s);
+        v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(now);
         return v;
     }
 
     double worthNow(const Step& step, const Seen& v, double down) const {
         if (step.fallen) return 1;  // standing again
+        if (id_ == Hop) return hopWorth();
         if (id_ != StopBox) return step.worth(v);
         return down > boxFrom && v.speed < 0.5 ? 1 : 0;
+    }
+
+    // ---------- the lesson on jumping ----------
+    // Follows each hop from the crouch to a moment after the landing, which is when it counts.
+    static double lineAt(int i) { return plan(Hop).x + hopFirst + hopApart * i; }  // its middle
+    void followJump(const State& s, double dt) {
+        crouch_ = s.coil; wound_ = std::fabs(s.wind);
+        if (s.airborne && s.hopped && !hop_.up) {  // a bounce on landing is still the same hop
+            const double coil = hop_.coil; hop_ = {}; hop_.up = true; hop_.by = s.hopped; hop_.coil = coil; hop_.from = s.pos.x;
+        }
+        if (hop_.up) hop_.spun = std::fabs(s.spun);
+        if (!s.airborne) {
+            if (hop_.up) { hop_.up = false; hop_.to = s.pos.x; hop_.landed = 0; judgeHop(); }
+            // The legs are straight again by the time the board is off the snow, so keep how far down they were.
+            else if (s.coil > 0.02) hop_.coil = std::max(s.coil, hop_.coil * std::exp(-dt / 0.3));
+            hop_.landed += dt;
+        }
+        if (s.coil > 0.5) hop_.note = nullptr;  // the next one is on its way
+        for (int i = 0; i < hopLines; ++i) if (view_.step == 1 && s.pos.x > lineAt(i) + hopLine && passed_ < i + 1) {
+            passed_ = i + 1;
+            if (!hop_.note && !hop_.over && s.coil < 0.3 && !s.airborne) hop_.note = "Straight across. Hold {jump} before the next line.";
+        }
+    }
+    void judgeHop() {
+        if (!hop_.by) return;
+        if (view_.step == 0) { if (hop_.coil < 0.5) hop_.note = "Only a tap. Hold {jump} a little longer."; return; }
+        if (view_.step == 2) { if (std::fabs(hop_.spun) < halfTurn) hop_.note = "Only part of the way. Hold {jump} and {wind} as far as it goes."; return; }
+        for (int i = 0; i < hopLines; ++i) {
+            const double near = lineAt(i) - hopLine / 2, far = lineAt(i) + hopLine / 2;
+            if (hop_.from < near && hop_.to > far) { hop_.over = true; return; }
+            if (hop_.from >= near && hop_.from < far + 3) hop_.note = "Too late. Let go before the line reaches you.";
+            else if (hop_.to <= far && hop_.to > near - 8) hop_.note = hop_.coil < 0.5 ? "Too small. Hold {jump} longer before you let go." : "Too early. Wait until the line is right in front of you.";
+        }
+    }
+    double hopWorth() const {
+        if (hop_.up || !hop_.by || hop_.landed < 0.35) return 0;
+        return view_.step == 0 ? hop_.coil >= 0.5 : view_.step == 1 ? hop_.over : hop_.spun >= halfTurn && hop_.landed > 0.6;
+    }
+    const char* hopFix() const {
+        if (hop_.note) return hop_.note;
+        if (hop_.up) return nullptr;
+        if (view_.step == 0) return crouch_ > 0.9 ? "Now let go." : nullptr;
+        if (view_.step == 2) return crouch_ > 0.6 && wound_ < 0.8 ? "Further round: {wind}, all the way." : crouch_ > 0.9 ? "Now let both go." : nullptr;
+        return nullptr;
     }
 
     void pass() {
@@ -597,7 +660,7 @@ private:
         }
         // Up again on a board that lies across the hill: it has to point down before anything else can work.
         if (!want && standing_ && time_ > 0 && !plan(id_).across && v.across > 0.7 && v.speed < 1) want = "To get going, lightly press your {hill}, then point the board downhill: {back}.";
-        if (!want && (step.fix || id_ == StopBox) && (!view_.good || step.early)) want = id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
+        if (!want && (step.fix || id_ == StopBox || id_ == Hop) && (!view_.good || step.early)) want = id_ == Hop ? hopFix() : id_ == StopBox ? boxFix(v, s.pos.x - from_.x) : step.fix(v);
         // Advice fades once the lesson has been passed, so nobody comes to lean on it.
         if (!warned && best[id_] > 0) patience *= 2.5;
         // The opening words need time to be read and tried. In Save, waiting is what makes you fall.
@@ -638,6 +701,14 @@ private:
     static constexpr int kept = 300;  // 2.5 s at 120 Hz
     Moment log_[kept];
     int logged_ = 0;
+    static constexpr double halfTurn = 1.95;  // rad in the air; the board slides round the rest
+    struct Jump {
+        bool up = false, by = false, over = false;  // in the air now, begun with the legs, cleared a line
+        double coil = 0, from = 0, to = 0, landed = 0, spun = 0;
+        const char* note = nullptr;                 // what to do better next time
+    } hop_;
+    double crouch_ = 0, wound_ = 0;
+    int passed_ = 0;  // lines behind the rider
 
     void remember(const State& s, double) {
         if (!placed_) logged_ = 0;
@@ -648,6 +719,7 @@ private:
     // A fall takes a while to finish, so go back to the last moment the rider could still hold it.
     Fault blame(const State& s) {
         faultSide_ = 0;
+        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 2)) return Fault::HalfSpin;
         if (s.fall == Fall::Crumpled) return Fault::HardLanding;
         if (s.fall == Fall::Collided) return Fault::HitSomething;
         if (s.fall == Fall::OverNose) return Fault::NoseUnder;
@@ -694,6 +766,7 @@ private:
         case Fault::Idle: what = "Nothing was holding you up when the hill pushed."; tip = "Stay on it: a little lean or edge keeps you ready."; break;
         case Fault::HardLanding: what = "Landed too hard."; tip = "Take it slower."; break;
         case Fault::NoseUnder: what = "The nose went under the snow."; tip = "Sit back over your rear foot before it gets deep: {sit}."; break;
+        case Fault::HalfSpin: what = "You came down with the board across."; tip = "Hold {jump} and {wind} as far as it goes before you let go."; break;
         case Fault::HitSomething: what = "You hit something solid."; tip = id_ == Trees ? "Flick sooner, and look at the gap, not the tree." : "Look for open snow."; break;
         case Fault::TooFast: what = "It got away from you."; tip = "Press your uphill edge sooner to keep the speed down."; break;
         case Fault::RanOut: what = id_ == StopBox ? "You slid past the box." : "You ran out of hill."; tip = id_ == StopBox ? "Start turning across before you reach it." : "Start sooner, and follow the line at the top."; break;
@@ -734,7 +807,8 @@ private:
             if (capital) word[0] = char(word[0] + 32);
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
-                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
+                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
+                             : word == "wind" ? twist(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;

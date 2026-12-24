@@ -9,7 +9,9 @@
 //             about to lose the edge that keeps it from tripping
 // Deep snow has a sound of its own, which takes over from gliding and holding. Snow packing down
 // under a board that goes deeper is Sinking, and a tail swung round the front foot is Sweeping.
-// In the air only the wind is left. In a fall the board and the body are heard only while they are
+// Wind and Rush are the air going past, low and then higher up, and grow with speed all the way. They
+// step back for a warning, and a little for a held edge.
+// In the air only the wind is left, and it opens up. In a fall the board and the body are heard only while they are
 // on the snow: the host says so with touch(). Hands, knees and the ends of the board are each heard
 // as they come down on it, in a tumble as well as on the way up again.
 #pragma once
@@ -31,9 +33,11 @@ struct Touching {
 
 class SoundFeel {
 public:
-    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, Dragging, Sinking, Sweeping, LoopCount };
+    enum Loop { Glide, Hold, Scrub, Slipping, Biting, Hard, Wind, Powder, Dragging, Sinking, Sweeping, Rush, LoopCount };
     double level[LoopCount] = {};  // 0..1
     double pitch = 1;              // playback speed for the loops that come from the board
+
+    double windPitch = 1;          // the same for Wind and Rush, which sharpen with speed
 
     // Hits, 0..1, set for the one update in which they happen. A landing is shared out by what is
     // under the board: Landed for packed snow, Puffed for deep snow, Clapped for ice and metal.
@@ -54,6 +58,7 @@ public:
     double warnUp = 0.08;      // the same for a warning as it grows, so a twitch passes unheard, s
     double warnDown = 0.3;     // and as it fades, so that a wobble is one warning and not many, s
     double rest = 0.6;         // least time from one Caught to the next, s
+    double windFull = 26;      // speed at which the wind is as loud as it gets, m/s
     double gentle = 0.5;       // how loud a hand is while getting up, against the same hand in a tumble
     double close = 0.06;       // how near the snow a part that stops coming down has met it, m
 
@@ -89,7 +94,15 @@ public:
         const double solid = 1 - std::min(1.0, std::max(under.hold, under.loose));  // ice and metal: deep snow holds an edge badly too, but is loose
         double want[LoopCount] = {};
 
-        want[Wind] = 0.8 * rise(length(now.vel), 3, 22);
+        // Close to how the push of air grows, but fuller at the speeds most runs are ridden at. Out of step swells keep a steady run from droning.
+        const double blown = std::min(1.0, std::max(0.0, length(now.vel) - 2) / (windFull - 2)), clear = s.airborne && up ? 1.35 : 1;
+        blow_ += dt;
+        const double swell = 1 + 0.16 * blown * (std::sin(2.1 * blow_) * std::sin(0.83 * blow_ + 1) + 0.6 * std::sin(5.3 * blow_ + 2 * std::sin(0.7 * blow_)));
+        const double warned = std::max(level[Slipping], level[Biting]);
+        const double aside = (1 - 0.65 * rise(warned, 0.05, 0.3)) * (1 - 0.25 * std::max(level[Hold], level[Powder]));
+        want[Wind] = std::min(1.0, std::pow(blown, 1.5) * clear * swell) * aside;
+        want[Rush] = std::min(1.0, std::pow(std::max(0.0, blown - 0.2) / 0.8, 1.6) * clear * swell) * aside;
+        windPitch += (0.85 + 0.4 * blown - windPitch) * (1 - std::exp(-dt / 0.3));
         if (!s.airborne && up) {
             const double held = force / (force + halfway) * (1 - s.skid);
             const double across = std::pow(std::min(1.0, std::fabs(s.slip) / 6), 0.6);
@@ -132,7 +145,8 @@ public:
         const double follow = toward(settle);
         for (int i = 0; i < LoopCount; ++i) {
             const bool warns = (i == Slipping || i == Biting) && up && !s.catching;  // a catch or a fall is no time to be gentle
-            const double time = !warns ? settle : want[i] > level[i] ? warnUp : s.airborne ? warnUp : warnDown;
+            const bool blows = i == Wind || i == Rush;  // it swells into a jump, but is out of a warning's way at once
+            const double time = blows ? (want[i] > level[i] ? 0.35 : 0.1) : !warns ? settle : want[i] > level[i] ? warnUp : s.airborne ? warnUp : warnDown;
             level[i] += (want[i] - level[i]) * toward(time);
         }
         pitch += (0.75 + 0.5 * rise(speed, 1, 16) - pitch) * follow;
@@ -146,6 +160,8 @@ public:
             hit[Clapped] = hard * solid;
             sinceCrossed_ = 0;  // a landing covers the track it lands on
         }
+        // Pushing off for a jump squeezes the snow, or slaps something hard, but more quietly than coming down.
+        if (up && s.airborne && !wasAirborne_ && s.hopped) hit[solid > 0.5 ? Clapped : Puffed] = 0.12 * rise(dot(s.vel, s.up), 0.5, 3.5);
         // A track knocks once with the nose and once with the tail. It is heard at the top of each knock.
         sinceCrossed_ += dt;
         if (rut < rut_ && rising_ && rut_ > 0.07 && up && !s.airborne && sinceCrossed_ > 0.07) hit[Crossed] = std::min(0.7, 0.1 + 1.2 * (rut_ - 0.07)), sinceCrossed_ = 0;
@@ -186,7 +202,7 @@ private:
     bool told_ = false, awaited_ = false;
     double sinceTouch_ = 0, coming_[Touching::PartCount] = {}, met_[Touching::PartCount] = {}, since_[Touching::PartCount] = {};  // each part: how fast it is coming down, and how fast it just met the snow, m/s
     bool watched_ = false, rising_ = false;
-    double rut_ = 0, sinceCrossed_ = 1e9;
+    double blow_ = 0, rut_ = 0, sinceCrossed_ = 1e9;
     double falling_ = 0, airTime_ = 0, edge_ = 0, sinceCaught_ = 1e9;
     static double limit(double v, double most) { return std::max(-most, std::min(most, v)); }
     bool wasUp_ = true, wasCatching_ = false, wasAirborne_ = false;

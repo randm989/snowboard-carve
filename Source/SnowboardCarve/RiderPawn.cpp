@@ -17,8 +17,6 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialParameterCollection.h"
-#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -385,7 +383,9 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 			In.keys.emplace_back(TCHAR_TO_UTF8(*Key.ToString()));
 		}
 	}
-	In.holding = Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(ui::Action::Restart)].c_str()))));
+	const auto IsDown = [&](ui::Action Action) { return Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str())))); };
+	In.holding = IsDown(ui::Action::Restart);
+	In.jumping = IsDown(ui::Action::Jump);
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
@@ -662,6 +662,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
+	RideInput.bJump = Ui.jumping();
 }
 
 void ARiderPawn::CoverStart(double DeltaSeconds)
@@ -835,7 +836,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];
-		const FQuat Turn(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w);
+		const FQuat Turn = FQuat(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w).GetNormalized(); // Unreal closes the game over one that is not
 		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres), EBoneSpaces::ComponentSpace);
 	}
 
@@ -881,12 +882,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 		Player->GetViewportSize(Width, Height);
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
-	// The tree over a fallen rider draws its branches in.
-	if (UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous())
-	{
-		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(Watch.thinX * ToCentimetres), static_cast<float>(Watch.thinY * ToCentimetres), 1.0f, static_cast<float>(Watch.thin)));
-		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course->GetCourse()->mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
-	}
+	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Watch.thin);
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
 }
 

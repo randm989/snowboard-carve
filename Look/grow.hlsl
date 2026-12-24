@@ -21,3 +21,14 @@ float3 Unfolded(float2 p)
 	n.y += n.y >= 0.0 ? -under : under;
 	return normalize(n);
 }
+
+// How well the brush holds ink at a spot on a tree, 0 to 1. A tree between the camera and the rider is painted with a dry
+// one: whatever holds less than its share is left out. It comes as broken strokes along the branches that stay on the
+// tree, so the tree keeps its size and outline. spot: metres from the foot, z up.
+float Held(float3 spot)
+{
+	float across = length(spot.xy);
+	float2 at = float2(atan2(spot.y, spot.x) * 13.0 + across * 1.5, spot.z * 9.0 - across * 2.0), cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
+	float4 luck = frac(sin(float4(dot(cell, float2(12.9898, 78.233)), dot(cell + float2(1.0, 0.0), float2(12.9898, 78.233)), dot(cell + float2(0.0, 1.0), float2(12.9898, 78.233)), dot(cell + 1.0, float2(12.9898, 78.233)))) * 43758.5453);
+	return lerp(lerp(luck.x, luck.y, f.x), lerp(luck.z, luck.w, f.x), f.y);
+}

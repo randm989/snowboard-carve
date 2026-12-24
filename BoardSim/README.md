@@ -29,6 +29,12 @@ The slip angle is the angle between where the board points and where it goes. Be
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
 
+## Jumping
+
+`Input::jump` is a button held and let go. Held, the rider gets down (`State::coil`) and a twist turns the shoulders against the board (`State::wind`) instead of turning the board. Let go, the legs push for about 0.12 s, which presses the board down that much harder, and the body comes undone against a board that the surface holds. Where the board leaves the ground, `leaveGround` adds whatever the legs and the body have put in by then, so a jump let go too late at a lip is a smaller one, and one let go in the air is none.
+
+A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
+
 ## Snow pile
 
 A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
@@ -142,6 +148,8 @@ The model itself is not in this repository.
 - **Warnings:** `noseWarning()` is felt well before the fall, as spray over the nose, a dragging sound, slow drumming in both triggers and the arms going back.
 - `foreFor()` is where a scripted rider should keep their weight.
 
+"Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 6.5 g, or a drop of about 1.5 m onto the flat: a landing that falls away as steeply as the rider comes down keeps that to about 1 m. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. Let go of a jump just below it and the push, square to the wall, brings them back in.
+
 "Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
 
 ## Not modelled yet
@@ -195,7 +203,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 5 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 6 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, and for the faster ride the same (`ridePace` stays).
@@ -230,6 +238,8 @@ Open the page with `#tune` on the end of its address for the light, the tuning s
 `core/SoundFeel.h` turns the ride into a loudness for each looping sound and never changes the ride. Gliding, holding and scrubbing say what the board is doing. Two warnings say which way it is about to go wrong: *slipping* when the rider leans further than the edge holds, *biting* when the edge pushes harder than the lean can match. Both follow the strain on the rider's balance, so they start before a fall and fade after a save. They grow quickly and fade slowly, so shaky hands make one warning and not a string of chirps. A fast sideways skid also bites as its edge thins, before the board is flat enough to trip. `tests/test_sound.cpp` checks it. The browser page plays it, and with `#tune` its Swap buttons try any audio file in place of a loop.
 
 In a fall, only what is on the snow is heard. `rider::touching` in `RiderSnow.h` measures the gap under the board and the body each frame, and the host passes it to `SoundFeel::touch`. The blow of a fall waits until the body lands. A sliding or rolling body is *dragging*. It also gives the gap under each hand, each knee and the two ends of the board, and one that was coming down and stops at the snow is heard, louder the faster it came. So a tumble and getting up need no script: hands and knees sound when the pose puts them down.
+
+The wind of the ride is two loops, *wind* and, from about 7 m/s, the higher *rush*. They grow with speed all the way up to `windFull`, both sharpen (`windPitch`) and swell a little out of step, and they open up in the air. A warning turns them down by two thirds within a quarter of a second, and a held edge by up to a quarter, so they never cover the board.
 
 Deep snow has a loop of its own, *powder*, and *sinking* while the board goes deeper (`State::plunge`). *Sweeping* is the tail swung round the front foot: turning faster than the ride is curving. *Crossed* is a track going by underneath, once for each knock. For that, pass `Snow::jolt` as the last argument of `update`.
 
@@ -294,7 +304,7 @@ Steam is not touched until the Friends menu is opened. Until the game has its ow
 
 ## Lessons
 
-`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. The last lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
+`core/Lessons.h` is a set of short lessons in the order a snowboard school teaches them: ride flat, slide on each edge, steer the slide, stop, hold an edge, link turns, scrub speed, feel for the limit, sit back in deep snow, then shift the weight between the feet: flick the tail off the front foot, ride smoothly off the back one, and flick between trees. After a fall, getting up in place starts the same step again from there. One lesson is about just that: fall, get up and ride off, on a steep slope with the head downhill. The last one is about the jump button: hop, hop over a painted line, then wind up and land half a turn. It reads the simulation and never the inputs, so it cannot tell a key from a trigger. `view()` is everything a screen needs, and controls in its text stand in square brackets so they can be drawn as buttons.
 
 After a fall it goes back to the last moment the rider could still have held it and names the movement that was off, such as too much edge for the lean. After every third miss it asks for a little less.
 

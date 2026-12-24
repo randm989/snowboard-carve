@@ -36,7 +36,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flakes;
 	/** Rocks, fences and the lift. Takes its tone from the vertex colour. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Prop;
-	/** What several materials share. DrawnIn: a tree's x and y in cm, 1, and how far its branches draw in. Rimed: 1 where the trees near the summit are frosted. */
+	/** The tree between the camera and the rider, in broken brush strokes. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> ThinTree;
+	/** What several materials share. DrawnIn: the x and y in cm of the tree that hides the rider, 1, and how thin it is drawn. Rimed: 1 where the trees near the summit are frosted. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialParameterCollection> Shared;
 	/** Takes a Color. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flat;
