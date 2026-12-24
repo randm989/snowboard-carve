@@ -120,6 +120,18 @@ int main() {
         const Felt soft = cross(p, at, y, 8, 12, none, -0.5), packed = cross(p, at, y, 8, 12, track(at + 13, y, 0, 0.5, 0.2), -0.5);
         CHECK(packed.speed > soft.speed + 0.1 && packed.end.fall == Fall::None, "in deep snow a trench is quicker to follow: %.2f against %.2f m/s after 12 m (falls %d %d)", packed.speed, soft.speed, int(packed.end.fall), int(soft.end.fall));
     }
+    {   // Tracks beyond the fine snow are drawn from section(), so it must have the shape that groove() lays.
+        for (const auto& [wide, deep] : {std::pair{0.11, 0.04}, {0.26, 0.03}, {0.5, 0.2}}) {
+            Snow s; s.reset(c.sample(60, 0).point);
+            track(66, 0, 0, wide, deep)(s);
+            double worst = 0;
+            for (double off = -0.8; off <= 0.8; off += Snow::cell) {
+                const double y = (std::floor(off / Snow::cell) + 0.5) * Snow::cell;
+                worst = std::max(worst, std::fabs(s.at(1650, Snow::index(y)).height - s.section(wide, deep, y, s.lumpAt(66.01, y))));
+            }
+            CHECK(worst < 0.004, "a groove %2.0f cm wide and %2.0f deep is drawn far off as it is laid close by, within %.1f mm", wide * 100, deep * 100, worst * 1000);
+        }
+    }
     {   // A track laid again after the fine snow moved on is a dent with banks, and laying it twice is the same as once.
         Snow s; s.reset(c.sample(60, 0).point);
         track(66, 0, 1.4, 0.13, 0.08)(s);

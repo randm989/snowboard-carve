@@ -17,7 +17,7 @@ static std::vector<Route> everyRoute() {
     for (const Level& l : levels) {
         if (l.id == CourseId::Mountain) continue;
         if (l.id != CourseId::Park) { all.push_back({l.name, l.id, 0}); continue; }
-        all.push_back({"Park, the boxes", l.id, -6});
+        all.push_back({"Park, the boxes", l.id, 0});
         all.push_back({"Park, the jumps", l.id, 6});
     }
     return all;
@@ -78,11 +78,11 @@ int main(int argc, char** argv) {
     for (int id = argc > 2 ? std::atoi(argv[2]) : 0, end = argc > 2 ? id + 1 : int(routes.size()); id < end; ++id) {
         const Course course{routes[size_t(id)].course};
         const double line = routes[size_t(id)].line;
-        std::printf("\n%s\nskill  finish  median m  s  | washed over caught crumpled collided stuck\n", routes[size_t(id)].name);
-        std::map<int, std::array<int, 6>> where[2];  // beginners, then good riders
-        std::vector<double> spare[2][6];
+        std::printf("\n%s\nskill  finish  median m  s  | washed over caught crumpled collided nose stuck\n", routes[size_t(id)].name);
+        std::map<int, std::array<int, 7>> where[2];  // beginners, then good riders
+        std::vector<double> spare[2][7];
         for (int level = 0; level <= 10; ++level) {
-            int done = 0, stuck = 0, by[6] = {};
+            int done = 0, stuck = 0, by[7] = {};
             double time = 0;
             std::vector<double> reached;
             for (int i = 0; i < rides; ++i) {
@@ -95,8 +95,8 @@ int main(int argc, char** argv) {
             }
             std::sort(reached.begin(), reached.end());
             const auto at = [](const std::vector<double>& v, double p) { return v.empty() ? NAN : v[size_t(p * double(v.size() - 1))]; };
-            std::printf("%4.1f   %4.0f%%   %5.0f  %4.0f  | %5d %5d %5d %5d %5d %5d\n", level / 10.0, 100.0 * done / rides, at(reached, 0.5), done ? time / done : 0,
-                        by[1], by[2], by[3], by[4], by[5], stuck);
+            std::printf("%4.1f   %4.0f%%   %5.0f  %4.0f  | %5d %5d %5d %5d %5d %5d %5d\n", level / 10.0, 100.0 * done / rides, at(reached, 0.5), done ? time / done : 0,
+                        by[1], by[2], by[3], by[4], by[5], by[6], stuck);
         }
         for (int good = 0; good < 2; ++good) for (int f = 1; f < 4; ++f) {
             const auto& v = spare[good][f];
@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
         }
         for (int good = 0; good < 2; ++good) {
             std::printf("%swhere %s fall:", good ? "\n" : "", good ? "good riders" : "beginners");
-            for (auto& [bin, n] : where[good]) { int all = 0, most = 1; for (int f = 1; f < 6; ++f) { all += n[size_t(f)]; if (n[size_t(f)] > n[size_t(most)]) most = f; } std::printf("  %d m: %d (%s)", bin * 20, all, falls[most]); }
+            for (auto& [bin, n] : where[good]) { int all = 0, most = 1; for (int f = 1; f < 7; ++f) { all += n[size_t(f)]; if (n[size_t(f)] > n[size_t(most)]) most = f; } std::printf("  %d m: %d (%s)", bin * 20, all, falls[most]); }
         }
         std::printf("\nlearning one thing, from a level 0.3 rider:");
         for (int t = -1; t < Learner::traits; ++t) {

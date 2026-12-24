@@ -244,7 +244,8 @@ public:
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
     struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };
-    // They are not knocked about by ruts, which keeps them cheap.
+    // The hill's other riders are not knocked about by ruts, which keeps them cheap. A friend is, on their
+    // own machine, and `ground.rut` says how far.
     double other(Wake& w, const State& s, const Tuning& ride, const Ground& ground, double dt) {
         w.drive = s.airborne ? 0 : std::max(-dot(w.before, s.up), w.drive * std::exp(-dt / ride.absorbTime));
         w.before = s.vel;
@@ -255,7 +256,7 @@ public:
         std::swap(loft_, w.loft);
         std::swap(drive_, w.drive);
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
-        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, 0);
+        const double deep = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, gone, ground.rut * ground.normal.z);
         w.from = s.pos;
         w.down = true;
         if (loft_ > 40 * clump) loft_ = 40 * clump;  // what the air has no room for
@@ -272,7 +273,7 @@ public:
     // came out of it turned up along both sides.
     void groove(const Vec3& a, const Vec3& b, double wide, double deep, double worn) {
         const double broken = fallsIn(deep), rough = tune.lumps * smooth((deep - 0.05) / 0.08);
-        const double bank = clamp(0.35 * wide, 0.08, 0.2), high = std::min(0.09, 0.6 * deep);
+        const double bank = Snow::bank(wide), high = std::min(0.09, 0.6 * deep);
         const double dx = b.x - a.x, dy = b.y - a.y, l = std::max(1e-6, std::hypot(dx, dy)), r = wide / 2 + cell + broken * 1.6 + bank;
         for (int iy = index(std::min(a.y, b.y) - r); iy <= index(std::max(a.y, b.y) + r); ++iy)
             for (int ix = index(std::min(a.x, b.x) - r); ix <= index(std::max(a.x, b.x) + r); ++ix) {
@@ -297,6 +298,19 @@ public:
                 e.worn = float(std::max(double(e.worn), worn * k));
             }
     }
+    // The same groove seen from its end: how high the snow stands `off` metres to one side of its middle, and how far
+    // out it reaches. Trails.h draws tracks beyond the fine snow by it, so that both look alike. lumpy: 0 to 1.
+    double section(double wide, double deep, double off, double lumpy) const {
+        const double rough = tune.lumps * smooth((deep - 0.05) / 0.08), wall = fallsIn(deep) * (0.4 + 1.2 * lumpy);
+        off = std::fabs(off);
+        const double k = clamp((wide / 2 + cell / 2 + wall - off) / (cell + wall), 0, 1);
+        if (k > 0) return -deep * k * (1 - rough * lumpy);
+        const double t = (off - wide / 2 - cell / 2 - wall) / clamp(0.35 * wide, 0.08, 0.2);
+        return t >= 1 ? 0 : std::min(0.09, 0.6 * deep) * (1 - smooth(t)) * smooth(t * 5 + 0.3) * (rough > 0 ? 0.35 + 1.1 * lumpy : 1);
+    }
+    double wall(double deep) const { return cell + fallsIn(deep); }  // how wide the wall is, about
+    static double bank(double wide) { return clamp(0.35 * wide, 0.08, 0.2); }
+    double lumpAt(double x, double y) const { return lump(index(x), index(y)); }
     // A puff thrown by somebody too far off to mark the fine snow.
     void plume(const Vec3& at, const Vec3& vel, double volume) {
         if (grains.size() >= size_t(maxGrains) - 3 * spare) return;

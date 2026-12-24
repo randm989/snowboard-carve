@@ -17,6 +17,8 @@ public:
     static constexpr double seen = 130;      // m; further off a track is thinner than a pixel
     static constexpr size_t longest = 9000;  // marks a rider's track can have, about 4 km
 
+    static constexpr int guests = 1000000;   // friends are numbered from here, clear of the numbers that Riders gives
+
     using Mark = TrackMark;
 
     // One ribbon for all of them, to draw with the material that Life uses. `version` goes up when it changes.
@@ -24,7 +26,11 @@ public:
     int version = 0;
     OldTracks* old = nullptr;  // lines from earlier rides, to draw as well
 
-    void clear() { lines_.clear(); wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version; }
+    // With `keep` the friends' tracks stay: they ride on while the player starts again.
+    void clear(bool keep = false) {
+        lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [keep](const Line& l) { return !keep || l.who < guests; }), lines_.end());
+        wait_ = 0; drawnAt_ = {1e9, 0, 0}; mesh.vertices.clear(); mesh.indices.clear(); ++version;
+    }
     // Their track goes too, once the player is too far off to see it.
     void forget(int who) { if (Line* l = find(who)) l->over = true; }
     // The fine snow was wiped or put back as it was: lay what belongs there again.
@@ -74,6 +80,7 @@ public:
         m.ink = float(m.ink * quiet * (1 - 0.45 * trench));
         if (!pressing) m.deep = float(m.deep * (0.75 + 0.25 * trench));
         if (s.fall != Fall::None) { m.pos = s.pos; m.wide = 0.55f; m.deep = 0.03f; m.ink = 0.2f; }  // a body slid here
+        m.pos.z -= s.rut;  // on the hill itself, for the ribbon
         m.joined = joined;
         m.laid = pressing;
         l->marks.push_back(m);
@@ -161,40 +168,52 @@ private:
         if (!from || !m.joined) { from = &m; run = 0; return; }
         run += step;
         if (run < 0.025 * off) return;  // further off, longer pieces
-        quad(*from, m, off, sun, share, shade, left);
+        quad(*from, m, off, snow, sun, share, shade, left);
         from = &m;
         run = 0;
     }
-    void quad(const Mark& a, const Mark& b, double off, const Vec3& sun, double share, const ShadeMap* shade, double left) {
+    // How light snow.hlsl would draw a spot `at` metres to the left of a track's middle, its brush marks evened out. It has
+    // stopped looking for shadows inside a dent where the fine snow ends, so there are none here either. 0.8 is bare paper.
+    static double inkedAs(const Snow& snow, double wide, double deep, double at, double lumpy, double facing, double lit) {
+        const auto high = [&](double off) { return snow.section(wide, deep, off, lumpy); };
+        const double here = high(at), down = -here, turned = (high(at + Snow::cell) - high(at - Snow::cell)) / (2 * Snow::cell) * facing;  // above 0 it is turned from the sun
+        const double marked = here > 0 ? std::min(1.0, here / 0.005) : std::min(1.0, down / 0.002);
+        double value = 0.8 - smooth((down - 0.001) / 0.006) * (0.10 + 0.12 * smooth((down - 0.02) / 0.03) * smooth((0.16 - down) / 0.08));
+        value -= 0.50 * std::max(0.0, std::min(1.0, turned * 0.8)) * marked;
+        value += 0.26 * marked * smooth((-turned - 0.10) / 0.35);
+        value += 0.13 * marked * smooth((here - 0.004) / 0.016) * std::max(0.0, std::min(1.0, 0.6 - turned * 3));
+        if (value < 0.8) value += (0.8 - value) * 0.5 * (1 - lit);  // as InShade
+        return std::max(0.22, std::min(1.0, value));
+    }
+    void quad(const Mark& a, const Mark& b, double off, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left) {
         const double dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, l = std::max(1e-6, std::hypot(dx, dy)), fade = smooth((seen - off) / 40);
         const double lift = 0.012 + 0.0006 * off;  // the ground is drawn coarser flat away, but higher than this and Ink draws an outline round it
-        // Which side of the track is toward the sun, from -1 to 1. That wall is in shade, and the other is lit.
-        const double level = std::max(1e-6, std::hypot(sun.x, sun.y)), facing = (-dy * sun.x + dx * sun.y) / (l * level);
-        // Across the track: the bank, the shaded or lit wall, the floor, and the same again. Each place, how much
-        // of the ink it has, and how much of the light on the wall. Far off that would only flicker, so it is one band.
-        struct Strip { double at, floor, wall; };
-        static constexpr Strip cut[] = {{-1.5, 0, 0}, {-1.05, 0, 1}, {-0.6, 1, 1}, {0.0, 1, 0}, {0.6, 1, -1}, {1.05, 0, -1}, {1.5, 0, 0}};
-        static constexpr Strip band[] = {{-1, 1, 0}, {1, 1, 0}};
+        const double level = std::max(1e-6, std::hypot(sun.x, sun.y)), facing = (-dy * sun.x + dx * sun.y) / (l * level);  // how far the left side of the track is toward the sun, -1 to 1
+        // Near enough it is drawn as the fine snow would draw it: the outside of the bank, its top, the wall and the floor,
+        // and the same again. Far off that would only flicker, so it turns into one band.
         const bool relieved = off < 60 && std::min(a.wide, b.wide) > 0.0022 * off;
-        const Strip* strips = relieved ? cut : band;
-        const unsigned count = relieved ? 7 : 2;
-        const auto corner = [&](const Mark& m, const Strip& strip) {
+        const unsigned count = relieved ? 11 : 2;
+        const double flat = relieved ? smooth((off - 35) / 25) : 1, sunk = left < 1 ? 0.2 + 0.35 * left : 1;  // an old one's edges have fallen in, as where it is laid into the fine snow
+        const auto corner = [&](const Mark& m, unsigned i) {
             // Never so thin that it breaks up into dots.
-            const double half = std::max(double(m.wide), 0.0022 * off) / 2 * strip.at, px = -dy / l * half, py = dx / l * half;
+            const double thick = std::max(double(m.wide), 0.0022 * off), deep = m.deep * sunk, floor = std::max(0.02, thick / 2 - Snow::cell / 2), rim = floor + snow.wall(deep), bank = Snow::bank(thick);
+            const double places[] = {rim + bank, rim + 0.5 * bank, rim + 0.15 * bank, (floor + rim) / 2, floor, 0};
+            const double at = !relieved ? (i ? thick / 2 : -thick / 2) : i < 6 ? -places[i] : places[10 - i], px = -dy / l * at, py = dx / l * at;
             const Vec3 n{m.nx, m.ny, 1};
             const double tall = length(n), direct = std::max(0.0, dot(n, sun)) / tall / sun.z, lit = shade ? shade->at(m.pos.x, m.pos.y) : 1;
             // As light as the snow it lies on, less its ink. The material adds the sun as if nothing stood in it.
             const double snowy = (1 - share + share * std::min(direct, 1.0) * lit) / (1 - share + share * direct);
-            // The fine snow lets its own track go over its last metres, and this one comes up there.
-            const double close = std::max(std::fabs(m.pos.x - centre_.x), std::fabs(m.pos.y - centre_.y)), up = 0.6 + 0.4 * smooth((close - 17.4) / 2.5);
-            const double thin = std::min(1.0, double(m.wide) / std::max(double(m.wide), 0.0022 * off)), flat = relieved ? smooth((off - 35) / 25) : 1;
-            const double relief = -strip.wall * facing * lit * std::min(1.0, m.deep / 0.04);  // below 0 in shade
-            const double inked = strip.floor * (0.45 + 0.55 * flat) * double(m.ink) - (1 - flat) * relief * (relief < 0 ? 0.45 : 0.22);
+            const double thin = std::min(1.0, double(m.wide) / thick);
+            double value = std::fabs(at) <= floor + 1e-6 || !relieved ? 1 - m.ink * left * (0.4 + 0.6 * thin) : 1;  // the band
+            if (flat < 1) {
+                const double lumpy = 0.5 + (snow.lumpAt(m.pos.x + px, m.pos.y + py) - 0.5) * (1 - smooth((off - 25) / 15));
+                value += (inkedAs(snow, thick, deep, at, lumpy, facing, lit) / 0.8 - value) * (1 - flat);
+            }
             mesh.vertices.push_back({float(m.pos.x + px), float(m.pos.y + py), float(m.pos.z - m.nx * px - m.ny * py + lift), float(m.nx / tall), float(m.ny / tall), float(1 / tall),
-                                     float(0.8 * snowy * (1 - inked * left * up * fade * (0.4 + 0.6 * thin)))});
+                                     float(0.8 * snowy * (1 + (value - 1) * fade))});
         };
         const unsigned first = unsigned(mesh.vertices.size());
-        for (const Mark* m : {&a, &b}) for (unsigned i = 0; i < count; ++i) corner(*m, strips[i]);
+        for (const Mark* m : {&a, &b}) for (unsigned i = 0; i < count; ++i) corner(*m, i);
         for (unsigned k = 0; k + 1 < count; ++k)
             for (unsigned i : {k, k + 1, k + count, k + 1, k + count + 1, k + count}) mesh.indices.push_back(first + i);
     }

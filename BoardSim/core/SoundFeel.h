@@ -14,6 +14,7 @@
 // as they come down on it, in a tumble as well as on the way up again.
 #pragma once
 #include "BoardSim.h"
+#include <algorithm>
 #include <iterator>
 
 namespace board {
@@ -23,7 +24,7 @@ struct Touching {
     double board = 1, body = 0;            // 0 clear of it, 1 on it
     double boardSpeed = 0, bodySpeed = 0;  // along the snow, m/s
     double into = 0;                       // how fast the body is going down into the snow, m/s
-    enum Part { HandL, HandR, KneeL, KneeR, Nose, Tail, PartCount };
+    enum Part { HandL, HandR, KneeL, KneeR, Nose, Tail, ElbowL, ElbowR, PartCount };
     double gap[PartCount] = {};            // from each to the snow, m
     bool kneeling = false;                 // on hands and knees, where each gap counts from how that part rests
 };
@@ -157,9 +158,10 @@ public:
             if (touching_.body < 0.2) clear_ += dt, falling_ = std::max(0.0, touching_.into);
             else if (touching_.body > 0.5) clear_ = 0;
             for (int i = 0; i < Touching::PartCount; ++i) {
-                const int kind = i <= Touching::HandR ? Patted : i <= Touching::KneeR ? Knelt : SetDown;
+                const bool elbow = i >= Touching::ElbowL;  // propping up from the back; in a tumble the hand speaks for the arm
+                const int kind = i <= Touching::HandR || elbow ? Patted : i <= Touching::KneeR ? Knelt : SetDown;
                 since_[i] += dt;
-                if (met_[i] > 0 && since_[i] > 0.15) hit[kind] = std::max(hit[kind], std::min(1.0, 0.12 + met_[i] / 7) * (kind == Patted && s.rising ? gentle : 1)), since_[i] = 0;
+                if (met_[i] > 0 && since_[i] > 0.15 && (!elbow || (s.rising && *std::min_element(since_, since_ + 2) > 0.12))) hit[kind] = std::max(hit[kind], kind == Patted && s.rising ? std::min(0.24, (0.12 + met_[i] / 7) * gentle) : std::min(1.0, 0.12 + met_[i] / 7)), since_[i] = 0;
                 met_[i] = 0;
             }
         } else {

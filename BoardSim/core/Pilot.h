@@ -318,8 +318,9 @@ private:
         }
         braking_ = brake > 0;
         if (braking_) {
-            // The side that also bends the way it wants to go. Change sides only for a real reason.
-            if (bend_ * side_ < -0.0135 && room_[side_ < 0]) side_ = -side_;
+            // The side that also bends the way it wants to go. Change sides only for a real reason: at speed, one that
+            // is still there further ahead. Following every swing of its own path, it would never get the board across.
+            if (bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
             const double k = clamp(across_ * side_ / 0.6, 0, 1);
             if (across_ * side_ > -0.1) {
                 edge = side_ * (0.177 + (tilt - 0.177) * k);
