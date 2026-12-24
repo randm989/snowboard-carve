@@ -25,7 +25,8 @@ export class LifeView {
     for (let i = 0, a = 0, b = 0; i < n; i++, a += 7, b += 3) {
       p[b] = v[a + 1]; p[b + 1] = v[a + 2]; p[b + 2] = -v[a]; m[b] = v[a + 4]; m[b + 1] = v[a + 5]; m[b + 2] = -v[a + 3]; 
       const tone = v[a + 6];
-      if (tone < 2) c[b] = c[b + 1] = c[b + 2] = tone;
+      if (tone === -1) { c[b] = 1; c[b + 1] = 0.93; c[b + 2] = 0.5; } // a lamp, as in core/Scarves.h
+      else if (tone < 2) c[b] = c[b + 1] = c[b + 2] = tone;
       else { const which = Math.floor(tone / 2) - 1, light = tone - 2 * (which + 1); for (let k = 0; k < 3; k++) c[b + k] = dyes[which * 3 + k] * light; }
     }
     for (const a of parts) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 3); a.needsUpdate = true; }
