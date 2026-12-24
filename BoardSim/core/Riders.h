@@ -453,7 +453,7 @@ private:
         }
         const Ground g = course.sample(x, y);
         const double next = p.inWoods ? middle(p, x + 2) : lane(p, x + 2);
-        p.sim.reset(g.point, onPlane({2, waiting ? 0 : next - y, 0}, g.normal), waiting ? 0 : std::min(6.0, speedOf(p) * 0.7));
+        p.sim.reset(g.point, onPlane({2, waiting ? 0 : next - y, 0}, g.normal), waiting ? 0 : ridePace * std::min(6.0, speedOf(p) * 0.7));
         p.sim.s.up = g.normal;
         p.before = g.point;
         steerWith(p);
@@ -520,6 +520,7 @@ private:
     }
 
     // ---------- how they ride ----------
+    // In the ride's own time, like all of Pilot's speeds. ridePace times that is what they do over the snow.
     double speedOf(const Person& p) const {
         const Nature& n = p.nature;
         double v = mix(4.6, 11.5, n.skill) * mix(0.72, 1.4, n.nerve) * mix(0.82, 1.1, p.energy) * mix(0.7, 1.06, p.heart) * mix(1.2, 0.95, n.turns);
@@ -674,7 +675,7 @@ private:
             if (int(p.since * 4) != int((p.since - dt) * 4)) { k = skillOf(p); if (p.pupil) k.speed = keepUp(p); }
             // The unsure turn the board across and slide until it feels slow again.
             p.scrub = v < 2.6 ? 0 : p.scrub - dt;
-            if (v > 13 && v > 1.35 * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
+            if (v > 13 * ridePace && v > 1.35 * ridePace * speedOf(p)) p.scrub = std::max(p.scrub, 0.4);  // nobody means to go that fast
             p.pilot->halt = p.wantsStop || p.scrub > 0;
             p.hands = (*p.pilot)(s, dt);
         }
@@ -742,7 +743,7 @@ private:
         State& s = p.sim.s;
         if (--p.tick < 0) {
             p.tick = 3;
-            const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : p.pupil ? keepUp(p) : speedOf(p);
+            const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : ridePace * (p.pupil ? keepUp(p) : speedOf(p));
             // Over the ground as seen from above. The length down the slope is more, and stepping that far
             // each time would make them faster at every step.
             double v = flat(s.vel);
@@ -754,7 +755,7 @@ private:
             if (v > 0.3) s.heading = onPlane(s.vel, g.normal) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, g.normal))));
             s.up = g.normal;
             s.yawRate = v > 0.3 ? turn / t : 0;
-            s.sideForce = v * s.yawRate / 9.81;
+            s.sideForce = v * s.yawRate / (9.81 * ridePace * ridePace);
             const double lean = clamp(1.2 * std::atan(s.sideForce), -0.9, 0.9);
             s.lean += (lean - s.lean) * t / 0.15;
             s.edge = s.balancedLean = s.leanTarget = s.lean;
@@ -805,7 +806,7 @@ private:
             if ((p.pop -= dt) > 0) return;
             if (s.airborne || s.strain > 0.6) return;
             const double strong = mix(1.7, 3.1, p.nature.skill) * p.random(0.75, 1.1);
-            s.vel = s.vel + s.up * strong;
+            s.vel = s.vel + s.up * (strong * ridePace);
             s.airborne = true;
             s.airTime = s.load = s.pile = 0;
             s.leanRate *= 0.3;
@@ -981,7 +982,7 @@ private:
         if (behind) {
             p->nature.skill = std::max(p->nature.skill, 0.6);
             p->nature.nerve = std::max(p->nature.nerve, 0.55);
-            p->sim.s.vel = p->sim.s.heading * std::min(12.0, std::max(speedOf(*p), pace_ + 2));
+            p->sim.s.vel = p->sim.s.heading * std::min(12.0 * ridePace, std::max(speedOf(*p) * ridePace, pace_ + 2));
             plan(*p);
             steerWith(*p);
         } else if (random() < 0.3 && people_.size() > 1) {

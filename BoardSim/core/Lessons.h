@@ -118,7 +118,7 @@ public:
         at.steepness = p.steepness;
         at.x = p.x;
         at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
-        at.speed = p.speed * (1 - 0.1 * easier());
+        at.speed = p.speed * ridePace * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
     }
@@ -203,7 +203,7 @@ private:
         double across;          // 0 pointing downhill, pi/2 straight across
         bool uphill;            // the wanted edge is on the uphill side
         bool over;              // turned past across, so the leading end points up the hill
-        double speed, downhill; // m/s
+        double speed, downhill; // m/s, like all speeds here in the ride's own time (Tuning::pace)
         double drift;           // m/s across the hill, toward where the nose points with the wanted edge uphill
         double skid, strain;
         double turning;         // rad/s toward the wanted side
@@ -526,7 +526,8 @@ private:
         speak(p.step[down]);
     }
 
-    Seen see(const State& s, double side) const {
+    Seen see(const State& now, double side) const {
+        const State s = unhurried(now);
         const Vec3 right = cross(s.up, s.heading);
         const Vec3 fall = onPlane({0, 0, -1}, s.up);
         const double steep = length(fall);

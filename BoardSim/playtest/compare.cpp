@@ -37,6 +37,12 @@ template <class S> Ground groundUnder(S&, const Ground& g, const State&, const T
 template <class S> auto feels(int) -> decltype(&S::under, true) { return true; }
 template <class S> bool feels(long) { return false; }
 
+// Versions before the faster ride have no pace.
+template <class T> auto paceOf(const T& t, int) -> decltype(double(t.pace)) { return t.pace; }
+template <class T> double paceOf(const T&, long) { return 1; }
+template <class O> auto tell(O& o, double pace, int) -> decltype(void(o.pace)) { o.pace = pace; }
+template <class O> void tell(O&, double, long) {}
+
 struct Route { std::string name; CourseId course; double line; };
 static std::vector<Route> everyRoute() {
     std::vector<Route> all;
@@ -52,7 +58,7 @@ struct Tally { double metres = 0, seconds = 0; int finished = 0, by[kindCount] =
 
 static void put(BoardSim& b, const Course& c, double x, double y, double speed) {
     const Ground g = c.sample(x, y);
-    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * paceOf(b.tune, 0));
 }
 // Who went before, twice: they leave the tracks that the rest ride over.
 static Trails earlier(const Course& c, const Setup& setup, double line) {
@@ -126,6 +132,7 @@ static int rows(int rides, const char* without) {
         t.on[i] = false;
         t.ride(setup.tune);
         setup.options.quickFeet = setup.tune.quickFeet;
+        tell(setup.options, paceOf(setup.tune, 0), 0);
         setup.felt = t.on[Trials::Tracks];
 #else
         std::fprintf(stderr, "this version has no switches\n");

@@ -50,7 +50,7 @@ public:
         const double fast = std::hypot(s.vel.x, s.vel.y);
         way = fast > 1 ? Vec3{s.vel.x / fast, s.vel.y / fast, 0} : Vec3{1, 0, 0};
         at = s.pos - way * std::min(2.5, fast * 0.4);  // just behind, where they have come from
-        speed = std::max(2.0, std::min(12.0, fast));
+        speed = std::max(2.0, std::min(12.0 * ridePace, fast));
         return true;
     }
 

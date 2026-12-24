@@ -94,6 +94,7 @@ public:
     void update(const board::State& s, const board::Input& in, const board::Tuning& tune, double dt, bool rising = false, const board::Course* course = nullptr) {
         dt = clamp(dt, 0, 0.05);
         clock_ += dt;
+        quick_ = tune.pace;
         const double face = goofy ? -1 : 1;
         const bool climbing = s.rising && s.fall != board::Fall::None && (doll_.awake || up_ == Up::Crawling);
         const bool landing = limp && !looseAtOnce && fallTime_ >= 0 && riseTime_ < 0;  // too soon, the body is not loose yet
@@ -167,7 +168,7 @@ public:
         } else {
             flex_.ride(s, in, course, s.press / tune.stance, dt);
             deckSpeed_ = s.vel;
-            if (riding) give_.step(s, tune.gravity, face, flex_.nose, flex_.tail, dt);
+            if (riding) give_.step(s, tune.gravity, tune.pace, face, flex_.nose, flex_.tail, dt);
         }
 
         wait_ -= dt;
@@ -250,6 +251,7 @@ private:
     std::array<Quat, 4> arms_;      // upper from the chest and lower from the upper, left and right, as last drawn on the way up
     std::array<Planted, 2> plant_;  // hands on the snow, in the world
     Vec3 speedWas_;       // of the ride before the fall
+    double quick_ = 1;    // the pace of the ride, for the hop back into it
     struct Stem { double x, y, radius; };
     std::vector<Stem> trunks_;  // that a fallen body could run into
     std::array<Vec3, 2> aside_;  // how far each hand is held off the thighs and the snow
@@ -266,9 +268,10 @@ private:
         const double ahead = s.travel * face;                           // positive when the left foot leads
         const double toe = clamp(std::sin(edge) / 0.75, 0, 1), heel = clamp(-std::sin(edge) / 0.75, 0, 1);
         const Vec3 right = cross(s.up, s.heading);
-        const double speed = length(s.vel);
+        const Vec3 vel = s.vel * (1 / tune.pace);  // they look at home at the speeds they are used to
+        const double speed = length(vel);
         const double pace = clamp(speed / 10, 0, 1);
-        const double along = dot(s.vel, s.heading) * face, across = dot(s.vel, right) * face, rise = dot(s.vel, s.up);
+        const double along = dot(vel, s.heading) * face, across = dot(vel, right) * face, rise = dot(vel, s.up);
         const double carve = std::max(toe, heel) * (1 - s.skid), scrape = std::max(toe, heel) * s.skid;
         // Every start of a turn and every bump takes the strain past 1 for a few hundredths of a second, and
         // a rider who is not falling takes no notice. It is strain that lasts which ends in a fall, so the
@@ -1044,8 +1047,8 @@ private:
         up.load = 0;
         up.airborne = true;
         const Vec3 off = board::onPlane(off_, s.up), way = length(off) > 0.02 ? unit(off) : s.heading;
-        const double spring = 2.1, inAir = 2 * spring / (9.81 * s.up.z);
-        up.vel = s.up * spring + way * 0.6;
+        const double spring = 2.1 * quick_, inAir = 2 * spring / (9.81 * quick_ * quick_ * s.up.z);
+        up.vel = s.up * spring + way * (0.6 * quick_);
         up.yawRate = std::atan2(dot(way, cross(s.up, s.heading)), dot(way, s.heading)) / inAir;
         s = up;
     }
