@@ -25,7 +25,7 @@ mkdir -p "$engine"
 rm -rf "$DOCKER_CONFIG"
 echo "Engine ready: $(du -sh "$engine" | cut -f1), $(df -h --output=avail "$engine" | tail -1 | tr -d ' ') free, ${SECONDS}s"
 
-ours='(Source/SnowboardCarve|BoardSim)/[^ ]*'
+ours='(Source/SnowboardCarve|Source/HeelsideWindow|BoardSim)/[^ ]*'
 if ! "$engine/Engine/Build/BatchFiles/Linux/Build.sh" SnowboardCarveEditor Linux Development \
 	"-Project=$root/SnowboardCarve.uproject" -NoUBA >"$work/build.log" 2>&1; then
 	{ grep -E "$ours.*[Ee]rror" "$work/build.log" || true; } | sed "s|$root/||g" | sort -u | head -40 | tee "$work/errors"

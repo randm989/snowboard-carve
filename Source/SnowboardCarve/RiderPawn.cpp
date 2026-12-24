@@ -23,6 +23,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MountainStream.h"
+#include "LaunchPicture.h"
 #include "LifeActor.h"
 #include "OpeningFilm.h"
 #include "RHI.h"
@@ -34,7 +35,6 @@
 #include "Styling/CoreStyle.h"
 #include "TestCourse.h"
 #include "Widgets/Layout/SBorder.h"
-#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -90,11 +90,6 @@ void ARiderPawn::BeginPlay()
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	const TSharedPtr<SWindow> Window = Viewport && !GIsEditor ? Viewport->GetWindow() : nullptr;
-	if (Window)
-	{
-		Window->SetTitle(FText::FromString(UTF8_TO_TCHAR(ui::gameName)));
-	}
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
 		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
@@ -808,6 +803,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MeetFriends();
 	RunMenus(DeltaSeconds);
 	MixFilm();
+	double Aspect = 0.0;
+	// The first pictures come out before the sky has given its light, and the film needs a moment for its first one.
+	if (++FramesDrawn == 300 || (FramesDrawn > 5 && FramesDrawn < 300 && (!Film->IsOut() || Film->GetPicture(Aspect))))
+	{
+		LaunchPicture::PutAway();
+		FramesDrawn = 300;
+	}
 	if (Ui.paused())
 	{
 		TendLight();

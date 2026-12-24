@@ -7,6 +7,6 @@ public class SnowboardCarveTarget : TargetRules
 		Type = TargetType.Game;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("SnowboardCarve");
+		ExtraModuleNames.AddRange(new string[] { "SnowboardCarve", "HeelsideWindow" });
 	}
 }

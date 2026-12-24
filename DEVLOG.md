@@ -300,6 +300,14 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** The lost rider's tracks were not there. The mission starts at sunset, and that jump in time made the snowcats comb a whole evening's work in one go, tracks included. Every scripted test had passed, because the scripted rider already knew the way. One look at a picture showed it.
 
+## 24. Fifteen seconds of nothing
+
+**What.** Clicking the game now shows its title on paper at once, with a red line that carves along while it loads. The window, the taskbar and the file have an icon of their own instead of Unreal's.
+
+**Why.** The designer clicked, nothing happened for a long while, and then a box asked about waiting for something called ZenServer. Unreal cannot draw anything until it has loaded most of itself, so a tiny separate program (`Launch/Heelside.cs`) shows the picture and leaves when the game has drawn.
+
+**What went wrong.** The log of that start showed 54 seconds, not 15. 24 of them went to a storage server that Unreal starts for big teams. The game now keeps those files in a plain folder. Every earlier check had been a second start in a row, when the server took 2 seconds, so nobody had noticed.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
