@@ -221,7 +221,7 @@ private:
         const double t = (tick - moments_[i].when) / Moment::perSecond, go = t < tune.guess ? t : tune.guess + 0.3 * (1 - std::exp(-(t - tune.guess) / 0.3));
         const double bend = s.fall == Fall::None ? s.yawRate * std::min(go, tune.guess) : 0, c = std::cos(bend / 2), k = std::sin(bend / 2);
         s.pos = s.pos + (s.vel * c + cross(s.up, s.vel) * k) * go;
-        if (s.airborne) s.pos.z -= 0.5 * 9.81 * go * go;
+        if (s.airborne) s.pos.z -= 0.5 * 9.81 * ridePace * ridePace * go * go;
         s.vel = s.vel * std::cos(bend) + cross(s.up, s.vel) * std::sin(bend);
         s.heading = s.heading * std::cos(bend) + cross(s.up, s.heading) * std::sin(bend);
         if (t > tune.guess) s.vel = s.vel * std::exp(-(t - tune.guess) / 0.3);

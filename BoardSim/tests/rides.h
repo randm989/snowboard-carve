@@ -26,7 +26,7 @@ inline BoardSim play(const Ride& ride, const Tuning& tune = {}) {
     BoardSim sim;
     sim.tune = tune;
     const Ground start = course.sample(0, ride.y);
-    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2 * tune.pace);
     const int steps = int(ride.seconds * 120 + 0.5);
     for (int i = 0; i < steps; ++i) {
         const double wave = i / 120.0 < ride.wait ? 0 : ride.period > 0 ? std::sin((i / 120.0 - ride.wait) * 6.283185307179586 / ride.period) : 1;
