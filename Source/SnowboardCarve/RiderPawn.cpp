@@ -23,6 +23,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "MountainStream.h"
+#include "LaunchPicture.h"
 #include "LifeActor.h"
 #include "OpeningFilm.h"
 #include "RHI.h"
@@ -808,6 +809,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MeetFriends();
 	RunMenus(DeltaSeconds);
 	MixFilm();
+	double Aspect = 0.0;
+	// The first pictures come out before the sky has given its light, and the film needs a moment for its first one.
+	if (++FramesDrawn == 300 || (FramesDrawn > 5 && FramesDrawn < 300 && (!Film->IsOut() || Film->GetPicture(Aspect))))
+	{
+		LaunchPicture::PutAway();
+		FramesDrawn = 300;
+	}
 	if (Ui.paused())
 	{
 		TendLight();
