@@ -232,7 +232,7 @@ private:
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
-    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double sit_ = 0;  // how far into a chairlift, 0 to 1
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
@@ -364,7 +364,9 @@ private:
         const double light = smooth((s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
         // For a jump the shoulders wind up much further than that against the board, and in a spin they are ahead of it.
         const double spinning = s.airborne ? smooth(std::fabs(s.yawRate) / 3) : 0;
-        const double twisted = s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
+        // Turning the board in the air takes the shoulders the other way, and they stay there for as long as it is turned.
+        const bool turns = tune.airTwist > 0 && (s.airborne || std::fabs(s.shifty) > 0.05);
+        const double twisted = turns ? 1.7 * s.shifty / tune.airTwist - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning : s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
         lead_ += (twisted - lead_) * (1 - std::exp(-dt / 0.05));
         const double lead = lead_;
         const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid) * (1 - light);
@@ -386,6 +388,10 @@ private:
         // Arms: relaxed and low, forward to balance a heel turn, the back one trailing to the
         // snow in a deep toe turn, wide in the air, and circling when balance is going.
         const double deep = smooth((std::fabs(lean) - 0.45) / 0.35) * toe;
+        // Tipping in the air is paid for by arms that circle the other way.
+        const double toNose = tune.armTip > 0 ? s.armsFore / tune.armTip * face : 0, toToes = tune.armRoll > 0 ? s.armsSide / tune.armRoll * face : 0;
+        const double works = clamp(std::hypot(toNose, toToes), 0, 1);
+        paddle_ += dt * 9.5;
         for (int i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             const bool front = which * ahead > 0;
@@ -396,7 +402,11 @@ private:
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
-            else h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
+            if (works > 0.02) {
+                const double turn = paddle_ + (i ? 2.7 : 0);
+                h = h + (Vec3{which * 0.46 + 0.24 * toNose * std::cos(turn), 0.20 + 0.24 * toToes * std::cos(turn), 0.10 + 0.27 * std::sin(turn)} - h) * smooth(works / 0.6);
+            }
+            if (!s.airborne) h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
             const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
             const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}

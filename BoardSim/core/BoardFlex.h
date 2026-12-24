@@ -38,7 +38,7 @@ public:
         if (dt <= 0) return;
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (s.airborne) {
-            toRock = tune.tuck * s.feet;
+            toRock = tune.tuck * s.feet - s.tuck;  // less what the ride tips itself
         } else {
             // Lying over the ground: each end follows what is under it.
             if (course) {

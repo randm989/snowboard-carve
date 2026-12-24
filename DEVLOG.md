@@ -343,6 +343,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The first jump out of the tunnel started nearly six metres above the landing. Every scripted rider crumpled on it. Changing how steep the landing was did not save them. A lower lip did.
 - In the first pictures the wall already had its hole before the charge went off. A row of squares sat exactly on the edge of the piece that gets swapped, so the unbroken wall was made of nothing. Every scripted ride had passed, because the ride never looks at the drawing. A test now checks that the pieces cover the hill once.
 
+## 28. What a body can do with nothing to push on
+
+**What.** In the air the right stick turns the board under you, and a lean slowly tips you that way. Lean forward a little off a kicker and you come down flat on the landing instead of on your tail.
+
+**Why.** The designer twisted the stick in mid air, and only the knees moved. The guess was that a board should turn there but gather no momentum, and that is what physics says too.
+
+**A detail worth showing.** Nothing turns for free up there. While the board goes one way the shoulders go the other, and when you let go both come back. A forward lean by itself would lift the nose. What tips a rider forward is arms circling the other way, so the rider's arms circle.
+
+**What went wrong.** At first the shoulders turned along with the board. It looked fine until the pictures were laid side by side: a rider turning with no reason to turn.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

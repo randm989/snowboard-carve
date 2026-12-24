@@ -758,8 +758,8 @@ private:
         if (turn) { nextCamera(turn); cameraSince_ = 0; leanSince_ = 99; out.settingsChanged = true; }
         // New changes, one key each.
         trialSince_ += dt;
-        static const char* const digits[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"};
-        if (alone()) for (int i = 0; i < board::Trials::Count && i < 9; ++i) if (has(in, digits[i])) { settings.trials.on[i] = !settings.trials.on[i]; trial_ = i; trialSince_ = 0; cameraSince_ = leanSince_ = 99; }
+        static const char* const digits[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero"};
+        if (alone()) for (int i = 0; i < board::Trials::Count && i < 10; ++i) if (has(in, digits[i])) { settings.trials.on[i] = !settings.trials.on[i]; trial_ = i; trialSince_ = 0; cameraSince_ = leanSince_ = 99; }
         // And the other way to lean, to feel both on one run.
         leanSince_ += dt;
         if (((in.pressed & Triangle) && !down && !over) || has(in, "V")) { settings.screenLean = !settings.screenLean; leanSince_ = 0; cameraSince_ = 99; out.settingsChanged = true; }
@@ -1897,13 +1897,13 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 34;
-        list(words, 100, 222, pitch, 32, 420);
+        constexpr double pitch = 31;
+        list(words, 100, 222, pitch, 29, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 222 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         c_.paragraph(Body, said, 100, 564, 23, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game") + (pad_ ? "." : ". You can also hit keys 1 to 9 while riding."), 100, 637, 19, c_.width - 200, wash);
+        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game") + (pad_ ? "." : ". You can also hit keys 1 to 9 and 0 while riding."), 100, 637, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {
