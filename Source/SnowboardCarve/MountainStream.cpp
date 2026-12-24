@@ -74,7 +74,7 @@ namespace
 		const double X0 = At.X * Size, Y0 = At.Y * Size, Z0 = Mountain.bare(X0 + Size / 2, Y0 + Size / 2);
 		// Worn lines are narrower than the wide cells, which would catch only odd points of them.
 		const bool bWorn = Cell <= 2.0;
-		const auto Hill = [&](double X, double Y) { return bWorn ? Mountain.hill(X, Y) : Mountain.bare(X, Y); };
+		const auto Hill = [&](double X, double Y) { return bWorn ? Mountain.hill(X, Y) : Mountain.broad(X, Y); };
 		const double E = FMath::Max(0.25, Cell / 2);
 
 		TSharedPtr<FMountainMesh> Sheet = MakeShared<FMountainMesh>();

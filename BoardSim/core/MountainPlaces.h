@@ -377,7 +377,7 @@ public:
 
     // An old trunk across a dip, worn flat and icy on top. It starts level with the snow.
     void log() {
-        const Spot s = downhill(beside("Far Side", 0.5, 12));
+        const Spot s = downhill(beside("Far Side", 0.5, 21));
         if (!s.good) return;
         const Spot a = shift(s, -7, 0), b = shift(s, 7, 0);
         const double z0 = m_.bare(a.x, a.y) + 0.02, slope = std::max(-0.5, (m_.bare(b.x, b.y) + 0.9 - z0) / 14);

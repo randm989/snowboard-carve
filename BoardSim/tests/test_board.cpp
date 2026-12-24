@@ -383,6 +383,7 @@ int main() {
         const Course c(level.id);
         double kink = 0, step = 0; bool in = true;
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
+            if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             step = std::max(step, std::fabs(d - a) / (2 * e)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
@@ -395,7 +396,8 @@ int main() {
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
         CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
         int stuck = 0;  // where a rider at rest on the line could never start again
-        for (double x = 1; x < c.length; x += 1) for (double across = -0.8; across < 0.9; across += 0.2) {
+        for (double x = 1; x < c.length; x += 1) if (c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) for (double across = -0.8; across < 0.9; across += 0.2) {
+            if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }

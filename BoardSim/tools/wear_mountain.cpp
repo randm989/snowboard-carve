@@ -41,6 +41,7 @@ static void lower(Mountain& m, int only) {
     m.planLower();
     int n = 0;
     Mountain::eachArea([&](const auto& area) { if (++n == only || !only) m.planArea(area); });
+    m.planSides();
 }
 
 int main(int argc, char** argv) {
@@ -101,6 +102,7 @@ int main(int argc, char** argv) {
         if (t.riders) show("worn ", t, ride(m, t, 0, 1, false));
     }
     slump(3);
+    m.clearCarved();
     for (const Trail& t : fresh) if (t.riders) { std::printf("%-14s", t.name.c_str()); show("final", t, ride(m, t, 0, 1, false)); }
     const std::vector<uint8_t> out = m.save();
     if (argc > 1) if (FILE* f = std::fopen(argv[1], "wb")) { std::fwrite(out.data(), 1, out.size(), f); std::fclose(f); }

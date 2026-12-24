@@ -2,6 +2,7 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include "TreeRun.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -80,6 +81,8 @@ struct Layout {
     Curve woods{0.0};             // how thick trees stand outside the line, 0..1
     Curve glades{0.0};            // and inside it
     Curve rocks{0.0};             // low rocks inside it
+    Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
+    double kicker = 0;            // where that run ends in a small kicker, or 0
     unsigned seed = 11;
     bool marked = false;          // poles down both sides of the line
     Surface snow = surfaces::groomed;

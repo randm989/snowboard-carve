@@ -40,7 +40,7 @@ inline constexpr Level levels[] = {
     {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "Soft snow and a clearing that winds and narrows between trees.", levels_::treeRun},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
     {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
     {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
@@ -123,6 +123,7 @@ public:
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
             if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + 12 * (1 - std::exp(-(rise - wide) / 12)));
         }
+        if (const Dug d = dugAt(x, y); d.hold > 0) z += d.hold * d.height;
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) {
@@ -138,6 +139,7 @@ public:
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
+    double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
     // Steepness along the line without banks and bumps, degrees.
     double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
 
@@ -198,6 +200,7 @@ public:
     Surface snowAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
         Surface s = l_.snow;
+        if (const double k = dugAt(x, y).packed; k > 0) s = mix(s, surfaces::groomed, k);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
         return s;
     }
@@ -229,6 +232,23 @@ private:
     std::vector<double> drop_;
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
+
+    // The tree run dug along the line: its height against the snow around, how far it decides the ground, and how packed it is.
+    struct Dug { double height = 0, hold = 0, packed = 0; };
+    Dug dugAt(double x, double y) const {
+        Dug d;
+        const double share = l_.kicker <= 0 || x > l_.kicker + run_.behind ? 0 : l_.carved(x);
+        if (share <= 0 || std::fabs(y - l_.line(x)) > 2 * run_.reach) return d;
+        const double e = 2, a = l_.line(x - e), b = l_.line(x), c = l_.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
+        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (l_.kicker - x) / flat;  // sharp is positive for a bend to the right
+        const double kick = ease((run_.ramp + run_.into - left) / 6), slope = run_.side + (run_.bank(sharp, 9.5) - run_.side) * (1 - kick);
+        const double out = sharp > 0 ? -off : off, floor = run_.floorAt(left) + run_.roll * (1 - 2 * std::min(1.0, sharp * sharp / 0.0025)) * (1 - kick);
+        d.height = run_.across(out, slope, floor);
+        d.hold = share * run_.hold(out);
+        d.packed = share * run_.packed(out, slope);
+        return d;
+    }
+    TreeRunShape run_;
 
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));

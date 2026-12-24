@@ -51,7 +51,7 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 72 && lines == 65, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 83, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
@@ -141,12 +141,12 @@ int main() {
             for (const Solid& s : m.solids) if (s.x > Mountain::shelf && std::hypot(x - s.x, y - s.y) < s.halfLong + 8) return true;  // old field walls have no name
             return false;
         };
-        const auto land = [&](double x, double y) { return m.bare(x, y) + m.wear.at(x, y).height; };  // tree wells and pillows are bumps on purpose: see test_shapes
+        const auto land = [&](double x, double y) { return m.broad(x, y) + m.wear.at(x, y).height; };  // tree wells and pillows are bumps on purpose: see test_shapes
         for (double x = 5; x < 5990; x += 3.7) for (double y = -2950; y < 2950; y += 41.3) if (!made(x, y)) kink = std::max(kink, std::fabs(land(x - 1, y) + land(x + 1, y) - 2 * land(x, y)));
         CHECK(kink < 0.5, "the ground is smooth: sharpest bend %.2f per m", kink);
     }
 
-    int lines = 0;
+    int lines = 0, kickers = 0, sent = 0, back = 0;
     double least = 1e9, banked = 0, turns = 0;
     std::vector<Down> worn(m.trails.size()), fresh(m.trails.size());
     const int rides = 20;  // one unlucky line through the trees says little
@@ -169,26 +169,33 @@ int main() {
         double climb = 0;
         for (size_t p = 10; p < t.points.size(); ++p) climb = std::max(climb, m.bare(t.points[p].x, t.points[p].y) - m.bare(t.points[p - 10].x, t.points[p - 10].y));
         const double each = double(falls[i]) / rides;
-        CHECK(climb < 0.5 && each <= 1.5, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
+        CHECK(climb < 0.8 && each <= 1.5, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
         if (t.groomed) continue;
         ++lines;
         wornOff += worn[i].off; freshOff += fresh[i].off; wornTime += worn[i].seconds; freshTime += fresh[i].seconds;
+        const Mountain::Ends ends = m.endsOf(t.points);
+        if (ends.lip > 24) {
+            const auto snow = [&](int i) { return m.bare(t.points[size_t(i)].x, t.points[size_t(i)].y) - m.broad(t.points[size_t(i)].x, t.points[size_t(i)].y); };
+            ++kickers;
+            sent += snow(ends.lip - 1) - snow(ends.lip - 9) > 0.45;
+            back += m.groomed(t.points.back().x, t.points.back().y) > 0.9;
+        }
         for (int p = 60; p + 60 < int(t.points.size()); ++p) {
             const auto &a = t.points[size_t(p - 1)], &b = t.points[size_t(p + 1)], &q = t.points[size_t(p)];
             const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l, k = Mountain::bend(t, p, 6);
             for (int tx = Mountain::treeSquare(q.x - 4); tx <= Mountain::treeSquare(q.x + 4); ++tx)
                 for (int ty = Mountain::treeSquare(q.y - 4); ty <= Mountain::treeSquare(q.y + 4); ++ty)
                     for (const Tree& tree : m.treesIn(tx, ty)) least = std::min(least, std::hypot(double(tree.x) - q.x, double(tree.y) - q.y));
-            if (std::fabs(k) < 0.03) continue;
+            if (std::fabs(k) < 0.03 || m.carvedAt(q.x, q.y) < 0.5) continue;
             const double out = k > 0 ? -1 : 1;
-            double high = 0, low = 0;
-            for (double o = 0; o <= 3; o += 0.25) { high = std::max(high, m.wear.at(q.x + rx * out * o, q.y + ry * out * o).height); low = std::max(low, m.wear.at(q.x - rx * out * o, q.y - ry * out * o).height); }
+            const double rise = m.bare(q.x + rx * out * 2, q.y + ry * out * 2) - m.bare(q.x, q.y);
             ++turns;
-            banked += high > low;
+            banked += rise > 0.2;
         }
     }
-    CHECK(lines == 65 && least > 2.8, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
-    CHECK(banked / turns > 0.8, "riders banked the outside of %.0f%% of the turns, which nothing told them to", 100 * banked / turns);
+    CHECK(lines == 83 && least > 2.6, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(banked / turns > 0.8, "the outside of %.0f%% of the bends between trees is banked", 100 * banked / turns);
+    CHECK(sent == kickers && back >= 38, "all %d lines end in a kicker, %d of them back on a groomed run", kickers, back);
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);
     {

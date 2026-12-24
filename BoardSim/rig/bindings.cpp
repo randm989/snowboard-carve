@@ -459,9 +459,9 @@ EXPORT(ground) const float* ground(double x0, double y0, double step, int nx, in
         for (int j = 0; j < ny; ++j) {
             const double x = x0 + i * step, y = y0 + j * step;
             const Wear::Mark w = m.wear.at(x, y);
-            double worn = w.packed;
-            for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.wear.at(x, y + k * step / 2 / look).packed);
-            *p++ = float(m.bare(x, y) + w.height + (step <= 2 ? m.shapedAt(x, y, w.packed) : 0));
+            double worn = m.worn(x, y);
+            for (int k = -look; k <= look; ++k) if (k) worn = std::max(worn, m.worn(x, y + k * step / 2 / look));
+            *p++ = float((step > 2 ? m.broad(x, y) : m.bare(x, y)) + w.height + (step <= 2 ? m.shapedAt(x, y, m.worn(x, y)) : 0));
             *p++ = float(std::min(1.0, std::max(worn, Mountain::groomedWash * m.groomed(x, y))));
         }
     }
