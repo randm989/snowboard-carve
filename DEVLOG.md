@@ -226,6 +226,8 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
 - The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line (`42584d6`).
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
+- Then the designer rode it: the legs buckled under loads a rider should take, and the jump button was good for staying off the flat on top. Two changes came of it. The legs now hold 35% more, 8.8 g. That sounds small, but it doubles the drop they survive on packed flat snow, from 1.6 m to 3.2 m.
+- Measuring small halfpipe jumps showed the jump was less useful than it felt. The push went square to the wall, so it threw the rider too far down into the pipe, with the board still pointing up the wall. Of 288 scripted jumps 232 landed on the wall, but only 8 with the board pointing where it was going, and 89 rode away. Now the legs push only as far out as the wall needs, and the board turns over to point down it: all 288 land on the wall, 280 of them straight, and 272 ride away.
 
 ## 17. A jump button
 
@@ -297,6 +299,14 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 **No kinds of mission.** The code has no "race" and no "delivery". A delivery is something that spills and a limit on falls. A chase is somebody ahead who has to be met. One mission can ask for several of these at once.
 
 **What went wrong.** The lost rider's tracks were not there. The mission starts at sunset, and that jump in time made the snowcats comb a whole evening's work in one go, tracks included. Every scripted test had passed, because the scripted rider already knew the way. One look at a picture showed it.
+
+## 24. Fifteen seconds of nothing
+
+**What.** Clicking the game now shows its title on paper at once, with a red line that carves along while it loads. The window, the taskbar and the file have an icon of their own instead of Unreal's.
+
+**Why.** The designer clicked, nothing happened for a long while, and then a box asked about waiting for something called ZenServer. Unreal cannot draw anything until it has loaded most of itself, so a tiny separate program (`Launch/Heelside.cs`) shows the picture and leaves when the game has drawn.
+
+**What went wrong.** The log of that start showed 54 seconds, not 15. 24 of them went to a storage server that Unreal starts for big teams. The game now keeps those files in a plain folder. Every earlier check had been a second start in a row, when the server took 2 seconds, so nobody had noticed.
 
 ## Say this carefully
 

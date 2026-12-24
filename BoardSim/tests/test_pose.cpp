@@ -259,7 +259,7 @@ int main() {
             if (kind == int(board::Fall::OverEdged)) in = {0.05, 0, 1};  // the other way round
             sim.reset(start.point, board::onPlane(sideways ? Vec3{0, -1, 0} : Vec3{1, 0, 0}, start.normal), 7);
             if (sideways) sim.s.vel = board::onPlane({7, 0, 0}, start.normal);
-            if (kind == int(board::Fall::Crumpled)) { sim.s.pos.z += 3; sim.s.airborne = true; }
+            if (kind == int(board::Fall::Crumpled)) { sim.s.pos.z += 5; sim.s.airborne = true; }
             int since = 0;
             for (int i = 0; i < 600 && since < 28; ++i) {
                 for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);

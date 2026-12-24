@@ -1,3 +1,13 @@
+#include "LaunchPicture.h"
 #include "Modules/ModuleManager.h"
 
-IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, SnowboardCarve, "SnowboardCarve");
+class FSnowboardCarveModule : public FDefaultGameModuleImpl
+{
+public:
+	virtual void StartupModule() override
+	{
+		LaunchPicture::NameWindow();
+	}
+};
+
+IMPLEMENT_PRIMARY_GAME_MODULE(FSnowboardCarveModule, SnowboardCarve, "SnowboardCarve");

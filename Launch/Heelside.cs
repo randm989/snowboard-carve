@@ -1,0 +1,270 @@
+// Heelside.exe: shows a picture at once, starts the game behind it with Ride.bat, and steps aside when the game
+// has drawn. Unreal needs from 10 to 60 seconds before it can show anything itself.
+//
+// Ride.bat compiles this with the C# compiler that comes with Windows, which knows C# only up to version 5.
+// Anything written after the name goes to the game.
+//
+// The game learns from HEELSIDE_PICTURE which event to set once it has drawn (LaunchPicture.cpp).
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Heelside")]
+[assembly: AssemblyProduct("Heelside")]
+
+class Picture : Form
+{
+	static readonly Color Paper = Color.FromArgb(231, 220, 200), Ink = Color.FromArgb(24, 21, 19), Red = Color.FromArgb(196, 54, 28);
+	const double UsualSeconds = 20.0; // until a first start has been timed
+
+	readonly string Home = AppDomain.CurrentDomain.BaseDirectory;
+	readonly string Arguments;
+	readonly EventWaitHandle Drawn;
+	readonly string DrawnName = "Heelside-" + Guid.NewGuid().ToString("N");
+	readonly Stopwatch Clock = Stopwatch.StartNew();
+	readonly System.Windows.Forms.Timer Beat = new System.Windows.Forms.Timer();
+	readonly bool Building;
+	double Expected = UsualSeconds;
+	Process Starter;
+	Bitmap Backdrop;
+	PointF[] Track;
+	string Trouble;
+
+	[STAThread]
+	static void Main(string[] args)
+	{
+		SetProcessDPIAware();
+		SetCurrentProcessExplicitAppUserModelID("Heelside.Game"); // one taskbar button with the game's, as in HeelsideWindow.cpp
+		Application.EnableVisualStyles();
+		// As typed, quotes included.
+		string line = Environment.CommandLine;
+		Match name = Regex.Match(line, "^\\s*(\"[^\"]*\"|\\S+)\\s*");
+		Application.Run(new Picture(line.Substring(name.Length)));
+	}
+
+	Picture(string arguments)
+	{
+		Arguments = arguments;
+		Drawn = new EventWaitHandle(false, EventResetMode.ManualReset, DrawnName);
+		Building = !File.Exists(Path.Combine(Home, "Binaries\\Win64\\UnrealEditor-SnowboardCarve.dll"));
+		double seconds;
+		if (File.Exists(TimeFile) && double.TryParse(File.ReadAllText(TimeFile), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds))
+		{
+			Expected = Math.Max(3.0, Math.Min(120.0, seconds));
+		}
+
+		Text = "Heelside";
+		string icon = Path.Combine(Home, "Build\\Windows\\Application.ico");
+		Icon = File.Exists(icon) ? new Icon(icon) : Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+		BackColor = Paper;
+		DoubleBuffered = true;
+		AutoScaleMode = AutoScaleMode.None;
+		StartPosition = FormStartPosition.Manual;
+		// Where the game's own window will be, so that the picture seems to turn into the game.
+		if (Regex.IsMatch(arguments, "-fullscreen", RegexOptions.IgnoreCase))
+		{
+			FormBorderStyle = FormBorderStyle.None;
+			Bounds = Screen.PrimaryScreen.Bounds;
+		}
+		else
+		{
+			MaximizeBox = false;
+			Rectangle room = Screen.PrimaryScreen.WorkingArea;
+			ClientSize = new Size(Math.Min(Number("resx", 1600), room.Width), Math.Min(Number("resy", 900), room.Height));
+			MinimumSize = MaximumSize = Size; // the frame of a window that can be resized, like the game's, but it can't
+			// Unreal puts the inside of its window in the middle, not the frame.
+			Point inside = PointToScreen(Point.Empty);
+			Location = new Point(Number("winx", room.X + (room.Width - ClientSize.Width) / 2 - (inside.X - Left)),
+				Number("winy", Math.Max(room.Y, room.Y + (room.Height - ClientSize.Height) / 2 - (inside.Y - Top))));
+		}
+		Prepare();
+		Beat.Interval = 33;
+		Beat.Tick += delegate { Watch(); };
+	}
+
+	string TimeFile { get { return Path.Combine(Home, "Saved\\LoadingSeconds.txt"); } }
+
+	int Number(string name, int otherwise)
+	{
+		Match found = Regex.Match(Arguments, "-" + name + "=(-?\\d{1,5})", RegexOptions.IgnoreCase);
+		return found.Success ? int.Parse(found.Groups[1].Value) : otherwise;
+	}
+
+	/** The parts that don't move, painted once. */
+	void Prepare()
+	{
+		int w = ClientSize.Width, h = ClientSize.Height;
+		Backdrop = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+		using (Graphics g = Graphics.FromImage(Backdrop))
+		{
+			g.Clear(Paper);
+			g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+			string painted = Path.Combine(Home, "BoardSim\\data\\private\\menu\\title.png");
+			string plain = Path.Combine(Home, "Content\\Splash\\Splash.png");
+			if (File.Exists(painted)) // the title screen's own, which stays out of the public repository
+			{
+				using (Image title = Image.FromFile(painted))
+				{
+					float wide = w * 0.52f, high = wide * title.Height / title.Width;
+					g.DrawImage(title, (w - wide) / 2, h * 0.42f - high / 2, wide, high);
+				}
+			}
+			else if (File.Exists(plain))
+			{
+				using (Image splash = Image.FromFile(plain))
+				{
+					float scale = Math.Max(w / (float)splash.Width, h / (float)splash.Height);
+					g.DrawImage(splash, (w - splash.Width * scale) / 2, (h - splash.Height * scale) / 2, splash.Width * scale, splash.Height * scale);
+				}
+			}
+		}
+		// Linked turns, which the red line rides along.
+		Track = new PointF[161];
+		for (int i = 0; i < Track.Length; ++i)
+		{
+			float along = i / (float)(Track.Length - 1);
+			Track[i] = new PointF(w * (0.36f + 0.28f * along), h * (0.80f + 0.014f * (float)Math.Sin(along * Math.PI * 7)));
+		}
+	}
+
+	protected override void OnShown(EventArgs e)
+	{
+		base.OnShown(e);
+		Refresh(); // on the screen before anything slow
+		ProcessStartInfo start = new ProcessStartInfo("cmd.exe", "/d /s /c \"\"" + Path.Combine(Home, "Ride.bat") + "\" " + Arguments + "\"");
+		start.WorkingDirectory = Home;
+		start.UseShellExecute = false;
+		start.CreateNoWindow = true;
+		start.EnvironmentVariables["HEELSIDE_PICTURE"] = DrawnName;
+		try
+		{
+			Starter = Process.Start(start);
+		}
+		catch (Exception problem)
+		{
+			Trouble = "The game could not be started. " + problem.Message;
+		}
+		Beat.Start();
+	}
+
+	void Watch()
+	{
+		if (Drawn.WaitOne(0))
+		{
+			Beat.Stop();
+			if (!Building)
+			{
+				try
+				{
+					Directory.CreateDirectory(Path.GetDirectoryName(TimeFile));
+					File.WriteAllText(TimeFile, Clock.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture));
+				}
+				catch (IOException) { } // only the pace of the line hangs on it
+				catch (UnauthorizedAccessException) { }
+			}
+			IntPtr game = FindWindow("UnrealWindow", "Heelside");
+			if (game != IntPtr.Zero && GetForegroundWindow() == Handle) // not if the player is busy elsewhere
+			{
+				SetForegroundWindow(game);
+			}
+			Close();
+			return;
+		}
+		if (Trouble == null && Starter.HasExited)
+		{
+			// The numbers are Ride.bat's.
+			Trouble = Starter.ExitCode == 2 ? "Unreal Engine 5.9 was not found on this PC."
+				: Starter.ExitCode == 3 ? "The game could not be built. Run Ride.bat -plain to see why."
+				: "The game closed before it had started. Saved\\Logs\\SnowboardCarve.log may say why.";
+		}
+		if (Trouble != null)
+		{
+			Beat.Stop();
+			TopMost = false;
+			Invalidate();
+			return;
+		}
+		// The game's window opens black some seconds before it draws. Stay over that one, but never over a question
+		// from Unreal or over whatever the player has turned to meanwhile.
+		bool cover = false;
+		IntPtr front = GetForegroundWindow();
+		if (front != IntPtr.Zero && front != Handle)
+		{
+			StringBuilder kind = new StringBuilder(64), title = new StringBuilder(64);
+			GetClassName(front, kind, kind.Capacity);
+			GetWindowText(front, title, title.Capacity);
+			cover = kind.ToString() == "UnrealWindow" && title.ToString().StartsWith("Heelside");
+		}
+		else
+		{
+			cover = TopMost;
+		}
+		if (TopMost != cover)
+		{
+			if (cover && WindowState == FormWindowState.Normal)
+			{
+				Point there = new Point();
+				ClientToScreen(front, ref there);
+				Point here = PointToScreen(Point.Empty);
+				Location = new Point(Left + there.X - here.X, Top + there.Y - here.Y); // in case Unreal chose another place
+			}
+			TopMost = cover;
+		}
+		Invalidate(new Rectangle(0, (int)(ClientSize.Height * 0.74), ClientSize.Width, (int)(ClientSize.Height * 0.24)));
+	}
+
+	protected override void OnPaint(PaintEventArgs e)
+	{
+		Graphics g = e.Graphics;
+		int w = ClientSize.Width, h = ClientSize.Height;
+		g.DrawImageUnscaled(Backdrop, 0, 0);
+		g.SmoothingMode = SmoothingMode.AntiAlias;
+		using (Font font = new Font("Georgia", Math.Max(12f, h * 0.024f), GraphicsUnit.Pixel))
+		using (SolidBrush ink = new SolidBrush(Ink))
+		using (StringFormat middle = new StringFormat())
+		{
+			middle.Alignment = StringAlignment.Center;
+			string words = Trouble != null ? Trouble : Building ? "Building the game first. This takes a few minutes." : "Loading";
+			g.DrawString(words, font, ink, new RectangleF(w * 0.1f, h * 0.87f, w * 0.8f, h * 0.1f), middle);
+		}
+		if (Trouble != null)
+		{
+			return;
+		}
+		// Follows the time the last start took. It slows down rather than stop when this one takes longer.
+		double part = Clock.Elapsed.TotalSeconds / (Building ? 240.0 : Expected);
+		part = part < 0.8 ? part : 1.0 - 0.2 * Math.Exp(-(part - 0.8) / 0.2);
+		int last = Math.Max(1, (int)(part * (Track.Length - 1)));
+		using (Pen faint = new Pen(Color.FromArgb(40, Ink), h * 0.004f))
+		using (Pen carve = new Pen(Red, h * 0.008f))
+		{
+			faint.StartCap = faint.EndCap = carve.StartCap = carve.EndCap = LineCap.Round;
+			carve.LineJoin = faint.LineJoin = LineJoin.Round;
+			g.DrawLines(faint, Track);
+			PointF[] ridden = new PointF[last + 1];
+			Array.Copy(Track, ridden, last + 1);
+			g.DrawLines(carve, ridden);
+		}
+	}
+
+	protected override void OnPaintBackground(PaintEventArgs e) { } // OnPaint covers it all
+
+	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+	[DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
+	[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string kind, string title);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+	[DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+}
