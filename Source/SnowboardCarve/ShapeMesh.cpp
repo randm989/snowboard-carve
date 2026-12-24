@@ -3,7 +3,29 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Models.h"
 #include "StaticMeshAttributes.h"
+
+void GiveModels()
+{
+	static bool bGiven = false;
+	if (bGiven)
+	{
+		return;
+	}
+	bGiven = true;
+	for (int32 Index = 0; Index < board::Models::count; ++Index)
+	{
+		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/private"), UTF8_TO_TCHAR(board::Models::files[Index]));
+		TArray<uint8> Data;
+		if (FFileHelper::LoadFileToArray(Data, *File, FILEREAD_Silent) && !board::Models::give(Index, Data.GetData(), static_cast<size_t>(Data.Num())))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not use %s. The plain one stands in its place."), *File);
+		}
+	}
+}
 
 UStaticMesh* MakeShapeMesh(UObject* Outer, const board::Shape& Shape, UMaterialInterface* Material)
 {

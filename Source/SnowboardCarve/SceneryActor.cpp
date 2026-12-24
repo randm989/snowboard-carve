@@ -15,9 +15,7 @@
 #include "LightLevel.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
-#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
 #include "Scarves.h"
@@ -146,16 +144,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		Piece->DestroyComponent();
 	}
 	Pieces.Reset();
-	if (!Around) // the first time
-	{
-		// A model that is kept out of the repository. Without it the sign is the plain one from Scenery.h.
-		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/private/signpost.shape"));
-		TArray<uint8> Sign;
-		if (FFileHelper::LoadFileToArray(Sign, *File, FILEREAD_Silent) && !board::Scenery::give(board::Scenery::Signpost, Sign.GetData(), static_cast<size_t>(Sign.Num())))
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Could not use %s. The signs are the plain ones."), *File);
-		}
-	}
+	GiveModels();
 	Around = MakeUnique<board::Scenery>(Course);
 	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 	if (!Course.mountain) // which brings its own

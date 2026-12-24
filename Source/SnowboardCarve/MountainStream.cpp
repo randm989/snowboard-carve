@@ -478,6 +478,7 @@ void AMountainStream::Show(const board::Mountain& InMountain, UMaterialInterface
 		}
 		if (Kinds.Num() == board::Scenery::BurntTree) // the ones that are made in code come after the models
 		{
+			GiveModels();
 			UMaterialInterface* Bark = GetDefault<URideLook>()->Prop.LoadSynchronous();
 			for (const int Kind : {int(board::Scenery::BurntTree), int(board::Scenery::Birch)})
 			{

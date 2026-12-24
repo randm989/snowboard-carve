@@ -7,9 +7,11 @@ import { fileURLToPath } from 'node:url';
 const [wasm, models, out, film] = process.argv.slice(2), here = p => fileURLToPath(new URL(p, import.meta.url));
 const made = { wasm: () => `export default "${readFileSync(wasm).toString('base64')}"`, models: () => `export default ${readFileSync(models, 'utf8')}`,
   film: () => `export default "${film ? `data:video/${film.split('.').pop()};base64,` + readFileSync(film).toString('base64') : ''}"`,
-  signpost: () => { const f = here('../data/private/signpost.shape'); return `export default "${existsSync(f) ? readFileSync(f).toString('base64') : ''}"`; }, // a model that is not in this repository
+  kept: () => { // the models that are not in this repository, in the order of Models::files
+    const names = [...readFileSync(here('../core/Models.h'), 'utf8').matchAll(/"([\w.]+\.(?:shape|skin))"/g)].map(m => here(`../data/private/${m[1]}`));
+    return `export default ${JSON.stringify(names.map(f => existsSync(f) ? readFileSync(f).toString('base64') : ''))}`; },
   mountain: () => `export default "${readFileSync(process.env.MOUNTAIN ?? here('../data/mountain.bin')).toString('base64')}"` };
 const r = await build({ entryPoints: [here('main.js')], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, loader: { '.png': 'dataurl', '.wav': 'dataurl', '.hlsl': 'text' }, nodePaths: (process.env.NODE_PATH ?? '').split(':').filter(Boolean),
-  plugins: [{ name: 'picked', setup(b) { b.onResolve({ filter: /Sound\/\w+\.wav$/ }, a => { const f = `${process.env.SOUNDS ?? ''}/${a.path.split('/').pop()}`; return process.env.SOUNDS && existsSync(f) ? { path: f } : null; }); } }, { name: 'made', setup(b) { b.onResolve({ filter: /^(wasm|models|mountain|film|signpost)$/ }, a => ({ path: a.path, namespace: 'made' })); b.onLoad({ filter: /.*/, namespace: 'made' }, a => ({ contents: made[a.path]() })); } }] });
+  plugins: [{ name: 'picked', setup(b) { b.onResolve({ filter: /Sound\/\w+\.wav$/ }, a => { const f = `${process.env.SOUNDS ?? ''}/${a.path.split('/').pop()}`; return process.env.SOUNDS && existsSync(f) ? { path: f } : null; }); } }, { name: 'made', setup(b) { b.onResolve({ filter: /^(wasm|models|mountain|film|kept)$/ }, a => ({ path: a.path, namespace: 'made' })); b.onLoad({ filter: /.*/, namespace: 'made' }, a => ({ contents: made[a.path]() })); } }] });
 const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script');
 writeFileSync(out, readFileSync(here('page.html'), 'utf8').replace('/*SCRIPT*/', () => js));
