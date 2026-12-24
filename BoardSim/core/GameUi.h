@@ -871,7 +871,7 @@ private:
     }
 
     // The board from above, front end up, and how far along it the rider's weight has gone. At
-    // either end it is lost. Not where the feet press: those first push the other way to start a lean.
+    // either end it is lost. The feet have marks of their own beside it: the one pressed is heavy, and the lifted one fades.
     void drawForeAft(const Point& at) {
         const board::State& s = seen_;
         const double half = 46;
@@ -882,6 +882,10 @@ private:
         for (const double end : {-1.0, 1.0}) {
             const double k = end < 0 ? front : back;
             c_.line(StrokeBody, {at.x - 15 - 4 * k, at.y + end * (half + 14)}, {at.x + 15 + 4 * k, at.y + end * (half + 14)}, 9 + 6 * k, mix(ink, rust, k));
+        }
+        if (trials().on[board::Trials::Feet]) for (const double which : {1.0, -1.0}) {
+            const double down = which * s.feet * s.travel, y = at.y - which * half * 0.55;
+            c_.line(StrokeBody, {at.x - 40, y}, {at.x - 14, y}, 13 + 9 * down, fade(ink, 0.55 + 0.45 * down));
         }
         if (!s.airborne) c_.turned(Dot, {at.x, at.y - weight * half}, 22, 22, 0, mix(ink, rust, std::max(front, back)));
         c_.text(Body, "Front", at.x + 28, at.y - half - 8, 17, under > 0.5 ? rust : wash);
