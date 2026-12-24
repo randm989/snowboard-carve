@@ -259,6 +259,23 @@ def speed():
     save('rush', shaped(n, band(420, 1300, 1.5)) * drift(n, 9, 0.22) * sway(n, 5, 0.12), 0.12)
 
 
+def cats():
+    """Snowcats at work: three big diesels side by side, never quite in step, then their tracks and tillers close to."""
+    n = 6 * RATE
+    t = np.arange(n) / n
+    beat = np.zeros(n)
+    for turns, loud in [(83, 1), (85, 0.8), (88, 0.7)]:  # firing strokes a second. Whole numbers of them fit the loop
+        strokes = 6 * turns
+        at = strokes * t + 0.25 * sum(rng.standard_normal() * np.sin(2 * np.pi * (k * t + rng.uniform())) for k in range(1, 6)) + rng.uniform()
+        uneven = rng.uniform(0.75, 1.1, 6)[np.floor(at).astype(int) % 6]  # six cylinders, each a little different
+        beat += loud * uneven * np.exp(-5 * (at % 1)) * np.maximum(0.2, 1 + 0.35 * shaped(n, lambda f: f < 900))
+    body = lambda f: band(60, 420, 1.5)(f) + 0.5 / np.sqrt(1 + ((f - 260) / 60) ** 2) + 0.25 / np.sqrt(1 + ((f - 560) / 120) ** 2)
+    save('engine', through(beat, body) + 0.25 * shaped(n, band(120, 700, 1)) * drift(n, 6, 0.2), 0.14)
+    # Steel bars pressing into the snow one after another, over the tiller grinding it small.
+    bars = np.exp(1.1 * np.sin(2 * np.pi * 27 * t + 0.8 * np.sin(2 * np.pi * 2 * t)))
+    save('treads', shaped(n, band(250, 1500, 1.5)) * bars + 0.7 * through(grains(n, 400, 0.02, 300, 2000, 0.5, 0), band(300, 2600)) * bars + 0.7 * shaped(n, band(500, 2600, 1.5)) * drift(n, 30, 0.3), 0.13)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
@@ -273,3 +290,5 @@ rng = np.random.default_rng(23)
 places()
 rng = np.random.default_rng(29)
 speed()
+rng = np.random.default_rng(31)
+cats()
