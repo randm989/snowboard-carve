@@ -31,7 +31,7 @@ inline Layout bigPark() {
     l.jumpToBox(222, boxes, 9, 0.85, 2.2, 12, 2.8, 0.55);
     for (double lip : {104.0, 222.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({lip, boxes + s * 2.8});
     // It runs on past the finish: where walls sink away, their edge is low and throws a fast rider out sideways.
-    l.pipes.push_back({365, 610, 0, 3.2, 6, 1.309, 25, 50});
+    l.pipes.push_back({365, 556, 0, 3.2, 6, 1.309, 25, 30});
     for (double x = 390; x <= 545; x += 14) for (double s : {-1.0, 1.0}) l.poles.push_back({x, s * 9.3});
     // Trees down both sides, clear of every way down.
     for (int i = 0; i < 38; ++i) {

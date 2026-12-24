@@ -50,6 +50,8 @@ public:
 	double GetHours() const { return Hours; }
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
+	/** The clock of the chairs, once a frame. While the player sits in one they move every frame, else on twos. */
+	void SetLift(double Seconds, bool bRiding) { LiftClock = Seconds; bLiftRide = bRiding; }
 	/** The time the lift was last moved to, for whoever sits on it. */
 	double GetLiftSeconds() const { return LiftSeconds; }
 
@@ -77,7 +79,8 @@ private:
 	bool bShadeOld = false; // the shade map was made for another level
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;
-	double LiftSeconds = 0.0;
+	double LiftSeconds = 0.0, LiftClock = 0.0;
+	bool bLiftRide = false;
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Shapes; // made once, in the order of board::Scenery::Kind

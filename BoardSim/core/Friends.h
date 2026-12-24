@@ -93,6 +93,9 @@ public:
         aim();
     }
 
+    // Draws them there instead, until the next step.
+    void hold(const Vec3& at) { shown_.s.pos = at; }
+
     // Moves on by dt. Call it at the pace of the simulation or once a frame.
     void step(double now, double dt, const Course* course = nullptr) {
         now_ = now;

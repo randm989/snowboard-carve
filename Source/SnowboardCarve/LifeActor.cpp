@@ -82,6 +82,7 @@ void ALife::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Life && Under)
 	{
+		Life->emptyChair = EmptyChair;
 		Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap()); // the day goes by
 		Life->draw(*Under, Scenery->GetLiftSeconds());
 		Under = nullptr;

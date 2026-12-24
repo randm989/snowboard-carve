@@ -84,7 +84,8 @@ static void places(const Course& c, Mountain& m) {
 
     const Scenery around(c);
     size_t drawn = 0, empty = 0;
-    for (int k = 0; k < Scenery::KindCount; ++k) { drawn += around.placements[k].size(); empty += !around.placements[k].empty() && around.shapes[k].vertices.empty(); }
+    for (int k = 0; k < Scenery::KindCount; ++k) { if (k != Scenery::Tower && k < Scenery::Station) drawn += around.placements[k].size(); empty += !around.placements[k].empty() && around.shapes[k].vertices.empty(); }
+    for (const Thing& t : m.things) drawn += t.kind == Thing::Tower;  // among those of the lifts
     CHECK(drawn == m.things.size() && empty == 0, "all %zu things standing there are drawn", drawn);
 
     size_t trunks = 0;

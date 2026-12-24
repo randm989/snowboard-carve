@@ -232,6 +232,7 @@ private:
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double sit_ = 0;  // how far into a chairlift, 0 to 1
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -421,6 +422,32 @@ private:
         f.chestForward += 0.015 * still * std::sin(clock_ * 1.7);
         f.hips.z += 0.004 * still * std::sin(clock_ * 1.7 + 0.6);
         for (int i = 0; i < figureSize; ++i) numbers(f)[i] += numbers(manner)[i];
+
+        // Into a chairlift and out of it again.
+        sit_ = started_ ? clamp(sit_ + (s.seated ? 1 : -1) * dt / 0.55, 0, 1) : s.seated;
+        if (sit_ > 0) {
+            const Figure seat = inChair(in.twist);
+            for (int i = 0; i < figureSize; ++i) numbers(f)[i] += (numbers(seat)[i] - numbers(f)[i]) * smooth(sit_);
+        }
+        return f;
+    }
+
+    // Sitting in a chair with the board hanging off the feet, turned so that it stays clear of the neighbour's. The
+    // legs swing a little, and the eyes go wherever `look` says, 1 is far to the right.
+    Figure inChair(double look) const {
+        const double sway = std::sin(clock_ * 1.45), slow = std::sin(clock_ * 0.83 + 1);
+        Figure f;
+        f.board = {0, 0.05 * sway, 0.012 * sway * sway};
+        f.boardForward = 0.16 + 0.10 * sway;
+        f.boardSide = 0.05 * slow;
+        f.boardTurn = 0.5 + 0.03 * slow;
+        f.hips = {0, -0.46, 0.50};
+        f.hipsForward = -0.15; f.chestForward = 0.26 + 0.012 * std::sin(clock_ * 1.7);
+        const double turn = clamp(-look, -1, 1);
+        f.chestTurn = 0.35 * turn; f.headTurn = 0.95 * turn;
+        f.headForward = 0.05 + 0.20 * std::fabs(turn);  // what there is to see lies below
+        f.left = {0.22, 0.30, -0.36}; f.right = {-0.22, 0.30, -0.36};  // hands on the thighs
+        f.knees = 0.18;
         return f;
     }
 
@@ -1881,6 +1908,10 @@ private:
                             const Vec3 bone = arm[1] - arm[0], off = p[i] - arm[0] - bone * clamp(dot(p[i] - arm[0], bone) / dot(bone, bone), 0, 1);
                             const double from = length(off);
                             if (from < 0.085) p[i] = p[i] + unit(off) * ((0.085 - from) * 0.5);
+                        }
+                        if (sit_ > 0.5 && dot(p[i] - s.pos, up) < 1.05) {  // in front of the back of the chair, or over it
+                            const Vec3 toes = right * (goofy ? -1 : 1);
+                            p[i] = p[i] + toes * std::max(0.0, -0.68 - dot(p[i] - s.pos, toes));
                         }
                         const double height = dot(p[i] - s.pos, facing[i]);
                         if (height < floor[i] + 0.03) p[i] = p[i] + facing[i] * (floor[i] + 0.03 - height);

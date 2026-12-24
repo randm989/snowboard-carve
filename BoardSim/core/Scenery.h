@@ -31,14 +31,14 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, KindCount = Own + 40 };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, KindCount };  // from OldChair on, as in Thing
 
     static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
     static constexpr double hillBeyond = 120;  // and this far past the finish. The land takes over there.
     static constexpr double reach = 222;       // the land's outer edge, to each side
     static constexpr double farEnd = 270;      // its last row past the finish
-    static constexpr double towerHeight = 9.5, cableApart = 2.1, chairSpeed = 2, chairEvery = 15;
+    static constexpr double towerHeight = Lift::towerHeight, cableApart = Lift::apart;
 
     Shape shapes[KindCount];
     std::vector<Placement> placements[KindCount];  // the chairs move, so ask chairAt for those
@@ -76,6 +76,9 @@ public:
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
         shapes[Chair] = shapes[OldChair] = chair();
+        shapes[Station] = station();
+        shapes[Entrance] = entrance();
+        shapes[Rope] = rope();
         shapes[Fence] = fence();
         shapes[Marker] = marker();
         shapes[ShrubBare] = shrub(9, 0.9, 1);
@@ -85,10 +88,11 @@ public:
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
+            buildLifts();
             return;
         }
         buildLand();
-        buildLift();
+        buildLifts();
         buildFences();
         plantRun();
         buildTrees();
@@ -169,18 +173,13 @@ public:
 
     int chairCount() const { return chairs_; }
 
-    // The lift is a loop: up the hill on the far cable, down on the near one.
+    // Those of every lift, one after another. Each hangs from its cable at the place given.
     Placement chairAt(int i, double seconds) const {
-        const double leg = liftTo_ - liftFrom_, at = std::fmod(i * chairEvery + seconds * chairSpeed, 2 * leg);
-        const bool up = at < leg;
-        const double x = up ? liftTo_ - at : liftFrom_ + (at - leg);
-        return {x, liftY() + (up ? 0.5 : -0.5) * cableApart, cableAt(x), up ? pi : 0, 1, 0.03 * std::sin(seconds * 1.3 + i * 2.4)};
-    }
-    static constexpr double liftY() { return 55; }
-    double cableAt(double x) const {
-        const double u = (x - liftFrom_) / span_, i = std::floor(std::max(0.0, std::min(double(spans_ - 1), u))), t = u - i;
-        const double a = tops_[size_t(i)], b = tops_[size_t(i) + 1];
-        return a + (b - a) * t - 4 * 1.1 * t * (1 - t);
+        for (const Lift& l : course.lifts()) {
+            if (i < l.chairs) { const Lift::Chair c = l.chairAt(i, seconds); return {c.at.x, c.at.y, c.at.z, c.yaw, 1, c.swing}; }
+            i -= l.chairs;
+        }
+        return {};
     }
 
     enum { BurntTree = 5, Birch };  // the kinds of Tree that are made here and not modelled
@@ -196,8 +195,16 @@ private:
     const Course& course;
     struct Grid { std::vector<double> x, y; };
     std::vector<Grid> grids_;  // the pieces of landMesh, as rows and columns
-    double liftFrom_ = 0, liftTo_ = 0, span_ = 45;
-    int spans_ = 1, chairs_ = 0;
+    int chairs_ = 0;
+    // Whether a lift runs, or people get on or off one, within `room` metres of a spot.
+    bool byLift(double x, double y, double room) const {
+        for (const Lift& l : course.lifts()) {
+            const double up = l.upOf(x, y), aside = l.asideOf(x, y);
+            if (up > -8 && up < l.length + 8 && std::fabs(aside) < cableApart / 2 + room) return true;
+            if (l.open && (std::fabs(up) < 24 || std::fabs(up - l.length) < 14) && aside > -7 && aside < 16) return true;
+        }
+        return false;
+    }
 
     // ---------- chance, the same every time ----------
     static double chance(int a, int b) { return sameChance(a, b); }
@@ -353,7 +360,77 @@ public:
         }
         const auto slab = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, double tone) { const Vec3 n = cross(b - a, c - a); quad(s, a, b, c, d, n, tone); quad(s, a, b, c, d, n * -1, tone); };
         slab({-0.12, -w, -3.0}, {-0.12, w, -3.0}, {0.42, w, -2.95}, {0.42, -w, -2.95}, 0.08);
-        slab({-0.13, -w, -2.95}, {-0.13, w, -2.95}, {-0.2, w, -2.35}, {-0.2, -w, -2.35}, 0.12);
+        for (double z : {-2.95, -2.74, -2.53}) {  // slats, so that whoever sits there shows from behind
+            const double x = -0.13 - 0.07 * (z + 2.95) / 0.6;
+            slab({x, -w, z}, {x, w, z}, {x - 0.014, w, z + 0.12}, {x - 0.014, -w, z + 0.12}, 0.12);
+        }
+        return s;
+    }
+
+    // Where the cable turns: a big level wheel on a post, with the hut of whoever runs it. Its foot is the snow under the
+    // wheel's middle, and the lift goes off along x.
+    static Shape station() {
+        Shape s;
+        const double r = cableApart / 2, z = Lift::low + 0.02;
+        bar(s, {0, 0, -1.5}, {0, 0, z + 0.55}, 0.34, 0.26, 0.10, 8);
+        bar(s, {0, 0, z - 0.14}, {0, 0, z + 0.14}, 0.42, 0.42, 0.06, 10);
+        const int n = 20;
+        for (int i = 0; i < n; ++i) {
+            const double a = 2 * pi * i / n, b = 2 * pi * (i + 1) / n;
+            const Vec3 p{r * std::cos(a), r * std::sin(a), z}, q{r * std::cos(b), r * std::sin(b), z};
+            bar(s, p, q, 0.09, 0.09, 0.05, 4);
+            if (i % 4 == 0) bar(s, {0, 0, z}, p, 0.055, 0.055, 0.09, 4);
+        }
+        // A roof over the wheel, open below, with snow on it.
+        const auto roof = [&](double x0, double x1, double w, double low, double ridge) {
+            for (double side : {-1.0, 1.0}) {
+                quad(s, {x0, 0, ridge}, {x1, 0, ridge}, {x1, side * w, low}, {x0, side * w, low}, {0, side * 0.35, 1}, 0.78);
+                quad(s, {x0, 0, ridge - 0.12}, {x1, 0, ridge - 0.12}, {x1, side * w, low - 0.12}, {x0, side * w, low - 0.12}, {0, -side * 0.35, -1}, 0.10);
+                bar(s, {x0, side * w, low - 0.08}, {x1, side * w, low - 0.08}, 0.07, 0.07, 0.07, 4);
+                for (double x : {x0, x1}) bar(s, {x, 0, ridge - 0.08}, {x, side * w, low - 0.08}, 0.06, 0.06, 0.07, 4);
+            }
+        };
+        roof(-2.9, 2.2, 3.4, z + 0.75, z + 1.75);
+        bar(s, {0, -3.3, z + 0.62}, {0, 3.3, z + 0.62}, 0.09, 0.09, 0.07, 4);
+        // The hut, beyond the wheel.
+        const double hx = -7.2, hw = 1.3;
+        box(s, {hx - hw, -hw, -1.2}, {hx + hw, hw, 2.2}, 0.24, 0.8);
+        for (double side : {-1.0, 1.0}) quad(s, {hx - hw - 0.25, 0, 2.95}, {hx + hw + 0.25, 0, 2.95}, {hx + hw + 0.25, side * (hw + 0.3), 2.15}, {hx - hw - 0.25, side * (hw + 0.3), 2.15}, {0, side * 0.5, 1}, 0.8);
+        for (double x : {hx - hw, hx + hw}) face(s, {x, -hw, 2.2}, {x, hw, 2.2}, {x, 0, 2.9}, {x - hx, 0, 0}, 0.24);
+        quad(s, {hx + hw + 0.02, -0.85, 1.0}, {hx + hw + 0.02, 0.85, 1.0}, {hx + hw + 0.02, 0.85, 1.85}, {hx + hw + 0.02, -0.85, 1.85}, {1, 0, 0}, 0.62);  // a lit window that looks at the chairs
+        bar(s, {hx + hw + 0.04, 0, 1.0}, {hx + hw + 0.04, 0, 1.85}, 0.03, 0.03, 0.08, 4);
+        return s;
+    }
+
+    // The way in: two posts and a board over them, with a chair painted on it. Seen from behind, x is the way in.
+    static Shape entrance() {
+        Shape s;
+        const double w = 3.1, h = 3.9;
+        for (double y : {-w, w}) {
+            bar(s, {0, y, -1}, {0, y, h}, 0.11, 0.09, 0.07, 6);
+            for (double z : {0.9, 1.5}) bar(s, {0, y, z}, {0, y, z + 0.28}, 0.125, 0.125, 0.72, 6);  // bands
+        }
+        bar(s, {0, -w - 0.2, h - 0.05}, {0, w + 0.2, h - 0.05}, 0.09, 0.09, 0.07, 6);
+        for (double y : {-0.75, 0.75}) bar(s, {0, y, h - 0.05}, {0, y, h - 0.25}, 0.025, 0.025, 0.06, 4);
+        for (double side : {-1.0, 1.0}) {
+            const double x = side * 0.04, z0 = h - 1.55, z1 = h - 0.25, m = 1.05;
+            quad(s, {x, -m, z0}, {x, m, z0}, {x, m, z1}, {x, -m, z1}, {side, 0, 0}, 0.76);
+            const auto line = [&](double y0, double za, double y1, double zb) { bar(s, {x * 1.4, y0 * side, z0 + za}, {x * 1.4, y1 * side, z0 + zb}, 0.045, 0.045, 0.04, 4); };
+            line(-0.75, 1.02, 0.75, 1.16);                                             // a cable that climbs
+            line(0, 1.09, 0.10, 0.72); line(0.10, 0.72, 0.26, 0.62); line(0.26, 0.62, 0.22, 0.28);  // and a chair, from the side
+            line(0.22, 0.28, -0.24, 0.30); line(-0.24, 0.30, -0.30, 0.08);
+        }
+        return s;
+    }
+
+    // 2.4 m of rope between two thin poles, along x.
+    static Shape rope() {
+        Shape s;
+        bar(s, {-1.2, 0, -0.6}, {-1.2, 0, 1.1}, 0.035, 0.03, 0.06, 4);
+        for (double z : {0.55, 1.0}) {
+            const Vec3 a{-1.2, 0, z}, m{0, 0, z - 0.09}, b{1.2, 0, z};
+            bar(s, a, m, 0.02, 0.02, 0.08, 3); bar(s, m, b, 0.02, 0.02, 0.08, 3);
+        }
         return s;
     }
 
@@ -801,29 +878,40 @@ public:
         landMesh.vertices.push_back({float(x), float(y), float(land(x, y) - lower), float(up.x * k), float(up.y * k), float(k), 0.8f});
     }
 
-    // ---------- lift ----------
-    std::vector<double> tops_;  // of the towers, where the cable passes
-    void buildLift() {
-        liftFrom_ = -20;
-        const double run = course.length + 100 - liftFrom_;
-        spans_ = std::max(1, int(std::lround(run / 45)));
-        span_ = run / spans_;
-        liftTo_ = liftFrom_ + run;
-        chairs_ = int(2 * run / chairEvery);
-        for (int i = 0; i <= spans_; ++i) tops_.push_back(land(liftFrom_ + i * span_, liftY()) + towerHeight);
-        // Raise the towers on both sides of any rise that a chair would touch.
-        for (double x = liftFrom_; x < liftTo_; x += 1.5) {
-            const double low = land(x, liftY()) + 5 - cableAt(x);
-            const size_t i = size_t((x - liftFrom_) / span_);
-            if (low > 0) { tops_[i] += low; tops_[i + 1] += low; }
-        }
-        for (int i = 0; i <= spans_; ++i) placements[Tower].push_back({liftFrom_ + i * span_, liftY(), tops_[size_t(i)] - towerHeight, 0, 1, 0});
-        for (double side : {-0.5, 0.5}) {
-            const int pieces = spans_ * 6;
-            for (int i = 0; i < pieces; ++i) {
-                const double a = liftFrom_ + run * i / pieces, b = liftFrom_ + run * (i + 1) / pieces, y = liftY() + side * cableApart;
-                bar(cable, {a, y, cableAt(a)}, {b, y, cableAt(b)}, 0.035, 0.035, 0.05, 3);
+    // ---------- lifts ----------
+    void buildLifts() {
+        for (const Lift& l : course.lifts()) {
+            chairs_ += l.chairs;
+            const double yaw = std::atan2(l.uy, l.ux), across = l.rx * -l.uy + l.ry * l.ux > 0 ? 1 : -1;
+            for (const Lift::Tower& t : l.towers) placements[Tower].push_back({t.x, t.y, t.cable - towerHeight, yaw, 1, 0});
+            for (double side : {-0.5, 0.5}) {
+                const int pieces = int(l.length / 7);
+                for (int i = 0; i < pieces; ++i) {
+                    const double a = l.length * i / pieces, b = l.length * (i + 1) / pieces, y = side * cableApart;
+                    bar(cable, {l.xAt(a, y), l.yAt(a, y), l.cableAt(a)}, {l.xAt(b, y), l.yAt(b, y), l.cableAt(b)}, 0.035, 0.035, 0.05, 3);
+                }
             }
+            // The wheels, each on its post. The front of the shape looks along the lift.
+            const auto stand = [&](Kind kind, double up, double aside, double z, double turned) { placements[kind].push_back({l.xAt(up, aside), l.yAt(up, aside), z, turned, 1, 0}); };
+            stand(Station, 0, 0, l.cableAt(0) - Lift::low, yaw);
+            stand(Station, l.length, 0, l.cableAt(l.length) - Lift::low, yaw + pi);
+            if (!l.open) continue;
+            const auto snow = [&](double up, double aside) { return course.mountain ? course.hill(l.xAt(up, aside), l.yAt(up, aside)) : land(l.xAt(up, aside), l.yAt(up, aside)); };
+            const double lane = cableApart / 2;
+            stand(Entrance, 21, lane, snow(21, lane), yaw + pi);
+            // Ropes lead in from both sides of the gate and close the far side.
+            const auto fenceIn = [&](double u0, double a0, double u1, double a1) {
+                const int n = std::max(1, int(std::hypot(u1 - u0, a1 - a0) / 2.4 + 0.5));
+                for (int i = 0; i < n; ++i) {
+                    const double t = (i + 0.5) / n, u = u0 + (u1 - u0) * t, a = a0 + (a1 - a0) * t;
+                    const double run = std::hypot(u1 - u0, a1 - a0), du = (u1 - u0) / run, da = (a1 - a0) / run;
+                    const double tilt = std::atan((snow(u + du * 1.2, a + da * 1.2) - snow(u - du * 1.2, a - da * 1.2)) / 2.4);
+                    placements[Rope].push_back({l.xAt(u, a), l.yAt(u, a), snow(u, a), yaw + across * std::atan2(da, du), 1, tilt});
+                }
+            };
+            fenceIn(20.5, lane + 3.3, 9, lane + 2.6);
+            fenceIn(20.5, lane - 3.0, 14, 0);
+            fenceIn(20.5, lane + 3.6, 27, lane + 8.5);
         }
     }
 
@@ -839,6 +927,7 @@ public:
                 const int id = int(x), panels = 5 + int(8 * chance(id, 91));
                 for (int i = 0; i < panels && x < course.length; ++i, x += 2.4) {
                     const double y = side * (Course::halfWidth + 1.4 + 1.1 * noise(x / 17, side + 60));
+                    if (byLift(x, y, 1.5)) continue;
                     const double slope = (land(x + 1.2, y) - land(x - 1.2, y)) / 2.4;
                     place(Fence, x, y, 0.06 * (chance(int(x * 3), 92) - 0.5), 1, std::atan(slope));
                 }
@@ -868,7 +957,7 @@ public:
                 for (double out = 0; out < across; out += cell) {
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
                     const double tx = x + cell * chance(a, b + 100), off = Course::halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
-                    if (side > 0 && std::fabs(off - liftY()) < 4.5) continue;
+                    if (byLift(tx, ty, 3)) continue;
                     if (off > reach - 6) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
                     if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep) * 7)) continue;
@@ -889,14 +978,14 @@ public:
             for (int i = 0; i < count; ++i) {
                 const double size = i ? 0.35 + 0.7 * chance(g, 810 + i) : (near < 0.4 ? 1.0 : 1.6) + 1.3 * chance(g, 805);
                 const double rx = x + (i ? 1.2 + 3.5 * chance(g, 820 + i) : 0), ry = side * std::max(Course::halfWidth + 3.0, y + (i ? 5 * (chance(g, 830 + i) - 0.5) : 0));
-                if (side > 0 && std::fabs(ry - liftY()) < 2.5) continue;
+                if (byLift(rx, side * std::fabs(ry), 1.5)) continue;
                 place(Kind(RockLow + int(3 * chance(g, 840 + i))), rx, ry, 2 * pi * chance(g, 850 + i), size, 0.25 * (chance(g, 860 + i) - 0.5), 0.1 * size);
             }
         }
         const int shrubs = std::min(140, int(course.length / 5));
         for (int i = 0; i < shrubs; ++i) {
             const double x = (i + chance(i, 900)) * (course.length + 60) / shrubs, y = Course::halfWidth + 1 + 26 * chance(i, 901) * chance(i, 902);
-            place(chance(i, 903) < 0.5 ? ShrubBare : ShrubTuft, x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 2 * pi * chance(i, 905), 0.7 + 0.7 * chance(i, 906), 0);
+            if (!byLift(x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 1)) place(chance(i, 903) < 0.5 ? ShrubBare : ShrubTuft, x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 2 * pi * chance(i, 905), 0.7 + 0.7 * chance(i, 906), 0);
         }
     }
 };
