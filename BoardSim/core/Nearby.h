@@ -13,4 +13,11 @@ inline std::vector<Other> nearby(const Riders* riders, const Company* friends) {
     return all;
 }
 
+// The snowcats at work that are near enough to be heard.
+inline std::vector<Engine> engines(const Groomer* groomer, const Vec3& from) {
+    std::vector<Engine> all;
+    if (groomer) for (const auto& c : groomer->cats(from, AmbienceTuning{}.engineCarries)) all.push_back({c.pos, c.there});
+    return all;
+}
+
 }  // namespace board

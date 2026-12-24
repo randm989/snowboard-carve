@@ -102,10 +102,12 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Beds.Add(Loop);
 	}
-	for (int32 Index = 0; Index < board::Ambience::passers; ++Index)
+	const TSoftObjectPtr<USoundBase>* Moving[] = {&Set->Passing, &Set->Passing, &Set->Passing, &Set->Engine, &Set->Treads};
+	static_assert(UE_ARRAY_COUNT(Moving) == board::Ambience::passers + 2, "one sound for each");
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Moving); ++Index)
 	{
 		UAudioComponent* Loop = nullptr;
-		if (USoundBase* Made = LoadLoop(Set->Passing))
+		if (USoundBase* Made = LoadLoop(*Moving[Index]))
 		{
 			// Each starts at its own point, or two riders side by side would sound like one.
 			Loop = UGameplayStatics::SpawnSoundAtLocation(this, Made, FVector::ZeroVector, FRotator::ZeroRotator, 0.0f, 1.0f, Index * 1.3f, Sideways, nullptr, false);
@@ -230,6 +232,14 @@ void URideSoundPlayer::Hear(std::vector<board::Other> Others)
 	}
 }
 
+void URideSoundPlayer::HearEngines(std::vector<board::Engine> Cats)
+{
+	if (Around)
+	{
+		Around->hearEngines(std::move(Cats));
+	}
+}
+
 void URideSoundPlayer::Reset()
 {
 	Feel.reset();
@@ -342,8 +352,10 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 	{
 		if (UAudioComponent* Loop = Passers[Index])
 		{
-			const board::Ambience::Passing& Rider = Around->passing[Index];
-			Loop->SetVolumeMultiplier(static_cast<float>(Rider.loud * board::Ambience::passingGain) * Volume);
+			const int32 Cat = Index - board::Ambience::passers; // below 0 is a rider
+			const board::Ambience::Passing& Rider = Cat < 0 ? Around->passing[Index] : Cat == 0 ? Around->engines : Around->treads;
+			const double Gain = Cat < 0 ? board::Ambience::passingGain : Cat == 0 ? board::Ambience::engineGain : board::Ambience::treadGain;
+			Loop->SetVolumeMultiplier(static_cast<float>(Rider.loud * Gain) * Volume);
 			Loop->SetPitchMultiplier(static_cast<float>(Rider.pitch));
 			Loop->SetLowPassFilterFrequency(static_cast<float>(Rider.cutoff));
 			Loop->SetWorldLocation(Beside(Rider.pan));

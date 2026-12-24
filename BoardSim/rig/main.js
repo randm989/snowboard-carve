@@ -567,7 +567,7 @@ function advance(dt) {
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
+  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 90), own); // the wind goes on behind a menu
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
