@@ -1835,16 +1835,21 @@ private:
             const double h = std::max(1e-5, dt / steps);  // never nothing, also when no time has passed
             const Vec3 last = p[0];
             const double speed = length(s.vel);
+            const double gust = 1 + 0.3 * std::sin(clock_ * 1.7) + 0.25 * std::sin(clock_ * 4.1 + 2);
+            const Vec3 breeze = Vec3{0.5, 0.9, 0} * (gust * std::sin(clock_ * 0.6 + 1)), pulled = cap((knot - last) * (1 / std::max(dt, 1e-3)), 30);
             for (int k = 1; k <= steps; ++k) {
                 Vec3 before[scarfPoints];
                 for (int i = 0; i < scarfPoints; ++i) before[i] = p[i];
                 p[0] = last + (knot - last) * (double(k) / steps);
                 const double at = clock_ - dt + h * k;
                 for (int i = 1; i < scarfPoints; ++i) {
-                    // Air holds the cloth back, and at speed makes it ripple along its length.
-                    const double wave = at * (9 + speed) - i * 1.1 + tail * 1.9;
-                    const Vec3 ripple = right * (std::sin(wave) * 2.2 * speed) + up * (std::sin(wave * 0.7 + 1) * 1.8 * speed);
-                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple - v[i] * (2.2 + 0.25 * speed)) * h;
+                    // The wind of the ride pulls with the square of the speed: slow, the cloth hangs and sways, at 30 km/h
+                    // it trails, and flat out it stands straight back and snaps. Waves run along it, and gusts come and go.
+                    const double wave = at * (7 + 1.3 * speed) - i * 1.1 + tail * 1.9;
+                    const double strength = gust * (0.8 * speed + 0.28 * speed * speed);
+                    const Vec3 ripple = right * (std::sin(wave) * strength) + up * (std::sin(wave * 0.7 + 1) * 0.8 * strength);
+                    const Vec3 air = breeze - v[i];
+                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.28 * speed) + (pulled - v[i]) * 1.6) * h;
                     p[i] = p[i] + v[i] * h;
                 }
                 const Vec3 low = out(pose[Pelvis].pos), high = out(neck.pos);
@@ -1873,7 +1878,7 @@ private:
                 // Cloth let go from under a rolling body slides out. It does not crack like a whip.
                 const Vec3 carried = p[0] - before[0];
                 for (int i = 1; i < scarfPoints; ++i) {
-                    p[i] = before[i] + carried + cap(p[i] - before[i] - carried, 7 * h);
+                    p[i] = before[i] + carried + cap(p[i] - before[i] - carried, (7 + std::min(4.0, 0.3 * speed)) * h);
                     v[i] = (p[i] - before[i]) * (1 / h);
                 }
             }
