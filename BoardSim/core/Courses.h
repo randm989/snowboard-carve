@@ -3,12 +3,14 @@
 #pragma once
 #include "Layout.h"
 #include "Mountain.h"
+#include "Paths.h"
 #include "levels/BoarderCross.h"
 #include "levels/BunnyHill.h"
 #include "levels/CatTrack.h"
 #include "levels/FallingLeaf.h"
 #include "levels/Frost.h"
 #include "levels/Gully.h"
+#include "levels/Impossible.h"
 #include "levels/LongCarve.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
@@ -21,7 +23,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible };
 
 struct Level {
     CourseId id;
@@ -48,6 +50,7 @@ inline constexpr Level levels[] = {
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
+    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {
@@ -87,6 +90,7 @@ public:
     std::vector<Section> sections;    // in order down the hill
     std::vector<Pole> poles;
     Mountain* mountain = nullptr;     // set for the open mountain, which then gives all the ground
+    Paths paths;                      // snow that is not part of the hill
 
     explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
         if (which == CourseId::Mountain) mountain = &theMountain();
@@ -114,10 +118,75 @@ public:
             const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
+        for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
     }
 
-    // The hill without its features.
+    // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
     double hill(double x, double y) const {
+        double z;
+        return overlaps() && onPath(x, y, z) ? z : bare(x, y);
+    }
+    // Where paths cross, one spot on the map has snow at several heights. The functions of x and y answer for
+    // the snow around here: the highest that is not over the rider's head. `beneath` keeps it up to date.
+    void watch(const Vec3& at) const { watched_ = at.z; watching_ = true; }
+    void lookAway() const { watching_ = false; }
+    bool overlaps() const { return watching_ && !paths.empty(); }
+    // The ground under something anywhere in space. Without paths it is `sample`, to the last bit.
+    Ground under(const Vec3& at) const {
+        if (paths.empty()) return sample(at.x, at.y);
+        const Ground on = sample(at.x, at.y);
+        const Paths::Spot spot = paths.nearest(at);
+        if (spot.path < 0) return on;
+        const double over = dot(at - on.point, on.normal);
+        if (over < spot.high && over > -Paths::behind && !dug(at.x, at.y)) return on;
+        return {spot.normal, spot.point, paths.surface(spot)};
+    }
+    // The same for the ride itself, which everything else here is then seen from.
+    Ground beneath(const Vec3& at) const {
+        if (!paths.empty()) watch(at);
+        return under(at);
+    }
+    // How far the snow at a spot stands out over it, along the way `n` that the snow faces nearby.
+    double rise(const Vec3& at, const Vec3& n) const {
+        if (paths.empty()) return height(at.x, at.y) - at.z;
+        const Ground there = under(at);
+        const double gap = dot(at - there.point, there.normal);
+        return gap > 1 ? -gap : dot(there.point - at, n);  // past the edge of a path there is nothing to run into
+    }
+    // Where the hill was dug away to let a path through.
+    bool dug(double x, double y) const { return !paths.empty() && paths.open({x, y, bare(x, y)}); }
+
+    // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.
+    Paths::Sheet hillPiece(double x0, double x1, double y0, double y1, double step) const {
+        Paths::Sheet to;
+        const auto put = [&](double x, double y) {
+            const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
+            to.corners.push_back({float(x), float(y), float(bare(x, y)), float(-dx * k), float(-dy * k), float(k), float(iceAt(x, y))});
+            return unsigned(to.corners.size() - 1);
+        };
+        const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };
+        const int nx = std::max(1, int(std::ceil((x1 - x0) / step))), ny = std::max(1, int(std::ceil((y1 - y0) / step)));
+        const double wx = (x1 - x0) / nx, wy = (y1 - y0) / ny;
+        std::vector<char> gone;
+        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= ny; ++j) { put(x0 + i * wx, y0 + j * wy); gone.push_back(dug(x0 + i * wx, y0 + j * wy)); }
+        const auto corner = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) {
+            const int open = gone[corner(i, j)] + gone[corner(i + 1, j)] + gone[corner(i, j + 1)] + gone[corner(i + 1, j + 1)];
+            if (open == 0) { quad(corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)); continue; }
+            if (open == 4) continue;
+            const int fine = std::max(1, int(std::ceil(step / 0.1)));
+            for (int a = 0; a < fine; ++a) for (int b = 0; b < fine; ++b) {
+                const double x = x0 + (i + double(a) / fine) * wx, y = y0 + (j + double(b) / fine) * wy, dx = wx / fine, dy = wy / fine;
+                if (dug(x + dx / 2, y + dy / 2)) continue;
+                const unsigned p = put(x, y), q = put(x, y + dy), r = put(x + dx, y), s = put(x + dx, y + dy);
+                quad(p, q, r, s);
+            }
+        }
+        return to;
+    }
+
+    // The hill alone, whatever crosses it.
+    double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
         double z = -dropTo(x) - l_.tilt(x) * y + rim(y);
         const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
@@ -182,19 +251,24 @@ public:
         return true;
     }
 
-    double height(double x, double y) const { return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y); }
+    double height(double x, double y) const {
+        double z;
+        if (overlaps() && onPath(x, y, z)) return z;
+        return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y);
+    }
     // The top of the snow that tracks are drawn in: the hill, and the jumps built on it but for their last 10 cm,
     // where the sides that a host draws come down.
     double snowTop(double x, double y) const {
         const int f = mountain ? -1 : featureAt(x, y);
-        if (f < 0) return hill(x, y);
+        if (f < 0) return bare(x, y);
         const Feature& shape = features[size_t(f)];
         const bool snow = shape.kind == Feature::Ramp || shape.kind == Feature::Lead;
-        return snow && x > shape.x0 + 0.1 && x < shape.x1 - 0.1 && y > shape.y0 + 0.1 && y < shape.y1 - 0.1 ? heightOn(f, x, y) : hill(x, y);
+        return snow && x > shape.x0 + 0.1 && x < shape.x1 - 0.1 && y > shape.y0 + 0.1 && y < shape.y1 - 0.1 ? heightOn(f, x, y) : bare(x, y);
     }
 
     Surface surfaceAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
+        if (double z; overlaps() && onPath(x, y, z)) return under({x, y, z}).surface;
         const int f = featureAt(x, y);
         return f >= 0 ? features[size_t(f)].surface : snowAt(x, y);
     }
@@ -221,7 +295,7 @@ public:
         const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaceAt(x, y)};
+        return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, f >= 0 ? features[size_t(f)].surface : snowAt(x, y)};
     }
     Ground start() const { return sample(0, startY); }
 
@@ -232,6 +306,14 @@ private:
     SnowShapes shapes_;
     std::vector<double> drop_;
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
+    mutable double watched_ = 0;
+    mutable bool watching_ = false;
+    bool onPath(double x, double y, double& z) const {
+        const double most = watched_ + 1.5;
+        if (!paths.top(x, y, most, z)) return false;
+        const double hill = bare(x, y);
+        return hill < z || hill > most || dug(x, y);
+    }
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
     static double ease(double t) {
@@ -251,7 +333,7 @@ private:
     }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;
-        const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.grow);
+        const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
         const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(steep);
         if (out <= 0) return 0;
         if (out < wide) return p.radius - std::sqrt(p.radius * p.radius - out * out);
@@ -279,7 +361,7 @@ private:
     }
 
     double heightOn(int f, double x, double y) const {
-        return hill(x, y) + (f < 0 ? 0 : above(features[size_t(f)], x, y));
+        return bare(x, y) + (f < 0 ? 0 : above(features[size_t(f)], x, y));
     }
 
     static double above(const Feature& f, double x, double y) {

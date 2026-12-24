@@ -55,6 +55,7 @@ public:
 
 private:
 	void BuildHill();
+	void BuildPaths();
 	void BuildFeature(const board::Feature& Feature);
 	void BuildPoles();
 	UHierarchicalInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places);

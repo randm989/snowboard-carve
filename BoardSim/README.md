@@ -45,6 +45,10 @@ Running along the board's length clears the heap, because the raised tips ride o
 
 `Tuning::balance` is the sideways upset a rider can absorb, and the one number to turn for how forgiving riding is. A rider working their lean or feet is `braced` and has all of it. In soft snow they have more, because the snow on both sides of a sunk board steadies it (`cradle`). One who does nothing has only `reflexes`, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank.
 
+## Speed
+
+`Tuning::pace` (`ridePace`, 1.25) is how fast the ride runs against its slope. The hill, the snow, the board and flight work in the ride's own time, which passes that much quicker than the clock; the rider's feet, body and balance stay in real time. So every speed is 1.25 times what plain gravity gives, while lines, grip in g, jump arcs and stopping distances stay the same and only take 0.8 as long. Design shapes with 9.81 and pace 1. `State` is in real units outside `step`; `unhurried(state)` gives it in the ride's own time, for anything that reasons about edges and slopes at a speed.
+
 ## Surfaces
 
 Snow, ice, metal and rock share one set of equations. A `Surface` is four numbers: `glide` (friction along the board), `scrape` (friction sideways), `hold` (how well an edge can sink in and push) and `loose` (how much of it a sideways board can plough up). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.
@@ -146,6 +150,10 @@ The model itself is not in this repository.
 - `foreFor()` is where a scripted rider should keep their weight.
 
 "Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 6.5 g, or a drop of about 1.5 m onto the flat: a landing that falls away as steeply as the rider comes down keeps that to about 1 m. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. Let go of a jump just below it and the push, square to the wall, brings them back in.
+
+"The Impossible" (`core/levels/Impossible.h`) is a sandbox for the physics: a spiral that passes under itself, walls that stand on end, a tunnel under the hill, a loop and a pipe with a roof. A hill has one height for each x and y, so this snow is a list of `Path`s (`Layout.h`) instead: a line through space with a floor and curved walls carried along it. `core/Paths.h` finds the nearest snow to a spot and draws it. `BoardSim` has no code for any of this: it gets a point and a normal, as ever. Hosts ask `course.beneath(pos)` for the ground of the ride. Functions of x and y, such as `height`, then answer for the snow near the ride, not for whatever passes over it. The other levels have no paths and get the ground they always did.
+
+The loop is worked out to press evenly all round for someone who comes in at about 97 km/h. Its curve is tight at the top and wide below, as a circle would drop the rider at the top or crush them at the bottom. It holds from about 92 to 108 km/h. A loop that misses itself sideways also twists the snow under the rider by about 70 degrees, which takes a lean against it. `core/PathRider.h` is a scripted rider for paths, and `tests/test_paths.cpp` holds all of this in place. On this level tracks are only drawn, not cut, and nobody else rides.
 
 "Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
 

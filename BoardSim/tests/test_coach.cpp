@@ -17,7 +17,7 @@ static Ride ride(const Course& course, double speed, double seconds, const Playe
     Ride r;
     BoardSim sim;
     const Ground g = course.sample(0, 0);
-    sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+    sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * ridePace);
     r.coach.goofy = goofy;
     r.coach.device = device;
     r.coach.reset();

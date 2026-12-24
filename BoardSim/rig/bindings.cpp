@@ -13,6 +13,7 @@
 #include "../core/Lessons.h"
 #include "../core/Models.h"
 #include "../core/Life.h"
+#include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
 #include "../core/Riders.h"
@@ -126,7 +127,7 @@ static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 
 static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
 static void returnToSpot() {
     if (!spots.goBack(wholeRide())) { resetRide(); return; }
-    const Ground g = course->sample(sim.s.pos.x, sim.s.pos.y);
+    const Ground g = course->beneath(sim.s.pos);
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
@@ -165,7 +166,7 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
-    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin};
+    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -182,6 +183,10 @@ EXPORT(rideItself) void rideItself(double offset) {
         w->start(course->mountain->trails[size_t(n.trail)], n.point);
         w->offset = offset;
         scripted = [w] { return w->ride(sim.s, sim.tune, 1.0 / 120); };
+    } else if (!course->paths.empty()) {
+        auto p = std::make_shared<PathRider>();
+        p->habits.aside = offset;
+        scripted = [p] { return p->ride(sim.s, sim.tune, *course, 1.0 / 120); };
     } else {
         PilotOptions o;
         if (offset != 0) o.lane = [offset](double x) { return course->trackCentre(x) + offset; };
@@ -191,7 +196,7 @@ EXPORT(rideItself) void rideItself(double offset) {
 }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     menu.trials().apply(sim, stick, snow, animator);
-    const Ground g = snow.under(course->sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120);
+    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping()}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
@@ -337,7 +342,7 @@ EXPORT(chairs) const double* chairs(double seconds) {
 }
 EXPORT(state) double* state() {
     const State& s = sim.s;
-    const Ground g = course->sample(s.pos.x, s.pos.y);
+    const Ground g = course->beneath(s.pos);
     const double v[] = {s.pos.x, s.pos.y, s.pos.z, s.heading.x, s.heading.y, s.heading.z, s.up.x, s.up.y, s.up.z,
                         s.edge, s.lean, length(s.vel), s.balancedLean, s.strain, s.slip, double(s.travel), double(s.fall),
                         double(s.catching), sim.tune.maxLean, double(s.airborne), s.airTime, s.load / sim.tune.gravity,
@@ -345,6 +350,25 @@ EXPORT(state) double* state() {
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+// Snow that is not a hill, from core/Paths.h, and the hill as it is left between it. 0 and up the snow, then the far sides.
+static std::vector<const Paths::Sheet*> sheets;
+static std::vector<Paths::Sheet> hillSheets;
+EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own material. The rest are as many again as there are paths' pieces
+    sheets.clear();
+    hillSheets.clear();
+    if (course->paths.empty()) return 0;
+    for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -62, 62, 0.8));
+    for (const auto& s : hillSheets) sheets.push_back(&s);
+    for (const auto& s : course->paths.snow) sheets.push_back(&s);
+    const int snowy = int(sheets.size());
+    for (const auto& s : course->paths.under) sheets.push_back(&s);
+    return snowy;
+}
+EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }
+EXPORT(sheetCornerCount) int sheetCornerCount(int i) { return int(sheets[size_t(i)]->corners.size()); }
+EXPORT(sheetCorners) const float* sheetCorners(int i) { return &sheets[size_t(i)]->corners[0].x; }
+EXPORT(sheetIndexCount) int sheetIndexCount(int i) { return int(sheets[size_t(i)]->indices.size()); }
+EXPORT(sheetIndices) const unsigned* sheetIndices(int i) { return sheets[size_t(i)]->indices.data(); }
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
 // Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
 EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
