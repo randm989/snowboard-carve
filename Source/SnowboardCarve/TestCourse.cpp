@@ -73,6 +73,7 @@ ATestCourse::ATestCourse()
 void ATestCourse::BeginPlay()
 {
 	Super::BeginPlay();
+	PrepareMountain();
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
 	Life = GetWorld()->SpawnActor<ALife>();

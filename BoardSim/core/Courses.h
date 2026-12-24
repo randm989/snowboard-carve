@@ -60,9 +60,18 @@ inline const Level& levelOf(CourseId id) {
 
 // The one mountain everybody rides. Give it BoardSim/data/mountain.bin before choosing its course;
 // without that it is bare.
-inline Mountain& theMountain() {
+inline Mountain& unreadyMountain() {  // only for whoever reads that file away from the main thread
     static Mountain mountain;
     return mountain;
+}
+// Such a host puts a wait for its reading here, so that nobody sees half a mountain.
+inline std::function<void()>& mountainReady() {
+    static std::function<void()> wait;
+    return wait;
+}
+inline Mountain& theMountain() {
+    if (mountainReady()) mountainReady()();
+    return unreadyMountain();
 }
 
 // A number from 0 to 1, the same every time for the same two.

@@ -689,8 +689,13 @@ private:
     std::vector<std::vector<Tree>> trees_;
     Wear cut_;  // the same kind of map as the wear: height cut or filled for a place, and ice in place of packed snow
     Wear carved_;  // and again: the runs carved between the trees, worked out from the trails on loading
-    std::unordered_map<int64_t, float> held_;  // how far a run decides the ground in a cell
-    double held(double x, double y) const { const auto f = held_.find(Wear::key(int(std::floor(x / Wear::cell)), int(std::floor(y / Wear::cell)))); return f == held_.end() ? 0 : double(f->second); }
+    using Cells = std::unordered_map<int64_t, std::array<float, Wear::side * Wear::side>>;  // a number for each cell, by tile
+    Cells held_;  // how far a run decides the ground in a cell
+    double held(double x, double y) const {
+        const int cx = int(std::floor(x / Wear::cell)), cy = int(std::floor(y / Wear::cell));
+        const auto f = held_.find(Wear::key(cx >> 4, cy >> 4));
+        return f == held_.end() ? 0 : double(f->second[Wear::slot(cx, cy)]);
+    }
     bool onRun(double x, double y) const {
         for (const Trail& t : trails) {
             if (!t.groomed || x < t.points.front().x - 2 || x > t.points.back().x + 2) continue;
@@ -955,21 +960,31 @@ private:
     void shapeSnow() {
         shapes.cover(-beyond, -halfWidth - beyond, length + beyond, halfWidth + beyond);
         static constexpr double branches[] = {1.7, 1.3, 2.0, 0.9, 1.9, 0.3, 0.7};  // of each kind of tree, m
-        for (const auto& square : trees_)
-            for (const Tree& t : square) {
-                const double x = double(t.x), y = double(t.y), soft = depthAt(x, y);
-                if (soft > 0.05) shapes.tree(x, y, branches[std::min<int>(t.kind, 6)] * double(t.size), half(t), soft, windAt(x, y));
-            }
+        struct Drift { double x, y, reach, half, soft, wind; };
+        std::vector<std::vector<Drift>> drifts(static_cast<size_t>(treeNX));  // worked out side by side, laid down in order
+        grow::spread()(treeNX, [&](int row) {
+            for (int j = 0; j < treeNY; ++j)
+                for (const Tree& t : trees_[size_t(row) * size_t(treeNY) + size_t(j)]) {
+                    const double x = double(t.x), y = double(t.y), soft = depthAt(x, y);
+                    if (soft > 0.05) drifts[size_t(row)].push_back({x, y, branches[std::min<int>(t.kind, 6)] * double(t.size), half(t), soft, windAt(x, y)});
+                }
+        });
+        for (const auto& row : drifts) for (const Drift& d : row) shapes.tree(d.x, d.y, d.reach, d.half, d.soft, d.wind);
         const double step = 7;
-        for (int i = int(200 / step); i < int((length - 200) / step); ++i)
+        const int first = int(200 / step), rows = int((length - 200) / step) - first;
+        std::vector<std::vector<std::array<double, 4>>> pillows(static_cast<size_t>(rows));
+        grow::spread()(rows, [&](int row) {
+            const int i = first + row;
             for (int j = int(-halfWidth / step); j < int(halfWidth / step); ++j) {
                 const double x = (i + grow::chance(i, j, 91)) * step, y = (j + grow::chance(i, j, 92)) * step;
                 if (grow::chance(i, j, 93) > 1.3 * grow::noise(x / 45, y / 45, 94) || depthAt(x, y) < 0.25) continue;  // boulders lie in fields
                 const double steep = std::hypot(bare(x + 4, y) - bare(x - 4, y), bare(x, y + 4) - bare(x, y - 4)) / 8;
                 const double radius = 1.3 + 1.3 * grow::chance(i, j, 95);
                 if (steep < 0.17 || !clear(x, y, radius + 1.6)) continue;
-                shapes.pillow(x, y, radius, radius * (0.34 + 0.16 * grow::chance(i, j, 96)));
+                pillows[size_t(row)].push_back({x, y, radius, radius * (0.34 + 0.16 * grow::chance(i, j, 96))});
             }
+        });
+        for (const auto& row : pillows) for (const auto& p : row) shapes.pillow(p[0], p[1], p[2], p[3]);
     }
 
 public:
@@ -1408,17 +1423,26 @@ inline void Mountain::carveRuns() {
         out.erase(std::unique(out.begin(), out.end(), [](const Cell& a, const Cell& b) { return a.key == b.key; }), out.end());
     });
     // Where two runs meet, the one whose middle is closer counts for more.
-    std::unordered_map<int64_t, double> weight;
+    Cells weight;
+    int64_t in = 0;  // the tile of the cell before; they come in rows, so looking it up each time is most of the work
+    Wear::Tile* tile = nullptr;
+    float *holds = nullptr, *weights = nullptr;
     for (const std::vector<Cell>& run : made)
         for (const Cell& c : run) {
             const int cx = int(c.key >> 32), cy = int(int32_t(c.key & 0xffffffff));
-            Wear::Tile& t = carved_.tile(Wear::key(cx >> 4, cy >> 4));
+            const int64_t here = Wear::key(cx >> 4, cy >> 4);
+            if (!tile || here != in) {
+                in = here;
+                tile = &carved_.tile(here);
+                holds = held_[here].data();
+                weights = weight[here].data();
+            }
+            Wear::Tile& t = *tile;
             const size_t k = Wear::slot(cx, cy);
-            const double near = std::pow(std::max(0.02, 1 - c.off / shape.reach), 4), all = weight[c.key] += near;
+            const double near = std::pow(std::max(0.02, 1 - c.off / shape.reach), 4), all = double(weights[k] += float(near));
             t.height[k] += float((c.height - double(t.height[k])) * near / all);
             t.packed[k] = std::max(t.packed[k], float(c.packed));
-            float& h = held_[c.key];
-            h = std::max(h, float(c.hold));
+            holds[k] = std::max(holds[k], float(c.hold));
         }
 }
 

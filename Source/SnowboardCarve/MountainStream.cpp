@@ -1,12 +1,14 @@
 #include "MountainStream.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Courses.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -269,24 +271,49 @@ static FString TracksFile()
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("MountainTracks.bin"));
 }
 
+static TFuture<bool> MountainRead;
+
+void PrepareMountain()
+{
+	check(IsInGameThread());
+	if (MountainRead.IsValid())
+	{
+		return;
+	}
+	board::grow::spread() = [](int Count, const std::function<void(int)>& Work) { ParallelFor(Count, [&Work](int32 Index) { Work(Index); }, EParallelForFlags::BackgroundPriority | EParallelForFlags::Unbalanced); };
+	const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/mountain.bin"));
+	MountainRead = Async(EAsyncExecution::Thread, [File]
+	{
+		const double Began = FPlatformTime::Seconds();
+		TArray<uint8> Bytes;
+		const bool bRead = FFileHelper::LoadFileToArray(Bytes, *File) && board::unreadyMountain().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num()));
+		UE_LOG(LogTemp, Display, TEXT("Made the mountain in %.0f ms, away from the game"), (FPlatformTime::Seconds() - Began) * 1000.0);
+		return bRead;
+	});
+	board::mountainReady() = [] { MountainRead.Wait(); };
+	FCoreDelegates::OnPreExit.AddLambda([] { MountainRead.Wait(); }); // it must not outlive what it writes to
+}
+
 bool LoadMountain()
 {
 	static bool bTried = false, bLoaded = false;
 	if (!bTried)
 	{
 		bTried = true;
-		board::grow::spread() = [](int Count, const std::function<void(int)>& Work) { ParallelFor(Count, [&Work](int32 Index) { Work(Index); }); };
-		const FString File = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/mountain.bin"));
+		PrepareMountain();
+		const double Began = FPlatformTime::Seconds();
+		bLoaded = MountainRead.Get();
+		const double Ready = FPlatformTime::Seconds();
 		TArray<uint8> Bytes;
-		bLoaded = FFileHelper::LoadFileToArray(Bytes, *File) && board::theMountain().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num()));
 		if (!bLoaded)
 		{
-			UE_LOG(LogTemp, Error, TEXT("Could not read the mountain from %s. It will have no trees or trails."), *File);
+			UE_LOG(LogTemp, Error, TEXT("Could not read BoardSim/data/mountain.bin. The mountain will have no trees or trails."));
 		}
 		else if (FFileHelper::LoadFileToArray(Bytes, *TracksFile(), FILEREAD_Silent) && !RiderTracks().load(board::theMountain(), Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
 		{
 			UE_LOG(LogTemp, Warning, TEXT("Could not read %s. The mountain starts without your old tracks."), *TracksFile());
 		}
+		UE_LOG(LogTemp, Display, TEXT("Waited %.0f ms for the mountain, then %.0f ms for your old tracks on it"), (Ready - Began) * 1000.0, (FPlatformTime::Seconds() - Ready) * 1000.0);
 	}
 	return bLoaded;
 }

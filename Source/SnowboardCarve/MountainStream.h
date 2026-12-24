@@ -14,7 +14,9 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class UStaticMesh;
 
-/** Reads BoardSim/data/mountain.bin into board::theMountain() the first time it is called. False if it could not. */
+/** Starts reading BoardSim/data/mountain.bin away from the game thread, so the mountain is there by the time somebody picks it. */
+void PrepareMountain();
+/** Has BoardSim/data/mountain.bin in board::theMountain(), waiting for it if need be. False if it could not be read. */
 bool LoadMountain();
 
 /** A piece of mountain made away from the game thread, in centimetres from Origin. */
