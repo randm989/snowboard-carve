@@ -3,6 +3,8 @@
 #include "../core/RideCamera.h"
 #include "../core/RiderPose.h"
 #include <cstdio>
+#include <deque>
+#include <random>
 #include <cstring>
 using namespace board;
 
@@ -10,23 +12,6 @@ static int failed = 0;
 static void check(bool ok, const char* what) {
     std::printf("%s %s\n", ok ? "ok  " : "FAIL", what);
     if (!ok) ++failed;
-}
-
-// Rides on from a spot of a path. Gives how far they got along it.
-static double rideFrom(const Course& course, int path, double from, double to, double speed, BoardSim& sim) {
-    Vec3 at, along, right, up;
-    course.paths.frameAt(size_t(path), from, at, along, right, up);
-    sim.reset(at, along, speed);
-    sim.s.up = up;
-    sim.s.load = 9.81;
-    PathRider rider;
-    rider.path = path;
-    rider.along = from;
-    for (double t = 0; t < 8 && sim.s.fall == Fall::None && rider.along < to; t += 1 / 120.0) {
-        const Ground g = course.beneath(sim.s.pos);
-        sim.step(rider.ride(sim.s, sim.tune, course, 1 / 120.0), g, course, 1 / 120.0);
-    }
-    return rider.along;
 }
 
 int main() {
@@ -90,34 +75,50 @@ int main() {
     check(clear, "and stays out of the snow");
     check(roomy, "it keeps its distance, in the tunnel too");
 
-    // The loop is there to be failed: too slow falls off the top, too fast is more than legs can take.
+    // Only the shape is impossible: the loop holds people who know nothing of it. They stand as they like, forward or
+    // back, wobble, and steer late and only when they drift off.
     BoardSim sim;
-    check(rideFrom(course, 2, 58, 120, 18, sim) < 120, "65 km/h is too slow for the loop");
-    check(rideFrom(course, 2, 58, 120, 28, sim) >= 120, "100 km/h gets round it");
-    check(rideFrom(course, 2, 58, 120, 36, sim) < 120 && sim.s.fall == Fall::Crumpled, "130 km/h crushes the legs");
-
-    // What a person has to do there: point straight, and hold the stick all the way back.
-    int round = 0;
-    for (const double speed : {26.0, 27.0, 28.0, 29.0}) {
+    const double foot = 90, out = course.paths.at(2).loopTo;
+    const auto person = [&](double from, double speed, double stands, double wobble, unsigned seed) {
+        std::mt19937 dice(seed);
+        std::normal_distribution<double> any;
         Vec3 at, along, right, up;
-        course.paths.frameAt(2, 54, at, along, right, up);
-        sim.reset(at, along, speed);
+        course.paths.frameAt(2, from, at, along, right, up);
+        sim.reset(at + right * (0.1 * (int(seed % 7) - 3)), along, speed);
         sim.s.up = up;
-        double got = 0;
-        for (int k = 0; k < 600 && sim.s.fall == Fall::None && got < 120; ++k) {
+        sim.s.load = 9.81;
+        std::deque<double> late;
+        double got = from, body = 0, weight = 0;
+        for (int k = 0; k < 120 * 30 && sim.s.fall == Fall::None && got < out; ++k) {
             const Ground g = course.beneath(sim.s.pos);
-            got = course.paths.nearest(sim.s.pos).along;
+            const Paths::Spot on = course.paths.nearest(sim.s.pos);
+            if (on.path == 2) got = on.along;
+            course.paths.frameAt(2, got, at, along, right, up);
+            const double off = 0.12 * dot(sim.s.pos - at, right) + 0.12 * dot(sim.s.vel, right);
+            late.push_back(std::fabs(off) < 0.06 ? 0 : std::max(-0.4, std::min(0.4, -off)));
+            const double steer = late.front();
+            if (late.size() > 24) late.pop_front();  // 0.2 s
+            body += -body / 36 + wobble * 0.24 * any(dice);
+            weight += -weight / 36 + 2 * wobble * 0.24 * any(dice);
             Input in;
-            in.fore = got > 72 ? -1 : 0;
+            in.lean = steer + body;
+            in.right = std::max(0.0, 0.6 * steer);
+            in.left = std::max(0.0, -0.6 * steer);
+            in.fore = std::max(-1.0, std::min(1.0, stands + weight));
             sim.step(in, g, course, 1 / 120.0);
         }
-        round += got >= 120;
-    }
-    check(round == 4, "leaning all the way back is enough to get round it");
+        return got >= out;
+    };
+    int round = 0, people = 0;
+    for (const double stands : {0.0, -0.45, 0.25, -1.0}) for (const double speed : {12.0, 15.0, 18.0, 21.0}) for (unsigned seed = 0; seed < 3; ++seed) { ++people; round += person(2, speed, stands, 0.08, seed); }
+    std::printf("     %d of %d people get round the loop\n", round, people);
+    check(round >= people * 9 / 10, "most people get round it, from the plunge on");
+    check(person(foot, 33, 0, 0, 3) && person(foot, 41, 0, 0, 3), "from 119 to 148 km/h at its foot, with hands off");
+    check(!person(foot, 22, 0, 0, 3), "80 km/h is too slow");
 
     // A fallen body lies on the snow, also where that is steep, and leaves no smear on the map of tracks.
     bool lies = true, neat = true;
-    for (const double from : {78.0, 84.0, 90.0, 96.0}) {
+    for (const double from : {122.0, 130.0, 138.0, 148.0}) {
         Vec3 at, along, right, up;
         course.paths.frameAt(2, from, at, along, right, up);
         sim.reset(at, along, 12);

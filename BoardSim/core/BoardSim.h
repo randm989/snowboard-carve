@@ -71,6 +71,7 @@ struct Ground {
     Vec3 point{0, 0, 0};
     Surface surface;
     double rut = 0;  // how far tracks in the snow put `point` above or below the hill itself, m
+    bool bends = false;  // snow that may turn over, as in a loop (Paths.h): see carryTime in Tuning
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
@@ -155,6 +156,12 @@ struct Tuning {
     double noseGive = 0.5;        // share of a bump's tilt that a nose with no weight on it takes up
     double noseSoaks = 1.5;       // how much longer it spreads the bump's push over
     double foreP = 18, foreD = 8;
+    // Where the snow turns the rider over and presses hard, as in a loop (Ground::bends). It would hold on a hill too, but
+    // there it would change how drops into powder and the halfpipe ride.
+    double carryTime = 0.12;      // how long it takes the body to go along with snow that keeps on turning, s
+    double carryFrom = 1.2;       // the turning it takes for that, all of it from twice as much, rad/s
+    double carryMost = 6.0;       // the most of it that counts, so that a landing stays a jolt, rad/s
+    double pressFrom = 1.8;       // load past which the feet hold more, all of it from 1 more, in g
     // Jumping. The legs push from however far down the rider got, and that gives the speed off the snow.
     double jumpDown = 0.15;       // how quickly the rider gets down for it, s; a tap gets a little way
     double jumpReach = 0.21;      // how far the legs push from all the way down, m
@@ -193,6 +200,7 @@ struct State {
     double pitchRate = 0;
     double pitchTarget = 0;
     double press = 0;         // where along the board the feet are pressing, m toward the nose
+    Vec3 rolling;             // how fast the snow has been turning the rider over, rad/s about each axis
     double upright = 0;       // the pitch at which the rider feels upright, against drag they have got used to
     double noseSink = 0, tailSink = 0;  // how deep each half of the board is in soft snow, m
     double braced = 0;        // 0 slack, 1 actively working to balance
@@ -307,6 +315,7 @@ private:
         if (s.airborne) {
             if (height <= 0) {
                 s.airborne = false;
+                s.rolling = {};
                 if (!in.jump) s.coil = s.wind = 0;
                 s.sink = std::min(-height, ground.surface.depth);
                 if (s.steady > 0) s.yawRate = 0;  // the hop ends where they meant it to
@@ -325,7 +334,7 @@ private:
         }
         if (s.airborne) { fly(in, gravity, dt, real); return; }
 
-        standOn(n);
+        standOn(n, ground.bends, real);
         s.vel = onPlane(s.vel, n);
         const Vec3 downhill = onPlane(gravity, n);
         const double load = s.load;
@@ -386,7 +395,9 @@ private:
         double steer = vLong * std::tan(s.edge) / tune.sidecut * (1 - s.skid);
         const double drift = (1 - engaged) * (1 - s.skid);  // a board scraping sideways has no front to follow
         if (speed > 0.05) steer += drift * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
-        steer += drift * tune.fallLineRate * s.travel * dot(downhill, right) / tune.gravity;
+        // Pressed hard, feet have more to push against and a flat board holds its way.
+        const double presses = load / tune.gravity, pressed = !ground.bends ? 1 : 1 + std::max(0.0, presses - 1) * smooth((presses - tune.pressFrom) / 1.0);
+        steer += drift * tune.fallLineRate * s.travel * dot(downhill, right) / (tune.gravity * pressed);
         // Twist is one foot pushing while the other pulls. It has to beat the friction under the
         // base, which a flat board feels in full and a tilted one hardly at all, and it is weak
         // without body weight and an edge behind it. An edge that is cutting holds its line.
@@ -426,7 +437,7 @@ private:
         const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
-        const double limit = footing * absorbs * tune.gravity / tune.comHeight;
+        const double limit = pressed * footing * absorbs * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
                                     -limit, limit);
         // With footing the body swings about planted feet. Without it the feet shoot out and
@@ -555,11 +566,17 @@ private:
     }
 
     // The body keeps its own angle in the world when the ground under it tilts.
-    void standOn(const Vec3& n) {
+    void standOn(const Vec3& n, bool bends, double dt) {
         // With the weight back, the light nose meets it first and bends, and the foot behind feels less.
         const double felt = 1 - tune.noseGive * overFoot(-1);
-        s.lean -= felt * std::asin(clamp(dot(n, cross(s.up, s.heading)), -1, 1));
-        s.pitch -= felt * (1 - tune.legsGive) * std::asin(clamp(dot(n, s.heading), -1, 1));
+        // Snow that keeps on turning, as in a loop, takes the body round with it. Only what comes on top of that is a jolt.
+        const Vec3 turned = cross(s.up, n);  // about this axis, rad
+        const double quick = length(turned) / dt;
+        s.rolling = s.rolling + (turned * (1 / dt * std::min(1.0, tune.carryMost / std::max(quick, 1e-9))) - s.rolling) * (1 - std::exp(-dt / tune.carryTime));
+        const double fast = length(s.rolling);
+        const Vec3 jolt = bends && fast > tune.carryFrom ? cross(turned - s.rolling * (smooth((fast - tune.carryFrom) / tune.carryFrom) * dt), s.up) : n;
+        s.lean -= felt * std::asin(clamp(dot(jolt, cross(s.up, s.heading)), -1, 1));
+        s.pitch -= felt * (1 - tune.legsGive) * std::asin(clamp(dot(jolt, s.heading), -1, 1));
         s.up = n;
         s.heading = onPlane(s.heading, n);
         s.heading = s.heading * (1.0 / length(s.heading));
