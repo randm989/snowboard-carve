@@ -4,6 +4,7 @@
 #include "../core/SoundFeel.h"
 #include <cstdio>
 #include <memory>
+#include <string>
 using namespace board;
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
@@ -16,14 +17,14 @@ struct Heard {
 template <class F> static Heard ride(CourseId id, double y, double speed, double secs, F input) {
     Course c(id); BoardSim sim; SoundFeel sound; Heard h;
     const Ground start = c.sample(0, y);
-    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
     for (int i = 0; i < int(secs * 120); ++i) {
         const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
         sim.step(input(sim.s, i / 120.0), g, 1.0 / 120);
         sound.update(sim.s, g.surface, 1.0 / 120);
         for (int k = 0; k < SoundFeel::LoopCount; ++k) {
             h.last[k] = sound.level[k]; h.most[k] = std::max(h.most[k], sound.level[k]);
-            if (k != SoundFeel::Wind && sim.s.airborne && sim.s.airTime > 0.25) h.groundInAir = std::max(h.groundInAir, sound.level[k]);
+            if (k != SoundFeel::Wind && k != SoundFeel::Rush && sim.s.airborne && sim.s.airTime > 0.25) h.groundInAir = std::max(h.groundInAir, sound.level[k]);
         }
         for (int k = 0; k < SoundFeel::HitCount; ++k) h.hit[k] = std::max(h.hit[k], sound.hit[k]);
         if (h.warnedAt < 0 && std::max(sound.level[SoundFeel::Slipping], sound.level[SoundFeel::Biting]) > 0.4) h.warnedAt = i / 120.0;
@@ -59,7 +60,7 @@ int main() {
     { // The same skid, but the edge is slowly let go. The board trips once it is flat.
       Course c(bunny); BoardSim sim; SoundFeel sound; double warned = -1, tripped = -1;
       const Ground start = c.sample(0, 0);
-      sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11);
+      sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11 * ridePace);
       for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
           const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
           sim.step(t < 0.8 ? stopping(sim.s, t) : Input{0.3 * sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
@@ -76,7 +77,7 @@ int main() {
       const Surface grounds[] = {surfaces::groomed, surfaces::powder, surfaces::metal};
       const int heard[] = {S::Landed, S::Puffed, S::Clapped};
       for (int k = 0; k < 3; ++k) {
-          SoundFeel sound; State s; s.vel = {5, 0, -5}; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
+          SoundFeel sound; State s; s.vel = Vec3{5, 0, -5} * ridePace; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
           s.airborne = false; s.vel = {5, 0, 0}; sound.update(s, grounds[k], 1.0 / 120);
           double all = 0; for (int i = S::Landed; i <= S::Clapped; ++i) all += sound.hit[i];
           CHECK(sound.hit[heard[k]] > 0.75 * all && all > 0.5, "landing %d sounds like its ground: %.2f of %.2f", k, sound.hit[heard[k]], all);
@@ -98,7 +99,7 @@ int main() {
       const char* names[] = {"", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
       for (int kind = 1; kind <= int(Fall::OverNose); ++kind) for (double speed : {5.0, 11.0}) {
           Course c(CourseId::LongCarve); BoardSim sim; SoundFeel sound; rider::Animator body; const Input in;
-          const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+          const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
           double off = 0, stray = 0, slid = 0, hitAt = -1, metAt = -1; int blows = 0;
           for (int f = 0; f < 240; ++f) {
               if (f == 30) sim.s.fall = Fall(kind), sim.s.lean = 0.3;
@@ -126,7 +127,7 @@ int main() {
       const auto crossing = [](double speed, bool track) {
           Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; auto snow = std::make_unique<Snow>(); Ground g = c.sample(60, 0); snow->reset(g.point);
           for (double a = -14; track && a < 14; a += 0.45) snow->groove({66 + 0.17 * a, a, 0}, {66 + 0.17 * (a + 0.45), a + 0.45, 0}, 0.13, 0.08, 1);
-          sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+          sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * ridePace);
           std::pair<int, double> heard{0, 0};
           for (int i = 0; i < 1200 && sim.s.pos.x < 72; ++i) {
               g = snow->under(c.sample(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, 1.0 / 120); sim.step({0.01, 0, 0, 0}, g, c, 1.0 / 120); snow->step(sim.s, sim.tune, g, c, 1.0 / 120);
@@ -147,7 +148,7 @@ int main() {
       CHECK(deep.first > 0.3 && deep.second < 0.1 && firmly.first == 0, "deep snow packs down under a drop, %.2f, and then is quiet, %.2f", deep.first, deep.second); }
     { // Getting up: hands, knees and board come down one after the other, whether poses are held or not, and nothing is hit in one that lies still.
       for (double held : {0.0, 12.0}) for (int kind : {1, 3, 6}) {
-          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8);
+          Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8 * ridePace);
           double pat = 0; int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0, high[2] = {}; bool up = false, kneels = false, fours = false;  // whether a knee comes down at all: one who lies on them already has them there
           for (int f = 0, late = 0; f < 1000 && late < 60; ++f) {
               if (f == 30) sim.s.fall = Fall(kind);
@@ -167,6 +168,20 @@ int main() {
           }
           CHECK(up && hands >= 3 && hands < 20 && (knees >= 1 || !kneels) && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
       } }
+    { // The wind of a straight run, faster and faster, then in the air, and with a warning.
+      const auto blow = [](double speed, bool air, double strain, double secs) { SoundFeel sound; State s; s.vel = {speed, 0, 0}; s.airborne = air; s.airTime = 1; s.lean = 0.4; s.balancedLean = 0.2;
+          std::pair<double, double> heard{0, 0};
+          for (int i = 0; i < 960 + int(secs * 120); ++i) { s.strain = i < 960 ? 0 : strain; sound.update(s, surfaces::groomed, 1.0 / 120); if (i >= 480 && i < 960) heard.first += (sound.level[S::Wind] + sound.level[S::Rush]) / 480; }
+          heard.second = sound.level[S::Wind] + sound.level[S::Rush]; return heard; };
+      double last = 0, least = 9; std::string all;
+      for (double v : {5.0, 8.0, 11.0, 14.0, 17.0, 20.0, 24.0}) { const double now = blow(v, false, 0, 0).first; if (last > 0) least = std::min(least, now / last); last = now; char one[16]; std::snprintf(one, sizeof one, " %.2f", now); all += one; }
+      CHECK(least > 1.12, "the wind builds all the way:%s", all.c_str());
+      CHECK(blow(12, true, 0, 0).first > 1.2 * blow(12, false, 0, 0).first, "and opens up in the air: %.2f, %.2f", blow(12, true, 0, 0).first, blow(12, false, 0, 0).first);
+      const double calm = blow(18, false, 0, 0.3).second, tense = blow(18, false, 1.2, 0.3).second;
+      CHECK(tense < 0.5 * calm, "a warning is given room within 0.3 s: %.2f to %.2f", calm, tense);
+      SoundFeel sound; State s; double step = 0, was = 0;
+      for (int i = 0; i < 2400; ++i) { s.vel = {24.0 * i / 2400, 0, 0}; s.airborne = i % 600 > 500; s.airTime = s.airborne ? (i % 600 - 500) / 120.0 : 0; sound.update(s, surfaces::groomed, 1.0 / 120); const double now = sound.level[S::Wind] + sound.level[S::Rush]; step = std::max(step, std::fabs(now - was)); was = now; }
+      CHECK(step < 0.03 && sound.windPitch > 1.1 && sound.windPitch < 1.3, "with no jumps in it: %.3f", step); }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

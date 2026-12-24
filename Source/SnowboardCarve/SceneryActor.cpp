@@ -14,6 +14,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "LightLevel.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
@@ -157,6 +159,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		}
 	}
 	Around = MakeUnique<board::Scenery>(Course);
+	ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);
 	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 	if (!Course.mountain) // which brings its own
 	{
@@ -423,6 +426,72 @@ void AScenery::AddTrees()
 		{
 			AddCopies(Mesh, Places[Kind]);
 		}
+	}
+}
+
+void AScenery::ThinTree(const board::Course& Course, double X, double Y, double Share)
+{
+	const URideLook* Look = GetDefault<URideLook>();
+	UMaterialInterface* Strokes = Look->ThinTree.LoadSynchronous();
+	const bool bThin = Share > 0.01 && Strokes != nullptr;
+	if (bThin && !ThinnedAt.Equals(FVector2D(X, Y), 0.05))
+	{
+		ThinnedAt = FVector2D(X, Y);
+		int32 Kind = INDEX_NONE;
+		FTransform Place;
+		const auto Found = [&](double TreeX, double TreeY) { return FMath::Square(TreeX - X) + FMath::Square(TreeY - Y) < 0.01; };
+		if (Course.mountain)
+		{
+			for (const board::Tree& Tree : Course.mountain->treesIn(board::Mountain::treeSquare(X), board::Mountain::treeSquare(Y)))
+			{
+				if (Found(Tree.x, Tree.y))
+				{
+					Kind = Tree.kind;
+					Place = FTransform(FRotator(0.0, Tree.turn * 360.0, 0.0), ToWorld(Tree.x, Tree.y, Course.mountain->hill(Tree.x, Tree.y)), FVector(Tree.size));
+				}
+			}
+		}
+		else
+		{
+			for (const board::TreePlace& Tree : Around->trees)
+			{
+				if (Found(Tree.x, Tree.y))
+				{
+					Kind = Tree.kind;
+					Place = FTransform(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+				}
+			}
+		}
+		if (!Thinned)
+		{
+			Thinned = NewObject<UInstancedStaticMeshComponent>(this); // the same kind as the real ones, so that its material finds its place the same way
+			Thinned->SetupAttachment(RootComponent);
+			Thinned->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Thinned->SetCastShadow(false); // the real one still does
+			Thinned->RegisterComponent();
+		}
+		Thinned->ClearInstances();
+		UStaticMesh* Mesh = Look->Trees.IsValidIndex(Kind) ? Look->Trees[Kind].LoadSynchronous() : nullptr; // bare trees hide too little to matter
+		if (Mesh)
+		{
+			Thinned->SetStaticMesh(Mesh);
+			for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+			{
+				Thinned->SetMaterial(Slot, Strokes);
+			}
+			Thinned->AddInstance(Place, true);
+		}
+	}
+	const bool bShown = bThin && Thinned && Thinned->GetInstanceCount() > 0;
+	if (Thinned)
+	{
+		Thinned->SetVisibility(bShown);
+	}
+	if (UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous())
+	{
+		UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+		Values->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(X * 100.0), static_cast<float>(Y * 100.0), 1.0f, bShown ? static_cast<float>(Share) : 0.0f)); // hides the real one
+		Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course.mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
 	}
 }
 

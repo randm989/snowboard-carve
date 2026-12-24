@@ -143,6 +143,7 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 - Early on, touching nothing got you down four of the levels every time, *faster* than riding properly.
 - A simulated beginner who followed the lesson text word for word got stuck on 7 of the first 14 lessons, so the wording was rewritten (`e937382`).
 - When other people were added to the hill, the best scripted rider went from always finishing the Bunny Hill to 78%. Now others move out of the way, and a light brush is only a wobble. The rule became that a fall should be your own doing (`73a7247`).
+- Other people far away glide along their line instead of riding for real. Their speed was measured down the slope but spent across the map, so every step made them slightly faster. Starting over cleared them away, but going back to a saved spot kept them, so after a few returns they shot past. In a test one reached 436 m/s. The tests had only looked at falls and collisions, never at how fast anybody went.
 
 **What the scripted riders got wrong.** For a while they reported that good riders could not finish several levels. The levels were fine. The test rider was bad at riding.
 
@@ -187,6 +188,14 @@ Riding together then got a scarf color for each person, a name over each head, a
 ## 14. The name
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
+
+## 15. A park with somewhere to land
+
+The first park's jumps landed on the flat, and the rider rightly folded. The big park answers that with three tabletops of 5, 9 and 12 m, two jumps up onto a box, and a halfpipe with 4.4 m walls. The legs give way at 6.5 g, which works out as a drop of about 1.5 m onto packed flat snow. A Swiss safety body recommends the same limit for easy park jumps, and we had not aimed for it. So each landing slopes away about as steeply as the rider comes down.
+
+- Shapes alone were not enough. On an early version of the longest jump, a good fast run ended in a fall after a soft landing: the lip threw the body back so far that it could not catch up with the slope. A longer, gentler run-up fixed it.
+- The first landing was too short once a jump button existed, because a hop at the lip flew past it.
+- Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
 
 ## Say this carefully
 

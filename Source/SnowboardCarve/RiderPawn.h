@@ -30,8 +30,9 @@ struct FRideInput
 	double Right = 0.0; // 0..1, foot weight on the board's right side
 	double Twist = 0.0; // -1..1, turning the board under the rider
 	double Fore = 0.0;	// -1..1, and up
+	bool bJump = false; // getting ready for a jump, which comes when it is let go
 
-	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore}; }
+	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump}; }
 };
 
 /** Runs BoardSim at a fixed 120 Hz on the current course and poses the rider from the result. */
@@ -78,7 +79,7 @@ public:
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
 	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
-	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
+	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0 * board::ridePace;
 
 private:
 	board::WholeRide GetWholeRide();
