@@ -124,6 +124,19 @@ public:
         }
     }
 
+    // Along a slant: `at` is where the baseline begins, the angle is clockwise in radians.
+    void textTurned(Face face, const std::string& words, Point at, double size, double angle, const Color& color) {
+        const double k = size / faces[face].size, c = std::cos(angle), s = std::sin(angle);
+        double x = 0;
+        for (char letter : words) {
+            const Glyph& g = glyph(face, letter);
+            const auto p = [&](double u, double v) { return Point{at.x + u * c - v * s, at.y + u * s + v * c}; };
+            const double l = x + g.left * k, t = -g.top * k, r = l + g.w * k, b = t + g.h * k;
+            if (g.w > 0) quad(p(l, t), p(r, t), p(r, b), p(l, b), g.x, g.y, g.x + g.w, g.y + g.h, color);
+            x += g.advance * k;
+        }
+    }
+
     static std::vector<std::string> wrap(Face face, const std::string& words, double size, double room) {
         std::vector<std::string> lines;
         std::string line, word;
