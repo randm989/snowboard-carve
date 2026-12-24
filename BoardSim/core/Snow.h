@@ -165,7 +165,7 @@ public:
         // Everything the ground pushes back with, sideways as well as up.
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         if (s.fall == Fall::None) limbs_.clear();
-        if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0 && (course.paths.empty() || s.up.z > 0.5))  // a wall can't hold a map of its tracks
+        if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0 && course.keepsTracks(s.pos))
             sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
         // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
@@ -656,7 +656,7 @@ private:
         const Vec3& p = limb.pos;
         const double speed = length(vel), r = limb.radius, hill = course.hill(p.x, p.y);
         const Surface on = course.surfaceAt(p.x, p.y);
-        if (p.z - r > hill + heightAt(p.x, p.y) || on.loose <= 0) return;
+        if (p.z - r > hill + heightAt(p.x, p.y) || on.loose <= 0 || !course.keepsTracks(p)) return;
         const double most = tune.bodySink + lying(on);
         if (speed > 9) vel = vel * (9 / speed);  // a pose can jump, a body cannot
         const double sx = (course.hill(p.x + cell, p.y) - hill) / cell, sy = (course.hill(p.x, p.y + cell) - hill) / cell;

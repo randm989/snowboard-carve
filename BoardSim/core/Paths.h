@@ -55,11 +55,24 @@ public:
         draw(lines_.back());
     }
 
+    // Where the ride is, for the parts of a loop that pass through each other. Off the snow, all of it is solid.
+    void follow(const Spot& on) const { riding_ = on.high < 0.3 ? on.path : -1; ridingAt_ = on.along; }
+    // Whether tracks can be kept there. They are held on a map seen from above, on which steep snow is a smear and
+    // the two sides of a loop lie on each other.
+    bool keepsTracks(const Spot& on) const {
+        if (on.normal.z < 0.6) return false;
+        const Path& p = lines_[size_t(on.path)].p;
+        if (p.loopTo > 0 && on.along > p.loopFrom - 35 && on.along < p.loopTo + 35) return false;
+        for (double s = on.along - 25; s <= on.along + 25; s += 5) if (frame(p, s).up.z < 0.5) return false;
+        return true;
+    }
+
     // The surface that something at `pos` is on or over: of those that face it, the closest.
     Spot nearest(const Vec3& pos) const {
         Spot best;
         each(pos, [&](int i, double s, const Frame&, double across, double up) {
             const Line& l = lines_[size_t(i)];
+            if (i == riding_ && std::fabs(s - ridingAt_) > 12 && within(l.p, s) && within(l.p, ridingAt_)) return;
             double high, around;
             if (!over(l.p, s, across, up, high, around) || high < -behind || high > best.high) return;
             best = {i, s, around, high, {}, {}};
@@ -122,6 +135,9 @@ private:
     struct Frame { Vec3 along, right, up; };
     struct Flat { Vec3 a, b, c; };  // a triangle that can be stood on
     std::vector<Line> lines_;
+    mutable int riding_ = -1;
+    mutable double ridingAt_ = 0;
+    static bool within(const Path& p, double s) { return s > p.loopFrom && s < p.loopTo; }
     std::unordered_map<int64_t, std::vector<Flat>> squares_;
 
     static double rad(double degrees) { return degrees * pi / 180; }

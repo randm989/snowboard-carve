@@ -267,7 +267,8 @@ function buildCourse() {
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
-  const snowy = sim.pathSheets(); look.patched = !snowy; // tracks on snow that hangs or stands on end are only drawn, not cut
+  const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
+  // tracks on snow that hangs or stands on end are only drawn, not cut
   for (let i = 0; i < sim.sheetCount(); i++) {
     const m = new THREE.Mesh(cut(sim.sheetCorners(i), sim.sheetCornerCount(i), sim.sheetIndices(i), sim.sheetIndexCount(i), i < snowy, true), i < snowy ? snowMat : propInk);
     m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m);

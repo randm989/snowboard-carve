@@ -112,6 +112,9 @@ struct Path {
     Curve radius{4.0};            // of the walls, m
     Curve left{0.0}, right{0.0};  // how far round each wall goes
     Curve ice{0.0};               // 0 to 1
+    // Between these it passes through its own snow, which a loop in one plane has to. Whoever rides one part of it
+    // there does not meet the other.
+    double loopFrom = 0, loopTo = 0;
     Surface snow = surfaces::groomed;
 };
 

@@ -163,7 +163,9 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
 		const double Clear = FMath::Max(0.0, State.pos.z - Course.height(State.pos.x, State.pos.y));
 		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
-		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching;
+		// It is placed as seen from above, so on steep snow it would stretch into a bar.
+		const double Level = FMath::Clamp((State.up.z - 0.6) / 0.2, 0.0, 1.0);
+		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching * Level;
 		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		Fine->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.

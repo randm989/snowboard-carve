@@ -143,8 +143,16 @@ public:
     }
     // The same for the ride itself, which everything else here is then seen from.
     Ground beneath(const Vec3& at) const {
-        if (!paths.empty()) watch(at);
-        return under(at);
+        if (paths.empty()) return sample(at.x, at.y);
+        watch(at);
+        const Ground g = under(at);
+        paths.follow(paths.nearest(at));
+        return g;
+    }
+    bool keepsTracks(const Vec3& at) const {
+        if (paths.empty()) return true;
+        const Paths::Spot on = paths.nearest(at);
+        return on.path < 0 || on.high > 1 || paths.keepsTracks(on);
     }
     // How far the snow at a spot stands out over it, along the way `n` that the snow faces nearby.
     double rise(const Vec3& at, const Vec3& n) const {

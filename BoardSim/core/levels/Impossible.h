@@ -42,17 +42,17 @@ inline Layout impossible() {
     // The loop is worked out to press the same all the way round for someone who comes in at 95 km/h: wide where they are
     // fast and tight at the top, where a circle would drop them.
     loop.pitch = Curve::through({{0, 34}, {8, 41}, {22, 42}, {32, 33}, {42, 25}, {50, 18}, {62, 10}, {66, 7.3}, {70, -1}, {74, -12.9}, {78, -26.5}, {82, -43.8}, {86, -69.6}, {90, -123.5}, {94, -218.1}, {98, -269.5}, {102, -291.2}, {106, -304}, {110, -313}, {117, -341}, {125, -350}, {172, -350}, {202, -350.8}, {330, -350}, {350, -349}});
-    loop.turn = {{0, 0}, {130, 0}, {160, 30}, {200, -30}, {230, 0}};
-    loop.drift = {{0, 0}, {48, 0}, {64, 11}, {119, 11}, {135, 0}};
+    loop.turn = {{0, 0}, {135, 0}, {160, 30}, {200, -30}, {230, 0}};
+    loop.loopFrom = 60; loop.loopTo = 122;
     loop.roll = {{0, 0}, {245, 0}, {265, 35}, {285, -35}, {305, 40}, {332, 0}};
-    loop.flat = {{0, 6}, {50, 2}, {121, 2}, {135, 1}, {185, 1}, {200, 3}, {245, 4}};
+    loop.flat = {{0, 6}, {50, 4}, {112, 4}, {135, 1}, {185, 1}, {200, 3}, {245, 4}};
     loop.radius = {{0, 2.5}, {115, 2.5}, {130, 4}, {240, 4}};
     loop.left = loop.right = {{0, 0}, {25, 30}, {50, 30}, {68, 0}, {121, 0}, {137, 180}, {170, 180}, {185, 88}, {225, 88}, {245, 35}, {335, 35}, {350, 0}};
     l.paths = {air, tunnel, loop};
 
     l.sections = {{0, "Into the air", "Nothing here is fair. See what holds."},
                   {318, "Under the hill", "Stay low and let it carry you up and out."},
-                  {446, "Over yourself", "Point it straight and stay flat."},
+                  {446, "Over yourself", "Point it straight, keep it flat and lean all the way back."},
                   {582, "The pipe", "Ride up the wall. There is no top."}};
     return l;
 }

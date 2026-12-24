@@ -185,7 +185,8 @@ export class Look {
     const { sim } = this, x = -s.pos.z, y = s.pos.x;
     this.shared.centre.value.set(x, y);
     const clear = Math.max(0, s.pos.y - sim.height(x, y));
-    this.shared.board.value.set(-s.heading.z, s.heading.x).normalize().multiplyScalar(s.fall ? 0 : Math.max(0, 1 - clear / 0.25));
+    const level = Math.min(1, Math.max(0, (s.up.y - 0.6) / 0.2)); // it is placed as seen from above, so on steep snow it would stretch into a bar
+    this.shared.board.value.set(-s.heading.z, s.heading.x).normalize().multiplyScalar(s.fall ? 0 : Math.max(0, 1 - clear / 0.25) * level);
     const from = sim.snowDirtyFrom(), to = sim.snowDirtyTo();
     if (to >= from) {
       this.cells.set(new Float32Array(sim.memory.buffer, sim.snowCells() + from * SIZE * 8, (to - from + 1) * SIZE * 2), from * SIZE * 2);

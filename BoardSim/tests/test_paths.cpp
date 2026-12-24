@@ -1,6 +1,7 @@
 // Snow that is not a hill (core/Paths.h), and the level made of it: what the board, the ground and the camera do there.
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
+#include "../core/RiderPose.h"
 #include <cstdio>
 #include <cstring>
 using namespace board;
@@ -45,6 +46,12 @@ int main() {
     bool on = true;
     for (size_t p = 0; p < course.paths.count(); ++p) for (double s = 2; s < course.paths.lengthOf(p) - 2; s += 1.7) for (double w : {-0.8, 0.0, 0.8}) {
         const Vec3 n = course.paths.normalAt(p, s, w), at = course.paths.pointAt(p, s, w);
+        const Path& p_ = course.paths.at(p);
+        Paths::Spot here;
+        here.path = s > p_.loopFrom && s < p_.loopTo ? int(p) : -1;  // a loop runs through itself, so there it matters who asks
+        here.along = s;
+        here.high = 0;
+        course.paths.follow(here);
         const Paths::Spot spot = course.paths.nearest(at + n * 0.2);
         on &= spot.path == int(p) && std::fabs(spot.high - 0.2) < 0.02 && dot(spot.normal, n) > 0.999;
     }
@@ -86,6 +93,49 @@ int main() {
     check(rideFrom(course, 2, 58, 120, 18, sim) < 120, "65 km/h is too slow for the loop");
     check(rideFrom(course, 2, 58, 120, 28, sim) >= 120, "100 km/h gets round it");
     check(rideFrom(course, 2, 58, 120, 36, sim) < 120 && sim.s.fall == Fall::Crumpled, "130 km/h crushes the legs");
+
+    // What a person has to do there: point straight, and hold the stick all the way back.
+    int round = 0;
+    for (const double speed : {26.0, 27.0, 28.0, 29.0}) {
+        Vec3 at, along, right, up;
+        course.paths.frameAt(2, 54, at, along, right, up);
+        sim.reset(at, along, speed);
+        sim.s.up = up;
+        double got = 0;
+        for (int k = 0; k < 600 && sim.s.fall == Fall::None && got < 120; ++k) {
+            const Ground g = course.beneath(sim.s.pos);
+            got = course.paths.nearest(sim.s.pos).along;
+            Input in;
+            in.fore = got > 72 ? -1 : 0;
+            sim.step(in, g, course, 1 / 120.0);
+        }
+        round += got >= 120;
+    }
+    check(round == 4, "leaning all the way back is enough to get round it");
+
+    // A fallen body lies on the snow, also where that is steep, and leaves no smear on the map of tracks.
+    bool lies = true;
+    for (const double from : {78.0, 84.0, 90.0, 96.0}) {
+        Vec3 at, along, right, up;
+        course.paths.frameAt(2, from, at, along, right, up);
+        sim.reset(at, along, 12);
+        sim.s.up = up;
+        sim.s.load = 9.81;
+        sim.s.fall = Fall::WashedOut;
+        rider::Animator body;
+        for (int k = 0; k < 360; ++k) {
+            for (int i = 0; i < 2; ++i) { const Ground g = course.beneath(sim.s.pos); sim.step({}, g, course, 1 / 120.0); }
+            body.update(sim.s, {}, sim.tune, 1 / 60.0, false, &course);
+            if (k < 40) continue;
+            const Vec3 aside = cross(sim.s.up, sim.s.heading);
+            for (const auto part : {rider::Pelvis, rider::Head, rider::Spine3}) {
+                const Vec3 v = body.pose[part].pos, p = sim.s.pos + sim.s.heading * v.x + aside * v.y + sim.s.up * v.z;
+                const Ground g = course.under(p);
+                lies &= dot(p - g.point, g.normal) > -0.12;
+            }
+        }
+    }
+    check(lies, "a body that falls in the loop stays out of the snow");
 
     std::printf("%s\n", failed ? "failed" : "all good");
     return failed != 0;
