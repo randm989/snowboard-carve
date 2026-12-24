@@ -4,6 +4,10 @@
 #include "Engine/Canvas.h"
 #include "Engine/Texture2D.h"
 #include "GlobalRenderResources.h"
+#include "HAL/FileManager.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "OpeningFilm.h"
 #include "RideLook.h"
 #include "RiderPawn.h"
@@ -26,6 +30,48 @@ void ARideHUD::BeginPlay()
 	{
 		UE_LOG(LogTemp, Error, TEXT("No picture for the menus. Run Look/make_look.py."));
 	}
+	FindPaintings();
+}
+
+void ARideHUD::FindPaintings()
+{
+	for (const TCHAR* Folder : {TEXT("BoardSim/data/menu"), TEXT("BoardSim/data/private/menu")}) // the second wins
+	{
+		const FString Path = FPaths::Combine(FPaths::ProjectDir(), Folder);
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(Path / TEXT("*.png")), true, false);
+		for (const FString& File : Files)
+		{
+			// A PNG says its width and height in bytes 16 to 23, highest first.
+			TArray<uint8> Data;
+			if (!FFileHelper::LoadFileToArray(Data, *(Path / File), FILEREAD_Silent) || Data.Num() < 24)
+			{
+				continue;
+			}
+			const auto Number = [&Data](int32 At) { return double(Data[At + 2] * 256 + Data[At + 3]); };
+			if (Number(16) > 0.0 && Number(20) > 0.0)
+			{
+				const FString Name = FPaths::GetBaseFilename(File);
+				PaintingFiles.Add(Name, Path / File);
+				ui::paintings()[TCHAR_TO_UTF8(*Name)] = Number(16) / Number(20);
+			}
+		}
+	}
+}
+
+const FTexture* ARideHUD::GetPainting(const FString& Name)
+{
+	TObjectPtr<UTexture2D>* Known = Paintings.Find(Name);
+	if (!Known)
+	{
+		const FString* File = PaintingFiles.Find(Name);
+		Known = &Paintings.Add(Name, File ? FImageUtils::ImportFileAsTexture2D(*File) : nullptr);
+		if (!*Known)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Could not read the painting %s."), *Name);
+		}
+	}
+	return *Known ? (*Known)->GetResource() : nullptr;
 }
 
 void ARideHUD::DrawHUD()
@@ -60,8 +106,24 @@ void ARideHUD::DrawHUD()
 		}
 		return LastLight;
 	};
+	const auto Flush = [&](const FTexture* From)
+	{
+		if (From && Triangles.Num() > 0) // an item must never be made empty
+		{
+			FCanvasTriangleItem Item(Triangles, From);
+			Item.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Item);
+		}
+		Triangles.Reset();
+	};
+	const std::vector<ui::Hung>& Hung = Rider->GetHung();
+	size_t Next = 0;
 	for (size_t Index = 0; Index + 2 < List.size(); Index += 3)
 	{
+		if (Next < Hung.size() && Index == Hung[Next].at)
+		{
+			Flush(Texture);
+		}
 		const ui::Vertex &A = List[Index], &B = List[Index + 1], &C = List[Index + 2];
 		FCanvasUVTri& Triangle = Triangles.AddDefaulted_GetRef();
 		Triangle.V0_Pos = Place(A);
@@ -73,13 +135,12 @@ void ARideHUD::DrawHUD()
 		Triangle.V0_Color = Light(A.color);
 		Triangle.V1_Color = Light(B.color);
 		Triangle.V2_Color = Light(C.color);
+		if (Next < Hung.size() && Index == Hung[Next].at + 3) // the second and last of a painting
+		{
+			Flush(GetPainting(UTF8_TO_TCHAR(Hung[Next++].name.c_str())));
+		}
 	}
-	if (Triangles.Num() > 0)
-	{
-		FCanvasTriangleItem Item(Triangles, Texture); // must never be made empty
-		Item.BlendMode = SE_BLEND_Translucent;
-		Canvas->DrawItem(Item);
-	}
+	Flush(Texture);
 }
 
 void ARideHUD::DrawFilm(const ARiderPawn& Rider)

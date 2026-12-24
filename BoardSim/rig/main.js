@@ -76,7 +76,7 @@ const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
   fragmentShader: `uniform float wash, night; varying vec2 corner; varying vec3 paint;
     #undef saturate
     ${HLSL} ${bulbSource}
-    void main() { vec2 laid = BulbPaint(length(corner), BulbDusk(wash, night)); gl_FragColor = vec4(paint * laid.x, laid.y); }` });
+    void main() { gl_FragColor = BulbPaint(paint, length(corner), BulbDusk(wash, night)); }` });
 function shadows() { // of the land and the trees, which never move
   shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
@@ -608,7 +608,7 @@ function advance(dt) {
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  around(doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
+  around(doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 90), own); // the wind goes on behind a menu
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';

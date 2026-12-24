@@ -5,6 +5,7 @@
 #include "UiAtlas.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -23,17 +24,36 @@ struct Vertex { float x, y, u, v; Color color; };
 struct Point { double x = 0, y = 0; };
 enum class Align { Left, Centre, Right };
 
+// Paintings in colours of their own, which the menus use where the host has them: the width of each over its height,
+// by name. The files are <name>.png in BoardSim/data/menu, or in data/private/menu, which is not in this repository.
+inline std::map<std::string, double>& paintings() { static std::map<std::string, double> all; return all; }
+// Where a painting comes in the list: its two triangles start at this vertex and take its picture, not Look/ui.png.
+struct Hung { size_t at; std::string name; };
+
 class Canvas {
 public:
     std::vector<Vertex> list;  // three to a triangle
+    std::vector<Hung> hung;    // in the order of the list
     double width = 1280;
     static constexpr double height = 720;
 
-    void clear(double newWidth) { list.clear(); width = newWidth; }
+    void clear(double newWidth) { list.clear(); hung.clear(); width = newWidth; }
 
     void quad(Point a, Point b, Point c, Point d, double u0, double v0, double u1, double v1, const Color& color) {
         const auto at = [&](Point p, double u, double v) { return Vertex{float(p.x), float(p.y), float(u / atlasSize), float(v / atlasSize), color}; };
         for (const Vertex& v : {at(a, u0, v0), at(b, u1, v0), at(c, u1, v1), at(a, u0, v0), at(c, u1, v1), at(d, u0, v1)}) list.push_back(v);
+    }
+
+    // As large as fits the rectangle, in its middle or against its left side. Without the painting it draws nothing and returns false.
+    bool painting(const std::string& name, double x, double y, double w, double h, double strength = 1, Align align = Align::Centre) {
+        const auto found = paintings().find(name);
+        if (found == paintings().end()) return false;
+        const double wide = std::min(w, h * found->second), tall = wide / found->second;
+        if (align == Align::Centre) x += (w - wide) / 2;
+        y += (h - tall) / 2;
+        hung.push_back({list.size(), name});
+        quad({x, y}, {x + wide, y}, {x + wide, y + tall}, {x, y + tall}, 0, 0, atlasSize, atlasSize, fade({1, 1, 1, 1}, strength));
+        return true;
     }
 
     // Fills the rectangle. `flip` mirrors it left to right.
@@ -100,6 +120,19 @@ public:
                 const double l = x + g.left * k, t = y - g.top * k;
                 quad({l, t}, {l + g.w * k, t}, {l + g.w * k, t + g.h * k}, {l, t + g.h * k}, g.x, g.y, g.x + g.w, g.y + g.h, color);
             }
+            x += g.advance * k;
+        }
+    }
+
+    // Along a slant: `at` is where the baseline begins, the angle is clockwise in radians.
+    void textTurned(Face face, const std::string& words, Point at, double size, double angle, const Color& color) {
+        const double k = size / faces[face].size, c = std::cos(angle), s = std::sin(angle);
+        double x = 0;
+        for (char letter : words) {
+            const Glyph& g = glyph(face, letter);
+            const auto p = [&](double u, double v) { return Point{at.x + u * c - v * s, at.y + u * s + v * c}; };
+            const double l = x + g.left * k, t = -g.top * k, r = l + g.w * k, b = t + g.h * k;
+            if (g.w > 0) quad(p(l, t), p(r, t), p(r, b), p(l, b), g.x, g.y, g.x + g.w, g.y + g.h, color);
             x += g.advance * k;
         }
     }

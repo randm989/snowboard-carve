@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), notice, menus, newcomer, friend, ghost, friends, moments, falls, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, moments, falls, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -80,6 +80,14 @@ const RIDES = {
 
 const asked = name => !only.length || only.includes(name);
 const LEAN_OVER = [`(s, t) => { const k = Math.min(1, t - 1.5) * 0.4; return t < 1.5 ? {} : { right: k, lean: ${lean} + Math.max(0, t - 2.5) * 0.4 }; }`, '(s, t) => s.fall', 10];
+
+if (asked('map')) {
+  const page = await open({ hash: '&course=12' });
+  let now = await press(page, 'Tab', 60); check(now.paused, 'Tab opens the map of the open mountain'); await shot(page, 'map');
+  await down(page, 2); await step(page, 30); await shot(page, 'map-second');
+  now = await press(page, 'Enter', 5); check(!now.paused && Math.hypot(now.pos.x, now.pos.z) > 300, 'and a ride starts where it was picked'); await shot(page, 'map-dropped-in');
+  await page.close();
+}
 
 if (asked('film')) {
   const begin = async () => {

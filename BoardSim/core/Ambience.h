@@ -22,11 +22,15 @@ struct Other {
     bool down = false, airborne = false;
 };
 
+// A snowcat at work, as far as it can be heard. `there` is how much of it there is, 0 to 1.
+struct Engine { Vec3 pos; double there = 1; };
+
 struct AmbienceTuning {
     double farEvery = 34;       // s between far-off sounds
     double musicEvery = 38;     // s between phrases
     double siftEvery = 11;      // s between bits of snow sliding off a branch, deep in the woods
     double carries = 45;        // how far off a rider can be heard, m
+    double engineCarries = 800; // the same for a snowcat, on a still evening
     double giveWay = 0.8;       // how much of it goes quiet for a warning
 };
 
@@ -44,6 +48,9 @@ public:
     static constexpr int passers = 3;
     Passing passing[passers];
     static constexpr double passingGain = 0.45;
+    // The snowcats at work, all together: their engines, which carry across the hill, and close to, their tracks and tillers.
+    Passing engines, treads;
+    static constexpr double engineGain = 0.42, treadGain = 0.4;
     struct Heard { Voice what; double loud, pan, pitch; };
     std::vector<Heard> heard;                                         // since the host last cleared it
 
@@ -71,6 +78,9 @@ public:
 
     // Everybody else on the hill. Before each update.
     void hear(std::vector<Other> all) { others_ = std::move(all); }
+
+    // The snowcats at work, the same.
+    void hearEngines(std::vector<Engine> all) { cats_ = std::move(all); }
 
     // Once a frame. liftSeconds is the clock the chairs are drawn by. In a menu the wind and any
     // music go on, softly, and nothing else is heard.
@@ -122,6 +132,7 @@ public:
         for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * out * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
 
         pass(s, menu, dt);
+        drone(s, menu, dt);
         if (!menu) sift(s, dt);
         if (!menu) farOff(high, dt);
         play(dt);
@@ -143,6 +154,7 @@ private:
     double openAt_ = 0, softAt_ = 0, wellAt_ = 0, siftWait_ = 6;
     Spot branch_{0, 0};  // one of the trees nearby
     std::vector<Other> others_;
+    std::vector<Engine> cats_;
     struct Known { bool down, airborne, here; double airTime; };
     std::map<int, Known> known_;
     int notesLeft_ = 0, step_ = 0, lastFar_ = -1;
@@ -272,6 +284,29 @@ private:
             p.pitch = 0.8 + 0.35 * rise(length(mine->who->vel), 1, 16);
             p.cutoff = std::min(cutoff, clear * std::pow(0.12, mine->off / tune.carries));  // the high part of a sound does not carry
         }
+    }
+
+    // Low sounds go far, round trees and over banks, and lose what top they have on the way.
+    void drone(const State& s, bool menu, double dt) {
+        double sum = 0, side = 0, rushing = 0, close = 0, closeSide = 0;
+        for (const Engine& c : cats_) {
+            const Vec3 to = c.pos - s.pos;
+            const double off = std::max(1.0, length(to)), loud = c.there * rise(tune.engineCarries - off, 0, 0.6 * tune.engineCarries) / (1 + off / 110), near = c.there * Ambience::near(off, 60);
+            const double pan = panOf(to) * rise(off, 1, 12);
+            sum += loud * loud; side += loud * loud * pan; rushing += loud * loud * dot(s.vel, to) / off;
+            close += near * near; closeSide += near * near * pan;
+        }
+        const double quiet = menu ? 0 : (1 - 0.35 * woods) * (1 - 0.6 * muffled) * (1 - 0.8 * space.inside) * hush() * room_, soon = 1 - std::exp(-dt / 0.15), slow = 1 - std::exp(-dt / 0.4);
+        engines.loud += (std::min(1.0, std::sqrt(sum)) * quiet - engines.loud) * soon;
+        treads.loud += (std::min(1.0, std::sqrt(close)) * quiet - treads.loud) * soon;
+        if (sum > 1e-9) {
+            engines.pan += (side / sum - engines.pan) * slow;
+            engines.pitch += (1 + rushing / sum / 343 - engines.pitch) * slow;  // higher on the way to them, lower on the way away
+            engines.cutoff = std::min(cutoff, std::max(220.0, 5000 * std::sqrt(sum)));
+        }
+        if (close > 1e-9) treads.pan += (closeSide / close - treads.pan) * slow;
+        treads.pitch = engines.pitch;
+        treads.cutoff = cutoff;
     }
 
     // Now and then something from across the valley or deeper in the woods, whichever suits the place.

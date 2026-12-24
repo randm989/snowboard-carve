@@ -177,7 +177,7 @@ void AScenery::PassTime(float DeltaSeconds)
 	LightWait -= DeltaSeconds;
 	if (bDayGoesBy && LightWait <= 0.0f)
 	{
-		LightWait = 0.1f; // in which the sun moves by a hundredth of a degree
+		LightWait = 0.2f; // in which the sun moves by a few hundredths of a degree
 		Shine(board::daylightAt(Hours));
 	}
 }
@@ -196,6 +196,7 @@ void AScenery::Shine(const board::Daylight& To)
 	const FVector ToSun(Way.x, Way.y, Way.z);
 	Sun->SetWorldRotation((-ToSun).Rotation());
 	Sun->SetIntensity(static_cast<float>(Day.facing() * UE_DOUBLE_PI)); // a matte surface gives back a pi-th
+	Sun->SetCastShadows(Day.sun > 0.05); // by night they can't be seen, and they cost the most
 	Sky->SetIntensity(static_cast<float>(Day.sky() / SkyOnWhite));
 	if (Snow)
 	{

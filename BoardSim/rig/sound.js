@@ -12,7 +12,7 @@ import crossed from '../../Sound/crossed.wav'; import patted from '../../Sound/p
 import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pines.wav'; import lift from '../../Sound/lift.wav';
 import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
-import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav';
+import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav'; import engine from '../../Sound/engine.wav'; import treads from '../../Sound/treads.wav';
 import recorded from 'voices';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
@@ -25,7 +25,7 @@ const LOOPS = [
   { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
-const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = 3;
+const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
 
@@ -93,11 +93,11 @@ function start() {
     hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode));
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); l.send = new GainNode(ctx, { gain: 0 }); l.out.connect(l.send).connect(space); play(l, l.made, 1); }));
     dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000, Q: 0 }); dull.connect(master);  // snow all round takes the top off
-    const other = await decode(passing), others = new GainNode(ctx, { gain: OTHERS }); others.connect(space);
-    near = Array.from({ length: PASSERS }, (_, i) => {
-      const source = new AudioBufferSourceNode(ctx, { buffer: other, loop: true }), out = new GainNode(ctx, { gain: 0 }), side = ctx.createStereoPanner(), far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0 });
+    const others = new GainNode(ctx, { gain: OTHERS }); others.connect(space);
+    near = await Promise.all(PASSERS.map(async (url, i) => {
+      const source = new AudioBufferSourceNode(ctx, { buffer: await decode(url), loop: true }), out = new GainNode(ctx, { gain: 0 }), side = ctx.createStereoPanner(), far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0 });
       source.connect(out).connect(far).connect(side).connect(master); side.connect(others); source.start(0, i * 1.3); return { source, out, side, far };
-    });
+    }));
     beds = await Promise.all(BEDS.map(async url => {
       const source = ctx.createBufferSource(), out = ctx.createGain(), side = ctx.createStereoPanner();
       Object.assign(source, { buffer: await decode(url), loop: true }); out.gain.value = 0; source.connect(out).connect(side).connect(dull); source.start();
@@ -157,12 +157,12 @@ export function hear(v, beside = []) {
 }
 
 // `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, where the
-// top is cut off, then loudness, side, speed and cut for each rider nearby, a count, and for each voice: which, loudness, side and speed.
+// top is cut off, then loudness, side, speed and cut for each rider nearby, the snowcats' engines and their tracks, a count, and for each voice: which, loudness, side and speed.
 export function around(v, share = 1) {
   if (!beds.length) return;
   beds.forEach((b, i) => b.out.gain.setTargetAtTime(v[i] * share, ctx.currentTime, 0.03));
   beds[2].side.pan.setTargetAtTime(v[3], ctx.currentTime, 0.1);
-  const t = ctx.currentTime, first = 5 + PASSERS * 4;
+  const t = ctx.currentTime, first = 5 + PASSERS.length * 4;
   dull.frequency.setTargetAtTime(v[4], t, 0.1);
   near.forEach((n, i) => {
     const [loud, side, speed, cut] = v.subarray(5 + i * 4, 9 + i * 4);

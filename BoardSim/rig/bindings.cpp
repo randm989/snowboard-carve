@@ -313,15 +313,17 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, 
 // The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
 // nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[6 + Ambience::passers * 4 + 16 * 4];
+    static double said[6 + (Ambience::passers + 2) * 4 + 16 * 4];
     air->music = menu.settings.music;
     air->hear(nearby(riders.get(), &company));
+    air->hearEngines(engines(riders->groomer.get(), sim.s.pos));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
     for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
     *p++ = air->liftPan;
     *p++ = air->cutoff;
     for (const Ambience::Passing& a : air->passing) for (double v : {a.loud * Ambience::passingGain, a.pan, a.pitch, a.cutoff}) *p++ = v;
+    for (double v : {air->engines.loud * Ambience::engineGain, air->engines.pan, air->engines.pitch, air->engines.cutoff, air->treads.loud * Ambience::treadGain, air->treads.pan, air->treads.pitch, air->treads.cutoff}) *p++ = v;
     *p++ = double(air->heard.size());
     for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
     air->heard.clear();
@@ -839,10 +841,17 @@ static ui::Canvas drawn;
 EXPORT(uiDraw) const ui::Vertex* uiDraw(double aspect) {
     drawn.clear(ui::Canvas::height * aspect);
     drawn.list = menu.draw(rideView(), aspect);
+    drawn.hung = menu.hung();
     if (looking && !menu.paused() && sim.s.fall != Fall::None) drawLookBack(drawn);
     return drawn.list.data();
 }
 EXPORT(uiCount) int uiCount() { return int(drawn.list.size()); }
+// The page has the painting named in words, this many times as wide as high.
+EXPORT(uiPainting) void uiPainting(double shape) { ui::paintings()[words] = shape; }
+// Where the paintings come in the list, and their names.
+EXPORT(uiHung) int uiHung() { return int(drawn.hung.size()); }
+EXPORT(uiHungAt) int uiHungAt(int i) { return int(drawn.hung[size_t(i)].at); }
+EXPORT(uiHungName) const char* uiHungName(int i) { return drawn.hung[size_t(i)].name.c_str(); }
 
 // ---------- for the page's own drawing, and tests ----------
 EXPORT(spot) double* spot() {  // whether the player chose one, and where
