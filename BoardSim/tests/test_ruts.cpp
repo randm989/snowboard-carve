@@ -72,7 +72,7 @@ int main() {
     const Felt shallow = cross(c, 60, 0, 10, 12, track(66, 0, 1.4, 0.13, 0.015)), slanted = cross(c, 60, 0, 10, 12, track(66, 0, 0.3, 0.13, 0.08));
     // A dent narrower than the board is long is felt only down to where the board would sink by itself.
     std::printf("load in g: fresh %.2f to %.2f, over a carve %.2f to %.2f, slowly %.2f to %.2f, a shallow one %.2f to %.2f, slanting %.2f to %.2f\n", fresh.least, fresh.most, square.least, square.most, slow.least, slow.most, shallow.least, shallow.most, slanted.least, slanted.most);
-    CHECK(square.most - square.least > 0.3 && square.end.fall == Fall::None && slanted.end.fall == Fall::None, "crossing a carve is felt, and nobody falls from one");
+    CHECK(square.most - square.least > 0.15 && square.most - square.least < 0.4 && square.end.fall == Fall::None && slanted.end.fall == Fall::None, "crossing a carve is felt but mostly soaked up, and nobody falls from one");
     CHECK(slow.most - slow.least < 0.8 * (square.most - square.least) && shallow.most - shallow.least < 0.85 * (square.most - square.least), "less when slower, less when shallower");
     CHECK(slanted.lean > 1.3 * fresh.lean, "one side of the board on a bank tips the rider: %.3f against %.3f rad", slanted.lean, fresh.lean);
     CHECK(square.jolt > 0.1 && fresh.jolt == 0, "a controller can tell: %.2f against %.2f", square.jolt, fresh.jolt);
@@ -112,6 +112,43 @@ int main() {
             if (run == 0) first = mean; else slowest = std::min(slowest, mean);
         }
         CHECK(slowest > 0.95 * first, "the fifth run down a line is as quick as the first: at least %.2f against %.2f m/s", slowest, first);
+    }
+    {   // Straight across, the board spans a trail and the rider glides over it, in deep snow too. The back foot makes it lighter still.
+        const struct { const char* name; Surface on; double wide, deep, tilts; } kinds[] = {{"groomed", surfaces::groomed, 0.11, 0.08, 1.5}, {"light", surfaces::powder, 0.11, 0.11, 1.8}, {"medium", surfaces::medium, 0.26, 0.17, 1.8}, {"deep", surfaces::deep, 0.26, 0.24, 2.5}};
+        for (const auto& k : kinds) {
+            double tilt[2] = {}, swing[2] = {};
+            bool up = true;
+            for (int back = 0; back < 2; ++back) {
+                auto snow = std::make_unique<Snow>();
+                BoardSim b;
+                Ground g = c.sample(60, 0);
+                snow->reset(g.point);
+                track(67, 0, 1.57, k.wide, k.deep)(*snow);
+                b.reset(g.point, onPlane({1, 0, 0}, g.normal), 9);
+                double least = 99, most = 0;
+                for (int i = 0; i < 1200 && b.s.pos.x < 70; ++i) {
+                    Ground bare = c.sample(b.s.pos.x, b.s.pos.y);
+                    bare.surface = k.on;
+                    g = snow->under(bare, b.s, b.tune, DT);
+                    b.step({0, 0, 0, 0, k.on.depth > 0 ? foreFor(b.s, k.on) : 0, false, back ? -1.0 : 0.0}, g, DT);
+                    snow->step(b.s, b.tune, g, c, DT);
+                    if (b.s.pos.x < 65) continue;
+                    tilt[back] = std::max(tilt[back], std::acos(std::min(1.0, dot(g.normal, bare.normal))) * 57.3);
+                    least = std::min(least, b.s.load / 9.81);
+                    most = std::max(most, b.s.load / 9.81);
+                }
+                swing[back] = most - least;
+                up = up && b.s.fall == Fall::None;
+            }
+            CHECK(up && tilt[0] < k.tilts && swing[0] < 0.35 && tilt[1] < 0.9 * tilt[0], "straight across a trail in %s snow the board tips %.1f degrees and the load moves by %.2f g, on the back foot %.1f and %.2f", k.name, tilt[0], swing[0], tilt[1], swing[1]);
+        }
+    }
+    {   // Nothing stays on a halfpipe's walls, and the floor between them keeps tracks as ever.
+        const Course p(CourseId::BigPark);
+        double wall = 0;
+        while (wall < 9 && p.sample(440, wall).normal.z > 0.6) wall += 0.05;
+        const Ground side = p.sample(440, wall), floor = p.sample(440, 0);
+        CHECK(side.surface.loose == 0 && side.surface.hold == 1 && !p.keepsTracks(side.point) && floor.surface.loose == 1 && p.keepsTracks(floor.point), "a pipe's wall is packed hard from %.1f m out, its floor is not", wall);
     }
     {   // Deep snow that somebody has packed is quicker, with nothing in the code that says so.
         const Course p(CourseId::Powder);

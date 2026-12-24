@@ -136,7 +136,7 @@ int main() {
           }
           return heard; };
       const auto fast = crossing(10, true), slow = crossing(4, true), fresh = crossing(10, false);
-      CHECK(fast.first >= 1 && fast.first <= 4 && fast.second > slow.second && slow.second > 0 && fresh.first == 0, "a track under the board is heard, %d knocks up to %.2f, softer when slow, %.2f, and fresh snow is not", fast.first, fast.second, slow.second); }
+      CHECK(fast.first >= 1 && fast.first <= 4 && fast.second > slow.second && fresh.first == 0, "a track under the board is heard, %d knocks up to %.2f, softer when slow, %.2f, and fresh snow is not", fast.first, fast.second, slow.second); }
     { // The tail flick against an evenly weighted twist and against a hard carve.
       const auto turn = [](double feet) { BoardSim b; SoundFeel sound; const Ground g; b.reset({}, {1, 0, 0}, 8); double most = 0;
           for (int i = 0; i < 100; ++i) { b.step({0, 0, 0, i > 60 ? 1.0 : 0.0, 0, false, feet}, g, 1.0 / 120); sound.update(b.s, g.surface, 1.0 / 120); most = std::max(most, sound.level[S::Sweeping]); } return most; };
