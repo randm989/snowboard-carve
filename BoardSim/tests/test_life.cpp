@@ -85,6 +85,17 @@ int main(int count, char** given) {
             return std::pair<double, int>{g.gusts.empty() ? 0 : g.gusts[0].strongest(), hits};
         };
         const auto stopped = sent(true), on = sent(false);
+        // The ink in one is redrawn twelve times a second, at any frame rate, and is soon gone.
+        for (int rate : {30, 60, 144}) {
+            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = 0;
+            int drawings = 0; size_t most = 0; double last = -1, oldest = 0;
+            for (int i = 0; i < rate * 4; ++i) {
+                g.update(flat, {60, 0, 0}, {1, 0, 0}, 1.0 / rate, [](double, double) { return 0.0; }, [](double, double, double, auto) {}, [](const auto&, double, const Vec3&) {});
+                if (g.drawing() != last) { last = g.drawing(); ++drawings; }
+                most = std::max(most, g.swirls.size()); for (const Gusts::Swirl& s : g.swirls) oldest = std::max(oldest, g.drawing() - s.born);
+            }
+            CHECK(drawings >= 47 && drawings <= 49 && most >= 2 && oldest < 1.2, "ink swirls at %d frames a second: %d drawings in 4 s, up to %d at once, gone within %.1f s", rate, drawings, int(most), oldest);
+        }
         CHECK(stopped.first < 0.05 && stopped.second > 4 && on.first > 0.6, "three rows of trees stop one (%.2f left, %d trees hit), open snow does not (%.2f)", stopped.first, stopped.second, on.first);
     }
     // Birds sit still for someone who does, and leave for someone who comes close.

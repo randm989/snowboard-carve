@@ -136,6 +136,7 @@ public:
             drawBird(b, f.crow, f.home.open);
         }
         drawHawk();
+        for (const Gusts::Swirl& s : gusts.swirls) drawSwirl(s);
         for (const Lump& l : lumps_) if (l.wait <= 0) drawLump(l);
         for (const Trail& t : trails_) for (const Lump& l : t.balls) if (away(l.pos.x, l.pos.y, rider_) < 45) drawLump(l);
         if (hare_.mode != Hare::Away) {
@@ -1139,6 +1140,41 @@ private:
     }
 
     // ---------- drawing ----------
+    // One stroke of a loaded brush, and the thin line that its loose hairs leave beside it. It is drawn from its tail on,
+    // and lifts off the paper the same way.
+    void drawSwirl(const Gusts::Swirl& s) {
+        const double since = gusts.drawing() - s.born, t = since / s.life;
+        const Vec3 at = s.at + s.vel * since, eye = rider_ - way_ * 5;
+        const Vec3 look = unit(Vec3{at.x - eye.x, at.y - eye.y, 0}), right = Vec3{-look.y, look.x, 0} * s.side;
+        const double base = ground(at.x, at.y) + s.high, lead = 0.42;
+        const int frame = int(std::lround(since * 12));
+        const auto spot = [&](double u, double wider) {
+            // Drawn anew each time, so no two drawings of it are quite the same.
+            const double shake = 0.05 * s.size * std::sin(u * 9 + frame * 2.4 + s.seed % 7);
+            if (u < lead) { const double k = 1 - u / lead; return right * (-s.run * k) + Vec3{0, 0, wider + shake + 0.4 * s.size * std::sin(k * 5.5) * k}; }
+            const double k = (u - lead) / (1 - lead), turn = k * s.turns * 6.283, r = s.size * (1 - 0.72 * k) - wider;
+            return right * (1.75 * r * std::sin(turn) + 0.9 * s.size * k) + Vec3{0, 0, s.size - r * std::cos(turn) + shake};
+        };
+        for (int line = 0; line < 2; ++line) {
+            const double late = line * 0.1, from = ease((t - 0.38 - late) / 0.62), to = ease((t + 0.16 - late) / 0.6);
+            if (to - from < 0.03) continue;
+            const double wide = (line ? 0.025 : 0.08) * (0.6 + 0.5 * s.size), wider = line ? 0.16 * s.size : 0;
+            const int parts = 26;
+            Vec3 a, b;
+            for (int i = 0; i <= parts; ++i) {
+                const double k = double(i) / parts, u = from + (to - from) * k;
+                const Vec3 p = spot(u, wider), along = spot(std::min(1.0, u + 0.01), wider) - spot(std::max(0.0, u - 0.01), wider);
+                const Vec3 over = unit(cross(look, along));
+                const double w = wide * std::pow(std::max(0.0, std::sin(3.1416 * std::pow(k, 1.5))), 0.8) * (0.8 + 0.2 * std::sin(u * 31 + s.seed % 11 + frame));
+                const Vec3 mid{at.x + p.x, at.y + p.y, base + p.z}, a1 = mid + over * w, b1 = mid - over * w;
+                if (i) { face(a, b, b1, look * -1, 0.02); face(a, b1, a1, look * -1, 0.02); }
+                a = a1; b = b1;
+            }
+        }
+    }
+    static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
+    static double ease(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+
     void face(Vec3 a, Vec3 b, Vec3 c, const Vec3& out, double tone) {
         Vec3 n = cross(b - c, a - c);
         const double l = length(n);

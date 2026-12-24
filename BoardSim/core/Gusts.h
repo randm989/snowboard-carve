@@ -33,6 +33,7 @@ public:
         double strongest() const { return *std::max_element(power.begin(), power.end()); }
         double mean() const { double v = 0; for (double p : power) v += p; return v / lanes; }
         double kept = 0, look = 0;      // the share of it that the trees round here keep off, and s until it is worked out again
+        double swirl = 0;               // s until it draws the next one
         double born = 0, run = 0;       // how strong it has been at most, and how far it has come, m
         std::array<double, lanes> due{};
     };
@@ -44,9 +45,15 @@ public:
     // h above the foot moves by lean * h * h.
     struct Shaken { double x = 0, y = 0, leanX = 0, leanY = 0; };
     std::array<Shaken, shakes> shaken{};
+    // Black ink that the wind draws in the air inside a gust: a line that runs along it and curls up, there for about
+    // ten drawings. Everything about it holds still between drawings, twelve a second, whatever the frame rate.
+    struct Swirl { Vec3 at, vel; double born = 0, life = 1, high = 0.5, size = 1, turns = 1.3, run = 3, side = 1; uint32_t seed = 0; };
+    static constexpr int mostSwirls = 9;
+    std::vector<Swirl> swirls;
+    double drawing() const { return std::floor(clock_ * 12) / 12; }  // when the drawing that shows now was made, s
     int started = 0;                    // for tests: how many ever grew to something
 
-    void clear() { gusts.clear(); haze.clear(); floats_.clear(); shaken = {}; swings_ = {}; wait_ = random(2, 6); }
+    void clear() { gusts.clear(); haze.clear(); floats_.clear(); swirls.clear(); shaken = {}; swings_ = {}; wait_ = random(2, 6); }
     void now() { wait_ = 0; sure_ = true; }
 
     // Once a frame. shelter(x, y) is the share of the wind that trees round a spot keep off, 0 to 1.
@@ -66,6 +73,8 @@ public:
             gusts[i] = gusts.back();
             gusts.pop_back();
         }
+        for (Gust& g : gusts) swirl(g, way, dt);
+        for (size_t i = 0; i < swirls.size();) if (drawing() - swirls[i].born < swirls[i].life) ++i; else { swirls[i] = swirls.back(); swirls.pop_back(); }
         drift(course, dt);
         sway(dt);
     }
@@ -173,6 +182,27 @@ private:
                 glint(at + Vec3{random(-1.2, 1.2), random(-1.2, 1.2), 0}, g.way * (going * random(0.6, 1.0)), random(0.1, 1.0), random(0.4, 1.7) * p, course);
             }
         }
+    }
+
+    void swirl(Gust& g, const Vec3& way, double dt) {
+        if ((g.swirl -= dt) > 0) return;
+        const int lane = 1 + int(random() * (lanes - 2));
+        const double p = g.power[size_t(lane)];
+        g.swirl = random(0.12, 0.42);
+        if (p < 0.35 || int(swirls.size()) >= mostSwirls) return;
+        const Vec3 side{-g.way.y, g.way.x, 0};
+        Swirl s;
+        s.at = g.at + side * ((lane - (lanes - 1) / 2.0) * 2 * g.half / (lanes - 1)) - g.way * random(0, 7);
+        s.vel = g.way * ((tune.slow + tune.fast * p) * 0.8);
+        s.born = drawing();
+        s.life = random(8, 13) / 12;
+        s.high = random(0.2, 1.1);
+        s.size = random(0.45, 1.0) * (0.6 + 0.5 * p);
+        s.turns = random() < 0.25 ? 0.4 : random(0.8, 1.45);  // some only lift at the end
+        s.run = random(2.8, 5.5);
+        s.side = way.x * g.way.y - way.y * g.way.x >= 0 ? 1 : -1;  // to the rider's right, or left
+        s.seed = seed_;
+        swirls.push_back(s);
     }
 
     void add(const Vec3& at, const Vec3& vel, double high, double up, double wide, double life, bool shines, const Course& course) {
