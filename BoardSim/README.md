@@ -63,6 +63,15 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Riding the lift
+
+Glide between the ropes at the bottom of a chairlift, at any speed you could stop from, and it takes you up. Nobody has to stop first and nothing on screen says so. Cross or Space skips to the top once you sit; the lean and twist sticks look round. A ride that begins at the top of a lift sets no best time. Lessons leave the lift out.
+
+- `core/Lift.h` is where a lift stands and where each chair, and each passer-by in one, is at a time. Everything follows from one clock, so friends see the same chairs.
+- `core/LiftRide.h` takes the rider over: `step()` before each step of the ride, and the host leaves out its own while that says true. It also chooses the chair, shares it with a stranger or a friend, moves the camera (`look()`) and does the skip.
+- Each course says where its lift goes in `core/Courses.h`, the open mountain in `core/Mountain.h`. The Impossible's is closed.
+- To try it in the page's console: `rig.sim.rideToLift()` sends a scripted rider down a level and in. Tests: `test_lift`.
+
 ## Christmas lights
 
 `core/TreeLights.h` picks the trees that wear lights in December: near the start, the finish and the lift, and in groups along a run. The numbers at its top say how many, and `woodsShare` lights the woods as well. `Look/bulbs.hlsl` draws a bulb. `core/BulbSpots.h` says where they hang on each tree model and is made by `tools/hang_lights.py`. To see them in another month, start the game with `-lights` or the page with `#month=12`; `-nolights` or `#month=1` takes them down. Tests: `test_lights`.

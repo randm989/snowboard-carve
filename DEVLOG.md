@@ -262,6 +262,18 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** The first cats were so black that they read as holes in the picture, and their lamps hardly showed on pale paper. Both only came out in pictures, not in tests. Real corduroy is also too fine to draw: the ridges are about a hand wide here, and further off they are turned into broad brush strokes, or they would flicker.
 
+## 21. Taking the lift back up
+
+**What.** Ride past the finish, glide between two ropes, and a chair scoops you up. It carries you back beside the run, over the tracks you have just made, and sets you down at the top. A button skips the trip. Nothing on screen tells you any of this.
+
+**Why.** The chairlift had been scenery since the first levels. The designer wanted moments where a player thinks "how nice that somebody thought of this", and this was the example.
+
+**The hard part was stopping.** The game has no clean way to stand still yet, so asking people to stop at a lift would have made the surprise a chore. Instead the lift works out, among the chairs on their way, which one you can meet by braking like a person would, and does the last few metres for you.
+
+**What went wrong.** The chairs on the open mountain hung so low that riders dragged their boards through the snow. One tower too close to a station put a kink in the cable that jolted everybody. The big park's halfpipe ran so close to the finish that nobody could get out of it to the lift, so it is 54 m shorter now.
+
+**A detail worth showing.** Some chairs already have somebody in them. They shuffle in, ride up beside you, look over now and then, and slide off their own way at the top.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
