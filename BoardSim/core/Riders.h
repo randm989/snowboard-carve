@@ -2,8 +2,8 @@
 // dependency. Each one is a real BoardSim ridden with a player's inputs, so their turns, falls,
 // spray and tracks come from the same physics as the player's.
 //
-// A person is a few numbers (Nature) that traits push up or down, and a state that changes on the
-// way (energy and heart). How they ride is worked out from both every few seconds, so a tired
+// A person is one of the hill's regulars (Regulars.h): a few numbers (Nature) that traits push up or down, clothes and
+// a voice, always the same. On top comes a state that changes on the way (energy and heart). How they ride is worked out from both every few seconds, so a tired
 // reckless rider and a tired careful one behave differently without either being written down.
 //
 // They read the player and steer away. They touch the player's ride only through `struck`, which
@@ -11,27 +11,18 @@
 #pragma once
 #include "Groomer.h"
 #include "Pilot.h"
+#include "Regulars.h"
 #include "RiderFigure.h"
 #include "RiderSnow.h"
 #include "TrailRider.h"
 #include "Trails.h"
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 
 namespace board {
 
-// What stays the same about somebody, each 0 to 1.
-struct Nature {
-    double skill = 0.5;   // how well they ride
-    double nerve = 0.5;   // 0 careful, 1 reckless
-    double turns = 0.5;   // 0 points it straight down, 1 carves from side to side
-    double air = 0.1;     // how much they like to jump
-    double rest = 0.3;    // how often they stop
-    double show = 0.2;    // how much it matters who is watching
-};
-
-enum class Trait { Beginner, Experienced, Reckless, Cautious, Straightliner, Carver, Jumper, Dawdler, ShowOff, Count };
 enum class Mood { Settled, Energized, Tired, Nervous, InTheZone, Count };
 
 inline const char* nameOf(Trait t) {
@@ -70,6 +61,7 @@ struct Part {
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     int scarf = -1;        // from Scarves.h, or none
+    Regular self;          // who they are, from Regulars::named
 };
 
 class Riders {
@@ -97,7 +89,11 @@ public:
     static constexpr int player = 0;  // in trails
 
     struct Person {
-        int id = 0;
+        int id = 0;            // new each time somebody turns up
+        int who = 0;           // the same whenever it is the same person, as in Regulars.h
+        Manner manner = Manner::Mellow;
+        int voice = 0;         // of those who recorded that manner
+        double pitch = 1;
         Nature nature;
         std::vector<Trait> traits;
         double energy = 0.7, heart = 0.7;  // tired to fresh, shaken to sure
@@ -165,6 +161,7 @@ public:
     void reset(const State& s, bool alone = false) {
         people_.clear();
         leaving_.clear();
+        seen_.clear();
         events.clear();
         keepLine();
         trails.clear(true);
@@ -186,7 +183,7 @@ public:
     }
     // Somebody with a part to play, at x, y. Returns their id. Call it after reset, which sends them away again.
     int bring(double x, double y, const Part& part) {
-        auto made = somebody();
+        auto made = somebody(part.self);
         Person& p = *made;
         p.part = std::make_unique<Part>(part);
         p.traits.clear();
@@ -218,7 +215,7 @@ public:
         trails.relay();
         struck = false;
         nudge = 0;
-        for (size_t i = 0; i < people_.size();) if (people_[i]->part) ++i; else if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) drop(i); else ++i;
+        for (size_t i = 0; i < people_.size();) if (people_[i]->part) ++i; else if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) { const int who = people_[i]->who; drop(i); seen_.erase(who); } else ++i;  // and those who had to go are the first to come back
         leaving_.clear();
     }
 
@@ -306,6 +303,8 @@ private:
     bool alone_ = false;
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
     int next_ = 1;
+    std::map<int, double> seen_;  // when each of the regulars was last here, in turns
+    double turn_ = 0;
     uint32_t luck_;
 
     double random() { luck_ = luck_ * 1664525u + 1013904223u; return double(luck_ >> 8) / 16777216.0; }
@@ -321,6 +320,7 @@ private:
         const int id = people_[i]->id;
         for (auto& p : people_) if (p->leader == id) { p->leader = -1; p->pupil = false; }
         trails.forget(id);
+        seen_[people_[i]->who] = ++turn_;
         if (people_[i]->seen) leaving_.push_back(std::move(people_[i]));
         people_[i] = std::move(people_.back());
         people_.pop_back();
@@ -405,67 +405,44 @@ private:
     }
 
     // ---------- people ----------
-    void mark(Person& p, Trait t) {
-        Nature& n = p.nature;
-        switch (t) {
-        case Trait::Beginner: n.skill *= 0.35; n.turns += 0.1; n.rest += 0.3; n.air = 0; break;
-        case Trait::Experienced: n.skill = 0.75 + 0.25 * n.skill; break;
-        case Trait::Reckless: n.nerve = 0.8 + 0.2 * n.nerve; n.rest *= 0.4; break;
-        case Trait::Cautious: n.nerve *= 0.3; n.air *= 0.3; break;
-        case Trait::Straightliner: n.turns *= 0.1; n.nerve += 0.2; break;
-        case Trait::Carver: n.turns = 0.9; n.skill += 0.15; break;
-        case Trait::Jumper: n.air = 0.9; n.skill += 0.1; break;
-        case Trait::Dawdler: n.rest = 0.9; n.nerve *= 0.7; break;
-        case Trait::ShowOff: n.show = 0.95; n.air += 0.3; break;
-        case Trait::Count: break;
-        }
-        for (double* v : {&n.skill, &n.nerve, &n.turns, &n.air, &n.rest, &n.show}) *v = part(*v);
-        p.traits.push_back(t);
-    }
     bool is(const Person& p, Trait t) const { return std::find(p.traits.begin(), p.traits.end(), t) != p.traits.end(); }
 
-    std::unique_ptr<Person> somebody() {
+    // Whose turn it is to turn up: those who have not been here since the last reset, always in the same order, then
+    // whoever has been away for longest. So after every restart the same people are about. `quick`: somebody who
+    // can come past from behind.
+    const Regular& nextUp(bool quick) const {
+        const auto& all = Regulars::of(Regulars::band(hardness()));
+        const Regular* best = nullptr;
+        double least = 1e18;
+        for (const Regular& r : all) {
+            const auto seen = seen_.find(r.who);
+            double turn = seen == seen_.end() ? 0 : seen->second;
+            for (auto& p : people_) if (p->who == r.who) turn += 1e12;  // twins only on a very crowded hill
+            if (quick && (r.nature.skill < 0.5 || r.nature.nerve < 0.4)) turn += 1e6;
+            if (turn < least) { least = turn; best = &r; }
+        }
+        return *best;
+    }
+    std::unique_ptr<Person> somebody(const Regular& r) {
         auto made = std::make_unique<Person>();
         Person& p = *made;
         p.id = next_++;
         p.luck = uint32_t(p.id) * 2654435761u ^ luck_;
         p.random();
-        const double hard = hardness();
-        p.nature = {part(0.35 + 0.45 * hard + p.random(-0.2, 0.2)), p.random(0.25, 0.75), p.random(0.3, 0.75), p.random(0, 0.25), p.random(0.1, 0.5), p.random(0, 0.4)};
-        // One trait for how good they are, perhaps, one for how they ride, and now and then an odd one.
-        const double skill = p.random();
-        if (skill < 0.55 - 0.9 * hard) mark(p, Trait::Beginner); else if (skill > 0.85 - 0.45 * hard) mark(p, Trait::Experienced);
-        const double heart = p.random();
-        if (heart < 0.25) mark(p, Trait::Reckless); else if (heart < 0.5 - 0.2 * hard) mark(p, Trait::Cautious);
-        const bool new_ = is(p, Trait::Beginner);
-        const double way = p.random();
-        if (way < 0.2) mark(p, Trait::Straightliner); else if (way < 0.45 && !new_) mark(p, Trait::Carver);
-        const double odd = p.random();
-        if (odd < 0.25 && !new_) mark(p, Trait::Jumper); else if (odd < 0.4) mark(p, Trait::Dawdler); else if (odd < 0.52) mark(p, Trait::ShowOff);
+        p.who = r.who;
+        p.manner = r.manner;
+        p.voice = r.voice;
+        p.pitch = r.pitch;
+        p.nature = r.nature;
+        p.traits = r.traits;
+        p.outfit = r.outfit;
         if (course.id == CourseId::TreeRun) { p.nature.skill = std::max(p.nature.skill, 0.9); p.nature.nerve = std::min(p.nature.nerve, 0.6); }  // only those who can
+        // How they feel today.
         p.energy = p.random(0.2, 1);
         p.heart = part(p.random(0.45, 1) + 0.2 * (p.nature.nerve - 0.5));
-        dress(p);
-        p.animator = rider::Animator(p.random() < 0.35, 12);
+        p.animator = rider::Animator(r.goofy, 12);
         p.animator.scarf = p.animator.lively = false;  // those are the player's
         return made;
-    }
-    // Clothes say a little about who is in them.
-    void dress(Person& p) {
-        using rider::Outfit;
-        Outfit& o = p.outfit;
-        const double pale = p.random(0.48, 0.6), dark = p.random(0.05, 0.16);
-        const bool light = p.random() < 0.45;
-        o.jacket = light ? pale : dark;
-        o.trousers = p.random() < 0.8 ? (light ? dark : pale) : (light ? 0.42 : 0.2);
-        o.hatTone = p.random() < 0.5 ? 0.06 : 0.55;
-        o.boardTone = p.random(0.04, 0.3);
-        o.tall = p.random(0.92, 1.05);
-        o.broad = p.random(0.93, 1.1);
-        o.hat = p.nature.skill < 0.3 || p.nature.nerve < 0.3 ? Outfit::Helmet : Outfit::Hat(int(p.random(0, 3.99)));
-        o.cut = p.nature.air > 0.5 ? (p.random() < 0.5 ? Outfit::Baggy : Outfit::Long) : Outfit::Cut(int(p.random(0, 3.99)));
-        o.pattern = int(p.random(0, 3.99));
-        o.pack = p.random() < 0.18;
     }
 
     bool clear(double x, double y, double room) const {
@@ -478,9 +455,10 @@ private:
     }
 
     // Somebody new near x. `waiting`: sitting there with the board already on.
-    Person* arrive(double x, bool waiting) {
+    Person* arrive(double x, bool waiting, bool quick = false) { return arrive(x, waiting, nextUp(quick)); }
+    Person* arrive(double x, bool waiting, const Regular& self) {
         x = clamp(x, 1, bottom() - 5);
-        auto made = somebody();
+        auto made = somebody(self);
         Person& p = *made;
         if (course.mountain) {
             const Mountain& m = *course.mountain;
@@ -524,37 +502,26 @@ private:
         p.before = g.point;
         steerWith(p);
         if (waiting) { settle(p, true); p.wait = p.random(1.5, 26); }
+        seen_[p.who] = ++turn_;
         people_.push_back(std::move(made));
         return people_.back().get();
     }
 
     // A teacher with children in tow, all in one line.
     void lesson(double x) {
-        Person* t = arrive(x, false);
+        Person* t = arrive(x, false, Regulars::teacher());
         if (!t) return;
         const int id = t->id;
-        t->traits.clear();
-        t->nature = {0.95, 0.35, 0.8, 0, 0.1, 0.1};
-        mark(*t, Trait::Experienced);
         t->teacher = true;
         t->energy = 0.8;
         t->heart = 0.95;
-        t->outfit = {1.0, 1.0, 0.07, 0.56, 0.55, 0.1, rider::Outfit::Beanie, rider::Outfit::Plain, 1, true};
         plan(*t);
         steerWith(*t);
         for (int k = 0; k < 3; ++k) {
-            Person* c = arrive(x - 4.0 * (k + 1), false);
+            Person* c = arrive(x - 4.0 * (k + 1), false, Regulars::pupil(k));
             if (!c) continue;
-            c->traits.clear();
-            c->nature = {0.42, 0.4, 0.5, 0, 0.1, 0.5};
-            mark(*c, Trait::Cautious);
             c->leader = id;
             c->pupil = true;
-            c->outfit.tall = random(0.66, 0.76);
-            c->outfit.broad = 1.12;
-            c->outfit.hat = rider::Outfit::Helmet;
-            c->outfit.cut = rider::Outfit::Puffy;
-            c->outfit.pack = false;
             const Person& teacher = *find(id);
             const double at = teacher.sim.s.pos.x - 4.0 * (k + 1), y = lane(teacher, at);
             const Ground g = course.sample(at, y);
@@ -1053,7 +1020,7 @@ private:
         }
         // Slower ones turn up ahead, to be caught up with. Faster ones come past from behind.
         const bool behind = me_.pos.x > 60 && random() < 0.4;
-        Person* p = arrive(behind ? me_.pos.x - random(48, 66) : me_.pos.x + random(tune.far, tune.farther), false);
+        Person* p = arrive(behind ? me_.pos.x - random(48, 66) : me_.pos.x + random(tune.far, tune.farther), false, behind);
         if (!p) return;
         if (me_.pos.x + tune.far > bottom() - 40 && !behind) { drop(people_.size() - 1); return; }
         if (behind) {

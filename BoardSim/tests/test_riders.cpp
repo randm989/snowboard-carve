@@ -4,6 +4,7 @@
 #include "../core/Riders.h"
 #include <chrono>
 #include <cstdio>
+#include <set>
 #include <cstring>
 #include <map>
 using namespace board;
@@ -111,6 +112,58 @@ static double fastest(CourseId id) {
     return top;
 }
 
+// Everything about somebody that should never change.
+static std::string profile(const Riders::Person& p) {
+    const rider::Outfit& o = p.outfit;
+    char text[256];
+    std::snprintf(text, sizeof text, "%s %d %.2f, %.3f %.3f %.3f %d %d %d %d", nameOf(p.manner), p.voice, p.pitch, o.jacket, o.trousers, o.tall, o.hat, o.cut, o.pattern, o.pack);
+    std::string all = text;
+    for (Trait t : p.traits) all += std::string(" ") + nameOf(t);
+    return all;
+}
+
+// The same people after every restart, in a new game too, each with the same clothes, ways and voice.
+static void sameFaces(CourseId id) {
+    std::map<int, std::string> known;
+    std::set<int> crew;
+    int changed = 0, twins = 0, met = 0, strangers = 0;
+    for (int game = 0; game < 2; ++game) {
+        Course course(id, 1);
+        Riders riders(course);
+        Snow snow;
+        for (int k = 0; k < 4; ++k) {
+            BoardSim sim;
+            const Ground at = course.sample(5, course.startY);
+            sim.reset(at.point, onPlane({1, 0, 0}, at.normal), 2);
+            riders.reset(sim.s);
+            std::set<int> now;
+            for (auto& p : riders.people()) now.insert(p->who);
+            if (!game && !k) crew = now;
+            for (int who : now) strangers += !crew.count(who);
+            Pilot pilot(course, Skill{"p", 0.12, 0.010, 6, 0.85, 0.8, 8, 1.1, 2, 0}, unsigned(k + 1 + 10 * game));
+            for (int i = 0; i < 120 * 25 * (k + 1); ++i) {  // away for longer each time, so that others come and go
+                const Ground g = course.sample(sim.s.pos.x, sim.s.pos.y);
+                sim.step(pilot(sim.s, 1.0 / 120), g, 1.0 / 120);
+                riders.step(sim.s, sim.tune, g, snow, 1.0 / 120);
+                if (i % 2) continue;
+                riders.draw(snow, sim.s.pos, {1, 0, 0}, 1.0 / 60);
+                riders.events.clear();
+                std::set<int> here;
+                for (auto& p : riders.people()) {
+                    twins += !here.insert(p->who).second;
+                    const auto was = known.emplace(p->who, profile(*p));
+                    met += was.second;
+                    changed += was.first->second != profile(*p);
+                }
+            }
+        }
+    }
+    std::printf("  %s: %d people met over eight rides, %d there at the start of each\n", levelOf(id).name, met, int(crew.size()));
+    CHECK(changed == 0, "everybody keeps their clothes, ways and voice");
+    CHECK(twins == 0, "nobody is in two places at once");
+    CHECK(strangers <= int(crew.size()), "the same people are about after a restart");
+}
+
 int main(int argc, char** argv) {
     std::vector<uint8_t> data(1 << 25);
     FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb");
@@ -141,6 +194,7 @@ int main(int argc, char** argv) {
         const double top = fastest(id);
         std::printf("  %s, fastest anybody went over eight returns: %.1f m/s\n", levelOf(id).name, top);
         CHECK(top < 25, "nobody gets faster and faster");
+        sameFaces(id);
     }
     std::printf(failed ? "\n%d FAILED\n" : "\nall good\n", failed);
     return failed != 0;

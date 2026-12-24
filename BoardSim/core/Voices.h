@@ -1,7 +1,8 @@
 // Lets the other people on the hill speak: "you okay?" after a fall, a cheer for a landed spin, "on your
 // left" before they come past. Standard C++17, no engine dependency.
 //
-// It reads Riders and the player's state and picks from VoiceLines.h. Most of what happens passes without a
+// It reads Riders and the player's state and picks from VoiceLines.h. Whose voice somebody has is part of who they are
+// (Regulars.h), so it is never chosen here. Most of what happens passes without a
 // word: people are heard only when near, one at a time, with long pauses between, and nobody starts while the
 // player is fighting for balance, so the board's own warnings are never covered.
 //
@@ -55,19 +56,6 @@ public:
     static std::string clip(int line, int voice) {
         const VoiceLine& l = voiceLines[line];
         return std::string(nameOf(l.manner)) + "_" + char('a' + voice) + "_" + nameOf(l.say) + "_" + std::to_string(numberOf(line));
-    }
-
-    static Manner mannerOf(const Riders::Person& p) {
-        const auto has = [&](Trait t) { return std::find(p.traits.begin(), p.traits.end(), t) != p.traits.end(); };
-        if (p.teacher) return Manner::Teacher;
-        if (p.pupil || has(Trait::Beginner)) return Manner::Learner;
-        if (has(Trait::ShowOff) || has(Trait::Jumper)) return Manner::Showy;
-        if (has(Trait::Reckless) || has(Trait::Straightliner)) return Manner::Keen;
-        if (has(Trait::Cautious) || p.mood() == Mood::Nervous) return Manner::Worrier;
-        if (has(Trait::Experienced) || has(Trait::Carver)) return Manner::Mellow;
-        if (has(Trait::Dawdler)) return Manner::Learner;
-        static constexpr Manner others[] = {Manner::Keen, Manner::Mellow, Manner::Worrier};
-        return others[p.id % 3];
     }
 
     void reset() {
@@ -248,16 +236,14 @@ private:
         Slot* slot = nullptr;
         for (Slot& s : slots) { if (s.busy > 0 && s.who == p.id) return false; if (s.left <= 0 && !slot) slot = &s; }
         if (!slot) return false;
-        const Manner manner = mannerOf(p);
         const Mood mood = p.mood();
         const Feel feel = mood == Mood::Tired ? Feel::Tired : mood == Mood::Nervous ? Feel::Nervous : mood == Mood::Settled ? Feel::Any : Feel::High;
         // The one not heard for longest, and what fits the mood before what anybody could say.
-        const int voice = (p.id * 7 / 3) % voicesEach;
         int best = -1;
         double age = 0;
         for (int i = 0; i < voiceLineCount; ++i) {
             const VoiceLine& l = voiceLines[i];
-            if (l.manner != manner || l.say != what || (l.feel != Feel::Any && l.feel != feel)) continue;
+            if (l.manner != p.manner || l.say != what || (l.feel != Feel::Any && l.feel != feel)) continue;
             const auto last = used_.find(i);
             const double a = (last == used_.end() ? 1e6 : clock_ - last->second) * (l.feel == Feel::Any ? 1 : 1.5) * random(0.8, 1);
             if (a > age) { age = a; best = i; }
@@ -268,9 +254,9 @@ private:
         used_[best] = spoke_[p.id] = clock_;
         ++slot->serial;
         slot->line = best;
-        slot->voice = voice;
+        slot->voice = p.voice;
         slot->who = p.id;
-        slot->pitch = 0.95 + 0.1 * grow::chance(p.id, 11, 5);  // two people with the same voice are still two people
+        slot->pitch = p.pitch;
         slot->left = longest;
         slot->busy = 1 + 0.09 * double(std::string(voiceLines[best].words).size());
         slot->loud = 0;

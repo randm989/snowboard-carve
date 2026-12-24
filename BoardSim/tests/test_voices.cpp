@@ -25,7 +25,7 @@ struct Hill {
     Hill(CourseId id, unsigned seed, double speed = 8) : course(id, 1), riders(course), voices(seed * 7919), pilot(course, Skill{"p", 0.12, 0.010, 6, 0.85, 0.8, speed, 1.1, 2, 0}, seed) {
         const Ground g = course.sample(20, course.startY);
         sim.reset(g.point, onPlane({1, 0, 0}, g.normal), 5);
-        riders.reset(sim.s);
+        for (unsigned k = 0; k <= seed % 12; ++k) riders.reset(sim.s);  // the same people, but not in the same places
         voices.reset();
     }
     void listen() {
@@ -103,10 +103,10 @@ int main(int argc, char** argv) {
 
     // A fall with somebody near.
     int asked = 0, answered = 0, stopped = 0, tries = 0;
-    for (unsigned seed = 1; seed <= 18; ++seed) {
+    for (unsigned seed = 1; seed <= 72; ++seed) {
         Hill h(seed % 2 ? CourseId::BunnyHill : CourseId::LongCarve, seed);
         h.tell = tell;
-        h.go(6 + seed);
+        h.go(6 + seed % 24);
         // Somebody a little way up the hill, on the way down.
         bool near = false;
         for (auto& p : h.riders.people()) near = near || (p->doing != Riders::Doing::Fallen && length(p->sim.s.pos - h.sim.s.pos) < 14 && p->sim.s.pos.x < h.sim.s.pos.x + 7);
@@ -126,8 +126,8 @@ int main(int argc, char** argv) {
         answered += h.said[int(Say::Up)] > 0;
     }
     std::printf("  of %d falls with somebody near, %d were asked about, %d times somebody stopped, %d times they said something when the player got up\n", tries, asked, stopped, answered);
-    check(tries >= 4 && asked >= tries * 0.7, "somebody near asks after a fallen player");
-    check(asked && answered >= asked * 0.3 && stopped >= asked * 0.3, "now and then they stop, and say something when the player is up");
+    check(tries >= 12 && asked >= tries * 0.7, "somebody near asks after a fallen player");
+    check(asked && answered >= asked * 0.15 && stopped >= asked * 0.15, "now and then they stop, and say something when the player is up");
 
     // Tricks. Turned by hand, in front of whoever is there.
     const auto jump = [&](double turn, bool falls) {

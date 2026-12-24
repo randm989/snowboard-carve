@@ -1,0 +1,183 @@
+// The people who ride here, as fixed as characters in a book: how somebody rides, what they wear, how they talk and
+// whose voice they have all come from one number, `who`, and nothing else. So they are the same person after every
+// restart, on every level and on every machine. What changes from one meeting to the next, how tired or shaken they
+// are and what they do, is in Riders.h. Standard C++17, no engine dependency.
+//
+// Hills of about the same difficulty share their regulars. Changing anything in `make` changes who they all are.
+#pragma once
+#include "Mountain.h"
+#include "RiderFigure.h"
+#include "VoiceLines.h"
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace board {
+
+// What stays the same about somebody, each 0 to 1.
+struct Nature {
+    double skill = 0.5;   // how well they ride
+    double nerve = 0.5;   // 0 careful, 1 reckless
+    double turns = 0.5;   // 0 points it straight down, 1 carves from side to side
+    double air = 0.1;     // how much they like to jump
+    double rest = 0.3;    // how often they stop
+    double show = 0.2;    // how much it matters who is watching
+};
+
+enum class Trait { Beginner, Experienced, Reckless, Cautious, Straightliner, Carver, Jumper, Dawdler, ShowOff, Count };
+
+struct Regular {
+    int who = 0;
+    Nature nature;
+    std::vector<Trait> traits;
+    rider::Outfit outfit;
+    bool goofy = false;
+    Manner manner = Manner::Mellow;
+    int voice = 0;       // which of the two people who recorded that manner
+    double pitch = 1;    // two people with the same voice are still two people
+    bool is(Trait t) const { return std::find(traits.begin(), traits.end(), t) != traits.end(); }
+};
+
+class Regulars {
+public:
+    static constexpr int bands = 6, each = 24;  // by how hard the hill is, and how many know such a hill
+
+    static int band(double hard) { return std::max(0, std::min(bands - 1, int(hard * (bands - 1) + 0.5))); }
+
+    // Everybody who rides hills of that kind. The first ones are those met first.
+    static const std::vector<Regular>& of(int band) {
+        static const auto all = [] {
+            std::array<std::vector<Regular>, bands> made;
+            for (int b = 0; b < bands; ++b) {
+                int same[int(Manner::Count)] = {};
+                for (int i = 0; i < each; ++i) {
+                    Regular r = make(b * 100 + i + 1, double(b) / (bands - 1));
+                    // Voices are dealt out in turn, so that those who sound alike are as few and as far apart as can be.
+                    const int nth = same[int(r.manner)]++;
+                    static constexpr double pitches[] = {1, 0.94, 1.06, 0.97, 1.03};
+                    r.voice = nth % voicesEach;
+                    r.pitch = pitches[nth / voicesEach % 5];
+                    made[size_t(b)].push_back(std::move(r));
+                }
+            }
+            return made;
+        }();
+        return all[size_t(band)];
+    }
+
+    // The teacher of the class on the easy hills, and the children in it.
+    static Regular teacher() {
+        Regular r;
+        r.who = 901;
+        r.nature = {0.95, 0.35, 0.8, 0, 0.1, 0.1};
+        mark(r, Trait::Experienced);
+        r.outfit = {1.0, 1.0, 0.07, 0.56, 0.55, 0.1, rider::Outfit::Beanie, rider::Outfit::Plain, 1, true};
+        r.manner = Manner::Teacher;
+        return r;
+    }
+    static Regular pupil(int nth) {
+        Regular r = make(902 + nth, 0);
+        r.traits.clear();
+        r.nature = {0.42, 0.4, 0.5, 0, 0.1, 0.5};
+        mark(r, Trait::Cautious);
+        static constexpr double tall[] = {0.7, 0.75, 0.66};
+        r.outfit.tall = tall[nth % 3];
+        r.outfit.broad = 1.12;
+        r.outfit.hat = rider::Outfit::Helmet;
+        r.outfit.cut = rider::Outfit::Puffy;
+        r.outfit.pack = false;
+        r.manner = Manner::Learner;
+        r.voice = nth % voicesEach;
+        r.pitch = nth < voicesEach ? 1.06 : 1.1;
+        return r;
+    }
+    // Somebody with a name, as in a mission: the same name is the same person, wherever they turn up.
+    static Regular named(const char* name, Manner manner, int voice) {
+        uint32_t h = 2166136261u;
+        for (const char* c = name; *c; ++c) h = (h ^ uint8_t(*c)) * 16777619u;
+        Regular r = make(1000 + int(h % 1000000u), 0.5);
+        r.manner = manner;
+        r.voice = voice;
+        r.pitch = 0.97 + 0.06 * double(h >> 24) / 255;
+        return r;
+    }
+
+private:
+    static double part(double v) { return std::max(0.0, std::min(1.0, v)); }
+
+    static void mark(Regular& r, Trait t) {
+        Nature& n = r.nature;
+        switch (t) {
+        case Trait::Beginner: n.skill *= 0.35; n.turns += 0.1; n.rest += 0.3; n.air = 0; break;
+        case Trait::Experienced: n.skill = 0.75 + 0.25 * n.skill; break;
+        case Trait::Reckless: n.nerve = 0.8 + 0.2 * n.nerve; n.rest *= 0.4; break;
+        case Trait::Cautious: n.nerve *= 0.3; n.air *= 0.3; break;
+        case Trait::Straightliner: n.turns *= 0.1; n.nerve += 0.2; break;
+        case Trait::Carver: n.turns = 0.9; n.skill += 0.15; break;
+        case Trait::Jumper: n.air = 0.9; n.skill += 0.1; break;
+        case Trait::Dawdler: n.rest = 0.9; n.nerve *= 0.7; break;
+        case Trait::ShowOff: n.show = 0.95; n.air += 0.3; break;
+        case Trait::Count: break;
+        }
+        for (double* v : {&n.skill, &n.nerve, &n.turns, &n.air, &n.rest, &n.show}) *v = part(*v);
+        r.traits.push_back(t);
+    }
+
+    static Manner mannerOf(const Regular& r) {
+        if (r.is(Trait::Beginner)) return Manner::Learner;
+        if (r.is(Trait::ShowOff) || r.is(Trait::Jumper)) return Manner::Showy;
+        if (r.is(Trait::Reckless) || r.is(Trait::Straightliner)) return Manner::Keen;
+        if (r.is(Trait::Cautious)) return Manner::Worrier;
+        if (r.is(Trait::Experienced) || r.is(Trait::Carver)) return Manner::Mellow;
+        if (r.is(Trait::Dawdler)) return Manner::Learner;
+        static constexpr Manner others[] = {Manner::Keen, Manner::Mellow, Manner::Worrier};
+        return others[r.who % 3];
+    }
+
+    // hard: 0 to 1, the hill they know. Beginners keep to the easy ones.
+    static Regular make(int who, double hard) {
+        int draw = 0;
+        const auto any = [&] { return grow::chance(who, ++draw, 333); };
+        const auto within = [&](double lo, double hi) { return lo + (hi - lo) * any(); };
+        Regular r;
+        r.who = who;
+        Nature& n = r.nature;
+        n.skill = part(0.35 + 0.45 * hard + within(-0.2, 0.2));
+        n.nerve = within(0.25, 0.75);
+        n.turns = within(0.3, 0.75);
+        n.air = within(0, 0.25);
+        n.rest = within(0.1, 0.5);
+        n.show = within(0, 0.4);
+        // One trait for how good they are, perhaps, one for how they ride, and now and then an odd one.
+        const double skill = any();
+        if (skill < 0.55 - 0.9 * hard) mark(r, Trait::Beginner); else if (skill > 0.85 - 0.45 * hard) mark(r, Trait::Experienced);
+        const double heart = any();
+        if (heart < 0.25) mark(r, Trait::Reckless); else if (heart < 0.5 - 0.2 * hard) mark(r, Trait::Cautious);
+        const bool new_ = r.is(Trait::Beginner);
+        const double way = any();
+        if (way < 0.2) mark(r, Trait::Straightliner); else if (way < 0.45 && !new_) mark(r, Trait::Carver);
+        const double odd = any();
+        if (odd < 0.25 && !new_) mark(r, Trait::Jumper); else if (odd < 0.4) mark(r, Trait::Dawdler); else if (odd < 0.52) mark(r, Trait::ShowOff);
+        // Clothes say a little about who is in them.
+        using rider::Outfit;
+        Outfit& o = r.outfit;
+        const double pale = within(0.48, 0.6), dark = within(0.05, 0.16);
+        const bool light = any() < 0.45;
+        o.jacket = light ? pale : dark;
+        o.trousers = any() < 0.8 ? (light ? dark : pale) : (light ? 0.42 : 0.2);
+        o.hatTone = any() < 0.5 ? 0.06 : 0.55;
+        o.boardTone = within(0.04, 0.3);
+        o.tall = within(0.92, 1.05);
+        o.broad = within(0.93, 1.1);
+        o.hat = n.skill < 0.3 || n.nerve < 0.3 ? Outfit::Helmet : Outfit::Hat(int(within(0, 3.99)));
+        o.cut = n.air > 0.5 ? (any() < 0.5 ? Outfit::Baggy : Outfit::Long) : Outfit::Cut(int(within(0, 3.99)));
+        o.pattern = int(within(0, 3.99));
+        o.pack = any() < 0.18;
+        r.goofy = any() < 0.35;
+        r.manner = mannerOf(r);
+        return r;
+    }
+};
+
+}  // namespace board

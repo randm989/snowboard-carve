@@ -2,6 +2,7 @@
 // rides ahead and has to be met, a delivery is something that must not be dropped, and one mission may ask for both.
 #pragma once
 #include "../Courses.h"
+#include "../VoiceLines.h"
 #include <string>
 #include <vector>
 
@@ -30,6 +31,8 @@ struct Cast {
     double weave = 2;             // m they swing to each side
     int scarf = -1;               // from Scarves.h
     bool secret = false;          // no name over them until they are found
+    Manner manner = Manner::Mellow;  // how they talk, and which of the two voices it is. Their looks come from the name,
+    int voice = 0;                   // so the same name is the same person in every mission and after every restart
 };
 
 struct Mission {

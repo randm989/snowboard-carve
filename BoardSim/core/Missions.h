@@ -72,6 +72,7 @@ public:
         down_ = false;
         for (const Cast& c : mission_.cast) {
             Part p;
+            p.self = Regulars::named(c.name, c.manner, c.voice);
             p.skill = c.skill; p.speed = c.speed; p.weave = c.weave; p.scarf = c.scarf; p.aside = c.from.aside;
             p.waits = c.does == Cast::Waits;
             p.trail = lineOf(c.from.line);
