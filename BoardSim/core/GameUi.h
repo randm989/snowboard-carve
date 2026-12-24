@@ -124,76 +124,29 @@ public:
     int autoLight = 0;    // the light level that automatic has settled on, from 0, for the host to set
     int lightLevel() const { return settings.light > 0 ? settings.light - 1 : autoLight; }  // in board::lightLevels
 
-    // Once a frame, before the ride is stepped.
+    // Once a frame, before the ride is stepped. A hill that has yet to be built holds the picture still while the host
+    // builds it, so its painting goes up first and the host hears of it two frames later.
     Commands update(const MenuInput& in, const RideView& ride, double dt) {
-        Commands out;
-        together_ = ride.friends != nullptr;
-        if (together_) friends_ = *ride.friends;
-        spot_ = ride.spot;
-        if (ride.state) at_ = ride.state->pos;
-        clock_ += dt; since_ += dt; moved_ += dt; veil_ = std::max(0.0, veil_ - dt);
-        if (screen_ != Film) { film_ = std::max(0.0, film_ - dt / 1.2); filmSound_ = std::max(0.0, filmSound_ - dt / 2.5); }
-        const bool lostPad = pad_ && !in.hasPad;
-        if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
-        if (!in.keys.empty() || !in.hasPad) pad_ = false;
-        xbox_ = in.xbox;
-        pads_ = in.hasPad;
-        uint32_t did = in.pressed | repeats(in, dt);
-        const bool pulled = in.trigger > 0.5 && !pulled_;
-        pulled_ = in.trigger > 0.5;
-        // Only a mouse that moves chooses, not one left lying where a menu comes up.
-        const bool stirred = mouse_.x >= 0 && std::hypot(in.mouseX - mouse_.x, in.mouseY - mouse_.y) > 0.5;
-        mouse_ = {in.mouseX, in.mouseY};
-        if (screen_ == Film) {
-            // Its last moments are empty paper, so the title comes up over them. A film that never starts is passed over.
-            stalled_ = in.filmLeft < 0 ? stalled_ + dt : 0;
-            const bool skipped = since_ > 0.3 && (in.pressed || !in.keys.empty() || in.click || pulled);
-            if (skipped || stalled_ > 4 || (in.filmLeft >= 0 && in.filmLeft < 1.4)) show(Title);
+        if (coming_ > 0) {
+            Commands out;
+            if (++held_ < 2) return out;
+            out.course = coming_;
+            coming_ = 0;
+            veil_ = 0.7;
             return out;
         }
-        if (screen_ == Title && !greeted_) {
-            greeted_ = true;
-            if (!told_ || !in.hasPad) show(Notice);
+        Commands out = decide(in, ride, dt);
+        if (out.course > 0 && ride.course && int(ride.course->id) + 1 != out.course) {
+            coming_ = loading_ = out.course;
+            out.course = held_ = 0;
         }
-        if (film_ > 0.5) return out;  // a second press meant for the film chooses nothing
-        if (screen_ == Notice) {
-            // The first time it waits to be read. After that it goes by itself, at once if a gamepad turns up.
-            const bool read = since_ > 0.5 && (in.pressed || !in.keys.empty() || in.click || pulled);
-            if (read || (told_ && (in.hasPad || since_ > 6))) { told_ = out.settingsChanged = true; show(Title); veil_ = 0.6; }
-            return out;
-        }
-        if (screen_ == Ride) {
-            rideUpdate(in, ride, dt, out);
-            if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
-            return out;
-        }
-        if (waiting_ >= 0) { takeKey(in, out); return out; }
-        for (const std::string& k : in.keys) did |= meaning(k);
-        const std::vector<std::string> rows = choices();
-        const int n = int(rows.size());
-        int& at = chosen_[screen_];
-        if (screen_ == Friends || screen_ == Where) {  // people come and go, and the choice stays on the same one
-            const auto same = std::find(rows.begin(), rows.end(), row_);
-            at = int(row_.empty() ? at : same != rows.end() ? same - rows.begin() : n - 1);  // one that has gone gives way to Back
-        }
-        at = std::max(0, std::min(n - 1, at));
-        const int before = at;
-        if (did & Up) at = (at + n - 1) % n;
-        if (did & Down) at = (at + 1) % n;
-        const int under = rowUnder(mouse_);
-        if (under >= 0 && under < n && (stirred || in.click)) at = under;
-        if (at != before) moved_ = 0;
-        row_ = rows[size_t(at)];
-        if (did & (Left | Right)) change(at, did & Right ? 1 : -1, out);
-        if ((did & Cross) || (in.click && under >= 0)) accept(at, out);
-        else if (did & (Circle | Options)) goBack();
         return out;
     }
 
     // Hold the ride, its sound and the triggers still.
     // What to ride with. In company everybody has the same.
     board::Trials trials() const { return alone() ? settings.trials : board::Trials{}; }
-    bool paused() const { return screen_ != Ride; }
+    bool paused() const { return screen_ != Ride || coming_ > 0; }
     // The rider is getting ready for a jump, for Input::jump. A press that chose something in a menu does not count.
     bool jumping() const { return screen_ == Ride && jump_; }
 
@@ -223,8 +176,8 @@ public:
     // Straight to a ride, without the title: a course from 1, or a lesson from 0.
     void startRide(int course, int lesson = -1) { course_ = course; lesson_ = lesson; begun(); ready(); }
 
-    // The same for a guest who is taken to the host's hill: blank paper for a moment, until its light has settled.
-    void arrive(int course) { drop_ = {"", -1, 0}; startRide(course); veil_ = 1.3; }
+    // The same for a guest who is taken to the host's hill: its painting for a moment, until its light has settled.
+    void arrive(int course) { drop_ = {"", -1, 0}; startRide(course); veil_ = 1.3; loading_ = course; }
 
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
@@ -233,11 +186,12 @@ public:
         if (together_ && ride.friends && ride.friends->here.size() == friends_.here.size())
             for (size_t i = 0; i < friends_.here.size(); ++i) if (friends_.here[i].id == ride.friends->here[i].id) { friends_.here[i].head = ride.friends->here[i].head; friends_.here[i].there = ride.friends->here[i].there; }
         rows_.clear();
-        if (veil_ > 0 && screen_ != Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
+        if (veil_ > 0 && screen_ != Title && loading_ == 0) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
         if (ride.cover > 0) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, ride.cover));  // on the way to the top of a lift
         if (screen_ == Ride) drawRide(ride);
         else drawMenu(ride);
         if (veil_ > 0 && screen_ == Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.6)));
+        if (loading_ > 0) drawLoading(coming_ > 0 ? 1 : rise(veil_, 0, 0.5));
         if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
         return c_.list;
     }
@@ -322,6 +276,8 @@ private:
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
+    int coming_ = 0, held_ = 0;  // a hill the host has yet to hear of, and for how many frames
+    int loading_ = 0;            // the hill whose painting covers the ride until the veil is gone
     double veil_ = 0;  // s left of the paper over a new hill
     double film_ = 0, filmSound_ = 0, stalled_ = 0;
     bool xbox_ = false;
@@ -1531,6 +1487,84 @@ private:
     }
 
     // The run from the side, and from above with the start on the left.
+    Commands decide(const MenuInput& in, const RideView& ride, double dt) {
+        Commands out;
+        together_ = ride.friends != nullptr;
+        if (together_) friends_ = *ride.friends;
+        spot_ = ride.spot;
+        if (ride.state) at_ = ride.state->pos;
+        clock_ += dt; since_ += dt; moved_ += dt; 
+        veil_ = std::max(0.0, veil_ - std::min(dt, 0.05));  // the frame that built a hill was a long one
+        if (veil_ <= 0) loading_ = 0;
+        if (screen_ != Film) { film_ = std::max(0.0, film_ - dt / 1.2); filmSound_ = std::max(0.0, filmSound_ - dt / 2.5); }
+        const bool lostPad = pad_ && !in.hasPad;
+        if (in.pressed || std::fabs(in.stickX) > 0.25 || std::fabs(in.stickY) > 0.25 || in.trigger > 0.1) pad_ = true;
+        if (!in.keys.empty() || !in.hasPad) pad_ = false;
+        xbox_ = in.xbox;
+        pads_ = in.hasPad;
+        uint32_t did = in.pressed | repeats(in, dt);
+        const bool pulled = in.trigger > 0.5 && !pulled_;
+        pulled_ = in.trigger > 0.5;
+        // Only a mouse that moves chooses, not one left lying where a menu comes up.
+        const bool stirred = mouse_.x >= 0 && std::hypot(in.mouseX - mouse_.x, in.mouseY - mouse_.y) > 0.5;
+        mouse_ = {in.mouseX, in.mouseY};
+        if (screen_ == Film) {
+            // Its last moments are empty paper, so the title comes up over them. A film that never starts is passed over.
+            stalled_ = in.filmLeft < 0 ? stalled_ + dt : 0;
+            const bool skipped = since_ > 0.3 && (in.pressed || !in.keys.empty() || in.click || pulled);
+            if (skipped || stalled_ > 4 || (in.filmLeft >= 0 && in.filmLeft < 1.4)) show(Title);
+            return out;
+        }
+        if (screen_ == Title && !greeted_) {
+            greeted_ = true;
+            if (!told_ || !in.hasPad) show(Notice);
+        }
+        if (film_ > 0.5) return out;  // a second press meant for the film chooses nothing
+        if (screen_ == Notice) {
+            // The first time it waits to be read. After that it goes by itself, at once if a gamepad turns up.
+            const bool read = since_ > 0.5 && (in.pressed || !in.keys.empty() || in.click || pulled);
+            if (read || (told_ && (in.hasPad || since_ > 6))) { told_ = out.settingsChanged = true; show(Title); veil_ = 0.6; }
+            return out;
+        }
+        if (screen_ == Ride) {
+            rideUpdate(in, ride, dt, out);
+            if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
+            return out;
+        }
+        if (waiting_ >= 0) { takeKey(in, out); return out; }
+        for (const std::string& k : in.keys) did |= meaning(k);
+        const std::vector<std::string> rows = choices();
+        const int n = int(rows.size());
+        int& at = chosen_[screen_];
+        if (screen_ == Friends || screen_ == Where) {  // people come and go, and the choice stays on the same one
+            const auto same = std::find(rows.begin(), rows.end(), row_);
+            at = int(row_.empty() ? at : same != rows.end() ? same - rows.begin() : n - 1);  // one that has gone gives way to Back
+        }
+        at = std::max(0, std::min(n - 1, at));
+        const int before = at;
+        if (did & Up) at = (at + n - 1) % n;
+        if (did & Down) at = (at + 1) % n;
+        const int under = rowUnder(mouse_);
+        if (under >= 0 && under < n && (stirred || in.click)) at = under;
+        if (at != before) moved_ = 0;
+        row_ = rows[size_t(at)];
+        if (did & (Left | Right)) change(at, did & Right ? 1 : -1, out);
+        if ((did & Cross) || (in.click && under >= 0)) accept(at, out);
+        else if (did & (Circle | Options)) goBack();
+        return out;
+    }
+
+    // A level's painting over everything while it is built.
+    void drawLoading(double strength) {
+        const auto l = std::find_if(std::begin(board::levels), std::end(board::levels), [&](const board::Level& one) { return int(one.id) + 1 == loading_; });
+        if (l == std::end(board::levels)) return;
+        c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, strength));
+        const bool painted = c_.painting(l->key, 60, 50, c_.width - 120, 470, strength);
+        const double y = painted ? 610 : 370;
+        c_.text(ui::Title, l->name, c_.width / 2, y, 64, fade(ink, strength), Align::Centre);
+        c_.text(Body, l->teaches, c_.width / 2, y + 42, 22, fade(rust, strength), Align::Centre);
+    }
+
     void drawLevel(const board::Level& l, double x, double y, double w, double h) {
         if (!map_ || map_->id != l.id) {
             map_ = std::make_unique<board::Course>(l.id);
