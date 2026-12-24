@@ -55,7 +55,8 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 	}
 	Hill = &Course;
 	Riders = MakeUnique<board::Riders>(Course);
-	Riders->setLight(board::daylights[Scenery.GetDaylight()], &Scenery.GetShadeMap());
+	Land = &Scenery;
+	Riders->setLight(Scenery.GetDaylight(), &Scenery.GetShadeMap());
 	TrackVersion = -1;
 }
 
@@ -190,6 +191,11 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 		return;
 	}
 	const board::Vec3 From{Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0}, Ahead{Way.X, Way.Y, Way.Z};
+	if (Land)
+	{
+		Riders->setLight(Land->GetDaylight(), &Land->GetShadeMap()); // the day goes by
+		Riders->hours = Land->GetHours();							 // and the snowcats set out by it
+	}
 	Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
 	if (Friends)
 	{

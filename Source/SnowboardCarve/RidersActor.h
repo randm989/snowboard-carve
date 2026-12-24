@@ -43,8 +43,6 @@ public:
 	void StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
 	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
-	/** The time on the mountain, as in Groomer.h. Once a frame, before Draw. */
-	void SetHours(double Hours) { if (Riders) { Riders->hours = Hours; } }
 	/** The snowcats, or null where there are none. */
 	const board::Groomer* GetGroomer() const { return Riders ? Riders->groomer.get() : nullptr; }
 	/** Everybody else on the hill, for the ears. Friends may be null. */
@@ -67,6 +65,7 @@ private:
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
 
 	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
+	UPROPERTY() TObjectPtr<const AScenery> Land;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera

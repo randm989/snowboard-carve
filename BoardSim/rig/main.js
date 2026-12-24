@@ -62,12 +62,21 @@ function shadows() { // of the land and the trees, which never move
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
-function light(i) { // one of the times of day in core/Daylight.h
-  const [x, y, z, , facing, shade, mist, wash, snowfall] = doubles(sim.daylight(i), 9);
+function shine(at) {
+  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 13);
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], mist, wash, snowfall }); lightId = i; shadows();
+  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night });
 }
-$('light').onchange = e => { light(e.target.selectedIndex); e.target.blur(); }; // until another course is drawn
+function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of the times of day in core/Daylight.h
+// On the open mountain the day goes by, as in core/DayClock.h. #hours=17.5 holds it at one time.
+let hours = 0, lightAsked = false;
+const held = { hours: Number(/hours=([\d.]+)/.exec(location.hash)?.[1] ?? NaN) };
+function passTime() {
+  hours = isNaN(held.hours) ? sim.hoursAt(Date.now() / 1000) : held.hours;
+  sim.setHours(hours);
+  if (sim.timePasses() && !lightAsked) shine(sim.pass(hours));
+}
+$('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e.target.blur(); }; // until another course is drawn
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
@@ -266,7 +275,7 @@ function buildCourse() {
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
-  light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  lightAsked = false; light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
   const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
@@ -477,7 +486,7 @@ function draw(s, dt) {
   rider.position.addScaledVector(up, -sim.snowSink());
   const now = performance.now() / 1000;
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
@@ -490,8 +499,6 @@ function draw(s, dt) {
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 
-// #hours=17.5 is the time on the mountain.
-if (new URLSearchParams(location.hash.slice(1)).has('hours')) sim.setHours(+new URLSearchParams(location.hash.slice(1)).get('hours'));
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
@@ -563,7 +570,7 @@ const setPad = p => {
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, 0], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = {
-  groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
+  held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },
   others() { return Array.from({ length: sim.riderCount() }, (_, i) => { const [x, y, z, doing, speed, id] = doubles(sim.rider(i), 6); return { x, y, z, doing, speed, id, who: words(sim.riderWords(i)) }; }); },

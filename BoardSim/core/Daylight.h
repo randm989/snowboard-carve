@@ -12,9 +12,17 @@ struct Daylight {
     double mist;       // 0 is clear air, 1 hides everything past a few turns
     double wash;       // how much ink the sky takes, 0 to 1
     double snowfall;   // 0 is none, 1 is heavy
+    double night = 0;  // 0 while the sun is up, 1 in the dark
+    double stands = elevation;  // where the sun itself is, in degrees: under the horizon after dusk, when `elevation` stays above it
 
     Vec3 toSun() const {
         const double b = bearing / 57.29578, e = elevation / 57.29578;
+        return {std::cos(e) * std::cos(b), std::cos(e) * std::sin(b), std::sin(e)};
+    }
+    // Where the sun is painted. A high one would never be in the picture, which looks down the hill, so it is painted
+    // lower than its light comes from: at 12 degrees for 34, at 9 for 17, and where it is when it sets.
+    Vec3 paintedSun() const {
+        const double b = bearing / 57.29578, e = (stands > 0 ? 14 * (1 - std::exp(-stands / 16)) : stands) / 57.29578;
         return {std::cos(e) * std::cos(b), std::cos(e) * std::sin(b), std::sin(e)};
     }
     // Direct light on a surface that faces the sun, where level snow gets 1 in all.
@@ -28,7 +36,7 @@ struct Daylight {
 // A low sun ahead of the rider throws shadows toward them, and shades every rise in the snow.
 inline constexpr Daylight daylights[] = {
     {"Morning", -48, 17, 0.31, 0.25, 0.25, 0.0},
-    {"Midday", 60, 40, 0.31, 0.10, 0.10, 0.0},
+    {"Midday", 42, 40, 0.31, 0.10, 0.10, 0.0},
     {"Evening", 32, 9, 0.30, 0.40, 0.50, 0.0},
     {"Snowfall", -30, 35, 0.12, 0.85, 0.45, 1.0},
 };

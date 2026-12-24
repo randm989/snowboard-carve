@@ -44,9 +44,9 @@ float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
 	return glow * lerp(0.6, 1.15, smoothstep(0.35, 0.65, shaft));
 }
 
-// dir is the way this pixel looks and toSun points at the sun, as in sky.hlsl. mist and wash: 0 to 1.
+// dir is the way this pixel looks and toSun points at the painted sun, as in sky.hlsl. mist, wash and night: 0 to 1.
 // ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float3 ahead, float4 place, float beckon)
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float3 ahead, float4 place, float beckon)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float scale = pixel.y * 720.0; // sizes below are for a picture 720 high
@@ -93,7 +93,13 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	depth = min(depth, min(min(around.x, around.y), min(around.z, around.w)));
 	bool sky = depth > SKY_FROM;
 	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (170.0 * exp(-2.0 * mist)));
-	if (sky) { ink = max(ink, SkyInk(TEXARGS, dir, toSun, mist, wash, seconds)); }
+	float4 shine = float4(0.0, 0.0, 0.0, 0.0);
+	if (sky)
+	{
+		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds);
+		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
+		ink = max(ink, far_.x);
+	}
 	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - mist), 1.0, haze)); }
 
 	float glow = 0.0;
@@ -109,7 +115,9 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	paper *= 1.0 - dot(middle, middle) * float3(0.06, 0.11, 0.17); // the sheet has browned toward its edges
 	paper *= 1.0 - smoothstep(0.30, 0.50, wash) * (1.0 - mist) * float3(0.14, 0.22, 0.32); // late light warms and dims the sheet, falling snow hardly does
 	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
+	paper *= lerp(float3(1.0, 1.0, 1.0), float3(0.57, 0.60, 0.67), night); // after sunset the sheet turns cool and dim, white paint with it
 	paper = lerp(paper, float3(1.0, 0.935, 0.790), 0.85 * glow);
+	paper = lerp(paper, shine.rgb, shine.a);
 	// Ink is black in the lines and the deepest folds, and thins to a warm charcoal on whatever turns to the light.
 	float3 black = lerp(float3(0.085, 0.078, 0.074), float3(0.250, 0.232, 0.216), smoothstep(0.02, 0.26, light + 0.10 * (blot - 0.5) + 0.05 * (grain - 0.5)) * (1.0 - 0.8 * outline));
 	float3 result = lerp(paper, black, ink);

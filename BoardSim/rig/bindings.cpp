@@ -5,7 +5,7 @@
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
-#include "../core/Daylight.h"
+#include "../core/DayClock.h"
 #include "../core/DualSense.h"
 #include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
@@ -59,7 +59,7 @@ static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
 static double out[64];
-static double hours = 12;  // on the mountain, as in core/Groomer.h
+static double hours = 12;  // on the mountain, as in core/DayClock.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
 static void raise(CourseId id, double steepness) {
@@ -277,12 +277,20 @@ EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocit
 }
 EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
-EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall
-    const Daylight& d = daylights[i];
-    const Vec3 to = d.toSun();
-    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall};
+static double* tell(const Daylight& d) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall, night, toward the painted sun
+    const Vec3 to = d.toSun(), painted = d.paintedSun();
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+EXPORT(daylight) double* daylight(int i) { return tell(daylights[i]); }
+EXPORT(hoursAt) double hoursNow(double unixSeconds) { return hoursAt(unixSeconds); }
+EXPORT(timePasses) int timePasses() { return course->mountain != nullptr; }
+// The light at a time of hoursAt, for the open mountain, where no shadows are made ahead.
+EXPORT(pass) double* pass(double hours) {
+    day = daylightAt(hours);
+    life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day);
+    return tell(day);
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }

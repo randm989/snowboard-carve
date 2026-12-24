@@ -293,7 +293,7 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 - **The corduroy** is painted by `Look/groom.hlsl`, from `Groomer::bed` for each corner of the snow and `done()` and `fresh()` for the hour. It is a look, not a shape: the ride does not feel it. It wears off through the day, and wherever a board has gone over it.
 - **Their lamps** are light painted on the snow by the same file, for the three nearest cats (`lamps`).
 
-In the browser page, `#hours=17.8` stops the clock there. The test:
+The hour comes from `core/DayClock.h`; `#hours=17.8` in the browser page and `-hours=17.8` in Unreal hold it. The test:
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_groomer.cpp -o test_groomer && ./test_groomer
 
