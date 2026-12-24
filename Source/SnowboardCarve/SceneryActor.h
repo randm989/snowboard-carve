@@ -56,6 +56,8 @@ public:
 	double GetHours() const { return Hours; }
 	/** A mission can have a time of day of its own. Below 0 gives it back to the clock. */
 	void AskHours(double InHours) { AskedHours = InHours; }
+	/** For filming: this time of day and no other, on a course whose light never changes too. */
+	void HoldHours(double InHours);
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
 	/** The clock of the chairs, once a frame. While the player sits in one they move every frame, else on twos. */

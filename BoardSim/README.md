@@ -228,6 +228,10 @@ They ride with `core/Pilot.h`, the rider `test_levels` uses, plus a learner's mi
     BoardSim/compare.sh origin/claude/next    # that against the files as they are now
     BoardSim/compare.sh --switch weight       # a new change switched off against on
 
+## Filming
+
+`core/RideLog.h` keeps a ride step by step and `core/Film.h` plays it for a camera. How to film with them is in `Film/README.md`.
+
 ## Opening film
 
 A normal start plays a film before the title. Any key, click, button or trigger skips it, and its last moments fade into the title. `core/GameUi.h` decides when it ends; the host plays it. The film stays out of this public repository. In Unreal it is `Content/Movies/Opening.mp4` (H.264): replace that file to change it, and without it the game starts at the title. `-nofilm`, `-ride`, `-course=N`, `-lesson=N`, `-unattended` and playing in the editor all go past it. For the browser page, give the film to `rig/build.mjs` as a fourth argument.

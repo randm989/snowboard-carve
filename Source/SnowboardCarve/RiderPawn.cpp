@@ -129,7 +129,11 @@ void ARiderPawn::BeginPlay()
 
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
-	StoreSettings();
+	if (!FRideFilm::IsOn())
+	{
+		StoreSettings();
+	}
+	FRideFilm::Keep(MoveTemp(Kept), true);
 	Together.Reset(); // says goodbye
 	if (Cover)
 	{
@@ -273,6 +277,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	RideInput = FRideInput();
 	Hands = board::Input();
 	Pose(StepSeconds, 1.0); // so that a menu has the new start behind it
+	KeepNewRide(Lessons.current() >= 0 || IsTogether() || bMission);
 }
 
 bool ARiderPawn::IsTogether() const
@@ -476,7 +481,7 @@ const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 	{
 		Together->Locate();
 	}
-	return Course ? Ui.draw(GetRideView(), Aspect) : Nothing;
+	return Course && !FRideFilm::IsOn() ? Ui.draw(GetRideView(), Aspect) : Nothing;
 }
 
 void ARiderPawn::RunMenus(double DeltaSeconds)
@@ -649,6 +654,7 @@ void ARiderPawn::ReturnToSpot()
 	{
 		FinishTime = 0.0;
 	}
+	KeepNewRide(Lessons.current() >= 0 || IsTogether());
 }
 
 void ARiderPawn::ReadInput(double DeltaSeconds)
@@ -760,6 +766,15 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			return;
 		}
 		Course = *Found;
+		if (FRideFilm::IsOn())
+		{
+			if (!StartFilm())
+			{
+				Shoot.Reset();
+				FPlatformMisc::RequestExitWithStatus(false, 1);
+			}
+			return;
+		}
 		int32 First = Ui.course();
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
 		ChooseCourse(FMath::Clamp(First, 1, board::courseCount));
@@ -799,6 +814,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			DoWithFriends(Open);
 		}
 	}
+	if (FRideFilm::IsOn())
+	{
+		TickFilm();
+		return;
+	}
 	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
 	DualSense.Read(DeltaSeconds);
 	MeetFriends();
@@ -833,6 +853,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
 		if (StepLift(Now - Accumulator))
 		{
+			NoteStep(Hands);
 			continue;
 		}
 		Course->StepBlasts(Sim.s, Course->GetSnow()->GetSnow(), StepSeconds);
@@ -866,6 +887,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			Course->GetScenery()->AskHours(Missions->hours());
 		}
 		Coach.record(Sim.s, Input, StepSeconds);
+		NoteStep(Input);
 		if (!Missions->chosen()) // these start over instead
 		{
 			Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
@@ -1003,7 +1025,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	const board::Life* Life = Course->GetLife()->GetLife();
 	Animator.wind = Life ? Life->wind() : board::Vec3{};
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
-	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
+	{
+		Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
+	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
 	{
@@ -1018,7 +1043,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	ShowLift(Blend);
 	Course->GetRiders()->PoseBeside(*Lift, Sim.tune, DeltaSeconds);
-	SendFeel(DeltaSeconds);
+	if (!Shoot)
+	{
+		SendFeel(DeltaSeconds);
+	}
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
@@ -1026,9 +1054,15 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->OpenGates(Sim.s);
-	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
-	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
-	Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
+	if (!Shoot) // the glow over places to find is for whoever plays
+	{
+		Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
+	}
+	if (DeltaSeconds > 0.0)
+	{
+		Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+		Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
+	}
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last
 	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along
@@ -1036,7 +1070,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		PreviousPosition = ToUnreal(State.pos);
 	}
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
-	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
+	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Shoot ? OthersLate / StepSeconds : Blend);
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	static const std::vector<board::Grain> Still;
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation(), Life ? Life->gusts.haze : Still);
@@ -1052,6 +1086,19 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
 	Lift->look(Watch, {At.X, At.Y, At.Z}, *Course->GetCourse(), DeltaSeconds);
 
+	if (Shoot)
+	{
+		const board::FilmScript::View View = Shoot->GetView();
+		if (!View.game)
+		{
+			Watch.eye = View.eye;
+			Watch.target = View.target;
+			Watch.overhead = View.overhead;
+			Watch.fov = View.fov;
+			Watch.roll = View.roll;
+			Watch.thin = 0.0;
+		}
+	}
 	const board::Vec3 Shake = Course->GetBlasts().shake();
 	const FVector Eye = ToUnreal(Watch.eye + Shake) * ToCentimetres;
 	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target + Shake * 1.6) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();
@@ -1066,6 +1113,134 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
 	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Watch.thin);
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
+}
+
+void ARiderPawn::KeepNewRide(bool bAlone)
+{
+	if (FRideFilm::IsOn())
+	{
+		return;
+	}
+	FRideFilm::Keep(MoveTemp(Kept), false);
+	Kept = MakeUnique<board::RideLog>();
+	board::RideLog::Start From;
+	From.course = CourseNumber - 1;
+	From.steepness = Steepness;
+	From.goofy = Ui.settings.goofy ? 1.0 : 0.0;
+	From.scarf = Together->Session.color();
+	From.hours = Course->GetScenery()->GetHours();
+	From.liftClock = Lift->clock;
+	From.alone = bAlone ? 1.0 : 0.0;
+	Kept->begin(From);
+}
+
+void ARiderPawn::NoteStep(const board::Input& Input)
+{
+	if (Kept)
+	{
+		Kept->note(Sim.s, Input, Course->GetCourse()->height(Sim.s.pos.x, Sim.s.pos.y));
+	}
+}
+
+bool ARiderPawn::StartFilm()
+{
+	Shoot = MakeUnique<FRideFilm>();
+	if (!Shoot->Open())
+	{
+		return false;
+	}
+	const board::RideLog::Start& From = Shoot->Log.start;
+	const int32 Id = static_cast<int32>(From.course);
+	if (Id < 0 || Id >= board::courseCount || board::levelOf(static_cast<board::CourseId>(Id)).id != static_cast<board::CourseId>(Id))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Film: this game has no level %d"), Id);
+		return false;
+	}
+	UE_LOG(LogTemp, Display, TEXT("Film: level %s"), UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(Id)).key));
+	// The player's settings, but not in the file.
+	Ui.settings.goofy = From.goofy != 0.0;
+	Ui.settings.onTwos = Shoot->Script.twos;
+	Course->SetLightLevel(Shoot->Script.light);
+	Raise(static_cast<board::CourseId>(Id), From.steepness);
+	Course->SetLightLevel(Shoot->Script.light); // Raise looks after the light too
+	if (Shoot->Script.hours >= 0.0)
+	{
+		Course->GetScenery()->HoldHours(Shoot->Script.hours);
+	}
+	else if (From.hours >= 0.0)
+	{
+		Course->GetScenery()->AskHours(From.hours);
+	}
+	if (!Shoot->Plan(*Course->GetCourse()))
+	{
+		return false;
+	}
+	const board::Vec3 Down = board::onPlane({1, 0, 0}, Course->GetCourse()->beneath(Shoot->Log.at(0.0).s.pos).normal);
+	const board::RideLog::Now First = Shoot->Script.rideAt(0.0);
+	Sim.s = First.s;
+	Hands = First.in;
+	PreviousPosition = ToUnreal(Sim.s.pos);
+	Up = ToUnreal(Sim.s.up);
+	Lift->clock = From.liftClock;
+	Course->RearmBlasts(false);
+	Watch.style = Ui.settings.camera;
+	Watch.restart(Sim.s, board::length(Sim.s.vel) > 1.0 ? Sim.s.vel : Down, *Course->GetCourse());
+	Course->GetSnow()->Restart(Sim.s);
+	Course->GetLife()->Restart(Sim.s);
+	Course->GetRiders()->Restart(Sim.s, From.alone != 0.0 || !Shoot->Script.others, false);
+	Animator.guest = true; // a body that falls keeps close to where it fell on the day
+	Animator.reset();
+	return true;
+}
+
+/** One picture. The rider is wherever the ride was then, and the world round them goes on as it does in a ride. */
+void ARiderPawn::TickFilm()
+{
+	if (!Shoot)
+	{
+		return; // about to close
+	}
+	if (!Shoot->Next())
+	{
+		Shoot.Reset();
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	const double Seconds = Shoot->GetStep();
+	const board::Course& Hill = *Course->GetCourse();
+	board::Snow& Snow = Course->GetSnow()->GetSnow();
+	// Never longer than a step of the ride, and shorter in slow motion, so that flying snow moves in every picture.
+	const int32 Steps = FMath::CeilToInt32(Seconds / StepSeconds - 1e-6);
+	for (int32 Index = 1; Index <= Steps; ++Index)
+	{
+		const double Length = Seconds / Steps;
+		const board::Vec3 Was = Sim.s.pos;
+		const board::RideLog::Now Now = Shoot->Script.rideAt(Shoot->GetTime() - Length * (Steps - Index));
+		Sim.s = Now.s;
+		Hands = Now.in;
+		Lift->clock += Length;
+		if (board::length(Sim.s.pos - Was) > 5.0) // the lift was skipped, or the like
+		{
+			Course->GetSnow()->Restart(Sim.s);
+			Course->GetLife()->Restored();
+			Course->GetRiders()->Moved(Sim.s);
+			Watch.restart(Sim.s, Sim.s.vel, Hill);
+		}
+		Course->StepBlasts(Sim.s, Snow, Length);
+		const board::Ground Ground = Snow.under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, Length);
+		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, Length);
+		// The others think at the pace of whole steps.
+		for (OthersLate += Length; OthersLate >= StepSeconds; OthersLate -= StepSeconds)
+		{
+			board::State Player = Sim.s;
+			Course->GetRiders()->Step(Player, Sim.tune, Ground, Snow, StepSeconds);
+		}
+	}
+	PreviousPosition = ToUnreal(Sim.s.pos);
+	Pose(Seconds, 1.0);
+	const board::RideLog::Now Now = Shoot->Script.rideAt(Shoot->GetTime());
+	Sim.s = Now.s; // Pose moves somebody who gets up, and that is in the ride already
+	PreviousPosition = ToUnreal(Sim.s.pos);
 }
 
 /** What the ground does to the board, on whichever controller is in hand. */

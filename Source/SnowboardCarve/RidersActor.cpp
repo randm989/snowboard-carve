@@ -3,6 +3,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "RideFilm.h"
 #include "RideLook.h"
 #include "SceneryActor.h"
 
@@ -116,7 +117,7 @@ void ARiders::SetVisiting(bool bVisiting)
 /** Keeps the lines of the last few rides on the mountain, the one that has just ended too. */
 void ARiders::KeepLines()
 {
-	if (!Riders)
+	if (!Riders || FRideFilm::IsOn()) // that ride was kept when it was ridden
 	{
 		return;
 	}
@@ -145,7 +146,7 @@ void ARiders::KeepGhosts()
 
 void ARiders::KeepNew()
 {
-	if (!Ghosts->changed)
+	if (!Ghosts->changed || FRideFilm::IsOn())
 	{
 		return;
 	}

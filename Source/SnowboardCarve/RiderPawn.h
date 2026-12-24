@@ -13,6 +13,7 @@
 #include "LiftRide.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
+#include "RideFilm.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
@@ -120,6 +121,12 @@ private:
 	/** Everybody who rides together sees the same chairs. */
 	void AgreeOnLift(double Now);
 	void Pose(double DeltaSeconds, double Blend);
+	/** From here on every step is kept, for filming. What was kept before is written away. */
+	void KeepNewRide(bool bAlone);
+	void NoteStep(const board::Input& Input);
+	/** The ride that is to be filmed, in place of the player's. False if it can't be. */
+	bool StartFilm();
+	void TickFilm();
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
 	void SendFeel(double DeltaSeconds);
 
@@ -143,6 +150,9 @@ private:
 	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
+	TUniquePtr<board::RideLog> Kept; // this ride, step by step
+	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	double RideTime = 0.0;
 	std::string FoundTrail; // what to say about the worn line last found

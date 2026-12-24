@@ -12,6 +12,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "RideFilm.h"
 #include "RideLook.h"
 #include "ShapeMesh.h"
 #include "UObject/UObjectGlobals.h"
@@ -594,7 +595,7 @@ void AMountainStream::Follow(const FVector& Eye)
 	}
 	Did = FWork();
 	const double Began = FPlatformTime::Seconds();
-	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump)
+	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump || FRideFilm::IsOn()) // a film has time to wait for every piece
 	{
 		// Asks for all of it, then puts it up.
 		FStreamBudget Everything;

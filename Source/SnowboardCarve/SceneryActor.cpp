@@ -182,6 +182,15 @@ void AScenery::PassTime(float DeltaSeconds)
 	}
 }
 
+void AScenery::HoldHours(double InHours)
+{
+	AskedHours = InHours;
+	bDayGoesBy = true;
+	LightWait = 0.0f;
+	PassTime(0.0f);
+	bShadeOld = true;
+}
+
 void AScenery::SetDaylight(int32 Number)
 {
 	bDayGoesBy = false;
