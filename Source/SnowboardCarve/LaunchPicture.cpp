@@ -1,7 +1,7 @@
 #include "LaunchPicture.h"
 
+#include "Engine/GameEngine.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/Engine.h"
 #include "GameUi.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "HAL/PlatformMisc.h"
@@ -71,7 +71,9 @@ void LaunchPicture::DressWindow()
 {
 	UGameViewportClient::OnViewportCreated().AddLambda([]
 	{
-		const TSharedPtr<SWindow> Window = !GIsEditor && GEngine && GEngine->GameViewport ? GEngine->GameViewport->GetWindow() : nullptr;
+		// The viewport is put into the window later, so the viewport's own GetWindow() finds none yet.
+		const UGameEngine* Game = Cast<UGameEngine>(GEngine);
+		const TSharedPtr<SWindow> Window = Game ? Game->GameViewportWindow.Pin() : nullptr;
 		if (!Window)
 		{
 			return;

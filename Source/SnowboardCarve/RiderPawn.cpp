@@ -35,7 +35,6 @@
 #include "Styling/CoreStyle.h"
 #include "TestCourse.h"
 #include "Widgets/Layout/SBorder.h"
-#include "Widgets/SWindow.h"
 
 namespace
 {
@@ -91,11 +90,6 @@ void ARiderPawn::BeginPlay()
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
-	const TSharedPtr<SWindow> Window = Viewport && !GIsEditor ? Viewport->GetWindow() : nullptr;
-	if (Window)
-	{
-		Window->SetTitle(FText::FromString(UTF8_TO_TCHAR(ui::gameName)));
-	}
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
 		CoverLeft = 2.0; // the first pictures are drawn before the sky has given its light
