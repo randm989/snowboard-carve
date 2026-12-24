@@ -391,7 +391,7 @@ public:
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
-        if (!fold.empty()) { const Folding::Felt f = fold.felt(x, y); g.down = f.pull.back()({0, 0, -1}); g.turns = f.turns; g.curls = f.curls; }
+        if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
     }
     Ground start() const { return sample(0, startY); }
