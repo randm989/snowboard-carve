@@ -1,18 +1,23 @@
 #include "../core/Courses.h"
 #include "../core/DualSense.h"
+#include "../core/SoundFeel.h"
 #include <cstdio>
 using namespace board;
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 
 struct Felt { TriggerForce left, right; Fall fall; double hardest[2] = {0, 0}; int slackInAir = 0, air = 0, chatter = 0; };
-template <class F> static Felt ride(CourseId id, double y, double speed, double secs, F input) {
+// The way before (see Trials.h), unless `past`.
+template <class F> static Felt ride(CourseId id, double y, double speed, double secs, F input, bool past = false) {
     Course c(id); BoardSim sim; TriggerFeel feel; Felt r;
+    feel.pastLean = past;
     const Ground start = c.sample(0, y);
     sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
     for (int i = 0; i < int(secs * 120); ++i) {
-        sim.step(input(sim.s, i / 120.0), c.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
-        feel.update(sim.s, 1.0 / 120);
+        const Input in = input(sim.s, i / 120.0);
+        const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+        sim.step(in, g, 1.0 / 120);
+        feel.update(sim.s, in, g.surface, sim.tune, 1.0 / 120);
         if (sim.s.airborne) { ++r.air; r.slackInAir += !feel.left.kind && !feel.right.kind; }
         r.hardest[0] = std::max(r.hardest[0], feel.left.kind == TriggerForce::Push ? feel.left.strength : 0);
         r.hardest[1] = std::max(r.hardest[1], feel.right.kind == TriggerForce::Push ? feel.right.strength : 0);
@@ -20,6 +25,52 @@ template <class F> static Felt ride(CourseId id, double y, double speed, double 
         r.left = feel.left; r.right = feel.right; r.fall = sim.s.fall;
     }
     return r;
+}
+// How far a trigger can be pulled before it is firm, 0 to 1, and 2 if nowhere.
+static double loose(const TriggerForce& f) {
+    if (f.kind == TriggerForce::Push) return 0;
+    if (f.kind == TriggerForce::Wall) for (int i = 0; i < TriggerForce::zones; ++i) if (f.strength * f.along[i] > 0.12) return double(i) / TriggerForce::zones;
+    return 2;
+}
+// A carve on one edge, at 0.4 of the trigger and with the lean that goes with it, which then changes to `lean` (rad,
+// positive over that edge; unset, it stays matched) while the trigger goes to `pull`. Riding either end first.
+struct Wall { double from = 2, other = 2, felt = 9, full = 9, biting = 9; };  // where each was firm at the end or the least it ever was, and when, s after the change
+static Wall carving(int edge, int travel, double pull, double lean = 9, double secs = 0.5) {
+    const Course c(CourseId::BunnyHill); BoardSim sim; TriggerFeel feel; SoundFeel sound; Wall w;
+    const Ground start = c.sample(20, 0);
+    sim.reset(start.point, onPlane({double(travel), 0, 0}, start.normal), travel * 9 * ridePace);
+    for (int i = 0; i < int((0.9 + secs) * 120); ++i) {
+        const double t = i / 120.0 - 0.9, p = t < 0 ? std::min(0.4, 2 * (t + 0.9)) : pull;
+        const double held = (t < 0 || lean > 8 ? sim.s.balancedLean : lean * edge) * travel / 0.9;
+        const Input in{held, edge < 0 ? p : 0, edge > 0 ? p : 0};
+        const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+        sim.step(in, g, 1.0 / 120);
+        feel.update(sim.s, in, g.surface, sim.tune, 1.0 / 120);
+        sound.update(sim.s, g.surface, 1.0 / 120);
+        const TriggerForce &mine = edge < 0 ? feel.left : feel.right, &rest = edge < 0 ? feel.right : feel.left;
+        w.other = std::min(w.other, loose(rest));
+        w.from = loose(mine);
+        if (w.felt > 8 && mine.kind) w.felt = t;
+        if (w.full > 8 && mine.kind && mine.strength > 0.89) w.full = t;
+        if (t > 0 && w.biting > 8 && sound.level[SoundFeel::Biting] > 0.1) w.biting = t;
+    }
+    return w;
+}
+// From a flat board onto an edge, stick and trigger together and matched, `over` s long, then back and onto the other.
+// How many steps anything was felt.
+static int rolling(double speed, double over, double pull, double lean) {
+    const Course c(CourseId::BunnyHill); BoardSim sim; TriggerFeel feel; int felt = 0;
+    const Ground start = c.sample(20, 0);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    for (int i = 0; i < 120 * 2; ++i) {
+        const double t = i / 120.0, to = std::min(1.0, t / over) - 2 * std::max(0.0, std::min(1.0, (t - 1) / over));
+        const Input in{lean * to, std::max(0.0, -pull * to), std::max(0.0, pull * to)};
+        const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+        sim.step(in, g, 1.0 / 120);
+        feel.update(sim.s, in, g.surface, sim.tune, 1.0 / 120);
+        felt += feel.left.kind || feel.right.kind;
+    }
+    return sim.s.fall == Fall::None ? felt : 999;
 }
 int main() {
     auto carve = [](double side, double trig) { return [=](const State& s, double) { return Input{s.balancedLean / 0.9, side < 0 ? trig : 0, side > 0 ? trig : 0}; }; };
@@ -35,10 +86,40 @@ int main() {
     CHECK(caught.hardest[1] == 1 && caught.fall != Fall::None, "a catch goes hard on the leading side");
     auto jump = ride(CourseId::Park, 4, 9, 5, [](const State&, double) { return Input{}; });
     CHECK(jump.air > 10 && jump.slackInAir == jump.air, "slack in the air: %d steps", jump.air);
+
+    // ---------- firm only past the lean ----------
+    for (int edge : {-1, 1}) for (int travel : {1, -1}) {
+        const char* const name = edge < 0 ? (travel > 0 ? "left edge" : "left edge, riding switch") : travel > 0 ? "right edge" : "right edge, riding switch";
+        const Wall matched = carving(edge, travel, 0.4), within = carving(edge, travel, 0.4, 0.35);
+        CHECK(matched.felt > 8 && matched.other > 1 && within.felt > 8 && within.biting > 8, "%s: a carve that the lean can carry is loose on both triggers, and does not sound of biting", name);
+        const Wall over = carving(edge, travel, 0.9, 0.35);
+        CHECK(over.felt > 0.09 && over.full < 0.35 && over.from >= 0.4 && over.from < 0.9, "%s: pressed past it, nothing for %.2f s, all of it by %.2f s, from %.1f of the pull on. Biting is heard at %.2f s", name, over.felt, over.full, over.from, over.biting);
+        const Wall little = carving(edge, travel, 0.9, 0.15), most = carving(edge, travel, 0.9, 0.5);
+        CHECK(little.from < over.from && most.from > over.from, "%s: with less lean it is firm from %.1f, with more from %.1f", name, little.from, most.from);
+        const Wall wrong = carving(edge, travel, 0.4, -0.35);
+        CHECK(wrong.from <= 0.1 && wrong.full < 0.5 && wrong.other > 1, "%s: leaning the other way it is firm all the way, by %.2f s, and the trigger that saves it is loose throughout", name, wrong.full);
+    }
+    {
+        auto sideways = [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.35 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; };
+        int felt = 0;
+        for (double speed : {6.0, 10.0, 14.0}) for (double over : {0.08, 0.2, 0.4}) felt += rolling(speed, over, 0.35, speed < 8 ? 0.15 : speed < 12 ? 0.3 : 0.45);
+        CHECK(felt == 0, "from flat onto an edge and across to the other, slow or quick, nothing is felt: %d steps", felt);
+        const auto slid = ride(CourseId::BunnyHill, 0, 8, 1.2, sideways, true);
+        CHECK(slid.fall == Fall::None && !slid.right.kind && !slid.left.kind, "nor in a sideways slide that the lean goes with");
+        const auto up = ride(CourseId::Park, 4, 9, 5, [](const State&, double) { return Input{}; }, true);
+        CHECK(up.air > 10 && up.slackInAir == up.air, "and slack in the air");
+        State s; s.vel = {8, 0, 0}; s.load = 9.81;
+        CHECK(TriggerFeel::tooMuch(s, surfaces::metal, Tuning{}, 1, 0.06) > 1 && TriggerFeel::tooMuch(s, surfaces::groomed, Tuning{}, 1, 0.06) < 0.35, "the same light press that snow takes is far too much on metal");
+    }
     uint8_t out[dualsense::outputSize], in[dualsense::inputSize] = {0x01, 255, 128, 0, 128, 51, 255, 0, 0x28};
     dualsense::write({TriggerForce::Push, 1, 0}, {TriggerForce::Chatter, 0.5, 40}, 0, 0, out);
     const uint8_t hard[11] = {0x21, 0xFF, 0x03, 0xFF, 0xFF, 0xFF, 0x3F}, buzz[11] = {0x26, 0xFF, 0x03, 0xDB, 0xB6, 0x6D, 0x1B, 0, 0, 40};
     CHECK(out[0] == 2 && !std::memcmp(out + 22, hard, 11) && !std::memcmp(out + 11, buzz, 11), "PS5 trigger bytes, left and right in their places");
+    TriggerForce wall{TriggerForce::Wall, 1, 0};
+    wall.along[8] = 0.5; wall.along[9] = 1;
+    dualsense::write({}, wall, 0, 0, out);
+    const uint8_t late[11] = {0x21, 0x00, 0x03, 0, 0, 0, 0x3B};
+    CHECK(!std::memcmp(out + 11, late, 11), "a wall is only sent for the part of the pull it is in");
     dualsense::Pad pad;
     CHECK(dualsense::read(in, 64, pad) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == dualsense::Cross, "PS5 sticks, triggers and buttons");
     in[2] = 255; in[9] = 0x20;

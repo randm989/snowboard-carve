@@ -54,6 +54,9 @@ struct Solid {
     double at(double px, double py) const { return top + slope * ((px - x) * c + (py - y) * s); }
 };
 
+// A roof that can be ridden under, for the sound of it. `yaw` is the way through.
+struct Shed { double x, y, z, yaw, halfLong, halfWide, high; };
+
 // Kept free of trees.
 struct Opening { double x, y, r; };
 

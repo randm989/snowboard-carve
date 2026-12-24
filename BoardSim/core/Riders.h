@@ -138,6 +138,7 @@ public:
 
     void setLight(const Daylight& day, const ShadeMap* shade) { day_ = day; shade_ = shade; }
     const std::vector<std::unique_ptr<Person>>& people() const { return people_; }
+    const State& playerState() const { return me_; }
 
     // On the open mountain the player's line stays when the ride is over, on a groomed run until the cats come. Call it before the ride is lost;
     // reset does so by itself.
@@ -176,6 +177,13 @@ public:
         nudge = 0;
         for (size_t i = 0; i < people_.size();) if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) drop(i); else ++i;
         leaving_.clear();
+    }
+
+    // Somebody stops to see whether the player is all right, and goes on after a while.
+    void stopFor(int id) {
+        Person* p = find(id);
+        if (p && p->pupil) p = find(p->leader);  // a class stops when its teacher does
+        if (p && p->doing == Doing::Ride && !p->inWoods) { p->wantsStop = true; p->swingTo = 0; }
     }
 
     // After each step of the player's ride, with the same time step.

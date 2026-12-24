@@ -24,6 +24,7 @@
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include "../core/Tracks.h"
+#include "../core/Voices.h"
 #include "pretend.h"
 #include <memory>
 using namespace board;
@@ -64,6 +65,7 @@ static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
+static Voices voices;
 static double out[64];
 static double hours = 12;  // on the mountain, as in core/DayClock.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -119,7 +121,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
-    riders->reset(sim.s, lessons.current() >= 0);
+    riders->reset(sim.s, lessons.current() >= 0); voices.reset();
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -142,7 +144,7 @@ static void returnToSpot() {
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
     life->restored();
-    riders->restored(sim.s);
+    riders->restored(sim.s); voices.reset();
     ghosts.returned(clock_);
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
@@ -156,10 +158,10 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
     partway = true;
     facing = sim.s.heading;
-    riders->reset(sim.s);
+    riders->reset(sim.s); voices.reset();
     if (pretend) pretend->gather(sim.s);
 }
-EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); }
+EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); voices.reset(); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
 EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
@@ -325,6 +327,31 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     air->heard.clear();
     return said;
 }
+// How the place answers: how loud each room is, how loud, how late and where from each echo, then how much of each loop and each hit goes in.
+EXPORT(space) const double* spaceAround() {
+    static double said[Space::RoomCount + 6 + SoundFeel::LoopCount + SoundFeel::HitCount];
+    double* p = std::copy(std::begin(air->space.room), std::end(air->space.room), said);
+    for (const Space::Echo& e : air->space.echo) for (double v : {e.loud, e.delay, e.pan}) *p++ = v;
+    for (int i = 0; i < SoundFeel::LoopCount; ++i) *p++ = air->space.send(SoundFeel::Loop(i));
+    for (int i = 0; i < SoundFeel::HitCount; ++i) *p++ = Space::send(SoundFeel::Hit(i));
+    return said;
+}
+// What a room answers to one click, for the browser to play everything else through: SpaceEffect::longest seconds for each ear.
+EXPORT(clicked) const float* clickedIn(int room, double rate) {
+    static std::vector<float> answer;
+    answer = SpaceEffect::clicked(Space::Room(room), rate);
+    return answer.data();
+}
+// What the other people are saying: how often everybody was stopped, then for each voice at once a number that goes
+// up with every new line, which recording it is, how loud, pan, pitch and how dull.
+EXPORT(speech) const double* speech() {
+    static double said[1 + Voices::slotCount * 6];
+    double* p = said;
+    *p++ = voices.stopped;
+    for (const Voices::Slot& s : voices.slots) for (double v : {double(s.serial), double(s.line * voicesEach + s.voice), s.loud * Voices::gain, s.pan, s.pitch, s.cutoff}) *p++ = v;
+    return said;
+}
+EXPORT(clipName) const char* clipName(int clip) { static std::string name; name = Voices::clip(clip / voicesEach, clip % voicesEach); return name.c_str(); }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
@@ -741,7 +768,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
         Vec3 at, way;
         double speed = 0;
         placed = company.find(int(c.who), at, way, speed);
-        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); voices.reset(); animator.reset(); coach.reset(); }
     } else placed = false;
     if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
     if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
@@ -761,7 +788,8 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     static bool wasUp = true;
     const State& s = sim.s;
     if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
-    feel.update(s, dt);
+    feel.pastLean = menu.trials().on[Trials::Triggers];
+    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None, hard = up && s.catching;
     shake = wasUp && !up ? 0.35 : shake - dt;
     wasUp = up;
@@ -871,7 +899,8 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
-    riders->events.clear();  // nobody speaks yet
+    voices.update(*riders, sim.s, dt);
+    riders->events.clear();
 }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
 EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows

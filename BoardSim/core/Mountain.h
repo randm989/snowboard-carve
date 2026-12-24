@@ -325,6 +325,7 @@ public:
     std::vector<Thing> things;
     std::vector<Solid> solids;
     std::vector<Lift> lifts;     // beside the groomed runs, two after each other on each
+    std::vector<Shed> sheds;
     SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.

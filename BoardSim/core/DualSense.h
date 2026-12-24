@@ -39,8 +39,7 @@ inline bool read(const uint8_t* report, int size, Pad& pad, bool older = false) 
 }
 
 // One trigger's 11 bytes: a mode, a mask of the ten zones along the pull that are active, then
-// three bits of strength for each zone. The same strength all the way, since the ground does
-// not know how far the trigger is pulled.
+// three bits of strength for each zone. The same strength all the way, except for a wall.
 inline void pack(const board::TriggerForce& force, uint8_t* out) {
     std::memset(out, 0, 11);
     out[0] = 0x05;  // off
@@ -48,10 +47,15 @@ inline void pack(const board::TriggerForce& force, uint8_t* out) {
     if (force.kind == board::TriggerForce::Slack || level < 1) return;
     const bool chatter = force.kind == board::TriggerForce::Chatter;
     out[0] = chatter ? 0x26 : 0x21;
-    out[1] = 0xFF;
-    out[2] = 0x03;
-    uint32_t zones = 0;
-    for (int zone = 0; zone < 10; ++zone) zones |= uint32_t(level - 1) << (3 * zone);
+    uint32_t zones = 0, active = 0;
+    for (int zone = 0; zone < board::TriggerForce::zones; ++zone) {
+        const int here = force.kind == board::TriggerForce::Wall ? std::min(8, int(force.strength * force.along[zone] * 8 + 0.5)) : level;
+        if (here < 1) continue;
+        active |= 1u << zone;
+        zones |= uint32_t(here - 1) << (3 * zone);
+    }
+    out[1] = uint8_t(active);
+    out[2] = uint8_t(active >> 8);
     for (int i = 0; i < 4; ++i) out[3 + i] = uint8_t(zones >> (8 * i));
     if (chatter) out[9] = uint8_t(std::min(255.0, std::max(1.0, force.hertz)));
 }
