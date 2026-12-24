@@ -6,6 +6,7 @@ import snowSource from '../../Look/snow.hlsl';
 import skySource from '../../Look/sky.hlsl';
 import flakeSource from '../../Look/flakes.hlsl';
 import wornSource from '../../Look/worn.hlsl';
+import groomSource from '../../Look/groom.hlsl';
 import spraySource from '../../Look/spray.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
@@ -44,7 +45,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
@@ -60,6 +61,7 @@ export class Look {
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    geo.setAttribute('bed', new THREE.BufferAttribute(new Float32Array(side * side * 4), 4));
     for (let i = 0; i < side - 1; i++) for (let j = 0; j < side - 1; j++) { const a = i * side + j; index.push(a, a + 1, a + side, a + 1, a + side + 1, a + side); }
     geo.setIndex(index); this.side = side;
     this.patch = new THREE.Mesh(geo, this.snowMaterial(true)); this.patch.frustumCulled = false; this.patch.receiveShadow = true;
@@ -133,10 +135,10 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice, worn; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
+      s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define BARE(u) textureLod(noise, u, 0.0)
@@ -145,7 +147,8 @@ export class Look {
         #define BRANCH
         ${snowSource}
         // Snow packed by other riders: greyer, streaked along the hill. Jumps and boxes give no worn, which reads as 0.
-        ${wornSource}\n` + s.fragmentShader
+        ${wornSource}
+        ${groomSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : IN_HOLE}`)
         .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit;
           { // live shadows reach 34 m, so further out they thin away and none springs up whole as the rider comes near
@@ -153,8 +156,11 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          float tone = InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit);
-          outgoingLight = vec3(tone * (1.0 - WornInk(0.0, vWorn, vXY, tone)));
+          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board);
+          if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
+          float tone = InShade(value, open) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
+          tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
+          outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
@@ -215,6 +221,9 @@ export class Look {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
       p.setXYZ(k, y, all ? all[k * 2] : sim.snowTop(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : sim.wornAt(x, y));
     }
+    const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
+    if (bed) beds.array.set(new Float32Array(sim.memory.buffer, bed, side * side * 4)); else beds.array.fill(0);
+    beds.needsUpdate = true;
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const i0 = Math.max(0, i - 1), i1 = Math.min(last, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(last, j + 1);
@@ -223,6 +232,9 @@ export class Look {
     }
     p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
   }
+
+  // How far the snowcats have got, how fresh the snow is ahead of them, then three lamps.
+  setEvening(v) { this.shared.evening.value.set(v[0], v[1]); this.shared.lamps.value.forEach((l, i) => l.fromArray(v, 2 + i * 4)); }
 
   // A place worth finding: its middle on the simulation's axes, its size, and how strongly it calls.
   beckon([x, y, z, size, strength]) { this.calling = [x, y, z]; this.ink.uniforms.place.value.w = size; this.ink.uniforms.beckon.value = strength; }

@@ -348,6 +348,7 @@ void ARiderPawn::WatchFriends(double DeltaSeconds)
 		Course->GetRiders()->StepFriends(Together->Session.company, Snow, Now - WatchTime, StepSeconds);
 	}
 	Course->GetRiders()->Draw(Snow, &Together->Session.company, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, WatchTime / StepSeconds);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(Sim.s, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
@@ -860,6 +861,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 

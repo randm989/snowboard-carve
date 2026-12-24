@@ -73,7 +73,7 @@ int main() {
     ride(c, riders, snow, c.mountain->trails[0], 20);
     riders.keepLine();
     for (const auto& r : oldTracks().rides) for (const TrackMark& m : r) onRun += c.mountain->groomed(m.pos.x, m.pos.y) >= 0.5;
-    CHECK(onRun == 0, "a groomed run keeps none");
+    CHECK(onRun > 30, "a groomed run keeps them until the cats come, %zu marks", onRun);
 
     const auto bytes = oldTracks().save();
     const auto before = oldTracks().rides;

@@ -194,6 +194,7 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	if (Land)
 	{
 		Riders->setLight(Land->GetDaylight(), &Land->GetShadeMap()); // the day goes by
+		Riders->hours = Land->GetHours();							 // and the snowcats set out by it
 	}
 	Riders->draw(Snow, From, Ahead, DeltaSeconds, Blend);
 	if (Friends)

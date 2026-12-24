@@ -73,6 +73,7 @@ let hours = 0, lightAsked = false;
 const held = { hours: Number(/hours=([\d.]+)/.exec(location.hash)?.[1] ?? NaN) };
 function passTime() {
   hours = isNaN(held.hours) ? sim.hoursAt(Date.now() / 1000) : held.hours;
+  sim.setHours(hours);
   if (sim.timePasses() && !lightAsked) shine(sim.pass(hours));
 }
 $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e.target.blur(); }; // until another course is drawn
@@ -495,7 +496,9 @@ function draw(s, dt) {
   thinned.value.set(v[12], -v[11], v[13]);
   if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
   others.update(dt, camera);
+  look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
+
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));

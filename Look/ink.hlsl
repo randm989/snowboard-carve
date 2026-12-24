@@ -110,12 +110,18 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 		ink *= 1.0 - 0.85 * glow;
 	}
 
+	// What a snowcat's lamps light is pale yellow, and nothing else in the picture is. The lamps themselves are the yellower ones.
+	float most = max(c.r, 0.001), yellow = 1.0 - c.b / most;
+	float lamplit = smoothstep(0.03, 0.30, yellow) * smoothstep(0.66, 0.56, yellow) * smoothstep(0.80, 0.88, c.g / most) * smoothstep(1.04, 1.0, c.g / most);
+	ink *= 1.0 - lamplit * smoothstep(0.34, 0.42, yellow);
+
 	float3 paper = Paper(TEXARGS, at);
 	float2 middle = uv - 0.5;
 	paper *= 1.0 - dot(middle, middle) * float3(0.06, 0.11, 0.17); // the sheet has browned toward its edges
 	paper *= 1.0 - smoothstep(0.30, 0.50, wash) * (1.0 - mist) * float3(0.14, 0.22, 0.32); // late light warms and dims the sheet, falling snow hardly does
 	paper = lerp(paper, float3(0.965, 0.95, 0.915), smoothstep(0.86, 0.97, light + (grain - 0.5) * 0.06) * haze);
 	paper *= lerp(float3(1.0, 1.0, 1.0), float3(0.57, 0.60, 0.67), night); // after sunset the sheet turns cool and dim, white paint with it
+	paper = lerp(paper, float3(0.985, 0.885, 0.655), lamplit * lerp(0.35, 0.92, saturate(night * 3.0)));
 	paper = lerp(paper, float3(1.0, 0.935, 0.790), 0.85 * glow);
 	paper = lerp(paper, shine.rgb, shine.a);
 	// Ink is black in the lines and the deepest folds, and thins to a warm charcoal on whatever turns to the light.

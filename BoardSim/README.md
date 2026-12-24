@@ -283,6 +283,20 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
+## Snowcats
+
+`core/Groomer.h` combs the mountain's five groomed runs every evening. Between about 17:05 and 18:50, thirty snowcats climb them in teams of three, side by side, each team its own stretch of about 1,450 m. Whatever lay on the run is gone behind them: old tracks, the lines the player has worn in the fine snow, everybody's marks. Trees, lines between them and open snow are left alone.
+
+- **Everything follows from the hour.** Where each cat is, what has been combed and how fresh it looks are worked out from `hours` (24 for each day, plus the hour), so friends see the same without a message, and nothing is saved. The host gives `Riders::hours` once a frame, before drawing. Below zero, or on a level without the mountain, there are no cats.
+- **Tracks** remember when they were made (`TrackMark::born`). One that is older than the cat's passing is wiped.
+- **Meeting one:** a cat steers round a rider within 20 m. Riding into it is a fall. The other people keep clear of them, and there are fewer people late in the day.
+- **The corduroy** is painted by `Look/groom.hlsl`, from `Groomer::bed` for each corner of the snow and `done()` and `fresh()` for the hour. It is a look, not a shape: the ride does not feel it. It wears off through the day, and wherever a board has gone over it.
+- **Their lamps** are light painted on the snow by the same file, for the three nearest cats (`lamps`). It is tinted pale yellow, which is how `ink.hlsl` knows it and keeps it bright after dark; a shape with the tone `scarf::lamp` glows in the same way.
+
+The hour comes from `core/DayClock.h`; `#hours=17.8` in the browser page and `-hours=17.8` in Unreal hold it. The test:
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_groomer.cpp -o test_groomer && ./test_groomer
+
 ## Your best ride, and riding with friends
 
 `core/Replay.h` keeps a ride as moments of 36 bytes, ten a second, about 20 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.

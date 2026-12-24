@@ -3,6 +3,7 @@
 // fine snow whenever that comes over it, and drawn as a ribbon on the hill everywhere else. It takes
 // any State, so the player and the other riders leave the same kind of track. Standard C++17.
 #pragma once
+#include "Groomer.h"
 #include "OldTracks.h"
 #include "Scenery.h"
 #include "Snow.h"
@@ -25,6 +26,7 @@ public:
     Shape mesh;
     int version = 0;
     OldTracks* old = nullptr;  // lines from earlier rides, to draw as well
+    const Groomer* groomer = nullptr;  // the snowcats that wipe tracks out, if there are any
 
     // With `keep` the friends' tracks stay: they ride on while the player starts again.
     void clear(bool keep = false) {
@@ -83,6 +85,7 @@ public:
         m.pos.z -= s.rut;  // on the hill itself, for the ribbon
         m.joined = joined;
         m.laid = pressing;
+        if (groomer) m.born = groomer->stamp();
         l->marks.push_back(m);
         if (l->marks.size() > longest) l->marks.pop_front();
     }
@@ -95,6 +98,7 @@ public:
         for (Line& l : lines_)
             for (size_t i = 0; i < l.marks.size(); ++i) {
                 Mark& m = l.marks[i];
+                if (groomed(m, player) && i + 1 < l.marks.size()) l.marks[i + 1].joined = false;
                 if (!snow.reaches(m.pos.x, m.pos.y, 0.3)) { m.laid = false; continue; }
                 if (m.laid) continue;
                 m.laid = true;
@@ -106,6 +110,7 @@ public:
             for (size_t i = 0; i < marks.size(); ++i) {
                 Mark& m = marks[i];
                 if (i % block == 0 && distant(m, player)) { i += block - 1; continue; }
+                if (groomed(m, player) && i + 1 < marks.size()) marks[i + 1].joined = false;
                 if (!snow.reaches(m.pos.x, m.pos.y, 0.3)) { m.laid = false; continue; }
                 if (m.laid) continue;
                 m.laid = true;
@@ -127,6 +132,14 @@ private:
     double wait_ = 0, since_ = 0;
     Vec3 drawnAt_{1e9, 0, 0}, centre_;
 
+    // Wipes a mark near the player that the cats have been over. Says whether it has just gone.
+    bool groomed(Mark& m, const Vec3& player) const {
+        if (!groomer || m.wiped() || !groomer->since(m.born)) return false;
+        if (std::hypot(m.pos.x - player.x, m.pos.y - player.y) > seen + 10 || !groomer->gone(m.pos.x, m.pos.y, m.born)) return false;
+        m.ink = m.deep = 0;
+        m.joined = false;
+        return true;
+    }
     static constexpr size_t block = 64;  // marks to look at together
     // Whether none of the block that starts here can be seen. Joined marks are at most 3 steps apart.
     static bool distant(const Mark& m, const Vec3& player) { return std::hypot(m.pos.x - player.x, m.pos.y - player.y) > seen + 3 * step * double(block); }
