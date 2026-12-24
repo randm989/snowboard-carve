@@ -114,6 +114,7 @@ The model itself is not in this repository.
 
 `core/RideCamera.h` says where the ride is watched from: eye, target, lens and roll. It reads the ride and the course and never changes them. In open country it sits close behind and looks over the rider's head, with the board near the bottom of the picture, so most of what shows is still to come. When trees crowd the way ahead, or the ground hides it from there, it moves back and up. `crowd` and `hidden` are those two reasons, measured over the next three seconds of the way ahead, so no level is named. It rises within about a second and a half, waits until the way has been open for eight seconds with no trees soon to come, and then comes down slowly.
 
+- The faster the ride, the wider the lens (60 to 74 degrees from top to bottom) and the nearer the eye is to the snow. Dials: `wider`, `nearer`, `fastFrom`, `fastBy`.
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - Some trees can't be stepped round, in thick woods or when a fallen rider lies under one. `thinX`, `thinY` and `thin` name the tree the host should draw thinner, one at a time and starting a moment before it covers the rider.
 - A fallen rider stays in the middle.
