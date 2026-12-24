@@ -57,6 +57,7 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 	Riders = MakeUnique<board::Riders>(Course);
 	Land = &Scenery;
 	Riders->setLight(Scenery.GetDaylight(), &Scenery.GetShadeMap());
+	Voices = board::Voices(static_cast<uint32>(FMath::Rand())); // or every game would open with the same words
 	TrackVersion = -1;
 }
 
@@ -66,6 +67,8 @@ void ARiders::Clear()
 	KeepLines();
 	Hill = nullptr;
 	Riders.Reset();
+	Beside.Reset();
+	Voices.reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
 	Cast->SetCastShadow(false);
@@ -76,6 +79,7 @@ void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree)
 	if (Riders)
 	{
 		Riders->reset(State, bEmpty);
+		Voices.reset();
 		KeepLines();
 		Ghosts->begin(*Hill, bFree);
 		KeepNew();
@@ -87,6 +91,7 @@ void ARiders::Restored(const board::State& State, double RideSeconds)
 	if (Riders)
 	{
 		Riders->restored(State);
+		Voices.reset();
 		Ghosts->returned(RideSeconds);
 	}
 }
@@ -184,6 +189,32 @@ void ARiders::StepFriends(board::Company& Friends, board::Snow& Snow, double Now
 	}
 }
 
+void ARiders::Moved(const board::State& State)
+{
+	if (Riders)
+	{
+		Riders->restored(State);
+	}
+}
+
+void ARiders::PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds)
+{
+	if (!Lift.companion() || !Hill)
+	{
+		Beside.Reset();
+		return;
+	}
+	if (!Beside)
+	{
+		Beside = MakeUnique<rider::Animator>();
+		Beside->lively = false;
+	}
+	board::Input Theirs;
+	BesideState = Lift.companionState(*Hill, Theirs, BesideSeed);
+	Beside->goofy = board::LiftRide::goofy(BesideSeed);
+	Beside->update(BesideState, Theirs, Tuning, DeltaSeconds, false, Hill);
+}
+
 void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend)
 {
 	if (!Riders)
@@ -201,8 +232,13 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	{
 		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
 	}
+	if (Beside)
+	{
+		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From);
+	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
-	Riders->events.clear(); // voices will be chosen from these
+	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
+	Riders->events.clear();
 	Show(People, Riders->mesh, PeopleRoom);
 	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
 	Show(Cast, Riders->cast, CastRoom);

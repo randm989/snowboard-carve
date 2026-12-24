@@ -180,6 +180,7 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 	const int32 Number = static_cast<int32>(Id) + 1;
 	if (Number != CourseNumber || NewSteepness != Steepness)
 	{
+		Lift->cancel(); // before its course goes
 		CourseNumber = Number;
 		Steepness = NewSteepness;
 		Sound->Forget();
@@ -227,6 +228,7 @@ void ARiderPawn::ResetRide()
 
 void ARiderPawn::StartFrom(const board::LessonStart& From)
 {
+	Lift->cancel();
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
 	const board::Vec3 Place{From.x, From.y, 0.0};
@@ -441,6 +443,9 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.camera = &Watch;
 	View.spot = Spots->any();
 	View.found = FoundTrail;
+	View.lifted = Lift->on();
+	View.skip = Lift->hint();
+	View.cover = Lift->fade();
 	return View;
 }
 
@@ -486,6 +491,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	else if (Wanted.getUp && Sim.s.fall != board::Fall::None)
 	{
 		Sim.s.rising = true; // the Animator gets the rider up, and says when in holdBack
+	}
+	if (Wanted.skip)
+	{
+		Lift->skip();
 	}
 	if (Wanted.saveSpot)
 	{
@@ -561,8 +570,17 @@ void ARiderPawn::MixFilm()
 
 void ARiderPawn::HoldStill(double DeltaSeconds)
 {
+	if (!Lift->on()) // else the player would be left hanging without a chair
+	{
+		Lift->clock += DeltaSeconds;
+	}
+	ShowLift(1.0);
 	DualSense.Send({}, {}, 0.0, 0.0);
 	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
+	if (Course && Course->GetRiders())
+	{
+		Sound->Speak(Course->GetRiders()->GetVoices(), true);
+	}
 }
 
 board::WholeRide ARiderPawn::GetWholeRide()
@@ -586,6 +604,7 @@ void ARiderPawn::ReturnToSpot()
 		ResetRide();
 		return;
 	}
+	Lift->cancel();
 	Together->Session.placed();
 	const board::Ground Ground = Course->GetCourse()->beneath(Sim.s.pos);
 	const board::Vec3 Along = board::onPlane(Sim.s.vel, Ground.normal);
@@ -760,12 +779,17 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	const double Now = FPlatformTime::Seconds();
 	board::Together& Session = Together->Session;
 	Accumulator += DeltaSeconds;
+	AgreeOnLift(Now - Accumulator);
 	while (Accumulator >= StepSeconds)
 	{
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
+		if (StepLift(Now - Accumulator))
+		{
+			continue;
+		}
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
@@ -793,6 +817,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Coach.record(Sim.s, Input, StepSeconds);
 		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 	}
+	if (Lift->on())
+	{
+		Pose(DeltaSeconds, Accumulator / StepSeconds); // no clock and no finish up here
+		return;
+	}
 	if (Sim.s.rising)
 	{
 		RideTime += DeltaSeconds; // getting up costs time
@@ -817,6 +846,89 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 	}
 	Pose(DeltaSeconds, Accumulator / StepSeconds);
+}
+
+void ARiderPawn::AgreeOnLift(double Now)
+{
+	if (!IsTogether())
+	{
+		WorldClock = 0.0;
+		return;
+	}
+	if (WorldClock == 0.0)
+	{
+		// Taken once, because it moves in coarse steps. Time of the week is enough, and keeps the numbers small.
+		WorldClock = FMath::Fmod(FDateTime::UtcNow().GetTicks() / static_cast<double>(ETimespan::TicksPerSecond), 604800.0) - FPlatformTime::Seconds();
+	}
+	const double Behind = Now + WorldClock - Lift->clock;
+	// Nobody sees chairs jump from under them: a rider who looked at a menu catches up on the way.
+	Lift->clock += Lift->on() ? FMath::Clamp(Behind, -0.2 * StepSeconds, 0.4 * StepSeconds) : Behind;
+}
+
+bool ARiderPawn::StepLift(double Now)
+{
+	const bool bWas = Lift->on();
+	board::Company& Company = Together->Session.company;
+	Lift->friends.clear();
+	if (IsTogether())
+	{
+		Company.seats(Lift->friends);
+	}
+	const board::Course& Hill = *Course->GetCourse();
+	if (Lessons.current() >= 0)
+	{
+		Lift->clock += StepSeconds;
+		return false;
+	}
+	const bool bTaken = Lift->step(Sim.s, RideInput.ForRide(), Ui.settings.goofy, Sim.tune, Hill, StepSeconds);
+	Company.liftClock = Lift->clock;
+	if (!bTaken)
+	{
+		return false;
+	}
+	if (!bWas)
+	{
+		FinishTime = FallTime = 0.0;
+		Course->GetRiders()->EndRide();
+		Coach.reset();
+	}
+	Hands = Lift->hands();
+	if (Lift->jumped()) // to the top, behind bare paper
+	{
+		PreviousPosition = ToUnreal(Sim.s.pos);
+		Course->GetSnow()->Restart(Sim.s);
+		Course->GetLife()->Restored();
+		Course->GetRiders()->Moved(Sim.s);
+		Watch.restart(Sim.s, Sim.s.vel, Hill);
+		Together->Session.placed();
+	}
+	if (Lift->arrived())
+	{
+		RideTime = FinishTime = 0.0;
+		bPartWay = true; // not from the start line, so no best time
+		LeanAim.reset(Sim.s.vel);
+		LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
+		Hands = board::Input();
+	}
+	board::Snow& Snow = Course->GetSnow()->GetSnow();
+	const board::Ground Ground = Snow.under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds);
+	Together->Session.ride(Sim.s, Hands, Ui.settings.goofy, Now);
+	Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
+	const double LeanRate = Sim.s.leanRate;
+	Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Snow, StepSeconds); // nobody bumps into the player here
+	Sim.s.leanRate = LeanRate;
+	if (IsTogether())
+	{
+		Course->GetRiders()->StepFriends(Company, Snow, Now, StepSeconds);
+	}
+	Sound->Step(Sim.s, Ground.surface, Snow.jolt, StepSeconds);
+	return true;
+}
+
+void ARiderPawn::ShowLift(double Blend)
+{
+	Course->GetScenery()->SetLift(Lift->clock - StepSeconds * (1.0 - Blend), Lift->on());
+	Course->GetLife()->SetEmptyChair(Lift->companionChair());
 }
 
 void ARiderPawn::Pose(double DeltaSeconds, double Blend)
@@ -848,9 +960,13 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		FallTime += DeltaSeconds;
 	}
+	ShowLift(Blend);
+	Course->GetRiders()->PoseBeside(*Lift, Sim.tune, DeltaSeconds);
 	SendFeel(DeltaSeconds);
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
+	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
+	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->OpenGates(Sim.s);
@@ -878,6 +994,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.style = Ui.settings.camera;
 	Watch.steadyFov = 50.5; // 80 degrees across a 16:9 screen, as the first camera had here
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
+	Lift->look(Watch, {At.X, At.Y, At.Z}, *Course->GetCourse(), DeltaSeconds);
 
 	const FVector Eye = ToUnreal(Watch.eye) * ToCentimetres;
 	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();

@@ -1,6 +1,7 @@
 // The menus and the HUD: core/GameUi.h decides and lays out everything. This passes it the keys,
 // the gamepad and the mouse, and draws its triangles over the picture in a canvas of their own.
 import atlasUrl from '../../Look/ui.png';
+import paintings from 'paintings';
 
 const SAVED = 'snowboard-carve', FLOATS = 8; // x, y, u, v, r, g, b, a
 
@@ -24,10 +25,10 @@ const PAD = [[0, 1], [1, 2], [2, 4], [3, 8], [12, 16], [13, 32], [14, 64], [15, 
 const VERTEX = `#version 300 es
 in vec2 at, uv; in vec4 color; uniform vec2 size; out vec2 vUv; out vec4 vColor;
 void main() { vUv = uv; vColor = color; gl_Position = vec4(at.x / size.x * 2.0 - 1.0, 1.0 - at.y / size.y * 2.0, 0.0, 1.0); }`;
-// The picture is all coverage. The bias keeps small letters crisp.
+// The atlas is all coverage; a painting has colours too. The bias keeps small letters crisp.
 const FRAGMENT = `#version 300 es
-precision highp float; in vec2 vUv; in vec4 vColor; uniform sampler2D atlas; out vec4 result;
-void main() { float a = vColor.a * texture(atlas, vUv, -0.5).a; result = vec4(vColor.rgb * a, a); }`;
+precision highp float; in vec2 vUv; in vec4 vColor; uniform sampler2D atlas; uniform float painted; out vec4 result;
+void main() { vec4 t = texture(atlas, vUv, -0.5); float a = vColor.a * t.a; result = vec4(vColor.rgb * mix(vec3(1.0), t.rgb, painted) * a, a); }`;
 
 // A pad that does not say it is Sony's counts as an Xbox one, whose own can also call themselves a "Wireless Controller".
 export const isXbox = pad => !/DualSense|054c|Wireless Controller/i.test(pad.id) || /xbox|045e/i.test(pad.id);
@@ -35,12 +36,15 @@ export const isXbox = pad => !/DualSense|054c|Wireless Controller/i.test(pad.id)
 export class Ui {
   static async load(canvas, sim) {
     const image = new Image(); image.src = atlasUrl; await image.decode();
-    return new Ui(canvas, sim, image);
+    const hung = {};
+    await Promise.all(Object.entries(paintings).map(async ([name, url]) => { const i = hung[name] = new Image(); i.src = url; await i.decode(); }));
+    return new Ui(canvas, sim, image, hung);
   }
 
-  constructor(canvas, sim, image) {
-    this.canvas = canvas; this.sim = sim; this.image = image;
+  constructor(canvas, sim, image, paintings) {
+    this.canvas = canvas; this.sim = sim; this.image = image; this.paintings = paintings;
     this.held = 0; this.mouse = { x: -1, y: -1, click: false };
+    for (const [name, i] of Object.entries(paintings)) { this.write(name); sim.uiPainting(i.width / i.height); }
     this.setUp();
     canvas.addEventListener('webglcontextlost', e => e.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => this.setUp());
@@ -92,17 +96,23 @@ export class Ui {
     }
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program); this.size = gl.getUniformLocation(program, 'size');
+    gl.useProgram(program); this.size = gl.getUniformLocation(program, 'size'); this.painted = gl.getUniformLocation(program, 'painted');
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     for (const [name, count, from] of [['at', 2, 0], ['uv', 2, 2], ['color', 4, 4]]) {
       const a = gl.getAttribLocation(program, name); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, count, gl.FLOAT, false, FLOATS * 4, from * 4);
     }
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    this.hung = {}; this.atlas = this.upload(this.image);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  upload(image) {
+    const { gl } = this, texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.image); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return texture;
   }
 
   draw() {
@@ -113,6 +123,12 @@ export class Ui {
     if (!count) return;
     gl.uniform2f(this.size, 720 * w / h, 720);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sim.memory.buffer, list, count * FLOATS), gl.STREAM_DRAW);
-    gl.drawArrays(gl.TRIANGLES, 0, count);
+    const run = (texture, painted, from, to) => { if (to > from) { gl.bindTexture(gl.TEXTURE_2D, texture); gl.uniform1f(this.painted, painted); gl.drawArrays(gl.TRIANGLES, from, to - from); } };
+    let done = 0;
+    for (let i = 0; i < sim.uiHung(); ++i) {
+      const at = sim.uiHungAt(i), name = this.text(sim.uiHungName(i));
+      run(this.atlas, 0, done, at); run(this.hung[name] ??= this.upload(this.paintings[name]), 1, at, done = at + 6);
+    }
+    run(this.atlas, 0, done, count);
   }
 }

@@ -496,8 +496,8 @@ edit.connect_material_expressions(shader(bulbs, BULBS + """
 float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin
 return K.BulbColour(Number.x, Foot.xy / 100.0) * K.BulbGlow(Number.x, Foot.xy / 100.0, Seconds) * (1.0 - 0.8 * hides);""", F3,
                                         Foot=foot, Number=number, Seconds=node(bulbs, "Time"), Drawn=node(bulbs, "CollectionParameter", collection=shared, parameter_name="DrawnIn")), "", paint, "")
-laid = shader(bulbs, BULBS + "return K.BulbPaint(length(Corner), Dusk);", F2, Corner=corner, Dusk=dusk)
-edit.connect_material_property(shader(bulbs, "return Paint * Laid.x;", F3, Paint=paint, Laid=laid), "", P.MP_EMISSIVE_COLOR)
-edit.connect_material_property(shader(bulbs, "return Laid.y;", F1, Laid=laid), "", P.MP_OPACITY)
+laid = dict(Paint=paint, Corner=corner, Dusk=dusk)
+edit.connect_material_property(shader(bulbs, BULBS + "return K.BulbPaint(Paint, length(Corner), Dusk).rgb;", F3, **laid), "", P.MP_EMISSIVE_COLOR)
+edit.connect_material_property(shader(bulbs, BULBS + "return K.BulbPaint(Paint, length(Corner), Dusk).a;", F1, **laid), "", P.MP_OPACITY)
 finish(bulbs)
 unreal.log("Ink look built")

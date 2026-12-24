@@ -112,7 +112,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 
 	// What a snowcat's lamps light is pale yellow, and nothing else in the picture is. The lamps themselves are the yellower ones.
 	float most = max(c.r, 0.001), yellow = 1.0 - c.b / most;
-	float lamplit = smoothstep(0.03, 0.30, yellow) * smoothstep(0.66, 0.56, yellow) * smoothstep(0.80, 0.88, c.g / most) * smoothstep(1.04, 1.0, c.g / most);
+	float lamplit = smoothstep(0.12, 0.30, yellow) * smoothstep(0.66, 0.56, yellow) * smoothstep(0.80, 0.88, c.g / most) * smoothstep(1.04, 1.0, c.g / most);
 	ink *= 1.0 - lamplit * smoothstep(0.34, 0.42, yellow);
 
 	float3 paper = Paper(TEXARGS, at);
@@ -139,5 +139,9 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	dye = lerp(dye, float3(0.58, 0.54, 0.50), 0.22) * (0.90 - 0.30 * Lum(dye)); // paint on old paper, and none of them glaring
 	float3 worn = dye * lerp(0.45, 1.0, saturate(strong * 1.6 + (blot - 0.5) * 0.35));
 	result = lerp(result, lerp(worn, black, outline * 0.6), dyed);
-	return lerp(result, lerp(rust, black, outline * 0.6), red);
+	result = lerp(result, lerp(rust, black, outline * 0.6), red);
+
+	// Christmas lights (bulbs.hlsl) are brighter than any cloth or paint, so they stay clear and light, with no ink over them.
+	float bulb = smoothstep(0.76, 0.88, strong) * smoothstep(0.62, 0.74, 1.0 - weak / max(strong, 0.01));
+	return lerp(result, lerp(sqrt(max(c, 0.0) / max(strong, 0.01)), float3(1.0, 0.95, 0.85), 0.24), bulb);
 }

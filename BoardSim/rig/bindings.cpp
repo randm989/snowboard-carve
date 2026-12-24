@@ -14,6 +14,7 @@
 #include "../core/Lessons.h"
 #include "../core/Models.h"
 #include "../core/Life.h"
+#include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
@@ -23,6 +24,7 @@
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include "../core/Tracks.h"
+#include "../core/Voices.h"
 #include "pretend.h"
 #include <memory>
 using namespace board;
@@ -54,6 +56,8 @@ static int built = 0;                  // counts the courses made, so the page k
 static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
 static RideCamera camera;
+static LiftRide lift;
+static rider::Animator besideMe;       // whoever shares the chair
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static std::unique_ptr<Life> life;
@@ -61,6 +65,7 @@ static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
+static Voices voices;
 static double out[64];
 static double hours = 12;  // on the mountain, as in core/DayClock.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -71,6 +76,7 @@ static void raise(CourseId id, double steepness) {
     steep = steepness;
     ghosts.over();
     pretend.reset();
+    lift.cancel();
     course = std::make_unique<Course>(id, steepness);
     life.reset();  // these read the scenery
     riders.reset();
@@ -85,6 +91,7 @@ static void raise(CourseId id, double steepness) {
     ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
+    lift.cancel();
     const Ground g = course->sample(x, y);
     const Vec3 along = onPlane(heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), speed);
@@ -114,7 +121,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
-    riders->reset(sim.s, lessons.current() >= 0);
+    riders->reset(sim.s, lessons.current() >= 0); voices.reset();
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -131,12 +138,13 @@ static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 
 static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
 static void returnToSpot() {
     if (!spots.goBack(wholeRide())) { resetRide(); return; }
+    lift.cancel();
     const Ground g = course->beneath(sim.s.pos);
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
     life->restored();
-    riders->restored(sim.s);
+    riders->restored(sim.s); voices.reset();
     ghosts.returned(clock_);
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
@@ -150,10 +158,10 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
     partway = true;
     facing = sim.s.heading;
-    riders->reset(sim.s);
+    riders->reset(sim.s); voices.reset();
     if (pretend) pretend->gather(sim.s);
 }
-EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); }
+EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); voices.reset(); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
 EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
@@ -170,6 +178,7 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
+    lift.look(camera, sim.s.pos, *course, dt);
     const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
@@ -198,8 +207,61 @@ EXPORT(rideItself) void rideItself(double offset) {
         scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
     }
 }
+// The rest of a step while the chairlift has the rider.
+static bool onLift(const Input& asked) {
+    const bool was = lift.on();
+    if (pretend) company.seats(lift.friends); else lift.friends.clear();
+    if (!lift.step(sim.s, asked, menu.settings.goofy, sim.tune, *course, 1.0 / 120)) return false;
+    if (!was) { finish = 0; ghosts.over(); coach.reset(); advice.clear(); scripted = nullptr; besideMe.reset(); }
+    hands = lift.hands();
+    if (lift.jumped()) { snow.reset(sim.s.pos); life->restored(); riders->restored(sim.s); facing = sim.s.vel; camera.restart(sim.s, facing, *course); }
+    if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); hands = {}; }
+    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
+    snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
+    riders->nudge = 0;
+    riders->struck = false;
+    sinceStart += 1.0 / 120;
+    company.liftClock = lift.clock;
+    if (pretend) {
+        pretend->step(sim.s, company, sinceStart, 1.0 / 120);
+        company.step(sinceStart, 1.0 / 120, *course, *riders, snow);
+    }
+    sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
+    for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
+    return true;
+}
+EXPORT(liftTime) double liftTime() { return lift.clock; }  // for everything that draws or hears the chairs
+EXPORT(liftState) const double* liftState() {  // for tests: the stage, the chair, whether somebody shares it, the fade
+    const double v[] = {double(lift.stage()), double(lift.chair()), double(lift.companion()), lift.fade()};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(liftGate) const double* liftGate(int i, double up, double aside) {  // for films and tests: a spot by a lift, and the way down it. Zeroes when there is none
+    std::fill(out, out + 6, 0.0);
+    if (size_t(i) >= course->lifts().size()) return out;
+    const Lift& l = course->lifts()[size_t(i)];
+    const double v[] = {l.xAt(up, aside), l.yAt(up, aside), -l.ux, -l.uy, l.length, double(l.open)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+// For films and tests: a scripted rider down the level and on into the lift beside its end.
+EXPORT(rideToLift) void rideToLift() {
+    if (course->mountain || course->lifts().empty()) return;
+    const Lift& l = course->lifts()[0];
+    PilotOptions o;
+    o.lane = [&l](double x) {
+        const double t = std::max(0.0, std::min(1.0, (x - course->length + 45) / 65)), way = t * t * (3 - 2 * t);
+        const double up = (x - l.bx) / l.ux;  // the lane runs a little askew
+        return course->trackCentre(x) * (1 - way) + l.yAt(up, Lift::apart / 2) * way;
+    };
+    auto p = std::make_shared<Pilot>(*course, skills::expert, 9, o);
+    scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
+}
+EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double speed) { place(x, y, {wx, wy, 0}, speed); partway = true; facing = sim.s.heading; riders->restored(sim.s); animator.reset(); stick.reset(facing); }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     menu.trials().apply(sim, stick, snow, animator);
+    if (lessons.current() < 0 && onLift({lean, left, right, twist, fore, false})) return;
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -251,22 +313,49 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, 
 // The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
 // nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[6 + Ambience::passers * 4 + 16 * 4];
+    static double said[6 + (Ambience::passers + 2) * 4 + 16 * 4];
     air->music = menu.settings.music;
     air->hear(nearby(riders.get(), &company));
     air->gust = std::min(1.0, length(life->wind()) / 9);
     air->rattle = life->rattled;
+    air->hearEngines(engines(riders->groomer.get(), sim.s.pos));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
     for (int i = 0; i < Ambience::BedCount; ++i) *p++ = air->level[i] * Ambience::gain(Ambience::Bed(i));
     *p++ = air->liftPan;
     *p++ = air->cutoff;
     for (const Ambience::Passing& a : air->passing) for (double v : {a.loud * Ambience::passingGain, a.pan, a.pitch, a.cutoff}) *p++ = v;
+    for (double v : {air->engines.loud * Ambience::engineGain, air->engines.pan, air->engines.pitch, air->engines.cutoff, air->treads.loud * Ambience::treadGain, air->treads.pan, air->treads.pitch, air->treads.cutoff}) *p++ = v;
     *p++ = double(air->heard.size());
     for (const Ambience::Heard& h : air->heard) for (double v : {double(h.what), h.loud * Ambience::gain(h.what), h.pan, h.pitch}) *p++ = v;
     air->heard.clear();
     return said;
 }
+// How the place answers: how loud each room is, how loud, how late and where from each echo, then how much of each loop and each hit goes in.
+EXPORT(space) const double* spaceAround() {
+    static double said[Space::RoomCount + 6 + SoundFeel::LoopCount + SoundFeel::HitCount];
+    double* p = std::copy(std::begin(air->space.room), std::end(air->space.room), said);
+    for (const Space::Echo& e : air->space.echo) for (double v : {e.loud, e.delay, e.pan}) *p++ = v;
+    for (int i = 0; i < SoundFeel::LoopCount; ++i) *p++ = air->space.send(SoundFeel::Loop(i));
+    for (int i = 0; i < SoundFeel::HitCount; ++i) *p++ = Space::send(SoundFeel::Hit(i));
+    return said;
+}
+// What a room answers to one click, for the browser to play everything else through: SpaceEffect::longest seconds for each ear.
+EXPORT(clicked) const float* clickedIn(int room, double rate) {
+    static std::vector<float> answer;
+    answer = SpaceEffect::clicked(Space::Room(room), rate);
+    return answer.data();
+}
+// What the other people are saying: how often everybody was stopped, then for each voice at once a number that goes
+// up with every new line, which recording it is, how loud, pan, pitch and how dull.
+EXPORT(speech) const double* speech() {
+    static double said[1 + Voices::slotCount * 6];
+    double* p = said;
+    *p++ = voices.stopped;
+    for (const Voices::Slot& s : voices.slots) for (double v : {double(s.serial), double(s.line * voicesEach + s.voice), s.loud * Voices::gain, s.pan, s.pitch, s.cutoff}) *p++ = v;
+    return said;
+}
+EXPORT(clipName) const char* clipName(int clip) { static std::string name; name = Voices::clip(clip / voicesEach, clip % voicesEach); return name.c_str(); }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
@@ -613,6 +702,7 @@ static ui::RideView rideView() {
     v.stick = &stick;
     v.camera = &camera;
     v.spot = spots.any();
+    v.lifted = lift.on(); v.skip = lift.hint(); v.cover = lift.fade();
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {
@@ -670,6 +760,8 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    if (menu.paused() && !lift.on()) lift.clock += dt;  // the chairs behind the menus keep going, unless somebody sits in one
+    if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
     if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
@@ -681,7 +773,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
         Vec3 at, way;
         double speed = 0;
         placed = company.find(int(c.who), at, way, speed);
-        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); voices.reset(); animator.reset(); coach.reset(); }
     } else placed = false;
     if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
     if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
@@ -752,10 +844,17 @@ static ui::Canvas drawn;
 EXPORT(uiDraw) const ui::Vertex* uiDraw(double aspect) {
     drawn.clear(ui::Canvas::height * aspect);
     drawn.list = menu.draw(rideView(), aspect);
+    drawn.hung = menu.hung();
     if (looking && !menu.paused() && sim.s.fall != Fall::None) drawLookBack(drawn);
     return drawn.list.data();
 }
 EXPORT(uiCount) int uiCount() { return int(drawn.list.size()); }
+// The page has the painting named in words, this many times as wide as high.
+EXPORT(uiPainting) void uiPainting(double shape) { ui::paintings()[words] = shape; }
+// Where the paintings come in the list, and their names.
+EXPORT(uiHung) int uiHung() { return int(drawn.hung.size()); }
+EXPORT(uiHungAt) int uiHungAt(int i) { return int(drawn.hung[size_t(i)].at); }
+EXPORT(uiHungName) const char* uiHungName(int i) { return drawn.hung[size_t(i)].name.c_str(); }
 
 // ---------- for the page's own drawing, and tests ----------
 EXPORT(spot) double* spot() {  // whether the player chose one, and where
@@ -794,6 +893,7 @@ EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; 
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);
     life->update(sim.s, snow, dt);
+    life->emptyChair = lift.companionChair();
     life->draw(snow, liftSeconds);
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
@@ -801,8 +901,18 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
     riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
+    if (lift.companion()) {
+        Input theirs;
+        int seed;
+        const State s = lift.companionState(*course, theirs, seed);
+        besideMe.lively = false;
+        besideMe.goofy = LiftRide::goofy(seed);
+        besideMe.update(s, theirs, sim.tune, dt, false, course.get());
+        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
+    }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
-    riders->events.clear();  // nobody speaks yet
+    voices.update(*riders, sim.s, dt);
+    riders->events.clear();
 }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
 EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows

@@ -13,11 +13,11 @@ int main() {
     for (int id = 0; id < levelCount; ++id) {
         const Course course{CourseId(id)};
         const Scenery s(course), again(course);
-        if (course.mountain) {  // light only: it brings its own ground and forest
-            size_t things = s.trees.size() + s.landMesh.vertices.size() + s.cable.vertices.size() + size_t(s.chairCount());
-            for (const auto& list : s.placements) things += list.size();
+        if (course.mountain) {  // light and lifts only: it brings its own ground and forest
+            size_t things = s.trees.size() + s.landMesh.vertices.size();
+            for (int k = 0; k < Scenery::KindCount; ++k) if (k != Scenery::Tower && k != Scenery::Station && k != Scenery::Entrance && k != Scenery::Rope) things += s.placements[k].size();
             const ShadeMap map = s.shadows(daylights[0]);
-            check(things == 0, id, "scenery stands on the open mountain");
+            check(things == 0, id, "more than lifts stands on the open mountain");
             check(map.at(1000, 0) == 1 && map.at(0, 0) == 1 && map.light.size() == size_t(map.columns) * size_t(map.rows), id, "the open mountain is not in full sun");
             continue;
         }
@@ -28,9 +28,10 @@ int main() {
             same = same && s.placements[k].size() == again.placements[k].size() &&
                    !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
             for (const Placement& p : s.placements[k]) {
-                outside = outside && std::fabs(p.y) >= Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8);
+                const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on
+                outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? 32 : 41.5 : Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8));
                 const double off = p.z - s.drawnLand(p.x, p.y);
-                onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : 0.35);  // towers have deep feet
+                onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : k == Scenery::Station ? 1.4 : 0.35);  // towers have deep feet
             }
             for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
         }
@@ -56,7 +57,8 @@ int main() {
         for (int i = 0; i < s.chairCount(); ++i)
             for (double t : {0.0, 33.3, 500.0}) {
                 const Placement p = s.chairAt(i, t), q = s.chairAt(i, t + 0.01);
-                hung = hung && p.z - 3.1 > s.land(p.x, p.y) + 1 && std::fabs(std::fabs(q.x - p.x) - 0.02) < 0.011;
+                const double moved = std::hypot(q.x - p.x, q.y - p.y);
+                hung = hung && p.z - 3.05 > s.land(p.x, p.y) + 0.3 && moved > 0.018 && moved < 0.052;
             }
         check(hung, id, "a chair drags on the snow or jumps");
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();

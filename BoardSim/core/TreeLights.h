@@ -38,8 +38,8 @@ public:
             const auto out = [&](const TreePlace& t) { return side * (t.y - course.trackCentre(t.x)) - clear; };
             groups(course.length, side, [&](double middle, double span, int most) { pick(middle, span, most, out); });
         }
-        if (around.chairCount() > 0)
-            for (double end : {0.0, course.length}) pick(end, endLong, liftTrees, [](const TreePlace& t) { return std::fabs(t.y - Scenery::liftY()); });
+        for (const Lift& l : course.lifts())
+            for (double end : {0.0, course.length}) pick(end, endLong, liftTrees, [&l](const TreePlace& t) { return std::fabs(l.asideOf(t.x, t.y)); });
         return single(lit);
     }
 

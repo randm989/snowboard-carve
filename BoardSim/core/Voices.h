@@ -1,0 +1,298 @@
+// Lets the other people on the hill speak: "you okay?" after a fall, a cheer for a landed spin, "on your
+// left" before they come past. Standard C++17, no engine dependency.
+//
+// It reads Riders and the player's state and picks from VoiceLines.h. Most of what happens passes without a
+// word: people are heard only when near, one at a time, with long pauses between, and nobody starts while the
+// player is fighting for balance, so the board's own warnings are never covered.
+//
+// How a host runs it, once a frame:
+//     voices.update(riders, state, dt);      after Riders::draw, before riders.events is cleared
+//     voices.reset();                        after Riders::reset and Riders::restored
+//     for each of voices.slots: a new `serial` means play that clip from its start; loud, pan, pitch and
+//     cutoff hold for the clip while it plays. A clip that has no recording is simply not heard.
+#pragma once
+#include "Riders.h"
+#include "VoiceLines.h"
+#include <map>
+
+namespace board {
+
+struct VoiceTuning {
+    double between = 14;   // s of quiet after a line, before somebody has something to say about nothing much
+    double soon = 2.5;     // s before somebody says something that matters: a bump, a close shave, a pass
+    double now = 0.7;      // s before an answer, a cheer or a word to somebody who fell
+    double each = 25;      // s before the same person says something about nothing much again
+    double near = 9;       // m at which a voice has lost a good part of its loudness
+    double far = 38;       // m at which nobody can be made out
+    double busy = 0.55;    // strain above which nobody starts talking
+    double spun = 5.2;     // rad turned in the air that earns a cheer, and how much earns a nod
+    double half = 2.6;
+    double high = 0.95;    // s in the air that somebody remarks on
+    double chatty = 1;     // times as talkative
+};
+
+class Voices {
+public:
+    VoiceTuning tune;
+
+    // The same seed says the same things.
+    explicit Voices(uint32_t seed = 77) : luck_(seed) { lesson_ = random(3, 16); }
+
+    struct Slot {
+        int serial = 0;                 // goes up when a new line starts here
+        int line = -1, voice = 0;       // which of voiceLines, and which of the people who recorded it
+        int who = -1;
+        double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
+        double busy = 0;                // s until it is probably over
+        double left = 0;                // s until even a long one is over
+    };
+    static constexpr double longest = 4.6;  // s, a little more than any recording
+    static constexpr double gain = 0.9;  // against the other sounds
+    static constexpr int slotCount = 2;  // an answer may start before the question has quite died away
+    Slot slots[slotCount];
+    int stopped = 0;  // goes up when everybody has to stop at once: the player was put somewhere else
+
+    static std::string clip(int line, int voice) {
+        const VoiceLine& l = voiceLines[line];
+        return std::string(nameOf(l.manner)) + "_" + char('a' + voice) + "_" + nameOf(l.say) + "_" + std::to_string(numberOf(line));
+    }
+
+    static Manner mannerOf(const Riders::Person& p) {
+        const auto has = [&](Trait t) { return std::find(p.traits.begin(), p.traits.end(), t) != p.traits.end(); };
+        if (p.teacher) return Manner::Teacher;
+        if (p.pupil || has(Trait::Beginner)) return Manner::Learner;
+        if (has(Trait::ShowOff) || has(Trait::Jumper)) return Manner::Showy;
+        if (has(Trait::Reckless) || has(Trait::Straightliner)) return Manner::Keen;
+        if (has(Trait::Cautious) || p.mood() == Mood::Nervous) return Manner::Worrier;
+        if (has(Trait::Experienced) || has(Trait::Carver)) return Manner::Mellow;
+        if (has(Trait::Dawdler)) return Manner::Learner;
+        static constexpr Manner others[] = {Manner::Keen, Manner::Mellow, Manner::Worrier};
+        return others[p.id % 3];
+    }
+
+    void reset() {
+        for (Slot& s : slots) s.left = s.busy = s.loud = 0;
+        ++stopped;
+        quiet_ = 3;
+        fell_ = -1;
+        turned_ = air_ = 0;
+        landed_ = -1;
+        asked_ = helper_ = answering_ = -1;
+        spoke_.clear();
+        fresh_ = true;
+    }
+
+    void update(Riders& riders, const State& me, double dt) {
+        if (dt <= 0) return;
+        if (!fresh_ && length(me.pos - me_.pos) > 4 + 3 * dt * (length(me.vel) + length(me_.vel))) reset();  // put somewhere else
+        quiet_ -= dt;
+        clock_ += dt;
+        const State before = me_;
+        me_ = me;
+        if (!fresh_) {
+            tricks(riders, before, dt);
+            falls(riders, before, dt);
+        }
+        fresh_ = false;
+        passing(riders);
+        for (const Riders::Event& e : riders.events) heard(riders, e);
+        if (answering_ >= 0 && (answerIn_ -= dt) <= 0) {
+            if (const auto* p = find(riders, answering_)) speak(*p, Say::Reply, true);
+            answering_ = -1;
+        }
+        if ((lesson_ -= dt) <= 0) {
+            lesson_ = random(8, 16);
+            for (const auto& p : riders.people()) if (p->teacher && p->doing == Riders::Doing::Ride && away(*p) < 25) maybe(*p, Say::Lesson, 0.7);
+        }
+        place(riders, dt);
+    }
+
+private:
+    State me_;
+    bool fresh_ = true;
+    double quiet_ = 3, clock_ = 0;
+    double fell_ = -1;               // s since the player went down
+    bool pointed_ = false;           // somebody has said something about it
+    double turned_ = 0, air_ = 0;    // in the jump the player is in
+    double landed_ = -1, spun_ = 0, flown_ = 0;  // s since a landing, and what it was
+    int asked_ = -1, helper_ = -1, answering_ = -1;
+    double answerIn_ = 0, lesson_;
+    std::map<int, double> spoke_, warned_;       // when each person last did
+    std::map<int, double> used_;                 // when each line was last heard
+    uint32_t luck_;
+
+    double random() { luck_ = luck_ * 1664525u + 1013904223u; return double(luck_ >> 8) / 16777216.0; }
+    double random(double lo, double hi) { return lo + (hi - lo) * random(); }
+    static const Riders::Person* find(const Riders& r, int id) { for (const auto& p : r.people()) if (p->id == id) return p.get(); return nullptr; }
+    double away(const Riders::Person& p) const { return length(p.sim.s.pos - me_.pos); }
+    static double level(const Vec3& v) { return std::hypot(v.x, v.y); }
+    // To the player's right, in metres, as they travel.
+    double beside(const Vec3& at) const {
+        const Vec3 way = level(me_.vel) > 0.5 ? me_.vel : me_.heading, to = at - me_.pos;
+        return (to.y * way.x - to.x * way.y) / std::max(1e-6, level(way));
+    }
+
+    // The nearest person who could have seen it and is in a state to say so.
+    const Riders::Person* witness(const Riders& riders, double within) const {
+        const Riders::Person* best = nullptr;
+        for (const auto& p : riders.people()) {
+            if (p->doing == Riders::Doing::Fallen || p->sim.s.airborne) continue;
+            const bool below = p->doing == Riders::Doing::Ride && p->sim.s.pos.x > me_.pos.x + 9;  // on their way, with their back to it
+            const double d = away(*p);
+            if (!below && d < within) { best = p.get(); within = d; }
+        }
+        return best;
+    }
+
+    void tricks(Riders& riders, const State& before, double dt) {
+        if (me_.airborne) {
+            if (!before.airborne) turned_ = air_ = 0;
+            air_ += dt;
+            turned_ += std::atan2(before.heading.x * me_.heading.y - before.heading.y * me_.heading.x, before.heading.x * me_.heading.x + before.heading.y * me_.heading.y);
+        } else if (before.airborne) { landed_ = 0; spun_ = std::fabs(turned_); flown_ = air_; }
+        if (landed_ < 0) return;
+        if (me_.fall != Fall::None) { landed_ = -1; return; }
+        // Only once it has clearly been ridden away from.
+        if (me_.airborne || (landed_ += dt) < 0.35) return;
+        const Say what = spun_ > tune.spun ? Say::Spin : spun_ > tune.half ? Say::Half : flown_ > tune.high ? Say::Air : Say::Count;
+        const auto* p = what == Say::Count ? nullptr : witness(riders, what == Say::Spin ? 34 : 24);
+        // A spin deserves its cheer even if somebody was in the middle of a word.
+        if (!p || (what != Say::Spin && random() > 0.6 * tune.chatty) || speak(*p, what, true) || what != Say::Spin || landed_ > 1.5) landed_ = -1;
+    }
+
+    void falls(Riders& riders, const State& before, double dt) {
+        if (me_.fall != Fall::None) {
+            if (before.fall == Fall::None) {
+                fell_ = 0;
+                pointed_ = false;
+                asked_ = -1;
+                // Whoever is coming down towards it starts to brake there and then. It takes them about 25 m.
+                const Riders::Person* first = nullptr;
+                const auto off = [&](const Riders::Person& p) { return std::fabs(me_.pos.x - p.sim.s.pos.x - 27); };
+                for (const auto& p : riders.people()) {
+                    const double above = me_.pos.x - p->sim.s.pos.x;
+                    if (p->doing == Riders::Doing::Ride && above > 10 && above < 50 && std::fabs(p->sim.s.pos.y - me_.pos.y) < 15 && (!first || off(*p) < off(*first))) first = p.get();
+                }
+                helper_ = first ? first->id : -1;
+                riders.stopFor(helper_);
+            }
+            if (fell_ < 0) return;
+            fell_ += dt;
+            // After the tumbling, and not if nobody comes by.
+            if (pointed_ || fell_ < 1.1 || fell_ > 9 || (length(me_.vel) > 2.5 && fell_ < 3)) return;
+            // Best from somebody who stops. Others only call out as they go by.
+            const auto* p = find(riders, helper_);
+            if (p && fell_ < 5 && p->doing != Riders::Doing::Fallen) { if (away(*p) > 14) return; } else p = witness(riders, 20);
+            if (!p) return;
+            if ((pointed_ = speak(*p, Say::Fell, true))) { asked_ = p->id; riders.stopFor(p->id); }
+        } else if (fell_ >= 0) {
+            fell_ = -1;
+            const auto* p = find(riders, asked_);
+            if (p && away(*p) > 25) p = witness(riders, 14);
+            if (p) speak(*p, Say::Up, true);
+            asked_ = -1;
+        }
+    }
+
+    // Somebody faster, coming from behind, says which side. It is what people do, and it helps.
+    void passing(const Riders& riders) {
+        if (me_.fall != Fall::None || level(me_.vel) < 2) return;
+        const double v = level(me_.vel);
+        for (const auto& p : riders.people()) {
+            const State& s = p->sim.s;
+            if (p->doing != Riders::Doing::Ride || p->pupil || p->teacher) continue;
+            const Vec3 to = me_.pos - s.pos;
+            const double behind = (to.x * me_.vel.x + to.y * me_.vel.y) / v, closing = (s.vel.x * me_.vel.x + s.vel.y * me_.vel.y) / v - v, side = beside(s.pos);
+            if (behind < 3 || behind > 16 || closing < 1.2 || std::fabs(side) < 0.7 || std::fabs(side) > 5) continue;
+            const double in = behind / closing;
+            if (in < 0.7 || in > 2.6) continue;
+            double& last = warned_.emplace(p->id, -1e9).first->second;
+            if (clock_ - last < 30) continue;
+            last = clock_;
+            if (random() < 0.75 * tune.chatty) speak(*p, side < 0 ? Say::OnLeft : Say::OnRight, true);
+        }
+    }
+
+    void heard(Riders& riders, const Riders::Event& e) {
+        const auto* p = find(riders, e.who);
+        if (!p || e.away > 30) return;
+        using E = Riders::Event;
+        switch (e.what) {
+        case E::Bumped: speak(*p, Say::Bumped, true); break;
+        case E::Startled: if (random() < 0.8 * tune.chatty) speak(*p, Say::Startled, true); break;
+        case E::Fell: if (p->sim.s.fall != Fall::Collided) maybe(*p, Say::Tumble, 0.7); break;
+        case E::Waved: maybe(*p, Say::Hello, 0.8); break;
+        case E::WaitsForFriend: maybe(*p, Say::Waiting, 0.5); break;
+        case E::FriendArrived:
+            if (!maybe(*p, Say::Arrived, 0.8) || p->teacher) break;
+            for (const auto& q : riders.people()) if (q->leader == p->id) { answering_ = q->id; answerIn_ = 2; break; }
+            break;
+        case E::SetOff: maybe(*p, Say::SetOff, 0.45); break;
+        case E::Landed: maybe(*p, Say::Landed, 0.35); break;
+        default: break;
+        }
+    }
+
+    // About nothing much, so it can go unsaid.
+    bool maybe(const Riders::Person& p, Say what, double chance) {
+        const auto last = spoke_.find(p.id);
+        if (quiet_ > 0 || (last != spoke_.end() && clock_ - last->second < tune.each) || me_.fall != Fall::None) return false;
+        return random() < chance * tune.chatty && speak(p, what, false);
+    }
+
+    bool speak(const Riders::Person& p, Say what, bool matters) {
+        if (tune.chatty <= 0 || away(p) > tune.far || (me_.fall == Fall::None && me_.strain > tune.busy)) return false;
+        const bool atOnce = what == Say::Fell || what == Say::Up || what == Say::Reply || what == Say::Spin;
+        if (matters && quiet_ > tune.between - (atOnce ? tune.now : tune.soon)) return false;
+        // An answer or a cheer may come over the end of something else, but nobody talks over themselves.
+        Slot* slot = nullptr;
+        for (Slot& s : slots) { if (s.busy > 0 && s.who == p.id) return false; if (s.left <= 0 && !slot) slot = &s; }
+        if (!slot) return false;
+        const Manner manner = mannerOf(p);
+        const Mood mood = p.mood();
+        const Feel feel = mood == Mood::Tired ? Feel::Tired : mood == Mood::Nervous ? Feel::Nervous : mood == Mood::Settled ? Feel::Any : Feel::High;
+        // The one not heard for longest, and what fits the mood before what anybody could say.
+        const int voice = (p.id * 7 / 3) % voicesEach;
+        int best = -1;
+        double age = 0;
+        for (int i = 0; i < voiceLineCount; ++i) {
+            const VoiceLine& l = voiceLines[i];
+            if (l.manner != manner || l.say != what || (l.feel != Feel::Any && l.feel != feel)) continue;
+            const auto last = used_.find(i);
+            const double a = (last == used_.end() ? 1e6 : clock_ - last->second) * (l.feel == Feel::Any ? 1 : 1.5) * random(0.8, 1);
+            if (a > age) { age = a; best = i; }
+        }
+        // Better nothing than the same words again so soon, unless they are of use.
+        const bool useful = what == Say::OnLeft || what == Say::OnRight || what == Say::Fell;
+        if (best < 0 || (age < (useful ? 20 : 90))) return false;
+        used_[best] = spoke_[p.id] = clock_;
+        ++slot->serial;
+        slot->line = best;
+        slot->voice = voice;
+        slot->who = p.id;
+        slot->pitch = 0.95 + 0.1 * grow::chance(p.id, 11, 5);  // two people with the same voice are still two people
+        slot->left = longest;
+        slot->busy = 1 + 0.09 * double(std::string(voiceLines[best].words).size());
+        slot->loud = 0;
+        quiet_ = tune.between;
+        return true;
+    }
+
+    // Voices come from wherever the speaker is by now.
+    void place(const Riders& riders, double dt) {
+        for (Slot& s : slots) {
+            if (s.left <= 0) { s.loud = 0; continue; }
+            s.left -= dt;
+            s.busy -= dt;
+            const auto* p = find(riders, s.who);
+            if (!p) { s.loud *= std::exp(-dt / 0.2); continue; }
+            const double d = away(*p), k = d / tune.near, edge = std::max(0.0, std::min(1.0, (tune.far + 8 - d) / 12));
+            const double calm = me_.fall == Fall::None ? 1 - 0.6 * std::max(0.0, std::min(1.0, (me_.strain - 0.4) / 0.4)) : 1;
+            s.loud = edge * calm / (1 + 0.8 * k * k);
+            s.pan = 0.8 * beside(p->sim.s.pos) / std::max(2.0, d);
+            s.cutoff = 16000 / (1 + d / 14);
+        }
+    }
+};
+
+}  // namespace board

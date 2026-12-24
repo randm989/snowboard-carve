@@ -5,12 +5,16 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "SoundFeel.h"
+#include "Voices.h"
 #include "RideSound.generated.h"
 
 class AScenery;
 class UAudioComponent;
+struct FStreamableHandle;
 class USoundAttenuation;
 class USoundBase;
+class USoundSubmix;
+class USubmixEffectSpacePreset;
 
 /** Every sound in the game, in Project Settings > Game > Ride Sound. Swap in a better recording here. */
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Ride Sound"))
@@ -19,6 +23,8 @@ class URideSound : public UDeveloperSettings
 	GENERATED_BODY()
 
 public:
+	/** Loudness of what other people say, against everything else. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Talk = 1.0f;
 	/** Loudness of everything. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Volume = 0.8f;
 
@@ -88,6 +94,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Tumbled;
 	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Thumped;
 
+	/** Snowcats at work, looped: their engines, heard from far off, and their tracks and tillers, close to. */
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Engine;
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Treads;
+
 	/** One plucked note, the D above middle C at normal speed. */
 	UPROPERTY(Config, EditAnywhere, Category = "Music") TSoftObjectPtr<USoundBase> Pluck;
 };
@@ -103,6 +113,7 @@ class URideSoundPlayer : public UActorComponent
 
 public:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 	/** Listens to a new course. Call Forget before the old one goes. */
 	void Surround(const board::Course& Course, const AScenery& InScenery);
@@ -117,8 +128,17 @@ public:
 	void Hear(std::vector<board::Other> Others);
 	/** A gust over the rider, and trees near them that it shakes, 0 to 1. */
 	void Blow(double Gust, double Rattle);
+	/** The snowcats at work, the same. */
+	void HearEngines(std::vector<board::Engine> Cats);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
 	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
+	/**
+	 * Lets the place answer a sound as well: a tunnel rings, a ravine echoes. Call it once the sound has started.
+	 * It goes by the sound's own volume. Share is how much of it goes in; a voice goes in whole.
+	 */
+	void SendToSpace(UAudioComponent* Heard, float Share = 1.0f);
+	/** What the other people are saying. Once a frame, behind a menu too, where they fall silent. */
+	void Speak(const board::Voices& Voices, bool bInMenu);
 	/** How loud everything is now, settings and mute included. */
 	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 
@@ -126,6 +146,7 @@ public:
 	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
 
 private:
+	void OpenSpace();
 	/** Cuts short any hit still ringing. */
 	void EndHits();
 	void PlayAround(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
@@ -140,8 +161,16 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // in the order of SoundFeel::Hit
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Beds;  // in the order of Ambience::Bed
-	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Passers; // in the order of Ambience::passing
+	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Passers; // in the order of Ambience::passing, then the snowcats' engines and tracks
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
 	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
+	UPROPERTY() TObjectPtr<USoundSubmix> Space;			   // what is sent here is answered by the place around the ride
+	UPROPERTY() TObjectPtr<USubmixEffectSpacePreset> Answers;
+	float Shares[board::SoundFeel::LoopCount] = {};		   // how much of each loop goes there now
 	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
+
+	TSharedPtr<FStreamableHandle> Recordings; // keeps every spoken line in memory. There are none in a copy of the public repository
+	TWeakObjectPtr<UAudioComponent> Speaking[board::Voices::slotCount];
+	int32 Spoken[board::Voices::slotCount] = {}; // serial of the line in each
+	int32 Stopped = 0;
 };

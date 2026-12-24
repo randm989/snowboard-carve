@@ -181,6 +181,7 @@ public:
         for (const Trail& t : trails_) for (const Print& p : t.prints) if (p.pressed && away(p.x, p.y, rider_) < off) { off = away(p.x, p.y, rider_); best = {p.x, p.y, ground(p.x, p.y)}; }
         return best;
     }
+    int emptyChair = -1;  // drawn by somebody else: the player's own, from LiftRide
     void hareNow() { hare_.wait = 0; }
     int bearCount() const { return int(bears_.size()); }
     Vec3 bearPlace() const { return bears_.empty() ? Vec3{} : bears_[0].pos; }
@@ -1444,43 +1445,52 @@ private:
         blob(head + up * (0.27 * k) - f * (0.03 * k), f, up, {0.055 * k, 0.055 * k, 0.05 * k}, 0.55, 0.5);
     }
 
-    // Somebody on every fourth chair or so going up, with a board hanging off one foot.
+    // Somebody on every third chair or so going up, with a board on. They ride in at the bottom, are taken by their chair,
+    // and ride away at the top.
     void drawPassengers(double seconds) {
-        for (int i = 0; i < scenery.chairCount(); ++i) {
-            const double luck = chance(i, int(course.id), 77);
-            if (luck > 0.42) continue;
-            const Placement p = scenery.chairAt(i, seconds);
-            if (std::cos(p.yaw) > 0 || std::hypot(p.x - rider_.x, p.y - rider_.y) > 100) continue;
-            const Vec3 f{std::cos(p.yaw), std::sin(p.yaw), 0}, r{-f.y, f.x, 0}, up{0, 0, 1};
-            const int people = luck < 0.12 ? 2 : 1;
-            for (int k = 0; k < people; ++k) {
-                const double side = people == 2 ? (k ? 0.45 : -0.45) : 0.9 * (chance(i, 5, 78) - 0.5), tone = 0.07 + 0.22 * chance(i, k, 79);
-                const double swing = 0.22 * std::sin(seconds * (1.5 + 0.7 * chance(i, k, 80)) + i * 2 + k), look = 0.9 * std::sin(std::floor(seconds / 3.1 + i + k * 0.5) * 1.9);
-                const Vec3 seat = Vec3{p.x, p.y, p.z} + r * side - up * 2.88 + f * 0.05;
-                blob(seat + up * 0.30, up, f * -1, {0.34, 0.21, 0.15}, tone, tone);
-                // Half of them wave to somebody they see riding below.
-                const bool waves = chance(i, k, 81) < 0.5 && std::hypot(p.x - rider_.x, p.y - rider_.y) < 60 && std::fmod(seconds + 9 * chance(i, k, 82), 9.0) < 3.2;
-                for (double arm : {-1.0, 1.0}) {
-                    const Vec3 joint = seat + up * 0.52 + r * (arm * 0.2);
-                    if (waves && arm > 0) {
-                        const Vec3 elbow = joint + r * 0.2 + up * 0.14, hand = elbow + up * 0.27 + r * (0.16 * std::sin(seconds * 9));
-                        limb(joint, elbow, 0.055, tone);
-                        limb(elbow, hand, 0.05, tone);
-                    } else {
-                        const Vec3 elbow = joint - up * 0.24 + r * (arm * 0.05) + f * 0.06;
-                        limb(joint, elbow, 0.055, tone);
-                        limb(elbow, elbow + f * 0.25 - r * (arm * 0.1), 0.05, tone);
-                    }
+        const auto snow = [this](double x, double y) { return course.snowTop(x, y); };
+        int first = 0;
+        for (const Lift& l : course.lifts()) {
+            const double up = l.upOf(rider_.x, rider_.y), aside = l.asideOf(rider_.x, rider_.y);
+            if (std::fabs(aside) < 110 && up > -140 && up < l.length + 140)
+                for (int i = 0; i < l.chairs; ++i) {
+                    const int people = Lift::strangers(i);
+                    if (first + i == emptyChair) continue;
+                    for (int k = 0; k < people; ++k) drawPassenger(l.stranger(i, people == 2 ? (k ? 1 : -1) : Lift::strangerSide(i), seconds, snow), i, k, seconds);
                 }
-                blob(seat + up * 0.74, f * std::cos(look) + r * std::sin(look), up, {0.12, 0.11, 0.13}, 0.05, 0.12);
-                for (double leg : {-1.0, 1.0}) {
-                    const Vec3 hip = seat + r * (leg * 0.1), knee = hip + f * 0.46, foot = knee - up * 0.46 + f * (swing * (leg > 0 ? 1 : 0.7));
-                    limb(hip, knee, 0.075, tone * 0.8);
-                    limb(knee, foot, 0.06, tone * 0.8);
-                    if (leg > 0) limb(foot - r * 0.72 - up * 0.10 + f * 0.1, foot + r * 0.72 - up * 0.02 - f * 0.1, 0.05, 0.05);
-                }
+            first += l.chairs;
+        }
+    }
+    void drawPassenger(const Lift::Stranger& who, int i, int k, double seconds) {
+        if (!who.here || std::hypot(who.board.x - rider_.x, who.board.y - rider_.y) > 100) return;
+        const Vec3 f = who.way, r{-f.y, f.x, 0}, up{0, 0, 1};
+        const double sits = who.seated, tone = 0.07 + 0.22 * chance(i, k, 79);
+        const double swing = sits * 0.22 * std::sin(seconds * (1.5 + 0.7 * chance(i, k, 80)) + i * 2 + k), look = 0.9 * std::sin(std::floor(seconds / 3.1 + i + k * 0.5) * 1.9);
+        // From standing over the board to sitting behind it.
+        const Vec3 seat = who.board + f * (-0.50 * sits) + up * (0.84 - 0.38 * sits);
+        const bool waves = chance(i, k, 81) < 0.5 && std::hypot(seat.x - rider_.x, seat.y - rider_.y) < 60 && std::fmod(seconds + 9 * chance(i, k, 82), 9.0) < 3.2;  // half of them do, to somebody they see riding below
+        blob(seat + up * 0.30, up, f * -1, {0.34, 0.21, 0.15}, tone, tone);
+        for (double arm : {-1.0, 1.0}) {
+            const Vec3 joint = seat + up * 0.52 + r * (arm * 0.2);
+            if (waves && arm > 0) {
+                const Vec3 elbow = joint + r * 0.2 + up * 0.14, hand = elbow + up * 0.27 + r * (0.16 * std::sin(seconds * 9));
+                limb(joint, elbow, 0.055, tone);
+                limb(elbow, hand, 0.05, tone);
+            } else {
+                const Vec3 elbow = joint - up * 0.24 + r * (arm * 0.05) + f * 0.06;
+                limb(joint, elbow, 0.055, tone);
+                limb(elbow, elbow + f * 0.25 - r * (arm * 0.1), 0.05, tone);
             }
         }
+        blob(seat + up * 0.74, f * std::cos(look) + r * std::sin(look), up, {0.12, 0.11, 0.13}, 0.05, 0.12);
+        const Vec3 deck = who.board + f * (0.6 * swing) + up * 0.05;
+        const Vec3 along = f * (0.48 + 0.52 * (1 - sits)) + r * (0.88 * sits);  // the board, turned a little so that two fit side by side
+        for (double leg : {-1.0, 1.0}) {
+            const Vec3 hip = seat + r * (leg * 0.1), foot = deck + along * (leg * 0.24), knee = (hip + foot) * 0.5 + (f * (0.24 * sits + 0.06) + up * (0.22 * sits));
+            limb(hip, knee, 0.075, tone * 0.8);
+            limb(knee, foot, 0.06, tone * 0.8);
+        }
+        limb(deck - along * 0.74, deck + along * 0.74, 0.05, 0.05);
     }
     void limb(const Vec3& a, const Vec3& b, double thick, double tone) {
         const Vec3 along = (b - a) * (1 / length(b - a)), side = std::fabs(along.z) > 0.7 ? Vec3{1, 0, 0} : Vec3{0, 0, 1};

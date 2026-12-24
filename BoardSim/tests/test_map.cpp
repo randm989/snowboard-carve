@@ -48,6 +48,21 @@ int main() {
     size_t runs = 0;
     for (const Trail& t : m.trails) runs += t.groomed;
     CHECK(open == runs + 5, "before anything is found there are %zu starts: the top, the groomed runs, the bowl and the four lower areas", open);
+    press(ui::Down);
+    const auto drawn = [&] { std::vector<double> all; for (const ui::Vertex& v : menu.draw(view, 16.0 / 9)) for (double n : {double(v.x), double(v.y), double(v.u), double(v.v)}) all.push_back(n); return all; };
+    const std::vector<double> before = drawn();
+    const std::vector<Place> places = m.places;
+    for (Place& p : m.places) { p.x += 300; p.name = "Somewhere else"; }
+    CHECK(drawn() == before, "what is not found yet leaves no trace on the map");
+    m.places = places;
+    m.places.back().found = true;
+    CHECK(drawn() != before, "and what is found does");
+    m.places = places;
+    const TrailMap picture(m);
+    bool inside = true;
+    for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 90 && at.y < TrailMap::height; }
+    CHECK(inside, "every way down lies on the painting");
+    press(ui::Circle);
     press(ui::Down); press(ui::Down); press(ui::Down);
     const ui::Commands go = press(ui::Cross);
     CHECK(go.restart && !menu.paused() && menu.drop() && menu.drop()->name == m.drops()[2].name, "a start is picked: %s", menu.drop() ? menu.drop()->name.c_str() : "none");

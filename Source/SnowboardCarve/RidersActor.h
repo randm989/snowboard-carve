@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Company.h"
+#include "LiftRide.h"
 #include "Nearby.h"
 #include "Ghosts.h"
 #include "Riders.h"
+#include "Voices.h"
 #include "RidersActor.generated.h"
 
 class AScenery;
@@ -41,12 +43,20 @@ public:
 	bool Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds);
 	/** Moves friends on by a step. Now is the clock that their messages are timed by. */
 	void StepFriends(board::Company& Friends, board::Snow& Snow, double Now, double StepSeconds);
+	/** The ride ends here, though the player goes on: they take the lift. */
+	void EndRide() { KeepGhosts(); }
+	/** The player was put somewhere else at once, by the lift. */
+	void Moved(const board::State& State);
+	/** Once a frame, before Draw: whoever shares the chair with the player. */
+	void PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
 	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
 	/** The snowcats, or null where there are none. */
 	const board::Groomer* GetGroomer() const { return Riders ? Riders->groomer.get() : nullptr; }
 	/** Everybody else on the hill, for the ears. Friends may be null. */
 	std::vector<board::Other> GetNearby(const board::Company* Friends) const { return board::nearby(Riders.Get(), Friends); }
+	/** What the other people are saying, for the ears. */
+	const board::Voices& GetVoices() const { return Voices; }
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -54,6 +64,10 @@ protected:
 private:
 	const board::Course* Hill = nullptr;
 	TUniquePtr<board::Riders> Riders;
+	TUniquePtr<rider::Animator> Beside; // null while nobody shares the chair
+	board::State BesideState;
+	int32 BesideSeed = 0;
+	board::Voices Voices;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
 	void KeepGhosts();
 	void KeepLines();

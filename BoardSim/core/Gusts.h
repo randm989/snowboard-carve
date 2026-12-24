@@ -225,7 +225,7 @@ private:
             if (o.x == x && o.y == y) { s = &o; break; }
             if (left(o) < left(*s)) s = &o;
         }
-        *s = {x, y, power, 0, 0.075 * power / std::max(2.0, tall), way};
+        *s = {x, y, power, 0, 0.17 * power / std::max(2.0, tall), way};
     }
     static double left(const Swing& s) { return s.power * std::exp(-0.9 * s.since); }
     void sway(double dt) {
@@ -233,7 +233,7 @@ private:
             Swing& s = swings_[size_t(i)];
             s.since += dt;
             const double t = s.since, k = t > 7 ? 0 : (1 - std::exp(-6 * t)) * std::exp(-0.75 * t) * (1 - t / 7), own = std::fmod(s.x * 7.3 + s.y * 3.1, 6.28);
-            const double along = s.reach * k * (0.45 + 0.75 * std::cos(5.2 * t) + 0.12 * std::sin(17 * t + own)), across = s.reach * k * 0.35 * std::sin(6.7 * t + own);
+            const double along = s.reach * k * (0.45 + 0.75 * std::cos(5.2 * t) + 0.22 * std::sin(17 * t + own)), across = s.reach * k * 0.35 * std::sin(6.7 * t + own);
             shaken[size_t(i)] = {s.x, s.y, s.way.x * along - s.way.y * across, s.way.y * along + s.way.x * across};
         }
     }

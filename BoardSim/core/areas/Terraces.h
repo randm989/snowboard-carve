@@ -215,6 +215,7 @@ struct Terraces : Plain {
             return z + (z0 + slope * u - z) * grow::ease((7 - std::fabs(v)) / 2.4) * grow::ease((u + 20) / 10) * grow::ease((13.5 - u) / 4);
         });
         m.m_.things.push_back({Thing::Kind(Barn), s.x, s.y, z0, std::atan2(s.fy, s.fx), 1, std::atan(slope)});
+        m.m_.sheds.push_back({s.x, s.y, z0, std::atan2(s.fy, s.fx), 9, 4.1, 6});
         for (double side : {-4.1, 4.1}) m.block(m.shift(s, 0, side), 9.1, 0.25, z0 + 2.9, slope);
         for (int i = -5; i <= 6; ++i) { m.open(m.shift(s, i * 5, 0), 7); m.open(m.shift(s, i * 3 - 4, -9), 6); }
         m.found("The Threshing Floor", s, 15, Place::Hut, 0.9, 2, 9);

@@ -147,6 +147,7 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 - A simulated beginner who followed the lesson text word for word got stuck on 7 of the first 14 lessons, so the wording was rewritten (`e937382`).
 - When other people were added to the hill, the best scripted rider went from always finishing the Bunny Hill to 78%. Now others move out of the way, and a light brush is only a wobble. The rule became that a fall should be your own doing (`73a7247`).
 - Other people far away glide along their line instead of riding for real. Their speed was measured down the slope but spent across the map, so every step made them slightly faster. Starting over cleared them away, but going back to a saved spot kept them, so after a few returns they shot past. In a test one reached 436 m/s. The tests had only looked at falls and collisions, never at how fast anybody went. It took the designer to see it: "absolutely breakneck" (`0d62fc2`).
+- The other riders talk now: 143 lines for six ways of being, each recorded by two generated voices. Writing them was quick. Deciding when to keep quiet took longer. The first test had everybody asking "you okay?" while sliding past at 9 m/s, because stopping takes about 25 metres. Now whoever is coming down towards you starts to brake the moment you fall.
 
 **What the scripted riders got wrong.** For a while they reported that good riders could not finish several levels. The levels were fine. The test rider was bad at riding.
 
@@ -178,6 +179,7 @@ What went wrong with them:
 **Trees that shrank.** The designer noticed that trees seemed to shrink when you got near. They did. A tree between the camera and the rider pulled its branches in by up to 80 percent, so that the rider stayed visible. We first blamed a different change, the new blending between far and near trees. Now the tree in the way keeps its size and is drawn in broken brush strokes that you can see through (`e7777a0`).
 
 There are places to find on the mountain. **Please don't show or list them in a video:** finding them is the point, and the designer hasn't been told what they are.
+- **The map became a trail map.** It used to be a plan of lines on paper, and the designer called it awful next to any real resort's. Four real ones showed what they share: the mountain seen from the front like a painting, taller than it is, every tree drawn, white runs cut through dark forest, straight red lifts, names written along the runs and green, blue and black signs. Ours is painted by a script from the game's own ground and trees, so it matches the mountain. The first try looked like a flat wall of forest until each tree was lit by the slope it stands on. The peaks along the top are taller than in the game, as mapmakers do. Lines and places still appear only once they are found.
 
 ## 12. Riding together
 

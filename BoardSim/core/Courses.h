@@ -2,6 +2,7 @@
 // x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
 #include "Layout.h"
+#include "Lift.h"
 #include "Mountain.h"
 #include "Paths.h"
 #include "levels/BoarderCross.h"
@@ -108,6 +109,11 @@ public:
         features = l_.features;
         sections = l_.sections;
         plant();
+        if (l_.paths.empty() && !mountain)  // no trees in the way of the lift
+            features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
+                const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+                return f.kind == Feature::Trunk && std::fabs(y - (42 - 8 * (x - length - 46) / (length + 58))) < 5;
+            }), features.end());
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
@@ -128,7 +134,13 @@ public:
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
+        // The lift beside the run. The snow past the finish leads down to it.
+        const auto snow = [this](double x, double y) { return bare(x, y); };
+        if (mountain) return;
+        if (l_.paths.empty()) lift_.emplace_back(length + 46, 42, -12, 50, 1, 5, 4, snow);
+        else { lift_.emplace_back(length + 100, 55, -20, 55, 1, 5, 4, snow); lift_[0].open = false; }
     }
+    const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
     double hill(double x, double y) const {
@@ -205,7 +217,7 @@ public:
     // The hill alone, whatever crosses it.
     double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
-        double z = -dropTo(x) - l_.tilt(x) * y + rim(y);
+        double z = -dropTo(x) - l_.tilt(x) * y + rim(y > 0 ? y - terrace(x, y) : y);
         const double off = y - l_.line(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
         if (bank != 0) {
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
@@ -224,6 +236,7 @@ public:
         }
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
+        if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > 32 ? 32 + 8 * (1 - std::exp(-(y - 32) / 8)) : y < -40 ? -40 : y);
         return z + shapes_.at(x, y);
     }
 
@@ -326,6 +339,7 @@ private:
     Layout l_;
     double steepness_;
     SnowShapes shapes_;
+    std::vector<Lift> lift_;
     std::vector<double> drop_;
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
     mutable double watched_ = 0;
@@ -393,6 +407,10 @@ private:
         return p.amount * ease(in / p.blend + 0.5);
     }
 
+    // Where people get on and off the lift the rise at the edge of the hill begins further out, to leave room to stand.
+    double terrace(double x, double y) const {
+        return y < 34 || !l_.paths.empty() ? 0 : 11 * std::max(1 - ease((x - 6) / 22), ease((x - length - 14) / 14));
+    }
     // Drop per metre. After the finish the hill levels off and then climbs to a crest, to bring riders to rest.
     double fallAt(double x) const {
         const double level = 1 - ease((x - length - 5) / 35), up = (0.2 * ease((x - length - 30) / 30) + 0.25 * ease((x - length - 55) / 30)) * (1 - ease((x - length - 102) / 18));

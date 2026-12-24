@@ -9,6 +9,7 @@
 #pragma once
 #include "Scenery.h"
 #include "SoundFeel.h"
+#include "Space.h"
 #include <map>
 
 namespace board {
@@ -21,11 +22,15 @@ struct Other {
     bool down = false, airborne = false;
 };
 
+// A snowcat at work, as far as it can be heard. `there` is how much of it there is, 0 to 1.
+struct Engine { Vec3 pos; double there = 1; };
+
 struct AmbienceTuning {
     double farEvery = 34;       // s between far-off sounds
     double musicEvery = 38;     // s between phrases
     double siftEvery = 11;      // s between bits of snow sliding off a branch, deep in the woods
     double carries = 45;        // how far off a rider can be heard, m
+    double engineCarries = 800; // the same for a snowcat, on a still evening
     double giveWay = 0.8;       // how much of it goes quiet for a warning
 };
 
@@ -43,8 +48,13 @@ public:
     static constexpr int passers = 3;
     Passing passing[passers];
     static constexpr double passingGain = 0.45;
+    // The snowcats at work, all together: their engines, which carry across the hill, and close to, their tracks and tillers.
+    Passing engines, treads;
+    static constexpr double engineGain = 0.42, treadGain = 0.4;
     struct Heard { Voice what; double loud, pan, pitch; };
     std::vector<Heard> heard;                                         // since the host last cleared it
+
+    Space space;  // how the place around the rider answers all of it
 
     AmbienceTuning tune;
     double gust = 0, rattle = 0;  // a gust passing over the rider, and trees near them that it shakes, 0 to 1. See Gusts.h
@@ -70,6 +80,9 @@ public:
     // Everybody else on the hill. Before each update.
     void hear(std::vector<Other> all) { others_ = std::move(all); }
 
+    // The snowcats at work, the same.
+    void hearEngines(std::vector<Engine> all) { cats_ = std::move(all); }
+
     // Once a frame. liftSeconds is the clock the chairs are drawn by. In a menu the wind and any
     // music go on, softly, and nothing else is heard.
     void update(const State& s, const SoundFeel& board, double liftSeconds, bool menu, double dt) {
@@ -94,6 +107,8 @@ public:
         const double busy = menu ? 0 : std::max(board.level[SoundFeel::Hold], board.level[SoundFeel::Scrub]);
         const double room = (1 - tune.giveWay * rise(warning, 0.1, 0.5)) * (1 - 0.3 * busy) * (menu ? 0.6 : 1);
         room_ += (room - room_) * (1 - std::exp(-dt / (room < room_ ? 0.08 : 1.6)));
+        space.update(course, s.pos, way_, woods, room_, dt);
+        const double out = 1 - 0.8 * space.inside;  // little of the mountain gets in under a roof
         // How long the ride has been calm. After a fall the mountain is what is left to hear.
         calm_ = warning > 0.2 || (s.airborne && !menu) ? 0 : calm_ + dt;
 
@@ -107,19 +122,20 @@ public:
         want[Pines] = air * woods * (0.3 + 0.7 * swell * swell) * (1 - 0.4 * rise(woods, 0.6, 1));  // deep in, the wind stays up in the tops
         want[Breeze] = std::min(1.0, want[Breeze] + 0.7 * gust);
         want[Pines] = std::min(1.0, want[Pines] + 0.8 * rattle);
-        want[Lift] = 0;
+        want[Bed::Lift] = 0;
         if (scenery.chairCount() > 0) {
-            const std::vector<Placement>& towers = scenery.placements[Scenery::Tower];
-            const double along = std::max(0.0, std::max(towers.front().x - s.pos.x, s.pos.x - towers.back().x)), across = Scenery::liftY() - s.pos.y;
-            const double off = std::hypot(along, across);
-            want[Lift] = near(off, 110) * hush() * (1 - 0.5 * woods);
-            liftPan = panOf(Vec3{along, across, 0});
+            const board::Lift& lift = nearestLift(s.pos);
+            const double up = std::max(0.0, std::min(lift.length, lift.upOf(s.pos.x, s.pos.y)));
+            const Vec3 to{lift.xAt(up, 0) - s.pos.x, lift.yAt(up, 0) - s.pos.y, 0};
+            want[Bed::Lift] = near(std::hypot(to.x, to.y), 110) * hush() * (1 - 0.5 * woods);
+            liftPan = panOf(to);
             if (!menu) passTowers(s.pos, liftSeconds);
         }
         liftWas_ = liftSeconds;
-        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
+        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * out * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
 
         pass(s, menu, dt);
+        drone(s, menu, dt);
         if (!menu) sift(s, dt);
         if (!menu) farOff(high, dt);
         play(dt);
@@ -141,6 +157,7 @@ private:
     double openAt_ = 0, softAt_ = 0, wellAt_ = 0, siftWait_ = 6;
     Spot branch_{0, 0};  // one of the trees nearby
     std::vector<Other> others_;
+    std::vector<Engine> cats_;
     struct Known { bool down, airborne, here; double airTime; };
     std::map<int, Known> known_;
     int notesLeft_ = 0, step_ = 0, lastFar_ = -1;
@@ -200,17 +217,22 @@ private:
     void passTowers(const Vec3& from, double liftSeconds) {
         const double gone = liftSeconds - liftWas_;
         if (gone <= 0 || gone > 0.2) return;
-        const Placement* tower = nullptr;
-        for (const Placement& t : scenery.placements[Scenery::Tower]) if (!tower || std::fabs(t.x - from.x) < std::fabs(tower->x - from.x)) tower = &t;
+        const board::Lift& lift = nearestLift(from);
+        const board::Lift::Tower* tower = nullptr;
+        for (const board::Lift::Tower& t : lift.towers) if (!tower || std::hypot(t.x - from.x, t.y - from.y) < std::hypot(tower->x - from.x, tower->y - from.y)) tower = &t;
         const Vec3 to{tower->x - from.x, tower->y - from.y, 0};
         const double loud = near(std::hypot(to.x, to.y), 130) * 1.4 * hush() * room_;
         if (loud < 0.02) return;
-        for (int i = 0; i < scenery.chairCount(); ++i) {
-            const Placement chair = scenery.chairAt(i, liftSeconds);
-            if (chair.yaw == 0) continue;
-            const double a = scenery.chairAt(i, liftWas_).x - tower->x, b = chair.x - tower->x;
-            if (a * b <= 0 && a != b && std::fabs(a - b) < 1) say(Clack, std::min(1.0, loud), panOf(to), random(0.93, 1.07));
+        const double at = lift.boards(0) + board::Lift::apart * 3.14159265 / 2 + lift.upOf(tower->x, tower->y);  // along the loop, on the way up
+        for (int i = 0; i < lift.chairs; ++i) {
+            const double a = lift.alongAt(i, liftWas_) - at, b = lift.alongAt(i, liftSeconds) - at;
+            if (a < 0 && b >= 0 && b - a < 3) say(Clack, std::min(1.0, loud), panOf(to), random(0.93, 1.07));
         }
+    }
+    const board::Lift& nearestLift(const Vec3& from) const {
+        const std::vector<board::Lift>& all = course.lifts();
+        const auto off = [&](const board::Lift& l) { const double up = std::max(0.0, std::min(l.length, l.upOf(from.x, from.y))); return std::hypot(l.xAt(up, 0) - from.x, l.yAt(up, 0) - from.y); };
+        return *std::min_element(all.begin(), all.end(), [&](const board::Lift& a, const board::Lift& b) { return off(a) < off(b); });
     }
 
     // A little snow slides off a branch close by, now and then, for somebody quiet enough to hear it.
@@ -267,6 +289,29 @@ private:
         }
     }
 
+    // Low sounds go far, round trees and over banks, and lose what top they have on the way.
+    void drone(const State& s, bool menu, double dt) {
+        double sum = 0, side = 0, rushing = 0, close = 0, closeSide = 0;
+        for (const Engine& c : cats_) {
+            const Vec3 to = c.pos - s.pos;
+            const double off = std::max(1.0, length(to)), loud = c.there * rise(tune.engineCarries - off, 0, 0.6 * tune.engineCarries) / (1 + off / 110), near = c.there * Ambience::near(off, 60);
+            const double pan = panOf(to) * rise(off, 1, 12);
+            sum += loud * loud; side += loud * loud * pan; rushing += loud * loud * dot(s.vel, to) / off;
+            close += near * near; closeSide += near * near * pan;
+        }
+        const double quiet = menu ? 0 : (1 - 0.35 * woods) * (1 - 0.6 * muffled) * (1 - 0.8 * space.inside) * hush() * room_, soon = 1 - std::exp(-dt / 0.15), slow = 1 - std::exp(-dt / 0.4);
+        engines.loud += (std::min(1.0, std::sqrt(sum)) * quiet - engines.loud) * soon;
+        treads.loud += (std::min(1.0, std::sqrt(close)) * quiet - treads.loud) * soon;
+        if (sum > 1e-9) {
+            engines.pan += (side / sum - engines.pan) * slow;
+            engines.pitch += (1 + rushing / sum / 343 - engines.pitch) * slow;  // higher on the way to them, lower on the way away
+            engines.cutoff = std::min(cutoff, std::max(220.0, 5000 * std::sqrt(sum)));
+        }
+        if (close > 1e-9) treads.pan += (closeSide / close - treads.pan) * slow;
+        treads.pitch = engines.pitch;
+        treads.cutoff = cutoff;
+    }
+
     // Now and then something from across the valley or deeper in the woods, whichever suits the place.
     void farOff(double high, double dt) {
         if ((farWait_ -= dt) > 0 || calm_ < 1.5) return;
@@ -277,7 +322,7 @@ private:
         for (int i = 0; i < 4; ++i) if (fits[i] && i != lastFar_ && random() * ++n < 1) found = i;
         lastFar_ = found;
         if (found < 0) return;
-        say(Voice(found), random(0.5, 1) * hush() * room_ * (1 - 0.6 * muffled), random(-0.8, 0.8), found == Bell ? 1 : random(0.92, 1.08));
+        say(Voice(found), random(0.5, 1) * hush() * room_ * (1 - 0.8 * space.inside) * (1 - 0.6 * muffled), random(-0.8, 0.8), found == Bell ? 1 : random(0.92, 1.08));
     }
 
     // A few plucked notes and then a long rest. The scale goes with the light.

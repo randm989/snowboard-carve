@@ -8,6 +8,7 @@
 // the lines in, the player, and later friends all go through it.
 #pragma once
 #include "BoardSim.h"
+#include "Lift.h"
 #include "Places.h"
 #include "SnowShapes.h"
 #include "TreeRun.h"
@@ -323,6 +324,8 @@ public:
     std::vector<Quiet> quiet;
     std::vector<Thing> things;
     std::vector<Solid> solids;
+    std::vector<Lift> lifts;     // beside the groomed runs, two after each other on each
+    std::vector<Shed> sheds;
     SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.
@@ -909,6 +912,7 @@ private:
         carveRuns();
         solidsIn_.clear();
         layPlaces();
+        layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
             if (t.groomed || t.points.size() < 120) continue;
             const int lip = endsOf(t.points).lip;
@@ -917,6 +921,47 @@ private:
         sortSolids();
         plantTrees();
         findQuiet();
+    }
+    // Every groomed run that goes most of the way has lifts from its bottom to its top, along its edge. Their way is kept
+    // clear of trees, and a post stands in the snow at every tower.
+    void layLifts() {
+        lifts.clear();
+        struct Wish { const char* run; double from, to; int side; };  // x at the bottom and the top, and the side of the run seen from above
+        for (const Wish& w : {Wish{"Long Way Home", 2925, 1530, 1}, Wish{"Long Way Home", 1440, 45, 1}, Wish{"Slow Sunday", 2925, 1530, 1}, Wish{"Slow Sunday", 1440, 45, 1},
+                              Wish{"Homeward", 5925, 4530, 1}, Wish{"Homeward", 4440, 3150, 1}, Wish{"Last Light", 5925, 4530, 1}, Wish{"Last Light", 4440, 3150, 1}}) {
+            const Trail* run = nullptr;
+            for (const Trail& t : trails) if (t.name == w.run) run = &t;
+            if (!run) continue;
+            const auto level = [this](double x, double y) {  // how uneven a station would be there
+                double z = 0, off = 0;
+                for (int i = -2; i <= 2; ++i) for (int j = -2; j <= 2; ++j) z += bare(x + i * 5, y + j * 4) / 25;
+                const double sx = (bare(x + 10, y) - bare(x - 10, y)) / 20;
+                for (int i = -2; i <= 2; ++i) for (int j = -2; j <= 2; ++j) off += std::fabs(bare(x + i * 5, y + j * 4) - z - sx * i * 5);
+                return off / 25;
+            };
+            // The flattest spot at the edge of the run near where it is wanted.
+            const auto spot = [&](double x) {
+                Trail::Point best{x, 0};
+                double least = 1e9;
+                for (double at = x - 45; at <= x + 45; at += 3) {
+                    const auto p = std::lower_bound(run->points.begin(), run->points.end(), at, [](const Trail::Point& q, double v) { return q.x < v; });
+                    if (p == run->points.end()) continue;
+                    const double half = groomedHalf(at);
+                    for (double out = half - 3; out < half + 9; out += 3) {
+                        const double y = p->y + w.side * out, bad = level(at, y) + 0.002 * std::fabs(at - x) + (solidAt(at, y) ? 5 : 0);
+                        if (bad < least) { least = bad; best = {at, y}; }
+                    }
+                }
+                return best;
+            };
+            const Trail::Point a = spot(w.from), b = spot(w.to);
+            lifts.emplace_back(a.x, a.y, b.x, b.y, w.side, 6, 6, [this](double x, double y) { return hill(x, y); },
+                               [this](double x, double y) { return groomed(x, y) < 0.05 && nearest(x, y, 4).trail < 0 && !solidAt(x, y); });
+            const Lift& l = lifts.back();
+            for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
+            for (double end : {0.0, l.length}) for (double up : {-12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
+            for (const Lift::Tower& t : l.towers) solids.push_back({t.x, t.y, 1, 0, 0.35, 0.35, t.ground + 2.5, 0, surfaces::metal});
+        }
     }
 public:
     static double groomedHalf(double x) { return 13 + 5 * grow::noise(x / 210, 7.7, 51) + 16 * grow::ease((90 - x) / 90) + 25 * grow::ease((x - (shelf - 160)) / 120) * (1 - grow::ease((x - shelf - 60) / 160)) + 25 * grow::ease((x - (length - 160)) / 120); }

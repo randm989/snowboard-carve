@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { hear, around, volume } from './sound.js';
+import { answer, hear, around, speak, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -80,7 +80,7 @@ const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
   fragmentShader: `uniform float wash, night; varying vec2 corner; varying vec3 paint;
     #undef saturate
     ${HLSL} ${bulbSource}
-    void main() { vec2 laid = BulbPaint(length(corner), BulbDusk(wash, night)); gl_FragColor = vec4(paint * laid.x, laid.y); }` });
+    void main() { gl_FragColor = BulbPaint(paint, length(corner), BulbDusk(wash, night)); }` });
 function shadows() { // of the land and the trees, which never move
   shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
@@ -544,9 +544,8 @@ function draw(s, dt) {
   rider.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd.clone().negate()));
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
-  const now = performance.now() / 1000;
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, now); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
@@ -605,6 +604,7 @@ function runFilm() {
 
 // The menus go first: they say whether the ride moves.
 const QUIET = new Array(HEARD).fill(0); QUIET[12] = QUIET[13] = 1; // no loops, at normal pitch
+const clicked = (room, rate, n) => { const at = sim.clicked(room, rate); return new Float32Array(sim.memory.buffer, at, n); };
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
@@ -616,7 +616,9 @@ function advance(dt) {
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
+  around(doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 90), own); // the wind goes on behind a menu
+  answer(doubles(sim.space(), 34).slice(), clicked);
+  speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.render(scene, camera); ui.draw(); }

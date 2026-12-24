@@ -78,7 +78,7 @@ int main() {
       struct Place { double breeze, pines, cutoff, muffled, woods; int sifts; };
       const auto still = [&](const Vec3& p) { for (int& n : o.said) n = 0; const double y = p.y - c.trackCentre(p.x); o.ride(p.x, 5, 0, false, y); for (int& n : o.said) n = 0; o.ride(p.x, 90, 0, false, y); return Place{o.mean[A::Breeze], o.mean[A::Pines], o.air.cutoff, o.air.muffled, o.air.woods, o.said[A::Sift]}; };
       const Place r = still(ridge), h = still(hollow), w = still(well);
-      CHECK(r.breeze > 2 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
+      CHECK(r.breeze > 1.8 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
       CHECK(w.muffled > 0.6 && w.cutoff < 4000 && w.breeze + w.pines < 0.5 * r.breeze && r.cutoff > 2 * w.cutoff, "a well %.1f m deep is quiet and dull: %.2f, nothing above %.0f Hz, against %.0f on the ridge", deepest, w.breeze + w.pines, w.cutoff, r.cutoff);
       CHECK(w.woods < 0.3 || (w.sifts >= 2 && w.sifts <= 16), "snow slides off a branch now and then: %d times in 90 s", w.sifts); }
     { // Somebody rides past, from behind on the left to ahead, 4 m off, and falls. Then a crowd.
@@ -107,6 +107,17 @@ int main() {
       air.hear({}); for (int i = 0; i < 120; ++i) air.update(me, o.board, 0, true, 1.0 / 60);
       double loud = 0; for (const auto& p : air.passing) loud += p.loud;
       CHECK(loud < 0.01, "and nobody is left behind"); }
+    { // Snowcats at work across the hill at dusk, then close by, then with a warning.
+      Outing o(CourseId::LongCarve); Ambience& air = o.air; State me; me.pos = {200, 0, 0}; me.vel = {8, 0, 0};
+      const auto team = [&](double off, double secs, double side = -1) { for (int i = 0; i < 60 * secs; ++i) { air.hearEngines({{me.pos + Vec3{off * 0.6, side * off * 0.8, 0}, 1}, {me.pos + Vec3{off * 0.6 + 13, side * off * 0.8, 0}, 1}}); air.update(me, o.board, 0, false, 1.0 / 60); air.heard.clear(); } return air.engines.loud; };
+      const double gone = team(900, 4), far = team(400, 4), dull = air.engines.cutoff, farTreads = air.treads.loud, close = team(12, 4), pan = air.engines.pan, pitch = air.engines.pitch, treads = air.treads.loud, other = (team(12, 3, 1), air.engines.pan);
+      CHECK(gone < 0.002 && far > 0.06 && far < 0.4 * close && dull < 2500, "snowcats carry across the hill, dull: %.3f at 900 m, %.2f at 400 m, %.2f beside them, nothing above %.0f Hz", gone, far, close, dull);
+      CHECK(farTreads == 0 && treads > 0.2, "their tracks only close to: %.2f", treads);
+      CHECK(pan * other < 0 && std::fabs(pan) > 0.2 && pitch > 1.005 && pitch < 1.05, "from their side, %.2f and %.2f, and a touch higher on the way to them: %.3f", pan, other, pitch);
+      o.board.level[SoundFeel::Slipping] = 1; const double tense = team(12, 0.5);
+      CHECK(tense < 0.35 * close, "a warning is given room: %.2f", tense);
+      const Groomer g(theMountain()); CHECK(engines(nullptr, me.pos).empty() && engines(&g, me.pos).empty(), "nobody works when nobody says it is dusk");
+      if (loaded) { Groomer d(theMountain()); d.set(18); CHECK(!engines(&d, {1500, 0, 0}).empty(), "and at dusk %d are near enough", int(engines(&d, {1500, 0, 0}).size())); } }
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

@@ -9,7 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.WAV 0")
 # Picked sounds that may not be shared live in SourceArt/Sound, which is not in the repository. They go to
 # Content/SoundPicked, also left out, and the game plays them in place of ours of the same name.
-for folder, into in ((HERE, "/Game/Sound"), (os.path.join(HERE, "..", "SourceArt", "Sound"), "/Game/SoundPicked")):
+# What the other people say, recorded by make_voices.py, goes the same way.
+VOICES = os.path.join(HERE, "..", "SourceArt", "Sound", "Voices")
+for folder, into in ((HERE, "/Game/Sound"), (os.path.join(HERE, "..", "SourceArt", "Sound"), "/Game/SoundPicked"), (VOICES, "/Game/SoundPicked/Voices")):
     for file in sorted(glob.glob(os.path.join(folder, "*.wav"))):
         name = os.path.splitext(os.path.basename(file))[0].capitalize()
         task = unreal.AssetImportTask()
