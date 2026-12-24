@@ -305,6 +305,7 @@ function drawMarks() {
   for (let i = 0; i < sim.lessonMarkCount(); i++) {
     const [kind, x, y, length, width] = doubles(sim.lessonMark(i), 5), x0 = x - length / 2, x1 = x + length / 2, y0 = y - width / 2, y1 = y + width / 2, w = 0.3;
     flag(x0, y0); flag(x0, y1);
+    if (kind === 2) strip(x0, x1, y0, y1); // a line to hop over
     if (kind !== 0) continue; // a gate is only its two poles
     flag(x1, y0); flag(x1, y1);
     strip(x0, x0 + 3 * w, y0, y1); strip(x1 - 3 * w, x1, y0, y1); // wide enough to see from the start

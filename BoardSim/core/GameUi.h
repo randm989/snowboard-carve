@@ -984,7 +984,7 @@ private:
     void drawLessonEnd(const board::LessonView& l, const RideView& ride) {
         std::string words = l.result;
         const std::string plain = l.failed && ride.state->fall != board::Fall::None ? basics(ride.state->fall) : "";
-        if (l.failed) { if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
+        if (l.failed) { if (l.fault == board::Fault::HalfSpin) words += std::string(" ") + l.tip; else if (!plain.empty()) words = plain; else if (!ride.advice.empty()) words = ride.advice; else if (*l.tip) words += std::string(" ") + l.tip; }
         const std::string again = (!l.passed && ride.state->fall != board::Fall::None ? getUpKey() + " get up    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const double top = card(l.passed ? "That's it" : "Not yet", words, l.passed || stuck() ? key("triangle", "Enter") + (l.passed ? " next: " : " leave it for now: ") + nameOf(afterLesson()) + "    " + again : again, l.passed ? ended_ : ended_ - 0.7, l.passed ? rust : ink);
         if (l.passed) for (int i = 0; i < 3; ++i) {
