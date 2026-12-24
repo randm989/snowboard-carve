@@ -576,6 +576,23 @@ void AScenery::ThinTree(const board::Course& Course, double X, double Y, double 
 	}
 }
 
+void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees)
+{
+	UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous();
+	if (!Shared)
+	{
+		return;
+	}
+	static const FName Names[] = {TEXT("Shaken0"), TEXT("Shaken1"), TEXT("Shaken2"), TEXT("Shaken3"), TEXT("Shaken4"), TEXT("Shaken5"), TEXT("Shaken6"), TEXT("Shaken7")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::Gusts::shakes);
+	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+	for (int32 Index = 0; Index < board::Gusts::shakes; ++Index)
+	{
+		const board::Gusts::Shaken& Tree = Trees[Index];
+		Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), static_cast<float>(Tree.leanX), static_cast<float>(Tree.leanY)));
+	}
+}
+
 void AScenery::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

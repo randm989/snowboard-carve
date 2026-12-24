@@ -224,6 +224,15 @@ void URideSoundPlayer::Forget()
 	Scenery = nullptr;
 }
 
+void URideSoundPlayer::Blow(double Gust, double Rattle)
+{
+	if (Around)
+	{
+		Around->gust = Gust;
+		Around->rattle = Rattle;
+	}
+}
+
 void URideSoundPlayer::Hear(std::vector<board::Other> Others)
 {
 	if (Around)
