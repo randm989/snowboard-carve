@@ -16,7 +16,7 @@ struct GhostTuning {
     double letGo = 110;     // m from the player at which it is given up
     double wait = 4;        // s before it can come out again
     double fade = 0.8;      // s to come and go
-    double close = 2.5;     // m within which it has thinned away, so it never hides the player
+    double close = 1.2;     // m within which it has gone, so it never hides the player
     double aside = 1;       // m to the side of the player, as seen, that it keeps while it rides the same line
     double least = 8;       // s of riding worth keeping
 };
@@ -117,13 +117,15 @@ public:
         animator_.update(s, {0, 0, 0, shown_.twist}, tuning_, dt);
         const double away = length(s.pos - me_), far = length(s.pos - eye);
         stepAside(s, eye, dt);
-        const double there = smooth(strength_) * smooth((away - tune.close) / 3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo))) * rider::beforeLens(s, eye);
+        const double there = smooth(strength_) * smooth((away - tune.close) / 1.3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo))) * rider::beforeLens(s, eye);
         if (there <= 0) return;
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, animator_, s, outfit(), far < 24 ? 2 : far < 65 ? 1 : 0, s.sink);  // as deep in soft snow as the board was
-        // Ink that has nearly dried: pale, and with bare paper showing through as it thins.
-        for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = pale + (1 - pale / 0.8f) * mesh.vertices[i].tone;
-        rider::thin(mesh, from, there);
+        // Ink that has nearly dried: pale, and paler still until it is the white of the snow. Only then does it come apart, or
+        // somebody a few steps ahead would seem to fall to pieces.
+        const float dry = pale + (bare - pale) * float(1 - there);
+        for (size_t i = from; i < mesh.vertices.size(); ++i) mesh.vertices[i].tone = dry + (1 - dry / 0.8f) * mesh.vertices[i].tone;
+        rider::thin(mesh, from, there / 0.3);
     }
 
     bool out() const { return playing_ != nullptr; }
@@ -194,6 +196,7 @@ public:
 
 private:
     static constexpr float pale = 0.57f;  // how light its darkest ink is
+    static constexpr float bare = 0.78f;  // and when it is about to go
     const Course* course_ = nullptr;
     bool keep_ = false, leaving_ = false;
     uint32_t print_ = 0;
