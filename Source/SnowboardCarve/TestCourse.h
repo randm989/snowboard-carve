@@ -40,6 +40,8 @@ public:
 
 	/** Keeps the open mountain built around the eye. Call once a frame. */
 	void Follow(const FVector& Eye);
+	/** Opens a loop where the rider goes through its own snow. Call once a frame. */
+	void OpenGates(const board::State& State);
 
 	/** On the open mountain, a ride wears its line into the snow. Note every step of it, and press it in once it is over. */
 	void NoteRide(const board::State& State);
@@ -65,6 +67,7 @@ private:
 	double ShadowTile = 32.0; // for the mountain, see board::lightLevels
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
+	TArray<TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>> Gates; // see board::Paths::passing
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run

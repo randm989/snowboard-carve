@@ -86,6 +86,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Piece->DestroyComponent();
 	}
 	Pieces.Reset();
+	Gates.Reset();
 	Marks = nullptr;
 	if (Stream)
 	{
@@ -217,6 +218,17 @@ void ATestCourse::BuildHill()
 	}
 }
 
+void ATestCourse::OpenGates(const board::State& State)
+{
+	for (const TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>& Gate : Gates)
+	{
+		if (UProceduralMeshComponent* Mesh = Gate.Value.Get())
+		{
+			Mesh->SetVisibility(!Course->paths.passing(Gate.Key, State));
+		}
+	}
+}
+
 /** Snow that need not be a hill, and the hill as it is left between it. */
 void ATestCourse::BuildPaths()
 {
@@ -237,7 +249,13 @@ void ATestCourse::BuildPaths()
 		}
 		// The far sides cast the shadows, as the snow would shade itself.
 		UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous();
-		Sheet.Commit(AddSurface(!bSnow), bSnow || !Grey ? Snow->GetBroadMaterial() : Grey);
+		UProceduralMeshComponent* Mesh = AddSurface(!bSnow);
+		Sheet.Commit(Mesh, bSnow || !Grey ? Snow->GetBroadMaterial() : Grey);
+		if (From.gate)
+		{
+			Mesh->SetCastHiddenShadow(!bSnow); // it opens for the eye, not for the sun
+			Gates.Emplace(From.gate, Mesh);
+		}
 	};
 	constexpr double Piece = 40.0;
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Piece)

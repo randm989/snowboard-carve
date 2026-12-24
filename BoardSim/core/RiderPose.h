@@ -1826,11 +1826,18 @@ private:
                 for (int i = 0; i < scarfPoints; ++i) { p[i] = knot + unit(hang) * (piece * i); v[i] = {}; }
             }
             // The snow, rock or box under each piece, above or below the snow under the board. A trunk is not under it.
+            Vec3 facing[scarfPoints];  // the way out of it
             double floor[scarfPoints];
             for (int i = 0; i < scarfPoints; ++i) {
+                facing[i] = up;
                 floor[i] = sunk;
                 if (!course) continue;
-                if (!course->paths.empty()) { floor[i] = dot(p[i] - s.pos, up) - dot(p[i] - course->under(p[i]).point, up) + sunk; continue; }
+                if (!course->paths.empty()) {  // the snow there may face another way than the snow under the board
+                    const board::Ground g = course->under(p[i]);
+                    facing[i] = g.normal;
+                    floor[i] = dot(g.point - s.pos, g.normal) + sunk;
+                    continue;
+                }
                 const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
                 floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up) + sunk;
             }
@@ -1875,8 +1882,8 @@ private:
                             const double from = length(off);
                             if (from < 0.085) p[i] = p[i] + unit(off) * ((0.085 - from) * 0.5);
                         }
-                        const double height = dot(p[i] - s.pos, up);
-                        if (height < floor[i] + 0.03) p[i] = p[i] + up * (floor[i] + 0.03 - height);
+                        const double height = dot(p[i] - s.pos, facing[i]);
+                        if (height < floor[i] + 0.03) p[i] = p[i] + facing[i] * (floor[i] + 0.03 - height);
                     }
                 // Cloth let go from under a rolling body slides out. It does not crack like a whip.
                 const Vec3 carried = p[0] - before[0];

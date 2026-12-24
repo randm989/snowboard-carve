@@ -116,6 +116,7 @@ struct Path {
     // Between these it passes through its own snow, which a loop in one plane has to. Whoever rides one part of it
     // there does not meet the other.
     double loopFrom = 0, loopTo = 0;
+    double gateIn = 0, gateOut = 0;  // the two places on it that are the same spot, on the way up and on the way down
     Surface snow = surfaces::groomed;
 };
 

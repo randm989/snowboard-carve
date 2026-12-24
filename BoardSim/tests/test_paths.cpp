@@ -58,7 +58,7 @@ int main() {
     check(on, "the ground under a spot over a path is that path");
 
     int finished = 0, over = 0;
-    bool seen = true, clear = true;
+    bool seen = true, clear = true, roomy = true;
     for (int i = 0; i < 6; ++i) {
         BoardSim sim;
         const Ground start = course.sample(0, 0);
@@ -79,6 +79,7 @@ int main() {
             seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
             const Paths::Spot spot = course.paths.nearest(camera.eye);
             clear &= spot.path < 0 || spot.high > 0;
+            if (k > 120) roomy &= length(camera.eye - sim.s.pos) > 3;
         }
         finished += sim.s.fall == Fall::None;
         over += turnedOver;
@@ -87,6 +88,7 @@ int main() {
     check(finished == 6 && over == 6, "a scripted rider gets down the impossible one, upside down on the way");
     check(seen, "the camera keeps them in the picture");
     check(clear, "and stays out of the snow");
+    check(roomy, "it keeps its distance, in the tunnel too");
 
     // The loop is there to be failed: too slow falls off the top, too fast is more than legs can take.
     BoardSim sim;
@@ -114,7 +116,7 @@ int main() {
     check(round == 4, "leaning all the way back is enough to get round it");
 
     // A fallen body lies on the snow, also where that is steep, and leaves no smear on the map of tracks.
-    bool lies = true;
+    bool lies = true, neat = true;
     for (const double from : {78.0, 84.0, 90.0, 96.0}) {
         Vec3 at, along, right, up;
         course.paths.frameAt(2, from, at, along, right, up);
@@ -126,6 +128,7 @@ int main() {
         for (int k = 0; k < 360; ++k) {
             for (int i = 0; i < 2; ++i) { const Ground g = course.beneath(sim.s.pos); sim.step({}, g, course, 1 / 120.0); }
             body.update(sim.s, {}, sim.tune, 1 / 60.0, false, &course);
+            for (int b = rider::ScarfA1; b < rider::BoneCount; ++b) neat &= length(body.pose[size_t(b)].pos - body.pose[rider::Spine3].pos) < 1.2;
             if (k < 40) continue;
             const Vec3 aside = cross(sim.s.up, sim.s.heading);
             for (const auto part : {rider::Pelvis, rider::Head, rider::Spine3}) {
@@ -136,6 +139,7 @@ int main() {
         }
     }
     check(lies, "a body that falls in the loop stays out of the snow");
+    check(neat, "and their scarf stays with them");
 
     std::printf("%s\n", failed ? "failed" : "all good");
     return failed != 0;

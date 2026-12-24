@@ -849,6 +849,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
+	Course->OpenGates(Sim.s);
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 	const board::Vec3 Lay = State.pos;
