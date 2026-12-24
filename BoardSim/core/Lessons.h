@@ -696,7 +696,7 @@ private:
     }
 
     void speak(const Step& step) {
-        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (hillSide_ > 0 ? 4 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
+        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (hillSide_ > 0 ? 4 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen + 8 * stick->swapped) : 0);
         if (key != filled_) { filled_ = key; sayText_ = fill(step.say, step.side); briefText_ = fill(step.brief, step.side); if (fix_) fixText_ = fill(fix_, step.side); }
         view_.say = sayText_.c_str();
         view_.brief = briefText_.c_str();
@@ -826,7 +826,7 @@ private:
             out += said;
             if (!*c) break;
         }
-        return out;
+        return hand.worded(out);
     }
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }

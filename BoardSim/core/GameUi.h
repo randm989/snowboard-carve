@@ -723,7 +723,7 @@ private:
         ended_ = over ? ended_ + dt : 0;
 
         const board::Section* here = ride.course && !l && !m && !ride.lifted ? ride.course->sectionAt(s.pos.x) : nullptr;
-        const std::string words = here && here->hint && !drop() ? here->hint : "";
+        const std::string words = !here || !here->hint || drop() ? "" : settings.swapSticks ? board::StickLean::swap(here->hint) : here->hint;
         if (ride.found != found_) { found_ = ride.found; foundSince_ = 0; }
         foundSince_ += dt;
         if (words != section_) { section_ = words; sectionSince_ = 0; }
@@ -1900,6 +1900,7 @@ private:
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 186 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
+        if (settings.swapSticks) said = board::StickLean::swap(said);
         c_.paragraph(Body, said, 100, 564, 23, c_.width - 200, ink);
         c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 637, 19, c_.width - 200, wash);
     }
