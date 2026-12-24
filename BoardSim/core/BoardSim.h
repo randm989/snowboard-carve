@@ -154,7 +154,7 @@ struct Tuning {
     double softTilt = 0.17;       // extra tilt before it leaves snow that the edge sinks into, rad
     double bodyInertia = 0.10;    // roll inertia about the rider's middle, relative to about their feet
     double absorbTime = 0.10;     // how long the legs take to soak up a bump, s
-    double legLimit = 6.5;        // load at which the legs give way, in g
+    double legLimit = 8.8;        // load at which the legs give way, in g
     double stepHeight = 0.20;     // tallest sudden rise the board can ride over, m
     double noseReach = 0.75;      // from the middle of the board to its tip, m
     double bodyReach = 0.35;      // half the width of a fallen rider, m
@@ -181,6 +181,13 @@ struct Tuning {
     double jumpDown = 0.15;       // how quickly the rider gets down for it, s; a tap gets a little way
     double jumpReach = 0.21;      // how far the legs push from all the way down, m
     double jumpPush = 2.0;        // how hard, on top of carrying the rider, in g
+    // Riding up something steep, a push square to it would throw the rider back down into a halfpipe. There they
+    // push only as far out as it takes to come down on the same wall, and turn the board over to point down it.
+    double wallFrom = 0.6;        // steepness from which they do, all of it from wallAll on, rad
+    double wallAll = 1.0;
+    double wallClear = 0.6;       // speed away from the wall they aim for, m/s
+    double wallRise = 0.35;       // share of the push they have left that takes them further up
+    double wallTurn = 5.0;        // fastest they turn the board over, rad/s
     double windMost = 1.0;        // how far the shoulders turn against the board, rad
     double windSpeed = 4.0;       // how fast, rad/s
     double windSpin = 4.6;        // turning speed that the whole rider gets out of each radian, 1/s
@@ -643,6 +650,7 @@ private:
         s.vel = s.vel + s.up * (s.spring - s.plunge);
         s.yawRate += s.spin;
         s.hopped = s.spring > 0;
+        if (s.hopped) aimAlongWall(s.spring - s.plunge);
         s.spun = 0;
         s.spring = s.spin = 0;
         s.pos = s.pos - s.up * s.sink;
@@ -650,6 +658,29 @@ private:
         s.strain = s.sideForce = s.slip = s.slipAngle = s.skid = s.pile = 0;
         s.noseSink = s.tailSink = s.sink = s.trim = s.buried = s.nosePush = s.foreStrain = 0;
         s.catching = false;
+    }
+
+    // A jump on the way up a steep wall is meant to come down on it again. The steeper it is, the more they aim it.
+    void aimAlongWall(double push) {
+        const double flat = std::hypot(s.up.x, s.up.y);
+        if (push <= 0 || s.up.z <= 0.05) return;
+        const Vec3 out{s.up.x / flat, s.up.y / flat, 0};  // level, away from the wall
+        const Vec3 before = s.vel - s.up * push;
+        const double aim = smooth((std::atan2(flat, s.up.z) - tune.wallFrom) / (tune.wallAll - tune.wallFrom)) * smooth(before.z / 1.5);
+        if (aim <= 0) return;
+        const double away = clamp(tune.wallClear - dot(before, out), 0, push);
+        const double rise = tune.wallRise * std::sqrt(push * push - away * away);
+        s.vel = s.vel + (before + out * away + Vec3{0, 0, rise} - s.vel) * aim;
+        if (s.spin != 0) return;  // they wound up for a turn of their own
+        // Down on the slope they left, in this long and going this way. The board can come down nose first or tail first.
+        const Vec3 gravity{0, 0, -tune.gravity};
+        const double time = 2 * dot(s.vel, s.up) / (tune.gravity * s.up.z);
+        const Vec3 landing = onPlane(s.vel + gravity * time, s.up);
+        const double nose = std::atan2(dot(cross(s.up, s.heading), landing), dot(s.heading, landing));
+        const double tail = nose - sign(nose) * std::acos(-1.0);
+        const double most = tune.wallTurn * time;
+        const double turn = std::fabs(nose) <= most ? nose : std::fabs(tail) < std::fabs(nose) ? tail : nose;
+        s.yawRate += (clamp(turn, -most, most) / time - s.yawRate) * aim;
     }
 
     // Nothing to push against: spin and tipping carry on from takeoff.
