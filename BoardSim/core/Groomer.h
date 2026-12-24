@@ -5,6 +5,7 @@
 // Where the cats are and what they have groomed follows from the hour alone, so it is the same for everybody who rides
 // together and nothing has to be sent or saved. `hours` is 24 * day + hour of the day and only goes up.
 #pragma once
+#include "Scarves.h"
 #include "Scenery.h"
 #include "Snow.h"
 #include <algorithm>
@@ -288,7 +289,7 @@ private:
         for (const auto& f : {std::array<int, 4>{4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}}) quad(to, c, p[f[0]], p[f[1]], p[f[2]], p[f[3]], tone);
     }
     static void body(Shape& to, const Cat& c, double light, bool close) {
-        const double ink = 0.07 * light, dark = 0.13 * light, coat = 0.40 * light, pane = 0.66 * light, steel = 0.30 * light, lamp = 1.6;
+        const double ink = 0.07 * light, dark = 0.13 * light, coat = 0.40 * light, pane = 0.66 * light, steel = 0.30 * light, lamp = scarf::lamp;
         for (double side : {-1.0, 1.0}) {  // the tracks: flat below, sloping up at both ends
             const double y0 = side < 0 ? -1.95 : 0.85, y1 = y0 + 1.1;
             box(to, c, -1.9, 1.9, y0, y1, -0.1, 0.45, ink, -0.45, -0.45);

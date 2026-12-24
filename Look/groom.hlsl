@@ -44,3 +44,6 @@ float Lamplight(float2 xy, float4 lamp)
 	float back = 0.55 * smoothstep(-3.0, -5.0, ahead) * smoothstep(-13.0, -5.0, ahead) * smoothstep(1.0, 0.3, aside / (2.6 - 0.25 * min(ahead, 0.0)));
 	return bright * max(front, back);
 }
+
+// The colour of snow in that light, by which ink.hlsl knows it.
+float3 LampTint(float lamp) { return lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.96, 0.70), lamp); }

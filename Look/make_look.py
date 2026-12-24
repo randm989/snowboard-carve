@@ -197,16 +197,17 @@ float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, l
 float paint = value * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone)) * min(1.0, lit) / max(0.01, lit);
 float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
 // The engine does not light the snow with the cats' lamps, so what they add glows by itself.
-return float2(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp);
+return float3(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
-value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
                Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
-edit.connect_material_property(shader(snow, "return Both.x;", F1, Both=value), "", P.MP_BASE_COLOR)
-edit.connect_material_property(shader(snow, "return Both.y;", F1, Both=value), "", P.MP_EMISSIVE_COLOR)
+TINT = "return %s * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.96, 0.70), Both.z);"  # LampTint in groom.hlsl
+edit.connect_material_property(shader(snow, TINT % "Both.x", F3, Both=value), "", P.MP_BASE_COLOR)
+edit.connect_material_property(shader(snow, TINT % "Both.y", F3, Both=value), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
 edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)
 # Hole is where the fine patch lies: centre in metres, then half its size, or 0 for no hole.

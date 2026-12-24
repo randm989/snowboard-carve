@@ -291,7 +291,7 @@ With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints wha
 - **Tracks** remember when they were made (`TrackMark::born`). One that is older than the cat's passing is wiped.
 - **Meeting one:** a cat steers round a rider within 20 m. Riding into it is a fall. The other people keep clear of them, and there are fewer people late in the day.
 - **The corduroy** is painted by `Look/groom.hlsl`, from `Groomer::bed` for each corner of the snow and `done()` and `fresh()` for the hour. It is a look, not a shape: the ride does not feel it. It wears off through the day, and wherever a board has gone over it.
-- **Their lamps** are light painted on the snow by the same file, for the three nearest cats (`lamps`).
+- **Their lamps** are light painted on the snow by the same file, for the three nearest cats (`lamps`). It is tinted pale yellow, which is how `ink.hlsl` knows it and keeps it bright after dark; a shape with the tone `scarf::lamp` glows in the same way.
 
 The hour comes from `core/DayClock.h`; `#hours=17.8` in the browser page and `-hours=17.8` in Unreal hold it. The test:
 

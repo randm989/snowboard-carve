@@ -160,7 +160,7 @@ export class Look {
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
           float tone = InShade(value, open) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
-          outgoingLight = vec3(tone + max(0.0, value * 1.18 - tone) * lamp);
+          outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
