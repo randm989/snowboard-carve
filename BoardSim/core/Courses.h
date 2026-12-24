@@ -26,6 +26,10 @@ namespace board {
 // Numbers other files rely on: add new ones at the end.
 enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible };
 
+// How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
+// about the last two.
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open };
+
 struct Level {
     CourseId id;
     const char* key;      // never changes, for saved progress
@@ -33,25 +37,26 @@ struct Level {
     const char* teaches;  // a few words
     const char* note;     // one sentence for a menu
     Layout (*layout)();
+    Rating rating;
 };
 
 // In the order a new rider should meet them.
 inline constexpr Level levels[] = {
-    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill},
-    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf},
-    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve},
-    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost},
-    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun},
-    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
-    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
-    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
-    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
-    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
-    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible},
+    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill, Rating::Green},
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf, Rating::Green},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost, Rating::Blue},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully, Rating::Blue},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross, Rating::Blue},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun, Rating::Black},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder, Rating::Black},
+    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park, Rating::Park},
+    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark, Rating::Park},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom, Rating::Black},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
+    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {

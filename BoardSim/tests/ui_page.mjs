@@ -145,24 +145,24 @@ if (asked('menus')) {
   let s = await step(page, 40);
   check(s.paused, 'the title comes first'); check(await page.title() === 'Heelside', 'the page has the name of the game'); await shot(page, 'title');
   await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
-  await down(page, 5); await step(page, 40); await shot(page, 'lessons-6');
+  await press(page, 'ArrowRight'); await down(page, 2); await step(page, 40); await shot(page, 'lessons-harder'); await press(page, 'ArrowRight', 40); await shot(page, 'lessons-hard');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');
-  await down(page, 5); await step(page, 60); await shot(page, 'levels-gully');
-  await down(page, 4); await step(page, 60); await shot(page, 'levels-park');
-  await down(page, 2); await step(page, 60); await shot(page, 'levels-top-to-bottom');
+  await press(page, 'ArrowRight'); await down(page, 2); await step(page, 60); await shot(page, 'levels-gully');
+  await press(page, 'ArrowRight', 60); await shot(page, 'levels-hard'); await press(page, 'ArrowRight', 60); await shot(page, 'levels-park');
+  await press(page, 'ArrowRight', 60); await shot(page, 'levels-free');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'settings');
-  await down(page, 10); await step(page, 20); await shot(page, 'settings-lean');
+  await press(page, 'Enter', 30); await down(page, 1); await step(page, 20); await shot(page, 'settings-lean'); await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await down(page, 1);
   await down(page, 1); await press(page, 'Enter', 20); await press(page, 'Enter', 20); await shot(page, 'settings-light');
   check((await saved(page)).includes('light=2') && await page.evaluate(() => rig.look.shared.steps.value === 10 && rig.sim.lightLevel() === 1), 'the light setting reaches the snow');
   await press(page, 'ArrowLeft'); await press(page, 'ArrowLeft'); check((await saved(page)).includes('light=0') && await page.evaluate(() => rig.look.shared.steps.value === 0), 'and Automatic is the first level here');
-  await down(page, 1); await press(page, 'Enter', 30); await shot(page, 'keys');
+  await press(page, 'Escape'); await down(page, 2); await press(page, 'Enter', 30); await shot(page, 'settings-controls'); await down(page, 3); await press(page, 'Enter', 30); await shot(page, 'keys');
   await press(page, 'Enter'); await shot(page, 'keys-waiting');
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
   await down(page, 10); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
-  await press(page, 'Escape'); await press(page, 'Escape');
+  await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape');
 
   for (let i = 0; i < 3; i++) await press(page, 'ArrowUp', 2);
   s = await press(page, 'Enter', 90); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
@@ -185,10 +185,10 @@ if (asked('menus')) {
   await tap(page, 3); await unplug(page); check((await saved(page)).includes('aim=1'), 'and Triangle leans by the screen again');
 
   // Settings, from the pause menu.
-  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 2); // each screen remembers its row, and goes round
-  await press(page, 'ArrowRight'); await press(page, 'ArrowDown'); await press(page, 'ArrowRight');
+  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 3); await press(page, 'Enter'); // Settings remembers its row, and goes round
+  await press(page, 'ArrowRight'); await press(page, 'Escape'); await press(page, 'ArrowUp'); await press(page, 'Enter'); await press(page, 'ArrowRight');
   const kept = await saved(page); check(kept.includes('view=1') && kept.includes('goofy=1'), 'Right changes a setting');
-  await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape twice goes back to the ride');
+  await press(page, 'Escape'); await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape goes back to the ride');
   await shot(page, 'ride-learning-goofy');
 
   // The switches for changes that are not settled yet.
@@ -198,7 +198,7 @@ if (asked('menus')) {
   await press(page, 'Enter', 5); check(await trials() === '1111', 'and the pause menu switches it on again');
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
   // Another level from the pause menu, which the title then offers first.
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 9); s = await press(page, 'Enter', 60);
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); for (let i = 0; i < 3; i++) await press(page, 'ArrowRight'); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await read(page);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
@@ -253,9 +253,9 @@ if (asked('ghost')) {
   await again(900); check((await ghost()).strength === 0, 'nobody goes ahead on the first ride');
   let s = await again(400), g = await ghost();
   check(g.kept === 1 && g.strength === 1 && g.x > -s.pos.z + 3, 'the best ride goes ahead of the next one'); await shot(page, 'ghost');
-  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await down(page, 9); await press(page, 'ArrowRight'); await shot(page, 'ghost-setting');
+  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); await press(page, 'Enter'); await down(page, 2); await press(page, 'ArrowRight'); await shot(page, 'ghost-setting');
   check((await saved(page)).includes('ghost=0'), 'Settings turns it off');
-  await press(page, 'Escape'); await press(page, 'Escape'); await step(page, 120); check((await ghost()).strength === 0, 'and it fades away');
+  await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape'); await step(page, 120); check((await ghost()).strength === 0, 'and it fades away');
   await page.waitForTimeout(500); await page.reload(); await page.waitForFunction('window.rig'); await page.waitForTimeout(500);
   check((await ghost()).kept === 1, 'the ride is still there after a reload');
   await page.close();
