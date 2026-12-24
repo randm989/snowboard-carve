@@ -144,6 +144,8 @@ The model itself is not in this repository.
 - **Warnings:** `noseWarning()` is felt well before the fall, as spray over the nose, a dragging sound, slow drumming in both triggers and the arms going back.
 - `foreFor()` is where a scripted rider should keep their weight.
 
+"Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 6.5 g, or a drop of about 1.5 m onto the flat: a landing that falls away as steeply as the rider comes down keeps that to about 1 m. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. Let go of a jump just below it and the push, square to the wall, brings them back in.
+
 "Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
 
 ## Not modelled yet

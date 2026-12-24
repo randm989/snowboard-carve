@@ -22,7 +22,7 @@ struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are
 inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall };
     switch (id) {
-    case CourseId::Park: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
+    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
     case CourseId::LongCarve: case CourseId::Wall: return Evening;
     case CourseId::TreeRun: case CourseId::Powder: return Snowfall;
     default: return Morning;
