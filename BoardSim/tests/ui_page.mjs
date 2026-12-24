@@ -41,11 +41,11 @@ const saved = page => page.evaluate(() => rig.ui.text(rig.sim.uiSave()));
 const shot = async (page, name) => { await page.evaluate(() => rig.render()); await page.screenshot({ path: join(folder, name + '.png') }); };
 
 // Rides are steered through a made-up gamepad. `steer` gets the ride and the seconds so far, and
-// returns { lean, left, right, twist, fore }; `until` says when to stop. Both run in the page.
+// returns { lean, left, right, twist, fore, feet }; `until` says when to stop. Both run in the page.
 const ride = (page, steer, until, longest = 60) => page.evaluate(([steer, until, longest]) => {
   const f = eval('(' + steer + ')'), done = eval('(' + until + ')'), past = (v, dead = 0.08) => v ? Math.sign(v) * (dead + (1 - dead) * Math.min(1, Math.abs(v))) : 0; // the page's dead zones
   let s = rig.status(), t = 0;
-  for (; t < longest && !done(s, t); t += 1 / 60) { const p = f(s, t); rig.pad({ ...p, lean: past(p.lean), twist: past(p.twist), fore: past(p.fore, 0.25) }); s = rig.step(); }
+  for (; t < longest && !done(s, t); t += 1 / 60) { const p = f(s, t); rig.pad({ ...p, lean: past(p.lean), twist: past(p.twist), fore: past(p.fore, 0.25), feet: past(p.feet, 0.25) }); s = rig.step(); }
   return { ...s, t };
 }, [String(steer), String(until), longest]);
 
@@ -64,6 +64,11 @@ const RIDES = {
     expect: s => !s.fall && s.travel < 0 },
   forward: { steer: '(s, t) => ({ stickY: -Math.max(0, Math.min(1, (t - 1) * 0.8)) })', until: '(s, t) => t > 3.5 || s.fall', expect: s => !s.fall && s.pitch * s.travel > 0.05 },
   back: { steer: '(s, t) => ({ stickY: Math.max(0, Math.min(1, (t - 1) * 0.8)) })', until: '(s, t) => t > 3.5 || s.fall', expect: s => !s.fall && s.pitch * s.travel < -0.05 },
+  // The feet have the other stick: one pressed and the other pulled up, then the body the opposite way from the feet.
+  frontfoot: { steer: '(s, t) => ({ feet: t > 2 ? 1 : 0 })', until: '(s, t) => t > 3.2 || s.fall', expect: s => !s.fall && Math.abs(s.pitch) < 0.05 },
+  backfoot: { steer: '(s, t) => ({ feet: t > 2 ? -1 : 0 })', until: '(s, t) => t > 3.2 || s.fall', expect: s => !s.fall && Math.abs(s.pitch) < 0.05 },
+  dropping: { steer: '(s, t) => ({ stickY: t > 2 ? -1 : 0, feet: t > 2 ? -1 : 0 })', until: '(s, t) => t > 3.2 || s.fall', expect: s => !s.fall && s.pitch * s.travel > 0.05 },
+  flicking: { steer: '(s, t) => ({ feet: t > 2 ? 1 : 0, twist: t > 2.3 ? 1 : 0 })', until: '(s, t) => Math.abs(s.heading.x) > 0.6 || t > 4 || s.fall', expect: s => !s.fall && Math.abs(s.heading.x) > 0.6 },
   // Twist the board across on a light edge, the stick going from the side to straight back as it comes round. Then the same, pushed the wrong way at the end.
   stopping: { steer: `(s, t) => (${scrub})(s, t, 1)`, until: '(s, t) => s.skid > 0.5 && s.speed < 4 || s.fall', expect: s => !s.fall && s.skid > 0.5 && s.speed < 4 },
   tipping: { steer: `(s, t) => (${scrub})(s, t, s.skid > 0.5 && s.speed < 5 ? -1.6 : 1)`, until: '(s, t) => s.strain > 0.95 && s.skid > 0.4 || s.fall', expect: s => s.strain > 0.9 },
@@ -160,7 +165,7 @@ if (asked('menus')) {
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
-  await down(page, 10); await press(page, 'Enter');
+  await down(page, 12); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape');
 

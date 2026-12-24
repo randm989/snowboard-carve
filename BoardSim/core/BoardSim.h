@@ -39,6 +39,7 @@ struct Input {
     double twist = 0;  // right stick, -1..1: hips and shoulders turning the board under the rider
     double fore = 0;   // left stick up and down, -1..1: 1 leans over the end that leads, -1 sits back from it
     bool jump = false; // held, the rider gets down for a jump and a twist winds up the body; let go, both come undone
+    double feet = 0;   // right stick up and down, -1..1: 1 presses the foot at the leading end down and lifts the other, -1 the reverse
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -123,6 +124,9 @@ struct Tuning {
     double edgeLock = 0.85;       // how much of that a cutting edge takes away
     double tailFlick = 0.7;       // how much faster than twistRate the back leg swings a tail that carries no weight
     double lightTail = 1;         // how far weight on the front foot frees the tail for that
+    double feetShift = 1;         // how much of the weight pressing with one foot puts on it
+    double bodyShift = 0.35;      // how much leaning the body all the way over it does
+    double feetSpeed = 10;        // how fast the feet change over, 1 is from even to all the way, 1/s
     double heavyTail = 0.5;       // share of a twist lost with all the weight on the back foot
     double pileLength = 4.0;      // sideways slide that ploughs up a full pile if none spills, m
     double pileSpill = 0.6;       // time for a pile to spill away by itself, s
@@ -153,6 +157,7 @@ struct Tuning {
     double stance = 0.32;         // how far from the middle the feet can press, m
     double legsGive = 0.5;        // share of a change in the slope along the board that the knees take up
     double noseGive = 0.5;        // share of a bump's tilt that a nose with no weight on it takes up
+    double kneeRoom = 0.8;        // share of a change in the slope along the board that a front foot pulled all the way up leaves room for
     double noseSoaks = 1.5;       // how much longer it spreads the bump's push over
     double foreP = 18, foreD = 8;
     // Jumping. The legs push from however far down the rider got, and that gives the speed off the snow.
@@ -192,6 +197,7 @@ struct State {
     double pitch = 0;         // rider's lean along the board from `up`, positive toward the nose
     double pitchRate = 0;
     double pitchTarget = 0;
+    double feet = 0;          // which foot presses down while the other is lifted, 1 is the one toward the nose
     double press = 0;         // where along the board the feet are pressing, m toward the nose
     double upright = 0;       // the pitch at which the rider feels upright, against drag they have got used to
     double noseSink = 0, tailSink = 0;  // how deep each half of the board is in soft snow, m
@@ -289,11 +295,11 @@ private:
     // Somebody who has just got up lands with the board flat and pointing down the hill, and balances for the
     // first two seconds. It gives way to the player's own hands sooner, from the first press on.
     Input steadied(const Input& in, double dt) {
-        const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore)}) > 0.15 || in.jump;
+        const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore), std::fabs(in.feet)}) > 0.15 || in.jump;
         if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
         const double w = smooth(2 * s.steady);
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0)};
     }
 
     // `dt` is in the ride's own time and `real` by the clock, for what the rider's body does.
@@ -470,10 +476,11 @@ private:
         return pressing + (before + closing - s.plunge) / dt;
     }
 
-    // How much of the weight has moved over the foot at the leading end (1) or the other one (-1),
-    // from none until it is clearly shifted to all of it.
+    // How much of the weight is on the foot at the leading end (1) or the other one (-1), from none until
+    // it is clearly shifted to all of it. The feet decide that, by pressing with one and lifting the other.
+    // Leaning the body over one adds to it, or takes from it when the feet do the opposite.
     double overFoot(int which) const {
-        return smooth((which * s.travel * s.pitchTarget / tune.maxFore - 0.2) / 0.7);
+        return smooth((which * s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
     }
 
     void moveFeet(const Input& in, double dt) {
@@ -486,6 +493,7 @@ private:
         const double wanted = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
         const double across = clamp(wanted - s.leanTarget, -tune.leanSpeed * dt, tune.leanSpeed * dt);
         const double along = clamp(clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, -tune.foreSpeed * dt, tune.foreSpeed * dt);
+        s.feet += clamp(clamp(in.feet, -1, 1) * s.travel * tune.feetShift - s.feet, -tune.feetSpeed * dt, tune.feetSpeed * dt);
         s.leanTarget += across;
         s.pitchTarget += along;
         // The board weighs next to nothing beside the rider, so most of a move is the feet sliding
@@ -516,7 +524,7 @@ private:
         const double liftLead = tune.planing * fast * (0.5 * up + scoop) * wet - tune.noseWeight * s.nosePush;
         const double liftRear = tune.planing * fast * 0.5 * up * wet;
         // Where the feet press, as a share of the way to the leading half.
-        const double toLead = clamp((s.press + tune.frontFoot * s.pitchTarget / tune.maxFore) / tune.padArm, -1, 1) * (noseLeads ? 1 : -1);
+        const double toLead = clamp((s.press + tune.frontFoot * (s.pitchTarget / tune.maxFore + s.feet)) / tune.padArm, -1, 1) * (noseLeads ? 1 : -1);
         const auto rests = [&](double carries, double lift) {
             const double left = std::max(0.0, carries - lift);
             return most * left / (tune.bearing / 2 + left);
@@ -559,7 +567,9 @@ private:
         // With the weight back, the light nose meets it first and bends, and the foot behind feels less.
         const double felt = 1 - tune.noseGive * overFoot(-1);
         s.lean -= felt * std::asin(clamp(dot(n, cross(s.up, s.heading)), -1, 1));
-        s.pitch -= felt * (1 - tune.legsGive) * std::asin(clamp(dot(n, s.heading), -1, 1));
+        // A front foot already pulled up lets the snow come up under the nose, and the body stays where it is.
+        const double pulled = 1 - tune.kneeRoom * std::max(0.0, -s.feet * s.travel);
+        s.pitch -= std::min(felt, pulled) * (1 - tune.legsGive) * std::asin(clamp(dot(n, s.heading), -1, 1));
         s.up = n;
         s.heading = onPlane(s.heading, n);
         s.heading = s.heading * (1.0 / length(s.heading));

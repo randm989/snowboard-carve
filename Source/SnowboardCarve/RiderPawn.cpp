@@ -244,7 +244,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Watch.restart(Sim.s, bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
 	LeanAim.reset(bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal));
 	Up = ToUnreal(Start.normal);
-	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
+	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
 	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether(), Lessons.current() < 0 && !bPartWay);
@@ -613,7 +613,7 @@ void ARiderPawn::ReturnToSpot()
 	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
 	LeanAim.reset(board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal));
 	Up = ToUnreal(Sim.s.up);
-	LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
+	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
 	Course->GetLife()->Restored();
 	Course->GetRiders()->Restored(Sim.s, RideTime);
@@ -656,29 +656,36 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	Keys(FeetKeys, Chosen(ui::Action::FootLeft), Chosen(ui::Action::FootRight), KeyRelease);
 	Keys(TwistKeys, Chosen(ui::Action::TwistLeft), Chosen(ui::Action::TwistRight), TwistRelease);
 	Keys(ForeKeys, Chosen(ui::Action::LeanBack), Chosen(ui::Action::LeanForward), KeyRelease);
+	Keys(PressKeys, Chosen(ui::Action::BackFoot), Chosen(ui::Action::FrontFoot), TwistRelease);
 
 	// Raw values, because the engine's default dead zone would swallow small movements.
-	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise, double DeadZone = 0.08)
+	const auto Read = [&](const FKey& Key, double Pad)
 	{
 		const double Other = Player->PlayerInput->GetRawKeyValue(Key);
-		const double Raw = FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
+		return FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
+	};
+	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise, double DeadZone = 0.08)
+	{
+		const double Raw = Read(Key, Pad);
 		return FMath::Abs(Raw) > DeadZone ? FMath::Sign(Raw) * (FMath::Abs(Raw) - DeadZone) / (1.0 - DeadZone) : Otherwise;
 	};
 	const auto Trigger = [&](const FKey& Key, double Pad, double Otherwise)
 	{
 		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
 	};
-	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX, ForeStick = EKeys::Gamepad_LeftY;
-	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX, ForePad = -DualSense.Get().leftY; // down is positive there
+	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX, ForeStick = EKeys::Gamepad_LeftY, PressStick = EKeys::Gamepad_RightY;
+	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX, ForePad = -DualSense.Get().leftY, PressPad = -DualSense.Get().rightY; // down is positive there
 	if (Ui.settings.swapSticks)
 	{
 		Swap(LeanStick, TwistStick);
 		Swap(LeanPad, TwistPad);
-		ForeStick = EKeys::Gamepad_RightY;
-		ForePad = -DualSense.Get().rightY;
+		Swap(ForeStick, PressStick);
+		Swap(ForePad, PressPad);
 	}
 	RideInput.Lean = Stick(LeanStick, LeanPad, LeanKeys.Value);
-	RideInput.Twist = Stick(TwistStick, TwistPad, TwistKeys.Value);
+	const board::StickLean::Feet Pushed = board::StickLean::feet(Read(TwistStick, TwistPad), Read(PressStick, PressPad));
+	RideInput.Twist = Pushed.twist != 0.0 ? Pushed.twist : TwistKeys.Value;
+	RideInput.Feet = Pushed.press != 0.0 ? Pushed.press : PressKeys.Value;
 	RideInput.Fore = Stick(ForeStick, ForePad, ForeKeys.Value);
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
@@ -907,7 +914,7 @@ bool ARiderPawn::StepLift(double Now)
 		RideTime = FinishTime = 0.0;
 		bPartWay = true; // not from the start line, so no best time
 		LeanAim.reset(Sim.s.vel);
-		LeanKeys = FeetKeys = TwistKeys = ForeKeys = FKeyAxis();
+		LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 		Hands = board::Input();
 	}
 	board::Snow& Snow = Course->GetSnow()->GetSnow();

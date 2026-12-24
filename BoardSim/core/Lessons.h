@@ -218,7 +218,8 @@ private:
         double turning;         // rad/s toward the wanted side
         double twistWay;        // twist that brings the wanted edge uphill
         double backWay;         // twist that points the leading end downhill
-        double back;            // 0 centred, 1 sitting back as far as it goes, below 0 over the front foot
+        double back;            // 0 centred, 1 sitting back as far as it goes, below 0 forward
+        double rear;            // the same for the feet: 1 all on the back one, below 0 on the front one
         double nose;            // how plainly the leading tip can be felt going under, 0 to 1
     };
     struct Step {
@@ -252,7 +253,7 @@ private:
     // {edge} the foot weight this step wants, {other} the opposite one, {lean} leaning toward the
     // wanted edge, {away} leaning off it, {turn} twisting the board across, {far} on past it, {back} twisting it downhill,
     // {sit} the control for sitting back, {rise} for coming forward again,
-    // {front} for standing on the front foot, which stays the same while the tail swings, {up} for getting up,
+    // {front} for pressing the front foot and {rear} the back one, which stay the same while the tail swings, {up} for getting up,
     // {hill} the foot weight on the uphill side, whichever that is, {jump} the jump button, {wind} winding up for a spin.
     static const Plan& plan(int i) {
         static constexpr double wide = 0.96;  // rad across the hill that counts as sideways
@@ -307,13 +308,13 @@ private:
                  : v.edge < 0.06 ? "Press your {edge} lightly first. Twist does little on a flat board." : v.lean < 0.05 ? "Lean a little with it: {lean}." : v.across > 0.96 ? nullptr : "Twist until it is across: {turn}."; };
 
         // Swinging the tail about the front foot. Only that turns the board so far, so quickly.
-        static const auto flickOut = [](const Seen& v) { return v.uphill && v.back < -0.4 ? v.across / 0.6 : 0.0; };
+        static const auto flickOut = [](const Seen& v) { return v.uphill && v.rear < -0.4 ? v.across / 0.6 : 0.0; };
         static const auto flickOutFix = [](const Seen& v) -> const char* {
-            return v.back >= -0.4 ? "Back onto your front foot first: {front}." : v.edge < 0.05 ? "Lightly press your {edge}, so the board does not catch."
+            return v.rear >= -0.4 ? "Back onto your front foot first: {front}." : v.edge < 0.05 ? "Lightly press your {edge}, so the board does not catch."
                  : v.across < 0.5 ? "Quicker. Flick it: {turn}." : nullptr; };
         static const auto flickBack = [](const Seen& v) { return v.across < 0.35 && std::fabs(v.edge) < 0.12 ? 1.0 : 0.0; };
         static const auto flickBackFix = [](const Seen& v) -> const char* {
-            return v.across > 0.4 ? (v.back >= -0.4 ? "Back onto your front foot: {front}." : "Flick it straight: {back}.") : std::fabs(v.edge) > 0.1 ? "Take all the weight off your {edge}." : nullptr; };
+            return v.across > 0.4 ? (v.rear >= -0.4 ? "Back onto your front foot: {front}." : "Flick it straight: {back}.") : std::fabs(v.edge) > 0.1 ? "Take all the weight off your {edge}." : nullptr; };
 
         static const Plan plans[Count] = {
             {"Let it run", "Riding a flat board", "A flat board runs straight and asks nothing of you.",
@@ -438,7 +439,7 @@ private:
 
             {"Flick the tail", "Quick turns off the front foot", "Weight in front, tail free. That is the quickest turn there is.",
              1, 4.5, false, 14, 200, 5,
-             {{"Onto your front foot {front}.", "Stand on your front foot and keep it there: {front}. That frees the tail.", Heel, 0.4, true, [](const Seen& v) { return v.back < -0.5 ? 1.0 : 0.0; },
+             {{"Onto your front foot {front}.", "Press your front foot, lift the back one, and hold it: {front}. That frees the tail.", Heel, 0.4, true, [](const Seen& v) { return v.rear < -0.5 ? 1.0 : 0.0; },
                [](const Seen&) -> const char* { return "More onto your front foot: {front}."; }},
               {"Light {edge}. Quick {turn}.", "Lightly press your {edge} and {lean}, then flick the tail out: {turn}. A short, quick one.", Heel, 0, false, flickOut, flickOutFix, 0.08, 0.3},
               {"And straight: {back}.", "Flick it straight again: {back}. Stand flat and upright as it comes round.", Heel, 0.5, true, flickBack, flickBackFix},
@@ -448,21 +449,21 @@ private:
             {"Ride off your back foot", "A light nose takes the bumps", "Weight behind, nose light: a smoother ride that turns slowly. Stand centred again to turn sooner.",
              1, 6, false, 18, 135, 4,
              {{"Stand centred. Feel the bumps.", "Hands off. Stand centred and feel the bumps come up through your legs.", Heel, 20, false,
-               [](const Seen& v) { return std::fabs(v.back) < 0.25 ? v.speed : 0.0; },
+               [](const Seen& v) { return std::fabs(v.rear) < 0.25 ? v.speed : 0.0; },
                [](const Seen&) -> const char* { return "Stand centred for now. Let the stick go."; }},
-              {"Now sit back {sit}.", "Now sit onto your back foot: {sit}.", Heel, 0.5, true, [](const Seen& v) { return v.back > 0.6 ? 1.0 : 0.0; },
-               [](const Seen&) -> const char* { return "Further onto your back foot: {sit}."; }},
+              {"Now the back foot {rear}.", "Now press your back foot and lift the front one: {rear}.", Heel, 0.5, true, [](const Seen& v) { return v.rear > 0.6 ? 1.0 : 0.0; },
+               [](const Seen&) -> const char* { return "Further onto your back foot: {rear}."; }},
               {"Stay back. The nose soaks it up.", "Stay back and stand flat. The light nose meets each bump first.", Heel, 25, false,
-               [](const Seen& v) { return v.back > 0.6 ? v.speed : 0.0; },
-               [](const Seen& v) -> const char* { return v.back < 0.65 ? "Further onto your back foot: {sit}." : std::fabs(v.edge) > 0.12 ? "Take the weight off your feet." : nullptr; }, 0, 0, false, true},
+               [](const Seen& v) { return v.rear > 0.6 ? v.speed : 0.0; },
+               [](const Seen& v) -> const char* { return v.rear < 0.65 ? "Further onto your back foot: {rear}." : std::fabs(v.edge) > 0.12 ? "Take the weight off your feet." : nullptr; }, 0, 0, false, true},
               {"Still back. {Turn}. It comes slowly.", "Still on your back foot, lightly press your {edge} and {lean}, then {turn}. Give it time.", Heel, 0, false,
-               [](const Seen& v) { return v.uphill && v.back > 0.5 ? v.across / 0.85 : 0.0; },
-               [](const Seen& v) -> const char* { return v.back < 0.55 ? "Stay on your back foot: {sit}." : v.edge < 0.06 ? "Press your {edge} lightly, or the twist does nothing." : v.across < 0.6 ? "Keep twisting: {turn}. A heavy tail is slow." : nullptr; }, 0.08, 0.3, false, true}},
+               [](const Seen& v) { return v.uphill && v.rear > 0.5 ? v.across / 0.85 : 0.0; },
+               [](const Seen& v) -> const char* { return v.rear < 0.55 ? "Stay on your back foot: {rear}." : v.edge < 0.06 ? "Press your {edge} lightly, or the twist does nothing." : v.across < 0.6 ? "Keep twisting: {turn}. A heavy tail is slow." : nullptr; }, 0.08, 0.3, false, true}},
              CourseId::Powder, 75, 16},
 
             {"Flick between the trees", "Putting the quick turn to use", "Front foot, flick, and on to the next gap.",
              1, 4.5, false, 12, 100, 5,
-             {{"Weight on your front foot {front}.", "Trees on both sides. Stand on your front foot and keep it there: {front}.", Heel, 0.4, true, [](const Seen& v) { return v.back < -0.5 ? 1.0 : 0.0; },
+             {{"Weight on your front foot {front}.", "Trees on both sides. Press your front foot, lift the back one, and hold it: {front}.", Heel, 0.4, true, [](const Seen& v) { return v.rear < -0.5 ? 1.0 : 0.0; },
                [](const Seen&) -> const char* { return "More onto your front foot: {front}."; }},
               {"Light {edge}. Quick {turn}.", "Lightly press your {edge} and {lean}, then flick the tail out: {turn}. Halfway across is plenty.", Heel, 0, false, flickOut, flickOutFix, 0.08, 0.3},
               {"And straight: {back}.", "Flick it straight again: {back}. Stand flat and upright as it comes round.", Heel, 0.5, true, flickBack, flickBackFix},
@@ -563,6 +564,7 @@ private:
         v.twistWay = dig(dot(right, goal));
         v.backWay = dig(sideDown * s.travel);
         v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(now);
+        v.rear = stick && !stick->feetApart ? v.back : -(s.feet * s.travel - Tuning().bodyShift * v.back);
         return v;
     }
 
@@ -794,7 +796,11 @@ private:
         const auto fore = [&](bool back) { 
             const StickLean::Way to = hand.along(back, travel_);
             return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
+        const auto feet = [&](bool back) {
+            if (!hand.feetApart) return fore(back);
+            return std::string(device == Device::Keyboard ? back ? "[K]" : "[I]" : back ? "[right stick] down" : "[right stick] up"); };
         const auto front = [&] {
+            if (hand.feetApart) return feet(false);
             const StickLean::Way to = hand.onScreen ? StickLean::Up : hand.along(false, travel_);
             return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
         const double turn = twistWay_ ? twistWay_ : sideOf(side);
@@ -807,7 +813,7 @@ private:
             if (capital) word[0] = char(word[0] + 32);
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
-                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
+                             : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "rear" ? feet(true) : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
                              : word == "wind" ? twist(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;

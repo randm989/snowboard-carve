@@ -18,6 +18,19 @@ public:
     bool onScreen = true;  // false: sideways is always across the board and up is always its leading end
 
     bool keepsFront = true;  // see Trials.h
+    bool feetApart = true;   // the feet have the other stick's up and down to themselves, see Trials.h
+
+    // The other stick is the feet: sideways twists the board, and up presses the front foot down and lifts the back one.
+    // Swinging the tail takes both at once, so a corner counts as all of each. A thumb pushing one way always strays
+    // a little the other way, which is ignored. Takes what the stick reads, right and up.
+    struct Feet { double twist, press; };
+    static Feet feet(double right, double up) {
+        const double most = std::max(std::fabs(right), std::fabs(up));
+        if (most < 1e-6) return {0, 0};
+        const double square = std::hypot(right, up) / most;
+        right = clamp(right * square); up = clamp(up * square);
+        return {past(right, 0.08 + 0.15 * std::fabs(up)), past(up, 0.185)};
+    }
 
     void reset(const Vec3& facing) {
         const double k = std::hypot(facing.x, facing.y);
@@ -41,8 +54,7 @@ public:
             asked.fore = clamp(asked.lean * dot(aside, lead) + asked.fore * (lies + (1 - lies) * foot));
             asked.lean = clamp(side);
         }
-        const double much = std::fabs(asked.fore);
-        asked.fore = much > dead ? std::copysign((much - dead) / (1 - dead), asked.fore) : 0;
+        asked.fore = past(asked.fore, dead);
         return asked;
     }
 
@@ -66,6 +78,7 @@ private:
     bool turned_ = true;   // the quarter is to be found afresh
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
+    static double past(double v, double dead) { const double much = std::fabs(v); return much > dead ? std::copysign((much - dead) / (1 - dead), v) : 0; }
     static Vec3 unit(const Vec3& v) { const double k = length(v); return k > 1e-9 ? v * (1 / k) : Vec3{1, 0, 0}; }
     Way turned(Way w) const { return Way((int(w) + quarter_) % 4); }
 

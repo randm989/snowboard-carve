@@ -21,7 +21,7 @@ The matching lean depends on speed as well as edge, because the same edge pulls 
 
 `Input::twist` is one foot pushing while the other pulls. It has to beat the friction under the base, so on a flat board on snow it does almost nothing. Lean and an uphill edge put weight behind it and lift the base clear, and then it pivots the board. An edge that is cutting resists it. On slippery metal the same sums let a flat board spin.
 
-Where the weight sits along the board changes that. Over the front foot, the tail comes off the snow and the back leg swings it round, so neither the base nor the edge holds it: a flick turns the board about 60 degrees in 0.3 s, on a flat board too. Let the edge off as the board comes through straight, or it catches. Over the back foot a twist does about half of what it does evenly weighted, but the raised nose meets bumps first and takes about half of them. `BoardSim::overFoot` says how far the weight has gone, and it moves with the stick, never in a step.
+Where the weight sits along the board changes that. Over the front foot, the tail comes off the snow and the back leg swings it round, so neither the base nor the edge holds it: a flick turns the board about 60 degrees in 0.3 s, on a flat board too. Let the edge off as the board comes through straight, or it catches. Over the back foot a twist does about half of what it does evenly weighted, but the raised nose meets bumps first and takes about half of them. The feet decide it, by pressing with one and lifting the other (`Input::feet`, the right stick's up and down or I and K), and leaning the body over one adds about a third. `BoardSim::overFoot` says how far the weight has gone, and it moves with the stick, never in a step.
 
 The body and the feet are quick (`leanSpeed`, `edgeTime`, `quickFeet`). The board weighs next to nothing beside the rider, so most of a change of lean is the feet sliding it to the other side: about 0.2 s for the edge and 0.3 s for the body. What the rider can absorb (`balance`) has nothing to do with it.
 
@@ -158,6 +158,8 @@ The model itself is not in this repository.
 
 `Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
 
+`Input::feet` is separate from that: the lower body against the upper. Dropping into a steep transition, the body leans in while the front foot is pulled up. The snow then comes up under the nose without tipping the body (`Tuning::kneeRoom`). With the feet even the same lean goes over the nose. `StickLean::feet` reads the right stick for both hosts: a corner is a full twist and a full press at once, and a thumb's stray while pushing one way is ignored.
+
 `Surface::depth` is how much soft snow lies over something firm. Everything below follows from it, and with a depth of 0 the ride is exactly what it was without it.
 
 - **Landing:** `support()` lets the board go down into the snow, which pushes back harder the more of it is squeezed and the faster it has to be thrown aside. So a landing in deeper snow is longer and softer, and lifts the rider back up afterwards. A 2 m drop crumples the rider on packed snow and is fine in half a metre of powder. Nothing in the code knows what a landing is.
@@ -226,7 +228,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 7 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 8 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, for the faster ride the same (`ridePace` stays), and for the triggers `TriggerFeel::pastLean` with `edges()`.

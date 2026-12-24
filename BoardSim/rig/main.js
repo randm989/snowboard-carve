@@ -425,10 +425,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) away(
 // tapping rhythm settles at a steady partial amount, and faster tapping holds more.
 const HOLD_AFTER = 0.1, RAMP = () => sim.uiTrial(0) ? 2 : 1.6, CROSS = () => sim.uiTrial(0) ? 10 : 5;
 const axis = () => ({ neg: '', pos: '', value: 0, held: 0 });
-const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis();
+const keyLean = axis(), keyFeet = axis(), keyTwist = axis(), keyFore = axis(), keyPress = axis();
 const limit = v => Math.max(-1, Math.min(1, v));
 function press(name) {
-  for (const a of [keyLean, keyFeet, keyTwist, keyFore]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
+  for (const a of [keyLean, keyFeet, keyTwist, keyFore, keyPress]) if (name === a.neg || name === a.pos) { a.value = limit(a.value + (name === a.pos ? 1 : -1) * +$('tap').value); a.held = 0; }
 }
 function updateKeys(a, dt, release = +$('ease').value) {
   const dir = (keys.has(a.pos) ? 1 : 0) - (keys.has(a.neg) ? 1 : 0);
@@ -454,16 +454,19 @@ function readInput(dt) {
   const feet = updateKeys(keyFeet, dt);
   let twist = updateKeys(keyTwist, dt, 10); // lets go quickly, so the board stays where you turned it
   let fore = updateKeys(keyFore, dt);
+  let front = updateKeys(keyPress, dt, 10);
   let left = Math.max(0, -feet), right = Math.max(0, feet);
   if (pad) {
     const stick = (x, other, dead = 0.08) => Math.abs(x ?? 0) > dead ? Math.sign(x) * (Math.abs(x) - dead) / (1 - dead) : other;
     const [l, t] = ui.settings.swapSticks ? [2, 0] : [0, 2];
-    lean = stick(pad.axes[l], lean); twist = stick(pad.axes[t], twist);
+    lean = stick(pad.axes[l], lean); 
+    const across = pad.axes[t] ?? 0, up = -(pad.axes[t + 1] ?? 0);
+    twist = sim.stickTwist(across, up) || twist; front = sim.stickFeet(across, up) || front;
     fore = stick(-(pad.axes[l + 1] ?? 0), fore);
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 1, 2, 3].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
-  return { lean, left, right, twist, fore };
+  return { lean, left, right, twist, fore, feet: front };
 }
 // The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks
 // once which device to use, and only after a click.
@@ -510,13 +513,13 @@ function settle() { // the rider has just been put somewhere
   if (!sim.returned() && mountain.press()) sim.standAgain(); // the snow under a saved spot stays as it was saved
   buildCourse();
   const s = read(); up.copy(s.up); sim.cameraRestart();
-  keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = 0; lastFall = 0; acc = 0; drawMarks();
+  keyLean.value = keyFeet.value = keyTwist.value = keyFore.value = keyPress.value = 0; lastFall = 0; acc = 0; drawMarks();
 }
 function applySettings() {
   const s = ui.settings;
   volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
   look.shared.steps.value = sim.snowSteps(); if (shadedAt >= 0 && shadedAt !== sim.lightLevel()) shadows();
-  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg] = s.keys;
+  [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg, , keyPress.pos, keyPress.neg] = s.keys;
 }
 function tune() {
   sim.tune(+$('balance').value, +$('bite').value, +$('sidecut').value);
@@ -566,7 +569,7 @@ const HEARD = 27; // what sim.sounds() gives: 12 loops, two pitches and 13 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
   acc += dt;
-  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0); acc -= DT; }
+  while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
   const now = performance.now();
@@ -621,7 +624,7 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, 0], buttons: b };
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, -(p.feet ?? 0)], buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = { bulbs,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,

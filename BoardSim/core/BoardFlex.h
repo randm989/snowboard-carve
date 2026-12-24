@@ -19,6 +19,8 @@ struct FlexTuning {
     double lean = 0.075;      // m that the end stood on bends, at a full lean toward it
     double plough = 0.35;     // m of bend for each m of snow over the leading tip
     double rocking = 0.08;    // rad the whole board tips onto that end
+    double lift = 0.11;       // rad more when the other foot is pulled up as well
+    double tuck = 0.22;       // rad it tips in the air, one foot pushing and the other pulled up
     double chatter = 0.014;   // m, sliding hard across ice
     double ripple = 0.007;    // m, the small unevenness that no snow is without, met at speed
     double most = 0.13;       // m, about where a real one would break
@@ -35,18 +37,20 @@ public:
     void ride(const board::State& s, const board::Input& in, const board::Course* course, double weight, double dt) {
         if (dt <= 0) return;
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
-        if (!s.airborne) {
+        if (s.airborne) {
+            toRock = tune.tuck * s.feet;
+        } else {
             // Lying over the ground: each end follows what is under it.
             if (course) {
                 toNose = under(s, *course, 1);
                 toTail = under(s, *course, -1);
             }
             // The end stood on is pressed into a curve, and the board rocks onto it so that the other one lifts.
-            const double press = clamp(weight, -1, 1);
+            const double press = clamp(weight + s.feet, -1, 1);
             // Soft snow gives way under that end instead, and the ride tips the board itself, see State::trim.
             const double firm = std::max(0.0, 1 - s.sink / 0.04);
             (press > 0 ? toNose : toTail) += tune.lean * std::fabs(press) * firm;
-            toRock = tune.rocking * press * firm;
+            toRock = (tune.rocking * press + tune.lift * s.feet) * firm;
             // Snow over the tip that leads pushes it back along the board, which bends it up.
             (s.travel > 0 ? toNose : toTail) += tune.plough * s.buried;
             const double g = clamp(s.load / 9.81, 0, 2);

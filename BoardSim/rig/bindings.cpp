@@ -259,13 +259,16 @@ EXPORT(rideToLift) void rideToLift() {
     scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
 }
 EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double speed) { place(x, y, {wx, wy, 0}, speed); partway = true; facing = sim.s.heading; riders->restored(sim.s); animator.reset(); stick.reset(facing); }
-EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
+// The feet's stick as it reads, right and up: how much it twists the board, and presses the front foot.
+EXPORT(stickTwist) double stickTwist(double x, double y) { return StickLean::feet(x, y).twist; }
+EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(x, y).press; }
+EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
     if (lessons.current() < 0 && onLift({lean, left, right, twist, fore, false})) return;
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
-    const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping()}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping(), feet}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;

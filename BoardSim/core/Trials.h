@@ -5,7 +5,7 @@
 // puts back how it was before. To add one, add it to `Which` and to `list`, and undo it in `apply`. Once it is
 // approved, take those three lines out again, along with whatever only the old way needed.
 //
-// The menu ("New changes" when paused, or 1 to 7 while riding) and the tests find them by themselves.
+// The menu ("New changes" when paused, or 1 to 8 while riding) and the tests find them by themselves.
 // They are not saved, and in company they are as they start, so that everybody rides the same.
 #pragma once
 #include "BoardSim.h"
@@ -14,7 +14,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -25,12 +25,13 @@ struct Trials {
             {"speed", "A quarter faster", "Every speed is 25 percent higher. Lines, grip and jumps are the same.", "The slower ride from before. Other people keep the new speed."},
             {"spin", "Spin out of the wind-up", "Twist right while you hold the jump, and letting go unwinds you to the left.", "You spin the way you twisted."},
             {"triggers", "Triggers warn of too much", "PS5 triggers are loose until you press past what your lean can carry, and firm from there.", "They push back harder the harder an edge holds, and chatter when it scrapes."},
+            {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down the reverse. The left stick only leans your body.", "The left stick moves your body and your feet together, and right stick up and down does nothing."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -38,6 +39,7 @@ struct Trials {
     template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator) const {
         ride(sim.tune);
         stick.keepsFront = on[Weight];
+        stick.feetApart = on[Feet];
         animator.looseAtOnce = on[Falls];
         snow.felt = on[Tracks];
     }
@@ -55,6 +57,8 @@ struct Trials {
         t.pace = on[Speed] ? now.pace : 1;
         t.balance = on[Speed] ? now.balance : 0.476;  // a quarter faster there is a little less time to fall over
         t.lowSoaks = on[Stance] ? now.lowSoaks : 0;
+        t.feetShift = on[Feet] ? now.feetShift : 0;
+        t.bodyShift = on[Feet] ? now.bodyShift : 1;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
     }
 };
