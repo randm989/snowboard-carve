@@ -236,6 +236,8 @@ public:
         if (film_ > 0 && screen_ != Film) for (Vertex& v : c_.list) v.color.a *= float(1 - film());
         return c_.list;
     }
+    // Which of those triangles are paintings.
+    const std::vector<Hung>& hung() const { return c_.hung; }
 
     int stars(int lesson) const { return int(record("star.", board::Lessons::titleOf(lesson))); }
 
@@ -1151,8 +1153,10 @@ private:
         case Title:
             // Paper on the left, the hill on the right.
             c_.turned(Shade, {320, 360}, 720, 640, -1.5707963, fade(paper, 0.96));
-            c_.text(ui::Title, gameName, 80, 142, 132, ink);
-            c_.line(StrokeFull, {84, 178}, {84 + 1.04 * Canvas::textWidth(ui::Title, gameName, 132) * rise(since_, 0.1, 0.6), 178}, 24, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
+            if (!c_.painting("title", 56, 24, 560, 206, rise(since_, 0, 0.5), Align::Left)) {
+                c_.text(ui::Title, gameName, 80, 142, 132, ink);
+                c_.line(StrokeFull, {84, 178}, {84 + 1.04 * Canvas::textWidth(ui::Title, gameName, 132) * rise(since_, 0.1, 0.6), 178}, 24, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
+            }
             list(words, 100, 300, 58, 40, 480);
             footer(choose + (pad_ ? "" : "    [Up] [Down] move"));
             break;
@@ -1402,6 +1406,11 @@ private:
         std::snprintf(t, sizeof t, "%.0f m", hill.length);
         c_.text(Body, t, x + w - 42, y + 90, 19, wash, Align::Right);
 
+        const std::vector<std::string> note = Canvas::wrap(Body, l.note, 21, w - 84);
+        const double noteAt = y + h - 46 - 28 * double(note.size() - 1);
+        c_.paragraph(Body, l.note, x + 42, noteAt, 21, w - 84, ink);
+        if (c_.painting(l.key, x + 16, y + 104, w - 32, noteAt - 26 - (y + 104), rise(moved_, 0, 0.35))) return;
+
         const double left = x + 46, wide = w - 92, sx = wide / hill.length, drawn = rise(moved_, 0, 0.5);
         const double drop = std::max(1.0, hill.hill(0, hill.trackCentre(0)) - hill.hill(hill.length, hill.trackCentre(hill.length)));
         std::vector<Point> side, line;
@@ -1413,7 +1422,7 @@ private:
         }
         c_.stroke(StrokeFull, side, 13, ink, 0, drawn);
         const double middle = y + 335;
-        const double noteTop = y + h - 46 - 28 * double(Canvas::wrap(Body, l.note, 21, w - 84).size() - 1) - 20;
+        const double noteTop = noteAt - 20;
         const double across = hill.mountain ? std::min(0.105, (noteTop - 14 - middle) / board::Mountain::halfWidth) : 1.7;  // the map ends above the words
         if (hill.mountain) for (size_t i = 0; i < woods_.size(); i += 3) if (const Point& tree = woods_[i]; tree.x < hill.length * drawn) c_.sprite(Tree, left + tree.x * sx - 5, middle + tree.y * across - 11, 10, 14, fade(ink, 0.5));
         if (hill.mountain) for (const board::Trail& trail : hill.mountain->trails) {
@@ -1436,7 +1445,6 @@ private:
         }
         if (!hill.mountain) c_.stroke(StrokeThin, line, 16, rust, 0, drawn);
         c_.turned(Dot, {left, middle + hill.trackCentre(0) * 1.7}, 14, 14, 0, rust);
-        c_.paragraph(Body, l.note, x + 42, y + h - 46 - 28 * double(Canvas::wrap(Body, l.note, 21, w - 84).size() - 1), 21, w - 84, ink);
     }
 
     void drawLessons(const std::vector<std::string>& words) {
