@@ -16,6 +16,8 @@ public:
     static constexpr double grid = 20;                   // m
     static constexpr double relief = 0.70;               // of the picture's units for each metre above the average
 
+    static constexpr double liftAside = 85;              // m that lifts are drawn further from their run than they stand, or the two would touch
+
     struct Spot { double x, y; };
 
     explicit TrailMap(const Mountain& m) {
@@ -50,9 +52,48 @@ public:
     }
     static double across(double x) { return 0.137 + 0.033 * x / Mountain::length; }  // units for each metre, side to side
     static double down(double x) { const double t = x / Mountain::length; return crest + (foot - crest) * (0.86 * t + 0.14 * t * t); }
-    Spot at(double x, double y) const { return {width / 2 - y * across(x), down(x) - lift(x, y)}; }
+    Spot at(double x, double y) const { return {width / 2 - y * across(x), std::min(height - 9, down(x) - lift(x, y))}; }
+
+    // Names written large over a part of the mountain. All of them are starts from the first ride on.
+    struct Country { const char* name; double x, y; };
+    static const std::vector<Country>& countries() {
+        static const std::vector<Country> all = {{"The bowl", 1150, -1900}, {"The Burn", 4300, -2100}, {"The Birches", 4300, -800}, {"The Gorge", 4500, 850}, {"The Terraces", 4900, 2480}};
+        return all;
+    }
+
+    // How hard a way down is, as resorts sign it. The slopes are much alike here, so between the trees it is the turns that
+    // count: a groomed run is easy or a little harder, an open line harder, a carved one through the woods hard, and the
+    // steep ones of those hardest.
+    enum class Grade { Easy, Middling, Hard, Hardest };
+    Grade grade(const Mountain& m, int trail) const {
+        if (grades_.size() != m.trails.size()) {
+            grades_.clear();
+            for (const Trail& t : m.trails) grades_.push_back(gradeOf(m, t));
+        }
+        return grades_[size_t(trail)];
+    }
 
 private:
+    mutable std::vector<Grade> grades_;
+    static Grade gradeOf(const Mountain& m, const Trail& t) {
+        const std::vector<Trail::Point>& p = t.points;
+        std::vector<double> steep;
+        double turned = 0, way = 0, last = 0;
+        for (size_t i = 0; i + 30 < p.size(); i += 10) {
+            steep.push_back((m.bare(p[i].x, p[i].y) - m.bare(p[i + 30].x, p[i + 30].y)) / std::max(1.0, std::hypot(p[i + 30].x - p[i].x, p[i + 30].y - p[i].y)));
+            const double a = std::atan2(p[i + 10].y - p[i].y, p[i + 10].x - p[i].x);
+            if (i) turned += std::fabs(std::remainder(a - last, 6.283185307));
+            last = a;
+            way += 10;
+        }
+        if (steep.empty()) return Grade::Easy;
+        std::sort(steep.begin(), steep.end());
+        const double most = steep[steep.size() * 9 / 10], turns = turned / way * 100;  // the steepest tenth, and radians in 100 m
+        if (t.groomed) return most < 0.196 ? Grade::Easy : Grade::Middling;
+        if (turns < 1.72 && most < 0.215) return Grade::Middling;
+        return most > 0.217 && turns > 2.05 ? Grade::Hardest : Grade::Hard;
+    }
+
     int nx_ = 0, ny_ = 0;
     std::vector<float> rise_;
     size_t at(int i, int j) const { return size_t(i) * size_t(ny_) + size_t(j); }

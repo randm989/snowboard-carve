@@ -118,7 +118,7 @@ double runRoom(const Mountain& m, double x, double y) {  // m to the middle of t
         const int i = int(p - t.points.begin()), n = int(t.points.size());
         for (int k = std::max(0, i - 60); k < std::min(n, i + 61); k += 4) best = std::min(best, std::hypot(t.points[size_t(k)].x - x, t.points[size_t(k)].y - y));
     }
-    for (const Lift& l : m.lifts) { const double up = l.upOf(x, y); if (up > -20 && up < l.length + 20) best = std::min(best, std::fabs(l.asideOf(x, y)) + 22); }
+    for (const Lift& l : m.lifts) { const double up = l.upOf(x, y - TrailMap::liftAside); if (up > -20 && up < l.length + 20) best = std::min(best, std::fabs(l.asideOf(x, y - TrailMap::liftAside)) + 24); }
     return best;
 }
 
