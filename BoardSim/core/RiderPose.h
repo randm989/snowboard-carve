@@ -348,7 +348,7 @@ private:
         // less. In deep snow the board tips up under it, and the leading arm comes up to help.
         const double along_ = clamp(s.pitch * face, -0.8, 0.8), sitting = smooth(-along_ * ahead / 0.25);
         f.boardSide = -s.trim * face;
-        f.hips.x += 0.85 * std::sin(along_) * height;
+        f.hips.x += 0.85 * std::sin(along_) * height + 0.07 * s.feet * face;  // the body stays up over the pressing foot without leaning
         f.hips.z -= 0.07 * smooth(std::fabs(along_) / 0.3);
         f.hipsSide += 0.45 * along_;
         f.chestSide += 0.35 * along_;
@@ -361,7 +361,7 @@ private:
         // shoulders go first and the board follows; the shoulders also lead a carved turn.
         // With the weight over the front foot the back leg swings the light tail round instead, and all it
         // has to push against is the rest of the body, so the shoulders go a little the other way.
-        const double light = smooth((s.travel * s.pitchTarget / tune.maxFore - 0.2) / 0.7);
+        const double light = smooth((s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
         // For a jump the shoulders wind up much further than that against the board, and in a spin they are ahead of it.
         const double spinning = s.airborne ? smooth(std::fabs(s.yawRate) / 3) : 0;
         const double twisted = s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
@@ -1639,7 +1639,7 @@ private:
         const double rock = flex_.rock * face;
         if (std::fabs(rock) > 1e-4) {
             const double bow = std::max(0.02, bentUp(rock > 0 ? 1 : -1, f.flex, face) - boardCamber);
-            f.board = f.board + boardTurn * Vec3{0, 0, rock * rock * boardContact * boardContact / (4 * bow)};
+            f.board = f.board + boardTurn * Vec3{0, 0, std::min(rock * rock * boardContact * boardContact / (4 * bow), std::fabs(rock) * boardContact / 2)};
             boardTurn = boardTurn * about({0, 1, 0}, rock);
         }
         // Pressed down, it is the middle that goes to the snow, not the ends that come up.

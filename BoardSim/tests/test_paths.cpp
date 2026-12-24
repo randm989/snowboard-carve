@@ -79,7 +79,7 @@ int main() {
     // back, wobble, and steer late and only when they drift off.
     BoardSim sim;
     const double foot = 90, out = course.paths.at(2).loopTo;
-    const auto person = [&](double from, double speed, double stands, double wobble, unsigned seed) {
+    const auto person = [&](double from, double speed, double stands, double wobble, unsigned seed, double feet = 0) {
         std::mt19937 dice(seed);
         std::normal_distribution<double> any;
         Vec3 at, along, right, up;
@@ -105,6 +105,7 @@ int main() {
             in.right = std::max(0.0, 0.6 * steer);
             in.left = std::max(0.0, -0.6 * steer);
             in.fore = std::max(-1.0, std::min(1.0, stands + weight));
+            in.feet = feet;
             sim.step(in, g, course, 1 / 120.0);
         }
         return got >= out;
@@ -113,6 +114,12 @@ int main() {
     for (const double stands : {0.0, -0.45, 0.25, -1.0}) for (const double speed : {12.0, 15.0, 18.0, 21.0}) for (unsigned seed = 0; seed < 3; ++seed) { ++people; round += person(2, speed, stands, 0.08, seed); }
     std::printf("     %d of %d people get round the loop\n", round, people);
     check(round >= people * 9 / 10, "most people get round it, from the plunge on");
+    for (const double feet : {1.0, -1.0}) {
+        int kept = 0, tried = 0;
+        for (const double speed : {12.0, 15.0, 18.0, 21.0}) for (unsigned seed = 0; seed < 3; ++seed) { ++tried; kept += person(2, speed, 0, 0.08, seed, feet); }
+        std::printf("     %d of %d with the %s foot pressed all the way\n", kept, tried, feet > 0 ? "front" : "back");
+        check(kept >= tried * 9 / 10, "and with one foot pressed and the other pulled up");
+    }
     check(person(foot, 33, 0, 0, 3) && person(foot, 41, 0, 0, 3), "from 119 to 148 km/h at its foot, with hands off");
     check(!person(foot, 22, 0, 0, 3), "80 km/h is too slow");
 

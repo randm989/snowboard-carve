@@ -32,9 +32,10 @@ struct FRideInput
 	double Right = 0.0; // 0..1, foot weight on the board's right side
 	double Twist = 0.0; // -1..1, turning the board under the rider
 	double Fore = 0.0;	// -1..1, and up
+	double Feet = 0.0;	// -1..1, pressing the front foot and lifting the back one
 	bool bJump = false; // getting ready for a jump, which comes when it is let go
 
-	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump}; }
+	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump, Feet}; }
 };
 
 /** Runs BoardSim at a fixed 120 Hz on the current course and poses the rider from the result. */
@@ -133,7 +134,7 @@ private:
 	FRideInput RideInput;
 	board::StickLean LeanAim;	// turns the stick into a lean for the rider
 	board::Input Hands;			// what the rider was last asked for
-	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys;
+	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys, PressKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;

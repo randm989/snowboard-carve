@@ -277,6 +277,14 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **A detail worth showing.** Some chairs already have somebody in them. They shuffle in, ride up beside you, look over now and then, and slide off their own way at the top.
 
+## 22. Two sticks, two halves of a body
+
+**What.** The left stick leans the upper body and the right stick is the feet: sideways twists the board, up presses the front foot down and lifts the back one, down does the reverse. On a keyboard the feet are I and K.
+
+**Why.** Until then one stick moved the weight for both, so a quick flick of the tail took both thumbs. The designer's example was somebody dropping into a quarter pipe: the upper body leans in while the front foot is pulled up. One stick cannot ask for that.
+
+**A detail worth showing.** Dropping in was never given a rule. Lean in with the feet even and the steep wall pitches you over the nose. Pull the front foot up as well and the snow comes up under it, so you ride out. Press key 8 to feel the old way.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

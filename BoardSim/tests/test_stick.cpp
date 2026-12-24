@@ -21,6 +21,11 @@ static BoardSim across(double turned, double speed = 4) {
 static double downhill(const BoardSim& b, const Input& in) { return in.lean * b.s.travel * cross(b.s.up, b.s.heading).x + in.fore * b.s.travel * b.s.heading.x; }
 
 int main() {
+    { const auto up = StickLean::feet(0.10, 0.99), side = StickLean::feet(0.94, 0.34), corner = StickLean::feet(0.71, 0.71), rest = StickLean::feet(0.05, -0.06);
+      CHECK(up.press > 0.95 && up.twist == 0, "the feet's stick straight up, with a thumb's stray: presses %.2f, twists %.2f", up.press, up.twist);
+      CHECK(side.twist > 0.95 && side.press < 0.25, "and to the side: twists %.2f, presses %.2f", side.twist, side.press);
+      CHECK(corner.press > 0.95 && corner.twist > 0.95 && rest.press == 0 && rest.twist == 0, "a corner is all of both, and at rest it is neither"); }
+
     std::printf("Where the stick points\n");
     for (int travel : {1, -1}) for (double turned : {-90.0, 90.0}) {
         BoardSim b = across(turned / DEG); b.s.travel = travel;
@@ -78,7 +83,7 @@ int main() {
         }
         CHECK(b.s.fall == Fall::None && length(b.s.vel) <= 0.4, "a stop from %2.0f m/s on the %s edge, pulling back: %.1f s and %.0f m", speed, side > 0 ? "right" : "left", i * DT, b.s.pos.x);
     }
-    for (const double speed : {5.0, 8.0}) {  // stick held up, the tail flicked from side to side twice a second, the edge let off as the board comes through
+    for (const double speed : {5.0, 8.0}) {  // the feet's stick held up, the tail flicked from side to side twice a second, the edge let off as the board comes through
         BoardSim b = across(0, speed); StickLean stick; stick.reset({1, 0, 0});
         double hand = 0, swung = 0; int i = 0, flicks = 0;
         for (; i < 720 && b.s.fall == Fall::None; ++i) {
@@ -86,8 +91,8 @@ int main() {
             if (i > 0 && i % 60 == 0) swung += std::fabs(turned), ++flicks;
             const double slides = std::asin(std::max(-1.0, std::min(1.0, b.s.slip / std::max(1.0, length(b.s.vel))))) * DEG, wanted = std::max(-1.0, std::min(1.0, -slides / 30));
             hand += std::max(-0.14, std::min(0.14, wanted - hand));
-            const Input in = stick.aim({0.25 * hand, 0, 0, std::max(-1.0, std::min(1.0, (way * 45 - turned) / 20)), 0.95}, b.s, wide, DT);
-            b.step({in.lean, std::max(0.0, -hand) * 0.35, std::max(0.0, hand) * 0.35, in.twist, in.fore}, {b.s.up, b.s.pos, surfaces::groomed}, DT);
+            const Input in = stick.aim({0.25 * hand, 0, 0, std::max(-1.0, std::min(1.0, (way * 45 - turned) / 20)), 0, false, 0.95}, b.s, wide, DT);
+            b.step({in.lean, std::max(0.0, -hand) * 0.35, std::max(0.0, hand) * 0.35, in.twist, in.fore, false, in.feet}, {b.s.up, b.s.pos, surfaces::groomed}, DT);
         }
         CHECK(b.s.fall == Fall::None && swung / flicks > 30, "flicking the tail every half second at %.0f m/s: %.0f degrees to each side, %s", speed, swung / flicks, b.s.fall == Fall::None ? "still up" : "down");
     }
