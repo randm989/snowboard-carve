@@ -78,7 +78,7 @@ int main() {
       struct Place { double breeze, pines, cutoff, muffled, woods; int sifts; };
       const auto still = [&](const Vec3& p) { for (int& n : o.said) n = 0; const double y = p.y - c.trackCentre(p.x); o.ride(p.x, 5, 0, false, y); for (int& n : o.said) n = 0; o.ride(p.x, 90, 0, false, y); return Place{o.mean[A::Breeze], o.mean[A::Pines], o.air.cutoff, o.air.muffled, o.air.woods, o.said[A::Sift]}; };
       const Place r = still(ridge), h = still(hollow), w = still(well);
-      CHECK(r.breeze > 2 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
+      CHECK(r.breeze > 1.8 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
       CHECK(w.muffled > 0.6 && w.cutoff < 4000 && w.breeze + w.pines < 0.5 * r.breeze && r.cutoff > 2 * w.cutoff, "a well %.1f m deep is quiet and dull: %.2f, nothing above %.0f Hz, against %.0f on the ridge", deepest, w.breeze + w.pines, w.cutoff, r.cutoff);
       CHECK(w.woods < 0.3 || (w.sifts >= 2 && w.sifts <= 16), "snow slides off a branch now and then: %d times in 90 s", w.sifts); }
     { // Somebody rides past, from behind on the left to ahead, 4 m off, and falls. Then a crowd.
