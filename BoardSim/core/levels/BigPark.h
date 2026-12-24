@@ -28,8 +28,8 @@ inline Layout bigPark() {
         for (double x : {b.lip, b.lip + b.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, jumps + s * (b.width / 2 + 0.5)});
     }
     l.jumpToBox(104, boxes, 8, 0.55, 2, 10, 2.6, 0.45);
-    l.jumpToBox(208, boxes, 9, 0.85, 2.2, 12, 2.2, 0.55);
-    for (double lip : {104.0, 208.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({lip, boxes + s * 2.7});
+    l.jumpToBox(222, boxes, 9, 0.85, 2.2, 12, 2.8, 0.55);
+    for (double lip : {104.0, 222.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({lip, boxes + s * 2.8});
     l.pipes.push_back({365, 528, 0, 3.2, 6, 1.309});
     for (double x = 390; x <= 503; x += 14) for (double s : {-1.0, 1.0}) l.poles.push_back({x, s * 9.3});
     // Trees down both sides, clear of every way down.
