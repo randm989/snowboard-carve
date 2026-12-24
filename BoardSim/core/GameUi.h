@@ -1241,7 +1241,7 @@ private:
                 c_.text(ui::Title, gameName, 80, 142, 132, ink);
                 c_.line(StrokeFull, {84, 178}, {84 + 1.04 * Canvas::textWidth(ui::Title, gameName, 132) * rise(since_, 0.1, 0.6), 178}, 24, rust, 0, std::max(0.05, rise(since_, 0.1, 0.6)));
             }
-            list(words, 100, 300, 58, 40, 480);
+            list(words, 100, 300, std::min(58.0, 352.0 / double(words.size() - 1)), 39, 480);  // eight of them still end above the footer
             footer(choose + (pad_ ? "" : "    [Up] [Down] move"));
             break;
         case Pause:
@@ -1805,11 +1805,11 @@ private:
         c_.paragraph(Body, std::string(m.who) + ": \"" + m.before + "\"", x + 46, y + 214, 20, w - 90, wash);
         for (int i = 0; i < 3; ++i) c_.turned(i < missionStars(at) ? Blot : Ring, {x + 66 + i * 54, y + 356}, 44, 44, i * 1.3, i < missionStars(at) ? rust : fade(wash, 0.6));
     }
-    // Who asks, and what for, with the start standing behind it.
+    // Who asks, and what for. Low, so that whoever waits at the start is seen over it.
     void drawBrief(const board::Mission& m) {
         const double show = rise(since_, 0.1, 0.5), w = std::min(c_.width - 80, 860.0), x = (c_.width - w) / 2;
         const auto lines = balanced(m.before, 23, w - 110);
-        const double h = 206 + 31 * double(lines.size()), y = 60;
+        const double h = 206 + 31 * double(lines.size()), y = 720 - h - 20;
         sheet(x, y, w, h, show);
         c_.text(ui::Title, m.title, c_.width / 2, y + 62, 54, fade(ink, show), Align::Centre);
         c_.text(Body, m.who, c_.width / 2, y + 96, 19, fade(rust, show), Align::Centre);
