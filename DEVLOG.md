@@ -224,6 +224,14 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** One mistake stopped being a mistake: a skid stop without leaning was over before the rider had time to fall. The balance had to become about 2 percent stricter to bring that fall back.
 
+## 19. A level that no hill could be
+
+- Why: to see how far the physics goes when the ground stops being reasonable. Snow through the air, a tunnel, walls on end, a loop.
+- The board never knew about hills, only a point and a direction to stand on, so it rode walls and ceilings with no new physics. Everything around it did assume a hill: the camera, the stick, the falls, the drawing.
+- Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and still only holds between about 92 and 108 km/h.
+- Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
+- Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
@@ -237,14 +245,6 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 - Falls that are physics from the first instant, and getting up from wherever you land.
 - A version that runs without Unreal installed.
-
-## A level that no hill could be
-
-- Why: to see how far the physics goes when the ground stops being reasonable. Snow through the air, a tunnel, walls on end, a loop.
-- The board never knew about hills, only a point and a direction to stand on, so it rode walls and ceilings with no new physics. Everything around it did assume a hill: the camera, the stick, the falls, the drawing.
-- Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and still only holds between about 92 and 108 km/h.
-- Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
-- Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
 
 ## Adding to these notes
 
