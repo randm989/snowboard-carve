@@ -288,6 +288,35 @@ private:
                 put(low, back(k), out[k] * -1, 0.17 + 0.10 * (i % 8 < 4));  // ribs, that show its speed from below
             }
             for (int i = from; i < to; ++i) for (int j = 0; j < across; ++j) quad(low, id(i, j), id(i, j + 1), id(i + 1, j), id(i + 1, j + 1), true);
+            // Two walls that curl all the way over end apart by the width of the floor. The ride finds a roof between them, so
+            // there is one to see.
+            const auto shut = [&](int i) { const double s = p.length * i / rows; return std::min(p.left(s), p.right(s)) > 179; };
+            for (int i = from; i < to; ++i) {
+                if (!shut(i) || !shut(i + 1)) continue;
+                const unsigned a = unsigned(top_.corners.size()), b = unsigned(low.corners.size());
+                for (int row = i; row <= i + 1; ++row) {
+                    const size_t l0 = id(row, 0), r0 = id(row, across);
+                    for (int j = 0; j <= floor_; ++j) {
+                        const double t = double(j) / floor_;
+                        const Vec3 at = skin[l0] * (1 - t) + skin[r0] * t, n = out[l0] * (1 - t) + out[r0] * t;
+                        put(top_, at, n, p.ice(p.length * row / rows));
+                        put(low, at - n * thick, n * -1, 0.17 + 0.10 * (row % 8 < 4));
+                    }
+                }
+                const unsigned w = unsigned(floor_ + 1);
+                for (unsigned j = 0; j + 1 < w; ++j) {
+                    quad(top_, a + j, a + j + 1, a + w + j, a + w + j + 1, true);
+                    quad(low, b + j, b + j + 1, b + w + j, b + w + j + 1, false);
+                }
+                // Where it begins and ends its thickness shows, as that of the walls does.
+                for (const int end : {i, i + 1}) {
+                    if (end == i ? i > 0 && shut(i - 1) : i + 1 < rows && shut(i + 2)) continue;
+                    const Vec3 way = ahead(p, p.length * end / rows) * (end == i ? -1.0 : 1.0), l0 = skin[id(end, 0)], r0 = skin[id(end, across)], up = out[id(end, 0)] * -thick;
+                    const unsigned first = unsigned(low.corners.size());
+                    for (const Vec3& at : {l0, r0, l0 + up, r0 + up}) put(low, at, way, 0.08);
+                    quad(low, first, first + 1, first + 2, first + 3, dot(cross(r0 - (l0 + up), l0 - (l0 + up)), way) < 0);
+                }
+            }
             const auto edge = [&](int i, int j, int i2, int j2, const Vec3& way) {  // the cut side
                 const size_t a = id(i, j), b = id(i2, j2);
                 const unsigned first = unsigned(low.corners.size());
