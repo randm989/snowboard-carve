@@ -96,3 +96,6 @@ BoardSim/data/private/
 
 # BoardSim/check.sh and compare.sh
 BoardSim/build/
+
+# Python
+__pycache__/
