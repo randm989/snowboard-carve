@@ -26,6 +26,10 @@ namespace board {
 // Numbers other files rely on: add new ones at the end.
 enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible };
 
+// How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
+// about the last two.
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open };
+
 struct Level {
     CourseId id;
     const char* key;      // never changes, for saved progress
@@ -33,25 +37,26 @@ struct Level {
     const char* teaches;  // a few words
     const char* note;     // one sentence for a menu
     Layout (*layout)();
+    Rating rating;
 };
 
 // In the order a new rider should meet them.
 inline constexpr Level levels[] = {
-    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill},
-    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf},
-    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve},
-    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost},
-    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun},
-    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder},
-    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park},
-    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall},
-    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom},
-    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain},
-    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible},
+    {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "An even, gentle slope to stand up on.", levels_::bunnyHill, Rating::Green},
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Sideslipping", "Short steps with a rest between them. Slide sideways to where the snow opens.", levels_::fallingLeaf, Rating::Green},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Evenly spaced bends that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::Frost, "frost", "First Frost", "A light touch", "Hard morning snow with stretches of grey ice.", levels_::frost, Rating::Blue},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow road that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural half pipe that carries you from wall to wall.", levels_::gully, Rating::Blue},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "Banked turns with bumps between them. The grey bank is icy.", levels_::boarderCross, Rating::Blue},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one rider wide, weaves through the trees and ends in a small kicker.", levels_::treeRun, Rating::Black},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then snow deep enough to swallow the nose.", levels_::powder, Rating::Black},
+    {CourseId::Park, "park", "Park", "Flat boards and landings", "Metal boxes wind down the left, jumps run down the right. Turn on snow, ride metal flat.", levels_::park, Rating::Park},
+    {CourseId::Wall, "wall", "The Wall", "Controlled skids", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a halfpipe to finish.", levels_::bigPark, Rating::Park},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom, Rating::Black},
+    {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
+    {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline const Level& levelOf(CourseId id) {
@@ -108,12 +113,30 @@ public:
         startY = l_.startY;
         features = l_.features;
         sections = l_.sections;
+        // Height lost by each metre, so that the pitch can be in degrees.
+        drop_.push_back(0);
+        for (int i = 0; i < int(length) + 400; ++i) {
+            const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
+            drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
+        }
         plant();
         if (l_.paths.empty() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 return f.kind == Feature::Trunk && std::fabs(y - (42 - 8 * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
+        for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
+        // No tree stands up through one.
+        if (!paths.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            if (f.kind != Feature::Trunk) return false;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, foot = bare(x, y);
+            for (size_t p = 0; p < paths.count(); ++p) for (double s = 0; s < paths.lengthOf(p); s += 2) {
+                Vec3 at, along, right, up;
+                paths.frameAt(p, s, at, along, right, up);
+                if (std::hypot(at.x - x, at.y - y) < 11 && at.z > foot - 3 && at.z < foot + 12) return true;
+            }
+            return false;
+        }), features.end());
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
@@ -127,13 +150,6 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        // Height lost by each metre, so that the pitch can be in degrees.
-        drop_.push_back(0);
-        for (int i = 0; i < int(length) + 400; ++i) {
-            const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
-            drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
-        }
-        for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
         if (mountain) return;
@@ -160,7 +176,7 @@ public:
         if (spot.path < 0) return on;
         const double over = dot(at - on.point, on.normal);
         if (over < spot.high && over > -Paths::behind && !dug(at.x, at.y)) return on;
-        return {spot.normal, spot.point, paths.surface(spot)};
+        return {spot.normal, spot.point, paths.surface(spot), 0, true};
     }
     // The same for the ride itself, which everything else here is then seen from.
     Ground beneath(const Vec3& at) const {

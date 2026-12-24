@@ -319,6 +319,8 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     static double said[6 + (Ambience::passers + 2) * 4 + 16 * 4];
     air->music = menu.settings.music;
     air->hear(nearby(riders.get(), &company));
+    air->gust = std::min(1.0, length(life->wind()) / 9);
+    air->rattle = life->rattled;
     air->hearEngines(engines(riders->groomer.get(), sim.s.pos));
     air->update(sim.s, sound, liftSeconds, inMenu != 0, dt);
     double* p = said;
@@ -363,11 +365,11 @@ EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
 EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
 EXPORT(snowJolt) double snowJolt() { return snow.jolt; }  // how hard a rut just knocked the board
-EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
+EXPORT(grainCount) int grainCount() { return int(snow.grains.size() + life->gusts.haze.size()); }
 EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity to paint it along
-    static float list[Snow::maxGrains * 9];
+    static float list[(Snow::maxGrains + Gusts::mostHaze) * 9];
     float* p = list;
-    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.stroke().x, g.stroke().y, g.stroke().z}) *p++ = float(v);
+    for (const auto* some : {&snow.grains, &life->gusts.haze}) for (const Grain& g : *some) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.stroke().x, g.stroke().y, g.stroke().z}) *p++ = float(v);
     return list;
 }
 EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
@@ -495,6 +497,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.sunk = snow.sink;
+    animator.wind = life->wind();
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
@@ -908,7 +911,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         besideMe.lively = false;
         besideMe.goofy = LiftRide::goofy(seed);
         besideMe.update(s, theirs, sim.tune, dt, false, course.get());
-        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
+        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z}, 1, LiftRide::beside);
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
     voices.update(*riders, sim.s, dt);
@@ -946,6 +949,7 @@ EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowbal
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+EXPORT(shaken) const double* shaken() { return &life->gusts.shaken[0].x; }  // x, y and lean for each of 8 trees
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }
 EXPORT(lifeBear) void lifeBear(int doing) { life->bearNow(doing); }  // for tests: a Bear::Mode, or -1 for any

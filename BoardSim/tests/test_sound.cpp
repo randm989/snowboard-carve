@@ -138,8 +138,8 @@ int main() {
       const auto fast = crossing(10, true), slow = crossing(4, true), fresh = crossing(10, false);
       CHECK(fast.first >= 1 && fast.first <= 4 && fast.second > slow.second && slow.second > 0 && fresh.first == 0, "a track under the board is heard, %d knocks up to %.2f, softer when slow, %.2f, and fresh snow is not", fast.first, fast.second, slow.second); }
     { // The tail flick against an evenly weighted twist and against a hard carve.
-      const auto turn = [](double fore) { BoardSim b; SoundFeel sound; const Ground g; b.reset({}, {1, 0, 0}, 8); double most = 0;
-          for (int i = 0; i < 100; ++i) { b.step({0, 0, 0, i > 60 ? 1.0 : 0.0, fore}, g, 1.0 / 120); sound.update(b.s, g.surface, 1.0 / 120); most = std::max(most, sound.level[S::Sweeping]); } return most; };
+      const auto turn = [](double feet) { BoardSim b; SoundFeel sound; const Ground g; b.reset({}, {1, 0, 0}, 8); double most = 0;
+          for (int i = 0; i < 100; ++i) { b.step({0, 0, 0, i > 60 ? 1.0 : 0.0, 0, false, feet}, g, 1.0 / 120); sound.update(b.s, g.surface, 1.0 / 120); most = std::max(most, sound.level[S::Sweeping]); } return most; };
       CHECK(turn(1) > 0.5 && turn(0) < 0.05 && firm.most[S::Sweeping] < 0.05, "a tail swung round the front foot sweeps: %.2f, not in a carve: %.2f", turn(1), firm.most[S::Sweeping]); }
     { // Dropping into deep snow and riding on through it.
       const auto drop = [](const Surface& on) { BoardSim b; SoundFeel sound; const double tilt = 0.2; b.reset({0, 0, 0.8}, {std::cos(tilt), 0, -std::sin(tilt)}, 8); b.s.airborne = true; std::pair<double, double> heard{0, 0};

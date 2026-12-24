@@ -84,6 +84,13 @@ public:
 
     static const char* titleOf(int i) { return plan(i).title; }
     static const char* teaches(int i) { return plan(i).teaches; }
+    static Rating ratingOf(int i) {
+        switch (i) {
+        case Glide: case HeelSlide: case ToeSlide: case Stop: case HoldHeel: case HoldToe: case GetUp: return Rating::Green;
+        case Leaf: case Garland: case Link: case Scrub: case StopBox: case Hop: return Rating::Blue;
+        default: return Rating::Black;
+        }
+    }
 
     int current() const { return id_; }
     bool running() const { return id_ >= 0 && !view_.passed && !view_.failed; }

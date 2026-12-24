@@ -86,6 +86,7 @@ public:
         for (int i = 0; i < BoneCount; ++i) pose[size_t(i)].pos = bones[i].rest;
     }
 
+    Vec3 wind;        // of a gust passing by, m/s: it blows the scarf about, and nothing else
     double sunk = 0;  // how deep in the snow the rider is drawn (Snow::sink), so that the scarf stays on top of it
 
     // Call once a frame, after the simulation. Getting up plays while `rising` is set, from
@@ -1873,7 +1874,7 @@ private:
             const Vec3 last = p[0];
             const double speed = length(s.vel);
             const double gust = 1 + 0.3 * std::sin(clock_ * 1.7) + 0.25 * std::sin(clock_ * 4.1 + 2);
-            const Vec3 breeze = Vec3{0.5, 0.9, 0} * (gust * std::sin(clock_ * 0.6 + 1)), pulled = cap((knot - last) * (1 / std::max(dt, 1e-3)), 30);
+            const Vec3 breeze = Vec3{0.5, 0.9, 0} * (gust * std::sin(clock_ * 0.6 + 1)) + wind * (1.6 * gust), pulled = cap((knot - last) * (1 / std::max(dt, 1e-3)), 30);
             for (int k = 1; k <= steps; ++k) {
                 Vec3 before[scarfPoints];
                 for (int i = 0; i < scarfPoints; ++i) before[i] = p[i];
@@ -1883,10 +1884,10 @@ private:
                     // The wind of the ride pulls with the square of the speed: slow, the cloth hangs and sways, at 30 km/h
                     // it trails, and flat out it stands straight back and snaps. Waves run along it, and gusts come and go.
                     const double wave = at * (7 + 1.3 * speed) - i * 1.1 + tail * 1.9;
-                    const double strength = gust * (0.9 * speed + 0.13 * speed * speed);
+                    const double strength = gust * (0.9 * speed + 0.13 * speed * speed) + 1.6 * length(wind);
                     const Vec3 ripple = right * (std::sin(wave) * strength) + up * (std::sin(wave * 0.7 + 1) * 0.8 * strength);
                     const Vec3 air = breeze - v[i];
-                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.3 * speed) + (pulled - v[i]) * 1.6) * h;
+                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.3 * speed + 0.25 * length(wind)) + (pulled - v[i]) * 1.6) * h;
                     p[i] = p[i] + v[i] * h;
                 }
                 const Vec3 low = out(pose[Pelvis].pos), high = out(neck.pos);
@@ -1900,7 +1901,7 @@ private:
                         // Outside the back, and above the snow.
                         const Vec3 spine = high - low;
                         const Vec3 near = low + spine * clamp(dot(p[i] - low, spine) / dot(spine, spine), 0, 1);
-                        const double away = length(p[i] - near), keep = 0.19;
+                        const double away = length(p[i] - near), keep = 0.19 - 0.06 * sit_;
                         if (away < keep) p[i] = near + unit(p[i] - near) * keep;
                         const Vec3 skull = out(pose[Head].pos + pose[Head].turn * Vec3{0, 0, 0.12});
                         if (length(p[i] - skull) < 0.17) p[i] = skull + unit(p[i] - skull) * 0.17;
@@ -1909,9 +1910,9 @@ private:
                             const double from = length(off);
                             if (from < 0.085) p[i] = p[i] + unit(off) * ((0.085 - from) * 0.5);
                         }
-                        if (sit_ > 0.5 && dot(p[i] - s.pos, up) < 1.05) {  // in front of the back of the chair, or over it
+                        if (sit_ > 0.5 && dot(p[i] - s.pos, up) < 1.25) {  // in front of the back of the chair, or over it
                             const Vec3 toes = right * (goofy ? -1 : 1);
-                            p[i] = p[i] + toes * std::max(0.0, -0.68 - dot(p[i] - s.pos, toes));
+                            p[i] = p[i] + toes * std::max(0.0, -0.60 - dot(p[i] - s.pos, toes));
                         }
                         const double height = dot(p[i] - s.pos, facing[i]);
                         if (height < floor[i] + 0.03) p[i] = p[i] + facing[i] * (floor[i] + 0.03 - height);

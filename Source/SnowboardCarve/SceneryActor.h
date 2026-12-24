@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Beckon.h"
 #include "GameFramework/Actor.h"
+#include "Gusts.h"
 #include "Scenery.h"
 #include "SceneryActor.generated.h"
 
@@ -42,6 +43,9 @@ public:
 	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const;
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
+
+	/** Leans the trees that a gust has hit. */
+	void Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees);
 	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
 	void ThinTree(const board::Course& Course, double X, double Y, double Share);
 	/** The light now. It changes all the time on the open mountain, where the day goes by. */
@@ -92,6 +96,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Ink;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
+	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;

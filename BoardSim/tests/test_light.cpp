@@ -97,8 +97,8 @@ int main() {
         press("Escape");
         for (int i = 0; i < 4; ++i) press("Down");  // Carry on, Start again, Lessons, Levels, Settings
         press("Enter");
-        for (int i = 0; i < 11; ++i) press("Down");
-        CHECK(press("Right").settingsChanged && menu.settings.light == 1 && menu.lightLevel() == 0, "the twelfth row of Settings is the light");
+        press("Down"); press("Enter"); press("Down"); press("Down");  // Picture: On screen, Camera, Light
+        CHECK(press("Right").settingsChanged && menu.settings.light == 1 && menu.lightLevel() == 0, "the third row of Picture is the light");
         press("Left"); press("Left");
         CHECK(menu.settings.light == 3 && menu.lightLevel() == 2, "it goes round");
         press("Enter");
@@ -112,9 +112,10 @@ int main() {
         CHECK(other.settings.light == 3 && other.autoLight == 1, "beside what the player picked");
         other.load("light=99\nlit=-4\n");
         CHECK(other.settings.light == lightLevelCount && other.autoLight == 0, "nonsense in the file does no harm");
-        press("Down"); press("Enter");  // Keyboard keys
-        CHECK(menu.paused(), "the rows after it still open and close");
-        press("Escape"); press("Down"); press("Enter"); press("Escape");
+        press("Escape"); press("Down"); press("Down"); press("Enter"); for (int i = 0; i < 3; ++i) press("Down");
+        press("Enter");  // Controls, Keyboard keys
+        CHECK(menu.paused(), "the other parts open and close");
+        press("Escape"); press("Down"); press("Enter"); press("Down"); press("Enter"); press("Escape");
         CHECK(!menu.paused(), "and Back goes back");
     }
 

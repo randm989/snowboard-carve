@@ -143,7 +143,7 @@ void AScenery::BeginPlay()
 void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 {
 	Snow = InSnow;
-	Chairs = nullptr;
+	Chairs = FarChairs = nullptr;
 	for (USceneComponent* Piece : Pieces)
 	{
 		Piece->DestroyComponent();
@@ -401,32 +401,58 @@ void AScenery::AddShapes(bool bLive)
 	}
 	AddSurface(Around->cable, Material);
 
-	Chairs = NewObject<UInstancedStaticMeshComponent>(this);
-	Chairs->SetStaticMesh(Shapes[board::Scenery::Chair]);
-	Chairs->SetupAttachment(RootComponent);
-	Chairs->SetMobility(EComponentMobility::Movable);
-	Chairs->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Chairs->SetCastShadow(false);
-	Chairs->RegisterComponent();
-	Pieces.Add(Chairs);
-	TArray<FTransform> Places;
-	Places.Init(FTransform::Identity, Around->chairCount());
-	Chairs->AddInstances(Places, false, true);
+	if (!FarChair)
+	{
+		FarChair = MakeShapeMesh(this, board::Scenery::farChair(), Material);
+	}
+	const auto Hang = [this](UStaticMesh* Mesh)
+	{
+		UInstancedStaticMeshComponent* Group = NewObject<UInstancedStaticMeshComponent>(this);
+		Group->SetStaticMesh(Mesh);
+		Group->SetupAttachment(RootComponent);
+		Group->SetMobility(EComponentMobility::Movable);
+		Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Group->SetCastShadow(false);
+		Group->RegisterComponent();
+		Pieces.Add(Group);
+		return Group;
+	};
+	Chairs = Hang(Shapes[board::Scenery::Chair]);
+	FarChairs = Hang(FarChair);
 	MoveChairs();
 }
 
 void AScenery::MoveChairs()
 {
-	TArray<FTransform> Places;
-	const double Seconds = LiftSeconds = LiftClock;
+	// The mountain has over 600 chairs, so only those near the camera are the good ones, and those out of sight are left out.
+	constexpr double Near = 80.0, Seen = 900.0; // metres
+	const APlayerCameraManager* Viewer = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	const FVector From = Viewer ? Viewer->GetCameraLocation() / 100.0 : FVector::ZeroVector;
+	TArray<FTransform> Close, Away;
+	LiftSeconds = LiftClock;
 	for (int32 Index = 0; Index < Around->chairCount(); ++Index)
 	{
-		Places.Add(ToTransform(Around->chairAt(Index, Seconds)));
+		const board::Placement Place = Around->chairAt(Index, LiftSeconds);
+		const double Distance = FMath::Sqrt(FMath::Square(Place.x - From.X) + FMath::Square(Place.y - From.Y));
+		if (Distance < Seen)
+		{
+			(Distance < Near ? Close : Away).Add(ToTransform(Place));
+		}
 	}
-	if (!Places.IsEmpty())
+	const auto Put = [](UInstancedStaticMeshComponent* Group, const TArray<FTransform>& Places)
 	{
-		Chairs->BatchUpdateInstancesTransforms(0, Places, true, true, true);
-	}
+		if (Group->GetInstanceCount() != Places.Num())
+		{
+			Group->ClearInstances();
+			Group->AddInstances(Places, false, true);
+		}
+		else if (!Places.IsEmpty())
+		{
+			Group->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+		}
+	};
+	Put(Chairs, Close);
+	Put(FarChairs, Away);
 }
 
 void AScenery::AddTrees()
@@ -547,6 +573,23 @@ void AScenery::ThinTree(const board::Course& Course, double X, double Y, double 
 		UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
 		Values->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(X * 100.0), static_cast<float>(Y * 100.0), 1.0f, bShown ? static_cast<float>(Share) : 0.0f)); // hides the real one
 		Values->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course.mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+	}
+}
+
+void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees)
+{
+	UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous();
+	if (!Shared)
+	{
+		return;
+	}
+	static const FName Names[] = {TEXT("Shaken0"), TEXT("Shaken1"), TEXT("Shaken2"), TEXT("Shaken3"), TEXT("Shaken4"), TEXT("Shaken5"), TEXT("Shaken6"), TEXT("Shaken7")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::Gusts::shakes);
+	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+	for (int32 Index = 0; Index < board::Gusts::shakes; ++Index)
+	{
+		const board::Gusts::Shaken& Tree = Trees[Index];
+		Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), static_cast<float>(Tree.leanX), static_cast<float>(Tree.leanY)));
 	}
 }
 

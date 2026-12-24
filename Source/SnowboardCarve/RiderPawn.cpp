@@ -951,6 +951,9 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.sunk = Course->GetSnow()->GetSink();
+	const board::Life* Life = Course->GetLife()->GetLife();
+	Animator.wind = Life ? Life->wind() : board::Vec3{};
+	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
 	Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
@@ -986,7 +989,8 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
 	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
-	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
+	static const std::vector<board::Grain> Still;
+	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation(), Life ? Life->gusts.haze : Still);
 }
 
 /** All of it is worked out in BoardSim/core/RideCamera.h, which the browser page shares. */

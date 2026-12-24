@@ -126,6 +126,8 @@ public:
 	void Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds);
 	/** Everybody else on the hill, before each Play. */
 	void Hear(std::vector<board::Other> Others);
+	/** A gust over the rider, and trees near them that it shakes, 0 to 1. */
+	void Blow(double Gust, double Rattle);
 	/** The snowcats at work, the same. */
 	void HearEngines(std::vector<board::Engine> Cats);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */

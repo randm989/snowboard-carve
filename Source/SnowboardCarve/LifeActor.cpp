@@ -65,6 +65,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 	}
 	Life->breathe(Animator, State);
 	Life->update(State, Snow, DeltaSeconds);
+	Scenery->Sway(Life->gusts.shaken);
 	Under = &Snow;
 	for (int32 Index = 0; Index < Sounds.Num(); ++Index)
 	{

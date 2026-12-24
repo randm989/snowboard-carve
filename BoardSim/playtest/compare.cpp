@@ -169,9 +169,9 @@ static int rows(int rides, const char* without) {
 }
 
 struct Row { double metres = 0, seconds = 0, falls = 0; int finished = 0, by[kindCount] = {}; };
-struct Table { std::vector<std::string> order; std::map<std::string, std::map<int, Row>> of; };  // by level and skill, then by ride
-static Table read(const char* file) {
-    Table t;
+struct RideTable { std::vector<std::string> order; std::map<std::string, std::map<int, Row>> of; };  // by level and skill, then by ride
+static RideTable read(const char* file) {
+    RideTable t;
     std::ifstream in(file);
     for (std::string line; std::getline(in, line);) {
         std::stringstream s(line);
@@ -208,7 +208,7 @@ static Moved between(const std::vector<std::pair<const Row*, const Row*>>& pairs
     return m;
 }
 static int compare(const char* a, const char* b) {
-    const Table was = read(a), is = read(b);
+    const RideTable was = read(a), is = read(b);
     if (was.of.empty() || is.of.empty()) { std::fprintf(stderr, "nothing to compare\n"); return 2; }
     std::map<std::string, std::vector<std::pair<const Row*, const Row*>>> levels_, skills_;
     std::vector<std::pair<const Row*, const Row*>> all;
