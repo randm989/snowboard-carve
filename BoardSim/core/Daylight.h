@@ -20,9 +20,9 @@ struct Daylight {
         return {std::cos(e) * std::cos(b), std::cos(e) * std::sin(b), std::sin(e)};
     }
     // Where the sun is painted. A high one would never be in the picture, which looks down the hill, so it is painted
-    // lower than its light comes from: at 12 degrees for 34, at 9 for 17, and where it is when it sets.
+    // lower than its light comes from: at 9 degrees for 34, at 7 for 17, and where it is when it sets.
     Vec3 paintedSun() const {
-        const double b = bearing / 57.29578, e = (stands > 0 ? 14 * (1 - std::exp(-stands / 16)) : stands) / 57.29578;
+        const double b = bearing / 57.29578, e = (stands > 0 ? 9 * (1 - std::exp(-stands / 10)) : stands) / 57.29578;
         return {std::cos(e) * std::cos(b), std::cos(e) * std::sin(b), std::sin(e)};
     }
     // Direct light on a surface that faces the sun, where level snow gets 1 in all.

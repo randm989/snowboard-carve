@@ -45,8 +45,8 @@ inline Daylight daylightAt(double hours) {
     const double t = std::max(0.0, std::min(1.0, (sun - a.sun) / (b.sun - a.sun)));
     const auto between = [t](double from, double to) { return from + (to - from) * t; };
 
-    // Shadows longer than those of a sun at 5 degrees would only be streaks, so the light stops there and fades instead.
-    Daylight day{"Hour", -50 + 88 * across, std::max(5.0, sun), between(a.share, b.share), between(a.mist, b.mist), between(a.wash, b.wash), 0.0};
+    // Shadows longer than those of a sun at 8 degrees would only be streaks, and slow to draw, so the light stops there and fades instead.
+    Daylight day{"Hour", -50 + 88 * across, std::max(8.0, sun), between(a.share, b.share), between(a.mist, b.mist), between(a.wash, b.wash), 0.0};
     if (hour < 12) day.wash = std::min(day.wash, 0.34);  // mornings are cold: the paper only warms late in the day
     day.night = between(a.night, b.night);
     day.stands = sun;
