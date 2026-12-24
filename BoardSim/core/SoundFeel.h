@@ -80,7 +80,8 @@ public:
     }
 
     // `rut` is Snow::jolt, how hard a track in the snow is knocking the board, 0 to 1.
-    void update(const State& s, const Surface& under, double dt, double rut = 0) {
+    void update(const State& now, const Surface& under, double dt, double rut = 0) {
+        const State s = unhurried(now);  // a skid sounds as it did; only the wind goes by the real speed
         std::fill(std::begin(hit), std::end(hit), 0.0);
         const bool up = s.fall == Fall::None;
         const double speed = length(s.vel), force = std::fabs(s.sideForce);
@@ -88,7 +89,7 @@ public:
         const double solid = 1 - std::min(1.0, std::max(under.hold, under.loose));  // ice and metal: deep snow holds an edge badly too, but is loose
         double want[LoopCount] = {};
 
-        want[Wind] = 0.8 * rise(speed, 3, 20);
+        want[Wind] = 0.8 * rise(length(now.vel), 3, 22);
         if (!s.airborne && up) {
             const double held = force / (force + halfway) * (1 - s.skid);
             const double across = std::pow(std::min(1.0, std::fabs(s.slip) / 6), 0.6);

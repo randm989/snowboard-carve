@@ -87,7 +87,7 @@ static void place(double x, double y, const Vec3& heading, double speed) {
 }
 static void resetRide() {
     LessonStart from;
-    from.x = 0; from.y = course->startY; from.speed = 2;
+    from.x = 0; from.y = course->startY; from.speed = 2 * ridePace;
     if (lessons.current() >= 0) {
         lessons.goofy = menu.settings.goofy;
         lessons.stick = &stick;

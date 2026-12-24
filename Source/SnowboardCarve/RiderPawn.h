@@ -79,7 +79,7 @@ public:
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
 	const std::vector<ui::Vertex>& DrawUi(double Aspect);
 
-	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0;
+	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0 * board::ridePace;
 
 private:
 	board::WholeRide GetWholeRide();

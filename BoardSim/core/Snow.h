@@ -132,7 +132,7 @@ public:
         const double speed = length(s.vel), rise = s.airborne || moved < 1e-4 || moved > 1 ? 0 : (rides_ - was) / std::max(moved, 0.01);
         const double before = climbs_;
         climbs_ = clamp(rise, -tune.steep, tune.steep) * smooth(speed);
-        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / 45));
+        jolt = std::max(jolt, std::min(1.0, std::fabs(climbs_ - before) / dt * speed / (45 * ride.pace * ride.pace)));
         g.rut = rides_ / n.z;
         g.point.z += g.rut;
         // A rut in deep snow is snow that has been pressed already, with less of it left to sink through.
