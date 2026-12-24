@@ -174,7 +174,7 @@ inline const VoiceLine voiceLines[] = {
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "Look downhill, not at your feet!"},
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "Heelside, and now toeside!"},
     {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "Lean with the edge, not before it!"},
-    {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "If you feel it going, just sit down!"},
+    {Manner::Teacher, Say::Lesson, Feel::Any, "calling back, encouraging", "If you feel it slipping, just sit down!"},
 };
 inline constexpr int voiceLineCount = int(sizeof(voiceLines) / sizeof(voiceLines[0]));
 inline constexpr int voicesEach = 2;  // every line is recorded by two people
