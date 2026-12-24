@@ -9,6 +9,7 @@
 #include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
+#include "Missions.h"
 #include "LiftRide.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
@@ -63,6 +64,8 @@ public:
 
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
+	/** One of board::missions(), by its place there. */
+	void ChooseMission(int32 Index);
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();
@@ -125,6 +128,7 @@ private:
 	rider::Caked Caked; // the snow stuck to the clothes
 	board::TriggerFeel Feel;
 	board::Lessons Lessons;
+	TUniquePtr<board::Missions> Missions = MakeUnique<board::Missions>();
 	board::Coach Coach;
 	TUniquePtr<board::SavedSpots> Spots = MakeUnique<board::SavedSpots>(); // too big to be part of the pawn
 	FDualSensePad DualSense;

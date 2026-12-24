@@ -1,0 +1,369 @@
+// Missions: runs a missions/Mission.h, whatever it asks for, and says how it is going. Standard C++17, no engine dependency.
+//
+// It never touches the player's ride. The other people in it are Riders with a Part, so they carve, fall and get up by the
+// same physics, and all it changes about them is how fast they mean to go.
+//
+// How a host runs one:
+//     missions.choose(i);                          or play(mission) for one that is not in the list
+//     put the rider at missions.start();           then riders.reset(state, !missions.crowd()) and missions.begin(...)
+//     missions.update(state, riders, course, dt);  after every step of the ride and of the riders
+//     missions.view();                             what to show
+// To try again, put the rider at the start and call begin again.
+#pragma once
+#include "Lessons.h"
+#include "Riders.h"
+#include "missions/List.h"
+
+namespace board {
+
+enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast };
+
+struct MissionView {
+    bool active = false, passed = false, failed = false;
+    const Mission* mission = nullptr;
+    std::string status;    // the numbers that matter now, in one short line
+    std::string warning;   // what is about to go wrong, or empty
+    std::string result;    // afterwards, how it went
+    Setback setback = Setback::None;
+    int stars = 0;         // 1..3 once passed
+    double time = 0;       // s since the start
+    double whole = 1;      // what is left of something fragile, 0..1
+    struct Person { const char* name; int scarf; Vec3 head; bool shown; };
+    std::vector<Person> people;
+};
+
+class Missions {
+public:
+    static int count() { return int(missions().size()); }
+
+    int current() const { return id_; }                 // in missions(), or -1
+    bool chosen() const { return mission_.key[0] != 0; }
+    bool running() const { return view_.active && !view_.passed && !view_.failed; }
+    const Mission& mission() const { return mission_; }
+    const MissionView& view() const { return view_; }
+    bool crowd() const { return mission_.crowd; }
+    void leave() { id_ = -1; mission_ = {}; view_ = {}; ids_.clear(); }
+    void choose(int i) { play(missions()[size_t(std::max(0, std::min(count() - 1, i)))]); id_ = std::max(0, std::min(count() - 1, i)); }
+    void play(const Mission& m) { leave(); mission_ = m; }
+
+    LessonStart start() const {
+        LessonStart from;
+        from.course = mission_.course;
+        const Vec3 at = place(mission_.from, from.course, from.heading);
+        from.x = at.x; from.y = at.y;
+        from.speed = mission_.speed * ridePace;
+        return from;
+    }
+    // The time of day, as in DayClock.h, or below 0 when the mission leaves that alone.
+    double hours() const {
+        if (mission_.hours <= 0) return -1;
+        const double t = mission_.seconds > 0 ? std::min(1.0, view_.time / mission_.seconds) : 0;
+        return mission_.hours + (std::max(mission_.hours, mission_.hoursLate) - mission_.hours) * t;
+    }
+
+    // The player stands at the start, and the riders have just been reset.
+    void begin(Riders& riders, const Course& course, const State& s) {
+        view_ = {};
+        view_.active = true;
+        view_.mission = &mission_;
+        ids_.clear(); ways_.clear(); done_.clear();
+        track_.clear();
+        falls_ = 0; loose_ = spoilt_ = told_ = 0;
+        down_ = false;
+        for (const Cast& c : mission_.cast) {
+            Part p;
+            p.skill = c.skill; p.speed = c.speed; p.weave = c.weave; p.scarf = c.scarf; p.aside = c.from.aside;
+            p.waits = c.does == Cast::Waits;
+            p.trail = lineOf(c.from.line);
+            if (c.does == Cast::Follows) p.behind = &track_;
+            Vec3 way;
+            const Vec3 at = place(c.from, course.id, way);
+            const Vec3 spot = p.waits ? besideTrees(course, at) : at;
+            ids_.push_back(riders.bring(spot.x, spot.y, p));
+        }
+        ways_.resize(ids_.size());
+        done_.assign(ids_.size(), 0.0);
+        layTracks(riders, course);
+        end_ = endOf(course);
+        remember(s, riders);
+        tell(s, riders);
+    }
+
+    void update(const State& s, Riders& riders, const Course&, double dt) {
+        if (!view_.active) return;
+        for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) {  // names stay up afterwards too
+            if (view_.people.size() <= i) continue;
+            view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Ride ? 1.9 : 1.3);
+        }
+        if (!running()) return;
+        view_.time += dt;
+        const bool fell = s.fall != Fall::None;
+        if (fell && !down_) ++falls_;
+        down_ = fell;
+        remember(s, riders);
+        drive(s, riders);
+        if (mission_.fragile) spill(s, dt);
+
+        if (mission_.falls >= 0 && falls_ > mission_.falls) { fail(Setback::Fell); return; }
+        // Done?
+        for (size_t i = 0; i < ids_.size(); ++i) if (done_[i] == 0 && mission_.cast[i].does != Cast::Waits) if (const Riders::Person* p = riders.person(ids_[i])) if (there(p->sim.s.pos)) done_[i] = view_.time;
+        if (mission_.first && place(s, riders) > 1 && std::any_of(done_.begin(), done_.end(), [](double t) { return t > 0; })) { fail(Setback::Beaten); return; }
+        if (mission_.meet >= 0) {
+            const Riders::Person* p = riders.person(ids_[size_t(mission_.meet)]);
+            if (p && !fell && length(p->sim.s.pos - s.pos) < mission_.within) {
+                if (Part* part = riders.partOf(p->id)) part->halt = true;
+                pass(s, riders); return;
+            }
+            if (done_[size_t(mission_.meet)] > 0) { fail(Setback::GotAway); return; }
+            if (p && mission_.cast[size_t(mission_.meet)].does == Cast::Waits && s.pos.x > p->sim.s.pos.x + 60) { fail(Setback::RodePast); return; }
+        } else if (!fell && there(s.pos)) {
+            pass(s, riders); return;
+        }
+        if (mission_.seconds > 0 && view_.time > mission_.seconds) { fail(Setback::Late); return; }
+        if (mission_.tie.who >= 0) {
+            const bool with = together(s, riders);
+            loose_ = with ? std::max(0.0, loose_ - 0.5 * dt) : loose_ + dt;
+            if (!with) spoilt_ += dt;
+            if (loose_ > mission_.tie.patience) { fail(Setback::Lost); return; }
+        }
+        if ((told_ -= dt) <= 0) { told_ = 0.1; tell(s, riders); }
+    }
+
+    // For tests and pictures: the id in Riders of one of the cast.
+    int idOf(int i) const { return size_t(i) < ids_.size() ? ids_[size_t(i)] : -1; }
+    double looseFor() const { return loose_; }
+
+private:
+    int id_ = -1;
+    Mission mission_;
+    MissionView view_;
+    std::vector<int> ids_;
+    std::vector<std::vector<Vec3>> ways_;  // where each of the cast has been, a metre apart
+    std::vector<double> done_;             // when each got to the end, or 0
+    std::vector<float> track_;             // the player's, y at each metre of x, for whoever follows
+    Vec3 end_;                             // on the mountain
+    int falls_ = 0;
+    double loose_ = 0, spoilt_ = 0, told_ = 0;  // s apart now, s apart in all
+    bool down_ = false;
+
+    static double part(double v) { return std::max(0.0, std::min(1.0, v)); }
+    static double flat(const Vec3& v) { return std::hypot(v.x, v.y); }
+    static int lineOf(const char* name) {
+        if (name) for (size_t i = 0; i < theMountain().trails.size(); ++i) if (theMountain().trails[i].name == name) return int(i);
+        return -1;
+    }
+    // A spot on the map, and the way down from it.
+    static Vec3 place(const Spot& spot, CourseId id, Vec3& way) {
+        if (id == CourseId::Mountain) {
+            const int line = lineOf(spot.line);
+            if (line < 0) { way = {1, 0, 0}; return {spot.at, spot.aside, 0}; }
+            Vec3 at;
+            theMountain().dropAt(line, int(spot.at), at, way);
+            const double l = std::max(1e-6, flat(way));
+            way = way * (1 / l);
+            return at + Vec3{-way.y, way.x, 0} * spot.aside;
+        }
+        const Layout l = levelOf(id).layout();
+        way = {1, l.line(spot.at + 1) - l.line(spot.at), 0};
+        return {spot.at, (spot.at <= 0 ? l.startY : l.line(spot.at)) + spot.aside, 0};
+    }
+    // Clear of the trees and of whoever comes down the line.
+    static Vec3 besideTrees(const Course& c, const Vec3& at) {
+        Vec3 best = at;
+        double least = 1e9;
+        for (double x = -14; x <= 6; x += 1) for (double y = -7; y <= 7; y += 1) {
+            const Vec3 p = at + Vec3{x, y, 0};
+            const Mountain::Near n = c.mountain ? c.mountain->nearest(p.x, p.y, 8) : Mountain::Near{};
+            double off = 9;
+            if (n.trail >= 0) { const auto& q = c.mountain->trails[size_t(n.trail)].points[size_t(n.point)]; off = std::hypot(q.x - p.x, q.y - p.y); }
+            const double cost = std::hypot(x, y) + 8 * std::max(0.0, 2.6 - off);
+            if (cost < least && c.clear(p.x, p.y, 1)) { least = cost; best = p; }
+        }
+        return best;
+    }
+
+    Vec3 endOf(const Course& course) const {
+        Vec3 way;
+        if (course.mountain) return place(mission_.to, course.id, way);
+        return {mission_.to.at > 0 ? mission_.to.at : course.length, 0, 0};
+    }
+    // Whether somebody at `at` has got to the end.
+    bool there(const Vec3& at) const {
+        if (mission_.course != CourseId::Mountain) return at.x > end_.x;
+        return mission_.to.line && std::hypot(at.x - end_.x, at.y - end_.y) < 14;
+    }
+
+    // Tracks of somebody who has been here, as a rider of no great skill would leave them.
+    void layTracks(Riders& riders, const Course& course) const {
+        const Tuning tune;
+        Vec3 last, turned{1, 0, 0};
+        bool any = false;
+        for (const Mission::Tracks& t : mission_.tracks) {
+            const int line = lineOf(t.line);
+            if (line < 0) continue;
+            const Trail& trail = theMountain().trails[size_t(line)];
+            const auto& p = trail.points;
+            for (double at = t.from; at < std::min(t.to, double(p.size()) - 2); at += 0.5) {
+                const size_t i = size_t(at);
+                const double k = at - double(i), wide = trail.groomed ? 3.5 : 0.25, dx = p[i + 1].x - p[i].x, dy = p[i + 1].y - p[i].y, l = std::max(1e-6, std::hypot(dx, dy));
+                const double ends = part((at - t.from) / 40) * part((t.to - at) / 40), off = wide * ends * std::sin(at / 7);
+                step(riders, course, tune, t.who, {p[i].x + dx * k - dy / l * off, p[i].y + dy * k + dx / l * off, 0}, last, turned, any);
+            }
+        }
+    }
+    void step(Riders& riders, const Course& course, const Tuning& tune, int who, const Vec3& to, Vec3& last, Vec3& turned, bool& any) const {
+        // From one line to the next they rode straight.
+        const double gap = any ? flat(to - last) : 0;
+        const int n = std::max(1, int(gap / 0.45));
+        for (int i = 1; i <= n; ++i) {
+            const Vec3 at = any ? last + (to - last) * (double(i) / n) : to;
+            const Ground g = course.sample(at.x, at.y);
+            State s;
+            const Vec3 way = any && gap > 1e-6 ? (to - last) * (1 / gap) : turned;
+            s.pos = g.point; s.up = g.normal;
+            s.heading = onPlane(way, g.normal);
+            s.heading = s.heading * (1 / std::max(1e-6, length(s.heading)));
+            s.vel = s.heading * 6;
+            s.edge = std::max(-0.6, std::min(0.6, 5 * (turned.x * way.y - turned.y * way.x)));
+            riders.trails.note(ids_[size_t(who)], s, tune, g, false);
+            turned = way;
+        }
+        last = to;
+        any = true;
+    }
+
+    void remember(const State& s, const Riders& riders) {
+        const int x = int(s.pos.x);
+        if (x >= 0 && s.fall == Fall::None) {
+            const size_t from = track_.size();
+            if (int(track_.size()) <= x) track_.resize(size_t(x) + 1, from ? float(s.pos.y) : -1e9f);
+            track_[size_t(x)] = float(s.pos.y);
+        }
+        for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) if (ways_[i].empty() || flat(p->sim.s.pos - ways_[i].back()) > 1) ways_[i].push_back(p->sim.s.pos);
+    }
+
+    // How fast everybody means to go now.
+    void drive(const State& s, Riders& riders) const {
+        for (size_t i = 0; i < ids_.size(); ++i) {
+            Part* part_ = riders.partOf(ids_[i]);
+            const Riders::Person* p = riders.person(ids_[i]);
+            if (!part_ || !p) continue;
+            const Cast& c = mission_.cast[i];
+            const double gap = flat(p->sim.s.pos - s.pos) * (p->sim.s.pos.x > s.pos.x ? 1 : -1);  // above 0 while they are below the player
+            if (c.does == Cast::Leads) part_->speed = c.speed * std::max(0.4, std::min(1.1, 1.3 - 0.02 * gap));
+            if (c.does == Cast::Follows) {
+                // Lets a gap open rather than run into whoever leads.
+                const double theirs = length(s.vel) / ridePace;
+                part_->speed = std::max(1.5, std::min(c.speed, 0.8 * theirs + 0.45 * (-gap - 6)));
+                part_->halt = gap > -4 || (theirs < 0.8 && gap > -9);
+            }
+        }
+    }
+
+    // How far off the track that somebody left.
+    double besideTrack(size_t i, const Vec3& at) const {
+        double least = 1e9;
+        const auto& way = ways_[i];
+        for (size_t k = way.size() > 120 ? way.size() - 120 : 0; k < way.size(); ++k) least = std::min(least, flat(way[k] - at));
+        return least;
+    }
+    bool together(const State& s, const Riders& riders) const {
+        const Mission::Tie& t = mission_.tie;
+        const Riders::Person* p = riders.person(ids_[size_t(t.who)]);
+        if (!p) return false;
+        if (flat(p->sim.s.pos - s.pos) > t.farthest) return false;
+        return t.beside <= 0 || view_.time < 3 || besideTrack(size_t(t.who), s.pos) < t.beside;
+    }
+
+    // Soup on the snow: when the rider fights for balance, and when a bump throws them about.
+    void spill(const State& s, double dt) {
+        const double shaken = std::max(0.0, std::min(1.5, s.strain) - 0.7) * 0.5 + std::max(0.0, std::min(6.0, s.load / Tuning{}.gravity) - 2.2) * 0.6;
+        view_.whole = std::max(0.0, view_.whole - shaken * dt);
+    }
+
+    int place(const State& s, const Riders& riders) const {
+        int ahead = 0;
+        for (size_t i = 0; i < ids_.size(); ++i) {
+            if (mission_.cast[i].does == Cast::Waits) continue;
+            const Riders::Person* p = riders.person(ids_[i]);
+            ahead += done_[i] > 0 || (p && !there(s.pos) && p->sim.s.pos.x > s.pos.x);
+        }
+        return ahead + 1;
+    }
+
+    static std::string clock(double seconds) {
+        char t[16];
+        const int s = int(std::ceil(std::max(0.0, seconds)));
+        std::snprintf(t, sizeof t, "%d:%02d", s / 60, s % 60);
+        return t;
+    }
+    void tell(const State& s, const Riders& riders) {
+        const Mission& m = mission_;
+        std::string& all = view_.status;
+        all.clear();
+        const auto add = [&](const std::string& words) { if (!all.empty()) all += "    "; all += words; };
+        if (m.seconds > 0) add(clock(m.seconds - view_.time) + " left");
+        if (m.first) {
+            static const char* const places[] = {"1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"};
+            add(std::string(places[std::min(7, place(s, riders) - 1)]) + " of " + std::to_string(ids_.size() + 1));
+        }
+        const int who = m.meet >= 0 ? m.meet : m.tie.who;
+        if (who >= 0 && !m.cast[size_t(who)].secret) if (const Riders::Person* p = riders.person(ids_[size_t(who)])) {
+            const Vec3 to = p->sim.s.pos - s.pos;
+            add(std::string(m.cast[size_t(who)].name) + " " + std::to_string(int(flat(to) + 0.5)) + " m " + (to.x > 0 ? "ahead" : "behind"));
+        }
+        if (m.fragile) add(std::to_string(int(100 * view_.whole + 0.5)) + "% of the " + m.fragile);
+        view_.warning.clear();
+        if (m.tie.who >= 0 && loose_ > 0.8) {
+            const Cast& c = m.cast[size_t(m.tie.who)];
+            const Riders::Person* p = riders.person(ids_[size_t(m.tie.who)]);
+            const bool apart = !p || flat(p->sim.s.pos - s.pos) > m.tie.farthest;
+            view_.warning = !apart ? std::string("Get back into the track.") : c.does == Cast::Follows ? std::string("Too far ahead. Slow down for ") + c.name + "." : "They are getting away.";
+            if (apart && c.does == Cast::Rides && p && p->sim.s.pos.x < s.pos.x) view_.warning = "You have passed them. Slow down and let them come.";
+            if (apart && c.does == Cast::Leads) view_.warning = std::string("You are losing ") + c.name + ".";
+        } else if (m.seconds > 0 && m.seconds - view_.time < 10) view_.warning = "Nearly out of time.";
+        view_.people.clear();
+        for (size_t i = 0; i < ids_.size(); ++i) {
+            const Riders::Person* p = riders.person(ids_[i]);
+            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && (!m.cast[i].secret || view_.passed)});
+        }
+    }
+
+    void pass(const State& s, const Riders& riders) {
+        const Mission& m = mission_;
+        view_.passed = true;
+        double well = 1;
+        char t[96];
+        if (m.seconds > 0) {
+            if (m.fine > 0) well = std::min(well, part((m.seconds - view_.time) / (m.seconds - m.fine)));
+            std::snprintf(t, sizeof t, "%.0f s to spare.", m.seconds - view_.time);
+            view_.result = t;
+        }
+        if (m.first) {
+            double lead = 1e9;
+            for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) lead = std::min(lead, s.pos.x - p->sim.s.pos.x);
+            well = std::min(well, part(lead / 25));
+            std::snprintf(t, sizeof t, "%.0f m ahead of the next one.", lead);
+            view_.result = t;
+        }
+        if (m.fragile) {
+            well = std::min(well, view_.whole);
+            std::snprintf(t, sizeof t, "%.0f%% of the %s got here.", 100 * view_.whole, m.fragile);
+            view_.result = t;
+        }
+        if (m.tie.who >= 0) well = std::min(well, part(1 - 4 * spoilt_ / std::max(1.0, view_.time)));
+        if (view_.result.empty()) { std::snprintf(t, sizeof t, "%.0f s.", view_.time); view_.result = t; }
+        view_.stars = std::max(1, (well > 0.66 ? 3 : well > 0.33 ? 2 : 1) - falls_);
+        tell(s, riders);
+        view_.warning.clear();
+    }
+    void fail(Setback why) {
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You were too far apart for too long.", "They got away.", "Somebody was quicker.", "You rode past."};
+        view_.failed = true;
+        view_.setback = why;
+        view_.result = plain[int(why)];
+        view_.warning.clear();
+    }
+};
+
+}  // namespace board

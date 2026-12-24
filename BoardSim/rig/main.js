@@ -96,7 +96,8 @@ function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of 
 let hours = 0, lightAsked = false;
 const held = { hours: Number(/hours=([\d.]+)/.exec(location.hash)?.[1] ?? NaN) };
 function passTime() {
-  hours = isNaN(held.hours) ? sim.hoursAt(Date.now() / 1000) : held.hours;
+  const asked = sim.missionHours();
+  hours = !isNaN(held.hours) ? held.hours : asked >= 0 ? asked : sim.hoursAt(Date.now() / 1000);
   sim.setHours(hours);
   if (sim.timePasses() && !lightAsked) shine(sim.pass(hours));
 }
@@ -562,8 +563,9 @@ function draw(s, dt) {
 }
 
 
-// #trail=2 starts on that trail, and &at=100 that many metres along it.
+// #mission=4 goes straight to that one, once the mountain is here. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
+if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
@@ -644,6 +646,6 @@ if (location.hash.includes('manual')) window.rig = { bulbs,
   step(frames = 1, dt = 1 / 60) { for (let i = 0; i < frames; i++) advance(dt); return this.status(); },
   status() {
     const [time, finished, lesson, step, progress, passed, failed, stars] = doubles(sim.ride(), 8);
-    return { ...read(), paused, time, finished, course: sim.courseId() + 1, spot: sim.spot() && doubles(sim.spot(), 1)[0] > 0, advice: words(sim.advice()), lesson: { id: lesson, step, progress, passed: !!passed, failed: !!failed, stars } };
+    return { ...read(), paused, time, finished, course: sim.courseId() + 1, spot: sim.spot() && doubles(sim.spot(), 1)[0] > 0, advice: words(sim.advice()), mission: (([id, passed, failed, stars, time]) => ({ id, passed: !!passed, failed: !!failed, stars, time, said: words(sim.missionWords()) }))(doubles(sim.mission(), 5)), lesson: { id: lesson, step, progress, passed: !!passed, failed: !!failed, stars } };
   },
 }; else requestAnimationFrame(frame);

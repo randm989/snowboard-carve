@@ -12,6 +12,7 @@
 #include "../core/GameUi.h"
 #include "../core/Ghosts.h"
 #include "../core/Lessons.h"
+#include "../core/Missions.h"
 #include "../core/Models.h"
 #include "../core/Life.h"
 #include "../core/LiftRide.h"
@@ -37,6 +38,7 @@ static rider::Caked caked;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
+static Missions errands;
 static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
@@ -108,8 +110,9 @@ static void resetRide() {
         from = lessons.start();
         raise(from.course, from.steepness);
     }
+    if (errands.chosen()) { from = errands.start(); raise(from.course, from.steepness); }
     partway = false;
-    if (const auto* d = menu.drop(); d && course->mountain) {  // picked on the map
+    if (const auto* d = menu.drop(); d && !errands.chosen() && course->mountain) {  // picked on the map
         Vec3 at;
         theMountain().dropAt(d->trail, d->point, at, from.heading);
         from.x = at.x; from.y = at.y; from.speed = Mountain::dropSpeed;
@@ -121,23 +124,25 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
-    riders->reset(sim.s, lessons.current() >= 0); voices.reset();
+    riders->reset(sim.s, lessons.current() >= 0 || (errands.chosen() && !errands.crowd())); voices.reset();
+    if (errands.chosen()) { errands.begin(*riders, *course, sim.s); facing = sim.s.heading; }
     spots.clear();
     clock_ = finish = 0;
     hands = {};
     advice.clear();
     scripted = nullptr;
-    ghosts.begin(*course, lessons.current() < 0 && slope == 1 && !partway);
+    ghosts.begin(*course, lessons.current() < 0 && !errands.chosen() && slope == 1 && !partway);
     company.clear();
     if (friendCount && lessons.current() < 0) {
         pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]);
         pretend->gather(sim.s);
     }
 }
-static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 1), slope); resetRide(); }
-static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
+static void chooseCourse(int number) { lessons.leave(); errands.leave(); raise(CourseId(number - 1), slope); resetRide(); }
+static void chooseLesson(int i) { errands.leave(); lessons.choose(i); resetRide(); }
+static void chooseMission(int i) { lessons.leave(); errands.choose(i); resetRide(); }
 static void returnToSpot() {
-    if (!spots.goBack(wholeRide())) { resetRide(); return; }
+    if (errands.chosen() || !spots.goBack(wholeRide())) { resetRide(); return; }
     lift.cancel();
     const Ground g = course->beneath(sim.s.pos);
     const Vec3 along = onPlane(sim.s.vel, g.normal);
@@ -264,7 +269,7 @@ EXPORT(stickTwist) double stickTwist(double x, double y) { return StickLean::fee
 EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(x, y).press; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
-    if (lessons.current() < 0 && onLift({lean, left, right, twist, fore, false})) return;
+    if (lessons.current() < 0 && !errands.chosen() && onLift({lean, left, right, twist, fore, false})) return;
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -297,9 +302,10 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         riders->struck = false;
         if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
+    errands.update(sim.s, *riders, *course, 1.0 / 120);
     if (sim.s.fall == Fall::None || sim.s.rising) {
         clock_ += 1.0 / 120;
-        if (finish == 0 && sim.s.pos.x > course->length) finish = clock_;
+        if (finish == 0 && !errands.chosen() && sim.s.pos.x > course->length) finish = clock_;
     }
     spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
@@ -699,7 +705,7 @@ static ui::RideView rideView() {
     ui::RideView v;
     v.state = &sim.s; v.tune = &sim.tune; v.course = course.get();
     v.input = hands; v.time = clock_; v.finish = finish;
-    v.lesson = &lessons.view(); v.advice = advice;
+    v.lesson = &lessons.view(); v.mission = &errands.view(); v.advice = advice;
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     v.stick = &stick;
@@ -740,6 +746,16 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
     if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
+EXPORT(uiMission) void uiMission(int i) { if (i >= 0 && i < Missions::count()) { chooseMission(i); menu.startMission(i); } }  // straight to one, past the title
+// For films and tests: how it goes: number, passed, failed, stars, time; then what is said about it. And its own time of day, or below 0.
+EXPORT(mission) const double* missionNow() {
+    const MissionView& m = errands.view();
+    const double v[] = {double(errands.current()), double(m.passed), double(m.failed), double(m.stars), m.time};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(missionWords) const char* missionWords() { static std::string said; said = errands.view().status + " | " + errands.view().warning + " | " + errands.view().result; return said.c_str(); }
+EXPORT(missionHours) double missionHours() { return errands.chosen() ? errands.hours() : -1; }
 EXPORT(uiName) const char* uiName() { return ui::gameName; }
 EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str(); }
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
@@ -769,6 +785,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     bool placed = true, marked = false;
     if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
+    else if (c.mission >= 0) chooseMission(c.mission);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
     else if (c.getUp) { sim.s.rising = sim.s.fall != Fall::None; placed = false; }

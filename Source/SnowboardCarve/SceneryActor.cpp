@@ -172,7 +172,7 @@ void AScenery::PassTime(float DeltaSeconds)
 {
 	if (!FParse::Value(FCommandLine::Get(), TEXT("hours="), Hours))
 	{
-		Hours = board::hoursAt((FDateTime::UtcNow() - FDateTime(1970, 1, 1)).GetTotalSeconds());
+		Hours = AskedHours >= 0.0 ? AskedHours : board::hoursAt((FDateTime::UtcNow() - FDateTime(1970, 1, 1)).GetTotalSeconds());
 	}
 	LightWait -= DeltaSeconds;
 	if (bDayGoesBy && LightWait <= 0.0f)

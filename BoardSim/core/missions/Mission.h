@@ -1,0 +1,75 @@
+// What a mission is: plain data, read by core/Missions.h. Nothing in here is a kind of mission. A chase is somebody who
+// rides ahead and has to be met, a delivery is something that must not be dropped, and one mission may ask for both.
+#pragma once
+#include "../Courses.h"
+#include <string>
+#include <vector>
+
+namespace board {
+
+// A place: metres down a level, or on the mountain metres along one of its lines, by name.
+struct Spot {
+    double at = 0;
+    double aside = 0;             // m to the right of the middle
+    const char* line = nullptr;
+};
+
+// Somebody with a part in it. They ride with the player's own physics, so they can fall too.
+struct Cast {
+    enum Does {
+        Rides,    // down the hill at their own speed, whatever the player does
+        Leads,    // the same, but goes easy when the player drops back
+        Follows,  // in the player's track, as fast as they dare
+        Waits,    // sits in the snow
+    };
+    const char* name = "";
+    Does does = Rides;
+    Spot from;
+    double skill = 0.8;           // 0 to 1
+    double speed = 8;             // m/s in the ride's own time, as in Skill
+    double weave = 2;             // m they swing to each side
+    int scarf = -1;               // from Scarves.h
+    bool secret = false;          // no name over them until they are found
+};
+
+struct Mission {
+    const char* key = "";         // never changes, for saved progress
+    const char* title = "";
+    const char* kind = "";        // a few words for the menu
+    Rating rating = Rating::Green;
+
+    // The words, which is where a story goes. All but `goal` may be left empty.
+    const char* who = "";         // who says them
+    const char* before = "";      // ahead of the ride
+    const char* goal = "";        // what to do, in one line
+    const char* after = "";       // once it is done
+    const char* lost = "";        // when it is not, in place of the plain reason
+
+    // Where.
+    CourseId course = CourseId::BunnyHill;
+    Spot from;
+    double speed = 2;             // m/s at the start, in the ride's own time
+    bool crowd = false;           // other people about
+    double hours = 0, hoursLate = 0;  // the time of day at the start and when `seconds` are up, on the mountain. 0 leaves it alone
+    std::vector<Cast> cast;
+    struct Tracks { int who; const char* line; double from, to; };
+    std::vector<Tracks> tracks;   // already in the snow, in order, by somebody who came this way
+
+    // What it takes. Whatever is set has to be done, or not to happen.
+    Spot to;                      // get here; `at` 0 is the end of the level. On a chase it is where they get away
+    int meet = -1;                // get to this one of the cast instead
+    double within = 3;            // m
+    bool first = false;           // ahead of everybody who rides
+    double seconds = 0;           // in this long
+    double fine = 0;              // and this is a good time for it
+    int falls = -1;               // no more falls than this
+    const char* fragile = nullptr; // what spills, in one word: what is left of it is counted
+    struct Tie {                  // keep to somebody
+        int who = -1;
+        double farthest = 40;     // m
+        double beside = 0;        // m from their track, or 0 for anywhere
+        double patience = 6;      // s that it may go wrong for, which come back while it goes well
+    } tie;
+};
+
+}  // namespace board

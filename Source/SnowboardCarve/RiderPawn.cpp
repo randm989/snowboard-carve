@@ -154,6 +154,7 @@ void ARiderPawn::ChooseCourse(int32 Number)
 		return; // the host picks
 	}
 	Lessons.leave();
+	Missions->leave();
 	Raise(static_cast<board::CourseId>(Number - 1), 1.0);
 	ResetRide();
 	if (Session.stage() == board::Together::Hosting && Number != Session.course())
@@ -164,7 +165,15 @@ void ARiderPawn::ChooseCourse(int32 Number)
 
 void ARiderPawn::ChooseLesson(int32 Index)
 {
+	Missions->leave();
 	Lessons.choose(Index);
+	ResetRide();
+}
+
+void ARiderPawn::ChooseMission(int32 Index)
+{
+	Lessons.leave();
+	Missions->choose(Index);
 	ResetRide();
 }
 
@@ -206,9 +215,14 @@ void ARiderPawn::ResetRide()
 		From = Lessons.start();
 		Raise(From.course, From.steepness);
 	}
+	if (Missions->chosen())
+	{
+		From = Missions->start();
+		Raise(From.course, From.steepness);
+	}
 	bPartWay = false;
 	const board::Mountain::Drop* Drop = Ui.drop();
-	if (Drop && Lessons.current() < 0 && Course->GetCourse()->mountain) // picked on the map
+	if (Drop && Lessons.current() < 0 && !Missions->chosen() && Course->GetCourse()->mountain) // picked on the map
 	{
 		board::Vec3 At;
 		board::theMountain().dropAt(Drop->trail, Drop->point, At, From.heading);
@@ -247,7 +261,13 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
-	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether(), Lessons.current() < 0 && !bPartWay);
+	const bool bMission = Missions->chosen();
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission);
+	if (bMission && Course->GetRiders()->GetPeople())
+	{
+		Missions->begin(*Course->GetRiders()->GetPeople(), *Course->GetCourse(), Sim.s);
+	}
+	Course->GetScenery()->AskHours(bMission ? Missions->hours() : -1.0);
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
@@ -315,6 +335,7 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 	case ui::Commands::Host:
 		Course->PressRide(false); // from here on, rides go to everybody
 		Lessons.leave();
+		Missions->leave();
 		Raise(static_cast<board::CourseId>(Ui.course() - 1), 1.0);
 		Together->Host(CourseNumber, *Course->GetCourse());
 		ResetRide(); // without the other people
@@ -437,6 +458,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.time = RideTime;
 	View.finish = FinishTime;
 	View.lesson = &Lessons.view();
+	View.mission = &Missions->view();
 	View.advice = Coach.advice().line;
 	View.note = Spots->line();
 	View.noteStrength = Spots->strength();
@@ -481,6 +503,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	else if (Wanted.lesson >= 0)
 	{
 		ChooseLesson(Wanted.lesson);
+	}
+	else if (Wanted.mission >= 0)
+	{
+		ChooseMission(Wanted.mission);
 	}
 	else if (Wanted.restart || (Lessons.current() >= 0 && Lessons.goofy != Ui.settings.goofy)) // a lesson's edges change sides with the stance
 	{
@@ -601,7 +627,7 @@ void ARiderPawn::SaveSpot()
 
 void ARiderPawn::ReturnToSpot()
 {
-	if (!Spots->goBack(GetWholeRide()))
+	if (Missions->chosen() || !Spots->goBack(GetWholeRide()))
 	{
 		ResetRide();
 		return;
@@ -747,7 +773,14 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			ChooseLesson(Lesson - 1);
 		}
-		if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
+		int32 Mission = 0; // from 1 as well
+		if (FParse::Value(FCommandLine::Get(), TEXT("mission="), Mission))
+		{
+			Mission = FMath::Clamp(Mission, 1, board::Missions::count()) - 1;
+			ChooseMission(Mission);
+			Ui.startMission(Mission);
+		}
+		else if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
 		{
 			Ui.startRide(CourseNumber, Lessons.current()); // past the title
 		}
@@ -823,6 +856,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		Sound->Step(Sim.s, Ground.surface, Course->GetSnow()->GetSnow().jolt, StepSeconds);
 		Lessons.update(Sim.s, StepSeconds);
+		if (Missions->chosen() && Course->GetRiders()->GetPeople())
+		{
+			Missions->update(Sim.s, *Course->GetRiders()->GetPeople(), Hill, StepSeconds);
+			Course->GetScenery()->AskHours(Missions->hours());
+		}
 		Coach.record(Sim.s, Input, StepSeconds);
 		Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 	}
@@ -849,7 +887,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			FoundTrail = AMountainStream::LookForTrail(Sim.s);
 		}
-		if (FinishTime == 0.0 && Sim.s.pos.x > Course->GetCourse()->length)
+		if (FinishTime == 0.0 && !Missions->chosen() && Sim.s.pos.x > Course->GetCourse()->length)
 		{
 			FinishTime = RideTime;
 		}
@@ -884,7 +922,7 @@ bool ARiderPawn::StepLift(double Now)
 		Company.seats(Lift->friends);
 	}
 	const board::Course& Hill = *Course->GetCourse();
-	if (Lessons.current() >= 0)
+	if (Lessons.current() >= 0 || Missions->chosen())
 	{
 		Lift->clock += StepSeconds;
 		return false;

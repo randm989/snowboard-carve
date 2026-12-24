@@ -52,6 +52,8 @@ public:
 	const board::Daylight& GetDaylight() const { return Day; }
 	/** The time of board::hoursAt, on every course. -hours=17.5 holds it. */
 	double GetHours() const { return Hours; }
+	/** A mission can have a time of day of its own. Below 0 gives it back to the clock. */
+	void AskHours(double InHours) { AskedHours = InHours; }
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
 	/** The clock of the chairs, once a frame. While the player sits in one they move every frame, else on twos. */
@@ -77,6 +79,7 @@ private:
 	board::Beckon Beckon;
 	board::Daylight Day = board::daylights[0];
 	double Hours = 0.0;
+	double AskedHours = -1.0; // by a mission
 	float LightWait = 0.0f;
 	bool bDayGoesBy = false;
 	int32 LightLevel = 0;	// the constructor sets the sun up for the first one
