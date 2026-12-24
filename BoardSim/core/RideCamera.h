@@ -25,12 +25,12 @@ class RideCamera {
 public:
     enum Style { DownHill, Shoulder, IntoTurn, Above, Middle, Steady, StyleCount };
     static const char* nameOf(int which) {
-        static const char* names[] = {"Down the hill", "Close behind", "Into the turn", "From above", "Rider in the middle", "Steady"};
+        static const char* names[] = {"Down the hill", "Close behind", "Into the turn", "Bird's eye", "Centered on rider", "Classic"};
         return names[which];
     }
     static const char* aboutOf(int which) {
-        static const char* about[] = {"Over the rider's head, with the way ahead filling the picture. Goes up and back among trees.", "Nearer the snow and the rider, still looking ahead.",
-            "Swings toward where you are turning, so the rider moves aside and the turn opens up.", "High and tilted down, to plan a line.", "Low in the open, with the rider in the middle.", "The first camera. It never changes."};
+        static const char* about[] = {"Looks past the rider at the run ahead. Pulls up and back in the trees.", "Tighter on you and the snow, still looking down the fall line.",
+            "Swings into your turns, so you can see where they're going.", "High angle looking down, great for picking a line.", "Low angle out in the open, keeping you centered.", "The original camera. Same view everywhere."};
         return about[which];
     }
 

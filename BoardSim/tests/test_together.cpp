@@ -98,10 +98,10 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     for (int i = 0; i < 4; ++i) CHECK(all[size_t(i)]->jolt < 0.15, "friends never jump as %s sees them (%.1f cm in a step)", names[i], all[size_t(i)]->jolt * 100);
     dov.with.leave();
     run(2);
-    CHECK(host.with.people().size() == 3 && ben.with.people().size() == 3 && ben.with.note == "Dov x has gone", "somebody leaves, and the others are told");
+    CHECK(host.with.people().size() == 3 && ben.with.people().size() == 3 && ben.with.note == "Dov x headed out", "somebody leaves, and the others are told");
     host.with.leave();
     run(2);
-    CHECK(ben.with.stage() == Together::Alone && ben.with.note == "The host has gone home", "when the host leaves, all are on their own again");
+    CHECK(ben.with.stage() == Together::Alone && ben.with.note == "The host called it a day", "when the host leaves, all are on their own again");
 }
 
 // Everybody has room of their own where they are put.
@@ -195,7 +195,7 @@ static void versions() {
         guest.with.join(door, 1, "Ben", air.now);
         for (int k = 0; k < 120 * 3; ++k, air.now += dt) { host.with.step(air.now); guest.with.step(air.now); }
         CHECK(!guest.with.together() && host.with.people().size() == 1, "they do not ride together");
-        CHECK(guest.with.note == "You and the host have different versions of the game" && host.with.note == "Ben has a different version of the game", "and both are told why");
+        CHECK(guest.with.note == "You and the host are running different game versions" && host.with.note == "Ben is running a different version of the game", "and both are told why");
     }
 }
 static void nonsense() {

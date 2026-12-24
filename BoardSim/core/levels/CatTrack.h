@@ -29,10 +29,10 @@ inline Layout catTrack() {
     l.bankLeft = left;
     l.bankRight = right;
     l.woods = 0.9;
-    l.sections = {{0, "Quiet feet", "Stand tall and look far down the road."},
-                  {45, "It leans right", "A light left edge, held. Don't let the board go flat."},
-                  {180, "Now left", "Change to a light right edge and hold it."},
-                  {320, "The long lean", "Left edge again, a little firmer, all the way."}};
+    l.sections = {{0, "Quiet feet", "Stand tall and look way down the track."},
+                  {45, "It leans right", "Hold a light left edge. Don't let the board go flat."},
+                  {180, "Now left", "Switch to a light right edge and hold it."},
+                  {320, "The long lean", "Left edge again, a touch firmer, all the way down."}};
     return l;
 }
 

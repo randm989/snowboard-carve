@@ -23,10 +23,10 @@ inline Layout treeRun() {
         const double at[] = {36, 68, 99, 129, 158, 186, 213, 239, 264, 288, 311};
         l.tree(at[i], l.line(at[i]) + (i % 2 ? -3.4 : 3.4));
     }
-    l.sections = {{0, "Into the trees", "Find the packed track. It is one rider wide."},
-                  {60, "Let the banks turn you", "Look where the track bends next. Your feet will follow."},
-                  {200, "Quicker", "The bends come sooner now. Look two ahead."},
-                  {305, "Back onto the run", "Stay straight and loose. A dip, then a small kicker."}};
+    l.sections = {{0, "Into the trees", "Find the packed track. It's one board wide."},
+                  {60, "Let the banks turn you", "Look where the track goes next. Your feet will follow."},
+                  {200, "Speeding up", "The corners come up faster now. Look two ahead."},
+                  {305, "Back onto the run", "Stay straight and loose. A dip, then a little kicker."}};
     return l;
 }
 
