@@ -63,6 +63,16 @@ inline constexpr Surface deep{0.06, 0.14, 0.7, 1.4, 0.5};  // powder that nobody
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
 inline Surface ice() { return mix(groomed, metal, 0.8); }
+// Loose snow slides off steep ground, from about 40 degrees on and all of it at 50. What stays is packed hard, or as
+// icy as it was: an edge holds in it, but nothing lies on it to plough or leave a track in. `flat` is the upward part
+// of the ground's normal.
+inline double bares(double flat) { const double t = std::max(0.0, std::min(1.0, (0.77 - flat) / 0.13)); return t * t * (3 - 2 * t); }
+inline Surface lying(const Surface& snow, double flat) {
+    if (flat >= 0.77 || snow.loose <= 0) return snow;
+    Surface packed = snow.hold < 0.7 ? snow : groomed;
+    packed.loose = packed.depth = 0;
+    return mix(snow, packed, bares(flat));
+}
 }  // namespace surfaces
 
 // The ground directly under the board. A drop is a sudden fall in `point`; anything that
@@ -262,6 +272,11 @@ public:
 
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
+
+    // How far the weight is over the foot at the leading end (which = 1) or at the other (-1), 0 to 1.
+    static double overFoot(const State& s, const Tuning& tune, int which) {
+        return smooth((which * s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
+    }
 
     // Call at a fixed rate; 1/120 s is the intended step.
     void step(const Input& in, const Ground& g, double dt) {
@@ -490,9 +505,7 @@ private:
     // How much of the weight is on the foot at the leading end (1) or the other one (-1), from none until
     // it is clearly shifted to all of it. The feet decide that, by pressing with one and lifting the other.
     // Leaning the body over one adds to it, or takes from it when the feet do the opposite.
-    double overFoot(int which) const {
-        return smooth((which * s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
-    }
+    double overFoot(int which) const { return overFoot(s, tune, which); }
 
     void moveFeet(const Input& in, double dt) {
         const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);

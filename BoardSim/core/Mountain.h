@@ -543,7 +543,7 @@ public:
         const double e = 0.15;  // a board spans the smallest dips
         const double dx = (hill(x + e, y) - hill(x - e, y)) / (2 * e), dy = (hill(x, y + e) - hill(x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        return {{-dx * k, -dy * k, k}, {x, y, height(x, y)}, surfaceAt(x, y)};
+        return {{-dx * k, -dy * k, k}, {x, y, height(x, y)}, surfaces::lying(surfaceAt(x, y), k)};
     }
 
     // The trail nearest to a spot, how far off it is and how far along, or -1 when none is near.

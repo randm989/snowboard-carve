@@ -29,7 +29,10 @@ struct SnowTuning {
     double fastest = 7;           // a skid or a carve never pushes snow aside faster than this, m/s
     double airDrag = 1.6;         // slowing of flying grains, 1/s
     double heap = 3.5;            // how firm turned-up snow has set, against untouched snow
-    double gives = 0.3;           // how far the board runs while a rut lets it down or lifts it out, m
+    double gives = 0.25;          // how far the board runs while a rut lets it down or lifts it out, m
+    double crumbles = 3;          // how much further for each m of soft snow, whose walls give way
+    double loosens = 1;           // and in loose snow with something firm right under it
+    double skims = 0.6;           // and with all the weight on the back foot, share
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
@@ -86,7 +89,7 @@ public:
         airborne_ = false;
         onFeet_ = 1;
         met_.assign(met_.size(), Met{});
-        rides_ = carries_ = trodden_ = tips_ = climbs_ = jolt = 0;
+        rides_ = nears_ = carries_ = trodden_ = tips_ = tilts_ = climbs_ = jolt = 0;
         sink = sink_ = deep_ = loft_ = drive_ = packedVolume = lostVolume = addedVolume = 0;
         centreX_ = index(at.x);
         centreY_ = index(at.y);
@@ -122,13 +125,14 @@ public:
         carries_ = carries_ > 0 ? carries_ + (weighs - carries_) * (1 - std::exp(-dt / 0.15)) : weighs;
         const bool rutted = meet(s, ride);  // always, or on leaving a rock the board would feel its own track
         if (!felt) {
-            rides_ = tips_ = climbs_ = jolt = 0;
+            rides_ = nears_ = tips_ = tilts_ = climbs_ = jolt = 0;
         } else if (s.fall != Fall::None || g.surface.loose <= 0) {  // a body fills no rut, and nothing else has any
             rides_ *= std::exp(-dt / 0.15);
-            tips_ = climbs_ = 0;
+            nears_ = rides_;
+            tips_ = tilts_ = climbs_ = 0;
         } else {
-            if (rutted || rides_ != 0) bear(s, ride, g, rutted, std::min(moved, 1.0), dt);
-            if (!rutted && std::fabs(rides_) < 1e-4 && std::fabs(tips_) < 1e-4) rides_ = tips_ = climbs_ = 0;
+            if (rutted || rides_ != 0 || nears_ != 0) bear(s, ride, g, rutted, std::min(moved, 1.0), dt);
+            if (!rutted && std::max({std::fabs(rides_), std::fabs(nears_), std::fabs(tips_), std::fabs(tilts_)}) < 1e-4) rides_ = nears_ = tips_ = tilts_ = climbs_ = 0;
         }
         if (rides_ == 0 && tips_ == 0 && climbs_ == 0) return g;
         // The slope of the path, from how far it rose on the way here.
@@ -439,6 +443,7 @@ private:
     double carries_ = 0; // the load it settles under, m/s^2
     double trodden_ = 0; // how deep the snow under it was dented before it came, on average, m, below 0
     double tips_ = 0;    // how far it is tilted, up to its right
+    double nears_ = 0, tilts_ = 0;  // where those two are on their way to
     double climbs_ = 0;  // slope of its path
     Met& met(int ix, int iy) { return met_[size_t(iy & (metSize - 1)) * metSize + size_t(ix & (metSize - 1))]; }
 
@@ -467,8 +472,18 @@ private:
 
     // Where the board comes to rest on what it has met.
     void bear(const State& s, const Tuning& ride, const Ground& g, bool rutted, double moved, double dt) {
-        const double yields = 1 - std::exp(-moved / tune.gives - dt / 1.0);  // standing still it sinks in slowly
-        if (!rutted) { rides_ -= rides_ * yields; tips_ *= 0.7; trodden_ = 0; return; }
+        // The board spans a trail and the knees take up what is left, so what the rider meets is the snow smoothed out along
+        // the way. Soft walls crumble under the board, so it runs further before they carry it, and further still with
+        // the nose light. Twice over, so that the way never turns sharply. Standing still it sinks in slowly.
+        const double soft = tune.crumbles * std::min(g.surface.depth, 0.5) + tune.loosens * std::max(0.0, g.surface.loose - 1);
+        const double yields = 1 - std::exp(-moved / (tune.gives * (1 + soft) * (1 + tune.skims * BoardSim::overFoot(s, ride, -1))) - dt / 1.0);
+        const auto comes = [&](double to, double tip) {
+            nears_ += (to - nears_) * yields;
+            rides_ += (nears_ - rides_) * yields;
+            tilts_ += (tip - tilts_) * yields;
+            tips_ += (tilts_ - tips_) * yields;
+        };
+        if (!rutted) { comes(0, 0); trodden_ = 0; return; }
         const Vec3 n = g.normal, along = onPlane(s.heading, n), right = cross(n, along);
         const double half = ride.halfWidth, len = tune.boardLength, slope = std::tan(std::min(std::fabs(s.edge), 1.4)), side = s.edge < 0 ? -1 : 1;
         const double load = carries_;
@@ -498,7 +513,7 @@ private:
         double push = 0, fore = 0, over = 0;
         for (size_t i = 0; i < count; ++i) { const double p = std::max(0.0, -spots[i].base); push += p; fore += p * spots[i].u; over += p * spots[i].v; }
         if (push <= 0) return;
-        double z = rides_, q = 0, across = 0;
+        double z = nears_, q = 0, across = 0;
         for (int turn = 0; turn < 8; ++turn) {
             double f = 0, m = 0, k = 0, ku = 0, kuu = 0;
             across = 0;
@@ -516,10 +531,9 @@ private:
             q = clamp(q + clamp(dq, -0.1, 0.1), -0.25, 0.25);
             if (std::fabs(dz) < 1e-5 && std::fabs(dq) < 1e-5) break;
         }
-        rides_ += (clamp(z, -0.6, 0.12) - rides_) * yields;
         // More push on one side than there should be turns the board as far as the ankles let it.
         const double moment = (across - over) / push * load * tune.riderMass;
-        tips_ += (clamp(moment / tune.ankles, -tune.steep, tune.steep) - tips_) * 0.35;
+        comes(clamp(z, -0.6, 0.12), clamp(moment / tune.ankles, -tune.steep, tune.steep));
     }
 
     // Pushes the board into the snow, all the way from where it was a step ago. Returns how deep its

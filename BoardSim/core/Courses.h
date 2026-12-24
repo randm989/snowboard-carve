@@ -187,7 +187,7 @@ public:
         return g;
     }
     bool keepsTracks(const Vec3& at) const {
-        if (paths.empty()) return true;
+        if (paths.empty()) return sample(at.x, at.y).surface.loose > 0;  // nothing stays on a steep wall
         const Paths::Spot on = paths.nearest(at);
         return on.path < 0 || on.high > 1 || paths.keepsTracks(on);
     }
@@ -346,7 +346,7 @@ public:
         const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, f >= 0 ? features[size_t(f)].surface : snowAt(x, y)};
+        return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
     }
     Ground start() const { return sample(0, startY); }
 
