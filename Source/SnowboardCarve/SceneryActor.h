@@ -92,6 +92,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Ink;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
+	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;

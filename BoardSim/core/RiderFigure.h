@@ -416,9 +416,9 @@ inline void thin(board::Shape& mesh, size_t from, double there) {
     mesh.vertices.resize(to);
     mesh.indices.resize(to);
 }
-// How much of somebody to draw who comes so close to the camera that they would fill the picture.
-inline double beforeLens(const board::State& s, const board::Vec3& eye) {
-    const double t = std::max(0.0, std::min(1.0, length(s.pos + s.up * 0.9 - eye) - 1.2));
+// How much of somebody to draw who comes so close to the camera that they would fill the picture. Whole at a metre more than `gone`.
+inline double beforeLens(const board::State& s, const board::Vec3& eye, double gone = 1.2) {
+    const double t = std::max(0.0, std::min(1.0, length(s.pos + s.up * 0.9 - eye) - gone));
     return t * t * (3 - 2 * t);
 }
 
