@@ -12,7 +12,7 @@
 namespace
 {
 	// Balances the loops against each other, as on the browser page.
-	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.35f, 1.0f, 0.9f, 0.8f, 0.7f};
+	constexpr float Gains[board::SoundFeel::LoopCount] = {0.9f, 1.2f, 1.2f, 1.0f, 1.0f, 1.0f, 0.42f, 1.0f, 0.9f, 0.8f, 0.7f, 0.3f};
 
 	/** The sound, or the one of the same name in Content/SoundPicked, which is kept out of the public repository. */
 	USoundBase* Load(const TSoftObjectPtr<USoundBase>& Chosen)
@@ -48,7 +48,7 @@ void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
 	const URideSound* Set = GetDefault<URideSound>();
-	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping};
+	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping, &Set->Rush};
 	static_assert(UE_ARRAY_COUNT(Chosen) == board::SoundFeel::LoopCount, "one sound for each loop");
 	for (const TSoftObjectPtr<USoundBase>* Sound : Chosen)
 	{
@@ -169,7 +169,8 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 		if (UAudioComponent* Loop = Loops[Index])
 		{
 			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * Volume);
-			Loop->SetPitchMultiplier(Index == board::SoundFeel::Wind ? 1.0f : static_cast<float>(Feel.pitch));
+			const bool bAir = Index == board::SoundFeel::Wind || Index == board::SoundFeel::Rush;
+			Loop->SetPitchMultiplier(static_cast<float>(bAir ? Feel.windPitch : Feel.pitch));
 		}
 	}
 	if (bMuted)
