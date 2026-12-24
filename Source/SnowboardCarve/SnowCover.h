@@ -63,8 +63,8 @@ public:
 private:
 	void SendTrack();
 	void LayPatch(const board::Course& Course);
-	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze);
-	void FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const;
+	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above);
+	void FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const;
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);

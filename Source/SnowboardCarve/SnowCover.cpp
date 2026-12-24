@@ -213,7 +213,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
 		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, bPatched ? static_cast<float>(PatchSize / 2.0 - 0.1) : -1.0f));
 	}
-	PaintSpray(Eye, Haze);
+	PaintSpray(Eye, Haze, Snow.tune.filmed ? &Course : nullptr);
 }
 
 /** Sends the rows that changed to the texture. */
@@ -291,7 +291,7 @@ void ASnowCover::LayPatch(const board::Course& Course)
 }
 
 /** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
-void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze)
+void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above)
 {
 	// In blocks, so that what is not in the air costs nothing: a block is a section of its own, and an empty one is hidden and left alone.
 	constexpr int32 Block = 120, Blocks = (board::Snow::maxGrains + board::Gusts::mostHaze + Block - 1) / Block;
@@ -327,14 +327,15 @@ void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>&
 		}
 		if (bUsed)
 		{
-			FillSpray(Section * Block, Eye, Haze, Points, UVs, Colors);
+			FillSpray(Section * Block, Eye, Haze, Above, Points, UVs, Colors);
 			Spray->UpdateMeshSection(Section, Points, Normals, UVs, Colors, TArray<FProcMeshTangent>());
 		}
 	}
 }
 
-/** Lays out as many squares as Points has room for, from the clump or haze numbered First on. Those left over have no size. */
-void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const
+/** Lays out as many squares as Points has room for, from the clump or haze numbered First on. Those left over have no size.
+ * With Above, none dips into that course's snow, which would cut it off along a straight line. */
+void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const
 {
 	const auto Find = [&](int32 Number) -> const board::Grain* // the haze of the gusts comes after the clumps
 	{
@@ -366,6 +367,20 @@ void ASnowCover::FillSpray(int32 First, const FVector& Eye, const std::vector<bo
 			const FVector Going(Grain.stroke().x, Grain.stroke().y, Grain.stroke().z);
 			Across = FVector::VectorPlaneProject(Going, Toward).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector ^ Toward) * Clump.X * 50.0;
 			Over = (Toward ^ Across) / Paint::ClumpStretch(Grain.volume * 1000.0, Going.Size(), Id);
+			if (Above && Clump.X > 0.0)
+			{
+				double Under = 0.0;
+				for (int32 Corner = 0; Corner < 4; ++Corner)
+				{
+					const FVector At = Centre + Across * (Corner & 1 ? 1.0 : -1.0) + Over * (Corner & 2 ? 1.0 : -1.0);
+					Under = FMath::Max(Under, Above->snowTop(At.X / 100.0, At.Y / 100.0) * 100.0 + 3.0 - At.Z);
+				}
+				// Nearer and smaller, so that it looks the same. At most half a metre, or it would come out in front of the rider.
+				const double Away = FVector::Distance(Eye, Centre), Nearer = FMath::Min3(Under / FMath::Max(0.3, Toward.Z), 50.0, Away * 0.5);
+				Centre += Toward * Nearer;
+				Across *= 1.0 - Nearer / Away;
+				Over *= 1.0 - Nearer / Away;
+			}
 			const uint8 Tone = static_cast<uint8>(255.0 * Paint::ClumpInk(Grain.volume * 1000.0, Id));
 			Color = FColor(Tone, Tone, Tone, static_cast<uint8>(255.0 * Clump.Y));
 		}
