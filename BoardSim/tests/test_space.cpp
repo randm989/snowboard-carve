@@ -61,7 +61,7 @@ int main() {
       CHECK(gorge.echo > 0.2 && narrow.echo > 0.2, "the gorge throws sounds back: %.2f, a narrow one %.2f", gorge.echo, narrow.echo);
       CHECK(gorge.mean[Space::Valley] > 0.1, "and they linger: %.2f", gorge.mean[Space::Valley]);
       CHECK(run.echo < 0.02, "a wide run does not: %.3f", run.echo);
-      CHECK(deep.echo < 0.3 * gorge.echo, "nor do deep woods, much: %.2f", deep.echo);
+      CHECK(deep.echo < 0.6 * gorge.echo, "and trees take some of it away: %.2f", deep.echo);
       CHECK(tense.echo < 0.21 * gorge.echo, "all of it steps back for a warning: %.2f", tense.echo);
       CHECK(gorge.bend <= 0.041, "the walls move no faster than would bend the sound: %.3f", gorge.bend);
       CHECK(m.sheds.size() == 1, "one barn to ride through");

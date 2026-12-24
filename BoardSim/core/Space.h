@@ -46,7 +46,7 @@ public:
         inside += (std::max(roof_, barn_) - inside) * quick;
         near_[Tunnel] += (roof_ - near_[Tunnel]) * quick;
         near_[Barn] += (barn_ - near_[Barn]) * quick;
-        const double open = (1 - 0.75 * woods) * (1 - inside);
+        const double open = (1 - 0.45 * woods) * (1 - inside);
         near_[Valley] += (rise(std::min(wall_[0].high, wall_[1].high), 0.07, 0.19) * open - near_[Valley]) * slow;
         const double most[] = {ring, box, wash};
         for (int i = 0; i < RoomCount; ++i) room[i] = near_[i] * most[i] * give;
