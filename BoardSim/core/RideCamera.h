@@ -38,13 +38,18 @@ public:
     struct Pair { Shot open, tight; };
     int style = DownHill;
     Pair shots[Steady] = {
-        {{3.1, 2.55, 0.71, 0.50, 56, 0.55, 0.30}, {4.7, 4.1, 0.71, 0.50, 56, 0.60, 0.35}},
-        {{2.7, 1.85, 0.73, 0.50, 58, 0.55, 0.30}, {4.0, 3.3, 0.73, 0.50, 58, 0.60, 0.35}},
-        {{3.2, 2.55, 0.70, 1.00, 58, 1.00, 0.20}, {4.7, 4.1, 0.70, 1.00, 58, 0.90, 0.22}},
-        {{4.0, 4.4, 0.70, 0.50, 56, 0.60, 0.35}, {4.9, 5.6, 0.70, 0.50, 56, 0.60, 0.35}},
-        {{3.7, 1.35, 0.43, 0.49, 56, 0.55, 0.30}, {6.8, 4.1, 0.49, 0.51, 56, 0.60, 0.35}},
+        {{3.0, 2.10, 0.71, 0.50, 60, 0.55, 0.30}, {4.5, 3.6, 0.71, 0.50, 60, 0.60, 0.35}},
+        {{2.6, 1.55, 0.73, 0.50, 62, 0.55, 0.30}, {3.9, 2.9, 0.73, 0.50, 62, 0.60, 0.35}},
+        {{3.1, 2.10, 0.70, 1.00, 62, 1.00, 0.20}, {4.5, 3.6, 0.70, 1.00, 62, 0.90, 0.22}},
+        {{3.9, 3.90, 0.70, 0.50, 60, 0.60, 0.35}, {4.8, 5.0, 0.70, 0.50, 60, 0.60, 0.35}},
+        {{3.6, 1.25, 0.43, 0.49, 60, 0.55, 0.30}, {6.6, 3.7, 0.49, 0.51, 60, 0.60, 0.35}},
     };
     Shot fallen{4.6, 2.9, 0.20, 0.1, 56, 0.55, 0.30};  // clear of the words along the bottom
+    // Speed is felt in how fast the snow streams past the edges of the picture. The faster it goes, the wider the lens
+    // and the nearer the eye is to the snow, which also keeps the rider from shrinking in the wider picture.
+    double fastFrom = 6, fastBy = 22;  // m/s
+    double wider = 14;         // degrees more at full speed
+    double nearer = 0.10;      // share of the height and distance given up for it
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
@@ -177,7 +182,7 @@ private:
     // ---------- open or tight ----------
     void judge(const State& s, const Course& course) {
         if (s.fall != Fall::None) return;
-        const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(18.0, std::min(42.0, v * 3));
+        const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(18.0, std::min(42.0 * ridePace, v * 3));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 12;
         crowd = 0;
         double later = 0;  // and in twice the distance
@@ -252,9 +257,9 @@ private:
 
     Shot now() const {
         const Pair& pair = shots[style < Steady ? style : Middle];
-        const double t = tight_.at, d = ease(down_), fast = ease((speed_ - 7) / 14);
+        const double t = tight_.at, d = ease(down_), fast = ease((speed_ - fastFrom) / (fastBy - fastFrom)) * (1 - d), close = 1 - nearer * fast;
         const auto of = [&](double Shot::*m) { return mix(mix(pair.open.*m, pair.tight.*m, t), fallen.*m, d); };
-        return {of(&Shot::back) + 0.6 * fast * (1 - d), of(&Shot::up), of(&Shot::foot), of(&Shot::lead), of(&Shot::fov) + 8 * fast * (1 - d), of(&Shot::trail), of(&Shot::look)};
+        return {of(&Shot::back) * close, of(&Shot::up) * close, of(&Shot::foot), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look)};
     }
 
     // Behind a spot, turned `swing` round it.
