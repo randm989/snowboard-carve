@@ -562,6 +562,10 @@ void ARiderPawn::HoldStill(double DeltaSeconds)
 {
 	DualSense.Send({}, {}, 0.0, 0.0);
 	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
+	if (Course && Course->GetRiders())
+	{
+		Sound->Speak(Course->GetRiders()->GetVoices(), true);
+	}
 }
 
 board::WholeRide ARiderPawn::GetWholeRide()
@@ -847,6 +851,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	SendFeel(DeltaSeconds);
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
+	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
 	Course->OpenGates(Sim.s);

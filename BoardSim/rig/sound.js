@@ -13,6 +13,7 @@ import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pine
 import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav';
+import recorded from 'voices';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
@@ -27,6 +28,7 @@ const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled
 const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = 3;
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], dull, loudness = 0.8;
+let ctx, master, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -170,5 +172,26 @@ export function around(v, share = 1) {
   for (let i = 0; i < v[first]; i++) {
     const [which, loud, side, speed] = v.subarray(first + 1 + i * 4, first + 5 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
     s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); if (which !== 5) p.connect(new GainNode(ctx, { gain: OTHERS })).connect(space); s.start(); // the music is not on the mountain
+  }
+}
+
+// `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with
+// every line, which recording, loudness, side, speed and cut. `nameOf` gives the name of a recording.
+export function speak(v, nameOf, share = 1) {
+  const t = ctx?.currentTime, hush = v[0] !== stopped; stopped = v[0];
+  for (let i = 0; 1 + i * 6 < v.length; i++) {
+    const [serial, clip, loud, side, speed, cut] = v.subarray(1 + i * 6, 7 + i * 6), s = said[i] ??= { serial: 0 };
+    if (s.out && (hush || serial !== s.serial)) { s.out.gain.setTargetAtTime(0, t, 0.03); s.source?.stop(t + 0.15); s.out = null; }
+    if (serial !== s.serial) {
+      s.serial = serial;
+      const file = !hush && ready && recorded[nameOf(clip)];
+      if (file) {
+        const out = s.out = new GainNode(ctx, { gain: loud * share }), far = s.far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0, frequency: cut }), pan = s.pan = new StereoPannerNode(ctx, { pan: side });
+        out.connect(far).connect(pan).connect(master); pan.connect(space); s.source = null;
+        decode(',' + file).then(buffer => { if (s.out !== out) return; s.source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: speed }); s.source.connect(out); s.source.start(); });
+      }
+    }
+    if (!s.out) continue;
+    s.out.gain.setTargetAtTime(loud * share, t, 0.05); s.pan.pan.setTargetAtTime(side, t, 0.1); s.far.frequency.setTargetAtTime(cut, t, 0.1);
   }
 }

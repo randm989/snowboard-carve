@@ -56,6 +56,7 @@ void ARiders::Build(const board::Course& Course, const AScenery& Scenery)
 	Hill = &Course;
 	Riders = MakeUnique<board::Riders>(Course);
 	Riders->setLight(board::daylights[Scenery.GetDaylight()], &Scenery.GetShadeMap());
+	Voices = board::Voices(static_cast<uint32>(FMath::Rand())); // or every game would open with the same words
 	TrackVersion = -1;
 }
 
@@ -65,6 +66,7 @@ void ARiders::Clear()
 	KeepLines();
 	Hill = nullptr;
 	Riders.Reset();
+	Voices.reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
 	Cast->SetCastShadow(false);
@@ -75,6 +77,7 @@ void ARiders::Restart(const board::State& State, bool bEmpty, bool bFree)
 	if (Riders)
 	{
 		Riders->reset(State, bEmpty);
+		Voices.reset();
 		KeepLines();
 		Ghosts->begin(*Hill, bFree);
 		KeepNew();
@@ -86,6 +89,7 @@ void ARiders::Restored(const board::State& State, double RideSeconds)
 	if (Riders)
 	{
 		Riders->restored(State);
+		Voices.reset();
 		Ghosts->returned(RideSeconds);
 	}
 }
@@ -196,7 +200,8 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
-	Riders->events.clear(); // voices will be chosen from these
+	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
+	Riders->events.clear();
 	Show(People, Riders->mesh, PeopleRoom);
 	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
 	Show(Cast, Riders->cast, CastRoom);

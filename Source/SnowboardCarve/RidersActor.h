@@ -6,6 +6,7 @@
 #include "Nearby.h"
 #include "Ghosts.h"
 #include "Riders.h"
+#include "Voices.h"
 #include "RidersActor.generated.h"
 
 class AScenery;
@@ -45,6 +46,8 @@ public:
 	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
 	/** Everybody else on the hill, for the ears. Friends may be null. */
 	std::vector<board::Other> GetNearby(const board::Company* Friends) const { return board::nearby(Riders.Get(), Friends); }
+	/** What the other people are saying, for the ears. */
+	const board::Voices& GetVoices() const { return Voices; }
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -52,6 +55,7 @@ protected:
 private:
 	const board::Course* Hill = nullptr;
 	TUniquePtr<board::Riders> Riders;
+	board::Voices Voices;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
 	void KeepGhosts();
 	void KeepLines();

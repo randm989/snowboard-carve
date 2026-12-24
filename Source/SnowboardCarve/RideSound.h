@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "SoundFeel.h"
+#include "Voices.h"
 #include "RideSound.generated.h"
 
 class AScenery;
 class UAudioComponent;
+struct FStreamableHandle;
 class USoundAttenuation;
 class USoundBase;
 class USoundSubmix;
@@ -21,6 +23,8 @@ class URideSound : public UDeveloperSettings
 	GENERATED_BODY()
 
 public:
+	/** Loudness of what other people say, against everything else. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Talk = 1.0f;
 	/** Loudness of everything. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Volume = 0.8f;
 
@@ -125,6 +129,8 @@ public:
 	 * It goes by the sound's own volume. Share is how much of it goes in; a voice goes in whole.
 	 */
 	void SendToSpace(UAudioComponent* Heard, float Share = 1.0f);
+	/** What the other people are saying. Once a frame, behind a menu too, where they fall silent. */
+	void Speak(const board::Voices& Voices, bool bInMenu);
 	/** How loud everything is now, settings and mute included. */
 	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 
@@ -154,4 +160,9 @@ private:
 	UPROPERTY() TObjectPtr<USubmixEffectSpacePreset> Answers;
 	float Shares[board::SoundFeel::LoopCount] = {};		   // how much of each loop goes there now
 	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
+
+	TSharedPtr<FStreamableHandle> Recordings; // keeps every spoken line in memory. There are none in a copy of the public repository
+	TWeakObjectPtr<UAudioComponent> Speaking[board::Voices::slotCount];
+	int32 Spoken[board::Voices::slotCount] = {}; // serial of the line in each
+	int32 Stopped = 0;
 };
