@@ -146,6 +146,8 @@ public:
             hit[Clapped] = hard * solid;
             sinceCrossed_ = 0;  // a landing covers the track it lands on
         }
+        // Pushing off for a jump squeezes the snow, or slaps something hard, but more quietly than coming down.
+        if (up && s.airborne && !wasAirborne_ && s.hopped) hit[solid > 0.5 ? Clapped : Puffed] = 0.12 * rise(dot(s.vel, s.up), 0.5, 3.5);
         // A track knocks once with the nose and once with the tail. It is heard at the top of each knock.
         sinceCrossed_ += dt;
         if (rut < rut_ && rising_ && rut_ > 0.07 && up && !s.airborne && sinceCrossed_ > 0.07) hit[Crossed] = std::min(0.7, 0.1 + 1.2 * (rut_ - 0.07)), sinceCrossed_ = 0;

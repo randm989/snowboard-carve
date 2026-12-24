@@ -29,6 +29,12 @@ The slip angle is the angle between where the board points and where it goes. Be
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.
 
+## Jumping
+
+`Input::jump` is a button held and let go. Held, the rider gets down (`State::coil`) and a twist turns the shoulders against the board (`State::wind`) instead of turning the board. Let go, the legs push for about 0.12 s, which presses the board down that much harder, and the body comes undone against a board that the surface holds. Where the board leaves the ground, `leaveGround` adds whatever the legs and the body have put in by then, so a jump let go too late at a lip is a smaller one, and one let go in the air is none.
+
+A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
+
 ## Snow pile
 
 A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
@@ -191,7 +197,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 5 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 6 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, and for the faster ride the same (`ridePace` stays).

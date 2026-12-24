@@ -530,7 +530,7 @@ const QUIET = new Array(HEARD).fill(0); QUIET[11] = 1; // no loops, at normal pi
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
-  ui.hold(keys.has(ui.settings.keys[6]));
+  ui.hold(keys.has(ui.settings.keys[6]), keys.has(ui.settings.keys[9]));
   const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();
