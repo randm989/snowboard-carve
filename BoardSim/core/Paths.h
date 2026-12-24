@@ -105,8 +105,10 @@ public:
         bool in = false;
         each(pos, [&](int i, double s, const Frame&, double across, double up) {
             const Path& p = lines_[size_t(i)].p;
-            const double flat = p.flat(s), r = p.radius(s), wall = rad(across < 0 ? p.left(s) : p.right(s)), out = std::fabs(across) - flat;
             const bool roofed = std::min(p.left(s), p.right(s)) > 150;
+            const double spare = roofed ? 0.25 : 0;  // into the thickness of its snow, or corners of the hill's squares poke through
+            const double flat = p.flat(s), r = p.radius(s) + spare, wall = rad(across < 0 ? p.left(s) : p.right(s)), out = std::fabs(across) - flat;
+            up += spare;
             if (up <= 0 || up > (roofed ? 2 * r : 14)) return;
             if (out <= 0) { in = true; return; }
             if (wall <= 0 || out >= r) return;
@@ -288,6 +290,9 @@ private:
                 put(low, back(k), out[k] * -1, 0.17 + 0.10 * (i % 8 < 4));  // ribs, that show its speed from below
             }
             for (int i = from; i < to; ++i) for (int j = 0; j < across; ++j) quad(low, id(i, j), id(i, j + 1), id(i + 1, j), id(i + 1, j + 1), true);
+            // The mouth of a tunnel is broken snow, pale with a dark crack here and there. Other edges are dark, to be seen from afar.
+            const auto torn = [](const Vec3& at) { return 0.72 - 0.5 * std::max(0.0, std::sin(5.3 * at.y + 1.7 * std::sin(3.1 * at.z)) * std::sin(4.1 * at.z + 0.6 * at.y) - 0.45); };
+            const auto ragged = [](const Vec3& at) { return thick * (0.75 + 0.5 * std::sin(2.9 * at.y + 1.3 * at.z) + 0.35 * std::sin(6.1 * at.y - 4.3 * at.z)); };
             // Two walls that curl all the way over end apart by the width of the floor. The ride finds a roof between them, so
             // there is one to see.
             const auto shut = [&](int i) { const double s = p.length * i / rows; return std::min(p.left(s), p.right(s)) > 179; };
@@ -311,16 +316,21 @@ private:
                 // Where it begins and ends its thickness shows, as that of the walls does.
                 for (const int end : {i, i + 1}) {
                     if (end == i ? i > 0 && shut(i - 1) : i + 1 < rows && shut(i + 2)) continue;
-                    const Vec3 way = ahead(p, p.length * end / rows) * (end == i ? -1.0 : 1.0), l0 = skin[id(end, 0)], r0 = skin[id(end, across)], up = out[id(end, 0)] * -thick;
+                    const Vec3 way = ahead(p, p.length * end / rows) * (end == i ? -1.0 : 1.0), l0 = skin[id(end, 0)], r0 = skin[id(end, across)], up = out[id(end, 0)] * -1.0;
                     const unsigned first = unsigned(low.corners.size());
-                    for (const Vec3& at : {l0, r0, l0 + up, r0 + up}) put(low, at, way, 0.08);
-                    quad(low, first, first + 1, first + 2, first + 3, dot(cross(r0 - (l0 + up), l0 - (l0 + up)), way) < 0);
+                    for (int j = 0; j <= floor_; ++j) {
+                        const Vec3 at = l0 + (r0 - l0) * (double(j) / floor_);
+                        put(low, at, way, torn(at)); put(low, at + up * ragged(at), way, torn(at + up));
+                    }
+                    const bool turned = dot(cross(r0 - (l0 + up), l0 - (l0 + up)), way) < 0;
+                    for (unsigned j = 0; j < unsigned(floor_); ++j) quad(low, first + 2 * j, first + 2 * j + 2, first + 2 * j + 1, first + 2 * j + 3, turned);
                 }
             }
-            const auto edge = [&](int i, int j, int i2, int j2, const Vec3& way) {  // the cut side
+            const auto edge = [&](int i, int j, int i2, int j2, const Vec3& way, bool mouth = false) {  // the cut side
                 const size_t a = id(i, j), b = id(i2, j2);
                 const unsigned first = unsigned(low.corners.size());
-                put(low, skin[a], way, 0.08); put(low, skin[b], way, 0.08); put(low, back(a), way, 0.08); put(low, back(b), way, 0.08);
+                const auto rim = [&](size_t k) { return mouth ? skin[k] - out[k] * ragged(skin[k]) : back(k); };
+                for (const Vec3& at : {skin[a], skin[b], rim(a), rim(b)}) put(low, at, way, mouth ? torn(at) : 0.08);
                 const Vec3 faces = cross(skin[b] - back(a), skin[a] - back(a));
                 quad(low, first, first + 1, first + 2, first + 3, dot(faces, way) < 0);
             };
@@ -330,7 +340,7 @@ private:
                 edge(i, across, i + 1, across, f.right);
             }
             for (int j = 0; j < across; ++j) {
-                if (from == 0) edge(0, j, 0, j + 1, ahead(p, 0) * -1);
+                if (from == 0) edge(0, j, 0, j + 1, ahead(p, 0) * -1, shut(0));
                 if (to == rows) edge(to, j, to, j + 1, ahead(p, p.length));
             }
             snow.push_back(std::move(top_));
