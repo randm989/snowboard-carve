@@ -36,6 +36,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flakes;
 	/** Rocks, fences and the lift. Takes its tone from the vertex colour. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Prop;
+	/** Christmas lights: a dab a bulb, turned to the eye by the material. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Bulbs;
 	/** The tree between the camera and the rider, in broken brush strokes. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> ThinTree;
 	/** What several materials share. DrawnIn: the x and y in cm of the tree that hides the rider, 1, and how thin it is drawn. Rimed: 1 where the trees near the summit are frosted. */

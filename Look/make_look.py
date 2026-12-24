@@ -431,4 +431,29 @@ for level, share in enumerate((1.0, 0.3 if grown else 0.4, 0.12)):
 detail.set_editor_property("combine_meshes", False)
 for name in KINDS:
     model(f"trees/{name}.fbx", name, planted, wood, "static_materials")
+
+# ---------- Christmas lights: a small square a bulb, which turns to the eye. The first UV is the corner, the second the bulb's number.
+bulbs = material("M_Bulbs", blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_instanced_static_meshes=True)
+BULBS = "struct FBulbs\n{\n" + text("bulbs.hlsl") + "\n};\nFBulbs K;\n"
+corner, number, eye = node(bulbs, "TextureCoordinate", coordinate_index=0), node(bulbs, "TextureCoordinate", coordinate_index=1), node(bulbs, "CameraPositionWS")
+where = node(bulbs, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+foot = node(bulbs, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+edit.connect_material_expressions(node(bulbs, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), "", foot, "")
+dusk = shader(bulbs, BULBS + "return K.BulbDusk(Wash, Night);", F1, Wash=node(bulbs, "ScalarParameter", parameter_name="Wash", default_value=0.25), Night=node(bulbs, "ScalarParameter", parameter_name="Night", default_value=0.0))
+moved = shader(bulbs, BULBS + """
+float3 from = Where - Eye;
+float away = max(length(from), 1.0);
+float3 across = normalize(ResolvedView.ViewRight), upward = normalize(ResolvedView.ViewUp);
+return (across * Corner.x + upward * Corner.y) * K.BulbReach(away / 100.0, Dusk) * 100.0 - from * min(15.0, 0.5 * away) / away; // in front of the twig it hangs on
+""", F3, Where=where, Eye=eye, Corner=corner, Dusk=dusk)
+edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
+paint = node(bulbs, "VertexInterpolator")  # worked out at the corners, as only they know which tree they belong to
+edit.connect_material_expressions(shader(bulbs, BULBS + """
+float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin
+return K.BulbColour(Number.x, Foot.xy / 100.0) * K.BulbGlow(Number.x, Foot.xy / 100.0, Seconds) * (1.0 - 0.8 * hides);""", F3,
+                                        Foot=foot, Number=number, Seconds=node(bulbs, "Time"), Drawn=node(bulbs, "CollectionParameter", collection=shared, parameter_name="DrawnIn")), "", paint, "")
+laid = shader(bulbs, BULBS + "return K.BulbPaint(length(Corner), Dusk);", F2, Corner=corner, Dusk=dusk)
+edit.connect_material_property(shader(bulbs, "return Paint * Laid.x;", F3, Paint=paint, Laid=laid), "", P.MP_EMISSIVE_COLOR)
+edit.connect_material_property(shader(bulbs, "return Laid.y;", F1, Laid=laid), "", P.MP_OPACITY)
+finish(bulbs)
 unreal.log("Ink look built")

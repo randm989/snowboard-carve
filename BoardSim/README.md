@@ -63,6 +63,10 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Christmas lights
+
+`core/TreeLights.h` picks the trees that wear lights in December: near the start, the finish and the lift, and in groups along a run. The numbers at its top say how many, and `woodsShare` lights the woods as well. `Look/bulbs.hlsl` draws a bulb. `core/BulbSpots.h` says where they hang on each tree model and is made by `tools/hang_lights.py`. To see them in another month, start the game with `-lights` or the page with `#month=12`; `-nolights` or `#month=1` takes them down. Tests: `test_lights`.
+
 ## The open mountain
 
 `core/Mountain.h` is one mountain, 6 km long and 6 km wide, with five groomed runs, 83 worn lines, 72 places to find and about 560,000 trees. In the upper half the valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. They end on a broad shelf at 3 km. Below it lie four areas side by side. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
