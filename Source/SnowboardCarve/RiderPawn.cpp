@@ -17,8 +17,6 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Materials/MaterialParameterCollection.h"
-#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -881,12 +879,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 		Player->GetViewportSize(Width, Height);
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
-	// The tree over a fallen rider draws its branches in.
-	if (UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous())
-	{
-		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("DrawnIn"), FLinearColor(static_cast<float>(Watch.thinX * ToCentimetres), static_cast<float>(Watch.thinY * ToCentimetres), 1.0f, static_cast<float>(Watch.thin)));
-		GetWorld()->GetParameterCollectionInstance(Shared)->SetVectorParameterValue(TEXT("Rimed"), FLinearColor(Course->GetCourse()->mountain ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
-	}
+	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Watch.thin);
 	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
 }
 

@@ -131,14 +131,10 @@ if (rimed > 0.0) {
 #else
 vThin = 0.0;
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin; varying vec3 vLimb;')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vThin; varying vec3 vLimb;\n#undef saturate\n${HLSL} ${growSource}`)
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if (vThin > 0.0) { // a dry brush: broken strokes along the branches, that stay on the tree as the camera moves
-  vec2 at = vec2(atan(vLimb.z, vLimb.x) * 13.0 + length(vLimb.xz) * 1.5, vLimb.y * 9.0 - length(vLimb.xz) * 2.0), cell = floor(at), f = smoothstep(0.0, 1.0, at - cell);
-  #define DRY(o) fract(sin(dot(cell + o, vec2(12.9898, 78.233))) * 43758.5453)
-  float dry = mix(mix(DRY(vec2(0.0)), DRY(vec2(1.0, 0.0)), f.x), mix(DRY(vec2(0.0, 1.0)), DRY(vec2(1.0)), f.x), f.y);
-  if (dry < vThin * 0.84) discard;
-}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
+if (vThin > 0.0 && Held(vec3(vLimb.x, vLimb.z, vLimb.y)) < vThin * 0.84) discard;
+`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5), 0.75 * vThin); // and paler ink');
 }; m.customProgramCacheKey = () => 'tree' + frost + !!grows; return m; };
 const treeInk = treeMaterial('1.25'), farInk = treeMaterial('0.5'), growInk = treeMaterial('1.25', true);
 const TREES = ['SM_Fir_Tall', 'SM_Fir_Slim', 'SM_Fir_Wide', 'SM_Fir_Young', 'SM_Pine_Twisted'], SWAPS = [0.30, 0.12]; // the shares of the picture where a tree changes shape
