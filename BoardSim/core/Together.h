@@ -16,7 +16,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 18;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 19;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
@@ -383,7 +383,7 @@ private:
             const int number = int(r.get(1));
             const bool mountain = r.get(1) != 0;
             const uint32_t print = uint32_t(r.get(4));
-            if (!r.good || number < 1 || number > levelCount) return false;
+            if (!r.good || number < 1 || number > courseCount) return false;
             course_ = number;
             print_ = print;
             wrongHill_ = false;

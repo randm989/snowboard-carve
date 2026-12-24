@@ -250,7 +250,7 @@ public:
             else if (name == "rumble") settings.rumble = share();
             else if (name == "told") told_ = v > 0;
             else if (name == "met") met_ = v > 0;
-            else if (name == "course") course_ = std::max(1, std::min(board::levelCount, int(v)));
+            else if (name == "course") course_ = std::max(1, std::min(board::courseCount, int(v)));
             else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
             else if (name.rfind("key.", 0) == 0) { const int i = std::atoi(name.c_str() + 4); if (i >= 0 && i < actions && !word.empty()) settings.keys[i] = word; }
             else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0) records_[name] = v;

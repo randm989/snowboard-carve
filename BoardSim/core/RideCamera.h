@@ -55,7 +55,7 @@ public:
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
     Vec3 eye, target;
     double fov = 62, roll = 0;
-    Vec3 overhead{0, 0, 1};          // of the picture, before the roll. It leaves the vertical only on a course with paths
+    Vec3 overhead{0, 0, 1};          // of the picture, before the roll. It leaves the vertical only on a course with paths or folds
     // Some trees can't be looked round: one that hides the rider from close to the eye in thick woods,
     // or one that a fallen rider lies under. The host draws the tree at this spot thinner, by 0 to 1.
     double thinX = 0, thinY = 0, thin = 0;
@@ -95,6 +95,7 @@ public:
         over_ = s.up;
         if (!course.paths.empty()) { frameOnPath(s, s.pos, course); return; }
         frame(s, s.pos, course);
+        if (!course.fold.empty()) overhead = course.fold.up(s.pos.x);
     }
 
     // Once a picture. `pos` is the board as drawn, which may lie between two steps of the ride, and
@@ -121,6 +122,7 @@ public:
         if (!course.paths.empty()) { followPath(s, dt); frameOnPath(s, pos, course); return; }
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
+        if (!course.fold.empty()) overhead = course.fold.up(pos.x);  // the sky stays level, and the hill leans in it
     }
 
     // The share of the rider that trees hide, 0 to 1. For tests too. The thinned tree does not count.
