@@ -153,7 +153,8 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          outgoingLight = vec3(InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit) * (1.0 - WornInk(0.0, vWorn, vXY)));
+          float tone = InShade(SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board), open) * min(1.0, lit);
+          outgoingLight = vec3(tone * (1.0 - WornInk(0.0, vWorn, vXY, tone)));
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;
