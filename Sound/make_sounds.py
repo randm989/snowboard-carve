@@ -276,6 +276,24 @@ def cats():
     save('treads', shaped(n, band(250, 1500, 1.5)) * bars + 0.7 * through(grains(n, 400, 0.02, 300, 2000, 0.5, 0), band(300, 2600)) * bars + 0.7 * shaped(n, band(500, 2600, 1.5)) * drift(n, 30, 0.3), 0.13)
 
 
+def quakes():
+    """A mountain on the move: the blow as it lets go, and the ground shaking under it. Most of it is lower than small
+    speakers reach, so both carry some grit an octave or two up, where those still hear it."""
+    def t(s): return np.arange(int(s * RATE)) / RATE
+    x = t(6.5)
+    slide = 2 * np.pi * np.cumsum(41 + 45 * np.exp(-x / 0.2)) / RATE
+    body = np.sin(slide) * np.exp(-x / 1.7) + 0.8 * np.sin(2 * slide + 0.4) * np.exp(-x / 1.3) + 0.6 * np.sin(3 * slide) * np.exp(-x / 0.9)
+    brass = np.tanh(2.2 * body) * np.minimum(1, x / 0.012)
+    crack = shaped(len(x), band(60, 420, 1.5)) * np.exp(-x / 0.16) * 0.5
+    after = shaped(len(x), band(28, 120, 1.5)) * np.minimum(1, x / 0.3) * np.exp(-x / 1.9) * 0.4
+    save('boom', (brass + crack + after) * np.clip((6.5 - x) / 1.2, 0, 1), 0.24)
+    n = 9 * RATE
+    deep = shaped(n, band(26, 62, 2)) * drift(n, 5, 0.35)
+    stone = shaped(n, band(75, 210, 1.5)) * drift(n, 9, 0.6)
+    falls = through(grains(n, 26, 0.09, 90, 420, 0.9, 0.2), band(80, 500, 1.5))
+    save('quake', (deep + 0.6 * stone + 0.4 * falls) * sway(n, 6, 0.16), 0.2)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
@@ -292,3 +310,5 @@ rng = np.random.default_rng(29)
 speed()
 rng = np.random.default_rng(31)
 cats()
+rng = np.random.default_rng(37)
+quakes()

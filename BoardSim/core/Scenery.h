@@ -43,7 +43,7 @@ public:
     Shape shapes[KindCount];
     std::vector<Placement> placements[KindCount];  // the chairs move, so ask chairAt for those
     std::vector<TreePlace> trees;
-    Shape landMesh, cable;
+    Shape landMesh, cable;  // the second has the lifts' cables, and the rock under land that hangs in the air
 
     // A model to stand in place of the shape made here, for models that can't be in this repository. Give it before the first
     // Scenery is made. The bytes are "SHP1", the numbers of corners and indices, 7 floats a corner as in Vertex, and the indices.
@@ -845,6 +845,7 @@ public:
     void buildLand() {
         const double x1 = course.length + hillBeyond, step = std::max(7.0, (course.length + 170) / 110);
         std::vector<double> xs{-hillBehind - 60, -hillBehind - 30}, sides;
+        const bool strip = !course.fold.empty();  // it ends at the hill's own edge and hangs in the air
         const int n = int(std::ceil((x1 + hillBehind) / step));
         for (int i = 0; i <= n; ++i) xs.push_back(-hillBehind + (x1 + hillBehind) * i / n);
         for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) xs.push_back(x1 + past);
@@ -867,14 +868,40 @@ public:
         for (double& y : left) y = -y;
         left.push_back(-hillSide + 0.5);
         right.insert(right.end(), sides.begin(), sides.end());
-        grid(xs, left, -1, int(left.size()) - 1);
-        grid(xs, right, -1, 0);
+        if (strip) hang(xs, x1);
+        else {
+            grid(xs, left, -1, int(left.size()) - 1);
+            grid(xs, right, -1, 0);
+        }
         for (int j = 0; j <= 12; ++j) middle.push_back(-hillSide + j * hillSide / 6);
         std::vector<double> after{x1 - 0.5}, before;
         for (double x : xs) if (x > x1 - 1e-6) after.push_back(x); else if (x < -hillBehind + 1e-6) before.push_back(x);
         before.push_back(-hillBehind + 0.5);
         grid(after, middle, 0, -1);
         grid(before, middle, int(before.size()) - 1, -1);
+    }
+    // The far side of a strip of land: rock, broken off along both edges and hanging down in lumps.
+    void hang(std::vector<double> xs, double x1) {
+        for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) if (x1 + past > xs.back()) xs.push_back(x1 + past);
+        static const double sides[] = {1, 1.012, 0.97, 0.86, 0.66, 0.42, 0.2, 0, -0.2, -0.42, -0.66, -0.86, -0.97, -1.012, -1}, deep[] = {-0.02, 0.1, 0.32, 0.5, 0.72, 0.9, 0.97, 1, 0.97, 0.9, 0.72, 0.5, 0.32, 0.1, -0.02};
+        const auto at = [&](double x, int j) {
+            const double y = sides[j] * hillSide, ends = smooth((x + hillBehind + 62) / 60) * smooth((x1 + farEnd - hillBeyond - x) / 80);
+            const double lumps = 0.45 + 0.8 * noise(x / 46, j * 0.37 + 70) + 0.35 * (noise(x / 13, j * 0.9 + 90) - 0.5);
+            return Vec3{x, y, land(x, std::max(-hillSide, std::min(hillSide, y))) - (deep[j] < 0 ? deep[j] : deep[j] * (1 + 23 * lumps * ends))};
+        };
+        const int across = int(sizeof sides / sizeof *sides);
+        for (size_t i = 0; i + 1 < xs.size(); ++i) for (int j = 0; j + 1 < across; ++j) {
+            const Vec3 a = at(xs[i], j), b = at(xs[i + 1], j), c = at(xs[i], j + 1), d = at(xs[i + 1], j + 1);
+            for (const auto& t : {std::array<Vec3, 3>{a, c, b}, std::array<Vec3, 3>{c, d, b}}) {  // flat faces, like broken rock
+                Vec3 n = cross(t[1] - t[0], t[2] - t[0]);
+                n = n * (1 / std::max(1e-9, length(n)));
+                if (n.z > 0 && j > 1 && j < across - 3) n = n * -1.0;
+                const float tone = float(0.2 + 0.16 * noise((t[0].x + t[1].x) / 9, (t[0].y + t[2].y) / 7 + 50));
+                const unsigned first = unsigned(cable.vertices.size());
+                for (const Vec3& p : t) cable.vertices.push_back({float(p.x), float(p.y), float(p.z), float(n.x), float(n.y), float(n.z), tone});
+                for (unsigned k : {0u, 1u, 2u}) cable.indices.push_back(first + k);
+            }
+        }
     }
     void addLand(double x, double y, double lower) {
         const double e = 1.5;
@@ -955,15 +982,15 @@ public:
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
     void buildTrees() {
-        const double from = -30, to = course.length + 215, across = 160;
-        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / (course.fold.empty() ? 2000 : 4500)));  // folded land is seen whole, and trees are what shows it
+        const double from = -30, to = course.length + 215, across = course.fold.empty() ? 160 : hillSide - Course::halfWidth - 4;
+        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / 2000));
         for (int side : {-1, 1})
             for (double x = from; x < to; x += cell)
                 for (double out = 0; out < across; out += cell) {
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
                     const double tx = x + cell * chance(a, b + 100), off = Course::halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
                     if (byLift(tx, ty, 3)) continue;
-                    if (off > reach - 6) continue;
+                    if (off > (course.fold.empty() ? reach - 6 : hillSide - 1)) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
                     if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
@@ -978,7 +1005,7 @@ public:
         for (int g = 0; g < groups; ++g) {
             const int side = chance(g, 800) < 0.55 ? -1 : 1;
             const double near = chance(g, 801), x = (g + chance(g, 802)) * (course.length + 120) / groups;
-            const double y = Course::halfWidth + (near < 0.4 ? 5 + 12 * chance(g, 803) : 20 + 85 * chance(g, 803));
+            const double y = Course::halfWidth + (near < 0.4 || !course.fold.empty() ? 5 + 12 * chance(g, 803) : 20 + 85 * chance(g, 803));
             const int count = 2 + int(3 * chance(g, 804));
             for (int i = 0; i < count; ++i) {
                 const double size = i ? 0.35 + 0.7 * chance(g, 810 + i) : (near < 0.4 ? 1.0 : 1.6) + 1.3 * chance(g, 805);

@@ -14,6 +14,7 @@ import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/crea
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav'; import engine from '../../Sound/engine.wav'; import treads from '../../Sound/treads.wav';
 import recorded from 'voices';
+import quake from '../../Sound/quake.wav'; import boom from '../../Sound/boom.wav';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
@@ -25,7 +26,7 @@ const LOOPS = [
   { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
-const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
+const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
 
@@ -161,11 +162,11 @@ export function hear(v, beside = []) {
 export function around(v, share = 1) {
   if (!beds.length) return;
   beds.forEach((b, i) => b.out.gain.setTargetAtTime(v[i] * share, ctx.currentTime, 0.03));
-  beds[2].side.pan.setTargetAtTime(v[3], ctx.currentTime, 0.1);
-  const t = ctx.currentTime, first = 5 + PASSERS.length * 4;
-  dull.frequency.setTargetAtTime(v[4], t, 0.1);
+  beds[2].side.pan.setTargetAtTime(v[BEDS.length], ctx.currentTime, 0.1);
+  const t = ctx.currentTime, from = BEDS.length + 2, first = from + PASSERS.length * 4;
+  dull.frequency.setTargetAtTime(v[BEDS.length + 1], t, 0.1);
   near.forEach((n, i) => {
-    const [loud, side, speed, cut] = v.subarray(5 + i * 4, 9 + i * 4);
+    const [loud, side, speed, cut] = v.subarray(from + i * 4, from + 4 + i * 4);
     n.out.gain.setTargetAtTime(loud * share, t, 0.03); n.side.pan.setTargetAtTime(side, t, 0.05); n.source.playbackRate.setTargetAtTime(speed, t, 0.1); n.far.frequency.setTargetAtTime(cut, t, 0.1);
   });
   for (let i = 0; i < v[first]; i++) {

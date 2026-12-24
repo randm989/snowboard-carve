@@ -95,7 +95,7 @@ public:
         over_ = s.up;
         if (!course.paths.empty()) { frameOnPath(s, s.pos, course); return; }
         frame(s, s.pos, course);
-        if (!course.fold.empty()) overhead = course.fold.up(s.pos.x);
+        if (!course.fold.empty()) overhead = course.fold.up(s.pos.x, s.pos.y);
     }
 
     // Once a picture. `pos` is the board as drawn, which may lie between two steps of the ride, and
@@ -122,7 +122,7 @@ public:
         if (!course.paths.empty()) { followPath(s, dt); frameOnPath(s, pos, course); return; }
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
-        if (!course.fold.empty()) overhead = course.fold.up(pos.x);  // the sky stays level, and the hill leans in it
+        if (!course.fold.empty()) overhead = course.fold.up(pos.x, pos.y);  // the sky stays level, and the hill leans in it
     }
 
     // The share of the rider that trees hide, 0 to 1. For tests too. The thinned tree does not count.

@@ -126,7 +126,7 @@ private:
         x_ = s.pos.x + s.vel.x * on;
         y_ = s.pos.y + s.vel.y * on;
         yaw_ = s.yawRate;
-        const Vec3 down = onPlane({0, 0, -1}, s.up);
+        const Vec3 down = onPlane(c_.fold.empty() ? Vec3{0, 0, -1} : c_.fold.down(s.pos.x, s.pos.y), s.up);
         load_ += (clamp(s.load, 4, 25) - load_) * dt / 0.48;  // over bumps it rides the average
         // How fast the body is rolling against the snow, which counts a bank tipping under it too.
         const double moves = o_.quickFeet * (1 - 0.5 * ice_);  // feet slip on ice
@@ -258,6 +258,8 @@ private:
             else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
         }
         wantSpeed *= clamp(1.2 - 0.1 * trees, 0.729, 1);
+        // Land that climbs ahead takes the speed by itself, and it takes speed to get up it.
+        if (!c_.fold.empty()) for (double d = 0; d < 90; d += 10) if (const Vec3 away = c_.fold.down(x_ + d, lane(x_ + d)); onPlane(away, c_.sample(x_ + d, lane(x_ + d)).normal).x < 0.12) { wantSpeed = 99; break; }
         if (halt) wantSpeed = 0;
         if (hit_ < 1e8 && hit_ > v_ * 0.6) wantSpeed = std::min(wantSpeed, std::max(7.31, std::sqrt(2 * slow * std::max(0.0, hit_ - 2))));
     }

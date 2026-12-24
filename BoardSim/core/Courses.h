@@ -59,7 +59,7 @@ inline constexpr Level levels[] = {
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom, Rating::Black},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
-    {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The valley stands up, rolls over your head and lies down again under your board.", levels_::folding, Rating::Open},
+    {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up, flips over and rolls into a tube. You ride all of it.", levels_::folding, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 inline constexpr int courseCount = int(CourseId::Folding) + 1;  // the highest id and one more, because some may be missing
@@ -157,7 +157,7 @@ public:
             }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
-        fold.set(l_.folds, l_.swells, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
+        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, 42, -12, 50, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -48, -20, -48, -1, 5, 4, snow); lift_[0].open = false; }
@@ -353,7 +353,7 @@ public:
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
-        if (!fold.empty()) { g.down = fold.down(x); g.turns = fold.turns(x); }
+        if (!fold.empty()) { const Folding::Felt f = fold.felt(x, y); g.down = f.pull.back()({0, 0, -1}); g.turns = f.turns; g.curls = f.curls; }
         return g;
     }
     Ground start() const { return sample(0, startY); }

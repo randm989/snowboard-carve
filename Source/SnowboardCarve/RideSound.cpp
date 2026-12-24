@@ -86,7 +86,7 @@ void URideSoundPlayer::BeginPlay()
 	Sideways = NewObject<USoundAttenuation>(this);
 	Sideways->Attenuation.bAttenuate = false;
 	Sideways->Attenuation.bSpatialize = true;
-	for (const TSoftObjectPtr<USoundBase>* Bed : {&Set->Breeze, &Set->Pines, &Set->Lift})
+	for (const TSoftObjectPtr<USoundBase>* Bed : {&Set->Breeze, &Set->Pines, &Set->Lift, &Set->Quake})
 	{
 		UAudioComponent* Loop = nullptr;
 		if (USoundBase* Made = LoadLoop(*Bed))
@@ -119,7 +119,7 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Passers.Add(Loop);
 	}
-	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck, &Set->Sift, &Set->Tumbled, &Set->Thumped})
+	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck, &Set->Sift, &Set->Tumbled, &Set->Thumped, &Set->Boom})
 	{
 		Voices.Add(Voice->LoadSynchronous());
 	}

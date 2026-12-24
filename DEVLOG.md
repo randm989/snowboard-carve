@@ -310,14 +310,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** The log of that start showed 54 seconds, not 15. 24 of them went to a storage server that Unreal starts for big teams. The game now keeps those files in a plain folder. Every earlier check had been a second start in a row, when the server took 2 seconds, so nobody had noticed.
 
-## 25. A valley that folds
+## 25. A mountain that folds
 
-- What: The Fold, a run where the valley ahead stands up, rolls over your head, twists and closes into a tube, and is flat again when you get there.
+- What: The Fold, a run where the mountain ahead slowly stands on end, comes over the top, twists and rolls into a tube, and you ride all of it.
 - Why: the designer wanted the world to bend as you travel through it: big moves far off, small ones near, with time to adjust while you look.
 - The trick is that the hill never moves. The ride, the tracks and the trees stay on an ordinary slope, and only the drawing is bent, like a strip of paper held still under the board. So nothing in the physics had to learn about moving ground, and nobody can fall through it.
-- Leaning ground is felt all the same. When the snow under you has really turned by nine degrees, that is the same as gravity pulling nine degrees the other way, so that is what the board gets.
-- It only moves when you do. Stop, and the world stops with you.
-- Surprise: in the first pictures the land overhead was there and could hardly be seen, because the ink fades to mist with distance. Clear air, twice the trees and a shadow on whatever hangs upside down made it read.
+- **What went wrong.** The first version had the valley fold and unfold all the time, and lie flat again before you reached it. We had read "small changes near the rider" as "nothing left of it near the rider". The verdict: awesome far off, but too quick, so it looked like a cartoon, and fake, because it undid itself. What was meant was that the *speed* of the change dies down near you, so you can see what is coming.
+- The second version has three moves in the whole run. Each takes about 20 seconds, starts with one deep blow and rumbles until it settles. Then it stays, and it is the next thing you ride. For every metre you ride the far end now moves 2 metres, not 18.
+- A dead end on the way: great waves and a downhill coil, all with true gravity. Fine to ride and dull to look at, because a slope that goes down is below the edge of the hill in front of you. What fills the picture has to go up, and nobody can snowboard up a wall. So on this mountain down is wherever the snow is, and the sky turns instead.
+- The tube is honest, though: ride up its side and it pulls you back.
+- Surprise: in the first pictures the land overhead was there and could hardly be seen, because the ink fades to mist with distance. Clear air and a shadow on whatever hangs upside down made it read.
 
 ## Say this carefully
 
