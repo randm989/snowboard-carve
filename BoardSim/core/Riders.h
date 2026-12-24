@@ -134,6 +134,7 @@ public:
 
     void setLight(const Daylight& day, const ShadeMap* shade) { day_ = day; shade_ = shade; }
     const std::vector<std::unique_ptr<Person>>& people() const { return people_; }
+    const State& playerState() const { return me_; }
 
     // On the open mountain the player's line stays when the ride is over. Call it before the ride is lost;
     // reset does so by itself.

@@ -1,6 +1,8 @@
 #include "RideSound.h"
 
 #include "Components/AudioComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -41,6 +43,14 @@ namespace
 			}
 		}
 		return Made;
+	}
+
+	/** A line somebody can say, imported by Sound/import_sounds.py. */
+	FSoftObjectPath Recording(int32 Line, int32 Voice)
+	{
+		FString Name = UTF8_TO_TCHAR(board::Voices::clip(Line, Voice).c_str());
+		Name[0] = FChar::ToUpper(Name[0]);
+		return FSoftObjectPath(TEXT("/Game/SoundPicked/Voices/") + Name + TEXT(".") + Name);
 	}
 }
 
@@ -107,6 +117,56 @@ void URideSoundPlayer::BeginPlay()
 		Voices.Add(Voice->LoadSynchronous());
 	}
 	check(Beds.Num() == board::Ambience::BedCount && Voices.Num() == board::Ambience::VoiceCount);
+
+	TArray<FSoftObjectPath> Lines;
+	for (int32 Line = 0; Line < board::voiceLineCount; ++Line)
+	{
+		for (int32 Voice = 0; Voice < board::voicesEach; ++Voice)
+		{
+			const FSoftObjectPath Path = Recording(Line, Voice);
+			if (FPackageName::DoesPackageExist(Path.GetLongPackageName()))
+			{
+				Lines.Add(Path);
+			}
+		}
+	}
+	if (Lines.Num() > 0)
+	{
+		Recordings = UAssetManager::GetStreamableManager().RequestAsyncLoad(Lines); // in the background, so that nobody's first word holds up the ride
+	}
+}
+
+void URideSoundPlayer::Speak(const board::Voices& Talk, bool bInMenu)
+{
+	const bool bHush = Talk.stopped != Stopped;
+	Stopped = Talk.stopped;
+	const float Volume = bInMenu ? 0.0f : GetVolume() * GetDefault<URideSound>()->Talk * static_cast<float>(board::Voices::gain);
+	for (int32 Index = 0; Index < board::Voices::slotCount; ++Index)
+	{
+		const board::Voices::Slot& Slot = Talk.slots[Index];
+		const bool bNew = Slot.serial != Spoken[Index];
+		Spoken[Index] = Slot.serial;
+		if ((bHush || bNew) && Speaking[Index].IsValid())
+		{
+			Speaking[Index]->FadeOut(0.1f, 0.0f);
+			Speaking[Index].Reset();
+		}
+		const float Loud = static_cast<float>(Slot.loud) * Volume;
+		if (bNew && !bHush && Loud > 0.0f)
+		{
+			if (USoundBase* Line = Cast<USoundBase>(Recording(Slot.line, Slot.voice).ResolveObject()))
+			{
+				Speaking[Index] = UGameplayStatics::SpawnSoundAtLocation(this, Line, Beside(Slot.pan), FRotator::ZeroRotator, Loud, static_cast<float>(Slot.pitch), 0.0f, Sideways);
+			}
+		}
+		if (UAudioComponent* Voice = Speaking[Index].Get())
+		{
+			Voice->SetVolumeMultiplier(FMath::Max(Loud, 0.001f)); // a sound at nothing at all is ended
+			Voice->SetWorldLocation(Beside(Slot.pan));
+			Voice->SetLowPassFilterEnabled(true);
+			Voice->SetLowPassFilterFrequency(static_cast<float>(Slot.cutoff));
+		}
+	}
 }
 
 void URideSoundPlayer::Surround(const board::Course& Course, const AScenery& InScenery)

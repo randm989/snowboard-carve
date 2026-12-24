@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
 #include "SoundFeel.h"
+#include "Voices.h"
 #include "RideSound.generated.h"
 
 class AScenery;
 class UAudioComponent;
+struct FStreamableHandle;
 class USoundAttenuation;
 class USoundBase;
 
@@ -19,6 +21,8 @@ class URideSound : public UDeveloperSettings
 	GENERATED_BODY()
 
 public:
+	/** Loudness of what other people say, against everything else. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Talk = 1.0f;
 	/** Loudness of everything. */
 	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 2)) float Volume = 0.8f;
 
@@ -117,6 +121,8 @@ public:
 	void Hear(std::vector<board::Other> Others);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
 	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
+	/** What the other people are saying. Once a frame, behind a menu too, where they fall silent. */
+	void Speak(const board::Voices& Voices, bool bInMenu);
 	/** How loud everything is now, settings and mute included. */
 	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 
@@ -142,4 +148,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
 	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
 	TArray<TWeakObjectPtr<UAudioComponent>> Ringing;
+
+	TSharedPtr<FStreamableHandle> Recordings; // keeps every spoken line in memory. There are none in a copy of the public repository
+	TWeakObjectPtr<UAudioComponent> Speaking[board::Voices::slotCount];
+	int32 Spoken[board::Voices::slotCount] = {}; // serial of the line in each
+	int32 Stopped = 0;
 };

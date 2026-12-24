@@ -7,6 +7,7 @@
 //
 // How a host runs it, once a frame:
 //     voices.update(riders, state, dt);      after Riders::draw, before riders.events is cleared
+//     voices.reset();                        after Riders::reset and Riders::restored
 //     for each of voices.slots: a new `serial` means play that clip from its start; loud, pan, pitch and
 //     cutoff hold for the clip while it plays. A clip that has no recording is simply not heard.
 #pragma once
@@ -44,6 +45,7 @@ public:
         double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
         double left = 0;                // s until it is over, or a little more
     };
+    static constexpr double gain = 0.9;  // against the other sounds
     static constexpr int slotCount = 2;  // an answer may start before the question has quite died away
     Slot slots[slotCount];
     int stopped = 0;  // goes up when everybody has to stop at once: the player was put somewhere else

@@ -21,6 +21,7 @@
 #include "../core/Scenery.h"
 #include "../core/SoundFeel.h"
 #include "../core/Tracks.h"
+#include "../core/Voices.h"
 #include "pretend.h"
 #include <memory>
 using namespace board;
@@ -58,6 +59,7 @@ static std::unique_ptr<Riders> riders;
 static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
+static Voices voices;
 static double out[64];
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
@@ -110,7 +112,7 @@ static void resetRide() {
     coach.reset();
     animator.reset();
     life->reset(sim.s);
-    riders->reset(sim.s, lessons.current() >= 0);
+    riders->reset(sim.s, lessons.current() >= 0); voices.reset();
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -132,7 +134,7 @@ static void returnToSpot() {
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
     sound.reset();
     life->restored();
-    riders->restored(sim.s);
+    riders->restored(sim.s); voices.reset();
     ghosts.returned(clock_);
     coach.reset();
     if (sim.s.pos.x <= course->length) finish = 0;
@@ -146,10 +148,10 @@ EXPORT(lookAt) void lookAt(int number, double x, double speed) {
     place(x, y, {1, (course->trackCentre(x + 1) - y), 0}, speed);
     partway = true;
     facing = sim.s.heading;
-    riders->reset(sim.s);
+    riders->reset(sim.s); voices.reset();
     if (pretend) pretend->gather(sim.s);
 }
-EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); }
+EXPORT(standAt) void standAt(double x, double y) { place(x, y, {0, 1, 0}, 0); life->reset(sim.s); riders->reset(sim.s); voices.reset(); }
 EXPORT(quietSpot) const double* quietSpot(int i) { return &theMountain().quiet[size_t(i)].x; }  // x, y, z, room
 EXPORT(levelKey) const char* levelKey(int i) { return levels[i].key; }
 EXPORT(levelNumber) int levelNumber(int i) { return i < levelCount ? int(levels[i].id) + 1 : 0; }
@@ -261,6 +263,16 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     air->heard.clear();
     return said;
 }
+// What the other people are saying: how often everybody was stopped, then for each voice at once a number that goes
+// up with every new line, which recording it is, how loud, pan, pitch and how dull.
+EXPORT(speech) const double* speech() {
+    static double said[1 + Voices::slotCount * 6];
+    double* p = said;
+    *p++ = voices.stopped;
+    for (const Voices::Slot& s : voices.slots) for (double v : {double(s.serial), double(s.line * voicesEach + s.voice), s.loud * Voices::gain, s.pan, s.pitch, s.cutoff}) *p++ = v;
+    return said;
+}
+EXPORT(clipName) const char* clipName(int clip) { static std::string name; name = Voices::clip(clip / voicesEach, clip % voicesEach); return name.c_str(); }
 EXPORT(snowCells) const Snow::Cell* snowCells() { return snow.cells.data(); }
 EXPORT(snowDirtyFrom) int snowDirtyFrom() { return snow.dirtyFrom; }
 EXPORT(snowDirtyTo) int snowDirtyTo() { return snow.dirtyTo; }
@@ -610,7 +622,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
         Vec3 at, way;
         double speed = 0;
         placed = company.find(int(c.who), at, way, speed);
-        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); animator.reset(); coach.reset(); }
+        if (placed) { at = company.beside(*course, at, way, 0); spots.clear(); place(at.x, at.y, way, speed); partway = true; facing = sim.s.heading; riders->reset(sim.s); voices.reset(); animator.reset(); coach.reset(); }
     } else placed = false;
     if (c.friends == ui::Commands::Leave) { pretend.reset(); company.clear(); }
     if (c.friends == ui::Commands::Host || c.friends == ui::Commands::Join) { pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]); pretend->gather(sim.s); }
@@ -729,7 +741,8 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
     ghosts.draw(riders->mesh, {x, y, z}, dt);
-    riders->events.clear();  // nobody speaks yet
+    voices.update(*riders, sim.s, dt);
+    riders->events.clear();
 }
 EXPORT(ridersVertices) const float* ridersVertices() { return &riders->mesh.vertices[0].x; }  // as for life
 EXPORT(ridersCast) const float* ridersCast() { return riders->cast.vertices.empty() ? nullptr : &riders->cast.vertices[0].x; }  // only casts shadows
