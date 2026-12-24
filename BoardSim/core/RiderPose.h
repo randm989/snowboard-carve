@@ -406,6 +406,7 @@ private:
                 const double turn = paddle_ + (i ? 2.7 : 0);
                 h = h + (Vec3{which * 0.46 + 0.24 * toNose * std::cos(turn), 0.20 + 0.24 * toToes * std::cos(turn), 0.10 + 0.27 * std::sin(turn)} - h) * smooth(works / 0.6);
             }
+            if (s.airborne && tune.airTwist > 0) h.z -= 0.34 * clamp(std::fabs(s.shifty) / tune.airTwist, 0, 1);  // low when wound against the board, or one stands up behind the head
             if (!s.airborne) h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
             const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));

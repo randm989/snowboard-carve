@@ -147,9 +147,8 @@ public:
 	/** How hard the ground shakes while the land changes its shape, 0 to 1. */
 	double GetShaking() const { return Around ? Around->shaking : 0.0; }
 	/** How loud everything is now, settings and mute included. */
-	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
+	float GetVolume() const { return GetDefault<URideSound>()->Volume * Loudness; }
 
-	bool bMuted = false;
 	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
 
 private:

@@ -142,7 +142,7 @@ The model itself is not in this repository.
 - It follows where the rider is going and rides over small chop. Snow and huts lift it, and it steps round the rider when a tree would come between.
 - Some trees can't be stepped round, in thick woods or when a fallen rider lies under one. `thinX`, `thinY` and `thin` name the tree the host should draw thinner, one at a time and starting a moment before it covers the rider.
 - A fallen rider stays in the middle.
-- `style` picks one of six cameras, each a pair of `Shot`s: one for open country and one for tight places. `Shot::foot` says how low in the picture the board stands, and the camera tilts to keep it there. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Middle` is the framing before this one and `Steady` the first camera, both kept to compare with.
+- `style` picks one of six cameras, each a pair of `Shot`s: one for open country and one for tight places. `Shot::foot` says how low in the picture the board stands, and the camera tilts to keep it there. In a jump the board rises to `aloft` at least, so all of it stays in the picture while it turns, and it goes back down after the landing. The player changes it in Settings or while riding, with C or left and right on the d-pad. `Middle` is the framing before this one and `Steady` the first camera, both kept to compare with.
 
 `tests/test_camera.cpp` watches scripted rides through all six, and measures how much of the picture is snow ahead of the board and behind it. Add `report` for a table of what each one shows. Run it from the repository root:
 
@@ -158,7 +158,7 @@ The model itself is not in this repository.
 
 ## Forward and back, and soft snow
 
-`core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. Pushing up goes to the front foot for as long as the board points within about 60 degrees of that way, so the tail can be flicked about with the stick held up. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. The older way, across the board, is a setting, and V or Triangle changes it during a ride. `tests/test_stick.cpp` checks both.
+`core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. Pushing up goes to the front foot for as long as the board points within about 60 degrees of that way, so the tail can be flicked about with the stick held up. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. Players can also swap the two sticks in Settings, feet on the left and lean on the right. The host then reads the other stick and sets `StickLean::swapped`. Write every text for the usual sticks: `worded()` swaps the names. The older way, across the board, is a setting. No button changes it during a ride. `tests/test_stick.cpp` checks both.
 
 `Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
 
@@ -238,9 +238,9 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 9 and 0 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New features" in Settings, which the pause menu leads to. No key or button switches them during a ride, or changes any other setting but the camera, so that none is hit by accident (Josh, 2026-12-24). They are not saved, and riding with friends they are always on.
 
-- **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
+- **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, for the faster ride the same (`ridePace` stays), and for the triggers `TriggerFeel::pastLean` with `edges()`.
 
 ## Browser page

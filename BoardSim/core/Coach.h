@@ -222,6 +222,10 @@ private:
     }
 
     void say() {
+        write();
+        if (stick) advice_.line = stick->worded(advice_.line);
+    }
+    void write() {
         const double size = std::max(std::fabs(advice_.lean), std::fabs(advice_.feet));
         if (advice_.kind == Advice::Fore) {
             const double more = -advice_.fore;

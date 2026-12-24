@@ -50,6 +50,7 @@ public:
     double fastFrom = 6, fastBy = 22;  // m/s
     double wider = 14;         // degrees more at full speed
     double nearer = 0.10;      // share of the height and distance given up for it
+    double aloft = 0.50;       // where the board may stand at most in a jump: higher in the picture, with all of it and the landing in view
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
@@ -86,6 +87,7 @@ public:
         judge(s, course);
         held_ = wanted_;
         tight_ = {held_, 0};
+        aloft_ = {};
         swingTo_ = swingFor(s.pos, course, 0);
         swing_ = {swingTo_, 0};
         lift_ = {liftFor(s.pos, course), 0};
@@ -237,6 +239,10 @@ private:
         if (under_) held_ = std::max(0.0, held_ - 1.5 * dt);  // and there is no room to stand back
         tight_.to(held_, under_ ? 0.6 : held_ > tight_.at ? 1.4 : 2.6, dt);
 
+        // Bumps are over before it stirs.
+        const double jumps = up && s.airborne ? ease(s.airTime / 0.18) : 0;
+        aloft_.to(jumps, jumps > aloft_.at ? 0.22 : 0.6, dt);
+
         const Shot shot = now();
         if (up && flat > 0.5) {
             // Where the ride is going, not where the board points. Slowly at a crawl, when that means little.
@@ -319,13 +325,15 @@ private:
         tightness = tight_.at;
     }
     bool under_ = false;
+    Spring aloft_;     // 0 on the snow to 1 well into a jump
     double near_ = 1;  // how much of the way to where the eye would like to be is clear
 
     Shot now() const {
         const Pair& pair = shots[style < Steady ? style : Middle];
         const double t = tight_.at, d = ease(down_), fast = ease((speed_ - fastFrom) / (fastBy - fastFrom)) * (1 - d), close = 1 - nearer * fast;
         const auto of = [&](double Shot::*m) { return mix(mix(pair.open.*m, pair.tight.*m, t), fallen.*m, d); };
-        return {of(&Shot::back) * close, of(&Shot::up) * close, of(&Shot::foot), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look)};
+        const double foot = of(&Shot::foot);
+        return {of(&Shot::back) * close, of(&Shot::up) * close, mix(foot, std::min(foot, aloft), aloft_.at), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look)};
     }
 
     // Behind a spot, turned `swing` round it.

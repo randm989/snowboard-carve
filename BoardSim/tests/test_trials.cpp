@@ -117,14 +117,15 @@ int main() {
     menu.startRide(1);
     for (int i = 0; i < 60; ++i) step(0);
     CHECK(menu.trials().off() == out, "they start as the game is meant to be");
-    step(0, "One");
-    CHECK(!menu.trials().on[Trials::Weight] && !menu.paused(), "1 switches the first while riding");
-    step(0, "One");
-    CHECK(menu.trials().off() == out, "and back");
+    const std::string kept = menu.save();
+    for (const char* key : {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero", "V", "M"}) step(0, key);
+    step(ui::Triangle);
+    CHECK(menu.trials().off() == out && menu.save() == kept && !menu.paused(), "no key or button changes a setting while riding");
     step(ui::Options);
-    step(ui::Up); step(ui::Up); step(ui::Cross);  // round to the last row, and "New changes" above it
+    step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, and Settings above them
+    step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
     step(ui::Down); step(ui::Cross);
-    CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "and the pause menu switches the second");
+    CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "Settings switches the second, from the pause menu");
     menu.draw(view, 16.0 / 9);
     friends.stage = ui::FriendsView::Hosting;
     step(0);

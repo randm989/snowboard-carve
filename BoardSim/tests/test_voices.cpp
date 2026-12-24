@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
 
     // A fall with somebody near.
     int asked = 0, answered = 0, stopped = 0, tries = 0;
-    for (unsigned seed = 1; seed <= 72; ++seed) {
+    for (unsigned seed = 1; seed <= 180; ++seed) {
         Hill h(seed % 2 ? CourseId::BunnyHill : CourseId::LongCarve, seed);
         h.tell = tell;
         h.go(6 + seed % 24);

@@ -664,11 +664,6 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return;
 	}
-	if (Player->WasInputKeyJustPressed(EKeys::M))
-	{
-		Sound->bMuted = !Sound->bMuted;
-	}
-
 	const auto Keys = [&](FKeyAxis& Axis, const FKey& Negative, const FKey& Positive, double Release)
 	{
 		if (Player->WasInputKeyJustPressed(Negative))
@@ -860,6 +855,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
+		LeanAim.swapped = Ui.settings.swapSticks;
 		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Sim.step(Input, Ground, Hill, StepSeconds);
