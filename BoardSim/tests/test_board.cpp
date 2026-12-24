@@ -299,7 +299,8 @@ int main() {
       CHECK(hard.peak > some.peak && some.peak > lots.peak && some.after > hard.after + 0.05, "half a metre onto packed, medium and deep snow: %.1f, %.1f and %.1f g, hardest after %.2f, %.2f and %.2f s", hard.peak, some.peak, lots.peak, hard.after, some.after, lots.after);
       CHECK(hard.light > 0.95 && some.light < 0.85 && some.sank > 1.8 * some.s.sink, "medium snow lifts the rider back up: %.2f m deep, then %.2f g, then rides %.2f m deep", some.sank, some.light, some.s.sink); }
     { const auto a = drop(0.2, 0.15, 6); CHECK(a.sank > a.s.sink + 0.03 && a.light < 0.95, "even a 15 cm drop has some give: %.2f m deep, settling at %.2f", a.sank, a.s.sink); }
-    { const auto hard = drop(0, 2, 6), dust = drop(0.05, 2, 6), lots = drop(0.45, 2, 6); CHECK(hard.s.fall == Fall::Crumpled && dust.s.fall == Fall::Crumpled && lots.s.fall == Fall::None, "two metres down: packed %s, a dusting %s, deep %s at %.1f g", name(hard.s.fall), name(dust.s.fall), name(lots.s.fall), lots.peak); }
+    { const auto hard = drop(0, 4, 6), dust = drop(0.05, 4, 6), lots = drop(0.45, 4, 6), low = drop(0, 2.5, 6); CHECK(hard.s.fall == Fall::Crumpled && dust.s.fall == Fall::Crumpled && lots.s.fall == Fall::None, "four metres down: packed %s, a dusting %s, deep %s at %.1f g", name(hard.s.fall), name(dust.s.fall), name(lots.s.fall), lots.peak);
+      CHECK(low.s.fall == Fall::None, "and the legs hold two and a half onto packed, %.1f g", low.peak); }
 
     std::printf("\nCourses\n");
     struct Trip { State s; double t, air; int jumps; bool metal; };

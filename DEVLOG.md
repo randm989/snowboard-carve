@@ -226,6 +226,8 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
 - The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line (`42584d6`).
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
+- Then the designer rode it: the legs buckled under loads a rider should take, and the jump button was good for staying off the flat on top. Two changes came of it. The legs now hold 35% more, 8.8 g. That sounds small, but it doubles the drop they survive on packed flat snow, from 1.6 m to 3.2 m.
+- Measuring small halfpipe jumps showed the jump was less useful than it felt. The push went square to the wall, so it threw the rider too far down into the pipe, with the board still pointing up the wall. Of 288 scripted jumps 232 landed on the wall, but only 8 with the board pointing where it was going, and 89 rode away. Now the legs push only as far out as the wall needs, and the board turns over to point down it: all 288 land on the wall, 280 of them straight, and 272 ride away.
 
 ## 17. A jump button
 
