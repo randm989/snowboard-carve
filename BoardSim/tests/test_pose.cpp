@@ -286,7 +286,7 @@ int main() {
     // a moment. A friend's figure, which only sees the ride, does too.
     {
         int falls = 0, never = 0, again = 0, uphill = 0, jumped = 0, friends = 0, apart = 0, askew = 0, propped = 0, backs = 0;
-        double longest = 0;
+        double taking = 0, longest = 0;
         for (board::CourseId id : {board::CourseId::BunnyHill, board::CourseId::BoarderCross, board::CourseId::TreeRun}) {
             const board::Course course(id);
             for (int k = 0; k < 24; ++k) {
@@ -329,7 +329,7 @@ int main() {
                     }
                     if (down >= 0) holdsTogether(rider, "getting up");
                     rider.holdBack(sim.s, dt);
-                    if (down >= 0 && up < 0 && sim.s.fall == board::Fall::None) { up = i; longest = std::max(longest, (i - down) * dt - 2); }
+                    if (down >= 0 && up < 0 && sim.s.fall == board::Fall::None) { up = i; longest = std::max(longest, (i - down) * dt - 2); taking += (i - down) * dt - 2; }
                     fell = fell || (up >= 0 && sim.s.fall != board::Fall::None);
                 }
                 if (down < 0) continue;
@@ -345,6 +345,7 @@ int main() {
             }
         }
         check(falls > 60 && never == 0, std::to_string(never) + " of " + std::to_string(falls) + " never got up");
+        check(taking / falls < 5, "getting up takes " + std::to_string(taking / falls) + " s on average, and it should be brisk");
         check(longest < 12, "getting up took " + std::to_string(longest) + " s");
         check(again <= 2, std::to_string(again) + " fell again within 2 s without touching anything");
         check(askew == 0, std::to_string(askew) + " did not land pointing down the hill with the usual foot in front");
