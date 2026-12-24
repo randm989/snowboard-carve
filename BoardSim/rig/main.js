@@ -8,6 +8,7 @@ import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
+import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
 import { hear, around, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
@@ -58,6 +59,24 @@ kept.forEach((model, i) => { if (!model) return; const b = Uint8Array.from(atob(
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
+// The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
+const thinned = { value: new THREE.Vector3() };
+const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned },
+  vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
+    #undef saturate
+    ${HLSL} ${bulbSource}
+    void main() {
+      vec3 foot = instanceMatrix[3].xyz; vec4 p = viewMatrix * instanceMatrix * vec4(position, 1.0); vec2 spot = vec2(-foot.z, foot.x);
+      float away = length(p.xyz); p.xyz *= 1.0 - min(0.15, 0.5 * away) / away; // in front of the twig it hangs on
+      p.xy += which.xy * BulbReach(away, BulbDusk(wash, night)); corner = which.xy;
+      paint = BulbColour(which.z, spot) * BulbGlow(which.z, spot, seconds) * (distance(foot.xz, thinned.xy) < 0.3 ? 1.0 - 0.8 * thinned.z : 1.0);
+      gl_Position = projectionMatrix * p;
+    }`,
+  fragmentShader: `uniform float wash, night; varying vec2 corner; varying vec3 paint;
+    #undef saturate
+    ${HLSL} ${bulbSource}
+    void main() { vec2 laid = BulbPaint(length(corner), BulbDusk(wash, night)); gl_FragColor = vec4(paint * laid.x, laid.y); }` });
 function shadows() { // of the land and the trees, which never move
   shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
@@ -109,8 +128,6 @@ function geometry(m, scale) {
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
 let gates = [];
-// The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
-const thinned = { value: new THREE.Vector3() };
 // Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
 const rimed = { value: 0 };
 // `frost` is the tone of a coated branch. A whole tree in it would vanish against the snow, so the simple
@@ -266,6 +283,30 @@ function beside() {
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
   world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
 }
+// Christmas lights, from core/TreeLights.h. #month=12 shows them all year, and any other number takes them down.
+const bulbs = new THREE.Group(); scene.add(bulbs);
+const MONTH = +(new URLSearchParams(location.hash.slice(1)).get('month') ?? new Date().getMonth() + 1);
+const strings = []; // a mesh for each kind of tree, made when first needed
+function string(kind) {
+  const n = sim.bulbCount(kind), at = new Int16Array(sim.memory.buffer, sim.bulbList(kind), n * 3), pos = [], which = [], idx = [], g = new THREE.BufferGeometry();
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < 4; c++) { pos.push(at[i * 3 + 1] / 100, at[i * 3 + 2] / 100, -at[i * 3] / 100); which.push(c & 1 ? 1 : -1, c & 2 ? 1 : -1, i); }
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('which', new THREE.Float32BufferAttribute(which, 3)); g.setIndex(idx);
+  return g;
+}
+function hangLights() {
+  bulbs.children.forEach(m => m.dispose()); bulbs.clear();
+  const count = sim.litTrees(MONTH), all = doubles(sim.litList(), count * 6).slice(), one = new THREE.Matrix4();
+  for (let kind = 0; sim.bulbCount(kind); kind++) {
+    const mine = []; for (let i = 0; i < all.length; i += 6) if (all[i + 5] === kind) mine.push(all.subarray(i, i + 6));
+    if (!mine.length) continue;
+    const mesh = new THREE.InstancedMesh(strings[kind] ??= string(kind), bulbInk, mine.length);
+    mine.forEach(([x, y, z, yaw, k], n) => mesh.setMatrixAt(n, one.compose(conv(x, y, z), turned.setFromAxisAngle(WORLD_UP, -yaw), sized.set(k, k, k))));
+    mesh.frustumCulled = false; bulbs.add(mesh);
+  }
+}
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 life.mesh.castShadow = true;
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
@@ -277,6 +318,7 @@ function buildCourse() {
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
   const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
   lightAsked = false; light(sim.lightFor(id)); $('light').selectedIndex = lightId;
+  hangLights();
   if (open) { props(true); return; }
   const length = sim.courseLength();
   const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
@@ -579,7 +621,7 @@ const setPad = p => {
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, 0], buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = {
+if (location.hash.includes('manual')) window.rig = { bulbs,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

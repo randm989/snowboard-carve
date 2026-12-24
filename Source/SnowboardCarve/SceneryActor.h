@@ -56,6 +56,8 @@ public:
 private:
 	void AddShapes(bool bLiveShadows);
 	void AddTrees();
+	/** Christmas lights, in December by this PC's clock. -lights shows them all year and -nolights never. */
+	void HangLights(const board::Course& Course);
 	void MoveChairs();
 	void SendShade();
 	/** Everything the light changes but the standing shadows. */
@@ -87,6 +89,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Ink;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Thinned; // stands in for the tree that hides the rider
 	FVector2D ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);		   // metres

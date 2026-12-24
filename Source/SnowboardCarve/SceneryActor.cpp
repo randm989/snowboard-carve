@@ -25,6 +25,7 @@
 #include "Scarves.h"
 #include "ShapeMesh.h"
 #include "SnowCover.h"
+#include "TreeLights.h"
 
 namespace
 {
@@ -157,6 +158,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
 		AddTrees();
 	}
+	HangLights(Course);
 	Snow->SetSteps(board::lightLevels[LightLevel].snowSteps);
 	int32 Number = board::lightFor(Course.id);
 	const bool bAsked = FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
@@ -205,6 +207,11 @@ void AScenery::Shine(const board::Daylight& To)
 		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Day.mist));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
+	}
+	if (Bulbs)
+	{
+		Bulbs->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
+		Bulbs->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 	}
 	if (Falling)
 	{
@@ -440,6 +447,39 @@ void AScenery::AddTrees()
 		{
 			AddCopies(Mesh, Places[Kind]);
 		}
+	}
+}
+
+void AScenery::HangLights(const board::Course& Course)
+{
+	const bool bUp = board::TreeLights::season(FDateTime::Now().GetMonth()) || FParse::Param(FCommandLine::Get(), TEXT("lights"));
+	UMaterialInterface* Base = GetDefault<URideLook>()->Bulbs.LoadSynchronous();
+	if (!bUp || !Base || FParse::Param(FCommandLine::Get(), TEXT("nolights")))
+	{
+		return;
+	}
+	if (!Bulbs)
+	{
+		Bulbs = UMaterialInstanceDynamic::Create(Base, this);
+		Strings.SetNum(board::TreeLights::kinds);
+	}
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Strings.Num());
+	for (const board::TreePlace& Tree : board::TreeLights::hang(Course, *Around))
+	{
+		Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+	}
+	for (int32 Kind = 0; Kind < Strings.Num(); ++Kind)
+	{
+		if (Places[Kind].IsEmpty())
+		{
+			continue;
+		}
+		if (!Strings[Kind])
+		{
+			Strings[Kind] = MakeBulbMesh(this, Kind, Bulbs);
+		}
+		AddCopies(Strings[Kind], Places[Kind])->SetCullDistances(30000, 38000); // the material has shrunk them to nothing by then
 	}
 }
 
