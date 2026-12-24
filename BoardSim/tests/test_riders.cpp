@@ -79,6 +79,38 @@ static Report ride(CourseId id, unsigned seed, double seconds, bool tell = false
     return r;
 }
 
+// Going back to a spot keeps the people who are about, so nobody may gain speed for as long as they last.
+// The fastest anybody went, over eight returns.
+static double fastest(CourseId id) {
+    const Course course(id, 1);
+    Riders riders(course);
+    Snow snow;
+    const Tuning ride;
+    State me;
+    double top = 0;
+    const auto put = [&](double x) {
+        const Ground g = course.sample(x, course.startY);
+        me.pos = g.point;
+        me.up = g.normal;
+        me.vel = onPlane({8, 0, 0}, g.normal);
+        return g;
+    };
+    put(20);
+    riders.reset(me);
+    for (int round = 0; round < 9; ++round) {
+        for (int i = 0; i < 12 * 120; ++i) {
+            const Ground g = put(20 + (round ? 40 : 0) + i * 8 * DT);
+            riders.step(me, ride, g, snow, DT);
+            if (i % 4 == 0) riders.draw(snow, me.pos, {1, 0, 0}, 4 * DT);
+            riders.events.clear();
+            for (auto& p : riders.people()) top = std::max(top, length(p->sim.s.vel));
+        }
+        put(60);
+        riders.restored(me);
+    }
+    return top;
+}
+
 int main(int argc, char** argv) {
     std::vector<uint8_t> data(1 << 25);
     FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb");
@@ -104,6 +136,11 @@ int main(int argc, char** argv) {
                     sum.events[Riders::Event::Startled], sum.struck, sum.millis, sum.worst, sum.corners);
         for (auto& a : sum.falls) std::printf("  %s %d", a.first.c_str(), a.second);
         std::printf("\n");
+    }
+    if (argc == 1) for (CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::TopToBottom}) {
+        const double top = fastest(id);
+        std::printf("  %s, fastest anybody went over eight returns: %.1f m/s\n", levelOf(id).name, top);
+        CHECK(top < 25, "nobody gets faster and faster");
     }
     std::printf(failed ? "\n%d FAILED\n" : "\nall good\n", failed);
     return failed != 0;

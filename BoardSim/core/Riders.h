@@ -743,8 +743,10 @@ private:
         if (--p.tick < 0) {
             p.tick = 3;
             const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : p.pupil ? keepUp(p) : speedOf(p);
-            double v = length(s.vel);
-            v = std::max(0.0, v + clamp(want - v, -2.5 * t, 1.6 * t));
+            // Over the ground as seen from above. The length down the slope is more, and stepping that far
+            // each time would make them faster at every step.
+            double v = flat(s.vel);
+            v = std::max(0.0, v + clamp(want * s.up.z - v, -2.5 * t, 1.6 * t));
             const double side = (lane(p, x + 1) - lane(p, x - 1)) / 2 + clamp((lane(p, x) - s.pos.y) / 8, -0.5, 0.5);
             const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
             const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);
