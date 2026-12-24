@@ -286,6 +286,8 @@ The `Sound/*.wav` files are synthesised by `Sound/make_sounds.py`, so nobody els
 
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_life.cpp -o test_life && ./test_life
 
+**Gusts** are in `core/Gusts.h`. One gathers over open snow, carries powder along the ground as a glittering haze, and every tree it meets takes some of its strength. Nothing in it knows what a run is, so open runs get many and woods almost none. `GustTuning` holds how often they come and how strong they are. The scarf and the wind sound feel them; the ride does not. The black swirls inside are drawn afresh twelve times a second, at any frame rate. After a change to `Look/spray.hlsl`, Unreal needs `Look/make_look.py`.
+
 ## Other riders
 
 `core/Riders.h` puts other people on the hill. Each rides the same board physics as the player, steered by `core/Pilot.h`, or by `TrailRider` on the mountain's lines through the trees. `Riders::wanted` says how many: about 12 on the bunny hill, 6 to 8 on the groomed runs, 1 or 2 among trees and on the hard levels. On the mountain it follows `terrainAt().crowd`. There is nobody else in a lesson.
