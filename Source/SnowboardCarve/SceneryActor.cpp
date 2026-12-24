@@ -206,7 +206,7 @@ void AScenery::Shine(const board::Daylight& To)
 	{
 		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(FVector(Seen.x, Seen.y, Seen.z)));
 		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
-		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Day.mist));
+		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Around ? Around->mist(Day.mist) : Day.mist));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
 	}
 	if (Bulbs)
@@ -590,6 +590,36 @@ void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>
 	{
 		const board::Gusts::Shaken& Tree = Trees[Index];
 		Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), static_cast<float>(Tree.leanX), static_cast<float>(Tree.leanY)));
+	}
+}
+
+void AScenery::Bend(const board::Folding& Fold, double X)
+{
+	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
+	if (!Shared || (Fold.empty() && !bBent))
+	{
+		return;
+	}
+	bBent = !Fold.empty();
+	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+	if (bBent)
+	{
+		static TArray<FName> Names;
+		for (int32 Index = Names.Num(); Index < board::Folding::count * 3; ++Index)
+		{
+			Names.Add(FName(*FString::Printf(TEXT("Fold%d"), Index)));
+		}
+		const float* Row = Fold.rows(X);
+		for (int32 Index = 0; Index < Names.Num(); ++Index, Row += 4)
+		{
+			Values->SetVectorParameterValue(Names[Index], FLinearColor(Row[0], Row[1], Row[2], Row[3]));
+		}
+	}
+	if (Ink)
+	{
+		const board::Turned Lies = Fold.lies(X);
+		Ink->SetVectorParameterValue(TEXT("Lies"), bBent ? FLinearColor(static_cast<float>(Lies.v.x), static_cast<float>(Lies.v.y), static_cast<float>(Lies.v.z), static_cast<float>(Lies.w)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 }
 

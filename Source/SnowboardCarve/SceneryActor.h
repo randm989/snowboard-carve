@@ -46,6 +46,8 @@ public:
 
 	/** Leans the trees that a gust has hit. */
 	void Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees);
+	/** Folds the land round a rider at X, in metres. Call once a frame, also on courses that lie still. See BoardSim/core/Fold.h. */
+	void Bend(const board::Folding& Fold, double X);
 	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
 	void ThinTree(const board::Course& Course, double X, double Y, double Share);
 	/** The light now. It changes all the time on the open mountain, where the day goes by. */
@@ -96,6 +98,7 @@ private:
 	UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Screen;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Flakes;
+	bool bBent = false;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Ink;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Falling;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;

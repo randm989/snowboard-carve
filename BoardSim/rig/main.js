@@ -627,7 +627,7 @@ function advance(dt) {
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
-function render() { sortTrees(); look.render(scene, camera); ui.draw(); }
+function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
 // With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and

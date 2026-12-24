@@ -180,6 +180,15 @@ EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider st
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
+// Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
+// rider as a quaternion, for the sky. Else 0.
+EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x); }
+EXPORT(foldCount) int foldCount() { return Folding::count; }
+EXPORT(foldLies) const double* foldLies() {
+    const Turned q = course->fold.lies(sim.s.pos.x);
+    out[0] = q.v.x; out[1] = q.v.y; out[2] = q.v.z; out[3] = q.w;
+    return out;
+}
 // Once a picture, after pose(). Eye, target, lens in degrees, roll, how tight the
 // terrain is, trees and hidden ground ahead, then the tree to draw thinner: x, y, how much.
 EXPORT(cameraAt) const double* cameraAt(double dt) {
@@ -398,7 +407,7 @@ EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
 static double* tell(const Daylight& d) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall, night, toward the painted sun
     const Vec3 to = d.toSun(), painted = d.paintedSun();
-    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), course ? course->fold.mist(d.mist) : d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

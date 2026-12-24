@@ -102,6 +102,8 @@ public:
         buildRocks();
     }
 
+    double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
+
     // The ground everywhere: the hill as ridden, then shoulders to the sides and a drop past the finish.
     double land(double x, double y) const {
         const double inX = std::max(-hillBehind, std::min(course.length + hillBeyond, x));
@@ -954,7 +956,7 @@ public:
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
     void buildTrees() {
         const double from = -30, to = course.length + 215, across = 160;
-        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / 2000));
+        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / (course.fold.empty() ? 2000 : 4500)));  // folded land is seen whole, and trees are what shows it
         for (int side : {-1, 1})
             for (double x = from; x < to; x += cell)
                 for (double out = 0; out < across; out += cell) {
@@ -963,7 +965,7 @@ public:
                     if (byLift(tx, ty, 3)) continue;
                     if (off > reach - 6) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
-                    if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep) * 7)) continue;
+                    if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
                     trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});

@@ -1,6 +1,7 @@
 // The levels as plain functions of position, shared by the browser page and Unreal.
 // x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
+#include "Fold.h"
 #include "Layout.h"
 #include "Lift.h"
 #include "Mountain.h"
@@ -10,6 +11,7 @@
 #include "levels/BunnyHill.h"
 #include "levels/CatTrack.h"
 #include "levels/FallingLeaf.h"
+#include "levels/Folding.h"
 #include "levels/Frost.h"
 #include "levels/Gully.h"
 #include "levels/Impossible.h"
@@ -25,7 +27,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -59,6 +61,7 @@ inline constexpr Level levels[] = {
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Ground that changes", "Dynamite goes off ahead of you. Ride the craters, then the hole it blows in the hill.", levels_::blasting, Rating::Black},
+    {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The valley stands up, rolls over your head and lies down again under your board.", levels_::folding, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
@@ -110,6 +113,7 @@ public:
     std::vector<Pole> poles;
     Mountain* mountain = nullptr;     // set for the open mountain, which then gives all the ground
     Paths paths;                      // snow that is not part of the hill
+    Folding fold;                     // land that bends as it is ridden
 
     explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
         if (which == CourseId::Mountain) mountain = &theMountain();
@@ -160,6 +164,7 @@ public:
             }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
+        fold.set(l_.folds, l_.swells, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, 42, -12, 50, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -48, -20, -48, -1, 5, 4, snow); lift_[0].open = false; }
@@ -385,7 +390,9 @@ public:
         const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        return {{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
+        Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
+        if (!fold.empty()) { g.down = fold.down(x); g.turns = fold.turns(x); }
+        return g;
     }
     Ground start() const { return sample(0, startY); }
 

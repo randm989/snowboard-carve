@@ -128,6 +128,11 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	Scenery->Build(*Course, Snow);
 	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
+	// Folded land is drawn far from where it lies, so nothing may be left out for lying out of sight.
+	for (AActor* Actor : {static_cast<AActor*>(this), static_cast<AActor*>(Scenery.Get()), static_cast<AActor*>(Life.Get()), static_cast<AActor*>(Riders.Get())})
+	{
+		Actor->ForEachComponent<UPrimitiveComponent>(false, [this](UPrimitiveComponent* Piece) { Piece->SetBoundsScale(Course->fold.empty() ? 1.0f : 30.0f); });
+	}
 }
 
 void ATestCourse::SetLightLevel(int32 Number)

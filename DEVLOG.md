@@ -310,7 +310,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** The log of that start showed 54 seconds, not 15. 24 of them went to a storage server that Unreal starts for big teams. The game now keeps those files in a plain folder. Every earlier check had been a second start in a row, when the server took 2 seconds, so nobody had noticed.
 
-## 25. Fire in the hole
+## 25. A valley that folds
+
+- What: The Fold, a run where the valley ahead stands up, rolls over your head, twists and closes into a tube, and is flat again when you get there.
+- Why: the designer wanted the world to bend as you travel through it: big moves far off, small ones near, with time to adjust while you look.
+- The trick is that the hill never moves. The ride, the tracks and the trees stay on an ordinary slope, and only the drawing is bent, like a strip of paper held still under the board. So nothing in the physics had to learn about moving ground, and nobody can fall through it.
+- Leaning ground is felt all the same. When the snow under you has really turned by nine degrees, that is the same as gravity pulling nine degrees the other way, so that is what the board gets.
+- It only moves when you do. Stop, and the world stops with you.
+- Surprise: in the first pictures the land overhead was there and could hardly be seen, because the ink fades to mist with distance. Clear air, twice the trees and a shadow on whatever hangs upside down made it read.
+
+## 26. Fire in the hole
 
 **What.** A level where dynamite goes off ahead of you. Seven charges leave craters you can ride through or around. The last one blows open a nine metre wall of snow, and behind it a tunnel dives under the hill, turns twice and throws you back into daylight for a bit over a second.
 

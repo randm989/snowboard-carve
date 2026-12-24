@@ -45,10 +45,13 @@ float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
 }
 
 // dir is the way this pixel looks and toSun points at the painted sun, as in sky.hlsl. mist, wash and night: 0 to 1.
+// mist below 0 is air so clear that ink stays dark far away, for land that folds over the rider.
 // ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
 float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float3 ahead, float4 place, float beckon)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
+	float air = mist;
+	mist = max(mist, 0.0);
 	float scale = pixel.y * 720.0; // sizes below are for a picture 720 high
 	float frame = floor(seconds * 8.0); // the hand redraws the lines eight times a second
 	// Only the broad noise bends the lines. The grain changes from pixel to pixel and would fray every edge.
@@ -92,7 +95,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	// A pixel on the rim of a far tree holds some of its ink, so it belongs to the tree and not the sky.
 	depth = min(depth, min(min(around.x, around.y), min(around.z, around.w)));
 	bool sky = depth > SKY_FROM;
-	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (170.0 * exp(-2.0 * mist)));
+	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (170.0 * exp(-2.0 * air)));
 	float4 shine = float4(0.0, 0.0, 0.0, 0.0);
 	if (sky)
 	{
@@ -100,7 +103,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
 		ink = max(ink, far_.x);
 	}
-	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - mist), 1.0, haze)); }
+	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - air), 1.0, haze)); }
 
 	float glow = 0.0;
 	if (beckon > 0.0)

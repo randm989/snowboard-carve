@@ -7,6 +7,7 @@ import skySource from '../../Look/sky.hlsl';
 import flakeSource from '../../Look/flakes.hlsl';
 import wornSource from '../../Look/worn.hlsl';
 import groomSource from '../../Look/groom.hlsl';
+import foldSource from '../../Look/fold.hlsl';
 import spraySource from '../../Look/spray.hlsl';
 import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
@@ -47,6 +48,7 @@ export class Look {
     this.from = SIZE; this.to = -1; // rows waiting to be sent
     this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
+    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 12), 3, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 };
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
     this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -167,6 +169,42 @@ export class Look {
     return m;
   }
 
+  // Land that folds: everything drawn is bent by Look/fold.hlsl as the last thing its shader does, so shadows, tracks and
+  // the rest are worked out on the hill at rest. Call it once a picture with what is on show.
+  fold(scene) {
+    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
+    if (at) { this.foldTable.image.data.set(new Float32Array(sim.memory.buffer, at, this.foldTable.image.data.length)); this.foldTable.needsUpdate = true; }
+    if (!at && !this.bends) return;
+    this.bends = true; scene.traverse(o => { if (o.material && !o.material.userData.bends) this.bend(o.material); });
+  }
+  bend(m) {
+    const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.userData.bends = true;
+    m.onBeforeCompile = (s, r) => {
+      before.call(m, s, r); s.uniforms.foldTable = { value: this.foldTable }; s.uniforms.folds = this.folds;
+      s.vertexShader = s.vertexShader.replace('#include <project_vertex>', THREE.ShaderChunk.project_vertex).replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex)
+        .replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = viewMatrix * bent(modelMatrix * mvPosition);')
+        .replace('transformedNormal = normalMatrix * transformedNormal;', 'transformedNormal = mat3(viewMatrix) * bentWay((modelMatrix * vec4(position, 1.0)).xyz, mat3(modelMatrix) * transformedNormal);')
+        .replace('vec4 p = modelViewMatrix * vec4(position, 1.0);', 'vec4 p = viewMatrix * bent(modelMatrix * vec4(position, 1.0));').replace('vec4 p = viewMatrix * at;', 'vec4 p = viewMatrix * bent(at);')
+        .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n#include <worldpos_vertex>')
+        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds; varying float faces;
+          #undef saturate
+          ${HLSL}
+          #define FOLD(row, k) texelFetch(foldTable, ivec2(k, row), 0)
+          ${foldSource}
+          vec3 folded(vec3 p, vec3 n, float way) { vec3 q = Folded(vec3(-p.z, p.x, p.y), vec3(-n.z, n.x, n.y), way); return vec3(q.y, q.z, -q.x); }
+          vec4 bent(vec4 p) { return folds > 0.5 ? vec4(folded(p.xyz, vec3(0.0), 0.0), 1.0) : p; }
+          vec3 bentWay(vec3 p, vec3 n) {
+            #ifdef USE_INSTANCING
+              p = (modelMatrix * instanceMatrix[3]).xyz;
+            #endif
+            return folds > 0.5 ? folded(p, n, 1.0) : n;
+          }
+          void main() {`);
+      if (s.vertexShader.includes('faces =')) s.fragmentShader = 'varying float faces;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= mix(0.62, 1.0, smoothstep(-0.5, 0.8, faces)); // FoldShade in Look/fold.hlsl\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => key + ' bent'; m.needsUpdate = true;
+  }
+
   // day: { toSun, painted: [x, y, z] on the simulation's axes, mist, wash, snowfall, night }, as in core/Daylight.h.
   setLight(day) {
     this.shared.toSun.value.set(...day.toSun);
@@ -247,6 +285,7 @@ export class Look {
     const u = this.ink.uniforms; u.seconds.value = this.shared.seconds.value = performance.now() / 1000; u.ends.value.set(camera.near, camera.far);
     const e = camera.matrixWorld.elements, h = Math.tan(camera.fov * Math.PI / 360), way = (v, i, k) => v.set(-e[i + 2], e[i], e[i + 1]).multiplyScalar(k); // onto the simulation's axes
     camera.updateMatrixWorld(); way(u.ahead.value, 8, -1); way(u.across.value, 0, h * camera.aspect); way(u.upward.value, 4, h);
+    if (this.lies) { const [x, y, z, w] = this.lies, q = new THREE.Quaternion(x, y, z, w); for (const v of [u.ahead, u.across, u.upward]) v.value.applyQuaternion(q); } // the sky stays where it is
     if (u.beckon.value > 0) { const [x, y, z] = this.calling, p = u.place.value, eye = camera.position; p.set(x + eye.z, y - eye.x, z - eye.y, p.w); }
     const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = u.seconds.value; f.eye.value.set(-c.z, c.x, c.y);
     if (dt > 0) { const past = f.eye.value.clone().sub(this.eyeWas).divideScalar(dt); if (past.length() < 60) f.eyeSpeed.value.lerp(past, 1 - Math.exp(-dt / 0.1)); this.eyeWas.copy(f.eye.value); this.eyeTime = u.seconds.value; }
