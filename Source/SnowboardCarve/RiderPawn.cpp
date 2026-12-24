@@ -350,6 +350,7 @@ void ARiderPawn::WatchFriends(double DeltaSeconds)
 		Course->GetRiders()->StepFriends(Together->Session.company, Snow, Now - WatchTime, StepSeconds);
 	}
 	Course->GetRiders()->Draw(Snow, &Together->Session.company, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, WatchTime / StepSeconds);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(Sim.s, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
@@ -962,6 +963,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->OpenGates(Sim.s);
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last
 	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along
@@ -970,6 +972,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 

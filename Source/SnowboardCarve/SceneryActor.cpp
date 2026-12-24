@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "DayClock.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureCube.h"
@@ -17,12 +18,14 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
 #include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
 #include "Scarves.h"
 #include "ShapeMesh.h"
 #include "SnowCover.h"
+#include "TreeLights.h"
 
 namespace
 {
@@ -155,18 +158,42 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
 		AddTrees();
 	}
+	HangLights(Course);
 	Snow->SetSteps(board::lightLevels[LightLevel].snowSteps);
 	int32 Number = board::lightFor(Course.id);
-	FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
+	const bool bAsked = FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
 	SetDaylight(Number);
+	bDayGoesBy = Course.mountain != nullptr && !bAsked;
+	LightWait = 0.0f;
+	PassTime(0.0f);
+}
+
+void AScenery::PassTime(float DeltaSeconds)
+{
+	if (!FParse::Value(FCommandLine::Get(), TEXT("hours="), Hours))
+	{
+		Hours = board::hoursAt((FDateTime::UtcNow() - FDateTime(1970, 1, 1)).GetTotalSeconds());
+	}
+	LightWait -= DeltaSeconds;
+	if (bDayGoesBy && LightWait <= 0.0f)
+	{
+		LightWait = 0.1f; // in which the sun moves by a hundredth of a degree
+		Shine(board::daylightAt(Hours));
+	}
 }
 
 void AScenery::SetDaylight(int32 Number)
 {
-	Light = FMath::Clamp(Number, 0, board::daylightCount - 1);
-	const board::Daylight& Day = board::daylights[Light];
-	const board::Vec3 To = Day.toSun();
-	const FVector ToSun(To.x, To.y, To.z);
+	bDayGoesBy = false;
+	Shine(board::daylights[FMath::Clamp(Number, 0, board::daylightCount - 1)]);
+	SendShade();
+}
+
+void AScenery::Shine(const board::Daylight& To)
+{
+	Day = To;
+	const board::Vec3 Way = Day.toSun(), Seen = Day.paintedSun();
+	const FVector ToSun(Way.x, Way.y, Way.z);
 	Sun->SetWorldRotation((-ToSun).Rotation());
 	Sun->SetIntensity(static_cast<float>(Day.facing() * UE_DOUBLE_PI)); // a matte surface gives back a pi-th
 	Sky->SetIntensity(static_cast<float>(Day.sky() / SkyOnWhite));
@@ -176,16 +203,21 @@ void AScenery::SetDaylight(int32 Number)
 	}
 	if (Ink)
 	{
-		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(ToSun));
+		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(FVector(Seen.x, Seen.y, Seen.z)));
+		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Day.mist));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
+	}
+	if (Bulbs)
+	{
+		Bulbs->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
+		Bulbs->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 	}
 	if (Falling)
 	{
 		Falling->SetScalarParameterValue(TEXT("Snowfall"), static_cast<float>(Day.snowfall));
 	}
 	Flakes->SetVisibility(Falling && Day.snowfall > 0.0);
-	SendShade();
 }
 
 void AScenery::SetLevel(int32 Number)
@@ -218,7 +250,7 @@ void AScenery::SendShade()
 		return;
 	}
 	bShadeOld = false;
-	Map = Around->shadows(board::daylights[Light], 110.0, board::lightLevels[LightLevel].shadeCell);
+	Map = Around->shadows(Day, 110.0, board::lightLevels[LightLevel].shadeCell);
 	int32 Wide = Map.columns, High = Map.rows;
 	Shade = UTexture2D::CreateTransient(Wide, High, PF_G8);
 	Shade->SRGB = false;
@@ -275,7 +307,7 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf
 				Figure->SetMaterial(Slot, Coat);
 			}
 		}
-		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(board::daylights[Light].onRider(Map.at(At.X, At.Y))));
+		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(Day.onRider(Map.at(At.X, At.Y))));
 		const float* Dye = scarf::of(Scarf).worn;
 		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
 		Coat->SetScalarParameterValue(TEXT("Dyed"), Scarf > 0 ? 1.0f : 0.0f); // the first is as it is painted
@@ -418,6 +450,39 @@ void AScenery::AddTrees()
 	}
 }
 
+void AScenery::HangLights(const board::Course& Course)
+{
+	const bool bUp = board::TreeLights::season(FDateTime::Now().GetMonth()) || FParse::Param(FCommandLine::Get(), TEXT("lights"));
+	UMaterialInterface* Base = GetDefault<URideLook>()->Bulbs.LoadSynchronous();
+	if (!bUp || !Base || FParse::Param(FCommandLine::Get(), TEXT("nolights")))
+	{
+		return;
+	}
+	if (!Bulbs)
+	{
+		Bulbs = UMaterialInstanceDynamic::Create(Base, this);
+		Strings.SetNum(board::TreeLights::kinds);
+	}
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Strings.Num());
+	for (const board::TreePlace& Tree : board::TreeLights::hang(Course, *Around))
+	{
+		Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+	}
+	for (int32 Kind = 0; Kind < Strings.Num(); ++Kind)
+	{
+		if (Places[Kind].IsEmpty())
+		{
+			continue;
+		}
+		if (!Strings[Kind])
+		{
+			Strings[Kind] = MakeBulbMesh(this, Kind, Bulbs);
+		}
+		AddCopies(Strings[Kind], Places[Kind])->SetCullDistances(30000, 38000); // the material has shrunk them to nothing by then
+	}
+}
+
 void AScenery::ThinTree(const board::Course& Course, double X, double Y, double Share)
 {
 	const URideLook* Look = GetDefault<URideLook>();
@@ -491,6 +556,7 @@ void AScenery::Tick(float DeltaSeconds)
 	{
 		SendShade();
 	}
+	PassTime(DeltaSeconds);
 	ChairWait -= DeltaSeconds;
 	if (Around && Chairs && (bLiftRide || ChairWait <= 0.0f))
 	{

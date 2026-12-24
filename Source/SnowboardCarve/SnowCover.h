@@ -1,11 +1,14 @@
 #pragma once
 
+#include "Caked.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GroomedBeds.h"
 #include "RiderSnow.h"
 #include "SnowCover.generated.h"
 
 class UMaterialInstanceDynamic;
+class UMeshComponent;
 class UProceduralMeshComponent;
 class UTexture2D;
 
@@ -38,10 +41,15 @@ public:
 	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
 	void ShowOldTracks(bool bShow);
 
+	/** How far the snowcats have got, and their lamps. Null where there are none. Once a frame, after ARiders::Draw. */
+	void SetGroomer(const board::Groomer* Groomer, const FVector& Eye);
+
 	void Restart(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);
 	/** Lets the snow give way to a fallen rider's body. Call once a frame, after posing it. */
 	void Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
+	/** Snow sticks to a rider who lay in it and shakes off again. Call once a frame after Tumble. */
+	void Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
 	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
 
 	/** For saving the snow and bringing it back. Call Restored after changing it. */

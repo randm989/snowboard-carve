@@ -50,6 +50,8 @@ public:
 	void PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds);
 	/** Once a frame, with the camera in its place and before the snow is drawn. Blend is how far the frame is between the last two steps. Friends may be null. */
 	void Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend);
+	/** The snowcats, or null where there are none. */
+	const board::Groomer* GetGroomer() const { return Riders ? Riders->groomer.get() : nullptr; }
 	/** Everybody else on the hill, for the ears. Friends may be null. */
 	std::vector<board::Other> GetNearby(const board::Company* Friends) const { return board::nearby(Riders.Get(), Friends); }
 
@@ -73,6 +75,7 @@ private:
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
 
 	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
+	UPROPERTY() TObjectPtr<const AScenery> Land;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera

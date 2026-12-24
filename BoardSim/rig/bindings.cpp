@@ -2,10 +2,11 @@
 #include "../core/Ambience.h"
 #include "../core/Nearby.h"
 #include "../core/Beckon.h"
+#include "../core/TreeLights.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
-#include "../core/Daylight.h"
+#include "../core/DayClock.h"
 #include "../core/DualSense.h"
 #include "../core/FeaturePaint.h"
 #include "../core/GameUi.h"
@@ -17,6 +18,7 @@
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
+#include "../core/Caked.h"
 #include "../core/Riders.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -30,6 +32,7 @@ static Snow snow;
 static SoundFeel sound;
 static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
+static rider::Caked caked;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
@@ -62,6 +65,7 @@ static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
 static double out[64];
+static double hours = 12;  // on the mountain, as in core/DayClock.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
 static void raise(CourseId id, double steepness) {
@@ -336,12 +340,20 @@ EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocit
 }
 EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
-EXPORT(daylight) double* daylight(int i) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall
-    const Daylight& d = daylights[i];
-    const Vec3 to = d.toSun();
-    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall};
+static double* tell(const Daylight& d) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall, night, toward the painted sun
+    const Vec3 to = d.toSun(), painted = d.paintedSun();
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
+}
+EXPORT(daylight) double* daylight(int i) { return tell(daylights[i]); }
+EXPORT(hoursAt) double hoursNow(double unixSeconds) { return hoursAt(unixSeconds); }
+EXPORT(timePasses) int timePasses() { return course->mountain != nullptr; }
+// The light at a time of hoursAt, for the open mountain, where no shadows are made ahead.
+EXPORT(pass) double* pass(double hours) {
+    day = daylightAt(hours);
+    life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day);
+    return tell(day);
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
@@ -454,6 +466,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    caked.update(animator, sim.s, *course, snow, dt);
     animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -462,6 +475,18 @@ EXPORT(pose) const double* pose(double dt) {
     }
     return bonesOut;
 }
+// Snow stuck to the rider, core/Caked.h: where and how far round, four numbers a patch, and how much is on each.
+EXPORT(cakedCount) int cakedCount() { return rider::patchCount; }
+EXPORT(cakedWhere) const float* cakedWhere() {
+    static float where[rider::patchCount * 4];
+    for (int i = 0; i < rider::patchCount; ++i) {
+        const rider::Patch& p = rider::patches[i];
+        const double v[] = {p.at.x, p.at.y, p.at.z, p.reach};
+        std::copy(std::begin(v), std::end(v), where + i * 4);
+    }
+    return where;
+}
+EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
 static std::vector<uint8_t> given;
 static std::vector<float> many;
@@ -571,6 +596,38 @@ EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)
 EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
 EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
 EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
+// Where the same spots as in ground() lie on a groomed run, four numbers each, or 0 when none of them does.
+EXPORT(beds) const float* beds(double x0, double y0, double step, int nx, int ny) {
+    static std::vector<float> list;
+    list.assign(size_t(nx) * size_t(ny) * 4, 0);
+    bool any = false;
+    float* p = list.data();
+    for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j, p += 4) {
+        const Groomer::Bed b = groomedRuns().bed(x0 + i * step, y0 + j * step);
+        if (b.groomed <= 0) continue;
+        any = true;
+        p[0] = float(b.across), p[1] = float(b.share), p[2] = float(b.along), p[3] = float(b.groomed);
+    }
+    return any ? list.data() : nullptr;
+}
+EXPORT(setHours) void setHours(double h) { hours = h; }
+// How far the cats have got, how fresh the rest is, then their lamps. After ridersDraw().
+EXPORT(evening) const double* evening(double x, double y, double z) {
+    std::fill(std::begin(out), std::end(out), 0.0);
+    if (!riders->groomer) return out;
+    out[0] = riders->groomer->done(), out[1] = riders->groomer->fresh();
+    int n = 2;
+    for (const auto& lamp : riders->groomer->lamps({x, y, z})) for (float v : lamp) out[n++] = double(v);
+    return out;
+}
+EXPORT(cats) const double* catAt(int i) {  // for tests: how many are near, then where one is and the way it drives
+    std::fill(std::begin(out), std::end(out), 0.0);
+    if (!riders->groomer) return out;
+    const auto& all = riders->groomer->nearby();
+    out[0] = double(all.size());
+    if (size_t(i) < all.size()) { const auto& c = all[size_t(i)]; const double v[] = {c.pos.x, c.pos.y, c.pos.z, c.way.x, c.way.y}; std::copy(std::begin(v), std::end(v), out + 1); }
+    return out;
+}
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {
@@ -586,6 +643,17 @@ EXPORT(trees) int trees(double x, double y, double from, double to) {
     return int(many.size() / 6);
 }
 EXPORT(treeList) const float* treeList() { return many.data(); }
+
+// Christmas lights: the trees that wear them in this course, laid out like tree(), and the bulbs of each kind of tree.
+static std::vector<double> lit;
+EXPORT(litTrees) int litTrees(int month) {
+    lit.clear();
+    if (TreeLights::season(month)) for (const TreePlace& t : TreeLights::hang(*course, *scenery)) for (double v : {t.x, t.y, t.z, t.yaw, t.scale, double(t.kind)}) lit.push_back(v);
+    return int(lit.size() / 6);
+}
+EXPORT(litList) const double* litList() { return lit.data(); }
+EXPORT(bulbCount) int bulbCount(int kind) { return kind < TreeLights::kinds ? TreeLights::count(kind) : 0; }
+EXPORT(bulbList) const int16_t* bulbList(int kind) { return &TreeLights::spots(kind)->x; }
 
 // ---------- menus and what is drawn over the ride ----------
 static ui::MenuInput menuIn;
@@ -790,6 +858,7 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
+    riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
     if (lift.companion()) {

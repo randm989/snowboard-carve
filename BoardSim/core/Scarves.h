@@ -29,7 +29,9 @@ inline const Dye& of(int which) { return dye[which >= 0 && which < dyes ? which 
 inline float tone(int which, double light) { return float(2 * (which + 1) + (light < 0 ? 0 : light > 1 ? 1 : light)); }
 inline bool dyed(float tone) { return tone >= 2; }
 inline float lit(float tone, double by) { const float base = 2 * std::floor(tone / 2); return base + (tone - base) * float(by); }
+inline constexpr float lamp = -1;  // the tone of a lamp that shines, whose colour ink.hlsl knows and does not let the night dim
 inline void color(float tone, float (&rgb)[3]) {
+    if (tone == lamp) { rgb[0] = 1; rgb[1] = 0.93f; rgb[2] = 0.5f; return; }
     if (!dyed(tone)) { rgb[0] = rgb[1] = rgb[2] = tone < 0 ? 0 : tone > 1 ? 1 : tone; return; }
     const int which = int(tone / 2) - 1;
     for (int i = 0; i < 3; ++i) rgb[i] = of(which).worn[i] * (tone - 2 * float(which + 1));

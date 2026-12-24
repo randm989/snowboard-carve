@@ -26,7 +26,7 @@ void ALife::Build(const board::Course& Course, AScenery& InScenery)
 		AddTickPrerequisiteActor(Scenery);
 	}
 	Life = MakeUnique<board::Life>(Course, Scenery->GetAround());
-	Life->setLight(board::daylights[Scenery->GetDaylight()], &Scenery->GetShadeMap());
+	Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap());
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
@@ -83,6 +83,7 @@ void ALife::Tick(float DeltaSeconds)
 	if (Life && Under)
 	{
 		Life->emptyChair = EmptyChair;
+		Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap()); // the day goes by
 		Life->draw(*Under, Scenery->GetLiftSeconds());
 		Under = nullptr;
 		Show(static_cast<int32>(Life->mesh.vertices.size()));

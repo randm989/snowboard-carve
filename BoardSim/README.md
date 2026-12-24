@@ -63,6 +63,10 @@ Each level should need the movement it teaches. `tests/test_levels.cpp` sends sc
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Christmas lights
+
+`core/TreeLights.h` picks the trees that wear lights in December: near the start, the finish and the lift, and in groups along a run. The numbers at its top say how many, and `woodsShare` lights the woods as well. `Look/bulbs.hlsl` draws a bulb. `core/BulbSpots.h` says where they hang on each tree model and is made by `tools/hang_lights.py`. To see them in another month, start the game with `-lights` or the page with `#month=12`; `-nolights` or `#month=1` takes them down. Tests: `test_lights`.
+
 ## The open mountain
 
 `core/Mountain.h` is one mountain, 6 km long and 6 km wide, with five groomed runs, 83 worn lines, 72 places to find and about 560,000 trees. In the upper half the valley is in the middle, a powder bowl on the rider's left and a forest of giant trees on the right, with a pass over the ridge to each. They end on a broad shelf at 3 km. Below it lie four areas side by side. It is the course `CourseId::Mountain`, and everything comes from repeatable noise and one saved file, `data/mountain.bin`. Give that file to `theMountain().load` before choosing the course.
@@ -110,6 +114,7 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 - **Falling:** the moment a `Fall` starts, `core/Ragdoll.h` has the body: twelve jointed parts with weight, strapped to the board, that start with the pose and speed of the ride and then hit, slide and tumble on the real ground. So the way balance was lost throws the body by itself. The muscles only try to help, and `protect()` says with what: hands out to the snow, chin tucked, arms over the head, curling to roll, then going loose. They have limited strength and a hard hit stuns them. `instinct()` sets how much of each a fall leaves time for. Once still, the rider breathes, then lifts the head to look about. Riders with `limp` off, such as others far away, play a short keyed sequence instead, which costs next to nothing.
 - **Call `holdBack` with the ride after `update`:** the ride follows the fallen body, so the camera does too, and a rider getting up is moved and stood up there. A fallen body goes round trunks, never through them. At rest the snow holds it still.
 - **Getting up:** set `State::rising` on a fallen rider. From the back they get onto both elbows, throw one arm across the chest and go over with it. With their head downhill the hands walk round on the snow until the board is below it. Then they push up on all fours, turn the board across the hill, walk the hands back to the feet and stand. A small hop turns the board to point down the hill, nose first, or at a gap when a tree is in the way. All of that takes about 6 seconds. The hop is a real one: the fall is over, `State::airborne` is set and the ride flies and lands it. `State::steady` then keeps the balance for up to 2 seconds, less once the player touches something. `update(..., rising = true)` is only for standing up from sitting, before the first ride.
+- **Snow on the clothes:** `core/Caked.h` keeps how much snow sticks to each of 32 places on the body. A place gathers it only while it faces the snow and lies in it, more in deep snow, hardly any on ice. A hop, a landing and the wind of the ride shake it off again as small lumps. `Look/caked.hlsl` draws it for both hosts by where a point is on the rest pose. Call `Caked::update` after `tumble`. `tests/test_caked.cpp` checks it.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
@@ -283,6 +288,20 @@ They are made to be cheap, so that there can be many. At most `RidersTuning::rea
 
 With a level, seconds and a seed (`./test_riders bunny-hill 60 3`) it prints what everybody did.
 
+## Snowcats
+
+`core/Groomer.h` combs the mountain's five groomed runs every evening. Between about 17:05 and 18:50, thirty snowcats climb them in teams of three, side by side, each team its own stretch of about 1,450 m. Whatever lay on the run is gone behind them: old tracks, the lines the player has worn in the fine snow, everybody's marks. Trees, lines between them and open snow are left alone.
+
+- **Everything follows from the hour.** Where each cat is, what has been combed and how fresh it looks are worked out from `hours` (24 for each day, plus the hour), so friends see the same without a message, and nothing is saved. The host gives `Riders::hours` once a frame, before drawing. Below zero, or on a level without the mountain, there are no cats.
+- **Tracks** remember when they were made (`TrackMark::born`). One that is older than the cat's passing is wiped.
+- **Meeting one:** a cat steers round a rider within 20 m. Riding into it is a fall. The other people keep clear of them, and there are fewer people late in the day.
+- **The corduroy** is painted by `Look/groom.hlsl`, from `Groomer::bed` for each corner of the snow and `done()` and `fresh()` for the hour. It is a look, not a shape: the ride does not feel it. It wears off through the day, and wherever a board has gone over it.
+- **Their lamps** are light painted on the snow by the same file, for the three nearest cats (`lamps`). It is tinted pale yellow, which is how `ink.hlsl` knows it and keeps it bright after dark; a shape with the tone `scarf::lamp` glows in the same way.
+
+The hour comes from `core/DayClock.h`; `#hours=17.8` in the browser page and `-hours=17.8` in Unreal hold it. The test:
+
+    g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_groomer.cpp -o test_groomer && ./test_groomer
+
 ## Your best ride, and riding with friends
 
 `core/Replay.h` keeps a ride as moments of 36 bytes, ten a second, about 20 KB a minute. Between two of them the ride is a curve through both places at both speeds, which stays within a centimetre or so of what was ridden.
@@ -343,3 +362,7 @@ The project in the repository root (Unreal 5.9) runs this physics and these cour
 `tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
 
 Materials, models and the ink pass are set in Project Settings > Game > Ride Look. The models are not in this repository: put them in `SourceArt/rider`, `SourceArt/trees` and `SourceArt/brush`, then run `Look/make_look.py` to import them. The `RiderModelMatchesPose` test checks that the import is the right way round and the right size. `-course=1` to `-course=4` picks the first course.
+
+## The time of day
+
+Every level keeps one light of `core/Daylight.h`, but on the open mountain the day goes by. `core/DayClock.h` reads the hour off the computer's own clock, so friends share it without sending it: a day takes 20 minutes, 17:00 to 19:00 five of them, and the night two. Downhill is south there, so the sun crosses the sky ahead of the rider. It is painted lower than its light comes from, or it would seldom be in the picture. `#hours=17.5` on the page and `-hours=17.5` in Unreal hold the time.

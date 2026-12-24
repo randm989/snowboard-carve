@@ -1,5 +1,6 @@
 #include "SnowCover.h"
 
+#include "Components/MeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -124,6 +125,26 @@ void ASnowCover::SetShade(UTexture2D* Map, const FVector2D& From, const FVector2
 	}
 }
 
+void ASnowCover::SetGroomer(const board::Groomer* Groomer, const FVector& Eye)
+{
+	if (!Broad || !Groomer)
+	{
+		return; // only the open mountain's snow asks
+	}
+	const auto Lamps = Groomer->lamps({Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0});
+	const FName Names[] = {TEXT("Lamp0"), TEXT("Lamp1"), TEXT("Lamp2")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::Groomer::lampCount);
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		Material->SetVectorParameterValue(TEXT("Evening"), FLinearColor(static_cast<float>(Groomer->done()), static_cast<float>(Groomer->fresh()), 0.0f));
+		for (int32 Index = 0; Index < board::Groomer::lampCount; ++Index)
+		{
+			const auto& Lamp = Lamps[static_cast<size_t>(Index)];
+			Material->SetVectorParameterValue(Names[Index], FLinearColor(Lamp[0], Lamp[1], Lamp[2], Lamp[3]));
+		}
+	}
+}
+
 void ASnowCover::Restart(const board::State& State)
 {
 	Snow.reset(State.pos);
@@ -138,6 +159,23 @@ void ASnowCover::Step(const board::State& State, const board::Tuning& Ride, cons
 void ASnowCover::Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
 {
 	rider::tumble(Animator, State, Course, Snow, DeltaSeconds);
+}
+
+void ASnowCover::Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
+{
+	const bool bHad = Caked.most() > 0.0;
+	Caked.update(Animator, State, Course, Snow, DeltaSeconds);
+	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
+	if (!Coat || (!bHad && Caked.most() <= 0.0))
+	{
+		return;
+	}
+	// Three patches to a parameter, as Look/make_look.py reads them: Caked_0, Caked_1 and so on.
+	const auto On = [&Caked](int32 Index) { return Index < rider::patchCount ? Caked.on[Index] : 0.0f; };
+	for (int32 Index = 0; Index < rider::patchCount; Index += 3)
+	{
+		Coat->SetVectorParameterValue(FName(TEXT("Caked"), Index / 3 + 1), FLinearColor(On(Index), On(Index + 1), On(Index + 2)));
+	}
 }
 
 void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
@@ -201,6 +239,11 @@ void ASnowCover::LayPatch(const board::Course& Course)
 	Points.Reserve(PatchSide * PatchSide);
 	Normals.Reserve(PatchSide * PatchSide);
 	Colors.Reserve(PatchSide * PatchSide);
+	FGroomedBeds Beds;
+	if (Course.mountain)
+	{
+		Beds.Reserve(PatchSide * PatchSide);
+	}
 	for (int32 I = 0; I < PatchSide; ++I)
 	{
 		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
@@ -210,6 +253,10 @@ void ASnowCover::LayPatch(const board::Course& Course)
 			Points.Add(FVector(X, Y, Course.snowTop(X, Y)) * 100.0);
 			// Blue is packed snow, as on the mountain's own tiles.
 			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y))));
+			if (Course.mountain)
+			{
+				Beds.Add(X, Y);
+			}
 		}
 	}
 	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };
@@ -222,7 +269,7 @@ void ASnowCover::LayPatch(const board::Course& Course)
 	}
 	if (Patch->GetNumSections() > 0)
 	{
-		Patch->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
+		Patch->UpdateMeshSection(0, Points, Normals, Beds.Across, Beds.Share, Beds.Along, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
 		return;
 	}
 	TArray<int32> Triangles;
@@ -235,7 +282,7 @@ void ASnowCover::LayPatch(const board::Course& Course)
 			Triangles.Append({A, A + 1, A + PatchSide, A + 1, A + PatchSide + 1, A + PatchSide});
 		}
 	}
-	Patch->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	Patch->CreateMeshSection(0, Points, Triangles, Normals, Beds.Across, Beds.Share, Beds.Along, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 	Patch->SetMaterial(0, Fine);
 }
 
