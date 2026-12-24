@@ -244,10 +244,10 @@ public:
         }
     }
     // Somebody from elsewhere, such as a friend on another machine, in the same ink and with a shadow. After draw().
-    // `there` is how much of them to show, 0 to 1.
-    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye, double there = 1) {
+    // `there` is how much of them to show, 0 to 1. Closer to the camera than `gone` they are not drawn at all.
+    void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye, double there = 1, double gone = 1.2) {
         const size_t from = mesh.vertices.size(), under = cast.vertices.size();
-        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye));
+        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye, gone));
         rider::thin(mesh, from, there);
         if (there < 0.5) { cast.vertices.resize(under); cast.indices.resize(under); }  // a live shadow can't thin, so it goes halfway
     }
