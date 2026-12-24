@@ -251,7 +251,7 @@ private:
     }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;
-        const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.grow);
+        const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
         const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(steep);
         if (out <= 0) return 0;
         if (out < wide) return p.radius - std::sqrt(p.radius * p.radius - out * out);

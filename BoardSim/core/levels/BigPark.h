@@ -19,7 +19,7 @@ inline Layout bigPark() {
     // The hill leans to the pipe below the last landing, and topples whoever only stands there.
     l.tilt = {{305, 0}, {328, -0.07}, {350, 0}};
     // Down the jumps, then from wall to wall.
-    l.line = {{0, jumps}, {305, jumps}, {362, 0}, {376, 0}, {402, 6}, {430, -6}, {458, 6}, {484, -5}, {510, 0}};
+    l.line = {{0, jumps}, {305, jumps}, {362, 0}, {376, 0}, {402, 4.5}, {430, -4.5}, {458, 4.5}, {486, -3}, {512, 0}};
     l.half = 9.0;
     struct Big { double from, lip, deck, landing, width, high; };
     for (const Big& b : {Big{62, 72, 5, 16, 9, 1.3}, {138, 150, 9, 14, 10, 2.1}, {240, 256, 12, 30, 11, 3.0}}) {
@@ -30,8 +30,9 @@ inline Layout bigPark() {
     l.jumpToBox(104, boxes, 8, 0.55, 2, 10, 2.6, 0.45);
     l.jumpToBox(222, boxes, 9, 0.85, 2.2, 12, 2.8, 0.55);
     for (double lip : {104.0, 222.0}) for (double s : {-1.0, 1.0}) l.poles.push_back({lip, boxes + s * 2.8});
-    l.pipes.push_back({365, 528, 0, 3.2, 6, 1.309});
-    for (double x = 390; x <= 503; x += 14) for (double s : {-1.0, 1.0}) l.poles.push_back({x, s * 9.3});
+    // It runs on past the finish: where walls sink away, their edge is low and throws a fast rider out sideways.
+    l.pipes.push_back({365, 610, 0, 3.2, 6, 1.309, 25, 50});
+    for (double x = 390; x <= 545; x += 14) for (double s : {-1.0, 1.0}) l.poles.push_back({x, s * 9.3});
     // Trees down both sides, clear of every way down.
     for (int i = 0; i < 38; ++i) {
         const double x = 24 + 13.6 * i, out = 3.5 * std::sin(i * 2.4);
