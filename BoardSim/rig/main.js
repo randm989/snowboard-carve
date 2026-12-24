@@ -76,7 +76,7 @@ const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
   fragmentShader: `uniform float wash, night; varying vec2 corner; varying vec3 paint;
     #undef saturate
     ${HLSL} ${bulbSource}
-    void main() { vec2 laid = BulbPaint(length(corner), BulbDusk(wash, night)); gl_FragColor = vec4(paint * laid.x, laid.y); }` });
+    void main() { gl_FragColor = BulbPaint(paint, length(corner), BulbDusk(wash, night)); }` });
 function shadows() { // of the land and the trees, which never move
   shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
