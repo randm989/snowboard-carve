@@ -119,7 +119,7 @@ public:
         }
         from_ = pos;
         rode_ = s.vel;
-        if (!course.paths.empty()) { followPath(s, dt); frameOnPath(s, pos, course); return; }
+        if (!course.paths.empty()) { followPath(s, course, dt); frameOnPath(s, pos, course); return; }
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
         if (!course.fold.empty()) overhead = course.fold.up(pos.x, pos.y);  // the sky stays level, and the hill leans in it
@@ -190,6 +190,9 @@ private:
     // ---------- open or tight ----------
     void judge(const State& s, const Course& course) {
         if (s.fall != Fall::None) return;
+        // Under the hill, nothing that stands on it matters.
+        under_ = !course.paths.empty() && course.bare(s.pos.x, s.pos.y) > s.pos.z + 2;
+        if (under_) { crowd = hidden = wanted_ = coming_ = 0; return; }
         const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(18.0, std::min(42.0 * ridePace, v * 3));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 12;
         crowd = 0;
@@ -231,7 +234,8 @@ private:
         sinceTight_ = coming_ > held_ - 0.1 ? 0 : sinceTight_ + dt;
         if (wanted_ > held_) held_ = wanted_;
         else if (sinceTight_ > 8) held_ = std::max(coming_, held_ - 0.15 * dt);
-        tight_.to(held_, held_ > tight_.at ? 1.4 : 2.6, dt);
+        if (under_) held_ = std::max(0.0, held_ - 1.5 * dt);  // and there is no room to stand back
+        tight_.to(held_, under_ ? 0.6 : held_ > tight_.at ? 1.4 : 2.6, dt);
 
         const Shot shot = now();
         if (up && flat > 0.5) {
@@ -267,10 +271,18 @@ private:
     // One view does for every style. It turns with the snow the rider stands on, so that a wall or the top of a loop
     // looks as it feels: the snow stays at the bottom of the picture and the world goes round.
     Vec3 along_{1, 0, 0}, over_{0, 0, 1};
-    void followPath(const State& s, double dt) {
+    void followPath(const State& s, const Course& course, double dt) {
         const bool standing = s.fall == Fall::None && !s.airborne;
         const double v = length(s.vel), turned = 1 - std::exp(-dt / 0.16);
-        if (v > 1 && s.fall == Fall::None) along_ = unit(along_ + (s.vel * (1 / v) - along_) * turned);
+        if (v > 1 && s.fall == Fall::None) {
+            Vec3 way = s.vel * (1 / v);
+            if (s.airborne) {  // a rider who drops looks at where they will land, not at their feet
+                const Vec3 n = course.beneath(s.pos).normal;
+                const double flat = std::hypot(way.x, way.y), falls = n.z > 0.5 && flat > 0.1 ? -(n.x * way.x + n.y * way.y) / (n.z * flat) : -1;
+                if (flat > 0.1) way = unit({way.x, way.y, std::max(way.z, flat * (std::min(0.0, falls) - 0.12))});
+            }
+            along_ = unit(along_ + (way - along_) * turned);
+        }
         // In the air and after a fall it comes back upright, slowly enough to follow.
         const Vec3 want = standing ? s.up : Vec3{0, 0, 1};
         over_ = over_ + (want - over_) * (1 - std::exp(-dt / (standing ? 0.14 : 0.6)));
@@ -306,6 +318,7 @@ private:
         thin = 0;
         tightness = tight_.at;
     }
+    bool under_ = false;
     double near_ = 1;  // how much of the way to where the eye would like to be is clear
 
     Shot now() const {

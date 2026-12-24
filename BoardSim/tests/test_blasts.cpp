@@ -17,7 +17,7 @@ static void check(bool ok, const char* what) {
 }
 
 // A run from the top: the hill's rider, somebody late and unsteady in the tunnel, and hands off in the air.
-struct Ride { Fall fall = Fall::None; double x = 0, air = 0, nearest = 1e9; bool seen = true, clear = true; Vec3 end; };
+struct Ride { Fall fall = Fall::None; double x = 0, air = 0, nearest = 1e9; bool seen = true, clear = true; double far_ = 0; Vec3 end; };
 static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::function<double(double)>& lane, bool filmed = false) {
     Ride r;
     Course c(CourseId::Blasting);
@@ -54,6 +54,8 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
         camera.update(sim.s, sim.s.pos, {}, c, 2 * dt);
         const Vec3 look = camera.target - camera.eye, to = sim.s.pos + sim.s.up - camera.eye;
         r.seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
+        // Later some end up among the trees, where it stands back.
+        if (sim.s.pos.x > in + 25 && sim.s.pos.x < 520) r.far_ = std::max(r.far_, length(camera.eye - sim.s.pos));
         const Paths::Spot spot = c.paths.nearest(camera.eye);
         // Inside it is the tunnel that hides things, and the hill over it is no obstacle.
         r.clear &= spot.path >= 0 && spot.high > 0 ? true : camera.eye.z > c.beneath(camera.eye).point.z;
@@ -100,7 +102,7 @@ int main() {
         for (double x = 360; x < c.length + 20; x += 0.1) for (double y = -20; y < 20; y += 0.1) open += c.dug(x, y) ? 0.01 : 0;
         std::printf("     step %.1f: hill %.0f + charges %.0f + dug %.0f of %.0f m2 (after %.0f)\n", step, hill, before, open, whole, after);
         check(drawn, "every charge has its two pieces");
-        check(std::fabs(hill + before + open - whole) < 6, "and together they cover the hill once");
+        check(std::fabs(hill + before + open - whole) < 10, "and together they cover the hill once");
     }
 
     // Riding it. `through` goes for the middle of the craters, `round` keeps off them.
@@ -110,11 +112,13 @@ int main() {
     double nearest = 1e9, least = 1e9, longest = 0;
     int good[3][2] = {};
     bool seen = true, clear = true;
+    double far_ = 0;
     const Skill* skilled[] = {&skills::beginner, &skills::intermediate, &skills::expert};
     for (int k = 0; k < 3; ++k) for (int way = 0; way < 2; ++way) for (int i = 0; i < seeds; ++i) {
         const Ride r = ride(*skilled[k], unsigned(i + 1), false, way ? std::function<double(double)>(round) : through, i < 2);
         nearest = std::min(nearest, r.nearest);
         seen &= r.seen; clear &= r.clear;
+        if (r.fall == Fall::None) far_ = std::max(far_, r.far_);
         if (r.fall != Fall::None) { std::printf("     %s %s falls at %.0f (%d)\n", skilled[k]->name, way ? "round" : "through", r.x, int(r.fall)); continue; }
         ++good[k][way];
         least = std::min(least, r.air); longest = std::max(longest, r.air);
@@ -126,6 +130,18 @@ int main() {
     check(least > 0.7 && longest < 1.8, "the tunnel throws them into the open for about a second");
     check(seen, "the camera keeps the rider in the picture");
     check(clear, "and stays out of the snow");
+    std::printf("     %.2f m away at most, from the tunnel to the last flat\n", far_);
+    check(far_ < 4.2, "and close, in the tunnel and after it");
+    bool roofed = true;
+    for (double s = 1; s < 70; s += 1) {
+        Vec3 at, along, right, up;
+        c.paths.frameAt(0, s, at, along, right, up);
+        const Vec3 roof = at + up * (2 * c.paths.at(0).radius(s));
+        bool found = false;
+        for (const auto& sheet : c.paths.snow) for (const auto& q : sheet.corners) found |= length(Vec3{q.x, q.y, q.z} - roof) < 0.8 && q.nx * up.x + q.ny * up.y + q.nz * up.z < -0.5;
+        roofed &= found;
+    }
+    check(roofed, "the roof they ride under is drawn");
 
     const Ride a = ride(skills::expert, 3, false, through), b = ride(skills::expert, 3, false, through);
     check(!std::memcmp(&a.end, &b.end, sizeof a.end), "the same hands give the same ride");

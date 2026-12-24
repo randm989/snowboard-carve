@@ -435,8 +435,8 @@ private:
     // What a charge that has gone off left of ground that was `z` high, of which `heap` was heaped on.
     static double blasted(const Charge& c, double x, double y, double z, double heap) {
         if (c.through > 0) {
-            const double rough = 0.35 * std::sin(1.9 * x + c.x) + 0.25 * std::sin(4.3 * x) + 0.3 * std::sin(2.7 * y), off = std::fabs(y - c.y) - c.radius - rough;
-            return std::min(z, z - heap + 2.6 * std::max(0.0, off) + 2.4 * std::max(0.0, x - c.through + 0.3 * std::sin(3.1 * y)));
+            const double rough = 0.45 * std::sin(1.9 * x + c.x + (y > c.y ? 2 : 0)) + 0.3 * std::sin(4.3 * x), off = std::max(0.0, std::fabs(y - c.y) - c.radius - rough);
+            return std::min(z, z - heap + 1.7 * off + 0.35 * off * off + 4 * std::max(0.0, x - c.through + 0.3 * std::sin(1.3 * y + 1) + 0.2 * std::sin(3.1 * y)));
         }
         const double d = brokenAt(c, x, y);
         if (d < 1) z -= c.depth * (1 - d * d) * (1 - d * d);

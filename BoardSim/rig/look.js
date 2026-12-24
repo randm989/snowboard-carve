@@ -138,7 +138,7 @@ export class Look {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
       s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
       s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r

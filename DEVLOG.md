@@ -340,6 +340,7 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 **What went wrong.**
 
 - The first craters were a metre deep and nine metres wide. Not one scripted expert crossed them. Twice as gentle a slope, wider and shallower, and nearly all of them do.
+- The tunnel had a roof for the rider but none in the picture. Only a look in Unreal showed the strip of sky. The camera also took the trees on the hill above for trees beside the rider, and stood back for them underground.
 - The first jump out of the tunnel started nearly six metres above the landing. Every scripted rider crumpled on it. Changing how steep the landing was did not save them. A lower lip did.
 - In the first pictures the wall already had its hole before the charge went off. A row of squares sat exactly on the edge of the piece that gets swapped, so the unbroken wall was made of nothing. Every scripted ride had passed, because the ride never looks at the drawing. A test now checks that the pieces cover the hill once.
 

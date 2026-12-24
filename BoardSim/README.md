@@ -391,6 +391,7 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 - Riding with friends, everything has gone off already. The hill has to be the same for everybody. There is no ghost of the best ride here for the same reason.
 - Craters stay when the rider goes back to a saved spot. A start from the top puts the charges back.
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
+- A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
 - After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
