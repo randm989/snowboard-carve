@@ -190,10 +190,10 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 ## Switches for new changes
 
-`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 4 while riding. They are not saved, and riding with friends they are always on.
+`core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New changes" in the pause menu, or 1 to 5 while riding. They are not saved, and riding with friends they are always on.
 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu, the keys and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
-- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, and for the low stance nothing but its line in `apply`.
+- **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, and for the faster ride the same (`ridePace` stays).
 
 ## Browser page
 

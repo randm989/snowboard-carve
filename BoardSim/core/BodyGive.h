@@ -31,12 +31,12 @@ public:
     Vec3 hips, left, right;
     double hipsSide = 0, chestForward = 0, chestSide = 0, headForward = 0, headSide = 0;
 
-    // `face` is -1 for a goofy rider. `nose` and `tail` are how far the board's ends are bent up, m.
-    void step(const board::State& s, double gravity, double face, double nose, double tail, double dt) {
+    // `gravity` and `pace` are those of the Tuning. `face` is -1 for a goofy rider. `nose` and `tail` are how far the board's ends are bent up, m.
+    void step(const board::State& s, double gravity, double pace, double face, double nose, double tail, double dt) {
         if (dt <= 0) return;
         if (!begun_) { before_ = s.vel; begun_ = true; }
         // What pushes on the feet. Along the snow only changes count: a steady turn is leaned into already.
-        const Vec3 change = (s.vel - before_) * (1 / dt), across = board::cross(s.up, s.heading);
+        const Vec3 change = (s.vel - before_) * (1 / (dt * pace * pace)), across = board::cross(s.up, s.heading);
         before_ = s.vel;
         const Vec3 flat{board::dot(change, s.heading) * face, board::dot(change, across) * face, 0};
         const double ease = 1 - std::exp(-dt / 0.25);
