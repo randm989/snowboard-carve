@@ -618,7 +618,7 @@ void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 	}
 	if (Ink)
 	{
-		const board::Turned Lies = Fold.lies(X);
+		const board::Turned Lies = Fold.felt(X, Y).lies;
 		Ink->SetVectorParameterValue(TEXT("Lies"), bBent ? FLinearColor(static_cast<float>(Lies.v.x), static_cast<float>(Lies.v.y), static_cast<float>(Lies.v.z), static_cast<float>(Lies.w)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 }
