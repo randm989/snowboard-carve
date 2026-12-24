@@ -79,6 +79,7 @@ public:
 	double GetFilmCover() const { return Ui.film(); }
 	/** Triangles for the menus and gauges, in a picture 720 high. Empty until there is a course. */
 	const std::vector<ui::Vertex>& DrawUi(double Aspect);
+	const std::vector<ui::Hung>& GetHung() const { return Ui.hung(); }
 
 	UPROPERTY(EditAnywhere, Category = "Ride") double StartSpeed = 2.0 * board::ridePace;
 
