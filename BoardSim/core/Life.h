@@ -7,6 +7,7 @@
 #pragma once
 #include "RiderPose.h"
 #include "Scenery.h"
+#include "Skin.h"
 #include "Snow.h"
 #include <unordered_map>
 
@@ -36,6 +37,10 @@ public:
     enum Sound { Flutter, Flump, Call, SoundCount };
     double heard[SoundCount] = {};
     void hush() { for (double& h : heard) h = 0; }
+
+    // Models to stand in for the animals made of round shapes here, as Scenery::give is for things. See Skin.h.
+    enum Animal { BearSkin, HareSkin, AnimalCount };
+    static bool give(Animal which, const uint8_t* data, size_t size) { return skins()[which].read(data, size); }
 
     Life(const Course& c, const Scenery& s) : course(c), scenery(s) {
         for (const TreePlace& t : s.trees) {
@@ -1231,7 +1236,58 @@ private:
         return hawkX_ += (x - hawkX_) * (1 - std::exp(-std::max(0.0, dt) / 9));
     }
 
+    static Skin* skins() { static Skin all[AnimalCount]; return all; }
+    // The knee between two ends of a limb whose halves are `bone` long, out towards `bend`. The end comes closer if it is out of reach.
+    static Vec3 kneeOf(const Vec3& joint, Vec3& end, double bone, Vec3 bend) {
+        Vec3 reach = end - joint;
+        const double far = std::max(1e-6, length(reach));
+        if (far > 2 * bone * 0.99) { reach = reach * (2 * bone * 0.99 / far); end = joint + reach; }
+        const double half = length(reach) / 2;
+        const Vec3 a = reach * (1 / std::max(1e-6, 2 * half));
+        bend = bend - a * dot(bend, a);
+        bend = bend * (1 / std::max(1e-6, length(bend)));
+        return joint + reach * 0.5 + bend * std::sqrt(std::max(0.0, bone * bone - half * half));
+    }
+
+    // The same moves as below, for the model.
+    void dressHare(const Hare& h, const Skin& skin) {
+        const bool run = h.mode == Hare::Run;
+        const double t = h.bound - std::floor(h.bound), stretch = run ? std::sin(t * pi) : 0, nod = run ? 0.22 * std::cos(t * pi) : 0.10;
+        const Vec3 way{std::cos(h.yaw), std::sin(h.yaw), 0}, r{-way.y, way.x, 0}, up{0, 0, 1};
+        const Vec3 f = way * std::cos(nod) + up * std::sin(nod), u = cross(f, r);
+        const Vec3 at = h.pos + up * (run ? 0.23 : 0.20);  // it sits a little when it is still
+        Skin::Pose now[Skin::BoneCount];
+        now[Skin::Body] = {at - f * (0.10 + 0.02 * stretch), at + f * (0.10 + 0.02 * stretch), r};
+        const double look = run ? 0 : 0.5 * std::sin(std::floor(clock_ / 2.3) * 2.1);
+        const Vec3 face_ = (f * std::cos(look) + r * std::sin(look)) * 0.87 - u * 0.5, side = r * std::cos(look) - f * std::sin(look);
+        const Vec3 head = at + f * (0.225 + 0.03 * stretch) + u * 0.095;
+        now[Skin::Head] = {head, head + face_ * 0.07, side};
+        const double twitch = !run && std::fmod(clock_, 3.7) < 0.16 ? 0.35 : 0;
+        for (int i = 0; i < 2; ++i) {
+            const double out = i ? 1 : -1;
+            const Vec3 root = skin.carried(skin.rest[Skin::Ear + i][0], Skin::Head, now[Skin::Head], 1);
+            Vec3 lie = run ? f * -0.75 + u * 0.65 : f * (-0.2 - (i ? twitch : 0)) + u + r * (0.15 * out);
+            lie = lie * (1 / length(lie));
+            now[Skin::Ear + i] = {root, root + lie * 0.10, side};
+        }
+        // Legs: reaching apart in the air, gathered on the ground.
+        const double reach = run ? 0.15 * stretch : 0;
+        for (int i = 0; i < 4; ++i) {
+            const bool fore = i % 2 != 0;
+            const double out = i < 2 ? -1 : 1;
+            const Vec3 joint = skin.carried(skin.rest[Skin::Leg + 3 * i][0], Skin::Body, now[Skin::Body], 1);
+            Vec3 paw{joint.x, joint.y, h.pos.z + 0.015 + 0.06 * stretch};
+            paw = paw + way * (fore ? reach + 0.01 : run ? -reach * 1.3 : 0.05) + r * (out * (fore ? 0 : 0.01));
+            const Vec3 knee = kneeOf(joint, paw, fore ? 0.095 : 0.118, f * -1.0);
+            now[Skin::Leg + 3 * i] = {joint, knee, r};
+            now[Skin::Leg + 3 * i + 1] = {knee, paw, r};
+            now[Skin::Leg + 3 * i + 2] = {paw, paw + (way - up * (run ? 0.7 * stretch : 0)) * 0.05, r};
+        }
+        skin.draw(mesh, now, 1, 1);
+    }
+
     void drawHare(const Hare& h) {
+        if (!skins()[HareSkin].corners.empty()) return dressHare(h, skins()[HareSkin]);
         const bool run = h.mode == Hare::Run;
         const double t = h.bound - std::floor(h.bound), stretch = run ? std::sin(t * pi) : 0, nod = run ? 0.22 * std::cos(t * pi) : 0.12;
         const Vec3 way{std::cos(h.yaw), std::sin(h.yaw), 0}, r{-way.y, way.x, 0}, up{0, 0, 1};
@@ -1290,10 +1346,16 @@ private:
         const Vec3 spine = front - hips, f = spine * (1 / length(spine)), lean = cross(f, flat), u0 = lean * (1 / length(lean));
         const double roll = over * (pi + 0.45 * std::sin(b.clock * 2.6));
         const Vec3 r = flat * std::cos(roll) + u0 * std::sin(roll), u = u0 * std::cos(roll) - flat * std::sin(roll);
+        const Skin& skin = skins()[BearSkin];
+        const bool dressed = !skin.corners.empty();
+        Skin::Pose now[Skin::BoneCount];
+        now[Skin::Body] = {hips, front, r};
+        if (!dressed) {
         blob(hips + f * (0.10 * k), f, u, {0.44 * k, 0.35 * k, 0.37 * k}, tone, dark, 0, fine);
         blob((hips + front) * 0.5 - u * (0.02 * k), f, u, {0.62 * k, (0.36 + 0.03 * sit) * k, 0.38 * k}, tone, dark, 0, fine);
         blob(front, f, u, {0.36 * k, 0.32 * k, 0.40 * k}, tone, dark, 0, fine);
         blob(front - f * (0.08 * k) + u * (0.20 * k), f, u, {0.30 * k, 0.19 * k, 0.26 * k}, tone * 1.25, tone);  // the hump
+        }
 
         // Head: carried low when it walks, up when it sits.
         const double nod = 0.05 * std::sin(turn * 2) * (1 - sit) * std::min(1.0, b.speed);
@@ -1306,11 +1368,15 @@ private:
         const Vec3 d{std::cos(yaw) * std::cos(dip), std::sin(yaw) * std::cos(dip), std::sin(dip)}, hr0{-std::sin(yaw), std::cos(yaw), 0};
         const double tip = roll * 0.8;
         const Vec3 hu0 = cross(d, hr0), hr = hr0 * std::cos(tip) + hu0 * std::sin(tip), hu = hu0 * std::cos(tip) - hr0 * std::sin(tip);
+        now[Skin::Head] = {head, head + d * (0.36 * k), hr};
+        for (int i = 0; i < 2; ++i) now[Skin::Ear + i] = {head, head + hu * (0.2 * k), hr};
+        if (!dressed) {
         lump(front + f * (0.12 * k) + u * (0.05 * k), head - d * (0.05 * k), 0.12, 0.21, 0.23, tone);
         blob(head, d, hu, {0.20 * k, 0.165 * k, 0.165 * k}, tone, tone, 0, fine);
         blob(head + d * (0.20 * k) - hu * (0.045 * k), d, hu, {0.15 * k, 0.082 * k, 0.075 * k}, 0.36, 0.30);
         blob(head + d * (0.335 * k) - hu * (0.015 * k), d, hu, {0.028 * k, 0.040 * k, 0.030 * k}, 0.02, 0.02);
         for (double side : {-1.0, 1.0}) blob(head + hr * (side * 0.12 * k) + hu * (0.145 * k) - d * (0.04 * k), hu, d, {0.062 * k, 0.055 * k, 0.03 * k}, tone * 1.2, tone);
+        }
         b.muzzle = head + d * (0.36 * k);
 
         for (int i = 0; i < 4; ++i) {
@@ -1329,22 +1395,21 @@ private:
             paw = mix(paw, fore ? front + (way * 0.34 - up * 0.42 + flat * (side * 0.17)) * k : on(hips + (way * 0.66 + flat * (side * 0.33)) * k, 0.10 * k), sit);
             paw = mix(paw, on((fore ? front + way * (0.52 * k) : hips + way * (0.18 * k)) + flat * (side * (fore ? 0.17 : 0.40) * k), 0.06 * k), low * (1 - over));
             paw = mix(paw, joint - u * (0.52 * k) + f * (wave * k) + r * (side * 0.12 * k), over);
-            const double bone = 0.42 * k;
-            Vec3 reach = paw - joint;
-            const double far = std::max(1e-6, length(reach));
-            if (far > 2 * bone * 0.99) { reach = reach * (2 * bone * 0.99 / far); paw = joint + reach; }
-            const double half = length(reach) / 2;
-            Vec3 bend = f * (fore ? -1.0 : 1.0) + r * (side * 0.5 * (sit + low));
-            const Vec3 a = reach * (1 / std::max(1e-6, 2 * half));
-            bend = bend - a * dot(bend, a);
-            bend = bend * (1 / std::max(1e-6, length(bend)));
-            const Vec3 knee = joint + reach * 0.5 + bend * std::sqrt(std::max(0.0, bone * bone - half * half));
+            // The model's legs are nearly straight when it stands, so its bones are shorter and stretch a little in a stride.
+            const double bone = dressed ? std::max(0.335 * k, std::min(0.42 * k, 0.505 * length(paw - joint))) : 0.42 * k;
+            const Vec3 knee = kneeOf(joint, paw, bone, f * (fore ? -1.0 : 1.0) + r * (side * 0.5 * (sit + low)));
+            if (!dressed) {
             lump(joint, knee, 0.08, fore ? 0.12 : 0.14, fore ? 0.14 : 0.18, dark);
             lump(knee, paw, 0.05, 0.085, 0.095, dark);
+            }
             const Vec3 toe = sit > 0.5 && !fore ? way * 0.35 + up * 0.94 : over > 0.5 ? u * -1.0 : way, heel = std::fabs(toe.z) > 0.5 ? way : up;
             const Vec3 across = cross(heel, toe);
-            blob(paw + toe * (0.05 * k), toe, cross(toe, across * (1 / length(across))), {0.14 * k, 0.095 * k, 0.065 * k}, dark, dark);
+            now[Skin::Leg + 3 * i] = {joint, knee, r};
+            now[Skin::Leg + 3 * i + 1] = {knee, paw, r};
+            now[Skin::Leg + 3 * i + 2] = {paw, paw + toe * (0.2 * k), r};
+            if (!dressed) blob(paw + toe * (0.05 * k), toe, cross(toe, across * (1 / length(across))), {0.14 * k, 0.095 * k, 0.065 * k}, dark, dark);
         }
+        if (dressed) skin.draw(mesh, now, k, tone);
     }
 
     void drawThing(const Left& t, const Snow& snow) {

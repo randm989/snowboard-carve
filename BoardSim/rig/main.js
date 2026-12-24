@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
-import signpost from 'signpost';
+import kept from 'kept';
 import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look, HLSL } from './look.js';
@@ -53,7 +53,7 @@ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, /
   near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
-if (signpost) { const b = Uint8Array.from(atob(signpost), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); sim.giveSignpost(at, b.length); }
+kept.forEach((model, i) => { if (!model) return; const b = Uint8Array.from(atob(model), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); if (!sim.giveModel(i, at, b.length)) console.warn('model', i, 'could not be used'); });
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
