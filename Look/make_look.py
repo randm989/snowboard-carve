@@ -3,6 +3,7 @@
 #   UnrealEditor-Cmd.exe SnowboardCarve.uproject -run=pythonscript -script="<full path>/Look/make_look.py" -AllowCommandletRendering
 import glob
 import os
+import re
 import unreal
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -299,7 +300,21 @@ return lerp(Paint, Scarf * Paint.r / 0.53, Red * Dyed) * Sunlit;""", F3,
               Scarf=node(person, "VectorParameter", parameter_name="Scarf", default_value=unreal.LinearColor(0.53, 0.20, 0.10, 1)),
               Dyed=node(person, "ScalarParameter", parameter_name="Dyed", default_value=0.0),
               Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0))
-matte(person, worn, "")
+# Snow stuck to the clothes where the rider lay in it: BoardSim/core/Caked.h has the places and Look/caked.hlsl paints it.
+patches = re.findall(r"^    \{\w+, \{([-\d., ]+)\}, ([\d.]+), \{", text(os.path.join("..", "BoardSim", "core", "Caked.h")), re.M)
+if len(patches) != 32:
+    raise RuntimeError(f"found {len(patches)} patches in Caked.h")  # SnowCover.cpp sends three to a parameter
+resting = node(person, "VertexInterpolator")
+edit.connect_material_expressions(node(person, "PreSkinnedPosition"), "", resting, "")
+amounts = {f"On{k}": node(person, "VectorParameter", parameter_name=f"Caked_{k}", default_value=unreal.LinearColor(0, 0, 0, 0)) for k in range((len(patches) + 2) // 3)}
+snowed = shader(person, "struct FCaked {\n" + text("caked.hlsl") + "\n}; FCaked K;\n"
+                f"const float4 Where[{len(patches)}] = {{ {', '.join(f'float4({at}, {reach})' for at, reach in patches)} }};\n"
+                f"const float3 On[{len(amounts)}] = {{ {', '.join(amounts)} }};\n" + """
+float Thick = 0.0;
+for (int i = 0; i < %d; i++) { Thick = max(Thick, K.CakedAt(Rest / 100.0, Where[i], On[i / 3][i %% 3])); }
+return lerp(Worn, Sunlit * float3(0.95, 0.95, 0.95), K.CakedShows(Rest / 100.0, Thick));""" % len(patches), F3,
+                Rest=resting, Worn=worn, Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), **amounts)
+matte(person, snowed, "")
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
 # The other riders: light models on the rider's own skeleton, one material each. `Paint` picks between the
