@@ -299,10 +299,6 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 			}
 		}
 	}
-	if (bMuted)
-	{
-		EndHits();
-	}
 	Ringing.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Hit) { return !Hit.IsValid(); });
 	for (int32 Index = 0; Index < Hits.Num(); ++Index)
 	{

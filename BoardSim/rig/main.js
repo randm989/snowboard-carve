@@ -422,7 +422,7 @@ addEventListener('keydown', e => {
   if (!name || e.target.tagName === 'INPUT' || e.metaKey || (e.ctrlKey && !/^Control/.test(e.code))) return; // the browser's own shortcuts
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
-  usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
+  usingPad = false; ui.key(name);
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -515,7 +515,7 @@ vault('readonly', s => s.get('ghosts')).then(kept => {
   if (!kept) return;
   const at = sim.room(kept.length); new Uint8Array(sim.memory.buffer).set(kept, at); sim.ghostsLoad(at, kept.length);
 }).catch(() => {});
-let lastFall = 0, paused = true, muted = false;
+let lastFall = 0, paused = true;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
   keepGhosts();
@@ -526,7 +526,7 @@ function settle() { // the rider has just been put somewhere
 }
 function applySettings() {
   const s = ui.settings;
-  volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  volume(0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
   look.shared.steps.value = sim.snowSteps(); if (shadedAt >= 0 && shadedAt !== sim.lightLevel()) shadows();
   [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg, , keyPress.pos, keyPress.neg] = s.keys;
 }
@@ -603,7 +603,7 @@ if (filmed) {
 function runFilm() {
   if ($('film').hidden) return 1;
   const picture = sim.uiFilmPicture(), sound = sim.uiFilmSound();
-  $('film').style.opacity = picture; film.volume = muted ? 0 : 0.8 * ui.settings.volume * sound;
+  $('film').style.opacity = picture; film.volume = 0.8 * ui.settings.volume * sound;
   if (!picture && !sound) { film.pause(); film.removeAttribute('src'); film.load(); $('film').hidden = true; }
   return 1 - sound; // what is left for the mountain's own
 }

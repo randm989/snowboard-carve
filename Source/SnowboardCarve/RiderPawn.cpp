@@ -658,11 +658,6 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		return;
 	}
-	if (Player->WasInputKeyJustPressed(EKeys::M))
-	{
-		Sound->bMuted = !Sound->bMuted;
-	}
-
 	const auto Keys = [&](FKeyAxis& Axis, const FKey& Negative, const FKey& Positive, double Release)
 	{
 		if (Player->WasInputKeyJustPressed(Negative))

@@ -5,7 +5,7 @@
 // puts back how it was before. To add one, add it to `Which` and to `list`, and undo it in `apply`. Once it is
 // approved, take those three lines out again, along with whatever only the old way needed.
 //
-// The menu ("New changes" when paused, or 1 to 9 and 0 while riding) and the tests find them by themselves.
+// The menu (Settings, "New features", also when paused) and the tests find them by themselves.
 // They are not saved, and in company they are as they start, so that everybody rides the same.
 #pragma once
 #include "BoardSim.h"
