@@ -1838,10 +1838,10 @@ private:
                     // The wind of the ride pulls with the square of the speed: slow, the cloth hangs and sways, at 30 km/h
                     // it trails, and flat out it stands straight back and snaps. Waves run along it, and gusts come and go.
                     const double wave = at * (7 + 1.3 * speed) - i * 1.1 + tail * 1.9;
-                    const double strength = gust * (0.8 * speed + 0.28 * speed * speed);
+                    const double strength = gust * (0.9 * speed + 0.13 * speed * speed);
                     const Vec3 ripple = right * (std::sin(wave) * strength) + up * (std::sin(wave * 0.7 + 1) * 0.8 * strength);
                     const Vec3 air = breeze - v[i];
-                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.28 * speed) + (pulled - v[i]) * 1.6) * h;
+                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.3 * speed) + (pulled - v[i]) * 1.6) * h;
                     p[i] = p[i] + v[i] * h;
                 }
                 const Vec3 low = out(pose[Pelvis].pos), high = out(neck.pos);
