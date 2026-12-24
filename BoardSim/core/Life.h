@@ -1159,13 +1159,14 @@ private:
             const double late = line * 0.1, from = ease((t - 0.38 - late) / 0.62), to = ease((t + 0.16 - late) / 0.6);
             if (to - from < 0.03) continue;
             const double wide = (line ? 0.025 : 0.08) * (0.6 + 0.5 * s.size), wider = line ? 0.16 * s.size : 0;
-            const int parts = 26;
+            const int parts = 40;
             Vec3 a, b;
             for (int i = 0; i <= parts; ++i) {
                 const double k = double(i) / parts, u = from + (to - from) * k;
                 const Vec3 p = spot(u, wider), along = spot(std::min(1.0, u + 0.01), wider) - spot(std::max(0.0, u - 0.01), wider);
                 const Vec3 over = unit(cross(look, along));
-                const double w = wide * std::pow(std::max(0.0, std::sin(3.1416 * std::pow(k, 1.5))), 0.8) * (0.8 + 0.2 * std::sin(u * 31 + s.seed % 11 + frame));
+                // Right before the camera, which is some metres behind the rider, a stroke would be a big black shape: it thins to nothing.
+                const double off = std::hypot(at.x + p.x - eye.x, at.y + p.y - eye.y), w = wide * ease((off - 5) / 7) * std::pow(std::max(0.0, std::sin(3.1416 * std::pow(k, 1.5))), 0.8) * (0.8 + 0.2 * std::sin(u * 31 + s.seed % 11 + frame));
                 const Vec3 mid{at.x + p.x, at.y + p.y, base + p.z}, a1 = mid + over * w, b1 = mid - over * w;
                 if (i) { face(a, b, b1, look * -1, 0.02); face(a, b1, a1, look * -1, 0.02); }
                 a = a1; b = b1;
