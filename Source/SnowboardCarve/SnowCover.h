@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GroomedBeds.h"
 #include "RiderSnow.h"
 #include "SnowCover.generated.h"
 
@@ -37,6 +38,9 @@ public:
 
 	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
 	void ShowOldTracks(bool bShow);
+
+	/** How far the snowcats have got, and their lamps. Null where there are none. Once a frame, after ARiders::Draw. */
+	void SetGroomer(const board::Groomer* Groomer, const FVector& Eye);
 
 	void Restart(const board::State& State);
 	void Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds);

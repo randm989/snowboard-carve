@@ -174,7 +174,7 @@ SNOW = """
 #define BRISTLES(u, x, y) brushT.SampleGrad(brushS, u, x, y).r
 struct FSnow
 {
-""" + text("snow.hlsl") + text("worn.hlsl") + """
+""" + text("snow.hlsl") + text("worn.hlsl") + text("groom.hlsl") + """
 };
 FSnow K;
 float3 up = normalize(Up);
@@ -185,14 +185,24 @@ float3 up = normalize(Up);
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float value = K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open);
+float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy);
+if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
+{
+	value = K.Corduroy(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, float4(Across.x + Across.y, Share.x, Along.x, Share.y), Evening.xy, distance(Where.xy / 100.0, Centre.xy));
+}
+float clean = value;
+value = K.InShade(value, open);
 float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
 float paint = value * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone)) * min(1.0, lit) / max(0.01, lit);
-return float2(paint * open * low, paint * Shade * (1.0 - open * low));
+float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
+// The engine does not light the snow with the cats' lamps, so what they add glows by itself.
+return float2(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp);
 """
 value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
+               Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
+               Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
 edit.connect_material_property(shader(snow, "return Both.x;", F1, Both=value), "", P.MP_BASE_COLOR)
 edit.connect_material_property(shader(snow, "return Both.y;", F1, Both=value), "", P.MP_EMISSIVE_COLOR)

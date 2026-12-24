@@ -250,6 +250,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass (`d0fb8ee`).
 - Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
 
+## 20. Snowcats at dusk
+
+**What.** At dusk, teams of three snowcats climb the groomed runs and comb the day's tracks away. In the morning there is fresh corduroy, and it wears off again through the day.
+
+**Why.** It was picked from a list of small things that make a mountain feel alive. It also gives tracks an end: they pile up all day, and then somebody cleans up.
+
+**One number runs it all.** Where every cat is follows from the time on the mountain and nothing else. Friends riding together see the same cats in the same place without a message between them, and nothing has to be saved.
+
+**What went wrong.** The first cats were so black that they read as holes in the picture, and their lamps hardly showed on pale paper. Both only came out in pictures, not in tests. Real corduroy is also too fine to draw: the ridges are about a hand wide here, and further off they are turned into broad brush strokes, or they would flicker.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

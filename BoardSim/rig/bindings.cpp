@@ -59,6 +59,7 @@ static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
 static double out[64];
+static double hours = 12;  // on the mountain, as in core/Groomer.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
 // ---------- what ARiderPawn does in Unreal ----------
 static void raise(CourseId id, double steepness) {
@@ -511,6 +512,38 @@ EXPORT(placeTrail) int placeTrail(int i) { return theMountain().places[size_t(i)
 EXPORT(visit) int visit(double x, double y) { return theMountain().visit(x, y); }
 EXPORT(rememberPlace) void rememberPlace(int i) { theMountain().places[size_t(i)].found = true; }
 EXPORT(placeTold) const char* placeTold(int i) { static std::string text; text = theMountain().tell(i); return text.c_str(); }
+// Where the same spots as in ground() lie on a groomed run, four numbers each, or 0 when none of them does.
+EXPORT(beds) const float* beds(double x0, double y0, double step, int nx, int ny) {
+    static std::vector<float> list;
+    list.assign(size_t(nx) * size_t(ny) * 4, 0);
+    bool any = false;
+    float* p = list.data();
+    for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j, p += 4) {
+        const Groomer::Bed b = groomedRuns().bed(x0 + i * step, y0 + j * step);
+        if (b.groomed <= 0) continue;
+        any = true;
+        p[0] = float(b.across), p[1] = float(b.share), p[2] = float(b.along), p[3] = float(b.groomed);
+    }
+    return any ? list.data() : nullptr;
+}
+EXPORT(setHours) void setHours(double h) { hours = h; }
+// How far the cats have got, how fresh the rest is, then their lamps. After ridersDraw().
+EXPORT(evening) const double* evening(double x, double y, double z) {
+    std::fill(std::begin(out), std::end(out), 0.0);
+    if (!riders->groomer) return out;
+    out[0] = riders->groomer->done(), out[1] = riders->groomer->fresh();
+    int n = 2;
+    for (const auto& lamp : riders->groomer->lamps({x, y, z})) for (float v : lamp) out[n++] = double(v);
+    return out;
+}
+EXPORT(cats) const double* catAt(int i) {  // for tests: how many are near, then where one is and the way it drives
+    std::fill(std::begin(out), std::end(out), 0.0);
+    if (!riders->groomer) return out;
+    const auto& all = riders->groomer->nearby();
+    out[0] = double(all.size());
+    if (size_t(i) < all.size()) { const auto& c = all[size_t(i)]; const double v[] = {c.pos.x, c.pos.y, c.pos.z, c.way.x, c.way.y}; std::copy(std::begin(v), std::end(v), out + 1); }
+    return out;
+}
 EXPORT(groomed) double groomed(double x, double y) { return theMountain().groomed(x, y); }
 // Trees between two distances from a spot: x, y, height of the ground, size, turn, kind.
 EXPORT(trees) int trees(double x, double y, double from, double to) {
@@ -726,6 +759,7 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
+    riders->hours = hours;
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
     ghosts.draw(riders->mesh, {x, y, z}, dt);

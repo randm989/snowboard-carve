@@ -9,6 +9,7 @@
 // They read the player and steer away. They touch the player's ride only through `struck`, which
 // says that the player rode into somebody.
 #pragma once
+#include "Groomer.h"
 #include "Pilot.h"
 #include "RiderFigure.h"
 #include "RiderSnow.h"
@@ -75,6 +76,9 @@ public:
     Shape mesh, cast;
     Trails trails;    // everybody's tracks, the player's too
     bool struck = false;  // the player rode into somebody: the host makes it a fall and clears this
+    // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
+    std::unique_ptr<Groomer> groomer;
+    double hours = 12;
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
 
@@ -130,16 +134,15 @@ public:
         }
     };
 
-    explicit Riders(const Course& c) : course(c), luck_(90210u + 7919u * uint32_t(c.id)) { if (c.mountain) { trails.old = &oldTracks(); oldTracks().relay(); } }
+    explicit Riders(const Course& c) : course(c), luck_(90210u + 7919u * uint32_t(c.id)) { if (c.mountain) { trails.old = &oldTracks(); oldTracks().relay(); groomer = std::make_unique<Groomer>(*c.mountain); trails.groomer = groomer.get(); } }
 
     void setLight(const Daylight& day, const ShadeMap* shade) { day_ = day; shade_ = shade; }
     const std::vector<std::unique_ptr<Person>>& people() const { return people_; }
 
-    // On the open mountain the player's line stays when the ride is over. Call it before the ride is lost;
+    // On the open mountain the player's line stays when the ride is over, on a groomed run until the cats come. Call it before the ride is lost;
     // reset does so by itself.
     void keepLine() {
-        const Mountain* m = course.mountain;
-        if (m) trails.retire(player, [m](double x, double y) { return m->groomed(x, y) < 0.5; });
+        if (course.mountain) trails.retire(player, [](double, double) { return true; });
     }
 
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
@@ -179,6 +182,7 @@ public:
     void step(const State& s, const Tuning& ride, const Ground& ground, Snow& snow, double dt) {
         me_ = s;
         trails.note(player, s, ride, ground, true);
+        if (groomer && s.fall == Fall::None && groomer->hit(s)) struck = true;
         if (alone_) return;
         pace_ += (length(s.vel) - pace_) * dt / 8;
         if ((look_ -= dt) <= 0) { look_ = 0.1; notice(); }
@@ -191,6 +195,7 @@ public:
     void draw(Snow& snow, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
         clock_ += dt;
         if (!alone_ && dt > 0) populate(dt);
+        if (groomer) { groomer->set(hours); groomer->update(me_, snow, dt); }
         trails.update(me_.pos, snow, day_, shade_, dt);
         mesh.vertices.clear();
         mesh.indices.clear();
@@ -218,6 +223,7 @@ public:
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
         }
+        if (groomer) groomer->draw(mesh, cast, eye, day_.onRider(1));
         // Whoever was let go in plain sight rides on a little and thins away.
         for (size_t i = 0; i < leaving_.size();) {
             Person& p = *leaving_[i];
@@ -303,7 +309,7 @@ private:
         case CourseId::Mountain: {
             double busy = 0;
             for (double d : {0.0, 60.0, 140.0}) busy += course.mountain->terrainAt(me_.pos.x + d, me_.pos.y).crowd / 3;
-            n = 0.6 + 14 * busy;
+            n = (0.6 + 14 * busy) * (groomer ? groomer->busy() : 1);  // most have gone home when the cats come
         }
         }
         return int(n * tune.crowd + 0.5);
@@ -599,6 +605,7 @@ private:
                 };
                 for (auto& q : people_) if (q.get() != &p) see(q->sim.s, p.pupil && q->id == p.leader ? 0.8 : mix(1.9, 1.1, p.nature.nerve));
                 see(me_, mix(2.8, 1.7, p.nature.nerve));
+                if (groomer) for (const Groomer::Cat& c : groomer->nearby()) { State cat; cat.pos = c.pos; cat.vel = c.way * 5; see(cat, 4.5); }
             }
             // The player going by.
             const Vec3 to = s.pos - me_.pos;

@@ -86,6 +86,7 @@ namespace
 		Sheet->Points.Reserve(Row * Row + Round.Num());
 		Sheet->Normals.Reserve(Row * Row + Round.Num());
 		Sheet->Colors.Reserve(Row * Row + Round.Num());
+		Sheet->Beds.Reserve(Row * Row + Round.Num());
 		Sheet->Triangles.Reserve((Grid * Grid + Round.Num()) * 6);
 		for (int32 I = 0; I < Row; ++I)
 		{
@@ -95,6 +96,7 @@ namespace
 				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
 				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
 				Sheet->Colors.Add(FColor(static_cast<uint8>(255.0 * Mountain.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
+				Sheet->Beds.Add(X, Y);
 				if (I < Grid && J < Grid)
 				{
 					const int32 A = I * Row + J;
@@ -113,6 +115,7 @@ namespace
 			Sheet->Points.Add(Point);
 			Sheet->Normals.Add(Normal);
 			Sheet->Colors.Add(Color);
+			Sheet->Beds.Repeat(Top);
 			Sheet->Triangles.Append({Hem + N, Top, Hem + Next, Top, NextTop, Hem + Next});
 		}
 		return Sheet;
@@ -669,7 +672,7 @@ bool AMountainStream::Collect(FMountainTask& Task, UProceduralMeshComponent*& Me
 	}
 	else
 	{
-		Mesh->CreateMeshSection(0, Sheet->Points, Sheet->Triangles, Sheet->Normals, TArray<FVector2D>(), Sheet->Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection(0, Sheet->Points, Sheet->Triangles, Sheet->Normals, Sheet->Beds.Across, Sheet->Beds.Share, Sheet->Beds.Along, TArray<FVector2D>(), Sheet->Colors, TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(0, Material);
 	}
 	Mesh->SetVisibility(true);

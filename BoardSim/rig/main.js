@@ -487,7 +487,11 @@ function draw(s, dt) {
   thinned.value.set(v[12], -v[11], v[13]);
   if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
   others.update(dt, camera);
+  look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
+
+// #hours=17.5 is the time on the mountain.
+if (new URLSearchParams(location.hash.slice(1)).has('hours')) sim.setHours(+new URLSearchParams(location.hash.slice(1)).get('hours'));
 
 // #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
