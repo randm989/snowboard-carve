@@ -1181,8 +1181,15 @@ bool ARiderPawn::StartFilm()
 	Course->RearmBlasts(false);
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::length(Sim.s.vel) > 1.0 ? Sim.s.vel : Down, *Course->GetCourse());
+	// MoveCamera gives the angle across the picture. Unreal would read it as that of a 16:9 one, and zoom in on a tall one.
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
+	if (!Shoot->Script.gusts)
+	{
+		Course->GetLife()->Calm();
+	}
 	Course->GetRiders()->Restart(Sim.s, From.alone != 0.0 || !Shoot->Script.others, false);
 	Animator.guest = true; // a body that falls keeps close to where it fell on the day
 	Animator.reset();

@@ -27,7 +27,7 @@ One thing a line, `#` for remarks. `example.film` slows down a landing. Times ar
 
 | word | what it sets |
 |---|---|
-| `film` | `ride=` a file beside the script or in `Saved/Rides`, `clip=` name, `size=`, `fps=`, `from=` `to=` of the ride, `hours=` time of day (16.5 is late afternoon), `others=0` for nobody else on the hill, `light=` 0 to 2, `sharp=` percent drawn larger and shrunk (200), `twos=1` for choppy poses, `every=` keep one picture in so many |
+| `film` | `ride=` a file beside the script or in `Saved/Rides`, `clip=` name, `size=`, `fps=`, `from=` `to=` of the ride, `hours=` time of day (16.5 is late afternoon), `others=0` for nobody else on the hill, `gusts=0` for no wind drawn over the snow (its black curls can cross the rider), `light=` 0 to 2, `sharp=` percent drawn larger and shrunk (200), `twos=1` for choppy poses, `every=` keep one picture in so many |
 | `speed` | `at=` `x=`: 1 is real, 0.1 a tenth. It changes evenly from one to the next |
 | `hold` | `at=` `for=`: time stands still, and the camera may go on. Slow down before it, or it is a dead stop |
 | `shot` | a new camera from `at=` or `clip=` on, `kind=follow`, `stand` or `game` |

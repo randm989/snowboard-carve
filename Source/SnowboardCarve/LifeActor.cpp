@@ -42,6 +42,15 @@ void ALife::Clear()
 	Mesh->SetVisibility(false);
 }
 
+void ALife::Calm()
+{
+	if (Life)
+	{
+		Life->gusts.tune.most = 0;
+		Life->gusts.clear();
+	}
+}
+
 void ALife::Restored()
 {
 	if (Life)

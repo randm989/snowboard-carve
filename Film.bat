@@ -9,5 +9,12 @@ if not defined ENGINE (
 	echo Unreal Engine 5.9 is not registered on this PC.
 	exit /b 2
 )
-"%ENGINE%\Engine\Binaries\ThirdParty\Python3\Win64\python.exe" "%~dp0Film\film.py" "%ENGINE%" %*
+rem Where Unreal keeps its Python differs between copies of 5.9.
+set "PYTHON="
+for /f "delims=" %%P in ('dir /s /b "%ENGINE%\Engine\Binaries\ThirdParty\Python3\python.exe" 2^>nul ^| find "Win64\python.exe"') do set "PYTHON=%%P"
+if not defined PYTHON (
+	echo Unreal's Python was not found.
+	exit /b 2
+)
+"%PYTHON%" "%~dp0Film\film.py" "%ENGINE%" %*
 exit /b %ERRORLEVEL%

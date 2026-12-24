@@ -23,6 +23,7 @@ public:
     double sharp = 200;          // percent, drawn this much larger and shrunk
     bool twos = false;           // poses held for two frames, as in the game's drawn setting
     bool others = true;          // the other people on the hill
+    bool gusts = true;           // wind drawn across the snow, with its black curls
     int every = 1;               // keeps one picture in this many, for a quick look
 
     struct View {
@@ -227,7 +228,7 @@ private:
                 if (*end || width < 64 || height < 64 || width > 7680 || height > 7680 || width % 2 || height % 2) return "size should be like 1080x1920, both even";
             }
             value("from", begins); value("to", ends); value("hours", hours); value("sharp", sharp);
-            whole("fps", fps); whole("light", light); whole("twos", twos); whole("others", others); whole("every", every);
+            whole("fps", fps); whole("light", light); whole("twos", twos); whole("others", others); whole("gusts", gusts); whole("every", every);
             if (wrong.empty() && (fps < 1 || fps > 240 || every < 1 || sharp < 25 || sharp > 400 || light < 0 || light > 2)) wrong = "fps is 1 to 240, every at least 1, sharp 25 to 400, light 0 to 2";
             for (const char c : title) if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') wrong = "clip may only have letters, digits, - and _";
         } else if (word == "speed") {
