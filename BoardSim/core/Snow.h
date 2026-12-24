@@ -150,14 +150,14 @@ public:
         follow(s.pos);
         // A board that leaves the snow comes up out of it over a moment. The ride has already moved a
         // board that was in deep snow down to where it lay. A fallen rider stays in deep snow, and settles.
-        if (s.airborne && !airborne_) sink = std::max(0.0, sink - deep_);
+        if (s.airborne && !airborne_ && !s.hopped) sink = std::max(0.0, sink - deep_);
         airborne_ = s.airborne;
         deep_ = s.sink;
         const double rests = s.fall != Fall::None && !s.airborne ? lying(ground.surface) : 0;
         sink = ground.surface.loose > 0 ? rests + (sink - rests) * std::exp(-dt / (rests > 0 ? 0.25 : 0.08)) : 0;
         // How fast the board is being driven down into the snow. The legs take that up over the
         // same moment that the physics gives them.
-        drive_ = s.airborne ? 0 : std::max(-dot(before_, s.up), drive_ * std::exp(-dt / ride.absorbTime));
+        drive_ = s.airborne ? 0 : std::max({-dot(before_, s.up), s.spring, drive_ * std::exp(-dt / ride.absorbTime)});
         before_ = s.vel;
         // Everything the ground pushes back with, sideways as well as up.
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
