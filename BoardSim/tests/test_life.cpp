@@ -55,6 +55,38 @@ int main(int count, char** given) {
         std::printf("%-14s %3.0f s: %3d bird flights, %3d lumps, %d hares, %4.0f prints near, %.3f ms a frame, worst %.2f, %d corners at most\n", l.name, std::min(60.0, o.course.length / 8), o.flights, o.lumps, o.hares, o.prints, o.ms, o.worst, o.mostCorners);
         CHECK(o.ms < 0.5 && o.mostCorners < 40000, "cheap enough");
     }
+    // Gusts grow on open runs, and trees end them.
+    if (only <= 0) {
+        struct Blown { double share = 0, haze = 0, most = 0, start = 0; int grew = 0; };
+        const auto blown = [](CourseId id, double speed) {
+            Blown b; int frames = 0;
+            for (int k = 0; k < 4; ++k) {
+                Outing o(id);
+                o.ride(1 + k, speed);  // another run of luck
+                for (double t = 0; t < std::min(60.0, o.course.length / speed); t += 0.25) {
+                    o.ride(0.25, speed, id == CourseId::TreeRun ? 3 : 0, 2);
+                    double strongest = 0; for (const Gusts::Gust& g : o.life.gusts.gusts) strongest = std::max(strongest, g.strongest());
+                    ++frames; b.share += strongest > 0.4; b.haze += double(o.life.gusts.haze.size()); b.most = std::max(b.most, double(o.life.gusts.haze.size()));
+                }
+                b.grew += o.life.gusts.started;
+            }
+            b.share /= frames; b.haze /= frames; return b;
+        };
+        const Blown open = blown(CourseId::BunnyHill, 6), wood = blown(CourseId::TreeRun, 8);
+        std::printf("gusts: open run %d grew, blowing %.0f%% of the time, %.0f bits of haze, %.0f at most; tree run %d, %.0f%%, %.0f, %.0f\n", open.grew, open.share * 100, open.haze, open.most, wood.grew, wood.share * 100, wood.haze, wood.most);
+        CHECK(open.grew >= 4 && open.share > 2.5 * wood.share && open.haze > 2.5 * wood.haze, "open runs get far more of them than tree runs");
+        // One sent into a row of trees comes out with little left, and one beside it goes on.
+        Course flat(CourseId::BunnyHill);
+        const auto sent = [&](bool trees) {
+            Gusts g; g.clear(); Gusts::Gust one; one.at = {60, -30, 0}; one.way = {0, 1, 0}; one.peak = 1; one.life = 30; one.power.fill(0.8); g.gusts.push_back(one); g.tune.most = 0; int hits = 0;
+            for (int i = 0; i < 60 * 4; ++i) g.update(flat, {60, 0, 0}, {1, 0, 0}, 1 / 60.0, [&](double, double y) { return trees && y > -14 && y < -2 ? 0.6 : 0.0; },
+                [&](double x, double y, double within, auto use) { struct T { double x, y, tall, wide; }; if (trees) for (int k = 0; k < 30; ++k) { const T t{48.0 + k % 10 * 2.6, -12.0 + 3 * (k / 10), 7, 1.5}; if (std::hypot(t.x - x, t.y - y) < within) use(t); } },
+                [&](const auto&, double, const Vec3&) { ++hits; });
+            return std::pair<double, int>{g.gusts.empty() ? 0 : g.gusts[0].strongest(), hits};
+        };
+        const auto stopped = sent(true), on = sent(false);
+        CHECK(stopped.first < 0.05 && stopped.second > 4 && on.first > 0.6, "three rows of trees stop one (%.2f left, %d trees hit), open snow does not (%.2f)", stopped.first, stopped.second, on.first);
+    }
     // Birds sit still for someone who does, and leave for someone who comes close.
     {
         Outing o(CourseId::TreeRun); o.ride(3, 0); const int sat = o.life.sitting();

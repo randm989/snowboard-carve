@@ -47,6 +47,7 @@ public:
     std::vector<Heard> heard;                                         // since the host last cleared it
 
     AmbienceTuning tune;
+    double gust = 0, rattle = 0;  // a gust passing over the rider, and trees near them that it shakes, 0 to 1. See Gusts.h
     double music = 0;  // how loud the player wants it, 0 to 1
 
     // For whoever plays it: how loud each bed and voice is at 1, against the board's sounds.
@@ -99,11 +100,13 @@ public:
         // A low sun is a still hour, and falling snow swallows sound.
         const double air = (0.5 + 0.4 * rise(day_.elevation, 8, 40)) * (1 - 0.4 * day_.snowfall);
         const double high = 1 - rise(s.pos.x / course.length, 0, 1);
-        const double gust = 0.5 + 0.5 * std::sin(clock_ * 0.37 + 1.7 * std::sin(clock_ * 0.113)) * std::sin(clock_ * 0.071 + 1);
+        const double swell = 0.5 + 0.5 * std::sin(clock_ * 0.37 + 1.7 * std::sin(clock_ * 0.113)) * std::sin(clock_ * 0.071 + 1);
         double want[BedCount];
-        want[Breeze] = air * (0.25 + 0.75 * high) * (0.55 + 0.45 * gust) * (1 - 0.75 * woods) * (1 + (open > 0 ? 0.7 : 0.5) * open);
+        want[Breeze] = air * (0.25 + 0.75 * high) * (0.55 + 0.45 * swell) * (1 - 0.75 * woods) * (1 + (open > 0 ? 0.7 : 0.5) * open);
         want[Breeze] = std::min(1.0, want[Breeze] + 0.2 * std::max(0.0, open) * rise(length(s.vel), 5, 20));  // riding along a ridge, into it
-        want[Pines] = air * woods * (0.3 + 0.7 * gust * gust) * (1 - 0.4 * rise(woods, 0.6, 1));  // deep in, the wind stays up in the tops
+        want[Pines] = air * woods * (0.3 + 0.7 * swell * swell) * (1 - 0.4 * rise(woods, 0.6, 1));  // deep in, the wind stays up in the tops
+        want[Breeze] = std::min(1.0, want[Breeze] + 0.7 * gust);
+        want[Pines] = std::min(1.0, want[Pines] + 0.8 * rattle);
         want[Lift] = 0;
         if (scenery.chairCount() > 0) {
             const std::vector<Placement>& towers = scenery.placements[Scenery::Tower];

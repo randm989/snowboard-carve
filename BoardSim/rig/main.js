@@ -61,13 +61,17 @@ scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
 // The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
+// Trees that sway in a gust: where they stand, and how far they lean. See core/Gusts.h.
+const shaken = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
 const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-  uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned },
-  vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
+  uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned, shaken },
+  vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec4 shaken[8]; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
     #undef saturate
     ${HLSL} ${bulbSource}
     void main() {
-      vec3 foot = instanceMatrix[3].xyz; vec4 p = viewMatrix * instanceMatrix * vec4(position, 1.0); vec2 spot = vec2(-foot.z, foot.x);
+      vec3 foot = instanceMatrix[3].xyz; vec4 at = instanceMatrix * vec4(position, 1.0); float high = at.y - foot.y;
+      for (int i = 0; i < 8; i++) if (distance(foot.xz, shaken[i].xy) < 0.3) at.xz += shaken[i].zw * high * high;
+      vec4 p = viewMatrix * at; vec2 spot = vec2(-foot.z, foot.x);
       float away = length(p.xyz); p.xyz *= 1.0 - min(0.15, 0.5 * away) / away; // in front of the twig it hangs on
       p.xy += which.xy * BulbReach(away, BulbDusk(wash, night)); corner = which.xy;
       paint = BulbColour(which.z, spot) * BulbGlow(which.z, spot, seconds) * (distance(foot.xz, thinned.xy) < 0.3 ? 1.0 - 0.8 * thinned.z : 1.0);
@@ -134,8 +138,8 @@ const rimed = { value: 0 };
 // shapes further off, which have no dark undersides, take a greyer one.
 // `grows`: the shape draws in to the next simpler one with distance, by Look/grow.hlsl.
 const treeMaterial = (frost, grows) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; varying float vThin; varying vec3 vLimb;' + (grows ? `
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8]; varying float vThin; varying vec3 vLimb;' + (grows ? `
 attribute vec4 growTo, growLook;
 #undef saturate
 ${HLSL} ${growSource}` : ''))
@@ -149,6 +153,10 @@ vLimb = position;
 #ifdef USE_INSTANCING
 vec3 foot = instanceMatrix[3].xyz;
 vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
+for (int i = 0; i < 8; i++) if (distance(foot.xz, shaken[i].xy) < 0.3) { // a gust has it: the top goes furthest
+  mat3 stands = mat3(instanceMatrix); float high = (stands * position).y;
+  transformed += inverse(stands) * vec3(shaken[i].z, 0.0, shaken[i].w) * high * high;
+}
 if (rimed > 0.0) {
   float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
   float high = 1.0 - smoothstep(280.0, 760.0, -foot.z - 1000.0 * smoothstep(1000.0, 1500.0, -foot.x) + 260.0 * (own - 0.5));
@@ -538,7 +546,7 @@ function draw(s, dt) {
   rider.position.addScaledVector(up, -sim.snowSink());
   const now = performance.now() / 1000;
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, now); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h

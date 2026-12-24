@@ -12,7 +12,7 @@ import noiseUrl from '../../Look/noise.png';
 import splatUrl from '../../Look/splats.png';
 import bristleUrl from '../../Look/bristles.png';
 
-const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500, FLAKES = 4000;
+const SIZE = 1024, CELL = 0.04, REACH = SIZE * CELL, PATCH = 8, FINE = 0.05, GRAINS = 1500 + 480, FLAKES = 4000;
 const IN_HOLE = `vec2 inHole = abs(vXY - hole); if (vIce > -0.5 && max(inHole.x, inHole.y) < ${(PATCH / 2 - 0.1).toFixed(1)}) discard;`; // the fine patch lies here
 export const HLSL = `
 #define float2 vec2
@@ -77,14 +77,14 @@ export class Look {
         void main() {
           thin = ClumpStretch(kind.x, length(going), kind.z); vec2 way = (modelViewMatrix * vec4(going, 0.0)).xy + vec2(1e-5, 0.0); turn = normalize(way); vec4 look = Clump(kind.x, kind.y, kind.z); sheet = look.zw * 0.25; paint = vec2(ClumpInk(kind.x, kind.z), look.y);
           vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
-          gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, 200.0);
+          gl_PointSize = clamp(look.x * projectionMatrix[1][1] * tall * 0.5 / -p.z, 1.5, kind.x < 0.0 ? 420.0 : 200.0);
         }`,
       fragmentShader: `uniform sampler2D splats; varying vec2 sheet, turn, paint; varying float thin;
         ${HLSL} ${spraySource}
         void main() {
           vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); q = vec2(q.x * turn.x + q.y * turn.y, (q.y * turn.x - q.x * turn.y) * thin) + 0.5;
           if (min(q.x, q.y) < 0.02 || max(q.x, q.y) > 0.98) discard;
-          gl_FragColor = vec4(vec3(paint.x), ClumpPaint(texture2D(splats, sheet + q * 0.25).r, paint.y));
+          gl_FragColor = vec4(vec3(paint.x), ClumpPaint(texture2D(splats, sheet + q * 0.25).r, paint.y, paint.x));
         }` }));
     this.spray.frustumCulled = false; this.spray.renderOrder = 1;
 

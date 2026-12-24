@@ -33,6 +33,9 @@ public:
 	/** Once a frame, after posing the rider and before drawing the snow. It is drawn once the lift has moved. */
 	void Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume);
 
+	/** The gusts of wind on the hill, or none before Build. */
+	const board::Life* GetLife() const { return Life.Get(); }
+
 private:
 	void Show(int32 Count);
 

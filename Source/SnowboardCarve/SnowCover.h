@@ -3,6 +3,7 @@
 #include "Caked.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Gusts.h"
 #include "GroomedBeds.h"
 #include "RiderSnow.h"
 #include "SnowCover.generated.h"
@@ -50,7 +51,7 @@ public:
 	void Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
 	/** Snow sticks to a rider who lay in it and shakes off again. Call once a frame after Tumble. */
 	void Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds);
-	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye);
+	void Draw(const board::State& State, const board::Course& Course, const FVector& Eye, const std::vector<board::Grain>& Haze);
 
 	/** For saving the snow and bringing it back. Call Restored after changing it. */
 	board::Snow& GetSnow() { return Snow; }
@@ -62,7 +63,7 @@ public:
 private:
 	void SendTrack();
 	void LayPatch(const board::Course& Course);
-	void PaintSpray(const FVector& Eye);
+	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze);
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);

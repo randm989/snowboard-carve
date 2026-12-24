@@ -115,6 +115,8 @@ public:
 	void Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds);
 	/** Everybody else on the hill, before each Play. */
 	void Hear(std::vector<board::Other> Others);
+	/** A gust over the rider, and trees near them that it shakes, 0 to 1. */
+	void Blow(double Gust, double Rattle);
 	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
 	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
 	/** How loud everything is now, settings and mute included. */

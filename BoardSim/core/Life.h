@@ -5,6 +5,7 @@
 //
 // Everything here should be missable: rare, small, and off to the side of where the rider looks.
 #pragma once
+#include "Gusts.h"
 #include "RiderPose.h"
 #include "Scenery.h"
 #include "Skin.h"
@@ -18,7 +19,6 @@ struct LifeTuning {
     double shedEvery = 9;          // s between lumps of snow that fall by themselves
     double hareEvery = 50;         // s between hares
     double bearEvery = 110;        // s between bears, on the hills that have them
-    double gustEvery = 26;         // s between gusts that lift snow off the trees
     double callEvery = 32;         // s between bird calls
     double rollEvery = 11;         // s between snowballs that start down a steep, sunny slope
     double rollChance = 0.35;      // share of the trailCell squares with old ones, where it is steep and sunny enough
@@ -32,6 +32,10 @@ public:
     // cast its shadow, like the rider's: one laid on the snow gets an outline and darkens shade twice.
     Shape mesh;
     LifeTuning tune;
+    Gusts gusts;
+    double rattled = 0;  // how loud the trees near the rider are in one, 0 to 1
+    // What the gusts blow at the rider, m/s. For the scarf and the sound: nothing pushes the ride.
+    Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
 
     // How loud each was since the last hush(), 0 to 1.
     enum Sound { Flutter, Flump, Call, SoundCount };
@@ -67,10 +71,10 @@ public:
         lastBrushed_ = {};
         shedWait_ = random(1.5, 4);
         callWait_ = random(6, 20);
-        gustWait_ = random(5, 20);
+        gusts.clear();
+        rattled = 0;
         rollWait_ = rollLuck(2, 7);
         rollPrints_.clear();
-        gustAt_ = 1e9;
         for (Left& t : left_) t.gone = false;
         for (Print& p : playPrints_) p.pressed = false;
         brushWait_ = breath_ = effort_ = trailWait_ = 0;
@@ -117,7 +121,7 @@ public:
         moveLumps(snow, dt);
         moveHare(snow, dt);
         moveBears(snow, dt);
-        gust(snow, dt);
+        blow(snow, dt);
         passThings();
         layTrails(snow, dt);
         puff(s, snow, dt);
@@ -183,7 +187,7 @@ public:
     int bearDoing() const { return bears_.empty() ? -1 : int(bears_[0].mode); }
     int thingCount() const { int n = 0; for (const Left& t : left_) n += !t.gone; return n; }
     Vec3 thingPlace(int i) const { return size_t(i) < left_.size() ? left_[size_t(i)].pos : Vec3{}; }
-    void gustNow() { gustWait_ = 0; }
+    void gustNow() { gusts.now(); }
     void bearTo(double x, double y) {  // the first one, and any cubs with it
         if (bears_.empty()) return;
         const Vec3 by{x - bears_[0].pos.x, y - bears_[0].pos.y, 0};
@@ -256,8 +260,6 @@ private:
     int bearWish_ = -1;
     std::vector<Left> left_;
     std::vector<Print> playPrints_;
-    double gustWait_ = 0, gustAt_ = 1e9, gustTick_ = 0;  // gustAt_: how far the gust has come, m from the rider
-    Vec3 gustWay_{0, 1, 0};
     Fir lastBrushed_;
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
@@ -996,30 +998,27 @@ private:
     }
 
     // ---------- wind ----------
-    // A gust crosses the hill, and each tree lets go of a little fine snow as it passes.
-    void gust(Snow& snow, double dt) {
-        if (gustAt_ > 34) {
-            if ((gustWait_ -= dt) > 0) return;
-            gustWait_ = tune.gustEvery * random(0.5, 1.6);
-            const double turn = std::atan2(way_.y, way_.x) + (random() < 0.5 ? 1 : -1) * random(0.6, 1.5);
-            gustWay_ = {std::cos(turn), std::sin(turn), 0};
-            gustAt_ = -34;
-            gustTick_ = 0;
-        }
-        if ((gustTick_ -= dt) > 0) return;
-        const double from = gustAt_, speed = 11, tick = 0.14;
-        gustTick_ += tick;
-        gustAt_ += speed * tick;
-        int most = 5;
-        treesNear(rider_.x + way_.x * 12, rider_.y + way_.y * 12, 30, [&](const Fir& t) {
-            const double d = (t.x - rider_.x) * gustWay_.x + (t.y - rider_.y) * gustWay_.y;
-            if (d < from || d >= gustAt_ || most-- <= 0) return;
-            const double z = ground(t.x, t.y);
-            for (int i = 0; i < 9; ++i) {
-                const double up = random(0.35, 0.98), out = t.wide * (1 - up);
-                snow.sift({t.x + random(-out, out), t.y + random(-out, out), z + t.tall * up}, gustWay_ * random(2, 5) + Vec3{random(-0.5, 0.5), random(-0.5, 0.5), random(-0.4, 0.7)}, random(0.8e-5, 5e-5));
-            }
-        });
+    // Trees that a gust reaches let go of some snow. See Gusts.h.
+    void blow(Snow& snow, double dt) {
+        if (!course.paths.empty()) return;  // no hill for it to blow along
+        const auto shelter = [this](double x, double y) {
+            double kept = 0;
+            treesNear(x, y, 12, [&](const Fir& t) { kept += std::min(1.0, t.tall / 7) / 3; });
+            return std::min(1.0, kept);
+        };
+        gusts.update(course, rider_, way_, dt, shelter, [this](double x, double y, double within, auto use) { treesNear(x, y, within, use); },
+            [&](const Fir& found, double power, const Vec3& way) {
+                rattled = std::max(rattled, power * clamp(1.1 - away(found.x, found.y, rider_) / 45, 0, 1));
+                if (away(found.x, found.y, rider_) > 32) return;
+                Fir t = found;
+                t.z = ground(t.x, t.y);
+                for (int i = 0; i < int(3 + 9 * power); ++i) {
+                    const double up = random(0.35, 0.98), out = t.wide * (1 - up);
+                    snow.sift({t.x + random(-out, out), t.y + random(-out, out), t.z + t.tall * up}, way * random(2, 5) + Vec3{random(-0.5, 0.5), random(-0.5, 0.5), random(-0.4, 0.7)}, random(0.8e-5, 5e-5));
+                }
+                if (t.tall > 4.5 && random() < 0.7 * power) unload(t, std::atan2(way.y, way.x) + random(-1, 1), random(0.3, 0.75), 1 + int(random(0, 2)), snow);
+            });
+        rattled *= std::exp(-1.1 * dt);
     }
 
     // ---------- left by people ----------

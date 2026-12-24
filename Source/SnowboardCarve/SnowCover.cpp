@@ -21,6 +21,10 @@ namespace Paint
 	static double fmod(double A, double B) { return std::fmod(A, B); }
 	static double min(double A, double B) { return FMath::Min(A, B); }
 	static double floor(double V) { return std::floor(V); }
+	static double abs(double V) { return std::abs(V); }
+	static double sin(double V) { return std::sin(V); }
+	static double frac(double V) { return V - std::floor(V); }
+	static double step(double Edge, double V) { return V < Edge ? 0.0 : 1.0; }
 	static double smoothstep(double A, double B, double V) { V = saturate((V - A) / (B - A)); return V * V * (3.0 - 2.0 * V); }
 #define float double
 #include "../../Look/spray.hlsl"
@@ -178,7 +182,7 @@ void ASnowCover::Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::
 	}
 }
 
-void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye)
+void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye, const std::vector<board::Grain>& Haze)
 {
 	SendTrack();
 	// More of it lies ahead of the rider, where the camera looks.
@@ -209,7 +213,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
 		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, bPatched ? static_cast<float>(PatchSize / 2.0 - 0.1) : -1.0f));
 	}
-	PaintSpray(Eye);
+	PaintSpray(Eye, Haze);
 }
 
 /** Sends the rows that changed to the texture. */
@@ -287,9 +291,9 @@ void ASnowCover::LayPatch(const board::Course& Course)
 }
 
 /** One square a clump, turned to the eye. All of them are always there, the spare ones with no size. */
-void ASnowCover::PaintSpray(const FVector& Eye)
+void ASnowCover::PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze)
 {
-	constexpr int32 Count = board::Snow::maxGrains;
+	constexpr int32 Count = board::Snow::maxGrains + board::Gusts::mostHaze;
 	TArray<FVector> Points, Normals;
 	TArray<FVector2D> UVs;
 	TArray<FColor> Colors;
@@ -300,13 +304,14 @@ void ASnowCover::PaintSpray(const FVector& Eye)
 	const FVector Middle = Snow.grains.empty() ? Eye : FVector(Snow.grains[0].pos.x, Snow.grains[0].pos.y, Snow.grains[0].pos.z) * 100.0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		const bool bFlying = Index < static_cast<int32>(Snow.grains.size());
+		const int32 Beyond = Index - static_cast<int32>(Snow.grains.size()); // the haze of the gusts comes after the clumps
+		const bool bFlying = Beyond < static_cast<int32>(Haze.size());
 		FVector Centre = Middle, Across = FVector::ZeroVector, Over = FVector::ZeroVector;
 		Paint::float4 Clump(0.0, 0.0, 0.0, 0.0);
 		FColor Color(0, 0, 0, 0);
 		if (bFlying)
 		{
-			const board::Grain& Grain = Snow.grains[static_cast<size_t>(Index)];
+			const board::Grain& Grain = Beyond < 0 ? Snow.grains[static_cast<size_t>(Index)] : Haze[static_cast<size_t>(Beyond)];
 			const double Id = Grain.id % 4095;
 			Clump = Paint::Clump(Grain.volume * 1000.0, Grain.age, Id);
 			if (Clump.Y <= 0.0)

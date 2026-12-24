@@ -225,7 +225,7 @@ spray = material("M_Spray", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shadi
 colour = node(spray, "VertexColor")
 blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
 edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
-solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left);", F1, Mark=(blot, "R"), Left=(colour, "A"))
+solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left, Tone);", F1, Mark=(blot, "R"), Left=(colour, "A"), Tone=(colour, "R"))
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 finish(spray)
 
@@ -372,12 +372,29 @@ if not any(str(one.get_editor_property("parameter_name")) == "Rimed" for one in 
     shared.set_editor_property("vector_parameters", known + [rimed])
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
+# Shaken0 to Shaken7: the trees that sway in a gust. Where they stand in cm, then how far they lean, as in BoardSim/core/Gusts.h.
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one in known):
+    for k in range(8):
+        sways = unreal.CollectionVectorParameter()
+        sways.set_editor_property("parameter_name", f"Shaken{k}")
+        sways.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        known.append(sways)
+    shared.set_editor_property("vector_parameters", known)
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
 
 def minus(owner, a, b):
     made = node(owner, "Subtract")
     edit.connect_material_expressions(a, "", made, "A")
     edit.connect_material_expressions(b, "", made, "B")
     return made
+
+
+def swayed(owner, pulled, reach, foot):
+    """Pulled, and what a gust adds to it at a point that lies Reach from the foot of its tree."""
+    return shader(owner, "float High = Reach.z / 100.0;\nfloat2 Lean = float2(0.0, 0.0);\n" + "".join(f"if (distance(Foot.xy, S{k}.xy) < 30.0) {{ Lean = S{k}.zw; }}\n" for k in range(8)) + "return Pulled + float3(Lean * High * High * 100.0, 0.0);", F3,
+                  Pulled=pulled, Reach=reach, Foot=foot, **{f"S{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=f"Shaken{k}") for k in range(8)})
 
 
 GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
@@ -419,6 +436,7 @@ def tree(name, thin):
         edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
         edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
         tone = smooth_tone
+    pulled = swayed(wood, pulled, reach, foot)
     if thin:
         limb = node(wood, "VertexInterpolator")
         edit.connect_material_expressions(shader(wood, "return Reach / length(Up);", F3, Reach=reach, Up=upward), "", limb, "")
@@ -472,7 +490,7 @@ float away = max(length(from), 1.0);
 float3 across = normalize(ResolvedView.ViewRight), upward = normalize(ResolvedView.ViewUp);
 return (across * Corner.x + upward * Corner.y) * K.BulbReach(away / 100.0, Dusk) * 100.0 - from * min(15.0, 0.5 * away) / away; // in front of the twig it hangs on
 """, F3, Where=where, Eye=eye, Corner=corner, Dusk=dusk)
-edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
+edit.connect_material_property(swayed(bulbs, moved, minus(bulbs, where, foot), foot), "", P.MP_WORLD_POSITION_OFFSET)
 paint = node(bulbs, "VertexInterpolator")  # worked out at the corners, as only they know which tree they belong to
 edit.connect_material_expressions(shader(bulbs, BULBS + """
 float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin

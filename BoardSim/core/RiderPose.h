@@ -86,6 +86,7 @@ public:
         for (int i = 0; i < BoneCount; ++i) pose[size_t(i)].pos = bones[i].rest;
     }
 
+    Vec3 wind;        // of a gust passing by, m/s: it blows the scarf about, and nothing else
     double sunk = 0;  // how deep in the snow the rider is drawn (Snow::sink), so that the scarf stays on top of it
 
     // Call once a frame, after the simulation. Getting up plays while `rising` is set, from
@@ -1846,7 +1847,7 @@ private:
             const Vec3 last = p[0];
             const double speed = length(s.vel);
             const double gust = 1 + 0.3 * std::sin(clock_ * 1.7) + 0.25 * std::sin(clock_ * 4.1 + 2);
-            const Vec3 breeze = Vec3{0.5, 0.9, 0} * (gust * std::sin(clock_ * 0.6 + 1)), pulled = cap((knot - last) * (1 / std::max(dt, 1e-3)), 30);
+            const Vec3 breeze = Vec3{0.5, 0.9, 0} * (gust * std::sin(clock_ * 0.6 + 1)) + wind * (1.6 * gust), pulled = cap((knot - last) * (1 / std::max(dt, 1e-3)), 30);
             for (int k = 1; k <= steps; ++k) {
                 Vec3 before[scarfPoints];
                 for (int i = 0; i < scarfPoints; ++i) before[i] = p[i];
@@ -1856,10 +1857,10 @@ private:
                     // The wind of the ride pulls with the square of the speed: slow, the cloth hangs and sways, at 30 km/h
                     // it trails, and flat out it stands straight back and snaps. Waves run along it, and gusts come and go.
                     const double wave = at * (7 + 1.3 * speed) - i * 1.1 + tail * 1.9;
-                    const double strength = gust * (0.9 * speed + 0.13 * speed * speed);
+                    const double strength = gust * (0.9 * speed + 0.13 * speed * speed) + 1.6 * length(wind);
                     const Vec3 ripple = right * (std::sin(wave) * strength) + up * (std::sin(wave * 0.7 + 1) * 0.8 * strength);
                     const Vec3 air = breeze - v[i];
-                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.3 * speed) + (pulled - v[i]) * 1.6) * h;
+                    v[i] = v[i] + (Vec3{0, 0, -6.0} + ripple + air * (0.4 + 0.3 * speed + 0.25 * length(wind)) + (pulled - v[i]) * 1.6) * h;
                     p[i] = p[i] + v[i] * h;
                 }
                 const Vec3 low = out(pose[Pelvis].pos), high = out(neck.pos);
