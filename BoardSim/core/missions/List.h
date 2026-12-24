@@ -8,12 +8,12 @@ namespace missions_ {
 
 inline Mission lastChair() {
     Mission m;
-    m.key = "last-chair"; m.title = "Last Chair"; m.kind = "Against the clock"; m.rating = Rating::Green;
+    m.key = "last-chair"; m.title = "Last Chair"; m.kind = "Beat the clock"; m.rating = Rating::Green;
     m.who = "Tove, at the lift";
-    m.before = "I'm closing the lift in a minute. If you're down here before then, you ride up. If not, you walk.";
-    m.goal = "Reach the bottom before the lift stops.";
-    m.after = "Cutting it fine. On you get.";
-    m.lost = "The chairs have stopped. It is a long walk up.";
+    m.before = "I'm shutting the lift down in a minute. Make it down before then and you ride. Otherwise, it's a hike.";
+    m.goal = "Get to the bottom before the lift stops.";
+    m.after = "Cutting it close. Hop on.";
+    m.lost = "The chairs stopped. It's a long hike up.";
     m.course = CourseId::LongCarve;
     m.seconds = 66; m.fine = 52;
     return m;
@@ -23,9 +23,9 @@ inline Mission wrongBoard() {
     Mission m;
     m.key = "wrong-board"; m.title = "Wrong Board"; m.kind = "Chase"; m.rating = Rating::Blue;
     m.who = "Mika, outside the hut";
-    m.before = "That's my board! They've just walked out and ridden off on it. They have no idea. Catch them before the lodge!";
-    m.goal = "Catch up with the rider on Mika's board.";
-    m.after = "Oh no. This isn't mine, is it? I am so sorry.";
+    m.before = "That's my board! They just strapped in and rode off on it. Catch them before they hit the lodge.";
+    m.goal = "Catch the rider on Mika's board.";
+    m.after = "Oh man. This isn't mine, is it? I'm so sorry.";
     m.lost = "They're gone, and so is Mika's board.";
     m.course = CourseId::TopToBottom;
     m.cast = {{"Mika's board", Cast::Rides, {50}, 0.85, 7.9, 3, 2, false, Manner::Learner, 0}};
@@ -39,10 +39,10 @@ inline Mission hotSoup() {
     Mission m;
     m.key = "hot-soup"; m.title = "Hot Soup"; m.kind = "Delivery"; m.rating = Rating::Blue;
     m.who = "Ana, in the kitchen";
-    m.before = "Patrol have been out since six. This is their soup, and the lid doesn't close. Don't rush, and don't you dare fall.";
-    m.goal = "Bring the soup down without falling.";
-    m.after = "Still hot! Tell Ana we love her.";
-    m.lost = "The soup is in the snow.";
+    m.before = "Patrol's been out since six. Here's their soup, but the lid's broken. Take it easy, and whatever you do, don't fall.";
+    m.goal = "Get the soup down without falling.";
+    m.after = "Still hot! Tell Ana we owe her.";
+    m.lost = "The soup's in the snow.";
     m.course = CourseId::CatTrack;
     m.falls = 0; m.fragile = "soup";
     return m;
@@ -52,10 +52,10 @@ inline Mission loserBuys() {
     Mission m;
     m.key = "loser-buys"; m.title = "Loser Buys"; m.kind = "Race"; m.rating = Rating::Blue;
     m.who = "Rook, at the gate";
-    m.before = "Three of us, one of you. Last one down buys the cocoa. Actually, everyone but the first one down buys the cocoa.";
+    m.before = "Three of us, one of you. Last one down buys the hot chocolate. Actually, everyone but the winner buys.";
     m.goal = "Be the first one down.";
     m.after = "Fine. Marshmallows too?";
-    m.lost = "Rook takes it with cream.";
+    m.lost = "Rook takes it with whipped cream.";
     m.course = CourseId::BoarderCross;
     m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 11.2, 0, 1, false, Manner::Keen, 0}, {"Isa", Cast::Rides, {4, 2.5}, 0.85, 10, 0, 3, false, Manner::Showy, 1}, {"Bram", Cast::Rides, {1, 5}, 0.7, 8.5, 0, 4, false, Manner::Worrier, 0}};
     m.first = true;
@@ -66,10 +66,10 @@ inline Mission oldLine() {
     Mission m;
     m.key = "the-old-line"; m.title = "The Old Line"; m.kind = "Follow a local"; m.rating = Rating::Black;
     m.who = "Juno, by the trees";
-    m.before = "My grandfather cut this line. It isn't on the map and I'm not going to explain it. Stay in my track and look where I look.";
-    m.goal = "Stay close to Juno, in the same track.";
-    m.after = "Now you know it. Don't tell everyone.";
-    m.lost = "Juno is gone between the trees.";
+    m.before = "My grandpa cut this line. It's not on the map and I'm not explaining it. Stay in my track and watch where I look.";
+    m.goal = "Stay close to Juno, right in the same track.";
+    m.after = "Now you know it. Keep it quiet.";
+    m.lost = "You lost Juno in the trees.";
     m.course = CourseId::Mountain;
     m.from = {30, 0, "Old Growth"};
     m.speed = 4;
@@ -83,9 +83,9 @@ inline Mission firstDay() {
     Mission m;
     m.key = "first-day"; m.title = "First Day"; m.kind = "Lead a beginner"; m.rating = Rating::Green;
     m.who = "Pip, first day on a board";
-    m.before = "I'll just do what you do. Can you go slowly? And do big turns? I can do big turns. I think.";
-    m.goal = "Lead Pip down. Stay close enough to be followed.";
-    m.after = "I did it! Did you see? Again!";
+    m.before = "I'll just copy you. Can we go slow? And make big turns? I can do big turns, I think.";
+    m.goal = "Lead Pip down. Stay close enough for Pip to follow.";
+    m.after = "I did it! Did you see? Let's take another lap!";
     m.lost = "Pip lost sight of you and sat down in the snow.";
     m.course = CourseId::BunnyHill;
     m.from = {12};
@@ -97,12 +97,12 @@ inline Mission firstDay() {
 
 inline Mission lastSweep() {
     Mission m;
-    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find somebody"; m.rating = Rating::Black;
+    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find a lost rider"; m.rating = Rating::Black;
     m.who = "Patrol, on the radio";
-    m.before = "We're one short. Somebody left the run above you and hasn't come out. There is one set of tracks. Follow it before the light goes.";
-    m.goal = "Follow the tracks to the lost rider before dark.";
-    m.after = "You came! I took a turn into the trees and then it was all trees.";
-    m.lost = "It is too dark to see the tracks. Patrol take over with lamps.";
+    m.before = "We're one rider short. Someone dipped into the trees above you and hasn't come out. Follow the tracks before we lose the light.";
+    m.goal = "Follow the tracks to the lost rider before it gets dark.";
+    m.after = "You found me! I ducked into the trees and then couldn't find my way out.";
+    m.lost = "It's too dark to see the tracks. Patrol's taking over with headlamps.";
     m.course = CourseId::Mountain;
     m.from = {330, 0, "Last Light"};
     m.speed = 4;

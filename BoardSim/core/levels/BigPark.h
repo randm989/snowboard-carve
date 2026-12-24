@@ -39,11 +39,11 @@ inline Layout bigPark() {
         l.tree(x, 31 + out);
         l.tree(x + 6, -31 + 3.5 * std::sin(i * 1.7 + 1));
     }
-    l.sections = {{0, "Jumps right, boxes left", "Set your speed early, then stand still over the lip."},
-                  {92, "Up onto the box", "Left: hop up, land flat. Right: a longer jump."},
-                  {180, "The big one", "Carry speed. Clear the second poles, land on the slope."},
-                  {302, "Into the pipe", "The hill leans left. Hold an edge and line up."},
-                  {372, "Halfpipe", "Cross the floor flat, ride up, turn on the wall."}};
+    l.sections = {{0, "Jumps right, boxes left", "Check your speed early, then stay quiet over the lip."},
+                  {92, "Up onto the box", "Left: pop up, land flat. Right: a longer jump."},
+                  {180, "The big one", "Carry your speed. Clear the second poles, land on the slope."},
+                  {302, "Dropping into the pipe", "The hill leans left. Hold an edge and line it up."},
+                  {372, "The pipe", "Cross the flat bottom, ride up, turn on the wall."}};
     return l;
 }
 

@@ -46,13 +46,13 @@ inline Layout boarderCross() {
         l.tabletop(j.from, j.lip, j.deck, j.landing, j.y, 12, j.high);
         for (double x : {j.lip, j.lip + j.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, j.y + s * 6.5});
     }
-    l.sections = {{0, "Out of the gate", "Soak up the rollers. They come in different sizes."},
-                  {92, "The big banks", "Ride up the wall on an edge. Change edges between the walls."},
-                  {282, "Rollers and a jump", "Stand still over the lip. Clear the second poles."},
-                  {372, "Two more walls", "Start each turn early, before the wall does it for you."},
-                  {545, "The middle straight", "Rollers again, then a longer jump."},
-                  {648, "Three in a row", "Left, right, left. Keep your speed."},
-                  {850, "Last jump", "Land it straight. The finish is right behind."}};
+    l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
+                  {92, "The big banks", "Ride up the wall on edge. Change edges between the banks."},
+                  {282, "Rollers and a jump", "Stay quiet over the lip. Clear the second poles."},
+                  {372, "Two more walls", "Start each turn early, before the bank does it for you."},
+                  {545, "The middle straight", "More rollers, then a longer jump."},
+                  {648, "Three in a row", "Left, right, left. Carry your speed."},
+                  {850, "Last jump", "Land it straight. The finish line is right there."}};
     return l;
 }
 

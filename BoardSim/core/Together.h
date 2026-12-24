@@ -126,8 +126,8 @@ public:
         std::vector<uint64_t> gone;
         for (auto& p : peers_) if (now - p.second.heard > (stage_ == Joining ? 12 : patience)) gone.push_back(p.first);
         for (uint64_t g : gone) {
-            if (stage_ == Hosting) lose(g, " lost the connection");
-            else { end(stage_ == Joining ? "Nobody answered" : "The connection to the host was lost"); return; }
+            if (stage_ == Hosting) lose(g, " lost connection");
+            else { end(stage_ == Joining ? "No one answered" : "Lost connection to the host"); return; }
         }
         if (stage_ == Joining && now - asked_ > 0.5) {
             asked_ = now;
@@ -302,12 +302,12 @@ private:
             if (other_) {
                 link_->send(from, head(Old, visit_));
                 const std::string who = clean(read(r));
-                if (r.good) say(who + " has a different version of the game", 10);
+                if (r.good) say(who + " is running a different version of the game", 10);
                 return;
             }
             const std::string name = clean(read(r));
             if (!r.good) return;
-            if (known != peers_.end() && known->second.visit != visit_) lose(from, " is coming back");
+            if (known != peers_.end() && known->second.visit != visit_) lose(from, " is rejoining");
             if (!peers_.count(from)) {
                 if (int(people_.size()) >= seats) { link_->send(from, head(Full, visit_)); return; }
                 admit(from, name);
@@ -325,10 +325,10 @@ private:
             known->second.in = true;
             known->second.heard = now_;
             voice_ = Voice();
-        } else if (kind == Full && stage_ == Joining) end("There is no room for one more");
-        else if (kind == Old && stage_ == Joining) end("You and the host have different versions of the game", 10);
+        } else if (kind == Full && stage_ == Joining) end("The session is full");
+        else if (kind == Old && stage_ == Joining) end("You and the host are running different game versions", 10);
         else if (kind == Bye) {
-            if (stage_ == Hosting) lose(from, " has gone home"); else end("The host has gone home");
+            if (stage_ == Hosting) lose(from, " called it a day"); else end("The host called it a day");
         } else if (kind == Data && known->second.in) {
             known->second.heard = now_;
             std::vector<Bytes> loose, sure;
@@ -339,7 +339,7 @@ private:
                 company.receive(m[0], m.data() + 2, m.size() - 2, now_);
                 if (stage_ == Hosting) tell(m[0], Bytes(m.begin() + 2, m.end()), from);
             }
-            for (const Bytes& m : sure) if (!obey(m, id)) { if (stage_ == Hosting) lose(from, " sent something odd"); else end("The host sent something odd"); return; }
+            for (const Bytes& m : sure) if (!obey(m, id)) { if (stage_ == Hosting) lose(from, " sent bad data"); else end("The host sent bad data"); return; }
         }
     }
     void admit(uint64_t address, const std::string& name) {
@@ -356,7 +356,7 @@ private:
         for (auto& q : peers_) q.second.wire.sendSurely(list());
         p.wire.sendSurely(hill());
         if (snow_) greet(p.id);
-        say(name + " is here");
+        say(name + " joined");
     }
     // What has to arrive. False for something that makes no sense.
     bool obey(const Bytes& m, int from) {
@@ -370,8 +370,8 @@ private:
             const bool first = people_.empty();
             std::string words;
             const auto in = [](const std::vector<Person>& all, int id) { return std::any_of(all.begin(), all.end(), [&](const Person& p) { return p.id == id; }); };
-            for (const Person& p : people_) if (!in(now, p.id)) { words = p.name + " has gone"; company.leave(p.id); }
-            for (const Person& p : now) if (!first && !in(people_, p.id)) words = p.name + " is here";
+            for (const Person& p : people_) if (!in(now, p.id)) { words = p.name + " headed out"; company.leave(p.id); }
+            for (const Person& p : now) if (!first && !in(people_, p.id)) words = p.name + " joined";
             people_ = std::move(now);
             for (const Person& p : people_) company.dye(p.id, p.color);
             if (first && !people_.empty()) words = "Riding with " + people_.front().name;

@@ -196,8 +196,8 @@ struct Beginner {
         const int foot = key(fixing, "[J]", "[L]"), stick = leanKey(fixing), turn = key(fixing, "[Q]", "[E]");
         const double side = press < 0 ? -1 : 1;
         if ((wait -= dt) < 0) { if (laterFoot) press = laterPress; if (laterTurn) twist = laterTurn * laterAmount; if (laterLeans) lean = laterLean; laterFoot = laterTurn = 0; laterLeans = false; }
-        if (has(fixing, "More weight") || has(fixing, "Deeper") || has(fixing, "harder")) push(foot ? foot : side, 0.5 * dt);
-        else if (has(fixing, "Ease off") || has(fixing, "Lighter") || has(fixing, "Let go") || has(fixing, "all the weight") || has(fixing, "Take the weight") || has(fixing, "Now flat") || has(fixing, "ease off")) press -= std::copysign(std::min(std::fabs(press), 0.3 * dt), press);
+        if ((has(fixing, "More weight") && !has(fixing, "t foot") && !has(fixing, "k foot")) || has(fixing, "Deeper") || has(fixing, "harder")) push(foot ? foot : side, 0.5 * dt);
+        else if (has(fixing, "Ease off") || has(fixing, "Lighter") || has(fixing, "Let go") || has(fixing, "all the weight") || has(fixing, "Take the weight") || has(fixing, "go flat") || has(fixing, "ease off")) press -= std::copysign(std::min(std::fabs(press), 0.3 * dt), press);
         else if (foot && press * foot < 0.12) push(foot, 0.6 * dt);
         if (has(fixing, "too far. Come up") || has(fixing, "Stand") || has(fixing, "stand")) lean -= std::copysign(std::min(std::fabs(lean), 0.7 * dt), lean);
         else if (stick && !has(fixing, ", then")) lean = cap(lean + stick * 0.35 * dt, -1, 1);
@@ -211,7 +211,7 @@ struct Beginner {
             if (has(fixing, "lick") && turn) twist = turn * 0.9;
             if (home ? acrossNow < 0.4 : acrossNow > 0.45) twist = 0;
         }
-        if ((has(now, "is across") || has(saying, "is across")) && acrossNow > 1.2) twist = 0, laterTurn = 0;
+        if ((has(now, "'s across") || has(saying, "'s across")) && acrossNow > 1.2) twist = 0, laterTurn = 0;
         if (upright(fixing)) {} else if (has(fixing, "front foot")) back = cap(back - 0.8 * dt, -1, 1); else if (has(fixing, "[S]") || has(fixing, "[K]")) back = cap(back + 0.5 * dt, 0, 1); else if (has(fixing, "[W]")) back = cap(back - 0.3 * dt, 0, 1);
         sat += cap(back - sat, -2.5 * dt, 2.5 * dt);
         hand += cap(press - hand, -1.8 * dt, 1.8 * dt); body += cap(lean - body, -2.5 * dt, 2.5 * dt);  // hands take time too
@@ -226,7 +226,7 @@ struct Beginner {
             const std::string said = v.fix;
             if (has(said, "longer")) usualHold += 0.25, sees += 3;
             if (has(said, "Too late")) usualGap += 1.2; else if (has(said, "Too early")) usualGap = std::max(0.2, usualGap - 1.2);
-            if (has(said, "part of the way")) usualHold += 0.3;
+            if (has(said, "partway")) usualHold += 0.3;
         }
         wasUp = s.airborne; rest -= dt;
         const bool line = has(saying, "line"), spin = has(saying, "spin");
@@ -235,7 +235,7 @@ struct Beginner {
             double left = 1e9; for (int i = 0; i < 6; ++i) { const double d = 20 + 28 + 24 * i - 0.6 - s.pos.x; if (d > 0) left = std::min(left, d); }
             if (!down) down = left < sees && left > usualGap + 1; else if (left < usualGap || left > sees + 5) down = false;
         } else if (!down) { if (rest <= 0 && s.coil <= 0) down = true, held = 0; }
-        else if ((held += dt) > usualHold + (spin && has(fixing, "Further") ? 0.3 : 0)) down = false, rest = 1.5;
+        else if ((held += dt) > usualHold + (spin && has(fixing, "Wind up more") ? 0.3 : 0)) down = false, rest = 1.5;
         in.jump = down; in.twist = down && spin ? key(saying, "[Q]", "[E]") * 0.95 : 0;
     }
     void learn(Fault f) {
@@ -252,7 +252,7 @@ private:
     void push(double way, double by) { press = cap(press + way * by, -1, 1); }
     void heed(const std::string& t) {
         const int foot = key(t, "[J]", "[L]"), stick = leanKey(t), turn = key(t, "[Q]", "[E]");
-        const double soft = has(t, "gently") || has(t, "ightly") || has(t, "too little") ? 0.7 : has(t, "hard") ? 1.6 : 1;
+        const double soft = has(t, "gently") || has(t, "ightly") || has(t, "not quite enough") ? 0.7 : has(t, "hard") ? 1.6 : 1;
         if (has(t, "Ease off") || has(t, "all the weight") || has(t, "Let both go") || has(t, "flat and") || has(t, "Hands off") || has(t, "ease off")) { press *= has(t, "Ease") ? 0.4 : 0; if (!has(t, "Ease") || has(t, "tand up")) lean = 0; }
         if (has(t, "Come up") || has(t, "p to flat")) press = lean = 0;
         if (has(t, "Let everything go")) press = lean = back = 0;

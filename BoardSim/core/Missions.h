@@ -322,10 +322,10 @@ private:
             const Cast& c = m.cast[size_t(m.tie.who)];
             const Riders::Person* p = riders.person(ids_[size_t(m.tie.who)]);
             const bool apart = !p || flat(p->sim.s.pos - s.pos) > m.tie.farthest;
-            view_.warning = !apart ? std::string("Get back into the track.") : c.does == Cast::Follows ? std::string("Too far ahead. Slow down for ") + c.name + "." : "They are getting away.";
-            if (apart && c.does == Cast::Rides && p && p->sim.s.pos.x < s.pos.x) view_.warning = "You have passed them. Slow down and let them come.";
-            if (apart && c.does == Cast::Leads) view_.warning = std::string("You are losing ") + c.name + ".";
-        } else if (m.seconds > 0 && m.seconds - view_.time < 10) view_.warning = "Nearly out of time.";
+            view_.warning = !apart ? std::string("Get back in the track.") : c.does == Cast::Follows ? std::string("Too far ahead. Slow down for ") + c.name + "." : "They're getting away.";
+            if (apart && c.does == Cast::Rides && p && p->sim.s.pos.x < s.pos.x) view_.warning = "You passed them. Slow down and let them come to you.";
+            if (apart && c.does == Cast::Leads) view_.warning = std::string("You're losing ") + c.name + ".";
+        } else if (m.seconds > 0 && m.seconds - view_.time < 10) view_.warning = "Almost out of time.";
         view_.people.clear();
         for (size_t i = 0; i < ids_.size(); ++i) {
             const Riders::Person* p = riders.person(ids_[i]);
@@ -347,12 +347,12 @@ private:
             double lead = 1e9;
             for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) lead = std::min(lead, s.pos.x - p->sim.s.pos.x);
             well = std::min(well, part(lead / 25));
-            std::snprintf(t, sizeof t, "%.0f m ahead of the next one.", lead);
+            std::snprintf(t, sizeof t, "%.0f m ahead of the next rider.", lead);
             view_.result = t;
         }
         if (m.fragile) {
             well = std::min(well, view_.whole);
-            std::snprintf(t, sizeof t, "%.0f%% of the %s got here.", 100 * view_.whole, m.fragile);
+            std::snprintf(t, sizeof t, "%.0f%% of the %s made it.", 100 * view_.whole, m.fragile);
             view_.result = t;
         }
         if (m.tie.who >= 0) well = std::min(well, part(1 - 4 * spoilt_ / std::max(1.0, view_.time)));
@@ -362,7 +362,7 @@ private:
         view_.warning.clear();
     }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You were too far apart for too long.", "They got away.", "Somebody was quicker.", "You rode past."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];

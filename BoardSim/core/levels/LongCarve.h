@@ -29,9 +29,9 @@ inline Layout longCarve() {
     // Trees at the inside of the tighter bends close the straight way down.
     for (const Curve::Key& b : bends) if (b.x > 150 && b.x < 450) for (double x : {b.x - 6, b.x, b.x + 6}) l.tree(x, l.line(x) - (b.value > 0 ? 1 : -1) * (l.half(x) + 1.5));
     l.sections = {{0, "First bend", "Lean first, then let the edge follow."},
-                  {95, "And back", "Stand up through the middle, then lean the other way."},
+                  {95, "And back", "Stand up through the flat, then lean the other way."},
                   {220, "Find the rhythm", "Start each turn before the bank, not on it."},
-                  {425, "Let it run", "Long, easy turns to the bottom."}};
+                  {425, "Let it run", "Long, mellow turns to the bottom."}};
     return l;
 }
 
