@@ -319,7 +319,15 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - It only moves when you do. Stop, and the world stops with you.
 - Surprise: in the first pictures the land overhead was there and could hardly be seen, because the ink fades to mist with distance. Clear air, twice the trees and a shadow on whatever hangs upside down made it read.
 
-## 26. Fire in the hole
+## 26. Teaching the game to talk
+
+- What: about 460 pieces of text reworded, from the menus to what other riders shout at you, and 58 of the riders' lines recorded again.
+- Why: the designer read it and found it robotic next to how snowboarders and players talk. Claude had written nearly all of it, in tidy little pairs such as "The edge pulls, your lean answers."
+- How: another AI, Google's Gemini, reworded every line, with a brief to sound like the friend who taught you to ride. It kept nearly half as they were. Then each change was read again, because a lesson that sounds good and teaches the wrong foot is worse than a stiff one.
+- What went wrong: "the other edge" came back as "the other foot", which is a different movement. Some lines were smoother and no longer true.
+- Surprise: one lesson suddenly got harder for the scripted beginners, who do what the words say. The words were fine. The beginners heard "more weight on your back foot" and pressed an edge.
+
+## 27. Fire in the hole
 
 **What.** A level where dynamite goes off ahead of you. Seven charges leave craters you can ride through or around. The last one blows open a nine metre wall of snow, and behind it a tunnel dives under the hill, turns twice and throws you back into daylight for a bit over a second.
 

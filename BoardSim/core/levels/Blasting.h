@@ -28,10 +28,10 @@ inline Layout blasting() {
     tunnel.left = tunnel.right = {{0, 0}, {7, 180}, {68, 180}, {74, 60}, {76, 40}};
     l.paths = {tunnel};
 
-    l.sections = {{0, "Fire in the hole", "The patrol is blasting today. Watch the canes."},
-                  {150, "Fresh craters", "Ride round them, or let one throw you."},
-                  {290, "Dead end", "Point it at the wall and trust the fuse."},
-                  {cliff, "Daylight", "Flat board. Look for the landing."}};
+    l.sections = {{0, "Fire in the hole", "Patrol's blasting today. Crossed poles mean it's about to blow."},
+                  {150, "Fresh craters", "Go around them, or stay low and soak them up."},
+                  {290, "Dead end", "Yep, that's a wall. Keep your speed, it won't be there long."},
+                  {cliff, "Daylight", "Flat base, eyes on the landing."}};
     return l;
 }
 

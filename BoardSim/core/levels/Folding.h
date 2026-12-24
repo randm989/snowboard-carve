@@ -45,11 +45,11 @@ inline Layout folding() {
     l.swells = {{120, 700, 95, 13, 0.8}, {760, 1300, 80, 15, 1.0}};
 
     for (double x : {30.0, 190.0, 350.0, 600.0, 830.0}) l.gate(x);
-    l.sections = {{0, "The far end stands up", "Look up. The snow under you is only as strange as it feels."},
-                  {190, "Over your head", "Small waves now. Let your knees take them."},
+    l.sections = {{0, "The far end stands up", "Look up. It rides like normal snow, so trust your feet."},
+                  {190, "Over your head", "Small rollers now. Soak them up with your knees."},
                   {330, "It leans", "The hill tips to one side, then the other. Hold a light uphill edge."},
-                  {600, "Corkscrew", "It leans again, a little more. Wait for it."},
-                  {815, "The tube", "Two big waves on the way in."},
+                  {600, "Corkscrew", "It leans again, a bit more this time. Wait for it."},
+                  {815, "The tube", "Two big rollers on the way in."},
                   {960, "Flat again", "Mostly."}};
     return l;
 }

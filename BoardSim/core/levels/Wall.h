@@ -20,12 +20,12 @@ inline Layout wall() {
     thicket(98, 11, 17);
     thicket(264, 9, 15);
     for (double x : {40.0, 128.0, 297.0}) l.gate(x);
-    l.sections = {{0, "The lip", "Slow down before it drops away to the left."},
-                  {42, "Skid it", "Turn the board across the hill and scrub speed."},
-                  {80, "Rest", "Room to stop. The next pitch is longer and steeper."},
-                  {118, "Steeper", "Skid early. The bends at the bottom are tight."},
-                  {240, "Rest", "Room to stop. The last pitch is the steepest."},
-                  {284, "The Wall", "Edge set, board across. Never straight down for long."}};
+    l.sections = {{0, "The lip", "Scrub speed before it drops away to the left."},
+                  {42, "Skid it", "Turn the board across the hill and scrub off some speed."},
+                  {80, "Take a breather", "Room to stop. The next pitch is longer and steeper."},
+                  {118, "Steeper", "Scrub speed early. Tight turns at the bottom."},
+                  {240, "Take a breather", "Pull up here. The last pitch is the steepest."},
+                  {284, "The Wall", "Edge set, board across. Don't point it for long."}};
     return l;
 }
 

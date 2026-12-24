@@ -87,8 +87,8 @@ void FRideTogether::UpdateNearby(bool bAtFriends)
 		Session.look(*Nearby, FPlatformTime::Seconds());
 	}
 	View.ready = true;
-	View.hint = Nearby || !bLooking ? "On the home network. Friends who have opened their hill show up here."
-		: "Windows does not let the game onto the home network, so friends cannot be found.";
+	View.hint = Nearby || !bLooking ? "On your local network. Friends with an open hill will show up here."
+		: "Windows is blocking local network access, so you won't see friends nearby.";
 	View.asking.clear();
 	for (const board::Together::Near& Each : Session.nearby())
 	{
@@ -108,7 +108,7 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 	if (!Steam)
 	{
 		View.ready = false;
-		View.hint = "Friends meet through Steam. Start Steam and this will wake up by itself.";
+		View.hint = "Friends connect through Steam. Start Steam and this sorts itself out.";
 		if ((!bAtFriends && FromSteam == 0) || Now - SteamTried < 5.0)
 		{
 			return;
@@ -139,7 +139,7 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 	if (Steam->TakeFailure())
 	{
 		Leave();
-		Say(TEXT("Steam could not bring you together"));
+		Say(TEXT("Steam couldn't connect you"));
 	}
 	if (Session.stage() == board::Together::Alone && !bEntering && Steam->IsInLobby())
 	{
@@ -163,11 +163,11 @@ void FRideTogether::UpdateSteam(bool bAtFriends)
 			View.around.push_back({Each.Id, board::Together::clean(TCHAR_TO_UTF8(*Each.Name)), Asked.Contains(Each.Id)});
 		}
 	}
-	View.hint = Session.stage() == board::Together::Hosting ? "Steam friends show up here once they have opened this menu too."
-		: Session.stage() == board::Together::Alone ? "Leave this menu open while a friend asks you along." : "";
+	View.hint = Session.stage() == board::Together::Hosting ? "Steam friends show up here once they're in this menu too."
+		: Session.stage() == board::Together::Alone ? "Keep this open while waiting for an invite." : "";
 #else
 	View.ready = false;
-	View.hint = "Friends meet through Steam, which this version does not have.";
+	View.hint = "Multiplayer runs on Steam, which isn't available in this version.";
 #endif
 }
 
@@ -188,7 +188,7 @@ void FRideTogether::ShowPeople()
 	Locate();
 	if (Session.wrongHill())
 	{
-		View.hint = "This hill is not quite the same as the host's. Do you both have the same version of the game?";
+		View.hint = "Your hill doesn't match the host's. Are you both running the same game version?";
 	}
 	const double Since = FPlatformTime::Seconds() - Session.noted;
 	View.news = Session.note;
@@ -212,7 +212,7 @@ void FRideTogether::Host(int32 CourseNumber, const board::Course& Course)
 		Nearby = FNearbyLink::OpenHost(NearbyExtra);
 		if (!Nearby)
 		{
-			Say(TEXT("Windows would not open a way in for friends"));
+			Say(TEXT("Windows blocked incoming connections"));
 			return;
 		}
 		Session.host(*Nearby, TCHAR_TO_UTF8(*Name), CourseNumber, Course, Now);
