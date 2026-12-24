@@ -328,6 +328,13 @@ public:
         throwGrain(pos, vel, volume);
         grains.back().id = nextId_ += 5 - nextId_ % 5;  // a mist() one
     }
+    // A small lump dropping off something, never one of the broad splashes.
+    void crumb(const Vec3& pos, const Vec3& vel, double volume) {
+        if (grains.size() >= size_t(maxGrains) - spare) return;
+        addedVolume += volume;
+        throwGrain(pos, vel, volume);
+        if (nextId_ % 5 == 0) grains.back().id = ++nextId_;
+    }
     // A puff of breath: a drop of frost that spreads and hangs like the fine snow.
     void breath(const Vec3& pos, const Vec3& vel) {
         if (grains.size() >= size_t(maxGrains) - spare) return;
