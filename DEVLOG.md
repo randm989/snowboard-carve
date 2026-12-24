@@ -189,6 +189,16 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
 
+## 15. A quarter faster, and just as hard
+
+**What.** Every speed went up by 25 percent, and the camera came down and widens its lens as the ride speeds up.
+
+**Why.** The difficulty was right, but the ride did not feel fast.
+
+**How it works.** Raising speed alone would have changed everything else: the push in a turn grows with the square of speed, and jumps fly past their landings. So the hill, the snow and the board run on a clock that is a quarter quicker, and the rider's body stays on the real one. The lines and jumps are the old ones, ridden faster. Over 936 scripted rides, falls per km went from 0.93 to 0.99, and as many riders got down clean.
+
+**What went wrong.** One mistake stopped being a mistake: a skid stop without leaning was over before the rider had time to fall. The balance had to become about 2 percent stricter to bring that fall back.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
