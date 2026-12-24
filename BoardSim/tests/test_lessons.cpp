@@ -19,7 +19,7 @@ struct Look {
     double edge, lean, balanced, angle, turning, speed;  // angle: 0 downhill, pi/2 across with this side uphill
 };
 static Look look(const State& s, double side) {
-    return {s.edge * side, s.lean * side, s.balancedLean * side, std::atan2(side * s.heading.y, s.heading.x), s.yawRate * side, length(s.vel)};
+    return {s.edge * side, s.lean * side, s.balancedLean * side, std::atan2(side * s.heading.y, s.heading.x), s.yawRate / pace * side, length(s.vel) / pace};
 }
 // What the player is trying for, toward `side`. Edge is a trigger amount, lean a body angle over full lean.
 struct Want { double side = 1, edge = 0, lean = 0, twist = 0, fore = 0; bool up = false; };
@@ -150,7 +150,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Light: { Want w; if (v.step == 3) w = {heel, 0.25, 0.25, heel}; if (v.step > 0) w.fore = -0.8; return w; }
     case Lessons::GetUp: { if (v.step == 0) return {heel, 0, -0.8, 0};
         if (v.step == 1) { Want w; w.up = true; return w; }
-        const double hill = cross(s.up, s.heading).z > 0 ? 1 : -1, off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) + 0.2 * s.yawRate;
+        const double hill = cross(s.up, s.heading).z > 0 ? 1 : -1, off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) + 0.2 * s.yawRate / pace;
         return {hill, std::fabs(off) > 0.4 ? 0.25 : 0, 0, std::fabs(off) > 0.15 ? cap(-off * 1.5, -0.9, 0.9) : 0}; }
     default: return {};
     }
