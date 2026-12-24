@@ -41,6 +41,9 @@ struct Grain {
     double volume = 0;  // m^3
     double age = 0;     // s
     uint32_t id = 0;    // steady for its whole flight, to pick a shape by
+    Vec3 thrown;        // how it set off, m/s
+    // Along which it is painted. Fine snow stops at once, and keeps the way it was thrown.
+    const Vec3& stroke() const { return mist() ? thrown : vel; }
     bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
 };
 
@@ -692,7 +695,7 @@ private:
     void throwGrain(const Vec3& pos, const Vec3& vel, double volume) {
         Grain g;
         g.pos = pos;
-        g.vel = vel;
+        g.vel = g.thrown = vel;
         g.volume = volume;
         g.id = ++nextId_;
         grains.push_back(g);

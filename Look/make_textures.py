@@ -1,6 +1,9 @@
 # Makes the ink look's textures from random numbers, so there is nothing to license.
 # noise.png tiles: red blots, green dry-brush streaks along V, blue grain, alpha paper fibre.
 # splats.png is a 4 x 4 sheet of blots: the first two rows are snow clumps, the last two ink splats.
+# bristles.png tiles: strokes along U, spread evenly over 0 to 1.
+# The game's own brush marks are painted, and are laid out the same way: BoardSim/tools/paint_brushes.py.
+# bristles.png tiles: strokes along U, spread evenly over 0..1. The game's own marks are painted: BoardSim/tools/paint_brushes.py.
 import os
 import numpy as np
 from PIL import Image
@@ -44,3 +47,5 @@ for i in range(16):
     v = np.clip((v * (0.75 + 0.5 * rough) - 0.35) * 2.2, 0, 1) * (np.hypot(x, y) < 0.97)
     atlas[i // 4 * C:(i // 4 + 1) * C, i % 4 * C:(i % 4 + 1) * C] = v
 Image.fromarray((atlas * 255).astype(np.uint8), "L").save(os.path.join(HERE, "splats.png"))
+
+Image.fromarray((noise(1.6, 70, 3).astype(float) * 255).astype(np.uint8), "L").save(os.path.join(HERE, "bristles.png"))

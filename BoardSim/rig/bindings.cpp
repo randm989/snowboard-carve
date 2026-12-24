@@ -262,10 +262,10 @@ EXPORT(snowClean) void snowClean() { snow.clearDirty(); }
 EXPORT(snowSink) double snowSink() { return snow.sink; }
 EXPORT(snowJolt) double snowJolt() { return snow.jolt; }  // how hard a rut just knocked the board
 EXPORT(grainCount) int grainCount() { return int(snow.grains.size()); }
-EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity
+EXPORT(grains) float* grains() {  // x, y, z, volume in litres, age, id, velocity to paint it along
     static float list[Snow::maxGrains * 9];
     float* p = list;
-    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.vel.x, g.vel.y, g.vel.z}) *p++ = float(v);
+    for (const Grain& g : snow.grains) for (double v : {g.pos.x, g.pos.y, g.pos.z, g.volume * 1000, g.age, double(g.id % 4095), g.stroke().x, g.stroke().y, g.stroke().z}) *p++ = float(v);
     return list;
 }
 EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }

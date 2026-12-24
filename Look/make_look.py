@@ -84,7 +84,14 @@ LINEAR = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
 P = unreal.MaterialProperty
 RAW = unreal.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP
 noise = picture(os.path.join(HERE, "noise.png"), HOME, "T_Noise", RAW)
-splats = picture(os.path.join(HERE, "splats.png"), HOME, "T_Splats", RAW)
+# The brush marks painted for the game are kept out of the repository with the models. Without them it uses plainer ones.
+BRUSH = os.path.join(HERE, "..", "SourceArt", "brush")
+own = os.path.exists(os.path.join(BRUSH, "splats.png")) and os.path.exists(os.path.join(BRUSH, "bristles.png"))
+if not own:
+    unreal.log_warning("SourceArt/brush is missing: the flying snow and the tracks get plainer brush marks. Fetch the newest SourceArt.zip.")
+MARKS = dict(mip_gen_settings=unreal.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE)
+splats = picture(os.path.join(BRUSH if own else HERE, "splats.png"), "/Game/Models" if own else HOME, "T_Splats", RAW, **MARKS)
+bristles = picture(os.path.join(BRUSH if own else HERE, "bristles.png"), "/Game/Models" if own else HOME, "T_Bristles", RAW, **MARKS)
 # The menus and gauges, uncompressed. The smaller copies keep small letters smooth. Always all in
 # memory, because the engine does not know how large the canvas draws it.
 picture(os.path.join(HERE, "ui.png"), HOME, "T_Ui", unreal.TextureCompressionSettings.TC_EDITOR_ICON,
@@ -145,6 +152,7 @@ where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPos
 grain = node(snow, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR)
 track = node(snow, "TextureObjectParameter", parameter_name="Track", texture=noise, sampler_type=LINEAR)
 standing = node(snow, "TextureObjectParameter", parameter_name="Standing", texture=noise, sampler_type=LINEAR)
+strokes = node(snow, "TextureObjectParameter", parameter_name="Bristles", texture=bristles, sampler_type=LINEAR)
 centre = node(snow, "VectorParameter", parameter_name="Centre")
 colour = node(snow, "VertexColor")
 SNOW = """
@@ -154,14 +162,16 @@ SNOW = """
 #undef BARE
 #undef TRACK
 #undef SHADE
+#undef BRISTLES
 #undef BRANCH
 #define BRANCH [branch]
-#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS
-#define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS
+#define TEX Texture2D noiseT, SamplerState noiseS, Texture2D trackT, SamplerState trackS, Texture2D shadeT, SamplerState shadeS, Texture2D brushT, SamplerState brushS
+#define TEXARGS noiseT, noiseS, trackT, trackS, shadeT, shadeS, brushT, brushS
 #define WASH(u) noiseT.Sample(noiseS, u)
 #define BARE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 #define SHADE(u) shadeT.Sample(shadeS, u).r
+#define BRISTLES(u, x, y) brushT.SampleGrad(brushS, u, x, y).r
 struct FSnow
 {
 """ + text("snow.hlsl") + text("worn.hlsl") + """
@@ -173,12 +183,12 @@ float3 up = normalize(Up);
 // the colour, which takes the sun away and lets a live shadow add nothing on top, and the sky light
 // that this loses is given back as a glow.
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
-float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
-float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
+float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
+float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
+float paint = (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0)) * K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open) * min(1.0, lit) / max(0.01, lit);
 return float2(paint * open * low, paint * Shade * (1.0 - open * low));
 """
-value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
@@ -195,14 +205,12 @@ bend = shader(snow, "float2 off = abs(Where.xy / 100.0 - Middle.xy); return floa
 edit.connect_material_property(bend, "", P.MP_WORLD_POSITION_OFFSET)
 finish(snow)
 
-# ---------- flying snow: vertex colour red is the paint, alpha how solid it is
+# ---------- flying snow: vertex colour red is the paint, alpha how much of the mark has not dried away
 spray = material("M_Spray", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
 colour = node(spray, "VertexColor")
 blot = node(spray, "TextureSample", texture=splats, sampler_type=LINEAR)
 edit.connect_material_property(colour, "R", P.MP_EMISSIVE_COLOR)
-solid = node(spray, "Multiply")
-edit.connect_material_expressions(blot, "R", solid, "A")
-edit.connect_material_expressions(colour, "A", solid, "B")
+solid = shader(spray, "struct FSpray\n{\n" + text("spray.hlsl") + "\n};\nFSpray K;\nreturn K.ClumpPaint(Mark, Left);", F1, Mark=(blot, "R"), Left=(colour, "A"))
 edit.connect_material_property(solid, "", P.MP_OPACITY)
 finish(spray)
 
