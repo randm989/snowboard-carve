@@ -135,12 +135,13 @@ int main(int argc, char** argv) {
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
         j.riders.push_back({"hands off", skills::expert, true, {}, false});
         j.runs.assign(j.riders.size(), std::vector<Run>(seeds));
+        for (size_t r = 0; r < j.riders.size(); ++r) if (!std::strcmp(j.riders[r].name, "round it all")) j.runs[r].resize(size_t(seeds) * 4);  // close to its limit, 20 rides are too few to tell
         jobs.push_back(std::move(j));
     }
     if (jobs.empty()) { std::printf("no level called %s\n", argv[1]); return 2; }
     struct Task { Job* job; size_t rider; int seed; };
     std::vector<Task> tasks;
-    for (Job& j : jobs) for (size_t r = 0; r < j.riders.size(); ++r) for (int i = 0; i < seeds; ++i) tasks.push_back({&j, r, i});
+    for (Job& j : jobs) for (size_t r = 0; r < j.riders.size(); ++r) for (size_t i = 0; i < j.runs[r].size(); ++i) tasks.push_back({&j, r, int(i)});
     std::atomic<size_t> next{0};
     std::vector<std::thread> crew;
     for (unsigned i = 0; i < std::max(1u, std::thread::hardware_concurrency()); ++i)
@@ -168,7 +169,7 @@ int main(int argc, char** argv) {
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
         const bool needsEdge = j.level->id == CourseId::Park || j.level->id == CourseId::BoarderCross;
         if (needsEdge && leaned > 0.65 * seeds) { ++failed; std::printf("FAIL  a rider who never uses an edge finishes %d of %d\n", leaned, seeds); }
-        if (round > 0.35 * seeds) { ++failed; std::printf("FAIL  going round the boxes and jumps finishes %d of %d\n", round, seeds); }
+        if (round > 0.35 * 4 * seeds) { ++failed; std::printf("FAIL  going round the boxes and jumps finishes %d of %d\n", round, 4 * seeds); }
         if (j.level->id == CourseId::Park) {
             double boxes = 0, ridden = 0;
             for (const Feature& f : j.course.features) if (f.kind == Feature::Box) boxes += f.x1 - f.x0;

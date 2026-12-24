@@ -25,6 +25,8 @@ Where the weight sits along the board changes that. Over the front foot, the tai
 
 The body and the feet are quick (`leanSpeed`, `edgeTime`, `quickFeet`). The board weighs next to nothing beside the rider, so most of a change of lean is the feet sliding it to the other side: about 0.2 s for the edge and 0.3 s for the body. What the rider can absorb (`balance`) has nothing to do with it.
 
+An edge by itself turns the board, as a real sidecut does, but never tighter: the arc is `sidecut / tan(edge)`, 25 m at 20 degrees and 7.8 m at 49, where a clean carve on a real 9 m sidecut would be `sidecut * cos(edge)`, 8.5 m and 5.9 m. It takes about 0.3 s to come in, needs forward speed, and is the same on heels and toes. A twist on a light edge turns the board many times faster. Scripted riders know this too: at walking pace they keep the edge light and let the feet turn the board (`PilotOptions::feetFirst`).
+
 The slip angle is the angle between where the board points and where it goes. Below `gripAngle` an edge cuts and turns the board. Past it the edge breaks loose, and by `skidAngle` it only scrapes, with less grip and no turning, so all of its force slows the rider. A stop is just that: twist across the hill, then use the uphill edge and lean with it.
 
 `State::travel` says which end of the board leads. It does not change while the board is sideways in a stop, and waits for a neutral lean, so a held stick never reverses its meaning.

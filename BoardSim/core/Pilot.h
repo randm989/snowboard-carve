@@ -39,6 +39,7 @@ struct PilotOptions {
     bool handsOff = false;               // touches nothing
     double quickFeet = Tuning{}.quickFeet;  // of the ride it is given, as it knows its own feet
     double pace = Tuning{}.pace;         // of the ride it is given
+    bool feetFirst = true;               // slow, turns with a light edge and a twist; false lays the board right over, as it once did
     double speed = 0;                    // instead of the skill's own, m/s
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
@@ -333,6 +334,16 @@ private:
             } else edge = -side_ * 0.134;
             twisting = true;
         } else if (std::fabs(bend_) > 0.01) side_ = bend_ > 0 ? 1 : -1;
+        // At walking pace nobody stands upright on a board laid right over. The edge stays light and the feet turn it.
+        const double slow = o_.feetFirst && k_.edges && brake == 0 && !quiet_ ? 1 - smooth((v_ - 2.5) / 2.5) : 0;
+        if (slow > 0) {
+            const double most = k_.maxEdge + (std::min(k_.maxEdge, 0.28) - k_.maxEdge) * slow;
+            if (std::fabs(edge) > most) {
+                edge = std::copysign(most, edge);
+                turn += slow * bend_ * v_;
+                twisting = true;
+            }
+        }
         double twist = 0;
         if (twisting) {
             turn = clamp(turn, -k_.swing, k_.swing);
