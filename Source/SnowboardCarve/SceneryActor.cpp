@@ -578,7 +578,7 @@ void AScenery::ThinTree(const board::Course& Course, double X, double Y, double 
 
 void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees)
 {
-	UMaterialParameterCollection* Shared = Look->Shared.LoadSynchronous();
+	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
 	if (!Shared)
 	{
 		return;
