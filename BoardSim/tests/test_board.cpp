@@ -308,7 +308,7 @@ int main() {
         for (double v = from; v <= to; v += 0.5) { const auto r = ride(CourseId::BigPark, 8, v, still, lip + 45, lip - 17); up = up && r.s.fall == Fall::None; worst = std::max(worst, r.air); }
         CHECK(up && worst > 0.6, "big park, the jump at %.0f m from %.0f to %.0f m/s: lands every time, up to %.2f s of air", lip, from, to, worst); }
     { auto r = ride(CourseId::BigPark, 8, 21, still, 215, 133); CHECK(r.s.fall != Fall::None, "far too fast over the second one, past its landing: %s", name(r.s.fall)); }
-    for (double lip : {104.0, 208.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
+    for (double lip : {104.0, 222.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
         CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
     { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(440, y + 0.01) - c.hill(440, y)) / 0.01) * 57.3);
       CHECK(steep > 70 && steep < 80 && c.hill(440, 10) - c.hill(440, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(440, 10) - c.hill(440, 0), steep); }
