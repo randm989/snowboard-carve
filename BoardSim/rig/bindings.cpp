@@ -698,7 +698,8 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     static bool wasUp = true;
     const State& s = sim.s;
     if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
-    feel.update(s, dt);
+    feel.pastLean = menu.trials().on[Trials::Triggers];
+    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None, hard = up && s.catching;
     shake = wasUp && !up ? 0.35 : shake - dt;
     wasUp = up;

@@ -96,6 +96,7 @@ This is the best single story in the project. Each version was ridden within min
 **What.**
 
 - **Triggers.** A PS5 controller pushes back while an edge holds, chatters when it scrubs and goes hard when it catches. Unreal did not see the controller on Windows at first, so the game talks to it directly over USB (`a14d5e5`).
+- **Triggers, second try.** Pushing back harder the harder an edge holds was true to the forces and taught nothing. Now a trigger stays loose for as long as the lean can carry the edge, and turns firm where pressing on would throw the rider over. Mistake: the first version was firm the instant that point was passed, and a flat board is close to it on both sides, so every turn began with stiff triggers. It now waits a tenth of a second and then ramps up. In scripted rides an expert almost never meets it and a beginner does for about a tenth of the time they press.
 - **Snow.** Spray follows the force: off the edge in a carve, wide and low in a skid, both ways from a landing.
 - **Sound.** Gliding, holding and scrubbing each have their own loop. Two warnings start before a fall, one for each kind of mistake.
 
