@@ -196,7 +196,7 @@ struct Beginner {
         const int foot = key(fixing, "[J]", "[L]"), stick = leanKey(fixing), turn = key(fixing, "[Q]", "[E]");
         const double side = press < 0 ? -1 : 1;
         if ((wait -= dt) < 0) { if (laterFoot) press = laterPress; if (laterTurn) twist = laterTurn * laterAmount; if (laterLeans) lean = laterLean; laterFoot = laterTurn = 0; laterLeans = false; }
-        if (has(fixing, "More weight") || has(fixing, "Deeper") || has(fixing, "harder")) push(foot ? foot : side, 0.5 * dt);
+        if ((has(fixing, "More weight") && !has(fixing, "t foot") && !has(fixing, "k foot")) || has(fixing, "Deeper") || has(fixing, "harder")) push(foot ? foot : side, 0.5 * dt);
         else if (has(fixing, "Ease off") || has(fixing, "Lighter") || has(fixing, "Let go") || has(fixing, "all the weight") || has(fixing, "Take the weight") || has(fixing, "go flat") || has(fixing, "ease off")) press -= std::copysign(std::min(std::fabs(press), 0.3 * dt), press);
         else if (foot && press * foot < 0.12) push(foot, 0.6 * dt);
         if (has(fixing, "too far. Come up") || has(fixing, "Stand") || has(fixing, "stand")) lean -= std::copysign(std::min(std::fabs(lean), 0.7 * dt), lean);

@@ -1897,12 +1897,12 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 38;
+        constexpr double pitch = 34;
         list(words, 100, 222, pitch, 32, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 222 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
-        c_.paragraph(Body, said, 100, 560, 23, c_.width - 200, ink);
+        c_.paragraph(Body, said, 100, 568, 23, c_.width - 200, ink);
         c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game") + (pad_ ? "." : ". You can also hit keys 1 to 9 while riding."), 100, 628, 19, c_.width - 200, wash);
     }
 
