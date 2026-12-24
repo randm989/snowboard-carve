@@ -31,7 +31,7 @@ float SunSize(float3 toSun) { return lerp(0.062, 0.050, smoothstep(0.05, 0.20, t
 // open: how much sky the ranges leave here. night: 0 by day, 1 in the dark. Returns a colour, and how thickly it lies.
 float4 SunPaint(TEX, float3 dir, float3 toSun, float mist, float night, float open)
 {
-	float low = smoothstep(0.17, 0.04, toSun.z), away = length(dir - toSun), size = SunSize(toSun);
+	float low = smoothstep(0.17, 0.08, toSun.z), away = length(dir - toSun), size = SunSize(toSun);
 	float3 colour = lerp(float3(1.0, 0.975, 0.900), float3(1.0, 0.800, 0.460), low);
 	float disc = smoothstep(size, size * 0.93, away) * open;
 	float level = max(length(dir.xy), 0.05), up = dir.z / level;

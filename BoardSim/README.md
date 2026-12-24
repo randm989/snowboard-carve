@@ -348,3 +348,7 @@ The project in the repository root (Unreal 5.9) runs this physics and these cour
 `tests/rides.h` lists scripted rides and where each one ends. The command-line tests and the Unreal automation tests (`SnowboardCarve`) both replay them, so any drift between the two shows up.
 
 Materials, models and the ink pass are set in Project Settings > Game > Ride Look. The models are not in this repository: put them in `SourceArt/rider`, `SourceArt/trees` and `SourceArt/brush`, then run `Look/make_look.py` to import them. The `RiderModelMatchesPose` test checks that the import is the right way round and the right size. `-course=1` to `-course=4` picks the first course.
+
+## The time of day
+
+Every level keeps one light of `core/Daylight.h`, but on the open mountain the day goes by. `core/DayClock.h` reads the hour off the computer's own clock, so friends share it without sending it: a day takes 20 minutes, 17:00 to 19:00 five of them, and the night two. Downhill is south there, so the sun crosses the sky ahead of the rider. It is painted lower than its light comes from, or it would seldom be in the picture. `#hours=17.5` on the page and `-hours=17.5` in Unreal hold the time.
