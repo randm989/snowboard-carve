@@ -9,6 +9,8 @@
 //     Input in = stick.aim(asked, sim.s, dead, dt);   each step; asked.lean and asked.fore are the stick, right and up
 #pragma once
 #include "BoardSim.h"
+#include <string>
+#include <utility>
 
 namespace board {
 
@@ -16,6 +18,23 @@ class StickLean {
 public:
     enum Way { Up, Right, Down, Left };
     bool onScreen = true;  // false: sideways is always across the board and up is always its leading end
+
+    bool swapped = false;  // the player has the feet on the left stick and the lean on the right one
+
+    // Everything we say names the sticks as they usually are. This says it for the player's own hands.
+    std::string worded(const std::string& said) const { return swapped ? swap(said) : said; }
+    static std::string swap(std::string said) {
+        for (size_t at = said.find(" stick"); at != std::string::npos; at = said.find(" stick", at + 6)) {
+            for (const auto& [from, to] : {std::pair<const char*, const char*>{"left", "right"}, {"Left", "Right"}, {"right", "left"}, {"Right", "Left"}}) {
+                const size_t n = std::char_traits<char>::length(from);
+                if (at < n || said.compare(at - n, n, from) != 0) continue;
+                said.replace(at - n, n, to);
+                at += std::char_traits<char>::length(to) - n;
+                break;
+            }
+        }
+        return said;
+    }
 
     bool keepsFront = true;  // see Trials.h
     bool feetApart = true;   // the feet have the other stick's up and down to themselves, see Trials.h

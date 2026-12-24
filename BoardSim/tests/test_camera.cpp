@@ -276,6 +276,31 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 100; ++i) fresh.update(s[0], s[0].pos, {}, *r.course, 0);
         check(length(fresh.eye - eye) < 1e-9, "the view moves while the ride is held");
     }
+    // The whole board shows in a jump, also turned across, once the view has had a moment to follow.
+    {
+        const Course park(CourseId::BigPark);
+        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {72.0, 150.0, 256.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
+            const Take t = film(park, {lip - 30, 8, 0}, {1, 0, 0}, speed, 3, [&](const State& s) { Input in; if (s.airborne && s.pos.x > lip) in.twist = twist; return in; });
+            RideCamera cam;
+            cam.style = style;
+            cam.restart(t.states[0], {1, 0, 0}, park);
+            int aloft = 0, cut = 0;
+            double lowest = 9;
+            for (const State& s : t.states) {
+                cam.update(s, s.pos, {}, park, DT);
+                if (s.fall != Fall::None || !s.airborne || s.pos.x < lip || s.airTime < 0.25) continue;
+                double low = 9;
+                for (double end : {-0.8, 0.8}) low = std::min(low, inPicture(cam, s.pos + s.heading * end).y);
+                lowest = std::min(lowest, low);
+                ++aloft;
+                cut += low < -0.97;
+            }
+            const std::string who = std::string("a jump, ") + RideCamera::nameOf(style) + ", lip " + std::to_string(int(lip)) + ", " + std::to_string(int(speed)) + " m/s: ";
+            if (report) std::printf("%sboard at %.2f at the lowest\n", who.c_str(), lowest);
+            check(aloft > 10, who + "no jump to watch");
+            check(cut == 0, who + "part of the board is out of the picture");
+        }
+    }
     for (const Reel& r : reels) for (int style = 0; style < RideCamera::StyleCount; ++style) {
         const Seen& v = seen[size_t(&r - reels.data()) * styles + size_t(style)];
         if (report && v.covered > 0) std::printf("%-21s %-20s rider hidden by trees: %.2f%% on average, all of them %.2f%% of the time, %.2f s at most, a tree thinned %.1f times a minute\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.covered / v.n, 100 * v.gone / v.n, v.goneLongest, v.thins / (v.n / 3600));

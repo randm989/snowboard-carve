@@ -298,6 +298,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
+    stick.swapped = menu.settings.swapSticks;
     const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping(), feet}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     hands = scripted ? scripted() : asked;
     const Input eased = spots.ease(hands, 1.0 / 120);
