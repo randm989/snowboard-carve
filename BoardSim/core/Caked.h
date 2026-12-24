@@ -47,7 +47,7 @@ inline constexpr int patchCount = int(std::size(patches));
 
 class Caked {
 public:
-    // How much snow is on each patch, 0 to 1.
+    // How much snow to paint on each patch, 0 to 1. Little of it hardly shows, so this is more than is left there.
     std::array<float, size_t(patchCount)> on{};
 
     // Call each frame after Animator::update. What comes off flies away as snow of `snow`.
@@ -62,19 +62,21 @@ public:
         for (int i = 0; i < patchCount; ++i) {
             const Patch& p = patches[i];
             const BonePose& bone = animator.pose[size_t(p.bone)];
-            const Vec3 at = s.pos - s.up * snow.sink + world(bone.pos + bone.turn * (p.at - bones[p.bone].rest));
+            const Vec3 from = world(bone.pos + bone.turn * (p.at - bones[p.bone].rest)), at = s.pos - s.up * snow.sink + from;
             Moving& m = moving_[size_t(i)];
-            const Vec3 speed = known_ ? (at - m.at) * (1 / dt) : s.vel;
+            // How the ride moves comes from its speed: it goes in steps, more of them in one frame than the next, which is no shaking.
+            const Vec3 speed = known_ ? s.vel + (from - m.from) * (1 / dt) : s.vel;
             const Vec3 smooth = m.speed + (speed - m.speed) * (known_ ? 1 - std::exp(-dt / 0.06) : 1.0);
             const double shaken = known_ ? length(smooth - m.speed) / dt : 0;  // m/s2
-            m = {at, smooth, m.due};
-            float& snowed = on[size_t(i)];
+            m.from = from; m.speed = smooth;
+            double& snowed = m.snow;
             if (down) stick(snowed, at, world(bone.turn * p.out), length(smooth), course, dt);
+            on[size_t(i)] = snowed > 0.005 ? float(0.3 + 0.7 * std::pow(snowed, 0.75)) : 0;
             if (snowed <= 0) continue;
             // It melts and blows away slowly, and comes off in lumps where the body is shaken: at a hop, a landing or a swing of the arms.
             const double loosened = (1.0 / 70 + (down ? 0 : 0.006 * length(s.vel)) + 0.016 * std::max(0.0, std::min(shaken, 60.0) - 9)) * (down ? 0.3 : 1);
-            const double off = std::min(double(snowed), (0.12 + snowed) * (1 - std::exp(-loosened * dt)));
-            snowed = float(snowed - off);
+            const double off = std::min(snowed, (0.12 + snowed) * (1 - std::exp(-loosened * dt)));
+            snowed -= off;
             m.due += off * p.reach * p.reach * 0.005;  // most of it blows away too fine to see
             if (m.due > 5e-6) {
                 snow.crumb(at, smooth * 0.8 + world(bone.turn * p.out) * 0.4, m.due);
@@ -88,11 +90,11 @@ public:
     double most() const { return double(*std::max_element(on.begin(), on.end())); }
 
 private:
-    struct Moving { Vec3 at, speed; double due = 0; };  // due: come off and not flying yet, m^3
+    struct Moving { Vec3 from, speed; double snow = 0, due = 0; };  // snow: how much is there, 0 to 1. due: come off and not flying yet, m^3
     std::array<Moving, size_t(patchCount)> moving_{};
     bool known_ = false, fallen_ = false, rose_ = false;
 
-    static void stick(float& snowed, const Vec3& at, const Vec3& out, double speed, const board::Course& course, double dt) {
+    static void stick(double& snowed, const Vec3& at, const Vec3& out, double speed, const board::Course& course, double dt) {
         const double top = course.height(at.x, at.y), hill = course.hill(at.x, at.y);
         board::Ground g;
         if (!course.paths.empty()) g = course.under(at);
@@ -101,7 +103,7 @@ private:
         const double loose = g.surface.loose, close = 0.05 + g.surface.depth;  // deep snow comes up round the body
         if (gap > close || loose <= 0) return;  // metal and rock leave nothing
         const double want = std::min(1.0, loose / 0.75) * std::max(0.0, std::min(1.0, 0.35 + facing + 4 * g.surface.depth));
-        snowed = float(std::max(double(snowed), snowed + (want - snowed) * (1 - std::exp(-(2 + 2 * speed) * dt))));
+        snowed = std::max(snowed, snowed + (want - snowed) * (1 - std::exp(-(2 + 2 * speed) * dt)));
     }
 };
 

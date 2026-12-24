@@ -244,6 +244,14 @@ public:
         }
     }
 
+    // Smooths every spot of a rectangle where over(x, y): no tracks, no heaps, as before anybody came.
+    template <class Over> void groom(double x0, double x1, double y0, double y1, const Over& over) {
+        const int left = std::max(index(x0), centreX_ - size / 2), right = std::min(index(x1), centreX_ + size / 2 - 1);
+        const int top = std::min(index(y1), centreY_ + size / 2 - 1);
+        for (int iy = std::max(index(y0), centreY_ - size / 2); iy <= top; ++iy)
+            for (int ix = left; ix <= right; ++ix) if (const Cell& c = at(ix, iy); (c.height != 0 || c.worn != 0) && over((ix + 0.5) * cell, (iy + 0.5) * cell)) wipe(ix, iy);
+    }
+
     // Someone else's board going by. It marks the same snow by the same rules as the player's, with its
     // own memory of what it was doing. Call after each of their steps. Returns how deep they are.
     struct Wake { double loft = 0, drive = 0; Vec3 before, from; bool down = false; };

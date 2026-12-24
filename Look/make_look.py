@@ -127,7 +127,7 @@ float2 at = GetViewportUV(Parameters);
 if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, View.ViewForward, float4(Place, PlaceSize), Beckon);
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, View.ViewForward, float4(Place, PlaceSize), Beckon);
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -137,6 +137,7 @@ out = shader(ink, INK, F3,
              ToSun=node(ink, "VectorParameter", parameter_name="ToSun", default_value=unreal.LinearColor(0.64, -0.71, 0.29, 0)),
              Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
+             Night=node(ink, "ScalarParameter", parameter_name="Night", default_value=0.0),
              # A place worth finding, from the eye in metres. AScenery moves it.
              Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
@@ -175,7 +176,7 @@ SNOW = """
 #define BRISTLES(u, x, y) brushT.SampleGrad(brushS, u, x, y).r
 struct FSnow
 {
-""" + text("snow.hlsl") + text("worn.hlsl") + """
+""" + text("snow.hlsl") + text("worn.hlsl") + text("groom.hlsl") + """
 };
 FSnow K;
 float3 up = normalize(Up);
@@ -186,17 +187,28 @@ float3 up = normalize(Up);
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float value = K.InShade(K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy), open);
+float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy);
+if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
+{
+	value = K.Corduroy(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, float4(Across.x + Across.y, Share.x, Along.x, Share.y), Evening.xy, distance(Where.xy / 100.0, Centre.xy));
+}
+float clean = value;
+value = K.InShade(value, open);
 float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
 float paint = value * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone)) * min(1.0, lit) / max(0.01, lit);
-return float2(paint * open * low, paint * Shade * (1.0 - open * low));
+float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
+// The engine does not light the snow with the cats' lamps, so what they add glows by itself.
+return float3(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
-value = shader(snow, SNOW, F2, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
+value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
+               Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
+               Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
                Steps=node(snow, "ScalarParameter", parameter_name="Steps", default_value=0.0)) # long shadows on the snow: how many spots to look at, 0 for none
-edit.connect_material_property(shader(snow, "return Both.x;", F1, Both=value), "", P.MP_BASE_COLOR)
-edit.connect_material_property(shader(snow, "return Both.y;", F1, Both=value), "", P.MP_EMISSIVE_COLOR)
+TINT = "return %s * lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.96, 0.70), Both.z);"  # LampTint in groom.hlsl
+edit.connect_material_property(shader(snow, TINT % "Both.x", F3, Both=value), "", P.MP_BASE_COLOR)
+edit.connect_material_property(shader(snow, TINT % "Both.y", F3, Both=value), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(node(snow, "Constant", r=0.0), "", P.MP_SPECULAR)
 edit.connect_material_property(node(snow, "Constant", r=1.0), "", P.MP_ROUGHNESS)
 # Hole is where the fine patch lies: centre in metres, then half its size, or 0 for no hole.
@@ -445,4 +457,29 @@ for level, share in enumerate((1.0, 0.3 if grown else 0.4, 0.12)):
 detail.set_editor_property("combine_meshes", False)
 for name in KINDS:
     model(f"trees/{name}.fbx", name, planted, wood, "static_materials")
+
+# ---------- Christmas lights: a small square a bulb, which turns to the eye. The first UV is the corner, the second the bulb's number.
+bulbs = material("M_Bulbs", blend_mode=unreal.BlendMode.BLEND_ALPHA_COMPOSITE, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True, used_with_instanced_static_meshes=True)
+BULBS = "struct FBulbs\n{\n" + text("bulbs.hlsl") + "\n};\nFBulbs K;\n"
+corner, number, eye = node(bulbs, "TextureCoordinate", coordinate_index=0), node(bulbs, "TextureCoordinate", coordinate_index=1), node(bulbs, "CameraPositionWS")
+where = node(bulbs, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+foot = node(bulbs, "TransformPosition", transform_source_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_INSTANCE, transform_type=unreal.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+edit.connect_material_expressions(node(bulbs, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0)), "", foot, "")
+dusk = shader(bulbs, BULBS + "return K.BulbDusk(Wash, Night);", F1, Wash=node(bulbs, "ScalarParameter", parameter_name="Wash", default_value=0.25), Night=node(bulbs, "ScalarParameter", parameter_name="Night", default_value=0.0))
+moved = shader(bulbs, BULBS + """
+float3 from = Where - Eye;
+float away = max(length(from), 1.0);
+float3 across = normalize(ResolvedView.ViewRight), upward = normalize(ResolvedView.ViewUp);
+return (across * Corner.x + upward * Corner.y) * K.BulbReach(away / 100.0, Dusk) * 100.0 - from * min(15.0, 0.5 * away) / away; // in front of the twig it hangs on
+""", F3, Where=where, Eye=eye, Corner=corner, Dusk=dusk)
+edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
+paint = node(bulbs, "VertexInterpolator")  # worked out at the corners, as only they know which tree they belong to
+edit.connect_material_expressions(shader(bulbs, BULBS + """
+float hides = length(Foot.xy - Drawn.xy) < 30.0 ? Drawn.w : 0.0; // on the tree that is drawn thin
+return K.BulbColour(Number.x, Foot.xy / 100.0) * K.BulbGlow(Number.x, Foot.xy / 100.0, Seconds) * (1.0 - 0.8 * hides);""", F3,
+                                        Foot=foot, Number=number, Seconds=node(bulbs, "Time"), Drawn=node(bulbs, "CollectionParameter", collection=shared, parameter_name="DrawnIn")), "", paint, "")
+laid = shader(bulbs, BULBS + "return K.BulbPaint(length(Corner), Dusk);", F2, Corner=corner, Dusk=dusk)
+edit.connect_material_property(shader(bulbs, "return Paint * Laid.x;", F3, Paint=paint, Laid=laid), "", P.MP_EMISSIVE_COLOR)
+edit.connect_material_property(shader(bulbs, "return Laid.y;", F1, Laid=laid), "", P.MP_OPACITY)
+finish(bulbs)
 unreal.log("Ink look built")

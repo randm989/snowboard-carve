@@ -348,6 +348,7 @@ void ARiderPawn::WatchFriends(double DeltaSeconds)
 		Course->GetRiders()->StepFriends(Together->Session.company, Snow, Now - WatchTime, StepSeconds);
 	}
 	Course->GetRiders()->Draw(Snow, &Together->Session.company, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, WatchTime / StepSeconds);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(Sim.s, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
@@ -866,6 +867,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Course->GetLife()->Update(Animator, State, Course->GetSnow()->GetSnow(), DeltaSeconds, Sound->GetVolume());
 	Course->GetRiders()->Draw(Course->GetSnow()->GetSnow(), IsTogether() ? &Together->Session.company : nullptr, Camera->GetComponentLocation(), Camera->GetForwardVector(), DeltaSeconds, Blend);
+	Course->GetSnow()->SetGroomer(Course->GetRiders()->GetGroomer(), Camera->GetComponentLocation());
 	Course->GetSnow()->Draw(State, *Course->GetCourse(), Camera->GetComponentLocation());
 }
 
@@ -899,7 +901,8 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const board::State& State = Sim.s;
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
 	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
-	Feel.update(State, DeltaSeconds);
+	Feel.pastLean = Ui.trials().on[board::Trials::Triggers];
+	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
 	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
 	const double Rumble = FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt) * Ui.settings.rumble;

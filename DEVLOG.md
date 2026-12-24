@@ -96,6 +96,7 @@ This is the best single story in the project. Each version was ridden within min
 **What.**
 
 - **Triggers.** A PS5 controller pushes back while an edge holds, chatters when it scrubs and goes hard when it catches. Unreal did not see the controller on Windows at first, so the game talks to it directly over USB (`a14d5e5`).
+- **Triggers, second try.** Pushing back harder the harder an edge holds was true to the forces and taught nothing. Now a trigger stays loose for as long as the lean can carry the edge, and turns firm where pressing on would throw the rider over. Mistake: the first version was firm the instant that point was passed, and a flat board is close to it on both sides, so every turn began with stiff triggers. It now waits a tenth of a second and then ramps up. In scripted rides an expert almost never meets it and a beginner does for about a tenth of the time they press.
 - **Snow.** Spray follows the force: off the edge in a carve, wide and low in a skid, both ways from a landing.
 - **Sound.** Gliding, holding and scrubbing each have their own loop. Two warnings start before a fall, one for each kind of mistake.
 
@@ -250,6 +251,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - Mistake: that loop passed every test because the scripted rider reacts at once. With a person's reaction time added, it never got round. The loop now runs through its own snow instead of slipping sideways, and going in straight with the board flat and the stick held all the way back is enough (`6a045e2`). It holds from about 86 to 105 km/h. A test rider needs a human's delay before it can say that something is rideable.
 - Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass (`d0fb8ee`).
 - Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
+
+## 20. Snowcats at dusk
+
+**What.** At dusk, teams of three snowcats climb the groomed runs and comb the day's tracks away. In the morning there is fresh corduroy, and it wears off again through the day.
+
+**Why.** It was picked from a list of small things that make a mountain feel alive. It also gives tracks an end: they pile up all day, and then somebody cleans up.
+
+**One number runs it all.** Where every cat is follows from the time on the mountain and nothing else. Friends riding together see the same cats in the same place without a message between them, and nothing has to be saved.
+
+**What went wrong.** The first cats were so black that they read as holes in the picture, and their lamps hardly showed on pale paper. Both only came out in pictures, not in tests. Real corduroy is also too fine to draw: the ridges are about a hand wide here, and further off they are turned into broad brush strokes, or they would flicker.
 
 ## Say this carefully
 

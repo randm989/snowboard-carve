@@ -1,4 +1,4 @@
-// The lines the player rode before, for the open mountain. Tracks.h presses a ride into the ground, which
+// The lines the player rode before, for the open mountain. On the groomed runs they last until the snowcats come. Tracks.h presses a ride into the ground, which
 // takes many rides to show. This keeps the look of the last few apart from it: each stays a clear line
 // in the snow, a little fainter with every ride after it. It never changes the ground. Standard C++17.
 #pragma once
@@ -20,6 +20,8 @@ struct TrackMark {
     float ink = 0;             // how dark, 0 to 1
     bool joined = false;       // to the mark before it: false after a jump, a fall or a new start
     bool laid = false;         // it is in the fine snow now
+    float born = -1e8f;        // when, as Groomer::stamp. One from a file is older than anything
+    bool wiped() const { return ink <= 0; }
 };
 
 class OldTracks {
@@ -33,7 +35,7 @@ public:
     // How much of a ride's track is left, 0 to 1.
     double left(size_t ride) const { return 0.9 * (1 - double(rides.size() - 1 - ride) / double(kept)); }
 
-    // stays(x, y): whether a track lasts there. Groomed runs are smoothed every night.
+    // stays(x, y): whether a track lasts there.
     template <class Marks, class Stays> void add(const Marks& marks, const Stays& stays) {
         std::vector<TrackMark> ride;
         bool broken = true;

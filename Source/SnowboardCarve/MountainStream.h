@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "GroomedBeds.h"
 #include "Together.h"
 #include "Tracks.h"
 #include "Tasks/Task.h"
@@ -26,6 +27,7 @@ struct FMountainMesh
 	TArray<FVector> Points, Normals;
 	TArray<int32> Triangles;
 	TArray<FColor> Colors; // red is ice, green marks a shape standing on the hill, blue is packed snow
+	FGroomedBeds Beds;	   // empty where no groomed run lies
 };
 using FMountainTask = UE::Tasks::TTask<TSharedPtr<FMountainMesh>>;
 

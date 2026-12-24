@@ -7,6 +7,24 @@
 #include "Misc/Paths.h"
 #include "Models.h"
 #include "StaticMeshAttributes.h"
+#include "TreeLights.h"
+
+namespace
+{
+	UStaticMesh* FinishMesh(UObject* Outer, const FMeshDescription& Description, UMaterialInterface* Material)
+	{
+		UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
+		FStaticMaterial Slot(Material, TEXT("Ink"));
+		Slot.UVChannelData = FMeshUVChannelInfo(1.0f); // a packaged game complains without it
+		Mesh->GetStaticMaterials().Add(Slot);
+		UStaticMesh::FBuildMeshDescriptionsParams Params;
+		Params.bFastBuild = true; // the only way outside the editor
+		Params.bBuildSimpleCollision = false;
+		Params.bCommitMeshDescription = false;
+		Mesh->BuildFromMeshDescriptions({&Description}, Params);
+		return Mesh;
+	}
+}
 
 void GiveModels()
 {
@@ -51,14 +69,34 @@ UStaticMesh* MakeShapeMesh(UObject* Outer, const board::Shape& Shape, UMaterialI
 		const FVertexInstanceID Triangle[] = {Corners[Shape.indices[Index]], Corners[Shape.indices[Index + 1]], Corners[Shape.indices[Index + 2]]};
 		Description.CreateTriangle(Group, Triangle);
 	}
-	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer);
-	FStaticMaterial Slot(Material, TEXT("Ink"));
-	Slot.UVChannelData = FMeshUVChannelInfo(1.0f); // a packaged game complains without it
-	Mesh->GetStaticMaterials().Add(Slot);
-	UStaticMesh::FBuildMeshDescriptionsParams Params;
-	Params.bFastBuild = true; // the only way outside the editor
-	Params.bBuildSimpleCollision = false;
-	Params.bCommitMeshDescription = false;
-	Mesh->BuildFromMeshDescriptions({&Description}, Params);
-	return Mesh;
+	return FinishMesh(Outer, Description, Material);
+}
+
+UStaticMesh* MakeBulbMesh(UObject* Outer, int32 TreeKind, UMaterialInterface* Material)
+{
+	FMeshDescription Description;
+	FStaticMeshAttributes Attributes(Description);
+	Attributes.Register();
+	Attributes.GetVertexInstanceUVs().SetNumChannels(2);
+	const FPolygonGroupID Group = Description.CreatePolygonGroup();
+	Attributes.GetPolygonGroupMaterialSlotNames()[Group] = TEXT("Ink");
+	for (int32 Number = 0; Number < board::TreeLights::count(TreeKind); ++Number)
+	{
+		const board::BulbSpot& Spot = board::TreeLights::spots(TreeKind)[Number];
+		FVertexInstanceID Corners[4];
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			const FVector2f Corner(Index & 1 ? 1.0f : -1.0f, Index & 2 ? 1.0f : -1.0f);
+			const FVertexID Point = Description.CreateVertex();
+			Attributes.GetVertexPositions()[Point] = FVector3f(Spot.x, Spot.y + Corner.X, Spot.z + Corner.Y); // 2 cm wide, as a square without a size could be thrown away
+			Corners[Index] = Description.CreateVertexInstance(Point);
+			Attributes.GetVertexInstanceNormals()[Corners[Index]] = FVector3f(-1.0f, 0.0f, 0.0f);
+			Attributes.GetVertexInstanceUVs().Set(Corners[Index], 0, Corner);
+			Attributes.GetVertexInstanceUVs().Set(Corners[Index], 1, FVector2f(Number, 0.0f));
+		}
+		const FVertexInstanceID First[] = {Corners[0], Corners[1], Corners[2]}, Second[] = {Corners[1], Corners[3], Corners[2]};
+		Description.CreateTriangle(Group, First);
+		Description.CreateTriangle(Group, Second);
+	}
+	return FinishMesh(Outer, Description, Material);
 }
