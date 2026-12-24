@@ -36,6 +36,10 @@ struct SnowTuning {
     double ankles = 1000;         // how firmly the feet keep the board level across a rut, N m per rad
     double steep = 0.35;          // the most that a rut tilts the board, rise over run
     double mistDrag = 5, mistFall = 0.5;  // fine snow stops sooner, and hangs: 1/s, m/s
+    // For films, which show what a few hundredths of a second hide: a landing goes in over a moment instead of in one step,
+    // and the dent makes room for the whole of the drawn board, with its upturned ends. The ride feels the snow otherwise.
+    bool filmed = false;
+    double drives = 4;            // how fast it then goes in, m/s
 };
 
 // A clump of flying snow.
@@ -170,7 +174,7 @@ public:
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         if (s.fall == Fall::None) limbs_.clear();
         if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0 && course.keepsTracks(s.pos))
-            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
+            sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_, tune.filmed ? sink_ + tune.drives * dt : 1);
         // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
@@ -540,22 +544,22 @@ private:
 
     // Pushes the board into the snow, all the way from where it was a step ago. Returns how deep its
     // lowest edge goes.
-    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground, const Vec3& gone, double rests) {
+    double press(const State& s, const Vec3& right, double width, double load, const Ground& ground, const Vec3& gone, double rests, double deepest = 1) {
         const Vec3& along = s.heading;
         const double len = tune.boardLength, tilt = s.edge;
         const double loose = ground.surface.loose;
         const double slope = std::tan(std::min(std::fabs(tilt), 1.4)), side = tilt < 0 ? -1 : 1;
-        const double depth = sinks(s, width, load, ground.surface, trodden_);
+        const double depth = std::min(deepest, sinks(s, width, load, ground.surface, trodden_));
 
         const double slip = dot(s.vel, right), speed = length(s.vel);
-        const double half = width / 2, broken = fallsIn(depth), reach = std::hypot(len / 2, half) + 0.05 + broken;
+        const double half = width / 2, broken = fallsIn(depth), ends = tune.filmed ? 0.78 : len / 2, reach = std::hypot(ends, half) + 0.05 + broken;
         const double rough = tune.lumps * smooth((depth - 0.05) / 0.08);
         const double scrape = tune.comb * smooth(std::fabs(slip) / 1.5);
         const Vec3 n = ground.normal;
         // Hard snow and ice hardly give way, but an edge scratches them. A flat base only dulls them.
         const double hard = clamp((0.85 - loose) / 0.35, 0, 1), bite = clamp(std::fabs(tilt) / 0.08, 0, 1);
         // A tip that has gone under has snow over it, which only opens as the rest of the board comes through.
-        const double front = len / 2 - std::min(0.25, 1.5 * s.buried);
+        const double front = ends - std::min(0.25, 1.5 * s.buried);
         double moved = 0;
         // A fast skid goes several cells sideways in a step, and would leave a stair of ridges.
         const int parts = std::max(1, std::min(6, int(std::ceil(std::fabs(dot(gone, right)) / cell))));
@@ -566,9 +570,9 @@ private:
                     const double dx = (ix + 0.5) * cell - mid.x, dy = (iy + 0.5) * cell - mid.y;
                     const Vec3 d{dx, dy, -(n.x * dx + n.y * dy) / n.z};
                     const double u = dot(d, along), v = dot(d, right);
-                    if (std::fabs(u) > len / 2 || u * s.travel > front || std::fabs(v) > half + cell / 2 + broken) continue;
+                    if (std::fabs(u) > ends || u * s.travel > front || std::fabs(v) > half + cell / 2 + broken) continue;
                     // Nose and tail curve up out of the snow.
-                    const double tip = std::max(0.0, std::fabs(u) - (len / 2 - 0.2)) / 0.2;
+                    const double tip = std::max(0.0, std::fabs(u) - (tune.filmed ? 0.6 : len / 2 - 0.2)) / 0.2;
                     double base = rests + std::min(0.0, -depth + u * s.trim) + std::max(0.0, half - v * side) * slope + 0.06 * tip * tip;
                     // The edge is not one straight blade, so a skid is combed along the way it slides.
                     if (scrape > 0) base += depth * scrape * (0.5 + 0.5 * std::sin(u * 37 + 1.7 * std::sin(u * 11)));

@@ -153,7 +153,6 @@ private:
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
-	double Sunk = 0.0; // how deep in the snow the rider is drawn, m
 	double FallTime = 0.0;
 	double RideTime = 0.0;
 	std::string FoundTrail; // what to say about the worn line last found

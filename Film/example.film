@@ -1,6 +1,6 @@
 # A jump in the big park, slowed down as the board bends on landing. See README.md.
 # First: BoardSim/build/film ride level=big-park seed=2 seconds=60 to=big-park.ride
-film ride=big-park.ride clip=park-landing size=1080x1920 from=10.5 to=16.5
+film ride=big-park.ride clip=park-landing size=1080x1920 gusts=0 from=10.5 to=16.5
 
 speed at=13.0 x=1
 speed at=13.25 x=0.35       # in the air
@@ -11,7 +11,7 @@ speed at=14.6 x=1
 shot at=10.5 kind=follow around=0 up=16 away=5.5 fov=45
 key at=12.8 around=25 up=10 away=4.5
 
-shot at=13.0 kind=follow around=120 up=4 away=3.6 fov=42
-key at=13.75 around=100 up=5 away=3 fov=46
-key at=14.3 around=70 up=6 away=3
+shot at=13.0 kind=follow around=120 up=4 away=4.7 fov=42
+key at=13.75 around=100 up=5 away=3.9 fov=46
+key at=14.3 around=70 up=6 away=3.9
 key at=15.5 around=30 up=14 away=5

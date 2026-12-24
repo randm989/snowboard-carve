@@ -1,6 +1,7 @@
 // A ride kept step by step, and the script that films it. Run from the repository root.
 #include "../core/Film.h"
 #include "../core/Pilot.h"
+#include "../core/Snow.h"
 #include <cstdio>
 using namespace board;
 
@@ -86,6 +87,22 @@ int main() {
         {"film ride=a\nshot at=x\n", "no number"}, {"shot at=1\n", "no ride"}, {"film ride=a size=1080\n", "half a size"}, {"film ride=a from=50\n", "after the end"}, {"film ride=a clip=../b\n", "a name that leads elsewhere"},
         {"film ride=a\nshot at=5\nkey at=4\n", "a key that goes back"}, {"film ride=a\nspeed at=1 x=0\n", "no speed"}};
     for (const auto& b : bad) { const std::string wrong = planned(film, b[0], back, c); CHECK(!wrong.empty(), "refused, %s: %s", b[1], wrong.c_str()); }
+
+    // A hard landing, a tenth of a second of it: in a film the board goes in bit by bit, and no snow stands over its nose.
+    for (const bool filmed : {false, true}) {
+        Snow snow;
+        snow.tune.filmed = filmed;
+        const Tuning ride;
+        State s;
+        const Ground g = c.sample(0, c.startY + 40);
+        s.pos = g.point; s.up = g.normal; s.heading = onPlane({1, 0, 0}, g.normal); s.load = 90;
+        double jump = 0, was = 0;
+        for (int k = 0; k < 48; ++k) { snow.step(s, ride, snow.under(g, s, ride, dt / 4), c, dt / 4); jump = std::max(jump, snow.sink - was); was = snow.sink; }
+        const Vec3 nose = s.pos + s.heading * 0.66;
+        const double over = snow.heightAt(nose.x, nose.y) + snow.sink;
+        if (filmed) CHECK(snow.sink > 0.05 && jump < 0.009 && over < 0.03, "in a film it goes in %.0f mm at a time, and the nose is clear (%.0f mm)", jump * 1000, over * 1000);
+        else CHECK(jump > 0.05 && over > 0.03, "in the game all at once, %.0f mm", jump * 1000);
+    }
 
     std::printf(failed ? "\n%d FAILED\n" : "\nAll good\n", failed);
     return failed ? 1 : 0;
