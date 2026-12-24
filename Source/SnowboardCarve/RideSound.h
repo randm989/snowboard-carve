@@ -74,6 +74,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flutter;
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Flump;
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Call;
+	/** Dynamite going off. The only loud one here. */
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Blast;
 
 	/** Wind in the open and in the trees, and the lift. Looped. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Breeze;

@@ -24,7 +24,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
-	void Build(const board::Course& Course, AScenery& InScenery);
+	void Build(const board::Course& Course, AScenery& InScenery, board::Blasts& Blasts);
 	void Clear();
 	void Restart(const board::State& State);
 	/** The snow was put back as it was at a saved spot. */

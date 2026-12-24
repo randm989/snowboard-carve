@@ -310,12 +310,26 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** The log of that start showed 54 seconds, not 15. 24 of them went to a storage server that Unreal starts for big teams. The game now keeps those files in a plain folder. Every earlier check had been a second start in a row, when the server took 2 seconds, so nobody had noticed.
 
+## 25. Fire in the hole
+
+**What.** A level where dynamite goes off ahead of you. Seven charges leave craters you can ride through or around. The last one blows open a nine metre wall of snow, and behind it a tunnel dives under the hill, turns twice and throws you back into daylight for a bit over a second.
+
+**Why.** The designer asked what the game could do with ground that changes, and named a crater and a tunnel that ends in a jump.
+
+**No crater rule.** The ride does not know what a crater is. A blast changes the shape of the hill, always well ahead of the board, and from then on it is ordinary snow. With friends every charge has gone off before anybody starts, because everybody has to stand on the same ground.
+
+**What went wrong.**
+
+- The first craters were a metre deep and nine metres wide. Not one scripted expert crossed them. Twice as gentle a slope, wider and shallower, and nearly all of them do.
+- The first jump out of the tunnel started nearly six metres above the landing. Every scripted rider crumpled on it. Changing how steep the landing was did not save them. A lower lip did.
+- In the first pictures the wall already had its hole before the charge went off. A row of squares sat exactly on the edge of the piece that gets swapped, so the unbroken wall was made of nothing. Every scripted ride had passed, because the ride never looks at the drawing. A test now checks that the pieces cover the hill once.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
 - **Scripted riders are not people.** Their skill levels are guesses. Use their numbers to compare two versions, never as "so many percent of players".
 - **No real beginner** has tried the lessons yet.
-- **The newest parts are hardly ridden.** The big park, the jump, the narrow tree runs and the loop were checked by scripted riders and in pictures. The designer has not given a verdict on them yet, or on the new speed on steep runs.
+- **The newest parts are hardly ridden.** The big park, the jump, the narrow tree runs, the loop and the dynamite were checked by scripted riders and in pictures. The designer has not given a verdict on them yet, or on the new speed on steep runs.
 - **The physics numbers were chosen for feel**, not measured on a mountain.
 - **Not everything is made from scratch.** The rider, the living trees and the boulders come from our own scripts. The bear, the hare, the lift chairs, the burnt trunks, the signposts and some of the things to find on the mountain are models made with Tripo (`db134ad`). The opening film and the brush marks for snow were made with Kling, and the picked board sounds with ElevenLabs. All three are AI tools. The Tripo models, the brush marks and those sounds are not in this repository, so a copy built from it shows and plays simpler ones made in code. Until the evening of 23 December only the signpost was from Tripo, so older footage shows our own versions. Label the film as generated and not as gameplay.
 - **Speeds in frames per second** are from one laptop at 1280x720 and change from version to version.

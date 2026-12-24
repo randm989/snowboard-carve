@@ -348,7 +348,7 @@ private:
         double n = 5;
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
-        case CourseId::Impossible: n = 0; break;  // they only know hills
+        case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::TopToBottom: n = 7; break;

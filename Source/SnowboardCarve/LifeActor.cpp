@@ -18,7 +18,7 @@ ALife::ALife()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
-void ALife::Build(const board::Course& Course, AScenery& InScenery)
+void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blasts& Blasts)
 {
 	if (Scenery != &InScenery)
 	{
@@ -27,10 +27,11 @@ void ALife::Build(const board::Course& Course, AScenery& InScenery)
 	}
 	Life = MakeUnique<board::Life>(Course, Scenery->GetAround());
 	Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap());
+	Life->blasts = &Blasts;
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
-		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous()};
+		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous(), Set->Blast.LoadSynchronous()};
 	}
 }
 

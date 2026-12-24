@@ -88,6 +88,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Pieces.Reset();
 	Gates.Reset();
+	Charged.Reset();
 	Marks = nullptr;
 	if (Stream)
 	{
@@ -111,7 +112,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
 		BuildPoles();
 		Scenery->Build(*Course, Snow); // only the light
-		Life->Build(*Course, *Scenery);
+		Life->Build(*Course, *Scenery, Blasts);
 		Riders->Build(*Course, *Scenery);
 		return;
 	}
@@ -125,7 +126,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	BuildPoles();
 	Scenery->Build(*Course, Snow);
-	Life->Build(*Course, *Scenery);
+	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
 }
 
@@ -228,16 +229,28 @@ void ATestCourse::OpenGates(const board::State& State)
 			Mesh->SetVisibility(!Course->paths.passing(Gate.Key, State));
 		}
 	}
+	for (int32 Index = 0; Index < Charged.Num(); ++Index)
+	{
+		const bool bBlown = Course->blown(static_cast<size_t>(Index));
+		if (UProceduralMeshComponent* Whole = Charged[Index].Key.Get())
+		{
+			Whole->SetVisibility(!bBlown);
+		}
+		if (UProceduralMeshComponent* Broken = Charged[Index].Value.Get())
+		{
+			Broken->SetVisibility(bBlown);
+		}
+	}
 }
 
 /** Snow that need not be a hill, and the hill as it is left between it. */
 void ATestCourse::BuildPaths()
 {
-	const auto Lay = [this](const board::Paths::Sheet& From, bool bSnow)
+	const auto Lay = [this](const board::Paths::Sheet& From, bool bSnow) -> UProceduralMeshComponent*
 	{
 		if (From.indices.empty())
 		{
-			return;
+			return nullptr;
 		}
 		FSheet Sheet;
 		for (const board::Paths::Corner& Corner : From.corners)
@@ -257,11 +270,20 @@ void ATestCourse::BuildPaths()
 			Mesh->SetCastHiddenShadow(!bSnow); // it opens for the eye, not for the sun
 			Gates.Emplace(From.gate, Mesh);
 		}
+		return Mesh;
 	};
 	constexpr double Piece = 40.0;
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Piece)
 	{
 		Lay(Course->hillPiece(Start, Start + Piece, -Side, Side, 1.0), true);
+	}
+	// Both are made now, as a blast must not stop the game for a moment.
+	for (size_t Index = 0; Index < Course->charges().size(); ++Index)
+	{
+		UProceduralMeshComponent* Whole = Lay(Course->chargePiece(Index, false, -Behind, -Side, 1.0), true);
+		UProceduralMeshComponent* Broken = Lay(Course->chargePiece(Index, true, -Behind, -Side, 1.0), true);
+		Broken->SetVisibility(false);
+		Charged.Emplace(Whole, Broken);
 	}
 	for (const board::Paths::Sheet& Sheet : Course->paths.snow)
 	{

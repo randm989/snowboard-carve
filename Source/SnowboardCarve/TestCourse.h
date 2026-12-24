@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Blasts.h"
 #include "Courses.h"
 #include "GameFramework/Actor.h"
 #include "Lessons.h"
@@ -43,6 +44,12 @@ public:
 	/** Opens a loop where the rider goes through its own snow. Call once a frame. */
 	void OpenGates(const board::State& State);
 
+	/** Puts back what dynamite has done. For friends all of it has gone off already, so that everybody rides the same ground. */
+	void RearmBlasts(bool bSpent) { Blasts.reset(*Course, bSpent); }
+	/** Call before each step of the ride. */
+	void StepBlasts(const board::State& State, board::Snow& InSnow, double DeltaSeconds) { Blasts.step(*Course, State, InSnow, DeltaSeconds); }
+	const board::Blasts& GetBlasts() const { return Blasts; }
+
 	/** On the open mountain, a ride wears its line into the snow. Note every step of it, and press it in once it is over. */
 	void NoteRide(const board::State& State);
 	void PressRide(bool bTogether);
@@ -64,10 +71,12 @@ private:
 	UProceduralMeshComponent* AddSurface(bool bShadow);
 
 	TUniquePtr<board::Course> Course;
+	board::Blasts Blasts;
 	double ShadowTile = 32.0; // for the mountain, see board::lightLevels
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
 	TArray<TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>> Gates; // see board::Paths::passing
+	TArray<TPair<TWeakObjectPtr<UProceduralMeshComponent>, TWeakObjectPtr<UProceduralMeshComponent>>> Charged; // the snow round each charge, before and after
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;
 	UPROPERTY() TObjectPtr<ASnowCover> Snow;
 	UPROPERTY() TObjectPtr<AScenery> Scenery; // the light and everything beside the run

@@ -120,7 +120,7 @@ int main(int argc, char** argv) {
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
     for (const Level& l : levels) {
-        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
+        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
         Job j{&l, Course(l.id), {{"beginner", skills::beginner}, {"intermediate", skills::intermediate}, {"expert", skills::expert}}, {}};
         if (l.id == CourseId::Park) {
             j.riders.push_back({"on the boxes", skills::expert, false, {}, false});

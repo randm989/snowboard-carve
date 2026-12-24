@@ -166,7 +166,7 @@ int main(int argc, char** argv) {
     std::vector<Reel> reels;
     std::vector<std::unique_ptr<Course>> courses;
     for (const Level& l : levels) {
-        if (l.id == CourseId::Impossible) continue;  // see test_paths.cpp
+        if (l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;  // see test_paths.cpp and test_blasts.cpp
         courses.push_back(std::make_unique<Course>(l.id));
         const Course& c = *courses.back();
         if (c.mountain) {

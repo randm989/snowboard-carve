@@ -121,6 +121,22 @@ def life():
     save('call', far, 0.05)
 
 
+def blast():
+    """Dynamite under snow (core/Blasts.h): a dull blow more than a crack, then clods coming down and the hills answering."""
+    x = np.arange(int(3.6 * RATE)) / RATE
+    blow = np.sin(2 * np.pi * np.cumsum(38 + 75 * np.exp(-x / 0.045)) / RATE) * np.exp(-x / 0.28) * np.minimum(1, x / 0.002)
+    body = shaped(len(x), band(45, 420, 1)) * np.exp(-x / 0.20) * np.minimum(1, x / 0.003)
+    crack = shaped(len(x), band(600, 3800, 1)) * np.exp(-x / 0.022)
+    first = 1.5 * blow + 0.8 * body + 0.35 * crack
+    hills = np.zeros(len(x))
+    for wait, k, dull in [(0.34, 0.30, 500), (0.61, 0.24, 380), (0.95, 0.20, 300), (1.45, 0.13, 220)]:
+        n = int(wait * RATE)
+        hills[n:] += k * np.std(first) * through(first, band(30, dull, 1))[:len(x) - n]
+    roll = 0.10 * shaped(len(x), band(35, 170, 1)) * np.exp(-x / 0.9) * np.minimum(1, x / 0.25)
+    clods = 0.10 * grains(len(x), 90, 0.02, 160, 1500, ring=0.3) * np.clip((x - 0.45) / 0.5, 0, 1) * np.exp(-np.maximum(0, x - 1.0) / 0.55)
+    save('blast', (first + hills + roll + clods) * np.minimum(1, (x[-1] - x) / 0.3), 0.13)
+
+
 def mountain():
     """The mountain around the ride (core/Ambience.h). All of it lies under the board's sounds."""
     def t(s): return np.arange(int(s * RATE)) / RATE
@@ -292,3 +308,5 @@ rng = np.random.default_rng(29)
 speed()
 rng = np.random.default_rng(31)
 cats()
+rng = np.random.default_rng(37)
+blast()

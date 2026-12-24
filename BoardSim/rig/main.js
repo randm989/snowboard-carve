@@ -585,8 +585,9 @@ function tick(dt, input) {
   const now = performance.now();
   if (!s.fall && now > rumbleAt && (s.strain > 0.6 || s.nose > 0.1)) { rumble(s.catching ? 0.9 : 0.7 * s.nose, Math.min(1, Math.max(0, s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
   const jolt = sim.snowJolt();
+  if (now > rumbleAt && sim.thump() > 0.08) { rumble(sim.thump(), 0.7 * sim.thump(), 70); rumbleAt = now + 60; }
   if (!s.fall && now > rumbleAt && jolt > 0.15) { rumble(0.5 * jolt, 0.6 * jolt, 60); rumbleAt = now + 50; }
-  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 4));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }

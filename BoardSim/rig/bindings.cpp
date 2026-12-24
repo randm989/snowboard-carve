@@ -68,6 +68,7 @@ static std::unique_ptr<Ambience> air;
 static ShadeMap shade;  // the long shadows for `day`
 static Daylight day = daylights[0];
 static Voices voices;
+static Blasts blasts;
 static double out[64];
 static double hours = 12;  // on the mountain, as in core/DayClock.h
 #define EXPORT(n) extern "C" __attribute__((export_name(#n)))
@@ -86,6 +87,7 @@ static void raise(CourseId id, double steepness) {
     scenery = std::make_unique<Scenery>(*course);
     life = std::make_unique<Life>(*course, *scenery);
     life->setLight(day, &shade);
+    life->blasts = &blasts;
     riders = std::make_unique<Riders>(*course);
     riders->setLight(day, &shade);
     air = std::make_unique<Ambience>(*course, *scenery);
@@ -118,6 +120,7 @@ static void resetRide() {
         from.x = at.x; from.y = at.y; from.speed = Mountain::dropSpeed;
         partway = true;
     }
+    blasts.reset(*course, friendCount > 0);  // friends all find the same ground
     place(from.x, from.y, from.heading, from.speed);
     if (partway) facing = sim.s.heading;
     sound.reset();
@@ -131,7 +134,7 @@ static void resetRide() {
     hands = {};
     advice.clear();
     scripted = nullptr;
-    ghosts.begin(*course, lessons.current() < 0 && !errands.chosen() && slope == 1 && !partway);
+    ghosts.begin(*course, lessons.current() < 0 && !errands.chosen() && slope == 1 && !partway && course->charges().empty());  // a ghost would ride another ground
     company.clear();
     if (friendCount && lessons.current() < 0) {
         pretend = std::make_unique<PretendFriends>(*course, friendCount, weathers[friendWeather]);
@@ -184,7 +187,8 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
     lift.look(camera, sim.s.pos, *course, dt);
-    const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
+    const Vec3 shake = blasts.shake(), eye = camera.eye + shake, target = camera.target + shake * 1.6;
+    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -205,6 +209,17 @@ EXPORT(rideItself) void rideItself(double offset) {
         auto p = std::make_shared<PathRider>();
         p->habits.aside = offset;
         scripted = [p] { return p->ride(sim.s, sim.tune, *course, 1.0 / 120); };
+        if (!course->charges().empty()) {  // a hill with one tunnel in it
+            PilotOptions o;
+            o.lane = [offset](double x) { return x < 285 ? offset : 0; };
+            auto hill = std::make_shared<Pilot>(*course, skills::expert, 9, o);
+            const double in = course->paths.pointAt(0, 0, 0).x - 2, out = course->paths.pointAt(0, course->paths.lengthOf(0), 0).x + 1;
+            scripted = [p, hill, in, out] {
+                const Input a = (*hill)(sim.s, 1.0 / 120), b = p->ride(sim.s, sim.tune, *course, 1.0 / 120);
+                return sim.s.pos.x > in && sim.s.pos.x < out ? b : sim.s.airborne && sim.s.pos.x > out ? Input{} : a;
+            };
+            p->habits.aside = 0;
+        }
     } else {
         PilotOptions o;
         if (offset != 0) o.lane = [offset](double x) { return course->trackCentre(x) + offset; };
@@ -270,6 +285,7 @@ EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
     if (lessons.current() < 0 && !errands.chosen() && onLift({lean, left, right, twist, fore, false})) return;
+    blasts.step(*course, sim.s, snow, 1.0 / 120);
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -465,20 +481,29 @@ EXPORT(state) double* state() {
 }
 // Snow that is not a hill, from core/Paths.h, and the hill as it is left between it. 0 and up the snow, then the far sides.
 static std::vector<const Paths::Sheet*> sheets;
-static std::vector<Paths::Sheet> hillSheets;
+static std::vector<Paths::Sheet> hillSheets, chargeSheets;  // of the second, two for each charge: before and after
 EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own material. The rest are as many again as there are paths' pieces
     sheets.clear();
     hillSheets.clear();
+    chargeSheets.clear();
     if (course->paths.empty()) return 0;
     for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -62, 62, 0.8));
     for (const auto& s : hillSheets) sheets.push_back(&s);
+    for (size_t i = 0; i < course->charges().size(); ++i) for (bool after : {false, true}) chargeSheets.push_back(course->chargePiece(i, after, -25, -62, 0.8));
+    for (const auto& s : chargeSheets) sheets.push_back(&s);
     for (const auto& s : course->paths.snow) sheets.push_back(&s);
     const int snowy = int(sheets.size());
     for (const auto& s : course->paths.under) sheets.push_back(&s);
     return snowy;
 }
-EXPORT(sheetGate) int sheetGate(int i) { return sheets[size_t(i)]->gate; }
-EXPORT(sheetHidden) int sheetHidden(int i) { return course->paths.passing(sheets[size_t(i)]->gate, sim.s); }
+static int chargeSheet(int i) { const int k = i - int(hillSheets.size()); return k < int(chargeSheets.size()) ? k : -1; }  // below 0 for any other
+EXPORT(sheetGate) int sheetGate(int i) { return chargeSheet(i) >= 0 ? -1 : sheets[size_t(i)]->gate; }  // other than 0 if it is not always to be seen
+EXPORT(sheetHidden) int sheetHidden(int i) {
+    if (const int k = chargeSheet(i); k >= 0) return course->blown(size_t(k / 2)) != (k % 2 == 1);
+    return course->paths.passing(sheets[size_t(i)]->gate, sim.s);
+}
+EXPORT(thump) double thump() { return blasts.thump; }
+EXPORT(blastsDone) int blastsDone() { int n = 0; for (size_t i = 0; i < course->charges().size(); ++i) n += course->blown(i); return n; }  // for tests
 EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }
 EXPORT(sheetCornerCount) int sheetCornerCount(int i) { return int(sheets[size_t(i)]->corners.size()); }
 EXPORT(sheetCorners) const float* sheetCorners(int i) { return &sheets[size_t(i)]->corners[0].x; }
@@ -740,7 +765,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
     menu.canQuit = menu.canTime = false;
     menu.autoLight = 0;
-    chooseCourse(number > 0 && number <= levelCount ? number : menu.course());
+    chooseCourse(number > 0 && number <= courseCount ? number : menu.course());
     if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
     const bool ride = number > 0 || lessons.current() >= 0;
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
@@ -799,7 +824,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
-    if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
+    if (c.course > 0 && c.course <= courseCount) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.mission >= 0) chooseMission(c.mission);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance

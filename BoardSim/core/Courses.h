@@ -5,6 +5,7 @@
 #include "Lift.h"
 #include "Mountain.h"
 #include "Paths.h"
+#include "levels/Blasting.h"
 #include "levels/BoarderCross.h"
 #include "levels/BunnyHill.h"
 #include "levels/CatTrack.h"
@@ -24,7 +25,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -57,8 +58,11 @@ inline constexpr Level levels[] = {
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you have learned, in one long run from the summit to the lodge.", levels_::topToBottom, Rating::Black},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own way", "A valley, a powder bowl and a forest of giants. Follow worn snow into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and goes over itself.", levels_::impossible, Rating::Open},
+    {CourseId::Blasting, "blasting", "Fire in the Hole", "Ground that changes", "Dynamite goes off ahead of you. Ride the craters, then the hole it blows in the hill.", levels_::blasting, Rating::Black},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
+// One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
+inline constexpr int courseCount = [] { int most = 0; for (const Level& l : levels) most = int(l.id) + 1 > most ? int(l.id) + 1 : most; return most; }();
 inline const Level& levelOf(CourseId id) {
     for (const Level& l : levels) if (l.id == id) return l;
     return levels[0];
@@ -110,6 +114,7 @@ public:
     explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
+        blown_.assign(l_.charges.size(), 1);  // paths are laid from the ground as it will be
         startY = l_.startY;
         features = l_.features;
         sections = l_.sections;
@@ -137,6 +142,9 @@ public:
             }
             return false;
         }), features.end());
+        for (const Charge& c : l_.charges)
+            features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && c.covers((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        rearm();
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
@@ -199,34 +207,50 @@ public:
         return gap > 1 ? -gap : dot(there.point - at, n);  // past the edge of a path there is nothing to run into
     }
     // Where the hill was dug away to let a path through.
-    bool dug(double x, double y) const { return !paths.empty() && paths.open({x, y, bare(x, y)}); }
+    bool dug(double x, double y) const {
+        for (size_t i = 0; i < l_.charges.size(); ++i) if (!blown_[i] && l_.charges[i].through > 0 && l_.charges[i].covers(x, y)) return false;
+        return !paths.empty() && paths.open({x, y, bare(x, y)});
+    }
+
+    // Dynamite, and what it has done so far. Only Blasts.h sets it off, so that the ground changes in one place.
+    const std::vector<Charge>& charges() const { return l_.charges; }
+    bool blown(size_t i) const { return blown_[i] != 0; }
+    void blow(size_t i) { blown_[i] = 1; }
+    void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); }
 
     // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.
+    // Where there is dynamite it leaves a gap, for `chargePiece`.
     Paths::Sheet hillPiece(double x0, double x1, double y0, double y1, double step) const {
-        Paths::Sheet to;
-        const auto put = [&](double x, double y) {
-            const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-            to.corners.push_back({float(x), float(y), float(bare(x, y)), float(-dx * k), float(-dy * k), float(k), float(iceAt(x, y))});
-            return unsigned(to.corners.size() - 1);
-        };
-        const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };
         const int nx = std::max(1, int(std::ceil((x1 - x0) / step))), ny = std::max(1, int(std::ceil((y1 - y0) / step)));
         const double wx = (x1 - x0) / nx, wy = (y1 - y0) / ny;
-        std::vector<char> gone;
-        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= ny; ++j) { put(x0 + i * wx, y0 + j * wy); gone.push_back(dug(x0 + i * wx, y0 + j * wy)); }
-        const auto corner = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
-        for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) {
-            const int open = gone[corner(i, j)] + gone[corner(i + 1, j)] + gone[corner(i, j + 1)] + gone[corner(i + 1, j + 1)];
-            if (open == 0) { quad(corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)); continue; }
-            if (open == 4) continue;
-            const int fine = std::max(1, int(std::ceil(step / 0.1)));
-            for (int a = 0; a < fine; ++a) for (int b = 0; b < fine; ++b) {
-                const double x = x0 + (i + double(a) / fine) * wx, y = y0 + (j + double(b) / fine) * wy, dx = wx / fine, dy = wy / fine;
-                if (dug(x + dx / 2, y + dy / 2)) continue;
-                const unsigned p = put(x, y), q = put(x, y + dy), r = put(x + dx, y), s = put(x + dx, y + dy);
-                quad(p, q, r, s);
-            }
-        }
+        return piece(x0, wx, nx, y0, wy, ny, step, [&](double x, double y) {
+            for (const Charge& c : l_.charges) if (c.covers(x, y)) return true;
+            return false;
+        }, [this](double x, double y) { return bare(x, y); });
+    }
+    // The gap round a charge, before or after it goes off. Both are made at the start, and the host shows one of them.
+    // x0, y0 and step are those of the hill's pieces, whose squares have to meet.
+    Paths::Sheet chargePiece(size_t i, bool after, double x0, double y0, double step) const {
+        const Charge& c = l_.charges[i];
+        const auto first = [&](double middle, double from) { return std::floor((middle - c.reach() - from) / step - 0.5) + 1; };  // the squares whose middle it covers
+        const double fx = first(c.x, x0), fy = first(c.y, y0);
+        int nx = 0, ny = 0;
+        while (std::fabs(x0 + (fx + nx + 0.5) * step - c.x) < c.reach()) ++nx;
+        while (std::fabs(y0 + (fy + ny + 0.5) * step - c.y) < c.reach()) ++ny;
+        const int fine = std::max(1, int(std::ceil(step / 0.27)));
+        const double left = x0 + fx * step, low = y0 + fy * step, right = left + nx * step, high = low + ny * step, w = step / fine;
+        const char was = blown_[i];
+        blown_[i] = after;
+        // Along its own edge it is as coarse as the hill beside it, or light shows through between them.
+        const auto even = [&](double x, double y) {
+            const bool endX = x < left + 1e-6 || x > right - 1e-6, endY = y < low + 1e-6 || y > high - 1e-6;
+            if (!endX && !endY) return bare(x, y);
+            const double t = endX ? (y - low) / step : (x - left) / step, k = std::floor(t + 1e-6), part = std::max(0.0, t - k);
+            const auto at = [&](double n) { return endX ? bare(x, low + n * step) : bare(left + n * step, y); };
+            return part < 1e-6 ? at(k) : at(k) * (1 - part) + at(k + 1) * part;
+        };
+        Paths::Sheet to = piece(left, w, nx * fine, low, w, ny * fine, w, [](double, double) { return false; }, even);
+        blown_[i] = was;
         return to;
     }
 
@@ -252,6 +276,9 @@ public:
         }
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
+        const double heap = l_.heaped(x);
+        if (heap != 0) z += heap;
+        for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > 32 ? 32 + 8 * (1 - std::exp(-(y - 32) / 8)) : y < -40 ? -40 : y);
         return z + shapes_.at(x, y);
     }
@@ -329,6 +356,18 @@ public:
         return s;
     }
 
+    // How black a blast has left the snow, 0..1, for drawing: burnt in the middle, with streaks thrown out from it.
+    double sootAt(double x, double y) const {
+        for (size_t i = 0; i < l_.charges.size(); ++i) {
+            const Charge& c = l_.charges[i];
+            if (!blown_[i] || !c.covers(x, y)) continue;
+            const double turn = std::atan2(y - c.y, x - c.x), d = std::hypot(x - c.x, y - c.y) / (c.through > 0 ? 7 : c.radius);
+            const double ray = 0.5 + 0.5 * std::sin(9 * turn + c.x) * std::sin(23 * turn + c.y + 2 * std::sin(4 * turn));
+            return std::max(0.95 * (1 - ease((d - 0.15) / 0.55)), ray * ray * 1.3 * (1 - ease((d - 0.5) / 1.1)));
+        }
+        return 0;
+    }
+
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : dugAt(x, y).packed; }
     // How icy the hill is, 0..1, for drawing.
@@ -352,7 +391,56 @@ public:
 
 private:
     static constexpr double pi = 3.14159265358979;
+    // nx by ny squares of the hill, without those whose middle is left out and without what was dug away.
+    template <class Without, class Height> Paths::Sheet piece(double x0, double wx, int nx, double y0, double wy, int ny, double step, const Without& without, const Height& high) const {
+        Paths::Sheet to;
+        const auto put = [&](double x, double y) {
+            const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
+            to.corners.push_back({float(x), float(y), float(high(x, y)), float(-dx * k), float(-dy * k), float(k), float(std::max(iceAt(x, y), sootAt(x, y)))});
+            return unsigned(to.corners.size() - 1);
+        };
+        const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };
+        std::vector<char> gone;
+        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= ny; ++j) { put(x0 + i * wx, y0 + j * wy); gone.push_back(dug(x0 + i * wx, y0 + j * wy)); }
+        const auto corner = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) {
+            if (without(x0 + (i + 0.5) * wx, y0 + (j + 0.5) * wy)) continue;
+            const int open = gone[corner(i, j)] + gone[corner(i + 1, j)] + gone[corner(i, j + 1)] + gone[corner(i + 1, j + 1)];
+            if (open == 0) { quad(corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)); continue; }
+            if (open == 4) continue;
+            const int fine = std::max(1, int(std::ceil(step / 0.1)));
+            for (int a = 0; a < fine; ++a) for (int b = 0; b < fine; ++b) {
+                const double x = x0 + (i + double(a) / fine) * wx, y = y0 + (j + double(b) / fine) * wy, dx = wx / fine, dy = wy / fine;
+                if (dug(x + dx / 2, y + dy / 2)) continue;
+                const unsigned p = put(x, y), q = put(x, y + dy), r = put(x + dx, y), s = put(x + dx, y + dy);
+                quad(p, q, r, s);
+            }
+        }
+        return to;
+    }
+
+    // ---------- dynamite ----------
+    // How far off the middle a spot is, against the radius. Snow never breaks in a circle.
+    static double brokenAt(const Charge& c, double x, double y) {
+        const double u = x - c.x, v = y - c.y, turn = std::atan2(v, u), luck = c.x * 0.7 + c.y;
+        return std::hypot(u, v) / (c.radius * (1 + 0.07 * std::sin(3 * turn + luck) + 0.05 * std::sin(5 * turn + 2.3 * luck) + 0.025 * std::sin(11 * turn + luck)));
+    }
+    // What a charge that has gone off left of ground that was `z` high, of which `heap` was heaped on.
+    static double blasted(const Charge& c, double x, double y, double z, double heap) {
+        if (c.through > 0) {
+            const double rough = 0.35 * std::sin(1.9 * x + c.x) + 0.25 * std::sin(4.3 * x) + 0.3 * std::sin(2.7 * y), off = std::fabs(y - c.y) - c.radius - rough;
+            return std::min(z, z - heap + 2.6 * std::max(0.0, off) + 2.4 * std::max(0.0, x - c.through + 0.3 * std::sin(3.1 * y)));
+        }
+        const double d = brokenAt(c, x, y);
+        if (d < 1) z -= c.depth * (1 - d * d) * (1 - d * d);
+        // What came out lies round it in a low rim.
+        const double t = (d - 1.05) / 0.5;
+        if (std::fabs(t) < 1) z += 0.08 * c.depth * (1 - t * t) * (1 - t * t);
+        return z;
+    }
+
     Layout l_;
+    mutable std::vector<char> blown_;
     double steepness_;
     SnowShapes shapes_;
     std::vector<Lift> lift_;

@@ -18,7 +18,7 @@ int main() {
     // Every other level is the ground it was, to the last bit.
     bool same = true;
     for (const Level& l : levels) {
-        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible) continue;
+        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;
         const Course c(l.id);
         for (double x = 3; x < c.length; x += 7.3) for (double y = -20; y <= 20; y += 3.1) {
             const Ground a = c.sample(x, y), b = c.beneath({x, y, a.point.z + 0.1});

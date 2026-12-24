@@ -94,6 +94,14 @@ struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
 struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
 // Something to tell the rider when they pass x.
 struct Section { double x; const char* name; const char* hint; };
+// Dynamite in the snow, which goes off when a rider comes near; see Blasts.h. It leaves a crater `radius` wide from the
+// middle to the rim and about `depth` deep. With `through` above 0 it stands against a wall of snow instead and blows a
+// hole in that, twice `radius` wide, whose far end is at x = through. The ground there is what `heaped` left out.
+struct Charge {
+    double x, y, radius, depth = 0.9, through = 0;
+    double reach() const { return through > 0 ? 13.013 : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
+};
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
 
 // A path of snow through space, for what a hill can't be: it may hang in the air, cross over itself, lean past
@@ -131,6 +139,7 @@ struct Layout {
     Curve flat{0.0}, bankLeft{0.0}, bankRight{0.0};
     Curve wall{0.0};              // how far right of the line the banks have their middle, so the line can climb one
     double shoulder = 12;         // short makes a wall with a top, long makes a valley
+    Curve heaped{0.0};            // snow heaped on the hill from side to side, m: walls and cliffs, which `pitch` can't make
     Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
     Curve chop{0.0};              // height of small uneven bumps
     Curve woods{0.0};             // how thick trees stand outside the line, 0..1
@@ -149,6 +158,7 @@ struct Layout {
     std::vector<Feature> features;
     std::vector<Section> sections;
     std::vector<Path> paths;
+    std::vector<Charge> charges;  // no two may reach the same spot
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
 
     // A pair of poles either side of the line at x.

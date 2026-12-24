@@ -245,6 +245,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	{
 		Course->PressTogether(Together->Session, Place, false); // also what lies right here, now that nobody rides on it
 	}
+	Course->RearmBlasts(IsTogether());
 	Course->ShowMarks(Lessons);
 	const board::Ground Start = Course->GetCourse()->sample(From.x, From.y);
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
@@ -257,7 +258,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
 	const bool bMission = Missions->chosen();
-	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission);
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission && Course->GetCourse()->charges().empty()); // a ghost would ride another ground
 	if (bMission && Course->GetRiders()->GetPeople())
 	{
 		Missions->begin(*Course->GetRiders()->GetPeople(), *Course->GetCourse(), Sim.s);
@@ -491,7 +492,7 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used
 	}
-	if (Wanted.course > 0 && Wanted.course <= board::levelCount)
+	if (Wanted.course > 0 && Wanted.course <= board::courseCount)
 	{
 		ChooseCourse(Wanted.course);
 	}
@@ -761,7 +762,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Course = *Found;
 		int32 First = Ui.course();
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, board::levelCount));
+		ChooseCourse(FMath::Clamp(First, 1, board::courseCount));
 		int32 Lesson = 0; // counted from 1 here, like the courses
 		const bool bLesson = FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson);
 		if (bLesson)
@@ -834,6 +835,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			continue;
 		}
+		Course->StepBlasts(Sim.s, Course->GetSnow()->GetSnow(), StepSeconds);
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
@@ -1048,8 +1050,9 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
 	Lift->look(Watch, {At.X, At.Y, At.Z}, *Course->GetCourse(), DeltaSeconds);
 
-	const FVector Eye = ToUnreal(Watch.eye) * ToCentimetres;
-	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();
+	const board::Vec3 Shake = Course->GetBlasts().shake();
+	const FVector Eye = ToUnreal(Watch.eye + Shake) * ToCentimetres;
+	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target + Shake * 1.6) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();
 	Facing.Roll += Watch.roll;
 	Camera->SetWorldLocationAndRotation(Eye, Facing);
 	// RideCamera gives the lens from top to bottom, and Unreal wants it from side to side.
@@ -1073,11 +1076,12 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
 	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
-	const double Rumble = FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt) * Ui.settings.rumble;
+	const double Thump = Course->GetBlasts().thump; // dynamite
+	const double Rumble = FMath::Max(FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt), 0.8 * Thump) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(0.7 * Nose, 0.5 * Jolt) * Ui.settings.rumble, Rumble);
+	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max3(0.7 * Nose, 0.5 * Jolt, Thump) * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

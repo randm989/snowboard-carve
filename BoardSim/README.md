@@ -381,6 +381,18 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 
 `tests/test_missions.cpp` gives each one to four scripted players, from careful to one who does nothing, and tries the same rules on other hills. `./test_missions last-sweep 6` tries one, six times each. They ride well but judge nothing: whether a mission is fun, or its tracks can be read, takes a person.
 
+## Dynamite
+
+"Fire in the Hole" (`core/levels/Blasting.h`) has charges in the snow that go off ahead of the rider. A level lists them in `Layout::charges`: where, how wide, how deep. One with `through` above 0 stands against a wall of snow (`Layout::heaped`) and opens it. `Course::bare` is the hill as the blasts so far have left it, so the ride, the snow and the camera need to know nothing about craters. `core/Blasts.h` lights the fuses, sets the charges off, throws the snow about and says how loud, how shaky and how much rumble. Hosts call `Blasts::reset` at each start and `Blasts::step` before each step of the ride. They draw `Course::chargePiece` for each charge twice, before and after, when the level is built, and show one of the two, so a blast costs no time.
+
+- A blast is never nearer than 16 m, so the ground does not change under a board (`BlastTuning::lead`, `least`, `most`).
+- Riding with friends, everything has gone off already. The hill has to be the same for everybody. There is no ghost of the best ride here for the same reason.
+- Craters stay when the rider goes back to a saved spot. A start from the top puts the charges back.
+- Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
+- After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody.
+
+`tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
+
 ## Saved spots
 
 `core/SavedSpot.h` lets the player save a spot while balanced and go back to it after a fall. Everything returns as it was: the ride, the snow, the pose, the clock and any lesson. Without a spot of the player's own, the ride keeps up to three by itself, each from a calm moment that the rider then stayed up for. After three returns to one of those it gives an earlier one, in case the spot was the problem. Lessons keep none by themselves, because they are short.
