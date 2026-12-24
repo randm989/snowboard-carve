@@ -19,7 +19,7 @@ template <class Lay> static Felt cross(const Course& c, double x, double y, doub
     Ground g = c.sample(x, y);
     snow->reset(g.point);
     lay(*snow);
-    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * ridePace);
     Felt f;
     for (int i = 0; i < 1200 && b.s.pos.x < x + metres; ++i) {
         const Ground bare = c.sample(b.s.pos.x, b.s.pos.y);
@@ -54,7 +54,7 @@ int main() {
                 BoardSim b;
                 Ground g = c.start();
                 snow->reset(g.point);
-                b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3);
+                b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3 * ridePace);
                 Pilot p(c, skills::expert, 4);
                 for (int i = 0; i < 30 * 120 && b.s.fall == Fall::None; ++i) {
                     g = c.sample(b.s.pos.x, b.s.pos.y);
@@ -96,7 +96,7 @@ int main() {
             BoardSim b;
             Ground g = l.start();
             snow->reset(g.point);
-            b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3);
+            b.reset(g.point, onPlane({1, 0, 0}, g.normal), 3 * ridePace);
             Pilot p(l, skills::expert, 4);
             Trails before = tracks;
             double t = 0;

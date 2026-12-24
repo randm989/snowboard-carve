@@ -9,7 +9,7 @@ struct Felt { TriggerForce left, right; Fall fall; double hardest[2] = {0, 0}; i
 template <class F> static Felt ride(CourseId id, double y, double speed, double secs, F input) {
     Course c(id); BoardSim sim; TriggerFeel feel; Felt r;
     const Ground start = c.sample(0, y);
-    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed * ridePace);
     for (int i = 0; i < int(secs * 120); ++i) {
         sim.step(input(sim.s, i / 120.0), c.sample(sim.s.pos.x, sim.s.pos.y), 1.0 / 120);
         feel.update(sim.s, 1.0 / 120);
