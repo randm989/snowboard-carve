@@ -44,7 +44,7 @@ class Picture : Form
 	static void Main(string[] args)
 	{
 		SetProcessDPIAware();
-		SetCurrentProcessExplicitAppUserModelID("Heelside.Game"); // one taskbar button with the game's, as in LaunchPicture.cpp
+		SetCurrentProcessExplicitAppUserModelID("Heelside.Game"); // one taskbar button with the game's, as in HeelsideWindow.cpp
 		Application.EnableVisualStyles();
 		// As typed, quotes included.
 		string line = Environment.CommandLine;
@@ -78,11 +78,14 @@ class Picture : Form
 		}
 		else
 		{
-			FormBorderStyle = FormBorderStyle.FixedSingle;
 			MaximizeBox = false;
 			Rectangle room = Screen.PrimaryScreen.WorkingArea;
 			ClientSize = new Size(Math.Min(Number("resx", 1600), room.Width), Math.Min(Number("resy", 900), room.Height));
-			Location = new Point(Number("winx", room.X + (room.Width - Width) / 2), Number("winy", Math.Max(room.Y, room.Y + (room.Height - Height) / 2)));
+			MinimumSize = MaximumSize = Size; // the frame of a window that can be resized, like the game's, but it can't
+			// Unreal puts the inside of its window in the middle, not the frame.
+			Point inside = PointToScreen(Point.Empty);
+			Location = new Point(Number("winx", room.X + (room.Width - ClientSize.Width) / 2 - (inside.X - Left)),
+				Number("winy", Math.Max(room.Y, room.Y + (room.Height - ClientSize.Height) / 2 - (inside.Y - Top))));
 		}
 		Prepare();
 		Beat.Interval = 33;
@@ -208,6 +211,13 @@ class Picture : Form
 		}
 		if (TopMost != cover)
 		{
+			if (cover && WindowState == FormWindowState.Normal)
+			{
+				Point there = new Point();
+				ClientToScreen(front, ref there);
+				Point here = PointToScreen(Point.Empty);
+				Location = new Point(Left + there.X - here.X, Top + there.Y - here.Y); // in case Unreal chose another place
+			}
 			TopMost = cover;
 		}
 		Invalidate(new Rectangle(0, (int)(ClientSize.Height * 0.74), ClientSize.Width, (int)(ClientSize.Height * 0.24)));
@@ -251,6 +261,7 @@ class Picture : Form
 
 	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+	[DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
 	[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string kind, string title);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);

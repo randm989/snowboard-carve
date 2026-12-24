@@ -6,7 +6,7 @@ class FSnowboardCarveModule : public FDefaultGameModuleImpl
 public:
 	virtual void StartupModule() override
 	{
-		LaunchPicture::DressWindow();
+		LaunchPicture::NameWindow();
 	}
 };
 

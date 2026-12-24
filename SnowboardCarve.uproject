@@ -4,6 +4,7 @@
 	"Category": "",
 	"Description": "Snowboarding about edge control and balance",
 	"Modules": [
+		{ "Name": "HeelsideWindow", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
 		{ "Name": "SnowboardCarve", "Type": "Runtime", "LoadingPhase": "Default" }
 	],
 	"Plugins": [
