@@ -43,8 +43,10 @@ public:
         int line = -1, voice = 0;       // which of voiceLines, and which of the people who recorded it
         int who = -1;
         double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
-        double left = 0;                // s until it is over, or a little more
+        double busy = 0;                // s until it is probably over
+        double left = 0;                // s until even a long one is over
     };
+    static constexpr double longest = 4.6;  // s, a little more than any recording
     static constexpr double gain = 0.9;  // against the other sounds
     static constexpr int slotCount = 2;  // an answer may start before the question has quite died away
     Slot slots[slotCount];
@@ -69,7 +71,7 @@ public:
     }
 
     void reset() {
-        for (Slot& s : slots) { s.left = 0; s.loud = 0; }
+        for (Slot& s : slots) s.left = s.busy = s.loud = 0;
         ++stopped;
         quiet_ = 3;
         fell_ = -1;
@@ -244,7 +246,7 @@ private:
         if (matters && quiet_ > tune.between - (atOnce ? tune.now : tune.soon)) return false;
         // An answer or a cheer may come over the end of something else, but nobody talks over themselves.
         Slot* slot = nullptr;
-        for (Slot& s : slots) { if (s.left > 0 && s.who == p.id) return false; if (s.left <= 0 && !slot) slot = &s; }
+        for (Slot& s : slots) { if (s.busy > 0 && s.who == p.id) return false; if (s.left <= 0 && !slot) slot = &s; }
         if (!slot) return false;
         const Manner manner = mannerOf(p);
         const Mood mood = p.mood();
@@ -264,13 +266,13 @@ private:
         const bool useful = what == Say::OnLeft || what == Say::OnRight || what == Say::Fell;
         if (best < 0 || (age < (useful ? 20 : 90))) return false;
         used_[best] = spoke_[p.id] = clock_;
-        const VoiceLine& l = voiceLines[best];
         ++slot->serial;
         slot->line = best;
         slot->voice = voice;
         slot->who = p.id;
         slot->pitch = 0.95 + 0.1 * grow::chance(p.id, 11, 5);  // two people with the same voice are still two people
-        slot->left = 0.8 + 0.075 * double(std::string(l.words).size());
+        slot->left = longest;
+        slot->busy = 1 + 0.09 * double(std::string(voiceLines[best].words).size());
         slot->loud = 0;
         quiet_ = tune.between;
         return true;
@@ -281,6 +283,7 @@ private:
         for (Slot& s : slots) {
             if (s.left <= 0) { s.loud = 0; continue; }
             s.left -= dt;
+            s.busy -= dt;
             const auto* p = find(riders, s.who);
             if (!p) { s.loud *= std::exp(-dt / 0.2); continue; }
             const double d = away(*p), k = d / tune.near, edge = std::max(0.0, std::min(1.0, (tune.far + 8 - d) / 12));

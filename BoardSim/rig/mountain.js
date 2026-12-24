@@ -219,7 +219,7 @@ export class MountainView {
         r.meshes[k].count = 0;
       });
       for (let i = 0; i < n; i++) {
-        const o = i * 6, m = r.meshes[kindOf(i)], a = m.instanceMatrix.array, at = m.count++ * 16, turn = list[o + 4] * 6.2832;
+        const o = i * 6, m = r.meshes[kindOf(i)], a = m.instanceMatrix.array, at = m.count++ * 16, turn = -list[o + 4] * 6.2832;
         const s = list[o + 3] * (r.shadow ? 1 : this.sizes[list[o + 5]]), c = Math.cos(turn) * s, w = Math.sin(turn) * s;
         a[at] = c; a[at + 1] = 0; a[at + 2] = -w; a[at + 3] = 0; a[at + 4] = 0; a[at + 5] = s; a[at + 6] = 0; a[at + 7] = 0;
         a[at + 8] = w; a[at + 9] = 0; a[at + 10] = c; a[at + 11] = 0; a[at + 12] = list[o + 1]; a[at + 13] = list[o + 2]; a[at + 14] = -list[o]; a[at + 15] = 1;

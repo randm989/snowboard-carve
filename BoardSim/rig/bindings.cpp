@@ -2,6 +2,7 @@
 #include "../core/Ambience.h"
 #include "../core/Nearby.h"
 #include "../core/Beckon.h"
+#include "../core/TreeLights.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
 #include "../core/Courses.h"
@@ -612,6 +613,17 @@ EXPORT(trees) int trees(double x, double y, double from, double to) {
 }
 EXPORT(treeList) const float* treeList() { return many.data(); }
 
+// Christmas lights: the trees that wear them in this course, laid out like tree(), and the bulbs of each kind of tree.
+static std::vector<double> lit;
+EXPORT(litTrees) int litTrees(int month) {
+    lit.clear();
+    if (TreeLights::season(month)) for (const TreePlace& t : TreeLights::hang(*course, *scenery)) for (double v : {t.x, t.y, t.z, t.yaw, t.scale, double(t.kind)}) lit.push_back(v);
+    return int(lit.size() / 6);
+}
+EXPORT(litList) const double* litList() { return lit.data(); }
+EXPORT(bulbCount) int bulbCount(int kind) { return kind < TreeLights::kinds ? TreeLights::count(kind) : 0; }
+EXPORT(bulbList) const int16_t* bulbList(int kind) { return &TreeLights::spots(kind)->x; }
+
 // ---------- menus and what is drawn over the ride ----------
 static ui::MenuInput menuIn;
 static bool looking = false;  // back at the fall, for whoever asks
@@ -715,7 +727,8 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     static bool wasUp = true;
     const State& s = sim.s;
     if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
-    feel.update(s, dt);
+    feel.pastLean = menu.trials().on[Trials::Triggers];
+    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None, hard = up && s.catching;
     shake = wasUp && !up ? 0.35 : shake - dt;
     wasUp = up;
