@@ -1094,7 +1094,7 @@ private:
     // A plain body in the same pose, only to cast a shadow. It stands a little down the sun's rays from the
     // one that is seen: the shadow falls in the same place, and none of it lands on the figure's own lit side.
     void stand(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, int detail) {
-        if (day_.sun < 0.2) return;
+        if (day_.sun < 0.13) return;
         const size_t from = cast.vertices.size();
         rider::drawRider(cast, body, s, outfit, detail, sink - 0.025);
         const Vec3 sun = day_.toSun(), n = s.up;
@@ -1109,7 +1109,7 @@ private:
     // For those further off: down the sun's rays onto the snow, from a simpler figure than the one that is seen, or from that
     // one, which starts at `from`, when it is as simple.
     void shadow(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, const Snow& snow, double lit, int detail, size_t from) {
-        if (day_.sun < 0.2 || lit < 0.4) return;
+        if (day_.sun < 0.13 || lit < 0.4) return;
         const Vec3 sun = day_.toSun(), up = s.up, normal{up.x / up.z, up.y / up.z, 1};
         const double facing = dot(normal, sun), direct = facing / length(normal) / sun.z;
         if (facing < 0.05) return;

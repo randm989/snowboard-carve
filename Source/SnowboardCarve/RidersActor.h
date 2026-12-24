@@ -63,6 +63,7 @@ private:
 	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
 
 	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
+	UPROPERTY() TObjectPtr<const AScenery> Land;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Cast; // never seen, only casts the shadows of those near the camera

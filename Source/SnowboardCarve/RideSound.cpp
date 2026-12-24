@@ -210,7 +210,7 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 	}
 	const float Volume = GetVolume();
 	Around->music = Music;
-	Around->setLight(board::daylights[Scenery->GetDaylight()]);
+	Around->setLight(Scenery->GetDaylight());
 	Around->update(State, Feel, Scenery->GetLiftSeconds(), bInMenu, DeltaSeconds);
 	for (int32 Index = 0; Index < Beds.Num(); ++Index)
 	{

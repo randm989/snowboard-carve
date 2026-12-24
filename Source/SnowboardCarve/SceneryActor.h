@@ -34,7 +34,7 @@ public:
 
 	/** The course must outlive this, or be followed by another call. Uses the light that suits it. */
 	void Build(const board::Course& Course, ASnowCover* InSnow);
-	/** One of board::daylights. */
+	/** One of board::daylights, and it stays. */
 	void SetDaylight(int32 Number);
 	/** How much work goes into shadows: one of board::lightLevels. A change stops the game for a moment. */
 	void SetLevel(int32 Number);
@@ -44,7 +44,10 @@ public:
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
 	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
 	void ThinTree(const board::Course& Course, double X, double Y, double Share);
-	int32 GetDaylight() const { return Light; }
+	/** The light now. It changes all the time on the open mountain, where the day goes by. */
+	const board::Daylight& GetDaylight() const { return Day; }
+	/** The time of board::hoursAt, on every course. -hours=17.5 holds it. */
+	double GetHours() const { return Hours; }
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
 	/** The time the lift was last moved to, for whoever sits on it. */
@@ -55,13 +58,19 @@ private:
 	void AddTrees();
 	void MoveChairs();
 	void SendShade();
+	/** Everything the light changes but the standing shadows. */
+	void Shine(const board::Daylight& To);
+	void PassTime(float DeltaSeconds);
 	UInstancedStaticMeshComponent* AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places);
 	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
 
 	TUniquePtr<board::Scenery> Around;
 	board::ShadeMap Map;
 	board::Beckon Beckon;
-	int32 Light = 0;
+	board::Daylight Day = board::daylights[0];
+	double Hours = 0.0;
+	float LightWait = 0.0f;
+	bool bDayGoesBy = false;
 	int32 LightLevel = 0;	// the constructor sets the sun up for the first one
 	bool bShadeOld = false; // the shade map was made for another level
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
