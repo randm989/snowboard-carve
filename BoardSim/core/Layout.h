@@ -27,13 +27,32 @@ public:
         sums_.assign(keys_.size(), 0);
         for (size_t i = 1; i < keys_.size(); ++i) sums_[i] = sums_[i - 1] + (keys_[i].x - keys_[i - 1].x) * (keys_[i].value + keys_[i - 1].value) / 2;
     }
+    // One that keeps moving through its keys, for a shape that is worked out point by point.
+    static Curve through(std::vector<Key> keys) {
+        Curve c(std::move(keys));
+        const auto& k = c.keys_;
+        const auto rise = [&](size_t i) { return (k[i + 1].value - k[i].value) / (k[i + 1].x - k[i].x); };
+        c.slopes_.assign(k.size(), 0);
+        for (size_t i = 1; i + 1 < k.size(); ++i) {
+            const double a = rise(i - 1), b = rise(i);
+            if (a * b > 0) c.slopes_[i] = 2 * a * b / (a + b);
+        }
+        double extra = 0;
+        for (size_t i = 1; i < k.size(); ++i) {
+            const double w = k[i].x - k[i - 1].x;
+            c.sums_[i] += extra += w * w * (c.slopes_[i - 1] - c.slopes_[i]) / 12;
+        }
+        return c;
+    }
     double operator()(double x) const {
         const size_t i = after(x);
         if (i == 0) return keys_.front().value;
         if (i == keys_.size()) return keys_.back().value;
         const Key &a = keys_[i - 1], &b = keys_[i];
         const double t = (x - a.x) / (b.x - a.x);
-        return a.value + (b.value - a.value) * t * t * (3 - 2 * t);
+        const double eased = a.value + (b.value - a.value) * t * t * (3 - 2 * t);
+        if (slopes_.empty()) return eased;
+        return eased + (b.x - a.x) * t * (1 - t) * (slopes_[i - 1] * (1 - t) - slopes_[i] * t);
     }
     // Area under the curve from the first key to x.
     double sum(double x) const {
@@ -43,12 +62,15 @@ public:
         const double before = sums_.empty() ? 0 : sums_[i - 1];
         if (i == keys_.size()) return before + a.value * (x - a.x);
         const double w = keys_[i].x - a.x, t = (x - a.x) / w;
-        return before + w * (a.value * t + (keys_[i].value - a.value) * t * t * t * (1 - t / 2));
+        const double eased = before + w * (a.value * t + (keys_[i].value - a.value) * t * t * t * (1 - t / 2));
+        if (slopes_.empty()) return eased;
+        const double c = t * t * t * t / 4, at = t * t / 2 - 2 * t * t * t / 3 + c, end = t * t * t / 3 - c;
+        return eased + w * w * (slopes_[i - 1] * at - slopes_[i] * end);
     }
 
 private:
     std::vector<Key> keys_;
-    std::vector<double> sums_;
+    std::vector<double> sums_, slopes_;
     size_t after(double x) const {
         size_t i = 0, n = keys_.size();
         while (n) { const size_t half = n / 2; if (keys_[i + half].x <= x) { i += half + 1; n -= half + 1; } else n = half; }
@@ -72,6 +94,26 @@ struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck
 // Something to tell the rider when they pass x.
 struct Section { double x; const char* name; const char* hint; };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
+
+// A path of snow through space, for what a hill can't be: it may hang in the air, cross over itself, lean past
+// vertical or close into a tunnel. See Paths.h. Everything below changes along the path, in metres from its start,
+// and angles are in degrees. The turn, pitch and roll are the way it points there, not how fast that changes, so a
+// loop is a pitch that eases from 10 to -350.
+struct Path {
+    Vec3 from;                    // the middle of its floor at the start, z over the hill there
+    double length;
+    Curve turn{0.0};              // from straight down the hill to the right
+    Curve pitch{8.0};             // positive is downhill
+    Curve roll{0.0};              // positive falls away to the right
+    Curve drift{0.0};             // sideways out of the line that turn and pitch give, for a loop to miss itself
+    // Across it: a flat floor, then walls that curve up. At 90 a wall is vertical, and with 180 on both sides
+    // it is a tunnel.
+    Curve flat{4.0};              // half of the floor's width, m
+    Curve radius{4.0};            // of the walls, m
+    Curve left{0.0}, right{0.0};  // how far round each wall goes
+    Curve ice{0.0};               // 0 to 1
+    Surface snow = surfaces::groomed;
+};
 
 struct Layout {
     double length = 400;          // the finish line
@@ -97,6 +139,7 @@ struct Layout {
     std::vector<Pipe> pipes;
     std::vector<Feature> features;
     std::vector<Section> sections;
+    std::vector<Path> paths;
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
 
     // A pair of poles either side of the line at x.

@@ -55,6 +55,7 @@ public:
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
     Vec3 eye, target;
     double fov = 62, roll = 0;
+    Vec3 overhead{0, 0, 1};          // of the picture, before the roll. It leaves the vertical only on a course with paths
     // Some trees can't be looked round: one that hides the rider from close to the eye in thick woods,
     // or one that a fallen rider lies under. The host draws the tree at this spot thinner, by 0 to 1.
     double thinX = 0, thinY = 0, thin = 0;
@@ -89,6 +90,10 @@ public:
         swing_ = {swingTo_, 0};
         lift_ = {liftFor(s.pos, course), 0};
         blend_ = 1;
+        overhead = {0, 0, 1};
+        along_ = steady_;
+        over_ = s.up;
+        if (!course.paths.empty()) { frameOnPath(s, s.pos, course); return; }
         frame(s, s.pos, course);
     }
 
@@ -113,6 +118,7 @@ public:
         }
         from_ = pos;
         rode_ = s.vel;
+        if (!course.paths.empty()) { followPath(s, dt); frameOnPath(s, pos, course); return; }
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
     }
@@ -254,6 +260,46 @@ private:
         roll_ += (bank - roll_) * (1 - std::exp(-dt / 0.45));
     }
     static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
+
+    // ---------- where the snow need not be under the rider ----------
+    // One view does for every style. It turns with the snow the rider stands on, so that a wall or the top of a loop
+    // looks as it feels: the snow stays at the bottom of the picture and the world goes round.
+    Vec3 along_{1, 0, 0}, over_{0, 0, 1};
+    void followPath(const State& s, double dt) {
+        const bool standing = s.fall == Fall::None && !s.airborne;
+        const double v = length(s.vel), turned = 1 - std::exp(-dt / 0.16);
+        if (v > 1 && s.fall == Fall::None) along_ = unit(along_ + (s.vel * (1 / v) - along_) * turned);
+        // In the air and after a fall it comes back upright, slowly enough to follow.
+        const Vec3 want = standing ? s.up : Vec3{0, 0, 1};
+        over_ = over_ + (want - over_) * (1 - std::exp(-dt / (standing ? 0.14 : 0.6)));
+        const Vec3 square = over_ - along_ * dot(over_, along_);
+        over_ = length(square) > 0.05 ? unit(square) : unit(cross(cross(along_, s.up), along_));
+    }
+    void frameOnPath(const State& s, const Vec3& pos, const Course& course) {
+        const Shot shot = now();
+        const Vec3 middle = pos + aside_, head = middle + over_ * 1.1;
+        Vec3 at = middle - along_ * shot.back + over_ * shot.up;
+        // Nothing may come between: not the roof of a tunnel, nor the far side of a loop.
+        const auto open = [&](const Vec3& p) {
+            const Paths::Spot spot = course.paths.nearest(p);
+            const bool dug = course.dug(p.x, p.y);
+            return (dug || p.z > course.bare(p.x, p.y) + 0.35) && (spot.path < 0 || spot.high > 0.35) && (!dug || spot.path >= 0);
+        };
+        double clear = 1;
+        for (int i = 1; i <= 12; ++i) if (!open(head + (at - head) * (i / 12.0))) { clear = std::max(0.25, (i - 1) / 12.0); break; }
+        near_ += (clear - near_) * (clear < near_ ? 0.5 : 0.06);
+        at = head + (at - head) * near_;
+        eye = at;
+        fov = shot.fov;
+        overhead = over_;
+        roll = 0;
+        const Vec3 away = middle - eye;
+        const double tilt = std::atan2(-dot(away, over_), std::max(0.1, dot(away, along_))) - std::atan((s.fall == Fall::None ? shot.foot : 0.2) * std::tan(fov / 2 / 57.29578));
+        target = eye + (along_ * std::cos(tilt) - over_ * std::sin(tilt)) * 8;
+        thin = 0;
+        tightness = tight_.at;
+    }
+    double near_ = 1;  // how much of the way to where the eye would like to be is clear
 
     Shot now() const {
         const Pair& pair = shots[style < Steady ? style : Middle];

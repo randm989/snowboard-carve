@@ -189,6 +189,11 @@ void ATestCourse::BuildHill()
 		constexpr double E = 0.05;
 		return FVector((Course->hill(X - E, Y) - Course->hill(X + E, Y)) / (2 * E), (Course->hill(X, Y - E) - Course->hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal();
 	};
+	if (!Course->paths.empty())
+	{
+		BuildPaths();
+		return;
+	}
 	constexpr int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
 
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Strip)
@@ -209,6 +214,43 @@ void ATestCourse::BuildHill()
 			}
 		}
 		Sheet.Commit(Mesh, Snow->GetBroadMaterial());
+	}
+}
+
+/** Snow that need not be a hill, and the hill as it is left between it. */
+void ATestCourse::BuildPaths()
+{
+	const auto Lay = [this](const board::Paths::Sheet& From, bool bSnow)
+	{
+		if (From.indices.empty())
+		{
+			return;
+		}
+		FSheet Sheet;
+		for (const board::Paths::Corner& Corner : From.corners)
+		{
+			Sheet.Add(ToWorld(Corner.x, Corner.y, Corner.z), FVector(Corner.nx, Corner.ny, Corner.nz), FColor(static_cast<uint8>(255.0f * FMath::Clamp(Corner.tone, 0.0f, 1.0f)), 0, 0));
+		}
+		for (const unsigned Index : From.indices)
+		{
+			Sheet.Triangles.Add(static_cast<int32>(Index));
+		}
+		// The far sides cast the shadows, as the snow would shade itself.
+		UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous();
+		Sheet.Commit(AddSurface(!bSnow), bSnow || !Grey ? Snow->GetBroadMaterial() : Grey);
+	};
+	constexpr double Piece = 40.0;
+	for (double Start = -Behind; Start < Course->length + Beyond; Start += Piece)
+	{
+		Lay(Course->hillPiece(Start, Start + Piece, -Side, Side, 1.0), true);
+	}
+	for (const board::Paths::Sheet& Sheet : Course->paths.snow)
+	{
+		Lay(Sheet, true);
+	}
+	for (const board::Paths::Sheet& Sheet : Course->paths.under)
+	{
+		Lay(Sheet, false);
 	}
 }
 

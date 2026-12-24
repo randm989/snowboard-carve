@@ -139,7 +139,7 @@ private:
     // How far the ground under one end stands above the plane the board lies in.
     static double under(const board::State& s, const board::Course& course, double end) {
         const board::Vec3 p = s.pos + s.heading * (0.66 * end);
-        const double rise = (course.height(p.x, p.y) - p.z) * s.up.z;
+        const double rise = course.paths.empty() ? (course.height(p.x, p.y) - p.z) * s.up.z : course.rise(p, s.up);
         return std::fabs(rise) > 0.5 ? 0 : clamp(rise, -0.02, 0.09);  // a trunk or the drop off a box is not a bump
     }
 };

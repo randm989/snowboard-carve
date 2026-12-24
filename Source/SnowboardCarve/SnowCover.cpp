@@ -147,7 +147,9 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 	const double Ahead = 1.4 / FMath::Max(3.0, board::length(State.vel));
 	const FVector2D Middle(State.pos.x + State.vel.x * Ahead, State.pos.y + State.vel.y * Ahead);
 	const FIntPoint Under(FMath::RoundToInt32(Middle.X), FMath::RoundToInt32(Middle.Y));
-	if (Under != PatchAt)
+	const bool bPatched = Course.paths.empty(); // snow that hangs or stands on end has no map of heights to lay it from
+	Patch->SetVisibility(bPatched);
+	if (bPatched && Under != PatchAt)
 	{
 		PatchAt = Under;
 		LayPatch(Course);
@@ -165,7 +167,7 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		Fine->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
-		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, static_cast<float>(PatchSize / 2.0 - 0.1)));
+		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, bPatched ? static_cast<float>(PatchSize / 2.0 - 0.1) : -1.0f));
 	}
 	PaintSpray(Eye);
 }
