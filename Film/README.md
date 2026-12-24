@@ -47,7 +47,7 @@ Good ones to start from: low by the board `around=150 up=8 away=2.8 fov=50 aim=0
 
     BoardSim/build/film check landing.film
 
-Shows where board and head are in the picture through the whole clip, and warns when the rider leaves it, is cut off or is behind a tree or a rise, when the camera is too fast, and when one of the mountain's hidden places can be seen. It sees neither other people nor flying snow. That is what `--look` is for.
+Shows where board and head are in the picture through the whole clip, and warns when the rider leaves it, is cut off or is behind a tree, a pole or a rise, when the camera is too fast, and when one of the mountain's hidden places can be seen. It sees neither other people nor flying snow. That is what `--look` is for.
 
 ## How it works
 

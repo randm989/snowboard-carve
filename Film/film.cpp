@@ -162,7 +162,7 @@ static int check(const std::string& path) {
     trees.restart(log.at(film.begins).s, {1, 0, 0}, c);
     trees.thin = 0;
     std::map<std::string, std::vector<double>> notes;
-    const int step = std::max(1, film.fps / 10);
+    const int step = std::max(1, film.fps / 30);
     int lastShot = -1, row = 0;
     Vec3 eyeWas;
     for (size_t f = 0; f < film.frames.size(); f += size_t(step), ++row) {
@@ -172,7 +172,7 @@ static int check(const std::string& path) {
         const int shot = film.shotAt(f);
         std::string note;
         const auto say = [&](const char* what) { notes[what].push_back(clip); note += note.empty() ? what : std::string(", ") + what; };
-        const bool print = row % 5 == 0 || shot != lastShot;
+        const bool print = row % 15 == 0 || shot != lastShot;
         if (v.game) {
             if (print) std::printf("%6.2f %6.2f %5.2f %4d  the game's own camera\n", clip, t, film.frames[f].held ? 0 : film.speedAt(t), shot + 1);
             lastShot = shot;
@@ -190,6 +190,11 @@ static int check(const std::string& path) {
         trees.eye = v.eye;
         const double covered = trees.covered(s.pos, c);
         if (covered >= 0.6) say("rider behind a tree");
+        for (const Pole& p : c.poles) {
+            double x, y;
+            const Vec3 there{p.x, p.y, c.height(p.x, p.y) + 1};
+            if (length(there - v.eye) < far + 0.4 && film.seen(v, there, x, y) && std::fabs(x - bx) < 0.6) say("pole across the rider");
+        }
         if (c.paths.empty()) {
             const Vec3 to = s.pos + Vec3{0, 0, 0.7};
             for (int i = 1; i < 40; ++i) {
@@ -206,7 +211,7 @@ static int check(const std::string& path) {
                 const Vec3 there{p.x, p.y, c.height(p.x, p.y) + 1};
                 if (length(there - v.eye) < 90 && film.seen(v, there, x, y) && !out(x, y)) say("a hidden place is in view");
             }
-        if (print || (!note.empty() && row % 5 == 0))
+        if (print || (!note.empty() && row % 15 == 0))
             std::printf("%6.2f %6.2f %5.2f %4d   %8.1f %8.2f  %6.2f %5.2f  %6.2f %5.2f  %5.0f%%   %s\n", clip, t, film.frames[f].held ? 0 : film.speedAt(t), shot + 1, far, high, bx, by, hx, hy, covered * 100, note.c_str());
         lastShot = shot;
     }
