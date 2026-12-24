@@ -11,7 +11,7 @@
 namespace board {
 
 struct GustTuning {
-    double every = 13;       // s between places where one tries to start
+    double every = 40;       // s between places where one tries to start: at 40, one blows about a quarter of the time on an open run
     int most = 2;            // at once
     double gather = 0.45;    // strength won over open snow, 1/s
     double tree = 0.65;      // share of its strength that a full-grown tree takes from the wind that meets it
@@ -53,7 +53,7 @@ public:
     double drawing() const { return std::floor(clock_ * 12) / 12; }  // when the drawing that shows now was made, s
     int started = 0;                    // for tests: how many ever grew to something
 
-    void clear() { gusts.clear(); haze.clear(); floats_.clear(); swirls.clear(); shaken = {}; swings_ = {}; wait_ = random(2, 6); }
+    void clear() { gusts.clear(); haze.clear(); floats_.clear(); swirls.clear(); shaken = {}; swings_ = {}; wait_ = tune.every * random(0.15, 0.8); }
     void now() { wait_ = 0; sure_ = true; }
 
     // Once a frame. shelter(x, y) is the share of the wind that trees round a spot keep off, 0 to 1.

@@ -62,6 +62,7 @@ int main(int count, char** given) {
             Blown b; int frames = 0;
             for (int k = 0; k < 4; ++k) {
                 Outing o(id);
+                o.life.gusts.tune.every = 13; o.life.gusts.clear();  // more often than in the game, to compare them in less time
                 o.ride(1 + k, speed);  // another run of luck
                 for (double t = 0; t < std::min(60.0, o.course.length / speed); t += 0.25) {
                     o.ride(0.25, speed, id == CourseId::TreeRun ? 3 : 0, 2);
