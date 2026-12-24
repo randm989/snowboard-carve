@@ -67,8 +67,8 @@ struct Mound { double x, y, length, width, height; };
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
-// and sink back into it over the last.
-struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, deck = 6; };
+// and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
+struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
 // Something to tell the rider when they pass x.
 struct Section { double x; const char* name; const char* hint; };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };

@@ -205,6 +205,7 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 
 - Shapes alone were not enough. On an early version of the longest jump, a good fast run ended in a fall after a soft landing: the lip threw the body back so far that it could not catch up with the slope. A longer, gentler run-up fixed it.
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
+- The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line.
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
 
 ## 17. A jump button
