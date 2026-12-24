@@ -132,6 +132,7 @@ public:
             if (++held_ < 2) return out;
             out.course = coming_;
             coming_ = 0;
+            riding_ = 4.5;  // its name has just been up, below the painting
             veil_ = 0.7;
             return out;
         }
@@ -177,7 +178,7 @@ public:
     void startRide(int course, int lesson = -1) { course_ = course; lesson_ = lesson; begun(); ready(); }
 
     // The same for a guest who is taken to the host's hill: its painting for a moment, until its light has settled.
-    void arrive(int course) { drop_ = {"", -1, 0}; startRide(course); veil_ = 1.3; loading_ = course; }
+    void arrive(int course) { drop_ = {"", -1, 0}; startRide(course); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
 
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
