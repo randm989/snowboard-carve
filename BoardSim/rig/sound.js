@@ -13,6 +13,7 @@ import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pine
 import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav';
+import recorded from 'voices';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
@@ -26,7 +27,7 @@ const LOOPS = [
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
 const BEDS = [breeze, pines, lift], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped], PASSERS = 3;
 const $ = id => document.getElementById(id);
-let ctx, master, hits = [], small = [], voices = [], beds = [], near = [], dull, loudness = 0.8;
+let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -49,6 +50,38 @@ function play(l, buffer, trim) {
   Object.assign(l.source, { buffer, loop: true }); l.source.connect(l.out); l.source.start();
 }
 
+// The answer of the place, as in SpaceEffect in core/Space.h. Whatever is connected to `space` as well as to `master` rings in
+// a tunnel and comes back off the walls of a ravine.
+const FROM_OTHER = 0.38, DULLNESS = 2300, RUMBLE = 110, LONGEST = 2.5, OTHERS = 0.8;
+function surround() {
+  const part = hz => 1 - Math.exp(-2 * Math.PI * hz / ctx.sampleRate), low = part(RUMBLE), dim = part(DULLNESS);
+  space = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit' });
+  const into = new IIRFilterNode(ctx, { feedforward: [1 - low, low - 1], feedback: [1, low - 1] }); space.connect(into);
+  halls = [0, 1, 2].map(() => { const hall = new ConvolverNode(ctx, { disableNormalization: true }), out = new GainNode(ctx, { gain: 0 }); into.connect(hall).connect(out).connect(master); return { hall, out }; });
+  echoes = [0, 1].map(() => {
+    const late = new DelayNode(ctx, { maxDelayTime: 1, delayTime: 0.3 }), dull = new IIRFilterNode(ctx, { feedforward: [dim], feedback: [1, dim - 1] }), out = new GainNode(ctx, { gain: 0 }), side = ctx.createStereoPanner(), on = new GainNode(ctx, { gain: FROM_OTHER });
+    into.connect(late).connect(dull).connect(out).connect(side).connect(master); dull.connect(on); return { late, out, side, on };
+  });
+  echoes[0].on.connect(echoes[1].late); echoes[1].on.connect(echoes[0].late);
+}
+// `v` is what the page read from Space: a loudness for each room; loudness, delay and side for each echo; how much of each loop and hit goes in.
+// `clicked(room, rate)` gives what a room answers to one click, the left ear's samples and then the right's.
+let into = [];
+export function answer(v, clicked) {
+  if (!halls) return;
+  const t = ctx.currentTime;
+  halls.forEach(({ hall, out }, i) => {
+    if (!hall.buffer) {
+      const n = Math.floor(LONGEST * ctx.sampleRate), b = ctx.createBuffer(2, n, ctx.sampleRate), all = clicked(i, ctx.sampleRate, 2 * n);
+      b.copyToChannel(all.subarray(0, n), 0); b.copyToChannel(all.subarray(n), 1); hall.buffer = b;
+    }
+    out.gain.setTargetAtTime(v[i], t, 0.02);
+  });
+  echoes.forEach((e, i) => { const [loud, delay, side] = v.subarray(3 + i * 3, 6 + i * 3); e.out.gain.setTargetAtTime(loud, t, 0.02); e.late.delayTime.setTargetAtTime(delay, t, 0.02); e.side.pan.value = side; });
+  into = v.slice(9);
+  LOOPS.forEach((l, i) => l.send?.gain.setTargetAtTime(into[i], t, 0.02));
+}
+
 let starting, ready = false;
 function start() {
   starting ??= (async () => {
@@ -56,13 +89,14 @@ function start() {
     const limiter = ctx.createDynamicsCompressor(); // stops a crash on top of everything else from distorting
     Object.assign(limiter.threshold, { value: -6 }); Object.assign(limiter.ratio, { value: 12 });
     master.connect(limiter).connect(ctx.destination);
+    surround();
     hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode));
-    await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); play(l, l.made, 1); }));
+    await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); l.send = new GainNode(ctx, { gain: 0 }); l.out.connect(l.send).connect(space); play(l, l.made, 1); }));
     dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000, Q: 0 }); dull.connect(master);  // snow all round takes the top off
-    const other = await decode(passing);
+    const other = await decode(passing), others = new GainNode(ctx, { gain: OTHERS }); others.connect(space);
     near = Array.from({ length: PASSERS }, (_, i) => {
       const source = new AudioBufferSourceNode(ctx, { buffer: other, loop: true }), out = new GainNode(ctx, { gain: 0 }), side = ctx.createStereoPanner(), far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0 });
-      source.connect(out).connect(far).connect(side).connect(master); source.start(0, i * 1.3); return { source, out, side, far };
+      source.connect(out).connect(far).connect(side).connect(master); side.connect(others); source.start(0, i * 1.3); return { source, out, side, far };
     });
     beds = await Promise.all(BEDS.map(async url => {
       const source = ctx.createBufferSource(), out = ctx.createGain(), side = ctx.createStereoPanner();
@@ -114,12 +148,12 @@ export function hear(v, beside = []) {
     l.out.gain.setTargetAtTime(level * l.gain * l.trim, ctx.currentTime, 0.015);
     l.source.playbackRate.setTargetAtTime(solo ? 1 : l.board ? v[LOOPS.length] : l.air ? v[LOOPS.length + 1] : 1, ctx.currentTime, 0.03);
   });
-  const strike = (buffer, size, speed = 1) => {
+  const strike = (buffer, size, speed = 1, share = OTHERS) => {
     if (!size) return;
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = speed; g.gain.value = size; s.connect(g).connect(master); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buffer; s.playbackRate.value = speed; g.gain.value = size; s.connect(g).connect(master); g.connect(new GainNode(ctx, { gain: share })).connect(space); s.start();
   };
   // Tracks, hands and knees come several in a row, and no two sound the same.
-  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 2 + i], i < 9 ? 1 : 0.92 + 0.16 * Math.random())); small.forEach((buffer, i) => strike(buffer, beside[i])); }
+  if (!solo) { hits.forEach((buffer, i) => strike(buffer, v[LOOPS.length + 2 + i], i < 9 ? 1 : 0.92 + 0.16 * Math.random(), into[LOOPS.length + i] ?? 0)); small.forEach((buffer, i) => strike(buffer, beside[i])); }
 }
 
 // `v` is what the page read from Ambience: a loudness for each bed, the side the lift is on, where the
@@ -136,6 +170,27 @@ export function around(v, share = 1) {
   });
   for (let i = 0; i < v[first]; i++) {
     const [which, loud, side, speed] = v.subarray(first + 1 + i * 4, first + 5 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
-    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); s.start();
+    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); if (which !== 5) p.connect(new GainNode(ctx, { gain: OTHERS })).connect(space); s.start(); // the music is not on the mountain
+  }
+}
+
+// `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with
+// every line, which recording, loudness, side, speed and cut. `nameOf` gives the name of a recording.
+export function speak(v, nameOf, share = 1) {
+  const t = ctx?.currentTime, hush = v[0] !== stopped; stopped = v[0];
+  for (let i = 0; 1 + i * 6 < v.length; i++) {
+    const [serial, clip, loud, side, speed, cut] = v.subarray(1 + i * 6, 7 + i * 6), s = said[i] ??= { serial: 0 };
+    if (s.out && (hush || serial !== s.serial)) { s.out.gain.setTargetAtTime(0, t, 0.03); s.source?.stop(t + 0.15); s.out = null; }
+    if (serial !== s.serial) {
+      s.serial = serial;
+      const file = !hush && ready && recorded[nameOf(clip)];
+      if (file) {
+        const out = s.out = new GainNode(ctx, { gain: loud * share }), far = s.far = new BiquadFilterNode(ctx, { type: 'lowpass', Q: 0, frequency: cut }), pan = s.pan = new StereoPannerNode(ctx, { pan: side });
+        out.connect(far).connect(pan).connect(master); pan.connect(space); s.source = null;
+        decode(',' + file).then(buffer => { if (s.out !== out) return; s.source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: speed }); s.source.connect(out); s.source.start(); });
+      }
+    }
+    if (!s.out) continue;
+    s.out.gain.setTargetAtTime(loud * share, t, 0.05); s.pan.pan.setTargetAtTime(side, t, 0.1); s.far.frequency.setTargetAtTime(cut, t, 0.1);
   }
 }
