@@ -207,6 +207,7 @@ struct Tuning {
     double armRoll = 0.40;        // the same to the side, where they reach less
     double armTime = 0.12;        // how long the arms take to get going, s
     double lipTip = 2.0;          // how fast a body leans over at the lip, for each radian it is out of balance, 1/s
+    double lipRoll = 0.6;         // the same to the side, less, or a wobble at the lip throws beginners over by the landing
     double lipMost = 0.5;         // the most of that, rad/s
     double landsUpTo = 1.2;       // how far off the snow's own tilt the board can come down and still have the feet under the body, rad
     // Soft snow. Planing is what 0.36 m^2 of base gets from throwing 130 kg/m^3 of snow downward,
@@ -690,8 +691,8 @@ private:
         s.hopped = s.spring > 0;
         if (s.hopped) aimAlongWall(s.spring - s.plunge);
         s.spun = 0;
-        s.overFore = tune.lipTip > 0 ? clamp(tune.lipTip * (s.pitch - s.upright), -tune.lipMost, tune.lipMost) : 0;
-        s.overSide = tune.lipTip > 0 ? clamp(tune.lipTip * (s.lean - s.balancedLean), -tune.lipMost, tune.lipMost) : 0;
+        s.overFore = clamp(tune.lipTip * (s.pitch - s.upright), -tune.lipMost, tune.lipMost);
+        s.overSide = clamp(tune.lipRoll * (s.lean - s.balancedLean), -tune.lipMost, tune.lipMost);
         s.spring = s.spin = 0;
         s.pos = s.pos - s.up * s.sink;
         s.plunge = s.lift = 0;

@@ -70,6 +70,7 @@ struct Trials {
         t.armTip = a ? now.armTip : 0;
         t.armRoll = a ? now.armRoll : 0;
         t.lipTip = a ? now.lipTip : 0;
+        t.lipRoll = a ? now.lipRoll : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
     }
 };
