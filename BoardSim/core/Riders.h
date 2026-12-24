@@ -280,7 +280,7 @@ private:
         case CourseId::TopToBottom: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
-        case CourseId::Frost: case CourseId::BoarderCross: return 0.65;
+        case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
         case CourseId::TreeRun: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
@@ -294,7 +294,7 @@ private:
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::TopToBottom: n = 7; break;
-        case CourseId::Park: n = 5; break;
+        case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
         case CourseId::Gully: case CourseId::Wall: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
@@ -334,6 +334,10 @@ private:
         }
         // In the park rock lies between the boxes, which the run follows, and the jumps: 0 is one and 12 the other.
         if (course.id == CourseId::Park) return mix(middle(p, x), 6, clamp(p.offset / 12, 0, 1));
+        if (course.id == CourseId::BigPark) {  // there 12 is the boxes, until both ways meet above the pipe
+            const double t = clamp((x - 235) / 125, 0, 1);
+            return mix(middle(p, x), mix(-10, middle(p, x), t * t * (3 - 2 * t)), clamp(p.offset / 12, 0, 1));
+        }
         const double wide = std::max(0.5, half(x) - 1.5);
         return middle(p, x) + clamp(p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase), -wide, wide);
     }
@@ -541,8 +545,9 @@ private:
         const Nature& n = p.nature;
         const double x = p.sim.s.pos.x, room = std::max(0.5, half(x) - 2), v = speedOf(p);
         p.leg = p.random(5, 13);
-        if (course.id == CourseId::Park) {  // jumps down the right, boxes down the left: whichever the player is not on
-            p.offsetTo = me_.pos.y < (middle(p, me_.pos.x) + 6) / 2 ? 12 : 0;
+        if (course.id == CourseId::Park || course.id == CourseId::BigPark) {  // jumps down the right, boxes down the left: whichever the player is not on
+            const bool left = me_.pos.y < (course.id == CourseId::Park ? (middle(p, me_.pos.x) + 6) / 2 : -1);
+            p.offsetTo = left == (course.id == CourseId::Park) ? 12 : 0;
             p.swingTo = 0;
         } else {
             p.swingTo = std::min(mix(0.3, 8.5, n.turns) * p.random(0.75, 1.15), 0.7 * room);
@@ -721,7 +726,7 @@ private:
     }
     // Far from the player people slide along the line they mean to ride, at the pace and lean it takes.
     // Every fourth step looks at the ground, and in between they go straight on.
-    bool canGlide(const Person& p) const { return !p.inWoods && course.id != CourseId::Park && course.id != CourseId::BoarderCross && course.id != CourseId::TreeRun; }
+    bool canGlide(const Person& p) const { return !p.inWoods && course.id != CourseId::Park && course.id != CourseId::BigPark && course.id != CourseId::BoarderCross && course.id != CourseId::TreeRun; }
     void rest_(Person& p) {
         State& s = p.sim.s;
         if (p.gliding || !canGlide(p) || p.doing != Doing::Ride || s.airborne || s.fall != Fall::None || s.slipAngle > 0.35) return;

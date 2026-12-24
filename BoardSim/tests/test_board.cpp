@@ -302,6 +302,16 @@ int main() {
     { auto r = ride(CourseId::Park, 6, 8, still, 75, 30); CHECK(r.s.fall == Fall::None && r.air > 0.25, "first jump: %.2f s of air, %s", r.air, name(r.s.fall)); }
     { auto r = ride(CourseId::Park, 6, 10, still, 300, 230); CHECK(r.s.fall == Fall::None && r.air > 0.5 / ridePace, "biggest jump: %.2f s of air, %s", r.air, name(r.s.fall)); }
     { auto r = ride(CourseId::Park, 6, 10, [](const State& s, const Course&) { return s.airborne ? Input{0, 0, 0.6} : Input{}; }, 300, 230); std::printf("info  landing the biggest jump on an edge: %s\n", name(r.s.fall)); }
+    // The big park. Its landings must take whoever clears them, and the same jump onto the flat must not.
+    for (const auto& [lip, from, to] : {std::array{72.0, 8.0, 14.0}, {150.0, 10.0, 14.0}, {256.0, 10.0, 15.0}}) {
+        double worst = 0; bool up = true;
+        for (double v = from; v <= to; v += 0.5) { const auto r = ride(CourseId::BigPark, 8, v, still, lip + 45, lip - 17); up = up && r.s.fall == Fall::None; worst = std::max(worst, r.air); }
+        CHECK(up && worst > 0.6, "big park, the jump at %.0f m from %.0f to %.0f m/s: lands every time, up to %.2f s of air", lip, from, to, worst); }
+    { auto r = ride(CourseId::BigPark, 8, 21, still, 215, 133); CHECK(r.s.fall != Fall::None, "far too fast over the second one, past its landing: %s", name(r.s.fall)); }
+    for (double lip : {104.0, 208.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
+        CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
+    { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(440, y + 0.01) - c.hill(440, y)) / 0.01) * 57.3);
+      CHECK(steep > 70 && steep < 80 && c.hill(440, 10) - c.hill(440, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(440, 10) - c.hill(440, 0), steep); }
     { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk) { tree = &f; break; }
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7 * ridePace);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
@@ -379,6 +389,7 @@ int main() {
     { int hits = 0, clear = 0; for (double y = -30; y <= 30; y += 5) { auto r = ride(CourseId::TreeRun, y, 2, still, 400); (r.s.fall == Fall::Collided ? hits : clear)++; } std::printf("info  tree run, straight down 13 lines: %d hit something, %d other\n", hits, clear); }
 
     std::printf("\nLevels\n");
+    // The big park has sharp edges on purpose, along the top of its pipe, and run-ups that climb.
     for (const Level& level : levels) {
         const Course c(level.id);
         double kink = 0, step = 0; bool in = true;
@@ -389,7 +400,7 @@ int main() {
         for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -Course::halfWidth && f.y1 < Course::halfWidth;
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
-        CHECK(kink < 2 && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        CHECK(kink < (level.id == CourseId::BigPark ? 40 : 2) && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
@@ -399,7 +410,7 @@ int main() {
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
-        CHECK(stuck == 0, "%s: %d flat spots on the line", level.name, stuck);
+        CHECK(stuck <= (level.id == CourseId::BigPark ? 20 : 0), "%s: %d flat spots on the line", level.name, stuck);
         const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
         CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
     }

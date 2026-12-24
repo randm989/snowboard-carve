@@ -84,6 +84,13 @@ struct Rollers { double x0; int count; double spacing, height; };
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound { double x, y, length, width, height; };
+// A tabletop jump built into the hill: a curved run up from x0 to the lip, a flat deck, then a
+// landing that falls away from the knuckle to the foot, where it is the hill again.
+struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
+// A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
+// (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
+// and sink back into it over the last.
+struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, deck = 6; };
 // Something to tell the rider when they pass x.
 struct Section { double x; const char* name; const char* hint; };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -128,6 +135,8 @@ struct Layout {
     std::vector<Rollers> rollers;
     std::vector<Patch> patches;
     std::vector<Mound> mounds;
+    std::vector<Table> tables;
+    std::vector<Pipe> pipes;
     std::vector<Feature> features;
     std::vector<Section> sections;
     std::vector<Path> paths;
@@ -156,6 +165,16 @@ struct Layout {
                 const double x = x0 + (i + 0.5) * len + 0.35 * u, y = y0 + (j + 0.5) * wide, a = len * (0.5 + 0.06 * v), b = wide * (0.5 + 0.05 * u);
                 features.push_back({Feature::Rock, x - a, x + a, std::max(y0, y - b), std::min(y1, y + b), 0.15 + 0.03 * v, surfaces::rock});
             }
+    }
+    // A kicker of snow `len` long up to a lip of height h, `gap` metres of air, then a raised box.
+    void jumpToBox(double lip, double y, double len, double h, double gap, double boxLen, double width, double boxHigh) {
+        jump(lip, y, len, h, width + 1.6);
+        features.push_back({Feature::Box, lip + gap, lip + gap + boxLen, y - width / 2, y + width / 2, boxHigh, surfaces::metal});
+    }
+    // A big jump, with its deck `below` lower than the lip so that nobody clips it on the way out.
+    void tabletop(double x0, double lip, double deck, double landing, double y, double width, double h, double below = 0.3) {
+        tables.push_back({x0, lip, lip + deck, lip + deck + landing, y, width / 2, h - below});
+        jump(lip, y, lip - x0, below, width);
     }
     void jump(double x, double y, double len, double h, double width = 5, const Surface& on = surfaces::groomed) {
         features.push_back({Feature::Ramp, x - len, x, y - width / 2, y + width / 2, h, on});
