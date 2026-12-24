@@ -76,7 +76,7 @@ int main() {
       const Surface grounds[] = {surfaces::groomed, surfaces::powder, surfaces::metal};
       const int heard[] = {S::Landed, S::Puffed, S::Clapped};
       for (int k = 0; k < 3; ++k) {
-          SoundFeel sound; State s; s.vel = {5, 0, -5}; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
+          SoundFeel sound; State s; s.vel = Vec3{5, 0, -5} * ridePace; s.airborne = true; s.airTime = 0.6; sound.update(s, grounds[k], 1.0 / 120);
           s.airborne = false; s.vel = {5, 0, 0}; sound.update(s, grounds[k], 1.0 / 120);
           double all = 0; for (int i = S::Landed; i <= S::Clapped; ++i) all += sound.hit[i];
           CHECK(sound.hit[heard[k]] > 0.75 * all && all > 0.5, "landing %d sounds like its ground: %.2f of %.2f", k, sound.hit[heard[k]], all);
