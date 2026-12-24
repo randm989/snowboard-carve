@@ -182,10 +182,10 @@ EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
 // Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
 // rider as a quaternion, for the sky. Else 0.
-EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x); }
+EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
-    const Turned q = course->fold.lies(sim.s.pos.x);
+    const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;
     out[0] = q.v.x; out[1] = q.v.y; out[2] = q.v.z; out[3] = q.w;
     return out;
 }
@@ -347,7 +347,7 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, 
 // The mountain around the ride: the loudness of each bed, where the lift is, how dull it all is, for each rider
 // nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
-    static double said[6 + (Ambience::passers + 2) * 4 + 16 * 4];
+    static double said[3 + Ambience::BedCount + (Ambience::passers + 2) * 4 + 16 * 4];
     air->music = menu.settings.music;
     air->hear(nearby(riders.get(), &company));
     air->gust = std::min(1.0, length(life->wind()) / 9);

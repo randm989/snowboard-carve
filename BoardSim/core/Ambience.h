@@ -36,8 +36,8 @@ struct AmbienceTuning {
 
 class Ambience {
 public:
-    enum Bed { Breeze, Pines, Lift, BedCount };                       // loops that always run
-    enum Voice { Rumble, Creak, Peck, Bell, Clack, Pluck, Sift, Tumbled, Thumped, VoiceCount };  // played once each time
+    enum Bed { Breeze, Pines, Lift, Quake, BedCount };                // loops that always run
+    enum Voice { Rumble, Creak, Peck, Bell, Clack, Pluck, Sift, Tumbled, Thumped, Boom, VoiceCount };  // played once each time
     double level[BedCount] = {};                                      // 0..1
     double liftPan = 0;                                               // -1 left to 1 right; the other beds are all around
     // How much of the top of every sound here is left, as the hertz above which it fades. `cutoff` is for beds and voices.
@@ -61,8 +61,8 @@ public:
     double music = 0;  // how loud the player wants it, 0 to 1
 
     // For whoever plays it: how loud each bed and voice is at 1, against the board's sounds.
-    static double gain(Bed b) { static const double g[] = {0.42, 0.34, 0.30}; return g[b]; }
-    static double gain(Voice v) { static const double g[] = {0.50, 0.40, 0.35, 0.40, 0.35, 0.40, 0.45, 0.60, 0.50}; return g[v]; }
+    static double gain(Bed b) { static const double g[] = {0.42, 0.34, 0.30, 1.20}; return g[b]; }
+    static double gain(Voice v) { static const double g[] = {0.50, 0.40, 0.35, 0.40, 0.35, 0.40, 0.45, 0.60, 0.50, 1.15}; return g[v]; }
 
     Ambience(const Course& c, const Scenery& s) : course(c), scenery(s) {
         for (const TreePlace& t : s.trees) {
@@ -132,7 +132,18 @@ public:
             if (!menu) passTowers(s.pos, liftSeconds);
         }
         liftWas_ = liftSeconds;
-        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * room_ * out * (1 - 0.6 * muffled) - level[i]) * (1 - std::exp(-dt / 0.06));
+        // Land on the move (Fold.h): one deep blow as it lets go, then the ground shakes for as long as it lasts, as hard as
+        // it moves. It stops when the rider does.
+        shaking = 0;
+        if (!course.fold.empty()) {
+            const int begun = course.fold.begun(s.pos.x);
+            if (!menu && begun > begun_ && begun_ >= 0 && s.pos.x - pastX_ < 5) say(Boom, 1, 0);
+            begun_ = begun;
+            pastX_ = s.pos.x;
+            if (!menu) shaking = std::pow(course.fold.moving(s.pos.x), 0.6) * rise(length(s.vel), 0.5, 7);
+        }
+        want[Quake] = shaking;
+        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : 0.06)));
 
         pass(s, menu, dt);
         drone(s, menu, dt);
@@ -143,6 +154,7 @@ public:
 
     double woods = 0;    // how deep in the trees the rider is, 0 to 1
     double open = 0;     // from -1 in a hollow to 1 on a ridge
+    double shaking = 0;  // of the ground, while the land moves, 0 to 1
     double muffled = 0;  // by the snow around them, 0 to 1
 
 private:
@@ -160,7 +172,8 @@ private:
     std::vector<Engine> cats_;
     struct Known { bool down, airborne, here; double airTime; };
     std::map<int, Known> known_;
-    int notesLeft_ = 0, step_ = 0, lastFar_ = -1;
+    double pastX_ = 0;
+    int begun_ = -1, notesLeft_ = 0, step_ = 0, lastFar_ = -1;
     uint32_t seed_ = 23;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }

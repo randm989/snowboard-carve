@@ -81,6 +81,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Breeze;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Pines;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Lift;
+	/** Land that changes its shape: the ground shaking for as long as it lasts, looped, and the blow it begins with. */
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Quake;
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Boom;
 	/** Far-off sounds: snow sliding, a trunk creaking, a woodpecker, a bell, and a chair passing a tower. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Rumble;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Creak;
@@ -141,6 +144,8 @@ public:
 	void SendToSpace(UAudioComponent* Heard, float Share = 1.0f);
 	/** What the other people are saying. Once a frame, behind a menu too, where they fall silent. */
 	void Speak(const board::Voices& Voices, bool bInMenu);
+	/** How hard the ground shakes while the land changes its shape, 0 to 1. */
+	double GetShaking() const { return Around ? Around->shaking : 0.0; }
 	/** How loud everything is now, settings and mute included. */
 	float GetVolume() const { return bMuted ? 0.0f : GetDefault<URideSound>()->Volume * Loudness; }
 

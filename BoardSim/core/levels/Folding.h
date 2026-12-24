@@ -1,6 +1,6 @@
-// Land that folds. An easy, wide run through trees, so that there is time to look: far ahead the valley stands up,
-// lies over the rider's head, twists and closes into a tube, and each time it is back on the ground before they get
-// there. What is left of it to ride are waves and leans of a few degrees.
+// Land that changes its shape. A strip of mountain hangs in the air, plain and straight. Then the way ahead stands up on
+// end, comes over the top and rights itself in a long twist, and at last rolls up into a tube. Each move is slow and for
+// good, and each time it is what gets ridden next.
 #pragma once
 #include "../Layout.h"
 
@@ -8,49 +8,34 @@ namespace board::levels_ {
 
 inline Layout folding() {
     Layout l;
-    l.length = 1040;
-    l.pitch = {{0, 9}, {40, 11}, {940, 11}, {1040, 7}};
-    l.line = {{0, 0}, {80, 0}, {170, 9}, {270, -9}, {370, 9}, {470, -9}, {570, 7}, {670, -7}, {770, 8}, {870, -8}, {960, 0}, {1040, 0}};
-    l.half = {{0, 17}, {120, 15}, {900, 15}, {1040, 20}};
+    l.length = 2180;
+    l.pitch = {{0, 9}, {40, 11}, {2080, 11}, {2180, 7}};
+    l.line = {{0, 0}, {80, 0}, {180, 8}, {290, -7}, {400, 0}, {620, 0}, {720, 8}, {830, -8}, {940, 0}, {1160, 0}, {1270, -8}, {1390, 8}, {1510, -6}, {1620, 0}, {2180, 0}};
+    l.half = {{0, 17}, {120, 15}, {2080, 15}, {2180, 20}};
     l.flat = 8;
-    l.bankLeft = l.bankRight = 0.3;
-    l.woods = {{0, 0.7}, {60, 0.9}, {940, 0.9}, {1040, 0.5}};
+    l.bankLeft = l.bankRight = {{0, 0.3}, {1610, 0.3}, {1680, 0.05}, {2010, 0.05}, {2070, 0.3}};
+    l.woods = {{0, 0.7}, {60, 0.9}, {1610, 0.8}, {1680, 0.45}, {2010, 0.45}, {2070, 0.8}, {2180, 0.5}};
 
-    // Far off. By 40 m before one the land has nearly settled.
-    l.folds = {
-        {190, 310, Curve{{0, 0}, {45, 0}, {165, 78}, {400, 78}}},                     // the end of the valley stands on end
-        {350, 540, Curve{{0, 0}, {50, 0}, {105, 40}, {215, 172}, {290, 60}, {400, 0}}},  // and comes over the top, all the way back to behind the rider
-        {600, 800, Curve{{0, 0}, {50, 0}, {240, 45}, {330, 0}}, Curve{{0, 0}, {50, 0}, {125, -70}, {235, 165}, {340, 0}}},  // a corkscrew that comes undone one way and then the other
-        {830, 1010, Curve{{0, 0}, {60, 0}, {240, 60}, {340, 0}}, 0.0, 0.0, Curve{{0, 0}, {45, 0}, {150, 165}, {260, 165}, {340, 0}}},  // a tube
-        {960, 1120, Curve{{0, 0}, {60, 0}, {140, 165}, {210, 120}, {300, 0}}},        // over the top once more, right before the finish
-        {1125, 1230, Curve{{0, 80}, {90, 80}, {200, 0}}},                             // and past it a wall that stays up
-    };
-    // Underfoot: how far the land still tips from one spot to the next, back to level at the end of each group.
-    const auto wave = [&](double x, double long_, double steep) {
-        l.folds.push_back({x, x + long_ / 2, steep});
-        l.folds.push_back({x + long_ / 2, x + long_, -steep});
-    };
-    const auto lean = [&](double x, double over, double degrees) { l.folds.push_back({x, x + over, 0.0, degrees}); };
-    wave(200, 50, 7);
-    wave(255, 50, 8);
-    lean(330, 45, 9);
-    lean(400, 60, -18);
-    lean(485, 45, 9);
-    wave(560, 46, 9);
-    lean(615, 40, -10);
-    lean(680, 60, 20);
-    lean(760, 45, -10);
-    wave(815, 44, 9);
-    wave(865, 44, -9);
-    l.swells = {{120, 700, 95, 13, 0.8}, {760, 1300, 80, 15, 1.0}};
+    // The rest of the mountain stands up on end.
+    Fold wall{80, 420};
+    wall.rise = Curve::through({{420, 0}, {460, 9}, {500, 27}, {580, 72}, {620, 91}, {670, 100}});
+    // It comes over the top, all the way back above where the ride began, and twists until its trees point up again.
+    Fold over{620, 960};
+    over.rise = Curve::through({{960, 0}, {1000, 8}, {1040, 25}, {1110, 58}, {1150, 73}, {1200, 80}});
+    over.bank = Curve::through({{1180, 0}, {1240, 14}, {1320, 52}, {1440, 128}, {1520, 166}, {1580, 180}});
+    // The sides come up until they meet overhead.
+    Fold tube{1270, 1610};
+    tube.curl = {{1620, 0}, {1760, 350}, {1950, 350}, {2080, 0}};
+    l.folds = {wall, over, tube};
 
-    for (double x : {30.0, 190.0, 350.0, 600.0, 830.0}) l.gate(x);
-    l.sections = {{0, "The far end stands up", "Look up. It rides like normal snow, so trust your feet."},
-                  {190, "Over your head", "Small rollers now. Soak them up with your knees."},
-                  {330, "It leans", "The hill tips to one side, then the other. Hold a light uphill edge."},
-                  {600, "Corkscrew", "It leans again, a bit more this time. Wait for it."},
-                  {815, "The tube", "Two big rollers on the way in."},
-                  {960, "Flat again", "Mostly."}};
+    for (double x : {80.0, 420.0, 620.0, 960.0, 1270.0, 1620.0}) l.gate(x);
+    l.sections = {{0, "A quiet mountain", "Nice and mellow up here. Listen for it."},
+                  {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
+                  {420, "On end", "It rides like any other slope. Just don't look down."},
+                  {960, "Over the top", "You're about to be upside down. Ride it like normal."},
+                  {1180, "The twist", "Watch the snow, not the sky."},
+                  {1620, "The tube", "Carve up the walls if you want, but don't get greedy."},
+                  {2080, "Out again", "Easy now, you're through."}};
     return l;
 }
 

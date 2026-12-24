@@ -593,7 +593,7 @@ void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>
 	}
 }
 
-void AScenery::Bend(const board::Folding& Fold, double X)
+void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 {
 	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
 	if (!Shared || (Fold.empty() && !bBent))
@@ -610,7 +610,7 @@ void AScenery::Bend(const board::Folding& Fold, double X)
 		{
 			Names.Add(FName(*FString::Printf(TEXT("Fold%d"), Index)));
 		}
-		const float* Row = Fold.rows(X);
+		const float* Row = Fold.rows(X, Y);
 		for (int32 Index = 0; Index < Names.Num(); ++Index, Row += 4)
 		{
 			Values->SetVectorParameterValue(Names[Index], FLinearColor(Row[0], Row[1], Row[2], Row[3]));

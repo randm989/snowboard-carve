@@ -992,7 +992,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Up = FMath::Lerp(Up, ToUnreal(State.up), 1.0 - FMath::Exp(-DeltaSeconds / 0.05)).GetSafeNormal();
 	SetActorLocationAndRotation(Position, FRotationMatrix::MakeFromXZ(ToUnreal(State.heading), Up).ToQuat());
 
-	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres);
+	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres, Position.Y / ToCentimetres);
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
@@ -1078,12 +1078,13 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
 	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
 	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
+	const double Quake = bUp ? Sound->GetShaking() : 0.0;
 	const double Thump = Course->GetBlasts().thump; // dynamite
-	const double Rumble = FMath::Max(FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt), 0.8 * Thump) * Ui.settings.rumble;
+	const double Rumble = FMath::Max(FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt), FMath::Max(0.15 * Quake, 0.8 * Thump)) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max3(0.7 * Nose, 0.5 * Jolt, Thump) * Ui.settings.rumble, Rumble);
+	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(FMath::Max3(0.7 * Nose, 0.5 * Jolt, 0.4 * Quake), Thump) * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

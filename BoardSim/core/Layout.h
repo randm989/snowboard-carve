@@ -128,18 +128,20 @@ struct Path {
     Surface snow = surfaces::groomed;
 };
 
-// A stretch of the hill, x0 to x1, that bends as a whole and takes everything beyond it along; see Fold.h. Each angle is
-// how far it bends from its start to its end, in degrees, for someone who still has that many metres to go to the
-// start. What is left of it at 0 stays for good: that is what they ride over, so keep it small.
+// One slow move of the land from one lasting shape to the next; see Fold.h. It begins when the rider passes `from` and
+// has settled when they reach `to`. The angles say how the land then lies at every metre down the hill, on top of its
+// own pitch and on top of what earlier moves have made of it. They stay, and are ridden, so make them something a person
+// can ride, and have them start from nothing after `to`: nobody has the snow moved from under them.
 struct Fold {
-    double x0, x1;
-    Curve rise{0.0};              // positive stands the land beyond on end, 180 lays it over the rider's head
-    Curve twist{0.0};             // positive falls away to the right
-    Curve swing{0.0};             // positive goes off to the right
-    Curve curl{0.0};              // rolls the land up from its sides, at most in the middle; 180 closes a tube 440 m round
+    double from, to;
+    Curve turn{0.0};              // which way it goes, degrees. More than 360 winds it round over itself
+    Curve rise{0.0};              // degrees of climb
+    Curve bank{0.0};              // positive falls away to the right
+    Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
+    // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
+    // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
+    bool heavy = false;
 };
-// Waves that run up through the land toward the rider and die away before they arrive.
-struct Swell { double x0, x1, length, steep, speed = 1; };  // steep in degrees, speed in metres a wave comes for each one ridden
 
 struct Layout {
     double length = 400;          // the finish line
@@ -172,8 +174,7 @@ struct Layout {
     std::vector<Section> sections;
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
-    std::vector<Fold> folds;
-    std::vector<Swell> swells;
+    std::vector<Fold> folds;      // with any, the land is a strip that hangs in the air and can be wound up. One after another
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
 
     // A pair of poles either side of the line at x.
