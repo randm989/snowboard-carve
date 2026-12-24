@@ -229,6 +229,8 @@ public:
     // A foot, or anything else that presses straight down and leaves: an oval lying along yaw.
     // Pressing the same print again changes nothing.
     void print(double x, double y, double yaw, double halfLong, double halfWide, double depth, const Course& course) {
+        double z = 0;
+        if (!course.paths.empty() && course.paths.top(x, y, 1e9, z)) return;  // tracks are kept by x and y, and this would show on the path under the hill too
         const double loose = course.surfaceAt(x, y).loose, c = std::cos(yaw), s = std::sin(yaw);
         if (loose <= 0) return;
         const double r = std::max(halfLong, halfWide) + cell / 2;

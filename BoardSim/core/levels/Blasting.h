@@ -25,7 +25,7 @@ inline Layout blasting() {
     tunnel.turn = {{0, 0}, {10, 0}, {28, 11}, {52, -9}, {70, 0}};
     tunnel.flat = {{0, 4.2}, {14, 2}, {24, 1.6}, {60, 1.6}, {76, 2.4}};
     tunnel.radius = 3;
-    tunnel.left = tunnel.right = {{0, 180}, {71, 180}, {74.5, 60}, {76, 40}};
+    tunnel.left = tunnel.right = {{0, 180}, {73.5, 180}, {75.5, 60}, {76, 40}};
     l.paths = {tunnel};
 
     l.sections = {{0, "Fire in the hole", "Patrol's blasting today. Crossed poles mean it's about to blow."},
