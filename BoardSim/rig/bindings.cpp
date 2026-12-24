@@ -16,6 +16,7 @@
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
+#include "../core/Caked.h"
 #include "../core/Riders.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -29,6 +30,7 @@ static Snow snow;
 static SoundFeel sound;
 static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
+static rider::Caked caked;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
@@ -409,6 +411,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    caked.update(animator, sim.s, *course, snow, dt);
     animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -417,6 +420,18 @@ EXPORT(pose) const double* pose(double dt) {
     }
     return bonesOut;
 }
+// Snow stuck to the rider, core/Caked.h: where and how far round, four numbers a patch, and how much is on each.
+EXPORT(cakedCount) int cakedCount() { return rider::patchCount; }
+EXPORT(cakedWhere) const float* cakedWhere() {
+    static float where[rider::patchCount * 4];
+    for (int i = 0; i < rider::patchCount; ++i) {
+        const rider::Patch& p = rider::patches[i];
+        const double v[] = {p.at.x, p.at.y, p.at.z, p.reach};
+        std::copy(std::begin(v), std::end(v), where + i * 4);
+    }
+    return where;
+}
+EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
 static std::vector<uint8_t> given;
 static std::vector<float> many;
