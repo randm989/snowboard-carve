@@ -47,8 +47,8 @@ struct RidersTuning {
     double far = 150, farther = 270;  // and where new ones begin, out of the way
     double curious = 9;               // m within which a resting rider looks at the player
     double bump = 0.75;               // m between two riders who touch
-    double hard = 4.0;                // m/s between them that knocks somebody over
-    double firm = 5.5, firmEasy = 8;  // and the player, who keeps their feet more easily, most of all on the easy runs
+    double hard = 4.0 * ridePace;                // m/s between them that knocks somebody over
+    double firm = 5.5 * ridePace, firmEasy = 8 * ridePace;  // and the player, who keeps their feet more easily, most of all on the easy runs
     double wobble = 0.5;              // rad/s that a brush tips the player by, at most
     double room = 5;                  // m that people try to leave beside the player's way
     double live = 30;                 // m from the camera within which shadows are cast and not laid flat
@@ -744,8 +744,10 @@ private:
         if (--p.tick < 0) {
             p.tick = 3;
             const double t = 4 * dt, x = s.pos.x, want = p.wantsStop ? 0 : ridePace * (p.pupil ? keepUp(p) : speedOf(p));
-            double v = length(s.vel);
-            v = std::max(0.0, v + clamp(want - v, -2.5 * t, 1.6 * t));
+            // Over the ground as seen from above. The length down the slope is more, and stepping that far
+            // each time would make them faster at every step.
+            double v = flat(s.vel);
+            v = std::max(0.0, v + clamp(want * s.up.z - v, -2.5 * t, 1.6 * t));
             const double side = (lane(p, x + 1) - lane(p, x - 1)) / 2 + clamp((lane(p, x) - s.pos.y) / 8, -0.5, 0.5);
             const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
             const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);

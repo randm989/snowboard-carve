@@ -143,6 +143,7 @@ The designer wants carving to be hard, because that is what makes it rewarding.
 - Early on, touching nothing got you down four of the levels every time, *faster* than riding properly.
 - A simulated beginner who followed the lesson text word for word got stuck on 7 of the first 14 lessons, so the wording was rewritten (`e937382`).
 - When other people were added to the hill, the best scripted rider went from always finishing the Bunny Hill to 78%. Now others move out of the way, and a light brush is only a wobble. The rule became that a fall should be your own doing (`73a7247`).
+- Other people far away glide along their line instead of riding for real. Their speed was measured down the slope but spent across the map, so every step made them slightly faster. Starting over cleared them away, but going back to a saved spot kept them, so after a few returns they shot past. In a test one reached 436 m/s. The tests had only looked at falls and collisions, never at how fast anybody went.
 
 **What the scripted riders got wrong.** For a while they reported that good riders could not finish several levels. The levels were fine. The test rider was bad at riding.
 

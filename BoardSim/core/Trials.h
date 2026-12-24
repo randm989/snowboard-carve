@@ -51,6 +51,7 @@ struct Trials {
         t.noseGive = w ? now.noseGive : 0;
         t.noseSoaks = w ? now.noseSoaks : 0;
         t.pace = on[Speed] ? now.pace : 1;
+        t.balance = on[Speed] ? now.balance : 0.476;  // a quarter faster there is a little less time to fall over
         t.lowSoaks = on[Stance] ? now.lowSoaks : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
     }

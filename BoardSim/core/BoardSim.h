@@ -100,7 +100,7 @@ struct Tuning {
     double lowReach = 0.30;       // the most of it that bent legs have room for, in g
     double lowFeels = 0.40;       // how long until a new push is through to the body, s
     double lowTime = 0.5;         // how long a rider takes to get down for the speed, s
-    double balance = 0.476;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
+    double balance = 0.465;      // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
     double reflexes = 0.35;       // the same for one who touches nothing
     double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
     double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s
