@@ -268,7 +268,7 @@ private:
         // Shared pieces of lessons that come once for each edge.
         static const auto stand = [](const Seen& v) { return v.uphill && v.edge > 0.15 && v.speed < 0.4 ? 1.0 : 0.0; };
         static const auto standFix = [](const Seen& v) -> const char* {
-            return !v.uphill || v.across < 0.9 ? "Nose is dropping. Press your {edge} and {turn} to bring it back across." : v.edge < 0.15 || v.speed > 0.5 ? "More weight on your {edge} until you stop." : "Keep that weight on. Let it settle."; };
+            return !v.uphill || v.across < 0.9 ? "Nose is dropping. Press your {edge} and {turn} to bring it back across." : v.edge < 0.15 || v.speed > 0.5 ? "More weight on your {edge} until you stand still." : "Keep that weight on. Let it settle."; };
         static const auto slip = [](const Seen& v) { return sideways(v) && v.edge > -0.02 && v.speed > 0.3 && v.speed < 3 ? v.downhill : 0.0; };
         static const auto slipFix = [](const Seen& v) -> const char* {
             return !v.uphill || v.across < 1.15 ? v.edge < 0.08 ? "Nose is dropping. Lightly press your {edge} and {turn} to bring it back." : "Nose is dropping. {Turn} to bring it back across."
@@ -460,7 +460,7 @@ private:
                [](const Seen&) -> const char* { return "Stand centered for now. Let the stick go."; }},
               {"Now your back foot {rear}.", "Now press your back foot and lift the front: {rear}.", Heel, 0.5, true, [](const Seen& v) { return v.rear > 0.6 ? 1.0 : 0.0; },
                [](const Seen&) -> const char* { return "More weight on your back foot: {rear}."; }},
-              {"Stay back. The nose soaks it up.", "Stay back and ride flat. The light nose floats over the bumps.", Heel, 25, false,
+              {"Stay back. The nose soaks it up.", "Stay back and stand flat. The light nose floats over the bumps.", Heel, 25, false,
                [](const Seen& v) { return v.rear > 0.6 ? v.speed : 0.0; },
                [](const Seen& v) -> const char* { return v.rear < 0.65 ? "More weight on your back foot: {rear}." : std::fabs(v.edge) > 0.12 ? "Take the weight off your feet." : nullptr; }, 0, 0, false, true},
               {"Keep your weight back. {Turn}. It comes slow.", "Still on your back foot, lightly press your {edge} and {lean}, then {turn}. Give it a second.", Heel, 0, false,
