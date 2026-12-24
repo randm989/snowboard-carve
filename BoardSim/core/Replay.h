@@ -15,6 +15,8 @@ struct Moment {
     static constexpr int perSecond = 120; // ticks, the steps of the simulation
     static constexpr uint32_t longest = 0xffffff;  // ticks that fit, nearly 39 hours
 
+    static constexpr int onLift = 7;  // in the place of a fall: in a chair, or on the way into one, which is then told instead of the strain
+
     uint32_t tick = 0;
     State s;             // what a drawing needs; the rest is left at rest
     double twist = 0;    // the shoulders lead a twist, so the body needs it too
@@ -28,14 +30,15 @@ struct Moment {
         Bytes b{};
         uint8_t* p = b.data();
         put(p, tick, 3);
-        *p++ = uint8_t(int(s.fall) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | s.rising << 7);
+        const bool lift = s.chair >= 0 && s.fall == Fall::None;  // seven is no fall, and says so
+        *p++ = uint8_t((lift ? onLift : int(s.fall)) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | (lift ? s.seated : s.rising) << 7);
         for (double v : {s.pos.x, s.pos.y}) put(p, whole(v * 100, 0x7fffff), 3);
         put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | whole(s.rut * rutSteps, 31) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
         for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
             put(p, whole(v, 127), 1);
-        for (double v : {s.skid * 255, s.strain * 100, s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
+        for (double v : {s.skid * 255, lift ? s.chair : s.strain * 100, lift ? s.seatSide > 0 : s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
         return b;
     }
     // Any 36 bytes make a moment that is safe to draw, so it can come from a stranger.
@@ -44,7 +47,9 @@ struct Moment {
         State& s = m.s;
         m.tick = uint32_t(take(p, 3)) & longest;
         const int flags = *p++;
-        s.fall = Fall(std::min(flags & 7, int(Fall::OverNose)));
+        const bool lift = (flags & 7) == onLift;
+        s.fall = lift ? Fall::None : Fall(std::min(flags & 7, int(Fall::OverNose)));
+        s.seated = lift && flags >> 7 & 1;
         s.airborne = flags >> 3 & 1;
         s.travel = flags >> 4 & 1 ? -1 : 1;
         m.goofy = flags >> 5 & 1;
@@ -76,6 +81,7 @@ struct Moment {
         s.strain = *p++ / 100.0;
         s.load = *p++ / 2.5;
         s.sink = *p++ / 400.0;
+        if (lift) { s.chair = int(std::lround(s.strain * 100)); s.seatSide = s.load > 0 ? 1 : -1; s.strain = 0; s.load = s.airborne ? 0 : 9.81; }
         m.finish();
         return m;
     }

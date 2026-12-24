@@ -8,6 +8,7 @@
 #include "GameUi.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
+#include "LiftRide.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RiderPose.h"
@@ -106,6 +107,12 @@ private:
 	/** Paper over the picture until the game is lit and, for a guest, the host's hill is there. */
 	void CoverStart(double DeltaSeconds);
 	void ReadInput(double DeltaSeconds);
+	/** The rest of a step while the lift has the rider. False when it hasn't. */
+	bool StepLift(double Now);
+	/** Hands the chairs' clock to whatever draws or hears them. Blend is as for Pose. */
+	void ShowLift(double Blend);
+	/** Everybody who rides together sees the same chairs. */
+	void AgreeOnLift(double Now);
 	void Pose(double DeltaSeconds, double Blend);
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
 	void SendFeel(double DeltaSeconds);
@@ -135,6 +142,8 @@ private:
 	double RumbleWait = 0.0;
 	bool bFellBefore = false;
 	TUniquePtr<FRideTogether> Together;
+	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
+	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
 	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
 	double CoveredFor = 0.0;

@@ -65,6 +65,7 @@ void ARiders::Clear()
 	KeepLines();
 	Hill = nullptr;
 	Riders.Reset();
+	Beside.Reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
 	Cast->SetCastShadow(false);
@@ -183,6 +184,32 @@ void ARiders::StepFriends(board::Company& Friends, board::Snow& Snow, double Now
 	}
 }
 
+void ARiders::Moved(const board::State& State)
+{
+	if (Riders)
+	{
+		Riders->restored(State);
+	}
+}
+
+void ARiders::PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds)
+{
+	if (!Lift.companion() || !Hill)
+	{
+		Beside.Reset();
+		return;
+	}
+	if (!Beside)
+	{
+		Beside = MakeUnique<rider::Animator>();
+		Beside->lively = false;
+	}
+	board::Input Theirs;
+	BesideState = Lift.companionState(*Hill, Theirs, BesideSeed);
+	Beside->goofy = board::LiftRide::goofy(BesideSeed);
+	Beside->update(BesideState, Theirs, Tuning, DeltaSeconds, false, Hill);
+}
+
 void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend)
 {
 	if (!Riders)
@@ -194,6 +221,10 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	if (Friends)
 	{
 		Friends->draw(*Riders, Snow, *Hill, From, Ahead, DeltaSeconds, Blend);
+	}
+	if (Beside)
+	{
+		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Riders->events.clear(); // voices will be chosen from these

@@ -82,6 +82,8 @@ struct RideView {
     const board::StickLean* stick = nullptr;     // which way the lean stick leans
     const board::RideCamera* camera = nullptr;   // what the ride is seen through, for names over friends
     bool spot = true;                            // there is a saved spot to go back to
+    bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
+    double skip = 0, cover = 0;                  // how strongly to offer the way straight to the top, and how much bare paper lies over the ride, 0..1
 };
 
 struct Commands {
@@ -91,6 +93,7 @@ struct Commands {
     bool getUp = false;           // off the snow, where they lie
     bool back = false;            // to the saved spot, or as restart when there is none
     bool saveSpot = false, quit = false;
+    bool skip = false;            // straight to the top of the lift
     bool settingsChanged = false; // apply `settings` and store `save()`
     enum Friends { NoChange, Host, Join, Invite, GoTo, Leave };
     int friends = NoChange;       // and with whom, by the id in FriendsView
@@ -230,6 +233,7 @@ public:
             for (size_t i = 0; i < friends_.here.size(); ++i) if (friends_.here[i].id == ride.friends->here[i].id) { friends_.here[i].head = ride.friends->here[i].head; friends_.here[i].there = ride.friends->here[i].there; }
         rows_.clear();
         if (veil_ > 0 && screen_ != Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
+        if (ride.cover > 0) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, ride.cover));  // on the way to the top of a lift
         if (screen_ == Ride) drawRide(ride);
         else drawMenu(ride);
         if (veil_ > 0 && screen_ == Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.6)));
@@ -684,7 +688,7 @@ private:
         if (press) { holding_ = 1e-3; if (down && !s.rising) out.getUp = true; }
         else if (holding_ > 0) holding_ = (in.held & Circle) || in.holding ? holding_ + dt : 0;
         const bool held = holding_ >= holdFor;
-        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) jump_ = !down && !(over && confirm);
+        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) { jump_ = !down && !(over && confirm) && !ride.lifted; out.skip = ride.lifted; }
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
@@ -695,7 +699,7 @@ private:
         if (!l && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) again = true;
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
-        if ((in.pressed & Square) || has(in, "F")) out.saveSpot = true;
+        if (((in.pressed & Square) || has(in, "F")) && !ride.lifted) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }
         // Another camera, without leaving the ride.
         cameraSince_ += dt;
@@ -763,6 +767,7 @@ private:
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), side, remark, 20, 320, 1 - rise(cameraSince_, 2, 2.5));
         else if (trialSince_ < 2.5) strip(std::string(board::Trials::about(trial_).name) + (settings.trials.on[trial_] ? ": on" : ": off"), side, remark, 20, 320, 1 - rise(trialSince_, 2, 2.5));
         else if (leanSince_ < 2.5) strip(std::string("Lean: ") + leanName(), side, remark, 20, 320, 1 - rise(leanSince_, 2, 2.5));
+        else if (ride.skip > 0) strip(key("cross", settings.keys[int(Action::Jump)].c_str()) + " skip to the top", side, remark, 20, 320, ride.skip);
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 

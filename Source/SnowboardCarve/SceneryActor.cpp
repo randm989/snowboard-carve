@@ -385,7 +385,7 @@ void AScenery::AddShapes(bool bLive)
 void AScenery::MoveChairs()
 {
 	TArray<FTransform> Places;
-	const double Seconds = LiftSeconds = GetWorld()->GetTimeSeconds();
+	const double Seconds = LiftSeconds = LiftClock;
 	for (int32 Index = 0; Index < Around->chairCount(); ++Index)
 	{
 		Places.Add(ToTransform(Around->chairAt(Index, Seconds)));
@@ -492,7 +492,7 @@ void AScenery::Tick(float DeltaSeconds)
 		SendShade();
 	}
 	ChairWait -= DeltaSeconds;
-	if (Around && Chairs && ChairWait <= 0.0f)
+	if (Around && Chairs && (bLiftRide || ChairWait <= 0.0f))
 	{
 		ChairWait = ChairStep;
 		MoveChairs();

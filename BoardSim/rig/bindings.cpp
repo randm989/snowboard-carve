@@ -13,6 +13,7 @@
 #include "../core/Lessons.h"
 #include "../core/Models.h"
 #include "../core/Life.h"
+#include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
@@ -51,6 +52,8 @@ static int built = 0;                  // counts the courses made, so the page k
 static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
 static RideCamera camera;
+static LiftRide lift;
+static rider::Animator besideMe;       // whoever shares the chair
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
 static std::unique_ptr<Life> life;
@@ -67,6 +70,7 @@ static void raise(CourseId id, double steepness) {
     steep = steepness;
     ghosts.over();
     pretend.reset();
+    lift.cancel();
     course = std::make_unique<Course>(id, steepness);
     life.reset();  // these read the scenery
     riders.reset();
@@ -81,6 +85,7 @@ static void raise(CourseId id, double steepness) {
     ++built;
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
+    lift.cancel();
     const Ground g = course->sample(x, y);
     const Vec3 along = onPlane(heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), speed);
@@ -127,6 +132,7 @@ static void chooseCourse(int number) { lessons.leave(); raise(CourseId(number - 
 static void chooseLesson(int i) { lessons.choose(i); resetRide(); }
 static void returnToSpot() {
     if (!spots.goBack(wholeRide())) { resetRide(); return; }
+    lift.cancel();
     const Ground g = course->beneath(sim.s.pos);
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
@@ -166,6 +172,7 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
+    lift.look(camera, sim.s.pos, *course, dt);
     const double v[] = {camera.eye.x, camera.eye.y, camera.eye.z, camera.target.x, camera.target.y, camera.target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
@@ -194,8 +201,61 @@ EXPORT(rideItself) void rideItself(double offset) {
         scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
     }
 }
+// The rest of a step while the chairlift has the rider.
+static bool onLift(const Input& asked) {
+    const bool was = lift.on();
+    if (pretend) company.seats(lift.friends); else lift.friends.clear();
+    if (!lift.step(sim.s, asked, menu.settings.goofy, sim.tune, *course, 1.0 / 120)) return false;
+    if (!was) { finish = 0; ghosts.over(); coach.reset(); advice.clear(); scripted = nullptr; besideMe.reset(); }
+    hands = lift.hands();
+    if (lift.jumped()) { snow.reset(sim.s.pos); life->restored(); riders->restored(sim.s); facing = sim.s.vel; camera.restart(sim.s, facing, *course); }
+    if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); hands = {}; }
+    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
+    snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
+    riders->nudge = 0;
+    riders->struck = false;
+    sinceStart += 1.0 / 120;
+    company.liftClock = lift.clock;
+    if (pretend) {
+        pretend->step(sim.s, company, sinceStart, 1.0 / 120);
+        company.step(sinceStart, 1.0 / 120, *course, *riders, snow);
+    }
+    sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
+    for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
+    return true;
+}
+EXPORT(liftTime) double liftTime() { return lift.clock; }  // for everything that draws or hears the chairs
+EXPORT(liftState) const double* liftState() {  // for tests: the stage, the chair, whether somebody shares it, the fade
+    const double v[] = {double(lift.stage()), double(lift.chair()), double(lift.companion()), lift.fade()};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+EXPORT(liftGate) const double* liftGate(int i, double up, double aside) {  // for films and tests: a spot by a lift, and the way down it. Zeroes when there is none
+    std::fill(out, out + 6, 0.0);
+    if (size_t(i) >= course->lifts().size()) return out;
+    const Lift& l = course->lifts()[size_t(i)];
+    const double v[] = {l.xAt(up, aside), l.yAt(up, aside), -l.ux, -l.uy, l.length, double(l.open)};
+    std::copy(std::begin(v), std::end(v), out);
+    return out;
+}
+// For films and tests: a scripted rider down the level and on into the lift beside its end.
+EXPORT(rideToLift) void rideToLift() {
+    if (course->mountain || course->lifts().empty()) return;
+    const Lift& l = course->lifts()[0];
+    PilotOptions o;
+    o.lane = [&l](double x) {
+        const double t = std::max(0.0, std::min(1.0, (x - course->length + 45) / 65)), way = t * t * (3 - 2 * t);
+        const double up = (x - l.bx) / l.ux;  // the lane runs a little askew
+        return course->trackCentre(x) * (1 - way) + l.yAt(up, Lift::apart / 2) * way;
+    };
+    auto p = std::make_shared<Pilot>(*course, skills::expert, 9, o);
+    scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
+}
+EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double speed) { place(x, y, {wx, wy, 0}, speed); partway = true; facing = sim.s.heading; riders->restored(sim.s); animator.reset(); stick.reset(facing); }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore) {
     menu.trials().apply(sim, stick, snow, animator);
+    if (lessons.current() < 0 && onLift({lean, left, right, twist, fore, false})) return;
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
@@ -542,6 +602,7 @@ static ui::RideView rideView() {
     v.stick = &stick;
     v.camera = &camera;
     v.spot = spots.any();
+    v.lifted = lift.on(); v.skip = lift.hint(); v.cover = lift.fade();
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {
@@ -599,6 +660,8 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
+    if (menu.paused() && !lift.on()) lift.clock += dt;  // the chairs behind the menus keep going, unless somebody sits in one
+    if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
     if (c.course > 0 && c.course <= levelCount) chooseCourse(c.course);
@@ -722,12 +785,22 @@ EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; 
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);
     life->update(sim.s, snow, dt);
+    life->emptyChair = lift.companionChair();
     life->draw(snow, liftSeconds);
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
 EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, double wy, double wz, double dt) {
     riders->draw(snow, {x, y, z}, {wx, wy, wz}, dt);
     company.draw(*riders, snow, *course, {x, y, z}, {wx, wy, wz}, dt);
+    if (lift.companion()) {
+        Input theirs;
+        int seed;
+        const State s = lift.companionState(*course, theirs, seed);
+        besideMe.lively = false;
+        besideMe.goofy = LiftRide::goofy(seed);
+        besideMe.update(s, theirs, sim.tune, dt, false, course.get());
+        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
+    }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
     riders->events.clear();  // nobody speaks yet
 }

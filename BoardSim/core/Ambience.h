@@ -104,13 +104,13 @@ public:
         want[Breeze] = air * (0.25 + 0.75 * high) * (0.55 + 0.45 * gust) * (1 - 0.75 * woods) * (1 + (open > 0 ? 0.7 : 0.5) * open);
         want[Breeze] = std::min(1.0, want[Breeze] + 0.2 * std::max(0.0, open) * rise(length(s.vel), 5, 20));  // riding along a ridge, into it
         want[Pines] = air * woods * (0.3 + 0.7 * gust * gust) * (1 - 0.4 * rise(woods, 0.6, 1));  // deep in, the wind stays up in the tops
-        want[Lift] = 0;
+        want[Bed::Lift] = 0;
         if (scenery.chairCount() > 0) {
-            const std::vector<Placement>& towers = scenery.placements[Scenery::Tower];
-            const double along = std::max(0.0, std::max(towers.front().x - s.pos.x, s.pos.x - towers.back().x)), across = Scenery::liftY() - s.pos.y;
-            const double off = std::hypot(along, across);
-            want[Lift] = near(off, 110) * hush() * (1 - 0.5 * woods);
-            liftPan = panOf(Vec3{along, across, 0});
+            const board::Lift& lift = nearestLift(s.pos);
+            const double up = std::max(0.0, std::min(lift.length, lift.upOf(s.pos.x, s.pos.y)));
+            const Vec3 to{lift.xAt(up, 0) - s.pos.x, lift.yAt(up, 0) - s.pos.y, 0};
+            want[Bed::Lift] = near(std::hypot(to.x, to.y), 110) * hush() * (1 - 0.5 * woods);
+            liftPan = panOf(to);
             if (!menu) passTowers(s.pos, liftSeconds);
         }
         liftWas_ = liftSeconds;
@@ -197,17 +197,22 @@ private:
     void passTowers(const Vec3& from, double liftSeconds) {
         const double gone = liftSeconds - liftWas_;
         if (gone <= 0 || gone > 0.2) return;
-        const Placement* tower = nullptr;
-        for (const Placement& t : scenery.placements[Scenery::Tower]) if (!tower || std::fabs(t.x - from.x) < std::fabs(tower->x - from.x)) tower = &t;
+        const board::Lift& lift = nearestLift(from);
+        const board::Lift::Tower* tower = nullptr;
+        for (const board::Lift::Tower& t : lift.towers) if (!tower || std::hypot(t.x - from.x, t.y - from.y) < std::hypot(tower->x - from.x, tower->y - from.y)) tower = &t;
         const Vec3 to{tower->x - from.x, tower->y - from.y, 0};
         const double loud = near(std::hypot(to.x, to.y), 130) * 1.4 * hush() * room_;
         if (loud < 0.02) return;
-        for (int i = 0; i < scenery.chairCount(); ++i) {
-            const Placement chair = scenery.chairAt(i, liftSeconds);
-            if (chair.yaw == 0) continue;
-            const double a = scenery.chairAt(i, liftWas_).x - tower->x, b = chair.x - tower->x;
-            if (a * b <= 0 && a != b && std::fabs(a - b) < 1) say(Clack, std::min(1.0, loud), panOf(to), random(0.93, 1.07));
+        const double at = lift.boards(0) + board::Lift::apart * 3.14159265 / 2 + lift.upOf(tower->x, tower->y);  // along the loop, on the way up
+        for (int i = 0; i < lift.chairs; ++i) {
+            const double a = lift.alongAt(i, liftWas_) - at, b = lift.alongAt(i, liftSeconds) - at;
+            if (a < 0 && b >= 0 && b - a < 3) say(Clack, std::min(1.0, loud), panOf(to), random(0.93, 1.07));
         }
+    }
+    const board::Lift& nearestLift(const Vec3& from) const {
+        const std::vector<board::Lift>& all = course.lifts();
+        const auto off = [&](const board::Lift& l) { const double up = std::max(0.0, std::min(l.length, l.upOf(from.x, from.y))); return std::hypot(l.xAt(up, 0) - from.x, l.yAt(up, 0) - from.y); };
+        return *std::min_element(all.begin(), all.end(), [&](const board::Lift& a, const board::Lift& b) { return off(a) < off(b); });
     }
 
     // A little snow slides off a branch close by, now and then, for somebody quiet enough to hear it.

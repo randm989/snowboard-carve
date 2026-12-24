@@ -23,6 +23,8 @@ public:
         Vec3 before;  // where they were a step ago
     };
 
+    double liftClock = 0;  // the time of the chairs, from the host. Theirs are the same to within a few tenths of a second
+
     void clear() { all_.clear(); }
     void leave(int who) { all_.erase(who); }
     // The colour somebody goes by, from Scarves.h. It can be told before they turn up.
@@ -95,6 +97,7 @@ public:
             m.before = m.ride.state().pos;
             m.ride.step(now, dt, &course);
             if (!m.ride.here()) continue;
+            if (m.ride.state().seated) m.ride.hold(seatNear(course, m.ride.state()));
             const State& s = m.ride.state();
             if (m.ride.moved()) { m.wake = {}; m.limbs.clear(); m.sink = 0; m.body.reset(); m.before = s.pos; }
             Ground g = course.sample(s.pos.x, s.pos.y);
@@ -131,7 +134,26 @@ public:
         }
     }
 
+    // Everybody who is in a chair or has picked one, for LiftRide.
+    template <class Seat> void seats(std::vector<Seat>& all) const {
+        all.clear();
+        for (const auto& m : all_) if (m.second.ride.here() && m.second.ride.state().chair >= 0) { const State& s = m.second.ride.state(); all.push_back({s.chair, s.seatSide, s.pos}); }
+    }
+
 private:
+    // Seen late, they would hang beside their chair, so they go in the one that is nearest here.
+    Vec3 seatNear(const Course& course, const State& s) const {
+        Vec3 best = s.pos;
+        double least = 9;
+        for (const Lift& l : course.lifts()) {
+            if (std::fabs(l.asideOf(s.pos.x, s.pos.y)) > 6) continue;
+            for (int i = 0; i < l.chairs; ++i) {
+                const Vec3 at = Lift::boardUnder(l.chairAt(i, liftClock), s.seatSide);
+                if (length(at - s.pos) < least) { least = length(at - s.pos); best = at; }
+            }
+        }
+        return best;
+    }
     static constexpr double apart = 3;     // m between friends who start together
     std::map<int, Member> all_;
     std::map<int, int> dyes_;

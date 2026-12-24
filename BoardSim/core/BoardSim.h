@@ -227,6 +227,10 @@ struct State {
     double buried = 0;        // snow over the tip that leads, m
     double nosePush = 0;      // how hard that snow holds the board back, in g
     double foreStrain = 0;    // like strain, along the board
+    // In a chairlift (LiftRide.h). The ride itself never sets or reads these.
+    bool seated = false;
+    int chair = -1;           // of the nearest lift, from when somebody makes for it until they get off
+    int seatSide = 0;         // -1 or 1: which half of the chair, 1 is the side toward the right of whoever sits in it
 };
 
 class BoardSim {

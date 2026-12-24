@@ -82,6 +82,7 @@ void ALife::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (Life && Under)
 	{
+		Life->emptyChair = EmptyChair;
 		Life->draw(*Under, Scenery->GetLiftSeconds());
 		Under = nullptr;
 		Show(static_cast<int32>(Life->mesh.vertices.size()));
