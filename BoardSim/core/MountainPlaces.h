@@ -570,6 +570,7 @@ inline void Mountain::layPlaces() {
     places.clear();
     things.clear();
     solids.clear();
+    sheds.clear();
     openings_.clear();
     planted_.clear();
     cut_ = Wear{};

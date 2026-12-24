@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { hear, around, volume } from './sound.js';
+import { answer, hear, around, speak, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -597,6 +597,7 @@ function runFilm() {
 
 // The menus go first: they say whether the ride moves.
 const QUIET = new Array(HEARD).fill(0); QUIET[12] = QUIET[13] = 1; // no loops, at normal pitch
+const clicked = (room, rate, n) => { const at = sim.clicked(room, rate); return new Float32Array(sim.memory.buffer, at, n); };
 function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
@@ -609,6 +610,8 @@ function advance(dt) {
   if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
   around(doubles(sim.air(performance.now() / 1000, paused ? 1 : 0, dt), 82), own); // the wind goes on behind a menu
+  answer(doubles(sim.space(), 34).slice(), clicked);
+  speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.render(scene, camera); ui.draw(); }
