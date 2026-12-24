@@ -199,7 +199,7 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
 
-## 15. A park with somewhere to land
+## 16. A park with somewhere to land
 
 The first park's jumps landed on the flat, and the rider rightly folded. The big park answers that with three tabletops of 5, 9 and 12 m, two jumps up onto a box, and a halfpipe with 4.4 m walls. The legs give way at 6.5 g, which works out as a drop of about 1.5 m onto packed flat snow. A Swiss safety body recommends the same limit for easy park jumps, and we had not aimed for it. So each landing slopes away about as steeply as the rider comes down.
 
@@ -207,11 +207,21 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
 
-## 16. A jump button
+## 17. A jump button
 
 Hold it and the rider gets down, let go and they hop. Twist while it is held and the shoulders wind up against the board; let go and the body comes undone and spins. There is no trick code: the legs push on the snow, the body turns against a board that the snow holds, and whatever they have put in when the board leaves the ground is the jump. So one let go too late at a lip is small, deep snow swallows it, and on a metal box the feet have nothing to turn against and it hardly spins. All the way wound up it is a 180, and half way wound up lands sideways and catches an edge, without either being written down.
 
 What went wrong: an unfinished crouch carried through the air pushed off again by itself on landing.
+
+## 18. A quarter faster, and just as hard
+
+**What.** Every speed went up by 25 percent, and the camera came down and widens its lens as the ride speeds up.
+
+**Why.** The difficulty was right, but the ride did not feel fast.
+
+**How it works.** Raising speed alone would have changed everything else: the push in a turn grows with the square of speed, and jumps fly past their landings. So the hill, the snow and the board run on a clock that is a quarter quicker, and the rider's body stays on the real one. The lines and jumps are the old ones, ridden faster. Over 936 scripted rides, falls per km went from 0.93 to 0.99, and as many riders got down clean.
+
+**What went wrong.** One mistake stopped being a mistake: a skid stop without leaning was over before the rider had time to fall. The balance had to become about 2 percent stricter to bring that fall back.
 
 ## Say this carefully
 

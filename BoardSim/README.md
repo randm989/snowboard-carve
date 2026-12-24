@@ -45,6 +45,10 @@ Running along the board's length clears the heap, because the raised tips ride o
 
 `Tuning::balance` is the sideways upset a rider can absorb, and the one number to turn for how forgiving riding is. A rider working their lean or feet is `braced` and has all of it. In soft snow they have more, because the snow on both sides of a sunk board steadies it (`cradle`). One who does nothing has only `reflexes`, which fade with speed, so an idle rider glides down an even slope but is knocked over by the first bank.
 
+## Speed
+
+`Tuning::pace` (`ridePace`, 1.25) is how fast the ride runs against its slope. The hill, the snow, the board and flight work in the ride's own time, which passes that much quicker than the clock; the rider's feet, body and balance stay in real time. So every speed is 1.25 times what plain gravity gives, while lines, grip in g, jump arcs and stopping distances stay the same and only take 0.8 as long. Design shapes with 9.81 and pace 1. `State` is in real units outside `step`; `unhurried(state)` gives it in the ride's own time, for anything that reasons about edges and slopes at a speed.
+
 ## Surfaces
 
 Snow, ice, metal and rock share one set of equations. A `Surface` is four numbers: `glide` (friction along the board), `scrape` (friction sideways), `hold` (how well an edge can sink in and push) and `loose` (how much of it a sideways board can plough up). There is no metal case in the code. With `hold` at 0 a tilted board has only its scrape friction to push against and stands on one edge, so the rider loses their footing and the feet shoot out. Ice is a blend of groomed snow and metal, made with `mix`.

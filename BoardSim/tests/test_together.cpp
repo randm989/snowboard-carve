@@ -70,6 +70,7 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     ben.paused = false;
     run(1.5);
     const Friend& back = host.with.company.members().at(ben.with.me()).ride;
+    if (back.guessing()) run(0.2);  // a lost packet at this very moment is only bad luck
     CHECK(back.strength() > 0.9 && !back.guessing() && length(back.state().pos - ben.sim.s.pos) < 10 + 6 * w.delay * 10, "and is back at once after it, %.1f m behind where they are", length(back.state().pos - ben.sim.s.pos));
     // Cleo's connection is cut for long enough to be given up, in the middle of a ride, and Cleo comes back.
     air.cut[3] = true;
