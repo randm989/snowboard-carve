@@ -175,6 +175,13 @@ public:
         leaving_.clear();
     }
 
+    // Somebody stops to see whether the player is all right, and goes on after a while.
+    void stopFor(int id) {
+        Person* p = find(id);
+        if (p && p->pupil) p = find(p->leader);  // a class stops when its teacher does
+        if (p && p->doing == Doing::Ride && !p->inWoods) { p->wantsStop = true; p->swingTo = 0; }
+    }
+
     // After each step of the player's ride, with the same time step.
     void step(const State& s, const Tuning& ride, const Ground& ground, Snow& snow, double dt) {
         me_ = s;
