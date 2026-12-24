@@ -211,6 +211,14 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - Falls that are physics from the first instant, and getting up from wherever you land.
 - A version that runs without Unreal installed.
 
+## A level that no hill could be
+
+- Why: to see how far the physics goes when the ground stops being reasonable. Snow through the air, a tunnel, walls on end, a loop.
+- The board never knew about hills, only a point and a direction to stand on, so it rode walls and ceilings with no new physics. Everything around it did assume a hill: the camera, the stick, the falls, the drawing.
+- Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and still only holds between about 92 and 108 km/h.
+- Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
+- Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
+
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.

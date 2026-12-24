@@ -156,6 +156,35 @@ public:
     // Where the hill was dug away to let a path through.
     bool dug(double x, double y) const { return !paths.empty() && paths.open({x, y, bare(x, y)}); }
 
+    // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.
+    Paths::Sheet hillPiece(double x0, double x1, double y0, double y1, double step) const {
+        Paths::Sheet to;
+        const auto put = [&](double x, double y) {
+            const double e = 0.05, dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
+            to.corners.push_back({float(x), float(y), float(bare(x, y)), float(-dx * k), float(-dy * k), float(k), float(iceAt(x, y))});
+            return unsigned(to.corners.size() - 1);
+        };
+        const auto quad = [&](unsigned a, unsigned b, unsigned c, unsigned d) { for (unsigned i : {a, b, c, b, d, c}) to.indices.push_back(i); };
+        const int nx = std::max(1, int(std::ceil((x1 - x0) / step))), ny = std::max(1, int(std::ceil((y1 - y0) / step)));
+        const double wx = (x1 - x0) / nx, wy = (y1 - y0) / ny;
+        std::vector<char> gone;
+        for (int i = 0; i <= nx; ++i) for (int j = 0; j <= ny; ++j) { put(x0 + i * wx, y0 + j * wy); gone.push_back(dug(x0 + i * wx, y0 + j * wy)); }
+        const auto id = [&](int i, int j) { return unsigned(i * (ny + 1) + j); };
+        for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) {
+            const int open = gone[id(i, j)] + gone[id(i + 1, j)] + gone[id(i, j + 1)] + gone[id(i + 1, j + 1)];
+            if (open == 0) { quad(id(i, j), id(i, j + 1), id(i + 1, j), id(i + 1, j + 1)); continue; }
+            if (open == 4) continue;
+            const int fine = std::max(1, int(std::ceil(step / 0.1)));
+            for (int a = 0; a < fine; ++a) for (int b = 0; b < fine; ++b) {
+                const double x = x0 + (i + double(a) / fine) * wx, y = y0 + (j + double(b) / fine) * wy, dx = wx / fine, dy = wy / fine;
+                if (dug(x + dx / 2, y + dy / 2)) continue;
+                const unsigned p = put(x, y), q = put(x, y + dy), r = put(x + dx, y), s = put(x + dx, y + dy);
+                quad(p, q, r, s);
+            }
+        }
+        return to;
+    }
+
     // The hill alone, whatever crosses it.
     double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);

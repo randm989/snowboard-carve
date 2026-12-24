@@ -586,7 +586,7 @@ void ARiderPawn::ReturnToSpot()
 		return;
 	}
 	Together->Session.placed();
-	const board::Ground Ground = Course->GetCourse()->sample(Sim.s.pos.x, Sim.s.pos.y);
+	const board::Ground Ground = Course->GetCourse()->beneath(Sim.s.pos);
 	const board::Vec3 Along = board::onPlane(Sim.s.vel, Ground.normal);
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
@@ -764,7 +764,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
-		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.sample(Sim.s.pos.x, Sim.s.pos.y), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
+		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
@@ -871,7 +871,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
 
 	const FVector Eye = ToUnreal(Watch.eye) * ToCentimetres;
-	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, FVector::UpVector).Rotator();
+	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target) * ToCentimetres - Eye, ToUnreal(Watch.up)).Rotator();
 	Facing.Roll += Watch.roll;
 	Camera->SetWorldLocationAndRotation(Eye, Facing);
 	// RideCamera gives the lens from top to bottom, and Unreal wants it from side to side.

@@ -162,7 +162,7 @@ public:
         // Everything the ground pushes back with, sideways as well as up.
         const double load = std::hypot(std::max(0.0, s.load), s.sideForce * ride.gravity);
         if (s.fall == Fall::None) limbs_.clear();
-        if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0)
+        if (s.fall == Fall::None && !s.airborne && s.load > 0 && ground.surface.loose > 0 && (course.paths.empty() || s.up.z > 0.5))  // a wall can't hold a map of its tracks
             sink = press(s, cross(s.up, s.heading), 2 * ride.halfWidth, load, ground, sink_ > 0 ? s.pos - from_ : Vec3{}, rides_);
         // Somebody who has just got up sinks in over a moment, as their weight comes onto the board.
         if (s.fall != Fall::None) { lay_ = sink; onFeet_ = 0; }
