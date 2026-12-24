@@ -640,8 +640,7 @@ private:
     template <class Hill> void meet(const Hill& hill, const Ground& g, const Vec3& way, double reach) {
         const double toward = dot(s.vel, way);
         const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
-            const Vec3 p = s.pos + way * r;
-            return hill.height(p.x, p.y) + g.rut - p.z;
+            return hill.rise(s.pos + way * r, g.normal) + g.rut;
         };
         if (toward <= 0 || rise(reach) < tune.stepHeight) return;
         const double stride = 0.1;

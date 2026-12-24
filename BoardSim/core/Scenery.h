@@ -63,6 +63,15 @@ public:
         return true;
     }
 
+    // The same for the burnt trunks, which are trees and not one of the kinds.
+    static bool giveBurnt(const uint8_t* data, size_t size) {
+        const Shape was = given()[RockLow];  // it is read as a kind and then moved out
+        if (!give(RockLow, data, size)) return false;
+        givenBurnt() = std::move(given()[RockLow]);
+        given()[RockLow] = was;
+        return true;
+    }
+
     explicit Scenery(const Course& c) : course(c) {
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
@@ -176,6 +185,7 @@ public:
 
     enum { BurntTree = 5, Birch };  // the kinds of Tree that are made here and not modelled
     static Shape madeTree(int kind) {
+        if (kind == BurntTree && !givenBurnt().vertices.empty()) return givenBurnt();
         Shape s;
         if (kind == BurntTree) burntTree(s); else birch(s);
         return s;
@@ -523,6 +533,7 @@ public:
         placeFarShapes();
     }
     static Shape* given() { static Shape all[KindCount]; return all; }
+    static Shape& givenBurnt() { static Shape one; return one; }
     // A flat piece seen from both sides.
     static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
         const Vec3 n = cross(b - a, c - a);

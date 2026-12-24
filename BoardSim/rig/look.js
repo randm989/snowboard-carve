@@ -185,7 +185,8 @@ export class Look {
     const { sim } = this, x = -s.pos.z, y = s.pos.x;
     this.shared.centre.value.set(x, y);
     const clear = Math.max(0, s.pos.y - sim.height(x, y));
-    this.shared.board.value.set(-s.heading.z, s.heading.x).normalize().multiplyScalar(s.fall ? 0 : Math.max(0, 1 - clear / 0.25));
+    const level = Math.min(1, Math.max(0, (s.up.y - 0.6) / 0.2)); // it is placed as seen from above, so on steep snow it would stretch into a bar
+    this.shared.board.value.set(-s.heading.z, s.heading.x).normalize().multiplyScalar(s.fall ? 0 : Math.max(0, 1 - clear / 0.25) * level);
     const from = sim.snowDirtyFrom(), to = sim.snowDirtyTo();
     if (to >= from) {
       this.cells.set(new Float32Array(sim.memory.buffer, sim.snowCells() + from * SIZE * 8, (to - from + 1) * SIZE * 2), from * SIZE * 2);
@@ -195,8 +196,9 @@ export class Look {
     const hx = -s.heading.z, hy = s.heading.x, slip = s.slip || 0, run = s.travel * Math.sqrt(Math.max(0, s.speed * s.speed - slip * slip)), ahead = 1.4 / Math.max(3, s.speed);
     const middle = this.shared.middle.value.set(x + (hx * run - hy * slip) * ahead, y + (hy * run + hx * slip) * ahead);
     const mx = Math.round(middle.x), my = Math.round(middle.y), hole = this.shared.hole.value;
-    if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
-    hole.set(mx, my); this.course = 'laid';
+    this.patch.visible = this.patched !== false;
+    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
+    if (this.patch.visible) { hole.set(mx, my); this.course = 'laid'; }
 
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
     for (let i = 0; i < n; i++) { const a = i * 9; p.setXYZ(i, g[a + 1], g[a + 2], -g[a]); k.setXYZ(i, g[a + 3], g[a + 4], g[a + 5]); v.setXYZ(i, g[a + 7], g[a + 8], -g[a + 6]); }

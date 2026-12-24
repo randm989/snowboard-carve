@@ -520,6 +520,7 @@ public:
         return t;
     }
 
+    double rise(const Vec3& at, const Vec3&) const { return height(at.x, at.y) - at.z; }  // see Course::rise
     double height(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) return s->at(x, y);
         return hill(x, y) + (trunkAt(x, y) ? 6 : 0);

@@ -841,6 +841,7 @@ private:
     }
     static double snowAt(const board::State& s, const board::Course* course, const Vec3& p) {
         if (!course) return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z);
+        if (!course->paths.empty()) { const board::Ground g = course->under(p); return p.z - dot(p - g.point, g.normal) / std::max(0.2, g.normal.z); }
         const double z = course->height(p.x, p.y), hill = course->hill(p.x, p.y);  // under a tree there is snow like anywhere else
         return z > hill + 2 ? hill : z;
     }
@@ -1236,6 +1237,7 @@ private:
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
+            if (!course->paths.empty()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
             // Under a tree there is snow like anywhere else.
             const auto top = [&](double x, double y) { const double z = course->height(x, y), hill = course->hill(x, y); return z > hill + 2 ? hill : z; };
             const double e = 0.08, z = top(p.x, p.y), snow = course->hill(p.x, p.y);
@@ -1298,7 +1300,7 @@ private:
         doll_.sag = (unit(length(beyond) > 0.02 ? beyond : cross(s.up, along)) - s.up) * (6 * smooth((hipsUp - 0.24) / 0.1) * smooth((0.8 - length(s.vel)) / 0.6) * (1 - doll_.settled) * smooth((fallTime_ - 0.9) / 0.3));
         if (s.rising) { doll_.settled = 0; doll_.topple = doll_.tip = doll_.sag = {}; }
         // Deep snow holds a body back and ice hardly does. Getting up, they dig in to stop.
-        const board::Surface under = course ? course->sample(hips.x, hips.y).surface : board::Surface{};
+        const board::Surface under = course ? course->under(hips).surface : board::Surface{};
         doll_.rough = (0.5 + 0.5 * std::min(1.0, under.hold)) * (1 + 2 * under.depth) * (s.rising && length(doll_.speed()) > 0.6 ? 2.2 : 1);
         doll_.middleSpeed = s.vel;
         doll_.step(m, ground, beside, s.pos + facing(s) * (about({0, 0, 1}, face < 0 ? pi : 0) * Vec3{now_.hips.x, now_.hips.y, 0}), dt);
@@ -1828,6 +1830,7 @@ private:
             for (int i = 0; i < scarfPoints; ++i) {
                 floor[i] = sunk;
                 if (!course) continue;
+                if (!course->paths.empty()) { floor[i] = dot(p[i] - s.pos, up) - dot(p[i] - course->under(p[i]).point, up) + sunk; continue; }
                 const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
                 floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up) + sunk;
             }

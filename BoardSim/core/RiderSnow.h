@@ -55,7 +55,8 @@ inline board::Touching touching(const Animator& animator, const board::State& s,
         const Vec3& p = animator.pose[size_t(part.bone)].pos;
         const Vec3 at = s.pos + s.heading * p.x + right * p.y + s.up * p.z;
         const double top = course.height(at.x, at.y), hill = course.hill(at.x, at.y);
-        const double off = (at.z - (top > hill + 2 ? hill : top)) * s.up.z - part.radius;  // a tree is not snow
+        double off = (at.z - (top > hill + 2 ? hill : top)) * s.up.z - part.radius;  // a tree is not snow
+        if (!course.paths.empty()) { const board::Ground g = course.under(at); off = dot(at - g.point, g.normal) - part.radius; }
         switch (part.bone) {
             case HandL: t.gap[board::Touching::HandL] = t.kneeling ? animator.handUp(0) : off; break;
             case HandR: t.gap[board::Touching::HandR] = t.kneeling ? animator.handUp(1) : off; break;

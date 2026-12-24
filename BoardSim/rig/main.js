@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import wasmBase64 from 'wasm';
 import models from 'models';
-import signpost from 'signpost';
+import kept from 'kept';
 import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look, HLSL } from './look.js';
@@ -53,7 +53,7 @@ Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, /
   near: 1, far: 90 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
-if (signpost) { const b = Uint8Array.from(atob(signpost), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); sim.giveSignpost(at, b.length); }
+kept.forEach((model, i) => { if (!model) return; const b = Uint8Array.from(atob(model), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); if (!sim.giveModel(i, at, b.length)) console.warn('model', i, 'could not be used'); });
 const look = await Look.load(renderer, sim);
 scene.add(look.patch, look.spray, look.flakes);
 let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or -1 before there are any
@@ -221,13 +221,14 @@ function forest(places) {
 const CHAIR = 4, propInk = new THREE.MeshLambertMaterial({ vertexColors: true });
 const ACROSS = new THREE.Vector3(1, 0, 0), placed = new THREE.Matrix4(), turned = new THREE.Quaternion(), tilted = new THREE.Quaternion(), sized = new THREE.Vector3();
 let chairs = null;
-function shape(i, snow) {
-  const n = sim.shapeVertexCount(i), v = new Float32Array(sim.memory.buffer, sim.shapeVertices(i), n * 7), g = new THREE.BufferGeometry();
+function shape(i, snow) { return cut(sim.shapeVertices(i), sim.shapeVertexCount(i), sim.shapeIndices(i), sim.shapeIndexCount(i), snow); }
+function cut(corners, n, indices, count, snow, iced) {
+  const v = new Float32Array(sim.memory.buffer, corners, n * 7), g = new THREE.BufferGeometry();
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), tone = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) { const a = k * 7; pos.set([v[a + 1], v[a + 2], -v[a]], k * 3); nor.set([v[a + 4], v[a + 5], -v[a + 3]], k * 3); tone.fill(v[a + 6], k * 3, k * 3 + 3); }
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  if (snow) g.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sim.memory.buffer, sim.shapeIndices(i), sim.shapeIndexCount(i)).slice(), 1));
+  if (snow) g.setAttribute('ice', new THREE.BufferAttribute(iced ? Float32Array.from({ length: n }, (_, k) => v[k * 7 + 6]) : new Float32Array(n), 1)); else g.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(sim.memory.buffer, indices, count).slice(), 1));
   return g;
 }
 function stand(mesh, address, count) {
@@ -267,8 +268,13 @@ function buildCourse() {
   light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   if (open) { props(true); return; }
   const length = sim.courseLength();
-  sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y),
-    snowMat, false);
+  const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
+  // tracks on snow that hangs or stands on end are only drawn, not cut
+  for (let i = 0; i < sim.sheetCount(); i++) {
+    const m = new THREE.Mesh(cut(sim.sheetCorners(i), sim.sheetCornerCount(i), sim.sheetIndices(i), sim.sheetIndexCount(i), i < snowy, true), i < snowy ? snowMat : propInk);
+    m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m);
+  }
+  if (!snowy) sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
@@ -471,7 +477,8 @@ function draw(s, dt) {
   life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
-  const v = doubles(sim.cameraAt(dt), 14); // core/RideCamera.h
+  const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
+  camera.up.set(v[15], v[16], -v[14]);
   camera.position.copy(conv(v[0], v[1], v[2]));
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);

@@ -72,7 +72,9 @@ private:
     void follow(const State& s, double dt) {
         // At a crawl the way the ride is going means little, so the last one stands.
         const double flat = std::hypot(s.vel.x, s.vel.y);
-        if (s.fall == Fall::None && flat > 0.5) {
+        if (s.fall == Fall::None && s.up.z < 0.4 && length(s.vel) > 0.5) {  // on a wall or upside down there is no level way to go
+            way_ = s.vel * (1 / length(s.vel));
+        } else if (s.fall == Fall::None && flat > 0.5) {
             const Vec3 going{s.vel.x / flat, s.vel.y / flat, 0};
             const double brisk = std::min(1.0, (flat - 0.5) / 2);  // the camera turns slowly at a crawl too
             way_ = way_ + (going - way_) * (1 - std::exp(-dt * brisk / (0.15 + 0.6 * (1 - brisk))));
