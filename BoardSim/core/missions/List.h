@@ -57,7 +57,7 @@ inline Mission loserBuys() {
     m.after = "Fine. Marshmallows too?";
     m.lost = "Rook takes it with cream.";
     m.course = CourseId::BoarderCross;
-    m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 9.2, 0, 1, false, Manner::Keen, 0}, {"Isa", Cast::Rides, {4, 2.5}, 0.8, 7.8, 0, 3, false, Manner::Showy, 1}, {"Bram", Cast::Rides, {1, 5}, 0.6, 7, 0, 4, false, Manner::Worrier, 0}};
+    m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 11.2, 0, 1, false, Manner::Keen, 0}, {"Isa", Cast::Rides, {4, 2.5}, 0.85, 10, 0, 3, false, Manner::Showy, 1}, {"Bram", Cast::Rides, {1, 5}, 0.7, 8.5, 0, 4, false, Manner::Worrier, 0}};
     m.first = true;
     return m;
 }

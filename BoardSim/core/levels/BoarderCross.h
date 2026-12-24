@@ -13,8 +13,8 @@ inline Layout boarderCross() {
     l.length = 960;
     // Steep out of the gate and over the rollers, so that nobody gets stuck between two, easier up to each lip, steeper where the jumps land.
     l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {336, 8.5}, {352, 13}, {372, 9}, {540, 9}, {556, 11}, {588, 11}, {604, 8.5}, {622, 14}, {645, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {900, 8.5}, {920, 14}, {942, 8}};
-    // The gate stands a little across the hill, so whoever only stands there is tipped over by the rollers.
-    l.tilt = {{0, 0.12}, {60, 0.12}, {90, 0}};
+    // Level where the lift lets people off, then the first rollers lean across the hill and tip over whoever only stands there.
+    l.tilt = {{14, 0}, {32, 0.15}, {60, 0.15}, {90, 0}};
     // Level keys side by side are the straights; the keys between them are the middles of the turns.
     struct Turn { double x, y; };
     const Turn turns[] = {{148, -17}, {212, 17}, {276, -14}, {441, 17}, {504, -17}, {698, 17}, {762, -17}, {823, 14}};

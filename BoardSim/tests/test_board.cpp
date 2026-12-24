@@ -405,7 +405,7 @@ int main() {
           for (double cap : {0.3, 0.4, 0.5}) for (double gain : {0.06, 0.09, 0.12}) for (double look : {6.0, 8.0, 10.0}) for (double y0 : {-1.0, 1.0}) { done += tapped(CourseId(id), cap, gain, look, y0); ++tries; }
           CHECK(done > 0, "%s can be ridden on key taps: %d of %d riding styles finish without braking", names[id], done, tries); } }
     {
-      for (double y : {-6.0, 0.0, 6.0}) { auto idle = ride(CourseId::BoarderCross, y, 2, still, 400); CHECK(idle.s.fall != Fall::None && idle.s.pos.x < 75, "boarder cross with no inputs from y = %.0f: %s at x = %.0f", y, name(idle.s.fall), idle.s.pos.x); }
+      for (double y : {-6.0, 0.0, 6.0}) { auto idle = ride(CourseId::BoarderCross, y, 2, still, 400); CHECK(idle.s.fall != Fall::None && idle.s.pos.x < 90, "boarder cross with no inputs from y = %.0f: %s at x = %.0f", y, name(idle.s.fall), idle.s.pos.x); }
       auto q = ride(CourseId::BunnyHill, 0, 2, still, 400); CHECK(q.s.fall == Fall::None && q.jumps == 0, "bunny hill straight run: %s, %d hops", name(q.s.fall), q.jumps); }
     { int hits = 0, clear = 0; for (double y = -30; y <= 30; y += 5) { auto r = ride(CourseId::TreeRun, y, 2, still, 400); (r.s.fall == Fall::Collided ? hits : clear)++; } std::printf("info  tree run, straight down 13 lines: %d hit something, %d other\n", hits, clear); }
 

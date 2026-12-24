@@ -134,6 +134,7 @@ int main(int argc, char** argv) {
             if (p < 3) CHECK(stuck == 0, "%s ends for a %s rider", m.title, players[p].name);
         }
         CHECK(std::max(won[1], won[2]) * 2 >= rides, "%s can be won: %d and %d of %d", m.title, won[1], won[2], rides);
+        if (m.first) CHECK(won[1] * 2 <= rides && won[2] * 2 >= rides, "%s is a real race: a middling rider wins %d of %d, a good one %d", m.title, won[1], rides, won[2]);
         CHECK(won[3] == 0, "%s is not won by doing nothing: %d of %d", m.title, won[3], rides);
     }
     if (only.empty()) {
