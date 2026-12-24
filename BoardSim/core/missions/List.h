@@ -28,7 +28,7 @@ inline Mission wrongBoard() {
     m.after = "Oh no. This isn't mine, is it? I am so sorry.";
     m.lost = "They're gone, and so is Mika's board.";
     m.course = CourseId::TopToBottom;
-    m.cast = {{"Mika's board", Cast::Rides, {50}, 0.85, 7.9, 3, 2}};
+    m.cast = {{"Mika's board", Cast::Rides, {50}, 0.85, 7.9, 3, 2, false, Manner::Learner, 0}};
     m.to = {1100};
     m.meet = 0;
     m.tie = {0, 110, 0, 5};
@@ -57,7 +57,7 @@ inline Mission loserBuys() {
     m.after = "Fine. Marshmallows too?";
     m.lost = "Rook takes it with cream.";
     m.course = CourseId::BoarderCross;
-    m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 9.2, 0, 1}, {"Isa", Cast::Rides, {4, 2.5}, 0.8, 7.8, 0, 3}, {"Bram", Cast::Rides, {1, 5}, 0.6, 7, 0, 4}};
+    m.cast = {{"Rook", Cast::Rides, {4, -2.5}, 0.95, 9.2, 0, 1, false, Manner::Keen, 0}, {"Isa", Cast::Rides, {4, 2.5}, 0.8, 7.8, 0, 3, false, Manner::Showy, 1}, {"Bram", Cast::Rides, {1, 5}, 0.6, 7, 0, 4, false, Manner::Worrier, 0}};
     m.first = true;
     return m;
 }
@@ -73,7 +73,7 @@ inline Mission oldLine() {
     m.course = CourseId::Mountain;
     m.from = {30, 0, "Old Growth"};
     m.speed = 4;
-    m.cast = {{"Juno", Cast::Leads, {44, 0, "Old Growth"}, 0.95, 7.5, 0, 5}};
+    m.cast = {{"Juno", Cast::Leads, {44, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
     m.to = {640, 0, "Old Growth"};
     m.tie = {0, 45, 4, 8};
     return m;
@@ -89,7 +89,7 @@ inline Mission firstDay() {
     m.lost = "Pip lost sight of you and sat down in the snow.";
     m.course = CourseId::BunnyHill;
     m.from = {12};
-    m.cast = {{"Pip", Cast::Follows, {4}, 0.55, 5, 0, 6}};
+    m.cast = {{"Pip", Cast::Follows, {4}, 0.55, 5, 0, 6, false, Manner::Learner, 1}};
     m.to = {330};
     m.tie = {0, 26, 0, 6};
     return m;
@@ -106,7 +106,7 @@ inline Mission lastSweep() {
     m.course = CourseId::Mountain;
     m.from = {330, 0, "Last Light"};
     m.speed = 4;
-    m.cast = {{"Sam", Cast::Waits, {330, 3, "Lamplighter"}, 0.4, 0, 0, 7, true}};
+    m.cast = {{"Sam", Cast::Waits, {330, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
     m.tracks = {{0, "Last Light", 338, 640}, {0, "Lamplighter", 8, 326}};
     m.meet = 0; m.within = 9;
     m.seconds = 95; m.fine = 70;
