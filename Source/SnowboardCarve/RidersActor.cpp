@@ -234,7 +234,7 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	}
 	if (Beside)
 	{
-		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From, 1.0, board::LiftRide::beside);
+		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);

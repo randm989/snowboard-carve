@@ -110,7 +110,6 @@ public:
         hands.twist = side_ * over;
         return s;
     }
-    static constexpr double beside = -0.2;  // for Riders::drawGuest: they leave right past the camera, and are drawn whole there
     static bool goofy(int seed) { return Lift::chance(seed, 99) < 0.35; }
     static rider::Outfit clothes(int seed) {
         using O = rider::Outfit;
