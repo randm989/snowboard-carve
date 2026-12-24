@@ -857,6 +857,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->OpenGates(Sim.s);
 	Course->GetScenery()->DrawEye(*Course->GetCourse(), State, DeltaSeconds);
 	Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
+	Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last
 	if (board::length(State.pos - Lay) > 0.0) // moved to where they get up, which is not a way to be drawn along

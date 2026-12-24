@@ -16,6 +16,7 @@
 #include "../core/PathRider.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
+#include "../core/Caked.h"
 #include "../core/Riders.h"
 #include "../core/SavedSpot.h"
 #include "../core/Scenery.h"
@@ -30,6 +31,7 @@ static Snow snow;
 static SoundFeel sound;
 static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
+static rider::Caked caked;
 static double bonesOut[rider::BoneCount * 7];
 static std::unique_ptr<Course> course;
 static Lessons lessons;
@@ -263,6 +265,21 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     air->heard.clear();
     return said;
 }
+// How the place answers: how loud each room is, how loud, how late and where from each echo, then how much of each loop and each hit goes in.
+EXPORT(space) const double* spaceAround() {
+    static double said[Space::RoomCount + 6 + SoundFeel::LoopCount + SoundFeel::HitCount];
+    double* p = std::copy(std::begin(air->space.room), std::end(air->space.room), said);
+    for (const Space::Echo& e : air->space.echo) for (double v : {e.loud, e.delay, e.pan}) *p++ = v;
+    for (int i = 0; i < SoundFeel::LoopCount; ++i) *p++ = air->space.send(SoundFeel::Loop(i));
+    for (int i = 0; i < SoundFeel::HitCount; ++i) *p++ = Space::send(SoundFeel::Hit(i));
+    return said;
+}
+// What a room answers to one click, for the browser to play everything else through: SpaceEffect::longest seconds for each ear.
+EXPORT(clicked) const float* clickedIn(int room, double rate) {
+    static std::vector<float> answer;
+    answer = SpaceEffect::clicked(Space::Room(room), rate);
+    return answer.data();
+}
 // What the other people are saying: how often everybody was stopped, then for each voice at once a number that goes
 // up with every new line, which recording it is, how loud, pan, pitch and how dull.
 EXPORT(speech) const double* speech() {
@@ -406,6 +423,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.update(sim.s, hands, sim.tune, dt, false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
+    caked.update(animator, sim.s, *course, snow, dt);
     animator.holdBack(sim.s, dt);  // moves the rider for the next pose, so it comes last
     for (int i = 0; i < rider::BoneCount; ++i) {
         const rider::BonePose& b = animator.pose[size_t(i)];
@@ -414,6 +432,18 @@ EXPORT(pose) const double* pose(double dt) {
     }
     return bonesOut;
 }
+// Snow stuck to the rider, core/Caked.h: where and how far round, four numbers a patch, and how much is on each.
+EXPORT(cakedCount) int cakedCount() { return rider::patchCount; }
+EXPORT(cakedWhere) const float* cakedWhere() {
+    static float where[rider::patchCount * 4];
+    for (int i = 0; i < rider::patchCount; ++i) {
+        const rider::Patch& p = rider::patches[i];
+        const double v[] = {p.at.x, p.at.y, p.at.z, p.reach};
+        std::copy(std::begin(v), std::end(v), where + i * 4);
+    }
+    return where;
+}
+EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
 static std::vector<uint8_t> given;
 static std::vector<float> many;
