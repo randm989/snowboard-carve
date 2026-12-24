@@ -71,6 +71,7 @@ int main() {
 
     // ---------- every mix: ride, fall, get up ----------
     for (int bits = 0; bits < 1 << Trials::Count; ++bits) {
+        if (bits >> Trials::Triggers & 1) continue;  // only felt in the hand, so the ride is the same
         const Trials t = mixed(bits);
         int up = 0, tries = 0;
         bool sound = true;

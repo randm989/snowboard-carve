@@ -761,7 +761,8 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     static bool wasUp = true;
     const State& s = sim.s;
     if (!riding) { feel.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
-    feel.update(s, dt);
+    feel.pastLean = menu.trials().on[Trials::Triggers];
+    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None, hard = up && s.catching;
     shake = wasUp && !up ? 0.35 : shake - dt;
     wasUp = up;
@@ -811,10 +812,17 @@ static ui::Canvas drawn;
 EXPORT(uiDraw) const ui::Vertex* uiDraw(double aspect) {
     drawn.clear(ui::Canvas::height * aspect);
     drawn.list = menu.draw(rideView(), aspect);
+    drawn.hung = menu.hung();
     if (looking && !menu.paused() && sim.s.fall != Fall::None) drawLookBack(drawn);
     return drawn.list.data();
 }
 EXPORT(uiCount) int uiCount() { return int(drawn.list.size()); }
+// The page has the painting named in words, this many times as wide as high.
+EXPORT(uiPainting) void uiPainting(double shape) { ui::paintings()[words] = shape; }
+// Where the paintings come in the list, and their names.
+EXPORT(uiHung) int uiHung() { return int(drawn.hung.size()); }
+EXPORT(uiHungAt) int uiHungAt(int i) { return int(drawn.hung[size_t(i)].at); }
+EXPORT(uiHungName) const char* uiHungName(int i) { return drawn.hung[size_t(i)].name.c_str(); }
 
 // ---------- for the page's own drawing, and tests ----------
 EXPORT(spot) double* spot() {  // whether the player chose one, and where

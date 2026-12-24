@@ -20,5 +20,11 @@ public:
 private:
 	void DrawFilm(const ARiderPawn& Rider);
 
+	/** Tells the menus which paintings there are. Each is read from its file when it is first shown. */
+	void FindPaintings();
+	const FTexture* GetPainting(const FString& Name);
+
 	UPROPERTY() TObjectPtr<UTexture2D> Picture;
+	UPROPERTY() TMap<FString, TObjectPtr<UTexture2D>> Paintings;
+	TMap<FString, FString> PaintingFiles;
 };
