@@ -251,6 +251,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
 - Mistake: that loop passed every test because the scripted rider reacts at once. With a person's reaction time added, it never got round. The loop now runs through its own snow instead of slipping sideways, and going in straight with the board flat and the stick held all the way back is enough (`6a045e2`). It holds from about 86 to 105 km/h. A test rider needs a human's delay before it can say that something is rideable.
 - Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass (`d0fb8ee`).
+- Mistake: the loop could be ridden, but only by holding the stick all the way back, within a narrow window of speed. The first real player couldn't, and said the nose dug in at the top. It did: the snow turned with a radius of 2.2 m under a 1.5 m board. The new loop is wider on top and comes after a longer plunge, and it works with hands off.
+- Lesson: test with riders who don't know the trick. Ones that lean the wrong way, wobble and react late found two more stunts that threw most people off.
 - Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
 
 ## 20. Snowcats at dusk

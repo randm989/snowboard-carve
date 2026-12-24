@@ -113,12 +113,30 @@ public:
         startY = l_.startY;
         features = l_.features;
         sections = l_.sections;
+        // Height lost by each metre, so that the pitch can be in degrees.
+        drop_.push_back(0);
+        for (int i = 0; i < int(length) + 400; ++i) {
+            const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
+            drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
+        }
         plant();
         if (l_.paths.empty() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 return f.kind == Feature::Trunk && std::fabs(y - (42 - 8 * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
+        for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
+        // No tree stands up through one.
+        if (!paths.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            if (f.kind != Feature::Trunk) return false;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, foot = bare(x, y);
+            for (size_t p = 0; p < paths.count(); ++p) for (double s = 0; s < paths.lengthOf(p); s += 2) {
+                Vec3 at, along, right, up;
+                paths.frameAt(p, s, at, along, right, up);
+                if (std::hypot(at.x - x, at.y - y) < 11 && at.z > foot - 3 && at.z < foot + 12) return true;
+            }
+            return false;
+        }), features.end());
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
             for (size_t b = bin(features[i].x0); b <= bin(features[i].x1); ++b) {
@@ -132,13 +150,6 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        // Height lost by each metre, so that the pitch can be in degrees.
-        drop_.push_back(0);
-        for (int i = 0; i < int(length) + 400; ++i) {
-            const double a = fallAt(i), m = fallAt(i + 0.5), b = fallAt(i + 1);
-            drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
-        }
-        for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
         if (mountain) return;
@@ -165,7 +176,7 @@ public:
         if (spot.path < 0) return on;
         const double over = dot(at - on.point, on.normal);
         if (over < spot.high && over > -Paths::behind && !dug(at.x, at.y)) return on;
-        return {spot.normal, spot.point, paths.surface(spot)};
+        return {spot.normal, spot.point, paths.surface(spot), 0, true};
     }
     // The same for the ride itself, which everything else here is then seen from.
     Ground beneath(const Vec3& at) const {
