@@ -354,6 +354,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **What went wrong.** At first the shoulders turned along with the board. It looked fine until the pictures were laid side by side: a rider turning with no reason to turn.
 
+## 29. Filming a ride after it happened
+
+**What.** The game quietly keeps every ride, step by step. A short text file then says where the camera goes, when time slows down and when it stops, and the game rides it again and paints each picture for as long as it needs. A landing at an eighth of full speed shows the board bending, because board, body and snow are worked out again for every picture and no frame is repeated (`a8b16e1` to `f588ea7`).
+
+**Why.** Trailers need footage that looks its best, and nobody can ride well and hold a camera. There is no menu for it: it is made for the AI that helps build the game, which writes the text file, and a check without the game says whether the rider stays in the picture.
+
+**What went wrong.** Slow motion shows what a hundredth of a second hides. The rider dropped into the snow in a single picture. The snow closed over the board just behind its nose, so the tip looked snapped off and floating, and had done so on hard landings all along without anyone seeing it. Vertical pictures were zoomed in three times too far, because two conversions of the same camera angle only cancel out in a wide one.
+
+**A detail worth showing.** The wide and the vertical clip of the same jump: one ride, two cameras.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
