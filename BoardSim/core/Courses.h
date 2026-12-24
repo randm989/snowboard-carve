@@ -154,7 +154,7 @@ public:
         const auto snow = [this](double x, double y) { return bare(x, y); };
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, 42, -12, 50, 1, 5, 4, snow);
-        else { lift_.emplace_back(length + 100, 55, -20, 55, 1, 5, 4, snow); lift_[0].open = false; }
+        else { lift_.emplace_back(length + 100, -48, -20, -48, -1, 5, 4, snow); lift_[0].open = false; }
     }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
