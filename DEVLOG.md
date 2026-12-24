@@ -188,6 +188,12 @@ Riding together then got a scarf color for each person, a name over each head, a
 
 It was nearly called "Carved", but there were already games with very similar names. "Heelside" is the edge you sit back on to stop, which is the first thing the game could not do (`329c213`).
 
+## 15. A jump button
+
+Hold it and the rider gets down, let go and they hop. Twist while it is held and the shoulders wind up against the board; let go and the body comes undone and spins. There is no trick code: the legs push on the snow, the body turns against a board that the snow holds, and whatever they have put in when the board leaves the ground is the jump. So one let go too late at a lip is small, deep snow swallows it, and on a metal box the feet have nothing to turn against and it hardly spins. All the way wound up it is a 180, and half way wound up lands sideways and catches an edge, without either being written down.
+
+What went wrong: an unfinished crouch carried through the air pushed off again by itself on landing.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
