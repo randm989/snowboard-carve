@@ -118,7 +118,7 @@ public:
         at.steepness = p.steepness;
         at.x = p.x;
         at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
-        at.speed = pace * p.speed * (1 - 0.1 * easier());
+        at.speed = ridePace * p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
     }
@@ -164,7 +164,7 @@ public:
         view_.good = worth > 0;
         if (step->need > 0) {
             const double need = step->need * (1 - 0.2 * easier());
-            if (worth > 0) { done_ += worth * (step->hold ? dt : pace * dt); off_ = 0; }
+            if (worth > 0) { done_ += worth * (step->hold ? dt : ridePace * dt); off_ = 0; }
             else {
                 off_ += dt;
                 if (step->hold && off_ > 0.2) done_ = std::max(0.0, done_ - 1.5 * need * dt);
@@ -198,13 +198,13 @@ private:
     enum Side { Heel = 1, Toe = -1 };
 
     // The ride as this step sees it. Positive is toward the edge the step wants. Speeds are in the ride's own time,
-    // as are those in the plans below, so a lesson asks for the same riding whatever `pace` is.
+    // as are those in the plans below, so a lesson asks for the same riding whatever `ridePace` is.
     struct Seen {
         double edge, lean, target, balanced;  // target is where the body is on its way to
         double across;          // 0 pointing downhill, pi/2 straight across
         bool uphill;            // the wanted edge is on the uphill side
         bool over;              // turned past across, so the leading end points up the hill
-        double speed, downhill; // m/s
+        double speed, downhill; // m/s, like all speeds here in the ride's own time (Tuning::pace)
         double drift;           // m/s across the hill, toward where the nose points with the wanted edge uphill
         double skid, strain;
         double turning;         // rad/s toward the wanted side
@@ -527,7 +527,8 @@ private:
         speak(p.step[down]);
     }
 
-    Seen see(const State& s, double side) const {
+    Seen see(const State& now, double side) const {
+        const State s = unhurried(now);
         const Vec3 right = cross(s.up, s.heading);
         const Vec3 fall = onPlane({0, 0, -1}, s.up);
         const double steep = length(fall);
@@ -539,12 +540,12 @@ private:
         v.across = std::acos(std::fabs(along));
         v.uphill = sideDown * side < 0;
         v.over = along * s.travel < -0.3;
-        v.speed = length(s.vel) / pace; v.downhill = dot(s.vel, down) / pace; v.drift = dot(s.vel, goal) / pace;
+        v.speed = length(s.vel); v.downhill = dot(s.vel, down); v.drift = dot(s.vel, goal);
         v.skid = s.skid; v.strain = s.strain;
-        v.turning = s.yawRate / pace * side * (dot(s.vel, s.heading) < 0 ? -1 : 1);
+        v.turning = s.yawRate * side * (dot(s.vel, s.heading) < 0 ? -1 : 1);
         v.twistWay = dig(dot(right, goal));
         v.backWay = dig(sideDown * s.travel);
-        v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(s);
+        v.back = -s.pitchTarget * s.travel / Tuning().maxFore; v.nose = noseWarning(now);
         return v;
     }
 

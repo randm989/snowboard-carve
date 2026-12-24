@@ -19,7 +19,7 @@ struct Look {
     double edge, lean, balanced, angle, turning, speed;  // angle: 0 downhill, pi/2 across with this side uphill
 };
 static Look look(const State& s, double side) {
-    return {s.edge * side, s.lean * side, s.balancedLean * side, std::atan2(side * s.heading.y, s.heading.x), s.yawRate / pace * side, length(s.vel) / pace};
+    return {s.edge * side, s.lean * side, s.balancedLean * side, std::atan2(side * s.heading.y, s.heading.x), s.yawRate / ridePace * side, length(s.vel) / ridePace};
 }
 // What the player is trying for, toward `side`. Edge is a trigger amount, lean a body angle over full lean.
 struct Want { double side = 1, edge = 0, lean = 0, twist = 0, fore = 0; bool up = false; };
@@ -104,7 +104,7 @@ static Result attempt(int id, const Pilot& pilot, bool goofy = false, bool keys 
 }
 
 // ---------- a player who can ride ----------
-static double turnTo(const Look& l, double angle, double side) { const double e = angle - l.angle - 0.3 * l.turning;  // lets go before it gets there
+static double turnTo(const Look& l, double angle, double side) { const double e = angle - l.angle - 0.3 * ridePace * l.turning;  // lets go before it gets there
     return std::fabs(e) < 0.08 ? 0 : cap(e * 2.5, -1, 1) * side; }
 static double follow(const Look& l) { return l.balanced / 0.9; }  // lean the way the marker says
 static Want slideAt(const State& s, double side, double speed, double angle = 1.5) {
@@ -142,7 +142,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Catch: { if (v.step == 0) return brake(s, heel, 0.25); return Want{}; }
     case Lessons::Soft: { Want w; w.fore = -std::min(0.95, 0.5 + 5 * s.buried); return w; }
     case Lessons::Flick: case Lessons::Trees: { const double side = v.step > 2 ? toe : heel; const Look l = look(s, side); Want w{side, 0, 0, 0, 1};
-        const double soon = l.angle + 0.35 * l.turning;  // the board is quick and the eyes are late
+        const double soon = l.angle + 0.35 * ridePace * l.turning;  // the board is quick and the eyes are late
         if (v.step == 1 || v.step == 3) return {side, 0.25, 0.15, l.lean < -0.08 || soon > 0.5 ? 0 : side, 1};
         if (std::fabs(soon) > 0.4 && std::fabs(l.angle) > 0.3) w.twist = -cap(soon, -0.8, 0.8) * side;
         if (soon > 0.3) { w.edge = 0.2; w.lean = follow(l); }
@@ -150,7 +150,7 @@ static Want rideSkill(int id, const State& s, const LessonView& v, double heel, 
     case Lessons::Light: { Want w; if (v.step == 3) w = {heel, 0.25, 0.25, heel}; if (v.step > 0) w.fore = -0.8; return w; }
     case Lessons::GetUp: { if (v.step == 0) return {heel, 0, -0.8, 0};
         if (v.step == 1) { Want w; w.up = true; return w; }
-        const double hill = cross(s.up, s.heading).z > 0 ? 1 : -1, off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) + 0.2 * s.yawRate / pace;
+        const double hill = cross(s.up, s.heading).z > 0 ? 1 : -1, off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) + 0.2 * s.yawRate / ridePace;
         return {hill, std::fabs(off) > 0.4 ? 0.25 : 0, 0, std::fabs(off) > 0.15 ? cap(-off * 1.5, -0.9, 0.9) : 0}; }
     default: return {};
     }

@@ -83,10 +83,10 @@ inline double lowAt(double speed) {
 // How fast the whole ride runs against the slope it is on. The hill, the snow and the board work in the ride's own
 // time, which passes this much quicker than the clock, so every speed is higher by as much and the lines, the grip in
 // g, the jumps and the stopping distances are what they were. The rider's feet, body and balance stay in real time.
-inline constexpr double pace = 1.25;
+inline constexpr double ridePace = 1.25;
 
 struct Tuning {
-    double pace = board::pace;
+    double pace = ridePace;       // see above; 1 is the slope as physics has it
     double gravity = 9.81;
     double maxLean = 0.90;        // full stick, rad
     double maxEdge = 1.05;        // full trigger, rad
@@ -683,7 +683,7 @@ private:
 };
 
 // The same moment in the ride's own time, for whoever judges it by what an edge or a slope does at a speed.
-inline State unhurried(State s, double by = pace) {
+inline State unhurried(State s, double by = ridePace) {
     s.vel = s.vel * (1 / by);
     s.yawRate /= by;
     s.plunge /= by;
@@ -693,7 +693,7 @@ inline State unhurried(State s, double by = pace) {
 
 // How plainly the nose can be felt going under, 0 to 1. It comes well before the fall.
 inline double noseWarning(const State& s) {
-    return s.fall != Fall::None ? 0 : std::min(1.0, s.buried * length(s.vel) / pace);
+    return s.fall != Fall::None ? 0 : std::min(1.0, s.buried * length(s.vel) / ridePace);
 }
 
 // Where a rider who knows this snow keeps their weight, as Input::fore: centred on anything firm,

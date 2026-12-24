@@ -1,5 +1,7 @@
 // A scripted rider, for judging levels and for the other people on the hill (Riders.h). It sees what a player sees (the line, solid things, ice,
 // its own state and the balance marker) after a reaction delay, and answers with ordinary inputs.
+// Its speeds, a skill's included, are in the ride's own time (Tuning::pace), where turning and braking are what they
+// are at real gravity; its reactions and its body are in real time.
 // Angles are in the travel frame: "right" is the rider's right whichever end of the board leads.
 #pragma once
 #include "Courses.h"
@@ -36,6 +38,7 @@ struct PilotOptions {
     std::function<double(double)> lane;  // y to ride at x, instead of the middle of the line
     bool handsOff = false;               // touches nothing
     double quickFeet = Tuning{}.quickFeet;  // of the ride it is given, as it knows its own feet
+    double pace = Tuning{}.pace;         // of the ride it is given
     double speed = 0;                    // instead of the skill's own, m/s
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
@@ -64,8 +67,8 @@ public:
     Input operator()(const State& now, double dt) {
         if (o_.handsOff) return {};
         const size_t late = size_t(k_.delay / dt);
-        if (seen_.empty()) { seen_.assign(late + 1, now); told_.assign(late + 1, 0); }
-        seen_[tick_ % seen_.size()] = now;
+        if (seen_.empty()) { seen_.assign(late + 1, unhurried(now, o_.pace)); told_.assign(late + 1, 0); }
+        seen_[tick_ % seen_.size()] = unhurried(now, o_.pace);
         const State& s = seen_[(tick_ + 1) % seen_.size()];
         look(s, dt);
         if (tick_ % 8 == 0) plan();
@@ -118,7 +121,7 @@ private:
 
     // Carry the late picture forward to now, the way a rider leads a moving target.
     void look(const State& s, double dt) {
-        const double on = k_.delay;
+        const double on = k_.delay * o_.pace;
         v_ = length(s.vel);
         x_ = s.pos.x + s.vel.x * on;
         y_ = s.pos.y + s.vel.y * on;
@@ -155,12 +158,12 @@ private:
         const double step = 0.8, ahead = aim_ * ease, start = clamp(yaw_ / std::max(2.0, v_), -0.15, 0.15);
         Path p{1e9, 9, x_, y_, 0};
         double a = course_, bend = start;
-        const double slew = most_ * 2.2 / std::max(2.0, v_) * step;  // the body needs time to change sides
+        const double slew = most_ * 2.2 / o_.pace / std::max(2.0, v_) * step;  // the body needs time to change sides
         size_t from = first_;
         double stony = 0;  // metres of bare rock on the way: one stone is nothing, a bed of them stops the board
         for (double d = 0; d < reach; d += step) {
             bool stone = false;
-            const double lead = v_ * 0.25, turned = bend * lead;  // aim from where a turn can begin to bite
+            const double lead = v_ * 0.25 * o_.pace, turned = bend * lead;  // aim from where a turn can begin to bite
             const double px = p.x + lead * std::cos(a + turned / 2), py = p.y + lead * std::sin(a + turned / 2);
             const double to = std::atan2(laneNear(px + ahead) + shift - py, ahead) - a - turned;
             const double want = clamp(2 * std::sin(clamp(to, -1.5, 1.5)) / ahead, -most_, most_);
@@ -170,7 +173,7 @@ private:
             p.x += std::cos(a) * step;
             p.y += std::sin(a) * step;
             for (const Mover& m : others) {  // where they will be by the time it gets there
-                const double t = d / std::max(2.0, v_), gap = std::hypot(m.x + m.vx * t - p.x, m.y + m.vy * t - p.y) - m.room;
+                const double t = d / std::max(2.0, v_), gap = std::hypot(m.x + m.vx / o_.pace * t - p.x, m.y + m.vy / o_.pace * t - p.y) - m.room;
                 p.near = std::min(p.near, gap + 0.03 * d);
                 if (gap < 0) { p.hit = d; return p; }
             }
