@@ -98,6 +98,7 @@ function geometry(m, scale) {
 }
 
 // Tree vertices carry ink: how dense, how loose the wash is, and how much bare paper shows.
+let gates = [];
 // The one tree that hides the rider is drawn with a dry brush: its x and z, and how thin.
 const thinned = { value: new THREE.Vector3() };
 // Frost that cloud and wind have built up on the trees near the summit, on the side the wind comes from.
@@ -270,9 +271,10 @@ function buildCourse() {
   const length = sim.courseLength();
   const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
   // tracks on snow that hangs or stands on end are only drawn, not cut
+  gates = [];
   for (let i = 0; i < sim.sheetCount(); i++) {
     const m = new THREE.Mesh(cut(sim.sheetCorners(i), sim.sheetCornerCount(i), sim.sheetIndices(i), sim.sheetIndexCount(i), i < snowy, true), i < snowy ? snowMat : propInk);
-    m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m);
+    m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m); if (sim.sheetGate(i)) gates.push([i, m]);
   }
   if (!snowy) sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
   const trees = [], count = sim.featureCount();
@@ -474,6 +476,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   const now = performance.now() / 1000;
+  for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
   life.update(dt, now); look.update(s, camera); runLift(now); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);

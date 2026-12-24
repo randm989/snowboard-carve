@@ -282,8 +282,13 @@ private:
         // Nothing may come between: not the roof of a tunnel, nor the far side of a loop.
         const auto open = [&](const Vec3& p) {
             const Paths::Spot spot = course.paths.nearest(p);
+            if (spot.path >= 0) {  // inside a tunnel the hill overhead is not in the way
+                const Path& on = course.paths.at(size_t(spot.path));
+                if (on.left(spot.along) > 150 && on.right(spot.along) > 150 && spot.high <= on.radius(spot.along)) return spot.high > 0.35;
+            }
             const bool dug = course.dug(p.x, p.y);
-            return (dug || p.z > course.bare(p.x, p.y) + 0.35) && (spot.path < 0 || spot.high > 0.35) && (!dug || spot.path >= 0);
+            const bool over = p.z > course.bare(p.x, p.y) + 0.35;
+            return spot.path < 0 ? over : (dug || over) && spot.high > 0.35;
         };
         double clear = 1;
         for (int i = 1; i <= 12; ++i) if (!open(head + (at - head) * (i / 12.0))) { clear = std::max(0.25, (i - 1) / 12.0); break; }

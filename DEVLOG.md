@@ -231,6 +231,7 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - Mistake: the first loop was round. A round loop drops the rider at the top or crushes them at the bottom. The one that works is tight at the top, like a real rollercoaster's, and still only holds between about 92 and 108 km/h.
 - Surprise: a loop has to slip sideways to miss its own start, and that twists the snow about 70 degrees under the rider. Scripted riders fell off the side until they leaned against the twist.
 - Mistake: that loop passed every test because the scripted rider reacts at once. With a person's reaction time added, it never got round. The loop now runs through its own snow instead of slipping sideways, and holding the stick all the way back is enough. A test rider needs a human's delay before it can say that something is rideable.
+- Fix: riding through your own snow means that snow comes between you and the camera. The short piece you go through is not drawn while you pass.
 - Scripted riders finished 0 of 60 for a long time. Most of that was the rider and the shapes, not the physics.
 
 ## Say this carefully

@@ -365,6 +365,8 @@ EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own m
     for (const auto& s : course->paths.under) sheets.push_back(&s);
     return snowy;
 }
+EXPORT(sheetGate) int sheetGate(int i) { return sheets[size_t(i)]->gate; }
+EXPORT(sheetHidden) int sheetHidden(int i) { return course->paths.passing(sheets[size_t(i)]->gate, sim.s); }
 EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }
 EXPORT(sheetCornerCount) int sheetCornerCount(int i) { return int(sheets[size_t(i)]->corners.size()); }
 EXPORT(sheetCorners) const float* sheetCorners(int i) { return &sheets[size_t(i)]->corners[0].x; }

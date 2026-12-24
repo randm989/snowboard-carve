@@ -27,7 +27,11 @@ public:
     };
     // A piece of the drawing. tone is ice on the snow side and grey on the underside.
     struct Corner { float x, y, z, nx, ny, nz, tone; };
-    struct Sheet { std::vector<Corner> corners; std::vector<unsigned> indices; };
+    struct Sheet {
+        std::vector<Corner> corners;
+        std::vector<unsigned> indices;
+        int gate = 0;  // 1 where a loop runs through itself on the way up, 2 on the way down
+    };
     std::vector<Sheet> snow, under;   // wound like the hill, in pieces of about 40 m
 
     bool empty() const { return lines_.empty(); }
@@ -57,6 +61,13 @@ public:
 
     // Where the ride is, for the parts of a loop that pass through each other. Off the snow, all of it is solid.
     void follow(const Spot& on) const { riding_ = on.high < 0.3 ? on.path : -1; ridingAt_ = on.along; }
+    // Whether a gate stands open: not drawn, as the rider goes through it and it would come between them and the eye.
+    bool passing(int gate, const State& s) const {
+        if (!gate || riding_ < 0 || s.fall != Fall::None) return false;
+        const Path& p = lines_[size_t(riding_)].p;
+        const double past = ridingAt_ - (gate == 1 ? p.gateOut : p.gateIn);
+        return p.gateOut > 0 && past > -gateBefore && past < gateAfter;
+    }
     // Whether tracks can be kept there. They are held on a map seen from above, on which steep snow is a smear and
     // the two sides of a loop lie on each other.
     bool keepsTracks(const Spot& on) const {
@@ -137,6 +148,7 @@ private:
     std::vector<Line> lines_;
     mutable int riding_ = -1;
     mutable double ridingAt_ = 0;
+    static constexpr double gateHalf = 7, gateBefore = 9, gateAfter = 6;  // m along the path
     static bool within(const Path& p, double s) { return s > p.loopFrom && s < p.loopTo; }
     std::unordered_map<int64_t, std::vector<Flat>> squares_;
 
@@ -238,9 +250,18 @@ private:
         };
         const auto put = [](Sheet& to, const Vec3& at, const Vec3& n, double tone) { to.corners.push_back({float(at.x), float(at.y), float(at.z), float(n.x), float(n.y), float(n.z), float(tone)}); };
         const int piece = 80;
-        for (int from = 0; from < rows; from += piece) {
-            const int to = std::min(rows, from + piece), wide = across + 1;
+        std::vector<int> cuts;  // where a piece starts
+        for (int i = 0; i <= rows; i += piece) cuts.push_back(i);
+        const auto rowAt = [&](double s) { return std::max(0.0, std::min(double(rows), std::round(s * rows / p.length))); };
+        if (p.gateOut > 0) for (const double s : {p.gateIn, p.gateOut}) for (const double end : {s - gateHalf, s + gateHalf}) cuts.push_back(int(rowAt(end)));
+        cuts.push_back(rows);
+        std::sort(cuts.begin(), cuts.end());
+        cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+        for (size_t part = 0; part + 1 < cuts.size(); ++part) {
+            const int from = cuts[part], to = cuts[part + 1], wide = across + 1;
             Sheet top_, low;
+            const double centre = p.length * (from + to) / 2 / rows;
+            if (p.gateOut > 0) top_.gate = low.gate = std::fabs(centre - p.gateIn) < gateHalf ? 1 : std::fabs(centre - p.gateOut) < gateHalf ? 2 : 0;
             std::vector<Vec3> skin, out;
             for (int i = from; i <= to; ++i) {
                 const double s = p.length * i / rows;
