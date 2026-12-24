@@ -112,7 +112,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 
 	// What a snowcat's lamps light is pale yellow, and nothing else in the picture is. The lamps themselves are the yellower ones.
 	float most = max(c.r, 0.001), yellow = 1.0 - c.b / most;
-	float lamplit = smoothstep(0.03, 0.30, yellow) * smoothstep(0.66, 0.56, yellow) * smoothstep(0.80, 0.88, c.g / most) * smoothstep(1.04, 1.0, c.g / most);
+	float lamplit = smoothstep(0.12, 0.30, yellow) * smoothstep(0.66, 0.56, yellow) * smoothstep(0.80, 0.88, c.g / most) * smoothstep(1.04, 1.0, c.g / most);
 	ink *= 1.0 - lamplit * smoothstep(0.34, 0.42, yellow);
 
 	float3 paper = Paper(TEXARGS, at);

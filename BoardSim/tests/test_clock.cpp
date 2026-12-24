@@ -18,7 +18,7 @@ int main() {
         // By night, when nothing can be seen of it, the sun goes back to where it rises.
         smooth = smooth && std::abs(d.sun - before.sun) < 0.006 && std::abs(d.night - before.night) < 0.02 && std::abs(d.mist - before.mist) < 0.01 && std::abs(d.wash - before.wash) < 0.02;
         if (d.night < 0.5) still = still && length(a - b) < 0.01 && length(p - q) < 0.02;
-        lit = lit && d.sun > 0 && d.sun < 0.5 && d.elevation >= 5 && std::isfinite(d.facing()) && std::abs(length(p) - 1) < 1e-9;
+        lit = lit && d.sun > 0 && d.sun < 0.5 && d.elevation >= 8 && std::isfinite(d.facing()) && std::abs(length(p) - 1) < 1e-9;
         const double hour = now - 24 * std::floor(now / 24);
         dusk += hour >= 17 && hour < 19 ? 0.1 : 0;
         sunUp += d.stands > 0 ? 0.1 : 0;

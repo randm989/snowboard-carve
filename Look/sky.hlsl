@@ -25,13 +25,13 @@ float2 Ridge(TEX, float2 at, float turns, float row, float base, float tall, flo
 }
 
 // The sun's size in the sky, far larger than life. It grows as it sinks.
-float SunSize(float3 toSun) { return lerp(0.062, 0.050, smoothstep(0.05, 0.20, toSun.z)); }
+float SunSize(float3 toSun) { return lerp(0.062, 0.050, smoothstep(0.05, 0.14, toSun.z)); }
 
 // The paint in the sky: a pale sun by day, an amber one when it is low, its glow after it has set, then a moon and stars.
 // open: how much sky the ranges leave here. night: 0 by day, 1 in the dark. Returns a colour, and how thickly it lies.
 float4 SunPaint(TEX, float3 dir, float3 toSun, float mist, float night, float open)
 {
-	float low = smoothstep(0.17, 0.08, toSun.z), away = length(dir - toSun), size = SunSize(toSun);
+	float low = smoothstep(0.125, 0.075, toSun.z), away = length(dir - toSun), size = SunSize(toSun);
 	float3 colour = lerp(float3(1.0, 0.975, 0.900), float3(1.0, 0.800, 0.460), low);
 	float disc = smoothstep(size, size * 0.93, away) * open;
 	float level = max(length(dir.xy), 0.05), up = dir.z / level;
