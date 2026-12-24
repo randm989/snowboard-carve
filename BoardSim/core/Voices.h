@@ -43,8 +43,9 @@ public:
         int line = -1, voice = 0;       // which of voiceLines, and which of the people who recorded it
         int who = -1;
         double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
-        double left = 0;                // s until it is over, or a little more
+        double left = 0;                // s until even a long one is over
     };
+    static constexpr double longest = 4.6;  // s, a little more than any recording
     static constexpr double gain = 0.9;  // against the other sounds
     static constexpr int slotCount = 2;  // an answer may start before the question has quite died away
     Slot slots[slotCount];
@@ -264,13 +265,12 @@ private:
         const bool useful = what == Say::OnLeft || what == Say::OnRight || what == Say::Fell;
         if (best < 0 || (age < (useful ? 20 : 90))) return false;
         used_[best] = spoke_[p.id] = clock_;
-        const VoiceLine& l = voiceLines[best];
         ++slot->serial;
         slot->line = best;
         slot->voice = voice;
         slot->who = p.id;
         slot->pitch = 0.95 + 0.1 * grow::chance(p.id, 11, 5);  // two people with the same voice are still two people
-        slot->left = 0.8 + 0.075 * double(std::string(l.words).size());
+        slot->left = longest;
         slot->loud = 0;
         quiet_ = tune.between;
         return true;
