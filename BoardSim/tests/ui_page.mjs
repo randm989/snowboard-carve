@@ -180,7 +180,7 @@ if (asked('menus')) {
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape');
 
-  for (let i = 0; i < 4; i++) await press(page, 'ArrowUp', 2);
+  for (let i = 0; i < 5; i++) await press(page, 'ArrowUp', 2);
   s = await press(page, 'Enter', 90); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
   await shot(page, 'ride-start');
   const before = s = await press(page, 'Escape', 1);
