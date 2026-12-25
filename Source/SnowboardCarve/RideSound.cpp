@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "LoadTime.h"
 #include "Misc/PackageName.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
@@ -60,6 +61,7 @@ namespace
 void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
+	const FLoadTime Time(TEXT("the sounds"));
 	const URideSound* Set = GetDefault<URideSound>();
 	OpenSpace();
 	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping, &Set->Rush};

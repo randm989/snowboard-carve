@@ -6,6 +6,7 @@
 #include "FeaturePaint.h"
 #include "LifeActor.h"
 #include "LightLevel.h"
+#include "LoadTime.h"
 #include "RideLook.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
@@ -79,8 +80,12 @@ ATestCourse::ATestCourse()
 void ATestCourse::BeginPlay()
 {
 	Super::BeginPlay();
-	URideLook::Prepare(); // before there is a hill to build again
+	{
+		const FLoadTime Time(TEXT("finishing shaders"));
+		URideLook::Prepare(); // before there is a hill to build again
+	}
 	PrepareMountain();
+	const FLoadTime Time(TEXT("snow, scenery, animals and riders"));
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
 	Life = GetWorld()->SpawnActor<ALife>();
@@ -107,7 +112,10 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Life->Clear(); // these read the course
 	Riders->Clear();
-	Course = MakeUnique<board::Course>(Id, Steepness);
+	{
+		const FLoadTime Time(TEXT("a hill's shape"));
+		Course = MakeUnique<board::Course>(Id, Steepness);
+	}
 	Snow->ShowOldTracks(!Course->mountain && Course->paths.empty()); // they are drawn from above, and smear on steep snow
 	if (Course->mountain)
 	{
@@ -123,7 +131,10 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Riders->Build(*Course, *Scenery);
 		return;
 	}
-	BuildHill();
+	{
+		const FLoadTime Time(TEXT("a hill's ground"));
+		BuildHill();
+	}
 	for (const board::Feature& Feature : Course->features)
 	{
 		if (Feature.kind != board::Feature::Trunk)
@@ -132,7 +143,10 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		}
 	}
 	BuildPoles();
-	Scenery->Build(*Course, Snow);
+	{
+		const FLoadTime Time(TEXT("a hill's scenery and light"));
+		Scenery->Build(*Course, Snow);
+	}
 	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
 	// Folded land is drawn far from where it lies, so nothing may be left out for lying out of sight.

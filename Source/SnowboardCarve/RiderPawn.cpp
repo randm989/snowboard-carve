@@ -26,6 +26,7 @@
 #include "MountainStream.h"
 #include "LaunchPicture.h"
 #include "LifeActor.h"
+#include "LoadTime.h"
 #include "OpeningFilm.h"
 #include "RHI.h"
 #include "RideLook.h"
@@ -107,6 +108,7 @@ void ARiderPawn::BeginPlay()
 		CoverStart(0.0);
 	}
 
+	const FLoadTime Time(TEXT("the rider, the scenes and the settings"));
 	ReadScenes();
 	FString Saved;
 	if (FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
@@ -231,6 +233,7 @@ void ARiderPawn::Raise(board::CourseId Id, double NewSteepness)
 		CourseNumber = Number;
 		Steepness = NewSteepness;
 		Sound->Forget();
+		const FLoadTime Time(TEXT("a hill, in all"));
 		TendLight(); // first, so that the shadows are worked out once
 		LightPick->built();
 		Course->Build(Id, Steepness);
@@ -827,7 +830,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			}
 			return;
 		}
-		int32 First = Ui.course();
+		// Behind the film and the title stands the shortest hill. The one to be ridden is built once it is picked, behind its painting.
+		const auto Asks = [](const TCHAR* Word) { return FCString::Stristr(FCommandLine::Get(), Word) != nullptr; };
+		const bool bPicked = Asks(TEXT("-course=")) || Asks(TEXT("-lesson=")) || Asks(TEXT("-mission=")) || FParse::Param(FCommandLine::Get(), TEXT("ride"));
+		int32 First = bPicked ? Ui.course() : static_cast<int32>(board::CourseId::BunnyHill) + 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
 		ChooseCourse(FMath::Clamp(First, 1, board::courseCount));
 		int32 Lesson = 0; // counted from 1 here, like the courses
@@ -860,10 +866,6 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		else
 		{
-			if (Ui.lesson() >= 0)
-			{
-				ChooseLesson(Ui.lesson());
-			}
 			// Only for someone starting the game to play it.
 			if (GetWorld()->WorldType == EWorldType::Game && !FApp::IsUnattended() && !FParse::Param(FCommandLine::Get(), TEXT("nofilm")))
 			{

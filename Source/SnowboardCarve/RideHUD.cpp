@@ -6,6 +6,7 @@
 #include "GlobalRenderResources.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
+#include "LoadTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "OpeningFilm.h"
@@ -25,6 +26,7 @@ namespace
 void ARideHUD::BeginPlay()
 {
 	Super::BeginPlay();
+	const FLoadTime Time(TEXT("the menus' pictures"));
 	Picture = GetDefault<URideLook>()->Ui.LoadSynchronous();
 	if (!Picture)
 	{

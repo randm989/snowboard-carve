@@ -137,7 +137,7 @@ public:
         if (coming_ > 0) {
             Commands out;
             if (++held_ < 2) return out;
-            if (mission_ >= 0) out.mission = mission_; else out.course = coming_;
+            if (mission_ >= 0) out.mission = mission_; else if (lesson_ >= 0) out.lesson = lesson_; else out.course = coming_;
             coming_ = 0;
             riding_ = 4.5;  // its name has just been up, below the painting
             veil_ = 0.7;
@@ -147,6 +147,11 @@ public:
         if (out.course > 0 && ride.course && int(ride.course->id) + 1 != out.course) {
             coming_ = loading_ = out.course;
             out.course = held_ = 0;
+        }
+        if (out.lesson >= 0 && ride.course && ride.course->id != board::Lessons::courseOf(out.lesson)) {
+            coming_ = loading_ = int(board::Lessons::courseOf(out.lesson)) + 1;
+            out.lesson = -1;
+            held_ = 0;
         }
         if (out.mission >= 0 && ride.course && ride.course->id != missionNow().course) {
             coming_ = loading_ = int(missionNow().course) + 1;

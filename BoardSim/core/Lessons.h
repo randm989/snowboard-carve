@@ -83,6 +83,7 @@ public:
     int best[Count] = {};      // most stars so far; 0 not passed yet. The host may keep these
 
     static const char* titleOf(int i) { return plan(i).title; }
+    static CourseId courseOf(int i) { return plan(i).course; }
     static const char* teaches(int i) { return plan(i).teaches; }
     static Rating ratingOf(int i) {
         switch (i) {
