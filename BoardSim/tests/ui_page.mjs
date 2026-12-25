@@ -314,7 +314,7 @@ if (asked('friends')) {
   s = await hold(page, 'r', 30); check(s.paused, 'the reset asks where to'); await shot(page, 'friends-where');
   s = await press(page, 'Escape', 1); check(!s.paused, 'and can be left'); await hold(page, 'r', 2); s = await press(page, 'Enter', 2);
   check(!s.paused && Math.hypot(s.pos.x - there.pos.x, s.pos.z - there.pos.z) < 60, 'and leads next to a friend');
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 5); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 6); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
   check(await page.evaluate(() => rig.sim.friendAt(0)) === 0, 'and lets you ride alone again');
   await press(page, 'Escape', 2); await press(page, 'Escape', 2); s = await hold(page, 'r', 1); check(!s.paused, 'alone the reset asks nothing');
   await page.close();
