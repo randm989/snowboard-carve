@@ -381,6 +381,19 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The deep snow took a scripted expert almost three minutes. The snow was only part of it. Getting there meant riding across the hill and up the bank of the main run, at less than walking pace. Now the main run bends away and the other way simply goes straight on.
 - Ten of twelve experts fell after the road jump, while beginners were fine. The bank of the run next to it tilted the kicker by three degrees, and only fast riders flew far enough for that to matter.
 
+## 31. Carving like the riders on film
+
+**What.** The rider now holds the body the way good riders do: hips in over the snow on a toe turn, chest upright on a heel turn, tall for a moment between the two, and arms that swing with quick turns. Slow turns are relaxed and nearly straight-legged.
+
+**Why.** The designer asked whether an AI tool could make better animations. The body is worked out live from the physics, so a ready-made clip would come loose from the stick. What helped was an AI that reads poses from video. It followed a rider in 78 of 80 moments of a short clip, and its angles could be laid beside our own rider's in the same turns.
+
+**What went wrong.**
+
+- The numbers showed a beginner's mistake nobody had noticed in our rider: on toe turns it bent at the waist and left the hips over the board. The legs leaned 11 degrees where the real rider's leaned about 50. Now it is around 30, because our rider also bends the knees more and the boots only let the shins go so far.
+- The taller stance broke a test for saving a fall over the toes. Standing that tall, the boots kept the hips from shooting back, so now they drop as well.
+
+No motion from the films is in the game, only what they taught us.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
