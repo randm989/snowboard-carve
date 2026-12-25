@@ -232,7 +232,7 @@ private:
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
-    double clock_ = 0, swing_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
     double sit_ = 0;  // how far into a chairlift, 0 to 1
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
@@ -368,10 +368,20 @@ private:
         const bool turns = tune.airTwist > 0 && (s.airborne || std::fabs(s.shifty) > 0.05);
         const double twisted = turns ? 1.7 * s.shifty / tune.airTwist - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning : s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
         lead_ += (twisted - lead_) * (1 - std::exp(-dt / 0.05));
-        const double lead = lead_;
+        // A quick turn of the board needs something to push against. The shoulders and arms are thrown one way
+        // and the board snaps round the other, which leaves the body wound up for the next one, back again.
+        // whip_ is how much of that is going on, none in a carve, and thrown_ how far the board has gone round
+        // under the body, which comes round after it.
+        const double snap = s.airborne || s.coil > 0 || turns ? 0 : smooth((std::fabs(s.yawRate) - 1.5) / 2);
+        whip_ += (snap - whip_) * (1 - std::exp(-dt / (snap > whip_ ? 0.05 : 0.45)));
+        thrown_ = (thrown_ + s.yawRate * snap * dt) * std::exp(-dt / 0.8);
+        const double whip = whip_, thrown = whip * std::tanh(1.3 * thrown_ + 0.10 * s.yawRate * snap);  // to the left when above 0
+        const double round = thrown * ahead > 0 ? thrown : 0.65 * thrown;  // never so far that the back is to the run
+        const double lead = lead_ * (1 - whip);
         const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid) * (1 - light);
-        f.hipsTurn = ahead * (0.20 + 0.12 * heel - 0.08 * toe) + 0.35 * lead + 0.5 * turning;
-        f.chestTurn = ahead * (0.22 + 0.10 * heel) + 0.45 * lead + turning;
+        f.hipsTurn = ahead * (0.20 + 0.12 * heel - 0.08 * toe) * (1 - 0.3 * whip) + 0.35 * lead + 0.5 * turning + 0.45 * round;
+        f.chestTurn = ahead * (0.22 + 0.10 * heel) * (1 - 0.7 * whip) + 0.45 * lead + turning + 0.65 * round;
+        f.chestForward -= 0.22 * whip;
 
         // Eyes stay level and look where the rider is going.
         const double want = speed > 0.6 && std::fabs(along) + std::fabs(across) > 0.3 ? std::atan2(along, across) : ahead * pi / 2;
@@ -401,6 +411,9 @@ private:
             h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
+            // Thrown round with the shoulders and past them: one arm across the chest, the other out behind.
+            const double after = which * thrown;
+            h = h + (Vec3{which * (0.62 - 0.24 * std::max(0.0, -after)), 0.20 - 0.36 * after, 0.04 - 0.18 * std::max(0.0, after) + 0.14 * std::max(0.0, -after)} - h) * (0.95 * whip);
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
             if (works > 0.02) {
                 const double turn = paddle_ + (i ? 2.7 : 0);
@@ -507,7 +520,7 @@ private:
         gaze_ += swung;
         chase(&gaze_, &gazeSpeed_, &look, 1, 3.2, 0.85);
         now_.headTurn = clamp(gaze_ - now_.hipsTurn - now_.chestTurn, -1.25, 1.25);
-        chase(&now_.left.x, &speed_.left.x, &t.left.x, 6, 2.4, 0.55);
+        chase(&now_.left.x, &speed_.left.x, &t.left.x, 6, 2.4 + 1.6 * whip_, 0.55);
         chase(&now_.knees, &speed_.knees, &t.knees, 1, 4, 1);
     }
 

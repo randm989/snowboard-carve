@@ -52,6 +52,39 @@ int main() {
             head = seen(Head); hand = seen(HandL);
         }
     }
+    // The board snapped from side to side: the shoulders and arms go round the other way, smoothly, whatever
+    // the frame rate, and in a calm carve none of that is seen.
+    for (bool goofy : {false, true}) for (int fps : {30, 60, 144}) {
+        board::State s;
+        const board::Tuning tune;
+        s.vel = {10, 0, 0}; s.travel = 1; s.load = tune.gravity;
+        Animator rider(goofy);
+        double heading = 0, most[2] = {0, 0};
+        const auto across = [&] {  // the line of the shoulders, turned from the board, to the left when above 0
+            const Vec3 d = rider.pose[UpperArmL].pos - rider.pose[UpperArmR].pos;
+            return std::atan2(-d.y * (goofy ? -1 : 1), d.x * (goofy ? -1 : 1));
+        };
+        double calm = 0;
+        Vec3 hand;
+        for (int i = 0; i < 4 * fps; ++i) {
+            const double t = double(i) / fps, flick = std::fmod(t - 1, 0.7);
+            const int turn = t < 1 ? 0 : int((t - 1) / 0.7);
+            s.yawRate = t < 1 ? 0.5 * std::sin(6.28 * t) : flick < 0.25 ? (turn % 2 ? -1 : 1) * (turn ? 6 : 3) : 0;
+            s.skid = t < 1 ? 0 : 1;
+            heading -= s.yawRate / fps;
+            s.heading = {std::cos(heading), std::sin(heading), 0};
+            rider.update(s, {}, tune, 1.0 / fps);
+            holdsTogether(rider, "flick");
+            if (t < 1) calm = across();
+            else if (turn && flick >= 0.25 && flick < 0.35) most[turn % 2] = across();
+            const Vec3 now = rider.pose[HandR].pos - rider.pose[Spine3].pos;
+            if (i > fps / 2) check(length(now - hand) * fps < 9, "flick: the hand jumped");
+            hand = now;
+        }
+        check(most[0] - most[1] > 0.6, "flick: the shoulders stayed with the board");
+        check(most[0] > calm + 0.15 && most[1] < calm - 0.05, "flick: the shoulders went round only one way");
+        if (fps == 60) std::printf("  flick, %s: shoulders %.0f to %.0f degrees, %.0f in a calm carve\n", goofy ? "goofy" : "regular", most[1] * 57.3, most[0] * 57.3, calm * 57.3);
+    }
     // Losing balance, the rider fights for it with the feet where they are. Over the toes the hips go
     // back and the hands and head go forward, over the heels the hands go forward too, and the arms
     // circle. Saved, it all goes away again. Past saving, the hands go where the fall will land.
