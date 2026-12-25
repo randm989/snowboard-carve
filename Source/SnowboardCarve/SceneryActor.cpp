@@ -402,7 +402,12 @@ void AScenery::AddShapes(bool bLive)
 		}
 		if (!Places.IsEmpty())
 		{
-			AddCopies(Shapes[Kind], Places)->SetCastShadow(bLive);
+			UInstancedStaticMeshComponent* Copies = AddCopies(Shapes[Kind], Places);
+			Copies->SetCastShadow(bLive);
+			if (Kind == board::Scenery::WhiteTree)
+			{
+				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
+			}
 		}
 	}
 	if (!Around->cable.vertices.empty())

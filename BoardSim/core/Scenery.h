@@ -737,17 +737,17 @@ public:
     // The same with a quarter of the corners, for the woods beside a run, which stand well away from the rider.
     // Its twigs are thick enough to be a pixel wide there: thinner ones cost more to draw than they show.
     static void farBirch(Shape& s) {
-        bar(s, {0, 0, -0.4}, {0.05, 0.03, 3.0}, 0.16, 0.11, 0.66, 4);
-        bar(s, {0.05, 0.03, 3.0}, {0.1, 0.1, 7.6}, 0.11, 0.02, 0.30, 4);
+        bar(s, {0, 0, -0.4}, {0.05, 0.03, 3.0}, 0.20, 0.14, 0.66, 4);
+        bar(s, {0.05, 0.03, 3.0}, {0.1, 0.1, 7.6}, 0.14, 0.03, 0.30, 4);
         for (int i = 0; i < 5; ++i) {
-            const double z = 0.4 + 0.55 * i + 0.2 * chance(i, 41), turn = 6.2832 * chance(i, 42), thick = 0.04 + 0.04 * chance(i, 44), wide = 0.175 - 0.015 * z;
+            const double z = 0.4 + 0.55 * i + 0.2 * chance(i, 41), turn = 6.2832 * chance(i, 42), thick = 0.04 + 0.04 * chance(i, 44), wide = 0.215 - 0.02 * z;
             const Vec3 mid{0.015 * z, 0.01 * z, z}, u{wide * std::cos(turn), wide * std::sin(turn), 0}, v{wide * std::cos(turn + 1), wide * std::sin(turn + 1), 0};
             quad(s, mid + u - Vec3{0, 0, thick}, mid + v - Vec3{0, 0, thick}, mid + v + Vec3{0, 0, thick}, mid + u + Vec3{0, 0, thick}, u + v, 0.02);
         }
         for (int i = 0; i < 8; ++i) {
             const double z = 2.5 + 0.52 * i, a = i * 2.4, l = 1.5 - 0.11 * i;
             const Vec3 from{0.07, 0.03, z}, to{0.07 + 0.85 * l * std::cos(a), 0.03 + 0.85 * l * std::sin(a), z + 1.15 * l};
-            bar(s, from, to, 0.045, 0.012, 0.10, 3);
+            bar(s, from, to, 0.06, 0.018, 0.10, 3);
         }
     }
 
