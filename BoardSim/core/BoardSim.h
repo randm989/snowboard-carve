@@ -191,7 +191,7 @@ struct Tuning {
     double graceTilt = 0.12;      // a change in the slope that brings all of it, rad
     double graceFrom = 0.05;      // turning of the snow too slow to count, rad/s
     double graceHit = 0.5;        // how much heavier or lighter than usual a rider gets before it counts, in g
-    double graceWide = 0.5;       // how much more upset the rider absorbs, as a share of the usual
+    double graceWide = 0.75;       // how much more upset the rider absorbs, as a share of the usual
     double graceHelp = 0.7;       // with all of the assist, share of a lean further off balance than graceRoom that is taken back
     double graceRoom = 0.25;      // how far off balance they can lean before that sets in, so it never steers for them, rad
     double graceGoes = 0.4;       // and how much more of the slope the body goes along with

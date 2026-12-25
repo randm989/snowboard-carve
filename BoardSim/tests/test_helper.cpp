@@ -95,7 +95,7 @@ static int through(const Bend& bend, int level, bool grace, double* left = nullp
             b.step(h.help(raw, raw, b.s, g, b.tune, false, DT), g, DT);
         }
         up += b.s.fall == Fall::None;
-        if (left && b.s.pos.x > 75) *left = std::max(*left, b.eased());
+        if (left && b.s.pos.x > 85) *left = std::max(*left, b.eased());
     }
     return up;
 }
