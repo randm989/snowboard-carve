@@ -87,9 +87,9 @@ function shadows() { // of the land and the trees, which never move
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
 function shine(at) {
-  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 13);
+  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 14), turned = painted.pop();
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night });
+  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned });
 }
 function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of the times of day in core/Daylight.h
 // On the open mountain the day goes by, as in core/DayClock.h. #hours=17.5 holds it at one time.

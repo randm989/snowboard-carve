@@ -216,6 +216,7 @@ void AScenery::Shine(const board::Daylight& To)
 		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(FVector(Seen.x, Seen.y, Seen.z)));
 		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Around ? Around->mist(Day.mist) : Day.mist));
+		Ink->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Around ? Around->turned() : 0.0));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
 	}
 	if (Bulbs)
@@ -404,11 +405,14 @@ void AScenery::AddShapes(bool bLive)
 			AddCopies(Shapes[Kind], Places)->SetCastShadow(bLive);
 		}
 	}
+	if (!Around->cable.vertices.empty())
+	{
+		AddSurface(Around->cable, Material);
+	}
 	if (Around->chairCount() == 0) // no lift
 	{
 		return;
 	}
-	AddSurface(Around->cable, Material);
 
 	if (!FarChair)
 	{

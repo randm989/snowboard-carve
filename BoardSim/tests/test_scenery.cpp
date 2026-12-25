@@ -66,9 +66,14 @@ int main() {
             }
         check(hung, id, "a chair drags on the snow or jumps");
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
+        if (course.fold.empty()) {
+            bool differ = true;
+            for (double x = 0; x < course.length; x += 40) differ = differ && s.beside(x, 0).now != s.beside(x, 1).next && s.beside(x, 0).now != s.beside(x, 0).next;
+            check(differ, id, "the two sides are the same country, or one goes on without a change");
+        }
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
-        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 7000, id, "over budget");
+        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 210 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 11000, id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

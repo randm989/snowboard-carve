@@ -118,15 +118,15 @@ export class Look {
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
         ${skySource}
         ${inkSource}
-        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, ahead, place, beckon), 1.0); }` });
+        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, ahead, place, beckon), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
   }
@@ -208,7 +208,7 @@ export class Look {
   // day: { toSun, painted: [x, y, z] on the simulation's axes, mist, wash, snowfall, night }, as in core/Daylight.h.
   setLight(day) {
     this.shared.toSun.value.set(...day.toSun);
-    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.toSun.value.set(...day.painted);
+    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.turned.value = day.turned; this.ink.uniforms.toSun.value.set(...day.painted);
     this.flakes.material.uniforms.snowfall.value = day.snowfall; this.flakes.visible = day.snowfall > 0;
   }
 

@@ -24,6 +24,38 @@ float2 Ridge(TEX, float2 at, float turns, float row, float base, float tall, flo
 	return float2(saturate(ink), smoothstep(-0.0012, 0.0012, under));
 }
 
+// Great mountains with a lit and a shaded face. at, base and tall: as for Ridge. count: how many stand round the horizon.
+// sun: where it stands, once round the horizon in 0..1. fade: how far below the crest they are lost in mist.
+float2 Peaks(TEX, float2 at, float count, float row, float base, float tall, float sun, float dark, float fade)
+{
+	float4 rough = NOISE(float2(at.x * 9.0, row + at.y * 0.35)), fine = NOISE(float2(at.x * 31.0, row + 0.21 + at.y * 1.1));
+	float u = at.x * count, crest = -1.0, summit = 0.0, top = 0.0;
+	for (int k = -1; k <= 1; ++k)
+	{
+		float i = floor(u) + float(k), turn = i - count * floor(i / count);
+		float3 luck = frac(sin(float3(turn * 12.99, turn * 39.35, turn * 73.16) + row * 91.7) * 437.585);
+		float x = i + 0.2 + 0.6 * luck.x, high = tall * (0.38 + 0.62 * luck.y * luck.y), away = abs(u - x);
+		// Steep under the summit and long in the shoulders.
+		float here = high * (1.0 - 0.72 * away / (0.55 + 0.35 * luck.z) + 0.16 * away * away);
+		if (here > crest) { crest = here; summit = x; top = high; }
+	}
+	float ragged = (rough.r - 0.5) * 0.16 + (fine.r - 0.5) * 0.07;
+	crest = base + max(crest, 0.18 * tall) + tall * ragged * smoothstep(0.0, 0.25, abs(u - summit) + 0.05);
+	float under = crest - at.y, down = max(base + top - at.y, 0.0) / tall;
+
+	// The ridge that comes down toward us from the summit parts the light from the shade. Smaller ribs do the same on each face.
+	float spine = summit + (rough.g - 0.5) * 0.9 * down + 0.10 * sin(down * 17.0 + summit * 5.0) * saturate(down * 3.0);
+	float across = (u - spine) * (frac(summit / count - sun) > 0.5 ? -1.0 : 1.0);
+	float shade = smoothstep(-0.015, 0.03, across) * smoothstep(1.0, 0.35, across + down * 0.25);
+	float ribs = NOISE(float2(at.x * count, row + 0.55 + down * 0.10)).g;
+	float cut = NOISE(float2(at.x * 23.0 + (across > 0.0 ? 1.0 : -1.0) * down * 0.35, row + 0.7 + down * 0.22)).r;
+	float ink = shade * (0.40 + 0.35 * smoothstep(0.42, 0.62, cut) + 0.25 * smoothstep(0.5, 0.8, ribs));
+	ink += (1.0 - shade) * (0.05 + 0.50 * smoothstep(0.60, 0.70, cut)); // bare rock on the bright side
+	ink *= exp(-max(under, 0.0) / fade);
+	ink += 0.55 * smoothstep(0.0045, 0.0, under) * smoothstep(0.25, 0.55, fine.r);
+	return float2(saturate(ink * dark), smoothstep(-0.0012, 0.0012, under));
+}
+
 // The sun's size in the sky, far larger than life. It grows as it sinks.
 float SunSize(float3 toSun) { return lerp(0.062, 0.050, smoothstep(0.05, 0.14, toSun.z)); }
 
@@ -58,8 +90,9 @@ float4 SunPaint(TEX, float3 dir, float3 toSun, float mist, float night, float op
 
 // dir: the way the pixel looks. toSun: at the sun as it is painted. Both of length 1, x down the hill, y right, z up.
 // mist hides the ranges from the far one forward, wash is how much ink the sky takes, both 0 to 1.
+// turned: how far round the ranges are turned, 0 to 1, so that each run looks out on another part of them.
 // Returns ink from 0 to 1, and how much open sky is left here in front of the ranges.
-float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float seconds)
+float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float seconds, float turned)
 {
 	float level = max(length(dir.xy), 0.05);
 	float2 at = float2(atan2(dir.y, dir.x) / 6.2831853, dir.z / level);
@@ -84,10 +117,13 @@ float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float secon
 	// Ranges from far to near. Mist takes the far ones first.
 	float clear = 1.0 - mist;
 	float glare = 1.0 - 0.55 * halo;
-	float2 r = Ridge(TEXARGS, at, 1.0, 0.13, -0.035, 0.160, 0.40 * clear * glare, 0.045, 0.0);
+	// The great range stands high to the sides and low ahead, where the valley opens and the sun hangs.
+	float beside = smoothstep(0.80, 0.10, dir.x / level), sun = atan2(toSun.y, toSun.x) / 6.2831853 + turned;
+	at.x += turned;
+	float2 r = Peaks(TEXARGS, at, 10.0, 0.13, -0.05, lerp(0.160, 0.560, beside), sun, 0.50 * clear * glare, 0.30);
 	ink = lerp(ink, r.x, r.y * saturate(clear * 2.0));
 	open *= 1.0 - r.y * saturate(clear * 2.0);
-	r = Ridge(TEXARGS, at, 2.0, 0.43, -0.075, 0.095, 0.55 * clear * glare, 0.026, 0.0);
+	r = Peaks(TEXARGS, at, 16.0, 0.43, -0.08, lerp(0.120, 0.330, beside), sun, 0.80 * clear * glare, 0.17);
 	ink = lerp(ink, r.x, r.y * saturate(clear * 3.0));
 	open *= 1.0 - r.y * saturate(clear * 3.0);
 	r = Ridge(TEXARGS, at, 2.0, 0.71, -0.110, 0.060, 0.62 * lerp(clear, 1.0, 0.15) * glare, 0.018, 0.004);

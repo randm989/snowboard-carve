@@ -31,7 +31,9 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, KindCount };  // from OldChair on, as in Thing
+    // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
+    enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
     const double hillSide;                     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
@@ -75,7 +77,9 @@ public:
     // A chair with few corners, for those far off.
     static Shape farChair() { return chair(); }
 
-    explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 160), course(c) {
+    explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 260), course(c) {
+        const Daylight& day = daylights[lightFor(c.id)];
+        for (int side : {0, 1}) shaded_[side] = (side ? 1 : -1) * day.bearing > 0 ? std::tan(day.elevation / 57.3) / std::sin(std::fabs(day.bearing) / 57.3) : 10;
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
         shapes[Chair] = shapes[OldChair] = chair();
@@ -83,6 +87,7 @@ public:
         shapes[Entrance] = entrance();
         shapes[Rope] = rope();
         shapes[Fence] = fence();
+        birch(shapes[WhiteTree]);
         shapes[Marker] = marker();
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
@@ -96,11 +101,13 @@ public:
         }
         buildLand();
         buildLifts();
+        buildCrags();
         buildFences();
         putSigns();
         plantRun();
         buildTrees();
         buildRocks();
+        buildCountry();
     }
 
     double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
@@ -117,11 +124,14 @@ public:
             // Carry on with whatever slope the hill has at its edge, and flatten it over a few metres.
             const double slope = (course.hill(inX, inY) - course.hill(inX, inY - away * e)) / e;
             z += slope * 14 * (1 - std::exp(-out / 14));
-            // Shoulders with gullies cut through them. The left is the high side.
-            const double high = side ? 17 : 34, broad = noise(x / 130, side * 9.0 + 3), gully = noise(x / 42 + out / 90, side * 5.0 + 20);
+            const Beside here = beside(x, side);
             const double steep = std::min(1.0, std::fabs(slope) * 3);  // a bank is already a shoulder
-            z += (1 - 0.6 * steep) * high * smooth(out / 125) * (0.35 + 1.1 * broad) * (1 - 0.5 * (1 - smooth(gully * 2.2)));
-            z += 5.0 * smooth(out / 40) * (noise(x / 24, y / 24) - 0.4);
+            double up = rise(here.now, x, out, side);
+            if (here.on > 0) up += (rise(here.next, x, out, side) - up) * here.on;
+            // On the sun's side nothing stands so high that the whole run would lie in its shadow.
+            const double most = (out + 14) * shaded_[side];
+            if (up > 0.6 * most) up = most - 0.4 * most * std::exp(-(up - 0.6 * most) / (0.4 * most));
+            z += (up > 0 ? 1 - 0.6 * steep : 1) * up + 5.0 * smooth(out / 40) * (noise(x / 24, y / 24) - 0.4);
         }
         if (x < inX) z += (inX - x) * 0.25;  // up behind the start
         const double past = x - inX;
@@ -132,6 +142,19 @@ public:
         }
         return z;
     }
+
+    // How far round the far ranges are turned, 0 to 1, so that each run looks out on another part of them.
+    double turned() const { const double t = 0.381966 * int(course.id); return t - std::floor(t); }
+
+    // The country at x on the left (0) or right (1), and how far it has gone over to the next one, 0 to 1.
+    struct Beside { Country now, next; double on; };
+    Beside beside(double x, int side) const {
+        if (!course.fold.empty()) return {Woods, Woods, 0};
+        const double at = (std::min(x, course.length + hillBeyond) + (side ? 160 : 60)) / countryLength, i = std::floor(at);
+        return {countryOf(int(i), side), countryOf(int(i) + 1, side), smooth((at - i - 0.72) / 0.28)};
+    }
+    // The country that stands here, as one: the nearer of the two.
+    Country countryAt(double x, double y) const { const Beside b = beside(x, y < 0 ? 0 : 1); return b.on < 0.5 ? b.now : b.next; }
 
     // The same ground as it is drawn: flat triangles, which far from the run are large enough that
     // something standing on the exact land would float or sink.
@@ -156,6 +179,7 @@ public:
         int seed = 0;
         for (const TreePlace& t : trees) all.push_back({Caster::Tree, t.x, t.y, tall[t.kind] * t.scale, wide[t.kind] * t.scale, ++seed});
         for (const Placement& p : placements[Tower]) all.push_back({Caster::Post, p.x, p.y, towerHeight, 0.3, ++seed});
+        for (const Placement& p : placements[WhiteTree]) all.push_back({Caster::Post, p.x, p.y, 7.0 * p.scale, 0.16, ++seed});
         for (int k = RockLow; k <= RockSplit; ++k)
             for (const Placement& p : placements[k])
                 if (p.scale > 1.4) all.push_back({Caster::Post, p.x, p.y, (k == RockTall ? 1.7 : 0.9) * p.scale, 1.0 * p.scale, ++seed});
@@ -210,6 +234,47 @@ private:
             if (l.open && (std::fabs(up) < 24 || std::fabs(up - l.length) < 14) && aside > -7 && aside < 16) return true;
         }
         return false;
+    }
+
+    // ---------- country ----------
+    static constexpr double countryLength = 230;  // m of a run that each keeps
+    double shaded_[2];  // how steeply the sun comes in over each side, as rise over distance across the run
+    // The six in turn, in an order that is different for each run, and the two sides half a round apart, so that they never match.
+    Country countryOf(int i, int side) const {
+        const int turn = i + 600 + (side ? CountryCount / 2 : 0);
+        int order[CountryCount];
+        for (int k = 0; k < CountryCount; ++k) order[k] = k;
+        for (int k = CountryCount - 1; k > 0; --k) std::swap(order[k], order[int(chance(int(course.id) * 31 + 7, 1200 + k) * (k + 1))]);
+        return Country(order[turn % CountryCount]);
+    }
+    // How far out the foot of a cliff stands, and how high it is.
+    static double cliffFoot(double x, int side) { return 13 + 14 * noise(x / 47, side * 4.0 + 33); }
+    static double cliffHeight(double x, int side) { return 22 + 34 * noise(x / 60, side * 6.0 + 37); }
+    // How far the land stands above the run's edge, `out` metres past it.
+    double rise(Country c, double x, double out, int side) const {
+        const double broad = noise(x / 130, side * 9.0 + 3);
+        switch (c) {
+        case Cliffs: return 5 * smooth(out / 25) + cliffHeight(x, side) * smooth((out - cliffFoot(x, side)) / 9) + 14 * smooth((out - 60) / 150);
+        case Valley: { const double off = std::max(0.0, out - 5); return -0.62 * off * off / (off + 34) * (0.8 + 0.4 * broad); }  // falls away, and the far mountains stand open
+        case Slide: return 96 * std::pow(smooth(out / 270), 0.85) * (0.75 + 0.5 * broad) + 7 * smooth((out - 60) / 60) * std::fabs(noise(x / 19, 71) - 0.5);
+        case Meadow: return 2.5 * smooth(out / 50) + 7 * smooth(out / 90) * (noise(x / 80, out / 70 + side * 3) - 0.5) - 16 * smooth((out - 130) / 130);
+        case Birchwood: return 15 * smooth(out / 140) * (0.5 + broad);
+        default: {  // shoulders with gullies cut through them. The left is the high side.
+            const double gully = noise(x / 42 + out / 90, side * 5.0 + 20);
+            return (side ? 20 : 36) * smooth(out / 125) * (0.35 + 1.1 * broad) * (1 - 0.5 * (1 - smooth(gully * 2.2)));
+        }
+        }
+    }
+    // How many of the usual firs stand `out` metres past the run's edge.
+    double wooded(Country c, double x, double out, int side) const {
+        switch (c) {
+        case Cliffs: { const double past = out - cliffFoot(x, side); return past < -5 ? 0.9 : past < 14 ? 0 : 1.2; }
+        case Valley: return out < 12 ? 0.45 : 1.1;
+        case Slide: return out < 8 ? 0.5 : 0.05;
+        case Meadow: return out < 95 ? 0.10 : 0.9;
+        case Birchwood: return 0.22;
+        default: return 1.45;
+        }
     }
 
     // ---------- chance, the same every time ----------
@@ -844,13 +909,13 @@ public:
     // ---------- land ----------
     // Coarse steps far from the run, finer beside it. A lip tucked under the hill's edge hides the join.
     void buildLand() {
-        const double x1 = course.length + hillBeyond, step = std::max(7.0, (course.length + 170) / 110);
+        const double x1 = course.length + hillBeyond, step = std::max(7.0, std::min(15.0, (course.length + 170) / 110));
         std::vector<double> xs{-hillBehind - 60, -hillBehind - 30}, sides;
         const bool strip = !course.fold.empty();  // it ends at the hill's own edge and hangs in the air
         const int n = int(std::ceil((x1 + hillBehind) / step));
         for (int i = 0; i <= n; ++i) xs.push_back(-hillBehind + (x1 + hillBehind) * i / n);
         for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) xs.push_back(x1 + past);
-        for (double out : {0.0, 3.0, 7.0, 12.0, 18.0, 25.0, 33.0, 42.0, 52.0, 63.0, 75.0, 88.0, 102.0, 117.0, 133.0, 160.0}) sides.push_back(hillSide + out);
+        for (double out : {0.0, 3.0, 7.0, 12.0, 18.0, 25.0, 33.0, 42.0, 52.0, 63.0, 75.0, 88.0, 102.0, 117.0, 133.0, 160.0, 190.0, 225.0, 260.0}) sides.push_back(hillSide + out);
 
         const auto grid = [&](const std::vector<double>& gx, const std::vector<double>& gy, int lipX, int lipY) {
             const unsigned first = unsigned(landMesh.vertices.size()), row = unsigned(gy.size());
@@ -1003,13 +1068,71 @@ public:
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
                     const double tx = x + cell * chance(a, b + 100), off = course.halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
                     if (byLift(tx, ty, 3)) continue;
-                    if (off > (course.fold.empty() ? reach - 6 : hillSide - 1)) continue;
+                    if (off > (course.fold.empty() ? hillSide + 154 : hillSide - 1)) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
-                    if (chance(a, b + 300) > (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
+                    if (chance(a, b + 300) > wooded(countryAt(tx, ty), tx, off - hillSide, ty > 0) * (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
                     trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
                 }
+    }
+
+    // The faces of the cliffs: rock in steps with snow on the ledges, broken by gullies. They hide the steep snow behind them.
+    void buildCrags() {
+        constexpr double wide = 3.6;
+        constexpr int rows = 13;
+        for (int side : {0, 1}) {
+            const auto stands = [&](double x) { const Beside b = beside(x, side); return (b.now == Cliffs ? 1 - b.on : 0) + (b.next == Cliffs ? b.on : 0); };
+            const auto at = [&](int i, int k) {
+                const double x = i * wide + 1.6 * (chance(i, k + 1300) - 0.5), foot = cliffFoot(x, side), away = side ? 1 : -1;
+                const double low = drawnLand(x, away * (hillSide + foot - 3)) - 1.5, high = drawnLand(x, away * (hillSide + foot + 11)) + 0.3;
+                const int step = k / 2;  // up, then back along a ledge
+                const double t = std::min(1.0, (step + (k % 2 ? 0.94 : 0)) / (rows / 2 + 0.0)), rough = noise(x / 11, step * 0.8 + side * 7.0 + 50) - 0.5;
+                const double out = foot - 3.5 + 12.5 * step / (rows / 2) + (k % 2 ? 0.5 : 0) + (k == rows - 1 ? 1.5 : 5.5 * rough + 2.6 * (chance(i, k + 1350) - 0.5));
+                return Vec3{x, away * (hillSide + out), low + (high - low) * t + (k && k < rows - 1 ? 6.0 * (noise(x / 17, step * 0.6 + 60.0) - 0.5) + 1.4 * (chance(i, step + 1380) - 0.5) : 0)};
+            };
+            for (int i = int(-hillBehind / wide); i * wide < course.length + hillBeyond; ++i) {
+                const double x = i * wide;
+                if (stands(x) < 0.55 || stands(x + wide) < 0.55) continue;
+                if (noise(x / 13, side * 3.0 + 80) < 0.24) continue;  // a gully, full of snow
+                for (int k = 0; k + 1 < rows; ++k) {
+                    const Vec3 a = at(i, k), b = at(i + 1, k), c = at(i, k + 1), d = at(i + 1, k + 1), out{0, side ? -1.0 : 1.0, 0.6};
+                    const double tone = k % 2 ? 0.8 : 0.05 + 0.20 * noise(x / 9, k * 1.7 + 90) + 0.16 * chance(i, k + 1400);
+                    face(cable, a, b, c, out, tone);
+                    face(cable, b, d, c, out, k % 2 ? 0.8 : tone * (0.4 + 0.9 * chance(i, k + 1500)));
+                }
+            }
+        }
+    }
+
+    // What only some country has: birches in their own wood, fallen blocks under a slide, and boulders and a hut on a meadow.
+    void buildCountry() {
+        if (!course.fold.empty()) return;
+        for (int side : {-1, 1}) {
+            for (int i = 0; i * 5.5 < course.length + 200; ++i)
+                for (int j = 0; j < 17; ++j) {
+                    const double x = 5.5 * (i + chance(i, j + 1600)) - 20, off = course.halfWidth + 4 + 5.5 * (j + chance(i, j + 1650)), y = side * off;
+                    if (countryAt(x, y) != Birchwood || byLift(x, y, 3)) continue;
+                    if (chance(i, j + 1700) > 0.62 * smooth((noise(x / 21, y / 21 + 40) - 0.30) * 5)) continue;
+                    place(WhiteTree, x, y, 2 * pi * chance(i, j + 1750), 0.8 + 0.6 * chance(i, j + 1800), 0.09 * (chance(i, j + 1850) - 0.5));
+                }
+            for (int i = 0; i * countryLength < course.length + 100; ++i) {
+                const int s = side > 0;
+                const double from = i * countryLength - (s ? 160 : 60);
+                const Country c = countryOf(i, s);
+                const auto put = [&](Kind kind, int n, double x, double out, double size, double sink) {
+                    if (x < -20 || x > course.length + 110 || byLift(x, side * (hillSide + out), 3)) return;
+                    place(kind, x, side * (hillSide + out), 2 * pi * chance(i * 40 + n, 1900 + s), size, 0.2 * (chance(i * 40 + n, 1910 + s) - 0.5), std::min(0.33, sink * size));
+                };
+                const auto luck = [&](int n, int what) { return chance(i * 40 + n, 1920 + what * 2 + s); };
+                if (c == Slide) for (int n = 0; n < 16; ++n) put(Kind(RockLow + n % 3), n, from + countryLength * (0.05 + 0.7 * luck(n, 0)), -6 + 60 * luck(n, 1) * luck(n, 2), 0.6 + 2.0 * luck(n, 3) * luck(n, 4), 0.25);
+                if (c == Meadow) {
+                    for (int n = 0; n < 5; ++n) put(Kind(RockLow + n % 3), n, from + countryLength * (0.08 + 0.14 * n + 0.08 * luck(n, 0)), 4 + 70 * luck(n, 1), 2.2 + 2.6 * luck(n, 3), 0.12);
+                    const double x = from + countryLength * (0.25 + 0.25 * luck(20, 0)), out = 24 + 22 * luck(20, 1);
+                    if (x > 0 && x < course.length) place(Hut, x, side * (hillSide + out), side > 0 ? -pi / 2 - 0.4 : pi / 2 + 0.4, 1.35, 0);
+                }
+            }
+        }
     }
 
     // Outcrops: a big rock with smaller ones fallen below it. A few lie near the run, most up on the shoulders.

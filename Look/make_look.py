@@ -128,7 +128,7 @@ if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
 dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, View.ViewForward, float4(Place, PlaceSize), Beckon);
+return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, View.ViewForward, float4(Place, PlaceSize), Beckon);
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -139,6 +139,7 @@ out = shader(ink, INK, F3,
              Mist=node(ink, "ScalarParameter", parameter_name="Mist", default_value=0.25),
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
              Night=node(ink, "ScalarParameter", parameter_name="Night", default_value=0.0),
+             Turned=node(ink, "ScalarParameter", parameter_name="Turned", default_value=0.0),
              # How the land under the rider has turned, as a quaternion, where it folds. All 0 is not at all.
              Lies=(node(ink, "VectorParameter", parameter_name="Lies", default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA"),
              # A place worth finding, from the eye in metres. AScenery moves it.

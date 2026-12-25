@@ -47,7 +47,7 @@ float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
 // dir is the way this pixel looks and toSun points at the painted sun, as in sky.hlsl. mist, wash and night: 0 to 1.
 // mist below 0 is air so clear that ink stays dark far away, for land that folds over the rider.
 // ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float3 ahead, float4 place, float beckon)
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float turned, float3 ahead, float4 place, float beckon)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float air = mist;
@@ -99,7 +99,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	float4 shine = float4(0.0, 0.0, 0.0, 0.0);
 	if (sky)
 	{
-		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds);
+		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds, turned);
 		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
 		ink = max(ink, far_.x);
 	}
