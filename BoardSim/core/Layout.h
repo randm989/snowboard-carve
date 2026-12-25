@@ -216,8 +216,8 @@ struct Layout {
         constexpr double board = 0.26;
         if (gap > 0) jump(x, y, 5, h + 0.05, 2);
         else features.push_back({Feature::Lead, x - 6, x, y - 0.9, y + 0.9, h + 0.02, surfaces::groomed});
-        const double from = x + std::max(gap, 0.15), half = (bar + board) / 2;
-        features.push_back({Feature::Rail, from, from + len, y - half, y + half, h, surfaces::metal, bar});
+        const double from = x + std::max(gap, 0.15), reach = (bar + board) / 2;
+        features.push_back({Feature::Rail, from, from + len, y - reach, y + reach, h, surfaces::metal, bar});
     }
     // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over
     // three or four, so boxes and jumps are the ways over.
