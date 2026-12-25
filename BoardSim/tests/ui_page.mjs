@@ -92,6 +92,17 @@ if (asked('map')) {
   await down(page, 2); await step(page, 30); await shot(page, 'map-second');
   now = await press(page, 'Enter', 5); check(!now.paused && Math.hypot(now.pos.x, now.pos.z) > 300, 'and a ride starts where it was picked'); await shot(page, 'map-dropped-in');
   await page.close();
+  // From the main menu: the level ridden last, another of its kind, another kind, and a run clicked on the painting.
+  const title = await open();
+  await step(title, 40); await down(title, 2); await press(title, 'Enter', 60); await shot(title, 'title-map');
+  await down(title, 2); await step(title, 40); await shot(title, 'title-map-carve');
+  for (const kind of ['medium', 'hard', 'parks', 'free']) { await press(title, 'ArrowRight', 40); await shot(title, 'title-map-' + kind); }
+  await down(title, 2); now = await press(title, 'Enter', 60); check(!now.paused && now.course === 12 && Math.hypot(now.pos.x, now.pos.z) > 300, 'the main menu leads to the map, and from there to a ride');
+  await title.close();
+  const mouse = await open();
+  await step(mouse, 40); await down(mouse, 2); await press(mouse, 'Enter', 60); await shot(mouse, 'map-clicked'); // drawn, so there is something to point at
+  await mouse.mouse.click(280 + 923, 480); await step(mouse, 40); await shot(mouse, 'map-clicked');
+  await mouse.mouse.click(280 + 923, 480); now = await step(mouse, 60); check(!now.paused && now.course === 4, 'a run can be clicked on the painting, and clicked again to ride it: ' + now.course); await mouse.close();
 }
 
 if (asked('film')) {
@@ -203,7 +214,7 @@ if (asked('menus')) {
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
   // Another level from the pause menu, which the title then offers first.
   await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); for (let i = 0; i < 3; i++) await press(page, 'ArrowRight'); s = await press(page, 'Enter', 60);
-  check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
+  check(!s.paused && s.course === 2, 'the trail map goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await read(page);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');

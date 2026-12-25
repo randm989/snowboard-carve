@@ -5,7 +5,7 @@
 // off, heights drawn larger than they are, and the shoulders bent down so that the top reads as peaks. What is to the
 // rider's right lies on the left. Standard C++17, no engine dependency.
 #pragma once
-#include "Mountain.h"
+#include "Courses.h"
 
 namespace board {
 
@@ -61,6 +61,37 @@ public:
         return all;
     }
 
+    // Where each level has its run on the picture, from its start down. They are hills of their own, but the map makes one
+    // resort of them. They are drawn longer than they are, or a short one would be a dot, with the bends they have. The
+    // last two belong to no mountain, so they hang in the sky. A new level needs a line here. Empty for The Mountain.
+    static const std::vector<Spot>& site(CourseId id) {
+        static const std::vector<std::pair<CourseId, std::vector<Spot>>> all = [] {
+            std::vector<std::pair<CourseId, std::vector<Spot>>> rough = {
+                {CourseId::BunnyHill, {{424, 560}, {434, 590}, {428, 620}, {438, 652}}},
+                {CourseId::FallingLeaf, {{418, 398}, {450, 418}, {420, 440}, {452, 462}, {422, 484}, {446, 506}}},
+                {CourseId::LongCarve, {{338, 384}, {316, 410}, {352, 438}, {318, 464}, {348, 488}, {322, 508}, {342, 528}}},
+                {CourseId::Frost, {{292, 176}, {300, 215}, {288, 255}, {294, 300}, {286, 335}}},
+                {CourseId::CatTrack, {{528, 214}, {580, 238}, {634, 252}, {604, 284}, {556, 300}, {592, 330}}},
+                {CourseId::Gully, {{690, 300}, {702, 335}, {722, 370}, {736, 405}, {748, 440}}},
+                {CourseId::BoarderCross, {{905, 470}, {938, 492}, {906, 520}, {942, 548}, {908, 578}, {944, 606}, {912, 634}, {930, 668}}},
+                {CourseId::TreeRun, {{396, 196}, {382, 232}, {402, 266}, {384, 300}, {404, 334}, {390, 372}}},
+                {CourseId::Powder, {{916, 178}, {906, 220}, {890, 262}, {880, 306}, {866, 345}}},
+                {CourseId::Wall, {{92, 212}, {86, 250}, {92, 290}, {80, 318}, {98, 340}, {82, 362}, {92, 384}}},
+                {CourseId::TopToBottom, {{668, 124}, {652, 170}, {668, 225}, {646, 285}, {662, 350}, {642, 410}, {664, 470}, {694, 520}, {680, 580}, {706, 632}, {696, 684}}},
+                {CourseId::Blasting, {{236, 556}, {252, 590}, {238, 622}, {256, 652}, {248, 686}}},
+                {CourseId::Park, {{530, 468}, {536, 506}, {527, 545}, {534, 590}}},
+                {CourseId::BigPark, {{166, 292}, {176, 335}, {164, 380}, {172, 430}}},
+                {CourseId::Impossible, {{122, 92}, {168, 84}, {205, 100}, {212, 126}, {188, 134}, {178, 112}, {204, 90}, {250, 84}, {296, 98}, {330, 118}}},
+                {CourseId::Folding, {{690, 104}, {742, 102}, {772, 90}, {770, 70}, {744, 74}, {742, 100}, {776, 116}, {822, 108}}},
+            };
+            for (auto& one : rough) one.second = smoothed(one.second);
+            return rough;
+        }();
+        static const std::vector<Spot> none;
+        for (const auto& one : all) if (one.first == id) return one.second;
+        return none;
+    }
+
     // How hard a way down is, as resorts sign it. The slopes are much alike here, so between the trees it is the turns that
     // count: a groomed run is easy or a little harder, an open line harder, a carved one through the woods hard, and the
     // steep ones of those hardest.
@@ -74,6 +105,17 @@ public:
     }
 
 private:
+    static std::vector<Spot> smoothed(const std::vector<Spot>& p) {  // through every spot given
+        std::vector<Spot> out;
+        for (size_t i = 0; i + 1 < p.size(); ++i) for (int k = 0; k < 6; ++k) {
+            const Spot &a = p[i ? i - 1 : 0], &b = p[i], &c = p[i + 1], &d = p[std::min(p.size() - 1, i + 2)];
+            const double t = k / 6.0;
+            const auto mid = [&](double e, double f, double g, double h) { return 0.5 * (2 * f + (g - e) * t + (2 * e - 5 * f + 4 * g - h) * t * t + (3 * f - e - 3 * g + h) * t * t * t); };
+            out.push_back({mid(a.x, b.x, c.x, d.x), mid(a.y, b.y, c.y, d.y)});
+        }
+        out.push_back(p.back());
+        return out;
+    }
     mutable std::vector<Grade> grades_;
     static Grade gradeOf(const Mountain& m, const Trail& t) {
         const std::vector<Trail::Point>& p = t.points;
