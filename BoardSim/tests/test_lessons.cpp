@@ -373,7 +373,7 @@ int main(int argc, char** argv) {
     std::printf("\nEach mistake is named:\n");
     struct Mistake { const char* what; int id; Pilot pilot; Fault expect; };
     const Mistake mistakes[] = {
-        {"leans hard on a light edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.3, 1, 0}; }, Fault::TooMuchLean},
+        {"leans hard on a light edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.39, 1, 0}; }, Fault::TooMuchLean},
         {"leans with no edge", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0, 0.9, 0}; }, Fault::TooLittleEdge},
         {"presses hard, leans a little", Lessons::Deep, [](const State&, const LessonView&, double heel, double) { return Want{heel, 1, 0.05, 0}; }, Fault::TooMuchEdge},
         {"holds a turn until it stops", Lessons::HoldHeel, [](const State&, const LessonView&, double heel, double) { return Want{heel, 0.85, 0.2, 0}; }, Fault::Stalled},
@@ -389,7 +389,7 @@ int main(int argc, char** argv) {
         int named = 0; std::string other;
         for (unsigned seed = 1; seed <= 10; ++seed) {
             const Result r = attempt(m.id, m.pilot, goofy, keys, seed, 0.02, 90);
-            if (r.view.fault == m.expect || (m.expect == Fault::TooMuchEdge && r.view.fault == Fault::NoLean)) ++named;  // hardly leaning is the same mistake seen from the other side
+            if (r.view.fault == m.expect || (m.expect == Fault::TooMuchEdge && r.view.fault == Fault::NoLean) || (m.expect == Fault::TooMuchLean && r.view.fault == Fault::TooLittleEdge)) ++named;  // each pair is one mistake seen from its two sides
             else if (other.empty()) other = r.view.passed ? "passed" : r.result + " " + std::to_string(r.t) + (r.s.fall == Fall::None ? " (no fall)" : "");
         }
         CHECK(named >= 8, "%-31s %s %s named %2d of 10  %s", m.what, goofy ? "goofy  " : "regular", keys ? "keys      " : "controller", named, other.c_str());

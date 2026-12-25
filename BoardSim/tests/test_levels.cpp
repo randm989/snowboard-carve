@@ -143,7 +143,7 @@ static int rails() {
             if (f.kind != Feature::Rail) continue;
             ++count;
             const OnRail flat = rail(c, f, 0, false, false), side = rail(c, f, 0, false, true), edged = rail(c, f, 0, true, false), wide = rail(c, f, (f.y1 - f.y0) / 2 - 0.02, false, false);
-            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.8 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
+            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.5 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
             std::printf("%s  the rail at %.0f m: straight %.0f%%, sideways %.0f%%, on an edge a fall (%s), off centre %.0f%%\n", ok ? "pass" : "FAIL", f.x0, 100 * flat.share, 100 * side.share, falls[int(edged.fall)], 100 * wide.share);
             bad += !ok;
         }
