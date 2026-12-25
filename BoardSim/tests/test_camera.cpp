@@ -187,7 +187,7 @@ int main(int argc, char** argv) {
             continue;
         }
         Reel reel{l.key, &c, {}};
-        for (unsigned seed = 1; seed <= 4; ++seed) {
+        for (unsigned seed = 1; seed <= (std::strcmp(l.key, "big-park") ? 4u : 12u); ++seed) {  // its jumps differ too much between rides for four to say anything
             Pilot p(c, seed % 2 ? skills::intermediate : skills::expert, seed);
             reel.takes.push_back(film(c, {0, c.startY, 0}, {1, 0, 0}, 2, 120, [&](const State& s) { return p(s, DT); }));
         }
