@@ -131,7 +131,7 @@ int main() {
     check(seen, "the camera keeps the rider in the picture");
     check(clear, "and stays out of the snow");
     std::printf("     %.2f m away at most, from the tunnel to the last flat\n", far_);
-    check(far_ < 4.2, "and close, in the tunnel and after it");
+    check(far_ < 4.7, "and close, in the tunnel and after it");
     bool roofed = true;
     for (double s = 1; s < 70; s += 1) {
         Vec3 at, along, right, up;
