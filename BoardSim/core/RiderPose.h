@@ -375,8 +375,8 @@ private:
         const double snap = s.airborne || s.coil > 0 || turns ? 0 : smooth((std::fabs(s.yawRate) - 1.5) / 2);
         whip_ += (snap - whip_) * (1 - std::exp(-dt / (snap > whip_ ? 0.05 : 0.45)));
         thrown_ = (thrown_ + s.yawRate * snap * dt) * std::exp(-dt / 0.8);
-        const double whip = whip_, thrown = whip * std::tanh(1.3 * thrown_ + 0.10 * s.yawRate * snap);  // to the left when above 0
-        const double round = thrown * ahead > 0 ? thrown : 0.65 * thrown;  // never so far that the back is to the run
+        const double whip = whip_, whipped = whip * std::tanh(1.3 * thrown_ + 0.10 * s.yawRate * snap);  // to the left when above 0
+        const double round = whipped * ahead > 0 ? whipped : 0.65 * whipped;  // never so far that the back is to the run
         const double lead = lead_ * (1 - whip);
         const double turning = clamp(-s.yawRate * 0.12, -0.25, 0.25) * (1 - s.skid) * (1 - light);
         f.hipsTurn = ahead * (0.20 + 0.12 * heel - 0.08 * toe) * (1 - 0.3 * whip) + 0.35 * lead + 0.5 * turning + 0.45 * round;
@@ -412,7 +412,7 @@ private:
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
             // Thrown round with the shoulders and past them: one arm across the chest, the other out behind.
-            const double after = which * thrown;
+            const double after = which * whipped;
             h = h + (Vec3{which * (0.62 - 0.24 * std::max(0.0, -after)), 0.20 - 0.36 * after, 0.04 - 0.18 * std::max(0.0, after) + 0.14 * std::max(0.0, -after)} - h) * (0.95 * whip);
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
             if (works > 0.02) {
@@ -421,10 +421,10 @@ private:
             }
             if (s.airborne && tune.airTwist > 0) h.z -= 0.34 * clamp(std::fabs(s.shifty) / tune.airTwist, 0, 1);  // low when wound against the board, or one stands up behind the head
             if (!s.airborne) h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
-            const double phase = swing_ + (i ? 2.7 : 0), round = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
-            h = h + Vec3{which * 0.10, 0.09 * round, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
-            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * round, 0.12 + 0.32 * high}
-                                              : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * round, 0.14 + 0.28 * high};
+            const double phase = swing_ + (i ? 2.7 : 0), circle = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
+            h = h + Vec3{which * 0.10, 0.09 * circle, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
+            const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * circle, 0.12 + 0.32 * high}
+                                              : Vec3{which * (0.46 + 0.05 * high), 0.16 + 0.26 * circle, 0.14 + 0.28 * high};
             h = h + (circling - h) * std::fabs(topple_);
             if (front) h = h + Vec3{0, 0.04, 0.16} * sitting;
             h = h + (Vec3{which * 0.36 + ahead * 0.08, 0.30 + 0.16 * round, 0.16 + 0.26 * high} - h) * diving;  // clear of the shoulder all the way round
