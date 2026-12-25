@@ -29,7 +29,32 @@ public:
     int chair() const { return on() ? first_ + chair_ : -1; }
 
     // Off the lift, wherever the rider is. Call it whenever the ride is put somewhere else.
-    void cancel() { stage_ = Off; companion_ = false; fade_ = fadeTo_ = 0; jump_ = false; shown_ = 0; }
+    void cancel() { stage_ = Off; companion_ = known_ = false; fade_ = fadeTo_ = 0; jump_ = false; shown_ = 0; }
+
+    // Straight into a chair on its way up, that far from the top, with somebody known beside them.
+    void board(State& s, bool goofy, const Course& course, double before, const rider::Outfit& theirs, bool theirGoofy) {
+        cancel();
+        if (course.lifts().empty()) return;
+        const Lift& l = course.lifts()[0];
+        lift_ = first_ = 0;
+        const double want = l.yardEnd() - before;
+        double least = 1e9;
+        for (int j = 0; j < l.chairs; ++j) { const double off = std::fabs(l.alongAt(j, clock) - want); if (off < least) { least = off; chair_ = j; } }
+        clock += (want - l.alongAt(chair_, clock)) / l.fast();
+        side_ = 1;
+        seed_ = chair_;
+        companion_ = known_ = true;
+        dress_ = theirs; knownGoofy_ = theirGoofy;
+        enter(Up);
+        since_ = 5;  // and nobody has to be told at once that they can skip it
+        fade_ = fadeTo_ = 0;
+        jump_ = arrived_ = jumped_ = false;
+        swung_ = {};
+        moved_ = true;
+        ride(s, l, goofy, course);
+        moved_ = false;
+        yaw_ = faces_; around_ = tip_ = 0; out_ = shown_ = 1;
+    }
 
     // Before each step of the ride. True while the lift has the rider, whose state it has then moved on.
     bool step(State& s, const Input& in, bool goofy, const Tuning& tune, const Course& course, double dt) {
@@ -98,7 +123,7 @@ public:
         s.seated = p.seated > (up ? 0.9 : 0.02);
         s.airborne = p.seated > 0;
         // Standing, the nose goes first. In the chair the toes point ahead.
-        const Vec3 f = p.way, side = Vec3{f.y, -f.x, 0} * (goofy(seed_) ? -1 : 1);
+        const Vec3 f = p.way, side = Vec3{f.y, -f.x, 0} * (theirGoofy() ? -1 : 1);
         const double on = l.since(chair_, l.boards(Lift::getsOn), clock), turned = on > -7 && on < 0 ? ease((1.6 + on) / 0.9) : 1;
         const double a = (up ? 1 - ease(gone / 0.9) : turned) * pi / 2;
         s.heading = unit(f * std::cos(a) + side * std::sin(a));
@@ -110,6 +135,9 @@ public:
         hands.twist = side_ * over;
         return s;
     }
+    // How whoever shares the chair stands and dresses: a stranger, or somebody known.
+    bool theirGoofy() const { return known_ ? knownGoofy_ : goofy(seed_); }
+    rider::Outfit theirClothes() const { return known_ ? dress_ : clothes(seed_); }
     static bool goofy(int seed) { return Lift::chance(seed, 99) < 0.35; }
     static rider::Outfit clothes(int seed) {
         using O = rider::Outfit;
@@ -166,6 +194,8 @@ private:
     int lift_ = -1, first_ = 0, chair_ = 0, side_ = 1, seed_ = 0;
     double time_ = 0, since_ = 0, wait_ = 0, far_ = 0;      // s in this stage, since it began, until the next look; m to the top
     double fade_ = 0, fadeTo_ = 0;
+    bool known_ = false, knownGoofy_ = false;
+    rider::Outfit dress_;
     bool companion_ = false, jump_ = false, arrived_ = false, jumped_ = false, jumped2_ = false, moved_ = false;
     Input in_;
     double faces_ = 0, yaw_ = 0, around_ = 0, tip_ = 0, still_ = 0, shown_ = 0, out_ = 0, gaze_ = 0;
@@ -271,6 +301,7 @@ private:
     void begin(const State& s) {
         enter(Glide);
         seed_ = first_ + chair_;
+        known_ = false;
         slide_.turn0 = std::atan2(s.heading.y, s.heading.x);
         around_ = tip_ = 0;
         fade_ = fadeTo_ = 0;

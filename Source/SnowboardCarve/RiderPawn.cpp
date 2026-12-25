@@ -309,6 +309,16 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	if (bMission && Course->GetRiders()->GetPeople())
 	{
 		Missions->begin(*Course->GetRiders()->GetPeople(), *Course->GetCourse(), Sim.s);
+		rider::Outfit Wears;
+		bool bTheirGoofy = false;
+		if (Missions->chair() > 0.0 && Missions->partner(Wears, bTheirGoofy))
+		{
+			Lift->board(Sim.s, Ui.settings.goofy, *Course->GetCourse(), Missions->chair(), Wears, bTheirGoofy);
+			PreviousPosition = ToUnreal(Sim.s.pos);
+			Watch.restart(Sim.s, Sim.s.vel, *Course->GetCourse());
+			LeanAim.reset(Sim.s.vel);
+			Course->GetSnow()->Restart(Sim.s);
+		}
 	}
 	Course->GetScenery()->AskHours(bMission ? Missions->hours() : -1.0);
 	Animator.reset();
@@ -565,6 +575,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	else if (Wanted.back)
 	{
 		ReturnToSpot();
+	}
+	else if (Missions->moves()) // to the top again, or to where everybody meets
+	{
+		ResetRide();
 	}
 	else if (Wanted.getUp && Sim.s.fall != board::Fall::None)
 	{
@@ -855,6 +869,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 				{
 					if (Part == UTF8_TO_TCHAR(board::Scene::nameOf(static_cast<board::Scene::When>(When))))
 					{
+						Missions->stand(static_cast<board::Scene::When>(When));
+						if (Missions->moves())
+						{
+							ResetRide();
+						}
 						Ui.startScene(static_cast<board::Scene::When>(When));
 					}
 				}
@@ -935,11 +954,22 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
 		if (StepLift(Now - Accumulator))
 		{
+			if (Missions->chosen() && Course->GetRiders()->GetPeople())
+			{
+				Missions->update(Sim.s, *Course->GetRiders()->GetPeople(), Hill, StepSeconds);
+			}
 			NoteStep(Hands);
 			continue;
 		}
 		Course->StepBlasts(Sim.s, Course->GetSnow()->GetSnow(), StepSeconds);
-		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds); // with the tracks in it
+		Missions->school.goofy = Ui.settings.goofy;
+		Missions->school.device = Lessons.device;
+		Missions->school.stick = &LeanAim;
+		Missions->school.level = Ui.control();
+		Missions->school.speaking = Ui.talking();
+		// A player in the middle of a lesson has slower time than everybody else.
+		const double Slow = Missions->slow(), OwnSeconds = Slow * StepSeconds;
+		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		LeanAim.swapped = Ui.settings.swapSticks;
@@ -948,14 +978,17 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
 		Hands = Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
-		Sim.step(Input, Ground, Hill, StepSeconds);
+		Missions->prepare(Sim.tune, Sim.s);
+		Sim.step(Input, Ground, Hill, OwnSeconds);
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
 			Course->NoteRide(Sim.s);
 		}
-		Session.ride(Sim.s, Input, Ui.settings.goofy, Now - Accumulator);
-		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
-		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Sim.s.fall == board::Fall::None)
+		board::State Told = Sim.s;
+		Told.vel = Told.vel * Slow; // how fast the others see them go
+		Session.ride(Told, Input, Ui.settings.goofy, Now - Accumulator);
+		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, OwnSeconds);
+		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Slow > 0.9 && Sim.s.fall == board::Fall::None)
 		{
 			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
 			Sim.s.vel = Sim.s.vel * 0.5;
@@ -1038,7 +1071,7 @@ bool ARiderPawn::StepLift(double Now)
 		Company.seats(Lift->friends);
 	}
 	const board::Course& Hill = *Course->GetCourse();
-	if (Lessons.current() >= 0 || Missions->chosen())
+	if (Lessons.current() >= 0 || (Missions->chosen() && !Lift->on())) // the campaign begins in a chair
 	{
 		Lift->clock += StepSeconds;
 		return false;
@@ -1115,7 +1148,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
 	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
 	{
-		Animator.update(State, Hands, Sim.tune, DeltaSeconds, false, Course->GetCourse());
+		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children

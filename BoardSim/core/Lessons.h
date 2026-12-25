@@ -200,7 +200,7 @@ public:
         speak(*step);
     }
 
-private:
+protected:  // School.h teaches with the same eyes and words
     // How long advice waits and stays, in seconds. Longer is easier to read but comes too late to
     // help; these were picked by comparing how many simulated beginners get through each lesson.
     static constexpr double settling = 0.8;   // the opening words stand alone at first

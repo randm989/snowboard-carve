@@ -22,6 +22,9 @@ struct Cast {
         Leads,    // the same, but goes easy when the player drops back
         Follows,  // in the player's track, as fast as they dare
         Waits,    // sits in the snow
+        Teaches,  // a school's teacher: a little ahead, and waits there for whoever is slower
+        Learns,   // the player's partner: beside them, taught the same things. With `secret` nobody sees their name
+        Joins,    // the rest of a class: down at their own speed, and waits at the bottom
     };
     const char* name = "";
     Does does = Rides;
@@ -57,6 +60,12 @@ struct Mission {
     std::vector<Cast> cast;
     struct Tracks { int who; const char* line; double from, to; };
     std::vector<Tracks> tracks;   // already in the snow, in order, by somebody who came this way
+
+    // A class (School.h): everybody rides down as often as it takes until the player and whoever Learns know it all, and meets
+    // at the bottom. Nothing below has to be set for that.
+    bool school = false;
+    double lift = 0;              // begins in a chair, this many metres before the top, beside whoever Learns
+    bool story = false;           // part of the campaign
 
     // What it takes. Whatever is set has to be done, or not to happen.
     Spot to;                      // get here; `at` 0 is the end of the level. On a chase it is where they get away

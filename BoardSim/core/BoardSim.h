@@ -129,6 +129,9 @@ struct Tuning {
     double slackTime = 1.0;       // how long a rider stays braced after easing off, s
     double balanceP = 40, balanceD = 13;
     double fallAngle = 1.2;       // past this the rider is down, rad
+    // A lesson can slow a rider down and leave the one move it is about at its real speed: how much quicker that move is
+    // than the rest of the ride. 1 for everybody else. See School.h.
+    double quickEdge = 1, quickLean = 1, quickTwist = 1;
     double sidecut = 9.0;         // m; smaller turns tighter
     double edgeDrag = 0.05;       // extra friction along a buried edge
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
@@ -506,9 +509,9 @@ private:
         const double front = tune.lightTail * overFoot(1), back = overFoot(-1);
         const double behind = (evenly + (1 - evenly) * front) * (1 - tune.heavyTail * back) * (1 + tune.tailFlick * front);
         const double drag = tune.baseDrag * under.scrape * (1 - 0.8 * onEdge) * (1 - front);
-        const double pivot = sign(twist) * std::max(0.0, std::fabs(twist) * behind - drag) * tune.twistRate
+        const double pivot = sign(twist) * std::max(0.0, std::fabs(twist) * behind - drag) * tune.twistRate * tune.quickTwist
                              * (1 - tune.edgeLock * cut * engaged * (1 - s.skid) * (1 - front));
-        s.yawRate += std::max(cut, std::fabs(twist)) * (cut * steer + pivot - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
+        s.yawRate += std::max(cut, std::fabs(twist)) * (cut * steer + pivot - s.yawRate) * (1 - std::exp(-dt * tune.quickTwist / tune.yawTime));
 
         // Balance. Where the edge cannot sink in, the board stands on that edge alone, which
         // is off to one side of the rider. Balancing means pushing on the ground, through the
@@ -581,10 +584,11 @@ private:
     double overFoot(int which) const { return overFoot(s, tune, which); }
 
     void moveFeet(const Input& in, double dt) {
-        s.twist += follow(s.twistGoes, clamp(in.twist, -1, 1) - s.twist, tune.twistSpeed, tune.twistGoing, dt);
+        s.twist += follow(s.twistGoes, clamp(in.twist, -1, 1) - s.twist, tune.twistSpeed, tune.twistGoing, dt * tune.quickTwist);
         const double weightRight = std::pow(clamp(in.right, 0, 1), tune.triggerCurve);
         const double weightLeft = std::pow(clamp(in.left, 0, 1), tune.triggerCurve);
-        s.edge += clamp(((weightRight - weightLeft) * tune.maxEdge - s.edge) * (1 - std::exp(-dt / tune.edgeTime)), -tune.edgeSpeed * dt, tune.edgeSpeed * dt);
+        const double roll = dt * tune.quickEdge;
+        s.edge += clamp(((weightRight - weightLeft) * tune.maxEdge - s.edge) * (1 - std::exp(-roll / tune.edgeTime)), -tune.edgeSpeed * roll, tune.edgeSpeed * roll);
     }
 
     // One step of a part of the body toward where it should be, `off` from here: what to move it by. `goes` is how fast
@@ -603,7 +607,7 @@ private:
         const double asked = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
         const double off = asked - s.balancedLean, room = tune.graceRoom;
         const double wanted = asked - (off - clamp(off, -room, room)) * tune.graceHelp * tune.assist * eased();
-        const double across = follow(s.leanGoes, wanted - s.leanTarget, tune.leanSpeed, tune.getsGoing, dt);
+        const double across = follow(s.leanGoes, wanted - s.leanTarget, tune.leanSpeed, tune.getsGoing, dt * tune.quickLean);
         const double along = follow(s.pitchGoes, clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, tune.foreSpeed, tune.getsGoing, dt);
         s.feet += follow(s.feetGoes, clamp(in.feet, -1, 1) * s.travel * tune.feetShift - s.feet, tune.feetSpeed, tune.getsGoing, dt);
         s.leanTarget += across;

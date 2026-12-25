@@ -1,0 +1,79 @@
+# The campaign's first mission. Walt, Pip and Bram and all their lines are placeholders until there is a script.
+# The two riders have no names and never talk. Everybody calls them "you two", "they" or "them".
+# For the camera the second one is Partner. That word is never shown.
+
+# On the way up, over the ride.
+scene during lesson=chair
+Pip: Hey! You two on the chair! Are you in Walt's group?
+Pip: He's waving at you! Tips up, and just slide off!
+
+scene before
+fade in over=0.8
+shot on=Walt ahead=-3 side=1 around=165 up=10 away=9.5 fov=42 y=-0.05
+move over=7 around=145 away=7.5
+title Welcome to Heelside
+wait 2.4
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: There they are. Come on in, you two. I'm Walt.
+Walt: I've taught on this mountain for forty years, and I still don't know all of it.
+shot on=Pip around=-20 up=2 away=3.6 y=0.05
+Pip: Forty years? Is it hard? It looks kind of steep.
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: This is the bunny hill, Pip. The steep part's behind it.
+shot on=Bram around=15 up=2 away=3.6 y=0.05
+Bram (worried): Behind it. Great.
+shot around=150 up=7 away=5 y=0.1
+move over=5 around=135 away=4.4
+Walt: You two stick together. One piece at a time, as many runs as we need.
+
+# What Walt says as each move comes up. Expert has toes, lean, toe-turn, heels, heel-turn, twist and stop.
+# Medium has steer, lean, turn, turn-back, brake and stop. Beginner has the same without lean.
+scene during lesson=toes
+Walt: Start with your toes. Squeeze, and watch that edge tip into the snow.
+
+scene during lesson=lean
+Walt: Now your body. Lean over that same side.
+
+scene during lesson=toe-turn
+Walt: That's a carve. Now ride one for real.
+
+scene during lesson=heels
+Walt: Good. Now your heels. It's the same thing on the other edge.
+
+scene during lesson=heel-turn
+Walt: Sit into it a little and hold the turn.
+
+scene during lesson=twist
+Walt: Last one. Stay light on your heels and swing the board across.
+
+scene during lesson=steer
+Walt: It starts in your feet. Twist, and watch the board come around.
+
+scene during lesson=turn
+Walt: Just like that. Now make a real turn.
+
+scene during lesson=turn-back
+Walt: And back the other way.
+
+scene during lesson=brake
+Walt: Now the brakes. Keep twisting till the board's all the way across.
+
+scene during lesson=stop
+Walt: And that's how you stop. Go ahead, park it.
+
+scene during lesson=again
+Walt: Everybody back up? Good. We'll pick up where we left off.
+
+scene during lesson=learned
+Walt: That's all of it! Let it run and meet us at the bottom.
+
+scene after
+fade in over=0.8
+shot on=Walt ahead=-3 side=0 around=160 up=12 away=9 y=0
+move over=6 around=140 away=7
+Walt: Well, look at that. Everybody made it, and everybody can stop.
+shot on=Pip around=-20 up=2 away=3.6 y=0.05
+Pip: I only fell a little!
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: And you two. You don't say much, but you listen. Nice work, all of you.
+Walt: Rest your legs. Tomorrow I'll show you what's past the ropes.

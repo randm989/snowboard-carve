@@ -109,6 +109,7 @@ int main(int argc, char** argv) {
     const int rides = argc > 2 ? std::atoi(argv[2]) : 12;
     static const Player players[] = {{"careful", 0.5, 6}, {"middling", 0.7, 9}, {"good", 1, 12}, {"idle", 1, 12, true}};
     for (const Mission& m : missions()) {
+        if (m.school) continue;  // the campaign's first one is learned, not won: test_school
         if (!only.empty() && only != m.key) continue;
         std::vector<Outcome> all(size_t(rides) * 4);
         std::atomic<int> next{0};

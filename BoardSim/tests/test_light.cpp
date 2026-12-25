@@ -95,7 +95,7 @@ int main() {
         menu.startRide(1);
         const auto press = [&](const char* key) { ui::MenuInput in; in.keys = {key}; const ui::Commands c = menu.update(in, view, 1.0 / 60); menu.draw(view, 16.0 / 9); return c; };
         press("Escape");
-        for (int i = 0; i < 5; ++i) press("Down");  // Carry on, Start again, Lessons, Levels, Missions, Settings
+        for (int i = 0; i < 6; ++i) press("Down");  // Carry on, Start again, Campaign, Lessons, Levels, Missions, Settings
         press("Enter");
         press("Down"); press("Enter"); press("Down"); press("Down");  // Picture: On screen, Camera, Light
         CHECK(press("Right").settingsChanged && menu.settings.light == 1 && menu.lightLevel() == 0, "the third row of Picture is the light");

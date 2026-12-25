@@ -19,6 +19,7 @@
 #include "../core/Life.h"
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
+#include "../core/Pupil.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
 #include "../core/Caked.h"
@@ -133,7 +134,13 @@ static void resetRide() {
     animator.reset();
     life->reset(sim.s);
     riders->reset(sim.s, lessons.current() >= 0 || (errands.chosen() && !errands.crowd())); voices.reset();
-    if (errands.chosen()) { errands.begin(*riders, *course, sim.s); facing = sim.s.heading; }
+    if (errands.chosen()) {
+        errands.begin(*riders, *course, sim.s);
+        facing = sim.s.heading;
+        rider::Outfit wears;
+        bool theirGoofy = false;
+        if (errands.chair() > 0 && errands.partner(wears, theirGoofy)) { lift.board(sim.s, menu.settings.goofy, *course, errands.chair(), wears, theirGoofy); snow.reset(sim.s.pos); besideMe.reset(); facing = sim.s.vel; }
+    }
     spots.clear();
     clock_ = finish = 0;
     hands = {};
@@ -311,9 +318,15 @@ EXPORT(stickTwist) double stickTwist(double x, double y) { return StickLean::fee
 EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(x, y).press; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
-    if (lessons.current() < 0 && !errands.chosen() && onLift({lean, left, right, twist, fore, false})) return;
+    if (lessons.current() < 0 && (!errands.chosen() || lift.on()) && onLift({lean, left, right, twist, fore, false})) {
+        if (errands.chosen()) errands.update(sim.s, *riders, *course, 1.0 / 120);
+        return;
+    }
+    errands.school.goofy = menu.settings.goofy; errands.school.device = lessons.device; errands.school.stick = &stick;
+    errands.school.level = menu.control(); errands.school.speaking = menu.talking();
+    const double slow = errands.slow(), mine = slow / 120;  // a player in the middle of a lesson has slower time than everybody else
     blasts.step(*course, sim.s, snow, 1.0 / 120);
-    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
+    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, mine);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     stick.swapped = menu.settings.swapSticks;
@@ -326,7 +339,8 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     hands = scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
-    sim.step(eased, g, *course, 1.0 / 120);
+    errands.prepare(sim.tune, sim.s);
+    sim.step(eased, g, *course, mine);
     if (course->mountain) tracks.note(sim.s);
     lessons.update(sim.s, 1.0 / 120);
     coach.record(sim.s, eased, 1.0 / 120);
@@ -337,7 +351,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         coach.stick = &stick;
         advice = coach.advise(*course, sim.tune).line;
     }
-    snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
+    snow.step(sim.s, sim.tune, g, *course, mine);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
     sim.s.leanRate += riders->nudge;  // brushed by somebody
     riders->nudge = 0;
@@ -350,7 +364,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     }
     if (riders->struck) {  // riding into somebody ends the ride for both
         riders->struck = false;
-        if (sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
+        if (slow > 0.9 && sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
     errands.update(sim.s, *riders, *course, 1.0 / 120);
     if (sim.s.fall == Fall::None || sim.s.rising) {
@@ -576,7 +590,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.sunk = snow.sink;
     animator.wind = life->wind();
-    animator.update(sim.s, hands, sim.tune, dt, false, course.get());
+    animator.update(sim.s, hands, sim.tune, dt * errands.slow(), false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
     caked.update(animator, sim.s, *course, snow, dt);
@@ -827,7 +841,7 @@ EXPORT(sceneFile) const char* sceneFile(int nameLength) {
     if (!said.empty()) said = name + ", " + said;
     return said.c_str();
 }
-EXPORT(uiScene) void uiScene(int when) { menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
+EXPORT(uiScene) void uiScene(int when) { errands.stand(Scene::When(when)); if (errands.moves()) resetRide(); menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
 EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
 EXPORT(pace) double pace() { return menu.pace(); }        // how fast the ride's time goes, below 1 as a scene hands over
 EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
@@ -843,6 +857,14 @@ EXPORT(mission) const double* missionNow() {
 EXPORT(missionWords) const char* missionWords() { static std::string said; said = errands.view().status + " | " + errands.view().warning + " | " + errands.view().result; return said.c_str(); }
 // For films and tests: a scripted rider for the one that is on, along its tracks from one line to the next.
 EXPORT(rideMission) void rideMission() {
+    if (errands.chosen() && errands.mission().school) {
+        auto pupil = std::make_shared<Pupil>(Pupil{menu.control(), menu.settings.goofy, std::mt19937(1), 0.02});
+        scripted = [pupil] {  // through the same help as a player
+            const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key());
+            return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, false, 1.0 / 120);
+        };
+        return;
+    }
     if (!course->mountain || !errands.chosen()) { rideItself(0); return; }
     const auto line = [](const char* name) { for (const Trail& t : theMountain().trails) if (t.name == name) return &t; return (const Trail*)nullptr; };
     const Mission& m = errands.mission();
@@ -856,6 +878,12 @@ EXPORT(rideMission) void rideMission() {
         if (leg + 1 < legs.size()) { const auto& p = legs[leg + 1]->points[8]; if (std::hypot(p.x - sim.s.pos.x, p.y - sim.s.pos.y) < 12) w->start(*legs[++leg], 4); }
         return w->ride(sim.s, sim.tune, 1.0 / 120);
     };
+}
+EXPORT(missionClass) const char* missionClass() {  // how the campaign's class goes, for the same
+    static std::string said;
+    const MissionView& v = errands.view();
+    said = std::string(errands.school.key()) + "|" + v.brief + "|" + std::to_string(errands.slow()) + "|" + std::to_string(v.close) + "|" + std::to_string(errands.runs());
+    return said.c_str();
 }
 EXPORT(missionHours) double missionHours() { return errands.chosen() ? errands.hours() : -1; }
 EXPORT(uiName) const char* uiName() { return ui::gameName; }
@@ -890,6 +918,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.mission >= 0) chooseMission(c.mission);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
+    else if (errands.moves()) resetRide();
     else if (c.getUp) { sim.s.rising = sim.s.fall != Fall::None; placed = false; }
     else if (c.friends == ui::Commands::GoTo) {
         Vec3 at, way;
@@ -1031,9 +1060,9 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         int seed;
         const State s = lift.companionState(*course, theirs, seed);
         besideMe.lively = false;
-        besideMe.goofy = LiftRide::goofy(seed);
+        besideMe.goofy = lift.theirGoofy();
         besideMe.update(s, theirs, sim.tune, dt, false, course.get());
-        riders->drawGuest(besideMe, LiftRide::clothes(seed), s, 0, snow, {x, y, z});
+        riders->drawGuest(besideMe, lift.theirClothes(), s, 0, snow, {x, y, z});
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
     voices.update(*riders, sim.s, dt);

@@ -209,6 +209,8 @@ public:
     board::ScenePlayer::View through(const board::ScenePlayer::View& game, const RideView& ride, const board::Vec3* rider = nullptr) {
         board::ScenePlayer::Stage s = stageOf(ride);
         if (rider && !s.figures.empty()) s.figures[0].pos = *rider;
+        const board::MissionView* m = mission(ride);
+        if (m && ride.state && ride.course && screen_ != Telling) return tale_.through(board::School::closeUp(game, *ride.state, s.figures[0].pos, *ride.course, m->look, m->side, m->close), s);
         return tale_.through(game, s);
     }
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
@@ -219,6 +221,8 @@ public:
         return s;
     }
     // Who is speaking and what of it is written so far, for tests.
+    // Somebody talks over the ride now. A class waits for its teacher to finish.
+    bool talking() const { return radio_.on(); }
     std::string scene() const { const board::ScenePlayer& p = screen_ == Telling ? tale_ : radio_; return p.saying() ? p.saying()->who + ": " + p.saying()->words.substr(0, p.letters()) : ""; }
     // The pitch of a letter's sound to play now, or 0.
     double blip() const { return screen_ == Telling ? tale_.blip() : screen_ == Ride ? radio_.blip() : 0; }
@@ -241,6 +245,7 @@ public:
         rows_.clear();
         if (veil_ > 0 && screen_ != Title && loading_ == 0) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.7)));
         if (ride.cover > 0) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, ride.cover));  // on the way to the top of a lift
+        if (const board::MissionView* m = mission(ride); m && m->cover > 0 && screen_ != Telling && !bared_) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, m->cover));
         if (screen_ == Ride) drawRide(ride);
         else drawMenu(ride);
         if (veil_ > 0 && screen_ == Title) c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, rise(veil_, 0, 0.6)));
@@ -319,8 +324,10 @@ private:
     int course_ = 1, lesson_ = -1;     // what is being ridden
     int mission_ = -1;                 // or this one, in place of either
     board::ScenePlayer tale_, radio_;  // a scene that has the screen, and words during a ride
+    bool bared_ = false;               // a scene has taken over from the paper that hid the way to its place
     bool spoken_ = false;              // this ride's end had its scene, so the card has only the result
     std::vector<const board::Scene*> heard_;   // since this mission was picked; trying it again does not bring them back
+    std::string taught_;                       // the talk of a class that was started last
     const board::Scene* due_ = nullptr;        // comes in a moment, before the card
     bool told_ = false;                // has read that a gamepad is the way to play
     bool greeted_ = false;             // that has been seen to since the game started
@@ -419,8 +426,8 @@ private:
     const board::Mission& missionNow() const { return board::missions()[size_t(std::max(0, mission_))]; }
     int missionStars(int i) const { return int(record("mission.", board::missions()[size_t(i)].key)); }
     // The mission's first scene, or without one a sheet with its words.
-    void openMission() { heard_.clear(); radio_.stop(); due_ = nullptr; if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
-    void tellNow(const board::Scene& s) { heard_.push_back(&s); radio_.stop(); tale_.start(s); show(Telling); }
+    void openMission() { heard_.clear(); taught_.clear(); radio_.stop(); due_ = nullptr; if (missionNow().lift > 0) { ready(); riding_ = 4.5; } else if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
+    void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); tale_.start(s); show(Telling); }
     bool heard(const board::Scene& s) const { return std::find(heard_.begin(), heard_.end(), &s) != heard_.end(); }
     // Its words come first, over the hill, and the ride waits for them.
     void rideMission(int i, Commands& out) { drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; chosen_[Errands] = i; begun(); ready(); openMission(); out.mission = i; }
@@ -602,6 +609,7 @@ private:
 
     // Where the title and the pause lead to. In company the host picks the hill, and nobody has lessons.
     void places(std::vector<std::string>& all) const {
+        if (alone()) all.push_back("Campaign");
         if (alone()) all.push_back("Lessons");
         if (alone() || !friends_.guest() || onMountain()) all.push_back("Trail map");
         if (alone()) all.push_back("Missions");
@@ -665,7 +673,9 @@ private:
 
     void accept(int at, Commands& out) {
         const std::string words = choices()[size_t(at)];
-        const auto lead = [&] { open(words == "Lessons" ? Lessons : words == "Trail map" ? Map : words == "Missions" ? Errands : words == "Friends" ? Friends : Options_); };
+        const auto lead = [&] {
+            if (words == "Campaign") { rideMission(campaign(), out); return; }
+            open(words == "Lessons" ? Lessons : words == "Trail map" ? Map : words == "Missions" ? Errands : words == "Friends" ? Friends : Options_); };
         switch (screen_) {
         case Title:
             // Whichever way somebody new sets out, they are asked how much of it they want to do.
@@ -783,6 +793,12 @@ private:
 
     // ---------- the ride ----------
 
+    // Where the story goes on: the first part of it that has not been done, or else the last.
+    int campaign() const {
+        int at = 0;
+        for (int i = 0; i < board::Missions::count(); ++i) if (board::missions()[size_t(i)].story) { at = i; if (missionStars(i) <= 0) break; }
+        return at;
+    }
     static const board::MissionView* mission(const RideView& r) { return r.mission && r.mission->active ? r.mission : nullptr; }
     static const board::LessonView* lesson(const RideView& r) { return r.lesson && r.lesson->active ? r.lesson : nullptr; }
 
@@ -872,12 +888,19 @@ private:
     // Scenes on the way and at the end. True when one has just taken the screen.
     bool runScenes(const board::MissionView& m, const board::State& s, double dt) {
         const bool over = m.passed || m.failed;
-        if (m.time < 0.1) { from_ = s.pos; radio_.stop(); due_ = nullptr; }
+        if (m.cover <= 0) bared_ = false;
+        if (m.welcome && m.time < 0.1) if (const board::Scene* first = board::scenes().find(m.mission->key, board::Scene::Before); first && !heard(*first)) { ready(); tellNow(*first); return true; }
+        if (m.time < 0.1) { from_ = s.pos; if (!m.chair) radio_.stop(); due_ = nullptr; }
         if (!over) {
             due_ = nullptr;
             spoken_ = false;
+            // What a teacher says belongs to the move that is on, and cuts off whatever is left of the last one.
+            if (m.lesson != taught_) {
+                taught_ = m.lesson;
+                for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); radio_.start(one); }
+            }
             for (const board::Scene& one : board::scenes().all)
-                if (one.when == board::Scene::During && !radio_.on() && !heard(one) && one.mission == m.mission->key && (one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); radio_.start(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !radio_.on() && !heard(one) && one.mission == m.mission->key && (one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); radio_.start(one); }
             radio_.update(dt);
             return false;
         }
@@ -907,7 +930,7 @@ private:
         const board::LessonView* l = lesson(ride);
         const board::MissionView* m = mission(ride);
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
-        if (settings.view != Settings::Nothing && !tale_.settling()) drawNames(ride);
+        if (settings.view != Settings::Nothing && !tale_.settling() && !(m && m->close > 0.2)) drawNames(ride);
         written_.clear();
         if (settings.view != Settings::Nothing) drawBleed(ride, learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
@@ -1205,9 +1228,25 @@ private:
     // What it asks for, for as long as that takes to read, then only how it stands.
     void drawMission(const board::MissionView& m) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
+        if (m.mission->school) { drawClass(m); return; }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);
+    }
+    // What to do now with its button, or what is missing, and a dot for every move of the lesson.
+    void drawClass(const board::MissionView& m) {
+        if (m.chair) return;
+        const double w = c_.width, much = m.moves;
+        for (int i = 0; i < m.moves; ++i) {
+            const bool now = i == m.learned, had = i < m.learned;
+            c_.turned(Dot, {w / 2 + (i - (much - 1) / 2) * 26, 26}, now || had ? 13 : 8, now || had ? 13 : 8, i, had ? rust : fade(ink, now ? 0.9 : 0.35));
+        }
+        const std::string& words = m.warning.empty() ? m.brief : m.warning;
+        if (words.empty()) return;
+        strip(words, w / 2, 66, 24, std::min(w - 80, 860.0), 1);
+        if (m.progress <= 0.01) return;
+        c_.line(StrokeThin, {w / 2 - 120, 112}, {w / 2 + 120, 112}, 10, fade(ink, 0.3));
+        c_.line(StrokeFull, {w / 2 - 120, 112}, {w / 2 - 120 + 240 * m.progress, 112}, 12, rust, 0, 0.75);
     }
     void drawMissionEnd(const board::MissionView& m, const RideView& ride) {
         const board::Mission& it = *m.mission;

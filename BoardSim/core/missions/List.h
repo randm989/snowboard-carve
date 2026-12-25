@@ -114,11 +114,33 @@ inline Mission lastSweep() {
     return m;
 }
 
+// The campaign begins here. Its scene file has what everybody says. The player and the partner are the two it is about:
+// no names, and never a word from either.
+inline Mission welcome() {
+    Mission m;
+    m.key = "welcome"; m.title = "Welcome to Heelside"; m.kind = "The campaign begins"; m.rating = Rating::Green;
+    m.who = "Walt, instructor";
+    m.before = "First time up here? Good. Grab your partner and come find me at the top. We'll start from the beginning.";
+    m.goal = "Learn the basics with Walt and ride down with the group.";
+    m.after = "That's all of it. The rest is just more mountain.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::BunnyHill;
+    m.from = {6};
+    m.speed = 2;
+    m.school = m.story = true;
+    m.lift = 60;
+    m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.95, 9, 1, 3, false, Manner::Mellow, 0},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.75, 8.5, 1.5, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 4.6}, 0.55, 4.6, 2, 6, false, Manner::Learner, 1},
+              {"Bram", Cast::Joins, {8.5, 6.4}, 0.6, 5.2, 3, 4, false, Manner::Worrier, 0}};
+    return m;
+}
+
 }  // namespace missions_
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome()};
     return all;
 }
 

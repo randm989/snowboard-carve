@@ -212,7 +212,8 @@ void ARiders::PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tunin
 	}
 	board::Input Theirs;
 	BesideState = Lift.companionState(*Hill, Theirs, BesideSeed);
-	Beside->goofy = board::LiftRide::goofy(BesideSeed);
+	Beside->goofy = Lift.theirGoofy();
+	BesideWears = Lift.theirClothes();
 	Beside->update(BesideState, Theirs, Tuning, DeltaSeconds, false, Hill);
 }
 
@@ -235,7 +236,7 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	}
 	if (Beside)
 	{
-		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From);
+		Riders->drawGuest(*Beside, BesideWears, BesideState, 0.0, Snow, From);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);

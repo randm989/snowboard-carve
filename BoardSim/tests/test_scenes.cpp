@@ -24,6 +24,7 @@ struct Set {
     BoardSim me;
     Set(const std::string& key, Scene::When when) {
         for (const Mission& m : board::missions()) if (key == m.key) missions.play(m);
+        missions.stand(when);
         LessonStart from = missions.start();
         course = std::make_unique<Course>(from.course);
         Ground g = course->sample(from.x, from.y);

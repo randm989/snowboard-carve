@@ -62,6 +62,9 @@ struct Part {
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     int scarf = -1;        // from Scarves.h, or none
+    // In the middle of a lesson (School.h) their time goes slower than everybody else's, but for the move they are learning.
+    double pace = 1;
+    enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
     Regular self;          // who they are, from Regulars::named
 };
 
@@ -235,7 +238,15 @@ public:
         if (alone_ && people_.empty()) return;
         pace_ += (length(s.vel) - pace_) * dt / 8;
         if ((look_ -= dt) <= 0) { look_ = 0.1; notice(); }
-        for (auto& p : people_) move(*p, snow, dt);
+        for (auto& p : people_) {
+            if (!p->part) { move(*p, snow, dt); continue; }
+            const Part& own = *p->part;
+            const double quick = 1 / std::max(0.05, own.pace);
+            p->sim.tune.quickEdge = own.learns == Part::Edge ? quick : 1;
+            p->sim.tune.quickLean = own.learns == Part::Lean ? quick : 1;
+            p->sim.tune.quickTwist = own.learns == Part::Twist ? quick : 1;
+            move(*p, snow, dt * own.pace);
+        }
         touch();
     }
 
@@ -262,7 +273,7 @@ public:
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
-                p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
+                p.animator.update(s, p.hands, p.sim.tune, dt * (p.part ? p.part->pace : 1), p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
             rider::tumble(p.animator, s, course, snow, dt, p.sink, p.limbs);
             if (!seen) {

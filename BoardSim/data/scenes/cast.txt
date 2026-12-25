@@ -10,3 +10,7 @@ Isa     scarf=green   pitch=1.2   moods=happy,annoyed
 Bram    scarf=purple  pitch=0.72  moods=happy,worried
 Patrol                pitch=0.62  moods=happy,worried
 Sam     scarf=lime    pitch=1.1   moods=happy,worried
+
+# The campaign's first mission. The two riders it is about are not here: they have no names and never say a word.
+Walt    scarf=green   pitch=0.6
+Pip     scarf=pink    pitch=1.35

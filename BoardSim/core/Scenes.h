@@ -55,6 +55,7 @@ struct Scene {
     When when = Before;
     int line = 0;
     double after = -1, at = -1;  // During: s since the start, or m from it
+    std::string lesson;          // or, in a class, once that move comes up (School.h)
     std::vector<Beat> beats;
     std::vector<Person> people;
 };
@@ -103,8 +104,10 @@ public:
                 for (int i = 0; i <= Scene::Lost; ++i) if (w.second == Scene::nameOf(Scene::When(i))) is = i;
                 if (is < 0) return "scene is followed by before, during, after or lost";
                 s.when = Scene::When(is);
-                w.value("after", s.after); w.value("at", s.at);
-                if (s.when == Scene::During ? (s.after < 0) == (s.at < 0) : s.after >= 0 || s.at >= 0) return "only scene during takes a moment, after= seconds or at= metres from the start, and it needs one of them";
+                w.value("after", s.after); w.value("at", s.at); w.text("lesson", s.lesson);
+                const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty();
+                if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, and it needs one of them";
+                if (!s.lesson.empty() && !m->school) return "nothing is taught in this mission";
                 if (s.when != Scene::During && find(mission, s.when)) return "there is already a scene " + w.second;
                 all.push_back(s);
                 begun = true;

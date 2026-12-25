@@ -454,6 +454,14 @@ The first music was a few plucked notes and then a long rest. The designer prefe
 - A tune plays on through falls and restarts. In a game where you fall this often, music that began again each time would wear thin.
 - It drops by two thirds when you are about to lose an edge, so the board can be heard.
 
+## The campaign's first mission
+
+The designer wants a story about two snowboarders learning the mysteries of the mountain. They have no names and never talk. It starts with both of them on a chairlift, and an old instructor waiting at the top to teach the controls.
+
+- While he explains something, time slows to a fifth for that player only. The part he's talking about, such as the edge under the toes, still moves at its real speed, and the camera comes down to it. Everybody else rides on as usual and sees one rider in slow motion.
+- Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
+- All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

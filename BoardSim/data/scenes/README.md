@@ -22,7 +22,9 @@ People talking in text boxes, with their faces beside them, while a camera shows
 | `scene after` | when the mission is passed, before the result |
 | `scene lost` | when it isn't, once a fall has come to rest |
 
-A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
+A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry.
+
+In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` is said when that move comes up. The names of the moves are in `core/School.h`, and there are three more: `chair` on the way up, `again` when another run starts, and `learned` once the player knows it all. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 

@@ -68,6 +68,7 @@ private:
 	TUniquePtr<board::Riders> Riders;
 	TUniquePtr<rider::Animator> Beside; // null while nobody shares the chair
 	board::State BesideState;
+	rider::Outfit BesideWears;
 	int32 BesideSeed = 0;
 	board::Voices Voices;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
