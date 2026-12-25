@@ -1179,6 +1179,8 @@ private:
             c_.line(StrokeThin, a, {a.x + q * room, y}, 12, fade(ink, 0.4));
             if (weight > 0.01) c_.line(StrokeFull, a, {a.x + q * room * weight, y}, 18, rust, 0, 0.75);
             c_.text(Body, name, a.x + q * (room + 10), y + 6, 18, ink, q < 0 ? Align::Right : Align::Left);
+            const double wide = Canvas::textWidth(Body, name, 18), at = a.x + q * (room + 10);
+            written_.push_back({q < 0 ? at - wide : at, y - 14, wide, 26});  // on half a screen a friend's name comes this low
         };
         side(-1, seenInput_.left, settings.goofy ? "Toes" : "Heels");
         side(1, seenInput_.right, settings.goofy ? "Heels" : "Toes");
