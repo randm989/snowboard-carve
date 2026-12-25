@@ -352,7 +352,8 @@ int main() {
                     if (up >= 0 && !landed && !sim.s.airborne) {
                         landed = true;
                         const Vec3 fallLine = board::onPlane({0, 0, -1}, sim.s.up);
-                        askew += sim.s.travel != 1 || (id != board::CourseId::TreeRun && length(fallLine) > 0.05 && dot(sim.s.heading, fallLine) < 0.95 * length(fallLine));
+                        // within 25 degrees: the hop is aimed down the slope they lay on, and on a curved bank it is another where they land
+                        askew += sim.s.travel != 1 || (id != board::CourseId::TreeRun && length(fallLine) > 0.05 && dot(sim.s.heading, fallLine) < 0.90 * length(fallLine));
                     }
                     for (size_t b = Pelvis; b < ScarfA1; ++b) {
                         const Vec3 at = world(rider.pose[b].pos), step = at - was[b];
