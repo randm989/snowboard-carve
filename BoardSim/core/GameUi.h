@@ -245,6 +245,9 @@ public:
     // The same for a guest who is taken to the host's hill: its painting for a moment, until its light has settled.
     void arrive(int course) { drop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (second_ && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
 
+    // The same for a mission that the host has picked for the two of them.
+    void arriveMission(int i) { arrive(course_); mission_ = i; openMission(); }
+
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
         // Menus need the room of an ordinary screen. On half a one they are drawn smaller, over paper from top to bottom.
@@ -511,6 +514,7 @@ private:
         return {};
     }
     static bool leads(const Way& to) { return to.lesson >= 0 || to.course > 0; }
+    bool duo() const { return together_ && friends_.stage == FriendsView::Hosting && friends_.here.size() == 1; }  // two of them, who can play the campaign together
     bool alone() const { return !together_ || friends_.stage == FriendsView::Alone; }
 
     int place() const { for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) return i; return 0; }
@@ -640,7 +644,7 @@ private:
 
     // Where the title and the pause lead to. In company the host picks the hill, and nobody has lessons.
     void places(std::vector<std::string>& all) const {
-        if (alone()) all.push_back("Campaign");
+        if (alone() || duo()) all.push_back("Campaign");
         if (alone()) all.push_back("Lessons");
         if (alone() || !friends_.guest() || onMountain()) all.push_back("Trail map");
         if (alone()) all.push_back("Missions");
@@ -661,7 +665,7 @@ private:
     // asks where to, and what was chosen last time is offered first.
     void askWhere(Commands& out, bool top) {
         const std::vector<Back> all = backs();
-        if (alone() || all.front().color < 0) { (top ? out.restart : out.back) = true; return; }
+        if (alone() || mission_ >= 0 || all.front().color < 0) { (top ? out.restart : out.back) = true; return; }
         open(Where);
         int at = -1;
         for (size_t i = 0; i < all.size(); ++i) if (all[i].to == (top ? int64_t(Top) : backTo_)) at = int(i);
@@ -921,7 +925,7 @@ private:
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
         if (over && ended_ > 0.4 && onward && !due_) {
-            if (m && m->passed) { rideMission((mission_ + 1) % board::Missions::count(), out); return; }
+            if (m && m->passed && alone()) { rideMission((mission_ + 1) % board::Missions::count(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
         }
@@ -1306,7 +1310,7 @@ private:
         const std::string said = spoken_ ? "" : m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const bool down = m.failed && ride.state->fall != board::Fall::None;
         const std::string words = (said.empty() ? "" : m.passed ? "\"" + said + "\"  " : said + "  ") + m.result;
-        const double top = card(m.passed ? "Nailed it" : "Not quite", words, (m.passed ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
+        const double top = card(m.passed ? "Nailed it" : "Not quite", words, (m.passed && alone() ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
         if (m.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < m.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < m.stars ? rust : wash, show));

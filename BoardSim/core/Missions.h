@@ -71,6 +71,9 @@ public:
     struct Word { int stage = 0, run = 0, learned = 0; bool knows = false, down = false; };
     Word word() const { return {int(stage_), runs_, school.learned(), school.finished(), over_}; }
     void hear(const Word& w) { theirs_ = w; }
+    // The same as bytes, for the way between two machines.
+    std::vector<uint8_t> packed() const { const Word w = word(); return {uint8_t(w.stage), uint8_t(w.run), uint8_t(w.learned), uint8_t(w.knows | w.down << 1)}; }
+    void hear(const std::vector<uint8_t>& b) { if (b.size() == 4 && b[0] <= Foot) hear(Word{b[0], b[1], b[2], (b[3] & 1) != 0, (b[3] & 2) != 0}); }
     enum Stage { Chair, Hill, Foot };  // on the way up, riding, and everybody together at the bottom
     // How fast the player's own time goes. The host steps the player, their snow and their body by this much of each step, and
     // everything else by all of it. Before the player's step it calls prepare().

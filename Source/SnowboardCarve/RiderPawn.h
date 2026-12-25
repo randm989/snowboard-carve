@@ -70,6 +70,7 @@ public:
 	void ReadScenes();
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
+	void ShareMission();
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();

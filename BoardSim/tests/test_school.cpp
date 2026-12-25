@@ -115,7 +115,7 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
             if (them.s.fall != Fall::None && length(them.s.vel) < 0.1) them.reset(h.point, onPlane({1, 0, 0}, h.normal), 1);
             crowd.step(them.s, them.tune, h, snow, DT);
             n.update(them.s, crowd, c, DT);
-            if (i % 12 == 0) { m.hear(n.word()); n.hear(m.word()); }  // ten times a second, as over the wire
+            if (i % 12 == 0) { m.hear(n.packed()); n.hear(m.packed()); }  // ten times a second, as over the wire
             r.apart |= n.slow() < 0.25 && m.slow() > 0.95 && n.view().close > 0.5 && m.view().close == 0;
         }
         if (*m.school.key()) said.insert(m.school.key());
@@ -158,6 +158,22 @@ int main(int argc, char** argv) {
         CHECK(r.passed && r.runs == 3, "%s: somebody who only glides for two runs learns it on the third (%d)", Helper::nameOf(level), r.runs);
         const Outcome d = ride(level, false, 3, 0.02, false, 0, 1);
         CHECK(d.passed && d.runs == 2 && d.apart, "%s: with a second player it ends once both know it all, each with their own slow time: %d runs", Helper::nameOf(level), d.runs);
+    }
+    // Two players in one chair, each in their own copy of the game with the same clock, a moment apart.
+    for (double clock = 0; clock < 40; clock += 7.3) {
+        const Course c(CourseId::BunnyHill);
+        LiftRide lifts[2];
+        BoardSim sims[2];
+        lifts[0].clock = clock; lifts[1].clock = clock + 0.03;
+        for (int i = 0; i < 2; ++i) lifts[i].boardWith(sims[i].s, i == 1, c, 60, i ? -1 : 1);
+        const bool same = lifts[0].chair() == lifts[1].chair() && lifts[0].companionChair() == lifts[0].chair() && !lifts[0].companion();
+        const double apart = length(sims[0].s.pos - sims[1].s.pos);
+        double t = 0, least = 9;
+        for (; t < 60 && (lifts[0].on() || lifts[1].on()); t += DT) {
+            for (int i = 0; i < 2; ++i) lifts[i].step(sims[i].s, Input(), i == 1, sims[i].tune, c, DT);
+            least = std::min(least, length(sims[0].s.pos - sims[1].s.pos));
+        }
+        CHECK(same && apart > 0.4 && apart < 1.2 && least > 0.35 && t < 50, "two players sit in one chair, %.2f m apart, and are off it after %.0f s, never closer than %.2f m", apart, t, least);
     }
     // The move that is shown goes at its own speed while the rest is slow.
     {

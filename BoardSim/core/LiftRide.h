@@ -44,6 +44,7 @@ public:
         side_ = 1;
         seed_ = chair_;
         companion_ = known_ = true;
+        pair_ = false;
         dress_ = theirs; knownGoofy_ = theirGoofy;
         enter(Up);
         since_ = 5;  // and nobody has to be told at once that they can skip it
@@ -54,6 +55,21 @@ public:
         ride(s, l, goofy, course);
         moved_ = false;
         yaw_ = faces_; around_ = tip_ = 0; out_ = shown_ = 1;
+    }
+
+    // The same with another player in the other half of it, who does this too, with the other `side`. The clock is everybody's, so
+    // they get the chair that is nearest to there.
+    void boardWith(State& s, bool goofy, const Course& course, double before, double side) {
+        const double time = clock;
+        board(s, goofy, course, before, rider::Outfit(), false);
+        if (!on()) return;
+        clock = time;
+        side_ = side;
+        companion_ = false;
+        pair_ = true;
+        moved_ = true;
+        ride(s, course.lifts()[0], goofy, course);
+        moved_ = false;
     }
 
     // Before each step of the ride. True while the lift has the rider, whose state it has then moved on.
@@ -109,7 +125,7 @@ public:
 
     // ---------- whoever shares the chair ----------
     bool companion() const { return companion_; }
-    int companionChair() const { return companion_ ? first_ + chair_ : -1; }  // for Life::emptyChair, which else draws them more simply
+    int companionChair() const { return companion_ || (pair_ && on()) ? first_ + chair_ : -1; }  // for Life::emptyChair, which else draws them more simply
     // How they are now, and what their body is told. `seed` tells them apart.
     State companionState(const Course& course, Input& hands, int& seed) const {
         State s;
@@ -196,6 +212,7 @@ private:
     double fade_ = 0, fadeTo_ = 0;
     bool known_ = false, knownGoofy_ = false;
     rider::Outfit dress_;
+    bool pair_ = false;  // with another player beside them, who is drawn like any friend
     bool companion_ = false, jump_ = false, arrived_ = false, jumped_ = false, jumped2_ = false, moved_ = false;
     Input in_;
     double faces_ = 0, yaw_ = 0, around_ = 0, tip_ = 0, still_ = 0, shown_ = 0, out_ = 0, gaze_ = 0;

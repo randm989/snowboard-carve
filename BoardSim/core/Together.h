@@ -16,7 +16,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 30;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 31;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
@@ -34,6 +34,14 @@ public:
     int me() const { return me_; }
     const std::vector<Person>& people() const { return people_; }  // everybody, the host first and the player too
     int course() const { return course_; }        // the hill that the host has chosen, from 1; 0 for none yet
+    int errand() const { return errand_; }        // and the mission there, by its place in missions(); -1 for none
+    // A few bytes about how somebody is getting on in it, for the others. They go out when they change, and always arrive.
+    void share(const Bytes& b) {
+        if (!together() || b == mine_) return;
+        mine_ = b;
+        for (auto& p : peers_) if (p.second.in) p.second.wire.sendSurely(shared(b));
+    }
+    const Bytes& heard() const { return theirs_; }  // the last from somebody else, or empty
     unsigned turn() const { return turn_; }       // goes up when the host chooses, also when it is the same hill
     int round() const { return round_; }          // the host's own count of hills, the same on every machine; it starts again after 255
     const std::vector<Near>& nearby() const { return near_; }
@@ -53,9 +61,10 @@ public:
         choose(number, standing);
     }
     // For the host: everybody goes to this hill, which must be standing here already.
-    void choose(int number, const Course& standing) {
+    void choose(int number, const Course& standing, int errand = -1) {
         if (stage_ != Hosting) return;
         course_ = number;
+        errand_ = errand;
         print_ = Ghosts::fingerprint(standing);
         fresh(standing.mountain != nullptr);
         for (auto& p : peers_) if (p.second.in) { p.second.wire.sendSurely(hill()); p.second.snow = false; }
@@ -83,6 +92,8 @@ public:
         near_.clear();
         snow_.reset();
         course_ = 0;
+        errand_ = -1;
+        mine_.clear(); theirs_.clear();
         me_ = 0;
         wrongHill_ = false;
     }
@@ -193,7 +204,7 @@ public:
 
 private:
     enum Kind : uint8_t { Who = 1, Here, Hello, Welcome, Full, Old, Bye, Data };
-    enum Sure : uint8_t { People = 1, Hill, SnowPart, SnowWhole };
+    enum Sure : uint8_t { People = 1, Hill, SnowPart, SnowWhole, Shared };
     static constexpr uint16_t mark = 0x4353;
     static constexpr size_t biggest = size_t(64) << 20;
 
@@ -215,7 +226,8 @@ private:
     int newest_ = 0;
     Voice voice_, quick_{Voice::often};
     std::string name_;
-    int me_ = 0, next_ = 1, course_ = 0;
+    int me_ = 0, next_ = 1, course_ = 0, errand_ = -1;
+    Bytes mine_, theirs_;             // what share() last sent, and what came
     unsigned turn_ = 0;
     uint32_t visits_ = 0, print_ = 0, self_ = 0;
     uint8_t round_ = 0;               // of the hill, so that nothing from the last one is taken for this one
@@ -243,6 +255,7 @@ private:
     void fresh(bool mountain) {
         ++round_;
         ++turn_;
+        mine_.clear(); theirs_.clear();
         company.clear();
         asking_.clear();
         newest_ = 0;
@@ -259,10 +272,11 @@ private:
     void greet(int who) { asking_.push_back(who); snow_->invite(); }
 
     Bytes hill() const {
-        Bytes b = {Hill, round_, uint8_t(course_), uint8_t(snow_ != nullptr)};
+        Bytes b = {Hill, round_, uint8_t(course_), uint8_t(errand_ + 1), uint8_t(snow_ != nullptr)};
         wire::put(b, print_, 4);
         return b;
     }
+    Bytes shared(const Bytes& what) const { Bytes b = {Shared, round_}; b.insert(b.end(), what.begin(), what.end()); return b; }
     Bytes list() const {
         Bytes b = {People, uint8_t(people_.size())};
         for (const Person& p : people_) { b.push_back(uint8_t(p.id)); b.push_back(uint8_t(p.color)); write(b, p.name); }
@@ -371,6 +385,7 @@ private:
         company.dye(p.id, color);
         for (auto& q : peers_) q.second.wire.sendSurely(list());
         p.wire.sendSurely(hill());
+        if (!mine_.empty()) p.wire.sendSurely(shared(mine_));
         if (snow_) greet(p.id);
         say(name + " joined");
     }
@@ -396,15 +411,22 @@ private:
         }
         if (kind == Hill && stage_ == Joined) {
             const uint8_t round = uint8_t(r.get(1));
-            const int number = int(r.get(1));
+            const int number = int(r.get(1)), errand = int(r.get(1)) - 1;
             const bool mountain = r.get(1) != 0;
             const uint32_t print = uint32_t(r.get(4));
             if (!r.good || number < 1 || number > courseCount) return false;
             course_ = number;
+            errand_ = errand;
             print_ = print;
             wrongHill_ = false;
             fresh(mountain);
             round_ = round;
+            return true;
+        }
+        if (kind == Shared) {
+            const uint8_t round = uint8_t(r.get(1));
+            if (!r.good || r.end - r.p > 16) return false;
+            if (round == round_) theirs_.assign(r.p, r.end);
             return true;
         }
         if (kind == SnowPart || kind == SnowWhole) {

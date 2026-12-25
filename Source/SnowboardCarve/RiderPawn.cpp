@@ -163,7 +163,7 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 void ARiderPawn::ChooseCourse(int32 Number)
 {
 	board::Together& Session = Together->Session;
-	if (Session.guest() && Session.course() > 0 && Number != Session.course())
+	if (Session.guest() && Session.course() > 0 && (Number != Session.course() || Session.errand() >= 0))
 	{
 		return; // the host picks
 	}
@@ -171,7 +171,7 @@ void ARiderPawn::ChooseCourse(int32 Number)
 	Missions->leave();
 	Raise(static_cast<board::CourseId>(Number - 1), 1.0);
 	ResetRide();
-	if (Session.stage() == board::Together::Hosting && Number != Session.course())
+	if (Session.stage() == board::Together::Hosting && (Number != Session.course() || Session.errand() >= 0))
 	{
 		Session.choose(Number, *Course->GetCourse());
 	}
@@ -216,9 +216,43 @@ void ARiderPawn::ReadScenes()
 
 void ARiderPawn::ChooseMission(int32 Index)
 {
+	board::Together& Session = Together->Session;
+	const bool bHosting = Session.stage() == board::Together::Hosting;
+	if (Session.guest() && Session.course() > 0 && Index != Session.errand())
+	{
+		return; // the host picks
+	}
 	Lessons.leave();
 	Missions->choose(Index);
+	Missions->duo = IsTogether() && Session.people().size() == 2;
+	Missions->seat = Session.guest() ? 1 : 0;
 	ResetRide();
+	if (bHosting)
+	{
+		Session.choose(CourseNumber, *Course->GetCourse(), Index);
+	}
+}
+
+/** Two players in the campaign: each game has the whole mission, and only tells the other one how far its player is. */
+void ARiderPawn::ShareMission()
+{
+	board::Together& Session = Together->Session;
+	if (Missions->chosen() && Session.stage() == board::Together::Hosting && Session.people().size() > 2)
+	{
+		ChooseCourse(CourseNumber); // it has room for two
+		Ui.arrive(CourseNumber);
+	}
+	if (!Missions->duo)
+	{
+		return;
+	}
+	if (!IsTogether() || Session.people().size() != 2)
+	{
+		Missions->duo = false; // the other one has gone, and it goes on alone
+		return;
+	}
+	Session.share(Missions->packed());
+	Missions->hear(Session.heard());
 }
 
 void ARiderPawn::NextLesson()
@@ -276,7 +310,7 @@ void ARiderPawn::ResetRide()
 		From.speed = board::Mountain::dropSpeed;
 		bPartWay = true;
 	}
-	if (Lessons.current() < 0 && IsTogether())
+	if (Lessons.current() < 0 && !Missions->chosen() && IsTogether()) // a mission has its own places for two
 	{
 		const board::Vec3 Place = Together->Session.company.beside(*Course->GetCourse(), {From.x, From.y, 0.0}, From.heading, Together->Session.seat());
 		From.x = Place.x;
@@ -317,7 +351,15 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 		bool bTheirGoofy = false;
 		if (Missions->chair() > 0.0 && Missions->partner(Wears, bTheirGoofy))
 		{
-			Lift->board(Sim.s, Ui.settings.goofy, *Course->GetCourse(), Missions->chair(), Wears, bTheirGoofy);
+			if (Missions->duo)
+			{
+				AgreeOnLift(FPlatformTime::Seconds()); // so that both find the same chair
+				Lift->boardWith(Sim.s, Ui.settings.goofy, *Course->GetCourse(), Missions->chair(), Missions->seat ? -1.0 : 1.0);
+			}
+			else
+			{
+				Lift->board(Sim.s, Ui.settings.goofy, *Course->GetCourse(), Missions->chair(), Wears, bTheirGoofy);
+			}
 			PreviousPosition = ToUnreal(Sim.s.pos);
 			Watch.restart(Sim.s, Sim.s.vel, *Course->GetCourse());
 			LeanAim.reset(Sim.s.vel);
@@ -378,10 +420,20 @@ void ARiderPawn::MeetFriends()
 	{
 		HillTurn = Session.turn();
 		Course->PressRide(false); // the player's own last ride, on their own snow
-		ChooseCourse(Session.course());
-		Session.standing(*Course->GetCourse());
-		Ui.arrive(CourseNumber);
+		if (Session.errand() >= 0 && Session.errand() < board::Missions::count())
+		{
+			ChooseMission(Session.errand());
+			Session.standing(*Course->GetCourse());
+			Ui.arriveMission(Session.errand());
+		}
+		else
+		{
+			ChooseCourse(Session.course());
+			Session.standing(*Course->GetCourse());
+			Ui.arrive(CourseNumber);
+		}
 	}
+	ShareMission();
 	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here.
 	const bool bJustPlaced = RideTime < 1.0 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
 	board::Vec3& Place = Sim.s.pos;
