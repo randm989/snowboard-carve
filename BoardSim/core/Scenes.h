@@ -333,6 +333,8 @@ public:
     double cover() const { return cover_; }
     double blip() const { return blip_; }                // the pitch of a letter's sound to play in this frame, or 0
 
+    // The picture is still on its way back to the game's own camera, so nothing placed by that one lines up yet.
+    bool settling() const { return !on() && seen_ && leaving_ > 0; }
     // What the hill is seen through: `game` is the game's own camera, which has the picture until the first shot and again
     // after the scene, gliding back if it is near.
     View through(const View& game, const Stage& stage) {

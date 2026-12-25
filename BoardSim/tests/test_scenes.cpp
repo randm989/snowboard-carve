@@ -135,6 +135,14 @@ int main(int argc, char** argv) {
     step(1, ui::Cross);
     CHECK(!menu.telling() && !menu.paused(), "after the last line the ride begins");
     const ScenePlayer::View game{{0, 0, 5}, {5, 0, 4}, {0, 0, 1}, 60, 0};
+    ScenePlayer brief;
+    brief.start(*scenes().find("loser-buys", Scene::Before));
+    brief.update(1.0 / 60); brief.through(game, ui::GameUi::stageOf(set.view()));
+    CHECK(!brief.settling(), "a scene that is on has its own camera");
+    brief.stop();
+    CHECK(brief.settling(), "names wait while the picture goes back to the ride");
+    brief.update(1);
+    CHECK(!brief.settling(), "and only as long as that takes");
     step(90);
     CHECK(length(menu.through(game, set.view()).eye - game.eye) < 1e-6, "and the picture is the ride's own again");
     Snow snow;
