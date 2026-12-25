@@ -372,7 +372,7 @@ private:
         // and the board snaps round the other, which leaves the body wound up for the next one, back again.
         // whip_ is how much of that is going on, none in a carve, and thrown_ how far the board has gone round
         // under the body, which comes round after it.
-        const double snap = s.airborne || s.coil > 0 || turns ? 0 : smooth((std::fabs(s.yawRate) - 1.5) / 2);
+        const double snap = s.fall != board::Fall::None || s.airborne || s.coil > 0 || turns ? 0 : smooth((std::fabs(s.yawRate) - 1.5) / 2);
         whip_ += (snap - whip_) * (1 - std::exp(-dt / (snap > whip_ ? 0.05 : 0.45)));
         thrown_ = (thrown_ + s.yawRate * snap * dt) * std::exp(-dt / 0.8);
         const double whip = whip_, whipped = whip * std::tanh(1.3 * thrown_ + 0.10 * s.yawRate * snap);  // to the left when above 0
@@ -411,9 +411,10 @@ private:
             h = h + Vec3{which * (front ? 0 : 0.20), 0.20, front ? 0.10 : 0.26} * heel + Vec3{which * 0.06, -0.12, 0.10} * toe;
             h = h + Vec3{which * 0.05, 0.03, 0.16} * scrape;
             if (toe > 0) h = h + (front ? Vec3{which * 0.06, -0.04, 0.12} : Vec3{which * 0.02, 0.38, -0.12}) * deep;
-            // Thrown round with the shoulders and past them: one arm across the chest, the other out behind.
+            // Thrown round with the shoulders and past them: one arm across the chest, the other out
+            // behind and long, or bent over like this its elbow would stand up beside the head.
             const double after = which * whipped;
-            h = h + (Vec3{which * (0.62 - 0.24 * std::max(0.0, -after)), 0.20 - 0.36 * after, 0.04 - 0.18 * std::max(0.0, after) + 0.14 * std::max(0.0, -after)} - h) * (0.95 * whip);
+            h = h + (Vec3{which * (0.65 - 0.27 * std::max(0.0, -after)), 0.18 - 0.38 * after, -0.09 - 0.19 * std::max(0.0, after) + 0.27 * std::max(0.0, -after)} - h) * (0.95 * whip);
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
             if (works > 0.02) {
                 const double turn = paddle_ + (i ? 2.7 : 0);
@@ -1751,7 +1752,7 @@ private:
             const Vec3 needed = target - (middle + chest.turn * aim);
             aside = grounded_ && up_ != Up::Crawling ? needed : aside + (needed - aside) * handsShare_;
             target = offThighs(middle + chest.turn * aim + aside);
-            const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65, -0.45 + 0.5 * clamp(aim.z, 0, 0.5)}, which);
+            const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65 + 0.55 * whip_, -0.45 - 0.35 * whip_ + 0.5 * clamp(aim.z, 0, 0.5)}, which);  // below the arms as they whip round, not up behind the back
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
             easeArm(upper, which);
