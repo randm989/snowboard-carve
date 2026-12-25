@@ -1509,7 +1509,7 @@ private:
                 for (int i = 0; i <= n; ++i) {
                     const double s = (double(i) / n - 0.5) * need;
                     const Row r{c.x + ux * s - size * 0.6, c.y + uy * s - size * 0.6, size * 1.2, size * 1.2};
-                    free = free && !touches(r) && r.x > x0 + 8 && r.x + r.w < right - 4 && r.y > sky && r.y + r.h < 700;
+                    free = free && !touches(r) && r.x > x0 + 8 && r.x + r.w < right - 4 && r.y > sky && r.y + r.h < 692;
                     spots.push_back(r);
                 }
                 if (!free) continue;
@@ -1533,9 +1533,9 @@ private:
         // The larger names first, then the chosen one, then the rest of this part, and the others where there is room.
         const auto label = [&](const Stretch& line) {
             const board::Rating rating = line.way ? line.way->rating : board::Rating(int(map.grade(m, 0)));
-            const Color ribbon = line.chosen ? rust : fade({0.975f, 0.955f, 0.915f, 1}, line.here ? 0.95 : 0.75);
-            const bool named = along(line.way && line.way->item != board::levelCount ? line.way->name : m.trails[0].name, &rating, line.path, (line.chosen ? 17 : line.here ? 14 : 11) * k, (line.chosen ? 19 : line.wide ? 15 : 12) * k, ribbon, line.chosen ? paper : fade(ratingColor(rating), line.here ? 1 : 0.8), {0.5, 0.3, 0.7, 0.12, 0.88});
-            if (line.chosen && !named) rimmed(Body, line.way ? line.way->name : m.trails[0].name, line.path.back().x, line.path.back().y + 16 * k, 17 * k, rust);  // it always has its name
+            const Color ribbon = line.chosen ? rust : fade({0.975f, 0.955f, 0.915f, 1}, line.here ? 0.95 : 0.88);
+            const bool named = along(line.way && line.way->item != board::levelCount ? line.way->name : m.trails[0].name, &rating, line.path, (line.chosen ? 17 : line.here ? 14 : 13) * k, (line.chosen ? 19 : line.wide ? 15 : 12) * k, ribbon, line.chosen ? paper : fade(ratingColor(rating), line.here ? 1 : 0.92), {0.5, 0.3, 0.7, 0.12, 0.88});
+            if (line.chosen && !named) rimmed(Body, line.way ? line.way->name : m.trails[0].name, line.path.front().x, line.path.front().y - 8 * k, 17 * k, rust);  // it always has its name
         };
         const double fall = m.bare(0, 0) - m.bare(board::Mountain::length, 0);
         const auto title = [&](const std::string& name, Point p, double size, bool lit, const std::string& below = "") {
@@ -1585,7 +1585,7 @@ private:
 
         // The runs of that kind down the left.
         const double pitch = 31, first = 104;
-        const int room = 10;
+        const int room = 8;  // leaves the words below clear of the footer, also under a level's painting
         list(words, 66, first, pitch, 25, 225, room);
         for (size_t i = 0, seat = rows_.size() - words.size(); i < words.size(); ++i) {
             const Row& r = rows_[seat + i];
