@@ -290,6 +290,8 @@ private:
     // Somebody else is having a go. What they do is forgotten when they reach the title again.
     struct Mine { std::map<std::string, double> records; int course = 1, lesson = -1, level = 0; bool goofy = false; } own_;
     bool visitor_ = false;
+    int toward_ = -1;                  // the row of the title that a newcomer picked, while asked for the difficulty
+    bool picked_ = false;              // and has answered that
     bool starting_ = false;            // the stance and the controls lead on to the first lesson
     int tumbles_ = 0;                  // falls here, or misses in this lesson, since coming to it
     int bound_ = 0;                    // the course a lesson was taken on the way to, from 1
@@ -623,6 +625,8 @@ private:
         const auto lead = [&] { open(words == "Lessons" ? Lessons : words == "Trail map" ? Map : words == "Missions" ? Errands : words == "Friends" ? Friends : Options_); };
         switch (screen_) {
         case Title:
+            // Whichever way somebody new sets out, they are asked how much of it they want to do.
+            if (!met_ && !picked_ && words != "Learn to ride" && words != "Settings" && words != "Quit") { toward_ = at; starting_ = false; open(Skill); chosen_[Skill] = board::Helper::Beginner; break; }
             if (words == "Learn to ride" || words == "Pass to a friend") {
                 if (met_) welcome();
                 starting_ = true; open(Skill); chosen_[Skill] = board::Helper::Beginner;
@@ -663,7 +667,10 @@ private:
             else settings.trials.on[at] = !settings.trials.on[at];
             break;
         case Where: goTo(backs()[size_t(at)], out); break;
-        case Skill: settings.level = at; out.settingsChanged = true; open(Stance); chosen_[Stance] = settings.goofy; break;
+        case Skill:
+            settings.level = at; out.settingsChanged = true;
+            if (!starting_) { picked_ = true; under_.clear(); show(Title); accept(toward_, out); break; }
+            open(Stance); chosen_[Stance] = settings.goofy; break;
         case Stance: settings.goofy = at == 1; out.settingsChanged = true; open(How); break;
         case How: if (starting_ && settings.level == board::Helper::Expert) rideLesson(0, out); else if (starting_) rideCourse(int(board::levels[0].id) + 1, out); else goBack(); break;
         case Errands: rideMission(at, out); break;
@@ -1671,13 +1678,15 @@ private:
         c_.stroke(StrokeThin, outline, 20, fade(ink, show));
         for (const double side : {-1.0, 1.0}) {
             c_.line(StrokeBody, {x + side * k * 44, y - k * 57}, {x + side * k * 80, y - k * 54}, 24, fade(rust, show));
-            c_.turned(Ring, {x + side * k * 31, y + k * 3}, 46, 46, side, fade(side < 0 ? rust : ink, show));
+            c_.turned(Ring, {x + side * k * 31, y + k * 3}, 46, 46, side, fade((side > 0) == settings.swapSticks ? rust : ink, show));
             for (int i = 0; i < 4; ++i) c_.turned(Dot, {x + side * k * 65 + 15 * std::sin(i * 1.5708), y - k * 14 - 15 * std::cos(i * 1.5708)}, 10, 10, i, fade(ink, show));
         }
-        c_.turned(Dot, {x - k * 31, y + k * 3}, 20, 20, 0, fade(rust, show));
-        c_.text(Body, "Your balance", x - 230, y + 12, 22, fade(rust, show), Align::Right);
+        const double lean = settings.swapSticks ? 1 : -1;  // the side of the stick that leans
+        c_.turned(Dot, {x + lean * k * 31, y + k * 3}, 20, 20, 0, fade(rust, show));
+        c_.text(Body, "Your balance", x + lean * 230, y + 12, 22, fade(rust, show), lean < 0 ? Align::Right : Align::Left);
+        c_.text(Body, "Turning the board", x - lean * 230, y + 12, 22, fade(ink, show), lean < 0 ? Align::Left : Align::Right);
         c_.text(Body, "Your heels and toes", x + 200, y - k * 50, 22, fade(rust, show));
-        rich(balanced("It's all small, smooth shifts in weight, and a controller's stick and triggers are made for that. The keyboard works too, but it's a lot harder.", 23, 800), x, 540, 23, fade(ink, show), Align::Centre);
+        rich(balanced("It's all small, smooth shifts in weight, and a controller's sticks and triggers are made for that. The keyboard works too, but it's a lot harder.", 23, 800), x, 540, 23, fade(ink, show), Align::Centre);
         rich(layout(pad_ || pads_ ? "Controller connected. Press any button." : "Plug one in and press a button, or hit any key to continue.", 18, c_.width - 80), x, 672, 18, fade(wash, show), Align::Centre);
     }
 

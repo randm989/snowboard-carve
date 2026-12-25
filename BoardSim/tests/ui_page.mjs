@@ -262,6 +262,12 @@ if (asked('difficulty')) {
     check(!s.fall, 'and steering back and forth never tips them over'); await step(page, 60); await shot(page, name + '-end');
     await page.close();
   }
+  { // Setting out without the lesson asks the same, once.
+    let page = await open({ saved: '' }); await step(page, 40); await down(page, 1); let s = await press(page, 'Enter', 40); check(s.paused, 'riding straight away asks for the difficulty first'); await shot(page, 'new-ride-difficulty');
+    s = await press(page, 'Enter', 40); check(!s.paused && s.course === 1 && (await saved(page)).includes('level=0'), 'and then rides'); await page.close();
+    page = await open({ saved: '' }); await step(page, 40); await down(page, 2); await press(page, 'Enter', 40); await down(page, 1); s = await press(page, 'Enter', 60); await shot(page, 'new-map');
+    check(s.paused && (await saved(page)).includes('level=1'), 'and the trail map opens after it too'); await press(page, 'Escape', 5); await press(page, 'Enter', 60); s = await press(page, 'Enter', 60); check(!s.paused, 'without asking again'); await page.close();
+  }
   const page = await open({ saved: 'level=1\n' }); await step(page, 40); await down(page, 4); await press(page, 'Enter', 30); await press(page, 'Enter', 30); await shot(page, 'medium-settings');
   await press(page, 'Escape'); await press(page, 'Escape'); await down(page, 2); await press(page, 'Enter', 90);
   await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter', 120); await shot(page, 'medium-how'); await press(page, 'Escape'); await press(page, 'Escape');
