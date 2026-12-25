@@ -171,6 +171,7 @@ public:
 
     // The opening film, which leads into the title. The host plays it underneath what is drawn here.
     void startFilm() { show(Film); film_ = filmSound_ = 1; stalled_ = 0; }
+    bool filming() const { return screen_ == Film; }
     // How much of its picture and its sound is left, 0..1. The sound goes more slowly, and the
     // mountain's own should come up as it does. The host can put the film away when both are 0.
     double film() const { return rise(film_, 0, 1); }

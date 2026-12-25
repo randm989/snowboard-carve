@@ -12,6 +12,25 @@
 #include "Windows/HideWindowsPlatformTypes.h"
 #undef near // windows.h makes these words vanish from every file compiled after this one
 #undef far
+
+namespace
+{
+	/** The event whose name Launch/Heelside.cs has put in an environment variable, or null once that program has closed it. */
+	HANDLE OpenNamed(const TCHAR* Variable)
+	{
+		const FString Name = FPlatformMisc::GetEnvironmentVariable(Variable);
+		return Name.IsEmpty() ? nullptr : OpenEventW(EVENT_MODIFY_STATE, false, *Name);
+	}
+
+	void SetNamed(const TCHAR* Variable)
+	{
+		if (const HANDLE Event = OpenNamed(Variable))
+		{
+			SetEvent(Event);
+			CloseHandle(Event);
+		}
+	}
+}
 #endif
 
 void LaunchPicture::NameWindow()
@@ -31,15 +50,25 @@ void LaunchPicture::NameWindow()
 void LaunchPicture::PutAway()
 {
 #if PLATFORM_WINDOWS
-	const FString Name = FPlatformMisc::GetEnvironmentVariable(TEXT("HEELSIDE_PICTURE"));
-	if (Name.IsEmpty())
+	SetNamed(TEXT("HEELSIDE_PICTURE"));
+#endif
+}
+
+bool LaunchPicture::HasFilm()
+{
+#if PLATFORM_WINDOWS
+	if (const HANDLE Event = OpenNamed(TEXT("HEELSIDE_FILM")))
 	{
-		return;
+		CloseHandle(Event);
+		return true;
 	}
-	if (const HANDLE Shown = OpenEventW(EVENT_MODIFY_STATE, false, *Name))
-	{
-		SetEvent(Shown);
-		CloseHandle(Shown);
-	}
+#endif
+	return false;
+}
+
+void LaunchPicture::SkipFilm()
+{
+#if PLATFORM_WINDOWS
+	SetNamed(TEXT("HEELSIDE_FILM"));
 #endif
 }

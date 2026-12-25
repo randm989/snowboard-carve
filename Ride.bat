@@ -1,7 +1,7 @@
 @echo off
 rem Starts the game in a window without opening the editor.
 rem Anything after the name is passed on, for example:  Ride.bat -course=3   or   Ride.bat -fullscreen
-rem Heelside.exe shows a picture while the game loads and runs this file again behind it, with HEELSIDE_PICTURE set.
+rem Heelside.exe plays the film or shows a picture while the game loads and runs this file again behind it, with HEELSIDE_PICTURE set.
 rem Ride.bat -plain does without the picture.
 setlocal
 if defined HEELSIDE_PICTURE goto game
@@ -12,7 +12,8 @@ set "SHOW=%~dp0Heelside.exe"
 set "OLD=1"
 if exist "%SHOW%" xcopy /l /d /y "%~dp0Launch\Heelside.cs" "%SHOW%" 2>nul | find "Heelside.cs" >nul || set "OLD="
 if not exist "%SHOW%" set "OLD=1"
-if defined OLD "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize "/win32icon:%~dp0Build\Windows\Application.ico" "/out:%SHOW%" "%~dp0Launch\Heelside.cs" >nul 2>nul
+set "NET=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
+if defined OLD "%NET%\csc.exe" /nologo "/lib:%NET%\WPF" /r:PresentationCore.dll /r:PresentationFramework.dll /r:WindowsBase.dll /r:WindowsFormsIntegration.dll /r:System.Xaml.dll /target:winexe /optimize "/win32icon:%~dp0Build\Windows\Application.ico" "/out:%SHOW%" "%~dp0Launch\Heelside.cs" >nul 2>nul
 if exist "%SHOW%" start "" "%SHOW%" %* && exit /b 0
 
 :game

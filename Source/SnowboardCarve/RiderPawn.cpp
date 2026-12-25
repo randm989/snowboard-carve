@@ -473,6 +473,11 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.stickY = DualSense.IsConnected() ? DualSense.Get().leftY : -OtherY;
 	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), static_cast<double>(FMath::Max(Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis), Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis))));
 	In.filmLeft = Film->GetSecondsLeft();
+	if (bFilmAhead)
+	{
+		bFilmAhead = LaunchPicture::HasFilm();
+		In.filmLeft = bFilmAhead ? 60.0 : 0.0; // the title comes up on 0
+	}
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
 	In.hasPad = DualSense.IsConnected() || bOtherPad || FSlateApplication::Get().IsGamepadAttached(); // also one that has not been touched yet
 	In.xbox = !DualSense.IsConnected();
@@ -628,14 +633,14 @@ void ARiderPawn::TendLight()
 
 void ARiderPawn::MixFilm()
 {
+	const float Share = static_cast<float>(Ui.filmSound());
 	Sound->Loudness = static_cast<float>(Ui.settings.volume);
+	Film->SetVolume(Sound->GetVolume() * Share);
+	Sound->Loudness *= 1.0f - Share;
 	if (!Film->IsOut())
 	{
 		return;
 	}
-	const float Share = static_cast<float>(Ui.filmSound());
-	Film->SetVolume(Sound->GetVolume() * Share);
-	Sound->Loudness *= 1.0f - Share;
 	if (Share <= 0.0f && Ui.film() <= 0.0)
 	{
 		Film->PutAway();
@@ -650,7 +655,7 @@ void ARiderPawn::HoldStill(double DeltaSeconds)
 	}
 	ShowLift(1.0);
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Play(Sim.s, Ui.settings.music, true, Film->IsOut(), DeltaSeconds);
+	Sound->Play(Sim.s, Ui.settings.music, true, Film->IsOut() || bFilmAhead, DeltaSeconds);
 	if (Course && Course->GetRiders())
 	{
 		Sound->Speak(Course->GetRiders()->GetVoices(), true);
@@ -860,9 +865,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 				ChooseLesson(Ui.lesson());
 			}
 			// Only for someone starting the game to play it.
-			if (GetWorld()->WorldType == EWorldType::Game && !FApp::IsUnattended() && !FParse::Param(FCommandLine::Get(), TEXT("nofilm")) && Film->Start())
+			if (GetWorld()->WorldType == EWorldType::Game && !FApp::IsUnattended() && !FParse::Param(FCommandLine::Get(), TEXT("nofilm")))
 			{
-				Ui.startFilm();
+				bFilmAhead = LaunchPicture::HasFilm();
+				if (bFilmAhead || Film->Start())
+				{
+					Ui.startFilm();
+				}
 			}
 		}
 		if (Together->HostsAtOnce())
@@ -884,6 +893,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	if (const double Pitch = Ui.blip(); Pitch > 0.0)
 	{
 		Sound->PlayLetter(Pitch);
+	}
+	if (bFilmAhead && !Ui.filming()) // skipped here
+	{
+		bFilmAhead = false;
+		LaunchPicture::SkipFilm();
 	}
 	MixFilm();
 	double Aspect = 0.0;
@@ -1121,7 +1135,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
-	Sound->Play(State, Ui.settings.music, Ui.paused(), Film->IsOut() || Shoot != nullptr, DeltaSeconds);
+	Sound->Play(State, Ui.settings.music, Ui.paused(), Film->IsOut() || bFilmAhead || Shoot != nullptr, DeltaSeconds);
 	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());

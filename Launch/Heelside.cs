@@ -1,10 +1,15 @@
-// Heelside.exe: shows a picture at once, starts the game behind it with Ride.bat, and steps aside when the game
-// has drawn. Unreal needs from 10 to 60 seconds before it can show anything itself.
+// Heelside.exe: plays the opening film at once, starts the game behind it with Ride.bat, and steps aside when the
+// film is over or skipped and the game has drawn. Unreal needs from 10 to 60 seconds before it can show anything
+// itself. A film skipped before that gives way to the title and a line that fills. So does a start that goes
+// straight to a level, and a game without a film.
 //
 // Ride.bat compiles this with the C# compiler that comes with Windows, which knows C# only up to version 5.
 // Anything written after the name goes to the game.
 //
-// The game learns from HEELSIDE_PICTURE which event to set once it has drawn (LaunchPicture.cpp).
+// The game (LaunchPicture.cpp) learns two names from here:
+//   HEELSIDE_PICTURE  an event that it sets once it has drawn
+//   HEELSIDE_FILM     an event that exists until this program steps aside after a film. The game holds its title
+//                     back that long, and sets the event if the player skips the film in its window.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -18,6 +23,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
+using System.Windows.Forms.Integration;
+using Media = System.Windows.Controls.MediaElement;
 
 [assembly: AssemblyTitle("Heelside")]
 [assembly: AssemblyProduct("Heelside")]
@@ -39,6 +46,17 @@ class Picture : Form
 	Bitmap Backdrop;
 	PointF[] Track;
 	string Trouble;
+	bool Ready;
+
+	// The film, while there is one.
+	static readonly System.Windows.Media.Color FilmPaper = System.Windows.Media.Color.FromRgb(216, 204, 184); // its own, as in RideHUD.cpp
+	const double LastPaper = 1.4; // s of empty paper at its end, as in GameUi.h
+	bool FilmComes; // until it has been started
+	ElementHost Stage;
+	Media Film;
+	EventWaitHandle FilmRuns;
+	double Leaving = -1.0; // s since the film began to fade, or -1
+	uint Pressed = 0xffffffff; // buttons of all gamepads at the last look
 
 	[STAThread]
 	static void Main(string[] args)
@@ -88,6 +106,11 @@ class Picture : Form
 				Number("winy", Math.Max(room.Y, room.Y + (room.Height - ClientSize.Height) / 2 - (inside.Y - Top))));
 		}
 		Prepare();
+		if (WantsFilm())
+		{
+			FilmComes = true;
+			FilmRuns = new EventWaitHandle(false, EventResetMode.ManualReset, DrawnName + "-film");
+		}
 		Beat.Interval = 33;
 		Beat.Tick += delegate { Watch(); };
 	}
@@ -137,6 +160,120 @@ class Picture : Form
 		}
 	}
 
+	string FilmFile { get { return Path.Combine(Home, "Content\\Movies\\Opening.mp4"); } }
+
+	/** Only for someone starting the game to play it, as in RiderPawn.cpp, so not with any word that asks for more than a kind of window. */
+	bool WantsFilm()
+	{
+		string rest = Regex.Replace(Arguments, "-(fullscreen|windowed|(resx|resy|winx|winy|saveddirsuffix)=\\S+)", "", RegexOptions.IgnoreCase);
+		return !Building && rest.Trim().Length == 0 && File.Exists(FilmFile);
+	}
+
+	void StartFilm()
+	{
+		Film = new Media();
+		Film.LoadedBehavior = Film.UnloadedBehavior = System.Windows.Controls.MediaState.Manual;
+		Film.Volume = SavedVolume();
+		Film.MediaFailed += delegate { DropFilm(); };
+		Film.Source = new Uri(FilmFile);
+		System.Windows.Controls.Grid sheet = new System.Windows.Controls.Grid();
+		sheet.Background = new System.Windows.Media.SolidColorBrush(FilmPaper);
+		sheet.Children.Add(Film);
+		sheet.MouseDown += delegate { SkipFilm(); };
+		sheet.KeyDown += delegate { SkipFilm(); };
+		Stage = new ElementHost();
+		Stage.Dock = DockStyle.Fill;
+		Stage.Child = sheet;
+		Controls.Add(Stage);
+		Film.Play();
+	}
+
+	/** Settings, Sound. The game keeps it as a line "volume 0.8". */
+	double SavedVolume()
+	{
+		string file = Path.Combine(Home, "Saved\\Ride.txt");
+		double share;
+		Match found = File.Exists(file) ? Regex.Match(File.ReadAllText(file), "^volume[ =]([0-9.]+)", RegexOptions.Multiline) : Match.Empty;
+		return found.Success && double.TryParse(found.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out share) ? Math.Min(1.0, share) : 1.0;
+	}
+
+	/** This computer cannot play it here, so the game may try. */
+	void DropFilm()
+	{
+		if (Film != null)
+		{
+			CloseStage();
+			FilmRuns.Close();
+			FilmRuns = null;
+		}
+	}
+
+	void SkipFilm()
+	{
+		if (Film != null && Leaving < 0.0 && Clock.Elapsed.TotalSeconds > 0.6)
+		{
+			Leaving = Clock.Elapsed.TotalSeconds;
+		}
+	}
+
+	void CloseStage()
+	{
+		Film.Close();
+		Film = null;
+		Controls.Remove(Stage);
+		Stage.Dispose();
+		Stage = null;
+		Invalidate();
+	}
+
+	void WatchFilm()
+	{
+		if (FilmRuns.WaitOne(0) || Trouble != null || PadPressed())
+		{
+			SkipFilm();
+		}
+		if (Film.NaturalDuration.HasTimeSpan && (Film.NaturalDuration.TimeSpan - Film.Position).TotalSeconds < LastPaper)
+		{
+			SkipFilm();
+		}
+		if (Leaving < 0.0)
+		{
+			return;
+		}
+		double left = 1.0 - (Clock.Elapsed.TotalSeconds - Leaving) / 0.4;
+		Film.Opacity = Math.Max(0.0, left);
+		Film.Volume = Math.Min(Film.Volume, Math.Max(0.0, left));
+		if (left <= 0.0 && !Ready) // else the paper stays until the game's title comes up on it
+		{
+			CloseStage();
+		}
+	}
+
+	/** Any new button on any gamepad. The game reads them too, but only once it runs. */
+	bool PadPressed()
+	{
+		uint now = 0;
+		for (uint pad = 0; pad < 4; ++pad)
+		{
+			JoyInfo info = new JoyInfo();
+			info.size = (uint)Marshal.SizeOf(typeof(JoyInfo));
+			info.flags = 0x80; // JOY_RETURNBUTTONS
+			if (joyGetPosEx(pad, ref info) == 0)
+			{
+				now |= info.buttons;
+			}
+		}
+		bool fresh = (now & ~Pressed) != 0;
+		Pressed = now;
+		return fresh;
+	}
+
+	protected override bool ProcessCmdKey(ref Message message, Keys key)
+	{
+		SkipFilm();
+		return base.ProcessCmdKey(ref message, key);
+	}
+
 	protected override void OnShown(EventArgs e)
 	{
 		base.OnShown(e);
@@ -146,6 +283,10 @@ class Picture : Form
 		start.UseShellExecute = false;
 		start.CreateNoWindow = true;
 		start.EnvironmentVariables["HEELSIDE_PICTURE"] = DrawnName;
+		if (FilmRuns != null)
+		{
+			start.EnvironmentVariables["HEELSIDE_FILM"] = DrawnName + "-film";
+		}
 		try
 		{
 			Starter = Process.Start(start);
@@ -154,14 +295,19 @@ class Picture : Form
 		{
 			Trouble = "The game could not be started. " + problem.Message;
 		}
+		if (FilmRuns != null && Trouble == null)
+		{
+			StartFilm(); // takes a moment, so the game gets going first
+		}
+		FilmComes = false;
 		Beat.Start();
 	}
 
 	void Watch()
 	{
-		if (Drawn.WaitOne(0))
+		if (!Ready && Drawn.WaitOne(0))
 		{
-			Beat.Stop();
+			Ready = true;
 			if (!Building)
 			{
 				try
@@ -172,6 +318,18 @@ class Picture : Form
 				catch (IOException) { } // only the pace of the line hangs on it
 				catch (UnauthorizedAccessException) { }
 			}
+		}
+		if (Film != null)
+		{
+			WatchFilm();
+		}
+		if (Ready && (Film == null || Film.Opacity <= 0.0))
+		{
+			Beat.Stop();
+			if (FilmRuns != null)
+			{
+				FilmRuns.Close(); // the game's title may come up
+			}
 			IntPtr game = FindWindow("UnrealWindow", "Heelside");
 			if (game != IntPtr.Zero && GetForegroundWindow() == Handle) // not if the player is busy elsewhere
 			{
@@ -180,14 +338,14 @@ class Picture : Form
 			Close();
 			return;
 		}
-		if (Trouble == null && Starter.HasExited)
+		if (Trouble == null && !Ready && Starter.HasExited)
 		{
 			// The numbers are Ride.bat's.
 			Trouble = Starter.ExitCode == 2 ? "Unreal Engine 5.9 was not found on this PC."
 				: Starter.ExitCode == 3 ? "The game could not be built. Run Ride.bat -plain to see why."
 				: "The game closed before it had started. Saved\\Logs\\SnowboardCarve.log may say why.";
 		}
-		if (Trouble != null)
+		if (Trouble != null && Film == null)
 		{
 			Beat.Stop();
 			TopMost = false;
@@ -227,6 +385,11 @@ class Picture : Form
 	{
 		Graphics g = e.Graphics;
 		int w = ClientSize.Width, h = ClientSize.Height;
+		if (FilmComes)
+		{
+			g.Clear(Color.FromArgb(FilmPaper.R, FilmPaper.G, FilmPaper.B));
+			return;
+		}
 		g.DrawImageUnscaled(Backdrop, 0, 0);
 		g.SmoothingMode = SmoothingMode.AntiAlias;
 		using (Font font = new Font("Georgia", Math.Max(12f, h * 0.024f), GraphicsUnit.Pixel))
@@ -259,6 +422,13 @@ class Picture : Form
 
 	protected override void OnPaintBackground(PaintEventArgs e) { } // OnPaint covers it all
 
+	[StructLayout(LayoutKind.Sequential)]
+	struct JoyInfo
+	{
+		public uint size, flags, x, y, z, r, u, v, buttons, buttonNumber, hat, reserved1, reserved2;
+	}
+
+	[DllImport("winmm.dll")] static extern uint joyGetPosEx(uint pad, ref JoyInfo info);
 	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 	[DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
