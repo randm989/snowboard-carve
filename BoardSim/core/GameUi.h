@@ -2013,14 +2013,14 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 31;
-        list(words, 100, 186, pitch, 29, 420);
-        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 186 + pitch * i - 5, 25, settings.trials.on[i] ? ink : rust);
+        constexpr double pitch = 29;
+        list(words, 100, 186, pitch, 27, 420);
+        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 186 + pitch * i - 5, 23, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);
-        c_.paragraph(Body, said, 100, 564, 23, c_.width - 200, ink);
-        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 637, 19, c_.width - 200, wash);
+        c_.paragraph(Body, said, 100, 550, 22, c_.width - 200, ink);
+        c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 640, 19, c_.width - 200, wash);
     }
 
     void drawKeys(const std::vector<std::string>& words) {
