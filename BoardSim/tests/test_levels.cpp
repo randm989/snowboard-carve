@@ -126,7 +126,7 @@ static OnRail rail(const Course& c, const Feature& f, double off, bool edge, boo
         Input in;
         in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
         if (edge && b.s.pos.x > f.x0 + 1) { in.right = 0.6; in.lean = 0.4; }
-        if (sideways && b.s.pos.x > f.x0 - 0.8 && b.s.pos.x < f.x1 - 1) in.twist = 1;
+        if (sideways && b.s.pos.x > f.x0 - 1.2 && b.s.pos.x < f.x1 - 1) in.twist = 1;
         b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
         const int on = c.featureAt(b.s.pos.x, b.s.pos.y);
         if (on >= 0 && c.features[size_t(on)].kind == Feature::Rail && !b.s.airborne) out.share += length(b.s.vel) * DT / (f.x1 - f.x0);
