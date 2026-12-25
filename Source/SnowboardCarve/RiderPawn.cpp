@@ -311,6 +311,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Animator.reset();
 	Coach.reset();
 	Feel.reset();
+	Motors.reset();
 	Sound->Reset();
 	Spots->clear();
 	Accumulator = FallTime = RideTime = FinishTime = 0.0;
@@ -693,6 +694,7 @@ void ARiderPawn::ReturnToSpot()
 	Course->GetRiders()->Restored(Sim.s, RideTime);
 	Coach.reset();
 	Feel.reset();
+	Motors.reset();
 	Sound->Reset();
 	Accumulator = FallTime = 0.0;
 	if (Sim.s.pos.x <= Course->GetCourse()->length)
@@ -1332,14 +1334,10 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 {
 	const board::State& State = Sim.s;
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
-	const double Strength = bHard ? 1.0 : bUp && State.strain > 0.6 ? FMath::Min(1.0, State.strain - 0.4) : 0.0;
 	Feel.pastLean = Ui.trials().on[board::Trials::Triggers];
 	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
-	const double Nose = board::noseWarning(State); // a deep snow warning is a low, slow one
-	const double Jolt = bUp ? Course->GetSnow()->GetSnow().jolt : 0.0; // somebody's track
-	const double Quake = bUp ? Sound->GetShaking() : 0.0;
-	const double Thump = Course->GetBlasts().thump; // dynamite
-	const double Rumble = FMath::Max(FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt), FMath::Max(0.15 * Quake, 0.8 * Thump)) * Ui.settings.rumble;
+	Motors.update(State, Course->GetSnow()->GetSnow().jolt, Sound->GetShaking(), Course->GetBlasts().thump, DeltaSeconds);
+	const double Rumble = Motors.light * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
 	if (!Helper.edges()) // nothing to press, so nothing to feel
 	{
@@ -1347,7 +1345,7 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	}
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
-	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(FMath::Max3(0.7 * Nose, 0.5 * Jolt, 0.4 * Quake), Thump) * Ui.settings.rumble, Rumble);
+	DualSense.Send(Left, Right, Motors.heavy * Ui.settings.rumble, Rumble);
 
 	APlayerController* Player = Cast<APlayerController>(GetController());
 	RumbleWait -= DeltaSeconds;

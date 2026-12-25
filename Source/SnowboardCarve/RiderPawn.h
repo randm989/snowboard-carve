@@ -5,6 +5,7 @@
 #include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
+#include "Rumble.h"
 #include "GameFramework/Pawn.h"
 #include "GameUi.h"
 #include "Helper.h"
@@ -136,6 +137,7 @@ private:
 	rider::Animator Animator;
 	rider::Caked Caked; // the snow stuck to the clothes
 	board::TriggerFeel Feel;
+	board::Rumble Motors;
 	board::Lessons Lessons;
 	TUniquePtr<board::Missions> Missions = MakeUnique<board::Missions>();
 	board::Coach Coach;
