@@ -120,7 +120,7 @@ public:
         const double there = smooth(strength_) * smooth((away - tune.close) / 1.3) * (1 - smooth((away - 0.7 * tune.letGo) / (0.3 * tune.letGo))) * rider::beforeLens(s, eye);
         if (there <= 0) return;
         const size_t from = mesh.vertices.size();
-        rider::drawRider(mesh, animator_, s, outfit(), far < 9 ? 3 : far < 24 ? 2 : far < 65 ? 1 : 0, s.sink);  // as deep in soft snow as the board was
+        rider::drawRider(mesh, animator_, s, outfit(), rider::detailAt(far), s.sink);  // as deep in soft snow as the board was
         // Ink that has nearly dried: pale, and paler still until it is the white of the snow. Only then does it come apart, or
         // somebody a few steps ahead would seem to fall to pieces.
         const float dry = pale + (bare - pale) * float(1 - there);

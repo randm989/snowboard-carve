@@ -477,9 +477,13 @@ private:
     }
 };
 
+// How finely to make somebody this many metres from the camera, 3 the finest. A model's finest level has 9,000 triangles,
+// more than everybody else on the hill together, so only those right in front of the camera get it.
+inline int detailAt(double away) { return away < 4.5 ? 3 : away < 16 ? 2 : away < 65 ? 1 : 0; }
+
 // Adds one person to a list of triangles like Life's: every triangle has its own three vertices and
 // the indices count up. World space, metres. `sink` is how deep the board lies in the snow.
-// detail 3 is for up to about 9 m from the camera, 2 for up to about 25 m, 1 for up to about 70 m, 0 for further.
+// detail is what detailAt says for how far off the camera is.
 inline void drawRider(board::Shape& mesh, const Animator& animator, const board::State& s, const Outfit& outfit, int detail, double sink = 0) {
     FigurePainter(mesh, animator, s, outfit, detail, sink).draw();
 }
