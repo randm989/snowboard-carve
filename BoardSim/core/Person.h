@@ -36,6 +36,9 @@ struct Person {
     enum Mark : uint8_t { Band = 1, Shoulder = 2, LeftSleeve = 4 };
     Level level[levels];  // the finest first
     bool scarf = false;   // it has one modelled
+    // What a binding has to go round: the strap's back and front edge over the boot, from the inside of the foot to the
+    // outside (how far out from its middle, and how high), and how much further back than usual the plate stands.
+    struct { double strap[2][6][2]; double back; } boot{};
 
     bool read(const uint8_t* data, size_t size) {
         uint32_t head[2 + 2 * levels];
@@ -69,6 +72,7 @@ struct Person {
             }
             for (const auto i : l.indices) if (size_t(i) >= l.corners.size()) return false;
         }
+        p.measureBoot();
         *this = std::move(p);
         return true;
     }
@@ -78,6 +82,29 @@ struct Person {
     static void forget() { for (int i = 0; i < WhoCount; ++i) all()[i] = {}; }  // for tests
 
 private:
+    void measureBoot() {
+        constexpr double slant = 0.70711, room = 0.004, low = 0.03;
+        constexpr double way[5][2] = {{-1, 0}, {-slant, slant}, {0, 1}, {slant, slant}, {1, 0}};
+        double far[2][5] = {{0.06, 0.11, 0.12, 0.11, 0.06}, {0.06, 0.10, 0.10, 0.10, 0.06}};
+        for (const Corner& c : level[0].corners) {
+            if (c.part != Boot || c.z > 0.28) continue;
+            const double x = std::fabs(c.x) - 0.26;
+            const int edge = c.y > 0.025 && c.y < 0.055 ? 0 : c.y >= 0.06 && c.y < 0.09 ? 1 : -1;
+            if (edge >= 0) for (int i = 0; i < 5; ++i) far[edge][i] = std::max(far[edge][i], x * way[i][0] + c.z * way[i][1] + room);
+            // The plate is two flat halves that meet behind the heel. No part of the boot may come through it.
+            const double up = std::min(1.0, std::max(0.0, (c.z - 0.03) / 0.22)), side = std::min(1.0, std::fabs(x) / (0.066 - 0.016 * up));
+            const double plate = -0.172 - 0.014 * up + (0.052 - 0.018 * up) * side;
+            if (c.y < -0.06) boot.back = std::max(boot.back, std::min(0.05, plate - c.y + room));
+        }
+        for (int e = 0; e < 2; ++e) {
+            boot.strap[e][0][0] = -far[e][0], boot.strap[e][5][0] = far[e][4], boot.strap[e][0][1] = boot.strap[e][5][1] = low;
+            for (int i = 0; i < 4; ++i) {  // where the lines that touch the boot from two neighbouring sides meet
+                const double *a = way[i], *b = way[i + 1], turn = a[0] * b[1] - a[1] * b[0];
+                boot.strap[e][i + 1][0] = (far[e][i] * b[1] - far[e][i + 1] * a[1]) / turn;
+                boot.strap[e][i + 1][1] = (a[0] * far[e][i + 1] - b[0] * far[e][i]) / turn;
+            }
+        }
+    }
     static Person* all() { static Person people[WhoCount]; return people; }
     static int after(int bone) {
         switch (bone) {
