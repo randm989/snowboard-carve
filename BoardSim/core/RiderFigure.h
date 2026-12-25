@@ -4,8 +4,10 @@
 // Clothes are tubes: rings of points round a bone in the rest pose, each carried by one or two
 // bones, joined into a skin. A ring at a joint takes half the turn, so a bent knee stays closed.
 // Tones are plain greys, chosen so that parts which meet differ. The ink pass does the rest. Only the
-// scarf of a friend has a colour, from Scarves.h.
+// scarf of a friend has a colour, from Scarves.h. Where Person.h has a model of somebody, it wears the same greys instead,
+// and only the board, the bindings, a rucksack and the loose ends of the scarf are made here.
 #pragma once
+#include "Person.h"
 #include "RiderPose.h"
 #include "Scarves.h"
 #include "Scenery.h"
@@ -20,16 +22,29 @@ struct Outfit {
     int pattern = 0;       // 0 plain, 1 a band across the chest, 2 dark shoulders, 3 one pale sleeve
     bool pack = false;     // a rucksack
     int scarf = -1;        // its dye, or -1 for none
+    int self = -1;         // a Person::Who for somebody who has a model of their own, or -1 for one that fits the clothes
+
+    int model() const { return self >= 0 ? self : tall < 0.8 ? int(Person::Child) : int(Person::Helmet) + int(hat); }
 };
+static_assert(int(Person::Beanie) - int(Person::Helmet) == int(Outfit::Beanie) && int(Person::Hood) - int(Person::Helmet) == int(Outfit::Hood));
 
 class FigurePainter {
 public:
     FigurePainter(board::Shape& mesh_, const Animator& animator, const board::State& s, const Outfit& outfit, int detail_, double sink)
-        : mesh(mesh_), o(outfit), pose(animator.pose), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_),
+        : mesh(mesh_), o(outfit), pose(animator.pose), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
           hung(animator.scarf), origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
 
     void draw() {
         deck();
+        const Person* const model = detail > 0 ? Person::of(o.model()) : nullptr;
+        if (model) {
+            dress(*model, model->level[fine ? 0 : detail == 2 ? 1 : 2]);
+            if (detail == 2) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5));
+            if (o.pack) pack();
+            if (o.scarf >= 0) { if (!model->scarf) wound(); if (hung) ends(); }
+            room(used);
+            return;
+        }
         for (double side : {1.0, -1.0}) { leg(side); arm(side); }
         jacket();
         head();
@@ -65,6 +80,7 @@ private:
     const Outfit& o;
     const std::array<BonePose, BoneCount>& pose;
     const int detail;
+    const bool fine;  // so close that a model shows all it has
     const bool hung;  // the ends of the scarf move
     const Vec3 origin, ahead, right, up;
     size_t used;  // corners in the list; it is made longer in steps, which is quicker than one by one
@@ -165,6 +181,60 @@ private:
             }
     }
 
+    // ---------- a model ----------
+    void dress(const Person& who, const Person::Level& l) {
+        struct Carry { Vec3 x, y, z, at; } carry[BoneCount];
+        for (int b = 0; b < BoneCount; ++b) {
+            const Quat q = pose[size_t(b)].turn;
+            const Vec3 x = q * Vec3{1, 0, 0}, y = q * Vec3{0, 1, 0}, z = q * Vec3{0, 0, 1}, r = bones[b].rest;
+            carry[b] = {turned(x), turned(y), turned(z), world(pose[size_t(b)].pos - (x * r.x + y * r.y + z * r.z))};
+        }
+        const double leather = against(o.trousers, 0.07, 0.5), wool = against(o.jacket, 0.06, 0.42);
+        const double plain[] = {o.jacket, o.trousers, o.hatTone, wool, leather, against(o.jacket, 0.3, 0.55)};
+        const bool dyed = who.scarf && o.scarf >= 0;
+        const size_t count = l.corners.size();
+        std::vector<board::Shape::Vertex> posed(count);
+        for (size_t i = 0; i < count; ++i) {
+            const Person::Corner& c = l.corners[i];
+            const Vec3 p = l.spine[i] + (Vec3{c.x, c.y, c.z} - l.spine[i]) * o.broad;
+            Vec3 at, out;
+            for (int k = 0; k < 3; ++k) {
+                if (!c.share[k]) continue;
+                const Carry& b = carry[c.bone[k]];
+                const double w = c.share[k] / 255.0;
+                at = at + (b.at + b.x * p.x + b.y * p.y + b.z * p.z) * w;
+                out = out + (b.x * c.nx + b.y * c.ny + b.z * c.nz) * w;
+            }
+            out = normal(out);
+            posed[i] = {float(at.x), float(at.y), float(at.z), float(out.x), float(out.y), float(out.z), 0};
+        }
+        room(used + l.indices.size() + 1200);
+        for (size_t i = 0; i < l.indices.size(); i += 3) {
+            for (size_t k = 0; k < 3; ++k) {
+                const uint32_t which = l.indices[i + k];
+                const Person::Corner& c = l.corners[which];
+                const double fold = (c.shade - 128) / 127.0;
+                double tone;
+                if (c.part == Person::Own) tone = c.marks && o.hatTone < 0.3 ? 0.62 + c.shade / 1000.0 : c.shade / 255.0;  // a lens under a dark hat is pale, or there would be no face
+                else if (c.part == Person::Scarf && dyed) tone = ::scarf::tone(o.scarf, 1 + 0.45 * std::min(0.0, fold));
+                else {
+                    tone = plain[c.part];
+                    if (c.part == Person::Jacket) {
+                        if (o.pattern == 1 && (c.marks & Person::Band)) tone = band();
+                        else if (o.pattern == 2 && (c.marks & Person::Shoulder)) tone = 0.05;
+                        else if (o.pattern == 3 && (c.marks & Person::LeftSleeve)) tone = 0.72;
+                    }
+                    // As in `tube`: dark cloth catches light along its folds, pale cloth has shade in them.
+                    tone = tone < 0.3 ? std::max(0.02, tone + (fold > 0 ? 0.13 : 0.05) * fold) : tone * (1 + (fold < 0 ? 0.42 : 0.10) * fold);
+                }
+                mesh.vertices[used] = posed[which];
+                mesh.vertices[used].tone = float(tone);
+                mesh.indices[used] = unsigned(used);
+                ++used;
+            }
+        }
+    }
+
     // ---------- the board ----------
     // Half of its length: how far out, half width, height. The middle arches off the snow, the ends turn up.
     void deck() {
@@ -221,11 +291,14 @@ private:
             {{0.26, -0.010, 0.090}, 0.060, 0.143, FootL, FootL, 0, 2},
             {{0.26, -0.045, 0.150}, 0.056, 0.108, FootL, FootL, 0, 1, -0.25},
             {{0.258, -0.058, 0.270}, 0.056, 0.084, FootL, CalfL, 0.4}};
-        const double leather = against(o.trousers, 0.07, 0.5), strap = against(leather, 0.05, 0.6);
+        const double leather = against(o.trousers, 0.07, 0.5);
         c.around = pick(3, 4, 6); c.wide = 1; c.fold = 0; c.square = 0.5; c.start = pi / 2;
         tube(boot, c, [&](int, int) { return leather; });
-        if (detail < 2) return;
-        // The plate behind the calf and a strap over the foot.
+        if (detail == 2) binding(side, leather);
+    }
+    // The plate behind the calf and a strap over the foot.
+    void binding(double side, double leather) {
+        const double strap = against(leather, 0.05, 0.6);
         const auto at = [&](double x, double y, double z) { return world(carried(side < 0 ? FootR : FootL, {side * (0.26 + x), y, z})); };
         const Vec3 back = at(0, -1, 0.14) - at(0, 0, 0.14);
         const Vec3 rim[] = {at(-0.066, -0.120, 0.03), at(-0.050, -0.152, 0.25), at(0, -0.172, 0.03), at(0, -0.186, 0.28), at(0.066, -0.120, 0.03), at(0.050, -0.152, 0.25)};
@@ -317,7 +390,12 @@ private:
     // Wound round the neck, a little larger than life so that its colour shows from far away. Its two
     // ends hang on the bones that Animator::hangScarf moves; without those they are left out.
     void scarf() {
-        static constexpr Ring wound[] = {
+        wound();
+        if (hung) ends();
+    }
+    double cloth(double light) const { return ::scarf::tone(o.scarf, light); }
+    void wound() {
+        static constexpr Ring round[] = {
             {{0, -0.030, 1.440}, 0.165, 0.160, Spine3, Spine3, 0, 1},
             {{0, -0.026, 1.485}, 0.192, 0.182, Spine3, Neck, 0.3},
             {{0, -0.018, 1.560}, 0.180, 0.182, Spine3, Neck, 0.7, 2},
@@ -325,16 +403,17 @@ private:
             {{0, -0.004, 1.655}, 0.118, 0.132, Neck, Head, 0.6, 2}};
         Cloth c;
         c.around = pick(4, 6, 10); c.fold = detail == 2 ? 0.05 : 0;
-        const auto cloth = [&](double light) { return double(::scarf::tone(o.scarf, light)); };
-        tube(wound, c, [&](int i, int k) { return cloth(detail == 2 && (i + k) % 3 == 0 ? 0.86 : 1); });
-        if (!hung) return;
+        tube(round, c, [&](int i, int k) { return cloth(detail == 2 && (i + k) % 3 == 0 ? 0.86 : 1); });
+    }
+    void ends() {
         static constexpr Ring a[] = {
             {{0.06, -0.14, 1.50}, 0.060, 0.030, Spine3, Spine3}, {{0.06, -0.28, 1.50}, 0.080, 0.018, ScarfA1, ScarfA2, 0.5, 1}, {{0.06, -0.41, 1.50}, 0.086, 0.018, ScarfA2, ScarfA3, 0.5},
             {{0.06, -0.54, 1.50}, 0.090, 0.018, ScarfA3, ScarfA4, 0.5, 1}, {{0.06, -0.67, 1.50}, 0.092, 0.018, ScarfA4, ScarfA5, 0.5}, {{0.06, -0.82, 1.50}, 0.088, 0.014, ScarfA5, ScarfA5}};
         static constexpr Ring b[] = {
             {{-0.05, -0.14, 1.47}, 0.060, 0.030, Spine3, Spine3}, {{-0.05, -0.26, 1.47}, 0.078, 0.018, ScarfB1, ScarfB2, 0.5, 1}, {{-0.05, -0.37, 1.47}, 0.084, 0.018, ScarfB2, ScarfB3, 0.5},
             {{-0.05, -0.48, 1.47}, 0.088, 0.018, ScarfB3, ScarfB4, 0.5, 1}, {{-0.05, -0.59, 1.47}, 0.090, 0.018, ScarfB4, ScarfB5, 0.5}, {{-0.05, -0.72, 1.47}, 0.086, 0.014, ScarfB5, ScarfB5}};
-        c.around = 4; c.fold = 0; c.v = {0, 0, 1}; c.square = 0.5; c.start = pi / 4;
+        Cloth c;
+        c.around = 4; c.v = {0, 0, 1}; c.square = 0.5; c.start = pi / 4;
         const auto stripes = [&](int i, int) { return cloth(i == 3 ? 0.7 : 1); };
         tube(a, c, stripes);
         tube(b, c, stripes);
@@ -400,7 +479,7 @@ private:
 
 // Adds one person to a list of triangles like Life's: every triangle has its own three vertices and
 // the indices count up. World space, metres. `sink` is how deep the board lies in the snow.
-// detail 2 is for up to about 25 m from the camera, 1 for up to about 70 m, 0 for further.
+// detail 3 is for up to about 9 m from the camera, 2 for up to about 25 m, 1 for up to about 70 m, 0 for further.
 inline void drawRider(board::Shape& mesh, const Animator& animator, const board::State& s, const Outfit& outfit, int detail, double sink = 0) {
     FigurePainter(mesh, animator, s, outfit, detail, sink).draw();
 }

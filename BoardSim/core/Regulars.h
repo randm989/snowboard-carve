@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace board {
@@ -100,6 +101,16 @@ public:
         r.manner = manner;
         r.voice = voice;
         r.pitch = 0.97 + 0.06 * double(h >> 24) / 255;
+        // Those who talk in the scenes look like their painted faces.
+        using rider::Outfit;
+        struct Known { const char* name; int self; Outfit wears; };
+        static const Known known[] = {
+            {"Rook", rider::Person::Rook, {1.00, 0.97, 0.10, 0.50, 0.08, 0.30, Outfit::Beanie, Outfit::Plain}},
+            {"Isa", rider::Person::Isa, {0.95, 0.96, 0.56, 0.12, 0.30, 0.08, Outfit::Helmet, Outfit::Plain}},
+            {"Bram", rider::Person::Bram, {1.05, 1.07, 0.20, 0.10, 0.50, 0.20, Outfit::Pompom, Outfit::Puffy}},
+            {"Patrol", rider::Person::Patrol, {1.02, 1.02, 0.08, 0.20, 0.10, 0.06, Outfit::Beanie, Outfit::Plain}},
+            {"Sam", rider::Person::Sam, {0.96, 0.95, 0.46, 0.14, 0.24, 0.12, Outfit::Beanie, Outfit::Plain}}};
+        for (const Known& k : known) if (std::strcmp(name, k.name) == 0) { r.outfit = k.wears; r.outfit.self = k.self; }
         return r;
     }
 

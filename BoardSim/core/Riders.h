@@ -1133,7 +1133,7 @@ private:
         }
     }
     void paint(const rider::Animator& body, const rider::Outfit& outfit, double sink, const State& s, double away, const Snow& snow, double there = 1) {
-        const int detail = away < 24 ? 2 : away < 65 ? 1 : 0;
+        const int detail = away < 9 ? 3 : away < 24 ? 2 : away < 65 ? 1 : 0;
         const size_t from = mesh.vertices.size();
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);

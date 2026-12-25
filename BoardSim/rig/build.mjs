@@ -10,7 +10,7 @@ const [wasm, models, out, film] = process.argv.slice(2), here = p => fileURLToPa
 const made = { wasm: () => `export default "${readFileSync(wasm).toString('base64')}"`, models: () => `export default ${readFileSync(models, 'utf8')}`,
   film: () => `export default "${film ? `data:video/${film.split('.').pop()};base64,` + readFileSync(film).toString('base64') : ''}"`,
   kept: () => { // the models that are not in this repository, in the order of Models::files
-    const names = [...readFileSync(here('../core/Models.h'), 'utf8').matchAll(/"([\w.]+\.(?:shape|skin))"/g)].map(m => here(`../data/private/${m[1]}`));
+    const names = [...readFileSync(here('../core/Models.h'), 'utf8').matchAll(/"([\w.]+\.(?:shape|skin|person))"/g)].map(m => here(`../data/private/${m[1]}`));
     return `export default ${JSON.stringify(names.map(f => existsSync(f) ? readFileSync(f).toString('base64') : ''))}`; },
   voices: () => `export default ${JSON.stringify(Object.fromEntries((process.env.VOICES ? readdirSync(process.env.VOICES) : []).filter(f => /\.(wav|mp3)$/.test(f)).map(f => [f.slice(0, -4), readFileSync(`${process.env.VOICES}/${f}`).toString('base64')])))}`,
   paintings: () => { // for the menus, by name; the ones that are not in this repository come last and win
