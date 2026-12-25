@@ -15,6 +15,7 @@
 #include "../core/Lessons.h"
 #include "../core/Missions.h"
 #include "../core/Models.h"
+#include "../core/Music.h"
 #include "../core/Life.h"
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
@@ -33,6 +34,7 @@ using namespace board;
 static BoardSim sim;
 static Snow snow;
 static SoundFeel sound;
+static Music tunes;
 static double hits[SoundFeel::HitCount];  // the loudest of each since the page last asked
 static rider::Animator animator;
 static rider::Caked caked;
@@ -371,7 +373,6 @@ EXPORT(sounds) double* sounds() {  // a level for each loop, then both pitches, 
 // nearby how loud, pan, pitch and how dull, how many voices, then each: which, loud, pan, pitch.
 EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     static double said[3 + Ambience::BedCount + (Ambience::passers + 2) * 4 + 16 * 4];
-    air->music = menu.settings.music;
     air->hear(nearby(riders.get(), &company));
     air->gust = std::min(1.0, length(life->wind()) / 9);
     air->rattle = life->rattled;
@@ -388,6 +389,14 @@ EXPORT(air) const double* airAround(double liftSeconds, int inMenu, double dt) {
     air->heard.clear();
     return said;
 }
+// The music: which tune, a number that goes up with each one, and how loud. `wait` while the opening film plays.
+EXPORT(music) const double* musicNow(int inMenu, int wait, double dt) {
+    static double said[3];
+    tunes.update(day, length(sim.s.vel), std::max(sound.level[SoundFeel::Slipping], sound.level[SoundFeel::Biting]), menu.settings.music, inMenu != 0, wait != 0, dt);
+    said[0] = tunes.tune; said[1] = tunes.serial; said[2] = tunes.level * Music::gain;
+    return said;
+}
+EXPORT(musicFile) const char* musicFile(int tune) { return Music::piece(tune).file; }
 // How the place answers: how loud each room is, how loud, how late and where from each echo, then how much of each loop and each hit goes in.
 EXPORT(space) const double* spaceAround() {
     static double said[Space::RoomCount + 6 + SoundFeel::LoopCount + SoundFeel::HitCount];

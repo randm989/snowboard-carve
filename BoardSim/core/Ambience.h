@@ -1,6 +1,6 @@
 // Ambience: the mountain heard around the ride, shared by the browser page and Unreal. Wind that
 // changes with height, trees and the lie of the land, the lift, other people from where they are, a few
-// far-off sounds, and a little music for whoever wants it. Snow swallows sound: in a tree well, or low in
+// far-off sounds. The music is in Music.h. Snow swallows sound: in a tree well, or low in
 // deep snow, everything is quieter and duller. It reads the ride and never changes it. Axes and units as in Courses.h. Standard C++17,
 // no engine or audio dependency.
 //
@@ -27,7 +27,6 @@ struct Engine { Vec3 pos; double there = 1; };
 
 struct AmbienceTuning {
     double farEvery = 34;       // s between far-off sounds
-    double musicEvery = 38;     // s between phrases
     double siftEvery = 11;      // s between bits of snow sliding off a branch, deep in the woods
     double carries = 45;        // how far off a rider can be heard, m
     double engineCarries = 800; // the same for a snowcat, on a still evening
@@ -37,7 +36,7 @@ struct AmbienceTuning {
 class Ambience {
 public:
     enum Bed { Breeze, Pines, Lift, Quake, BedCount };                // loops that always run
-    enum Voice { Rumble, Creak, Peck, Bell, Clack, Pluck, Sift, Tumbled, Thumped, Boom, VoiceCount };  // played once each time
+    enum Voice { Rumble, Creak, Peck, Bell, Clack, Sift, Tumbled, Thumped, Boom, VoiceCount };  // played once each time
     double level[BedCount] = {};                                      // 0..1
     double liftPan = 0;                                               // -1 left to 1 right; the other beds are all around
     // How much of the top of every sound here is left, as the hertz above which it fades. `cutoff` is for beds and voices.
@@ -58,11 +57,10 @@ public:
 
     AmbienceTuning tune;
     double gust = 0, rattle = 0;  // a gust passing over the rider, and trees near them that it shakes, 0 to 1. See Gusts.h
-    double music = 0;  // how loud the player wants it, 0 to 1
 
     // For whoever plays it: how loud each bed and voice is at 1, against the board's sounds.
     static double gain(Bed b) { static const double g[] = {0.42, 0.34, 0.30, 1.20}; return g[b]; }
-    static double gain(Voice v) { static const double g[] = {0.50, 0.40, 0.35, 0.40, 0.35, 0.40, 0.45, 0.60, 0.50, 1.15}; return g[v]; }
+    static double gain(Voice v) { static const double g[] = {0.50, 0.40, 0.35, 0.40, 0.35, 0.45, 0.60, 0.50, 1.15}; return g[v]; }
 
     Ambience(const Course& c, const Scenery& s) : course(c), scenery(s) {
         for (const TreePlace& t : s.trees) {
@@ -72,7 +70,6 @@ public:
         }
         seed_ += uint32_t(c.id) * 6151u;
         farWait_ = random(9, 24);
-        phraseWait_ = random(6, 12);
     }
 
     void setLight(const Daylight& d) { day_ = d; }
@@ -83,8 +80,8 @@ public:
     // The snowcats at work, the same.
     void hearEngines(std::vector<Engine> all) { cats_ = std::move(all); }
 
-    // Once a frame. liftSeconds is the clock the chairs are drawn by. In a menu the wind and any
-    // music go on, softly, and nothing else is heard.
+    // Once a frame. liftSeconds is the clock the chairs are drawn by. In a menu the wind goes on,
+    // softly, and nothing else is heard.
     void update(const State& s, const SoundFeel& board, double liftSeconds, bool menu, double dt) {
         if (dt <= 0) return;
         clock_ += dt;
@@ -149,7 +146,6 @@ public:
         drone(s, menu, dt);
         if (!menu) sift(s, dt);
         if (!menu) farOff(high, dt);
-        play(dt);
     }
 
     double woods = 0;    // how deep in the trees the rider is, 0 to 1
@@ -165,7 +161,7 @@ private:
     std::vector<std::vector<Spot>> trees_;  // by where they stand down the hill; the mountain keeps its own
     Daylight day_ = daylights[0];
     Vec3 way_{1, 0, 0};
-    double clock_ = 0, look_ = 0, around_ = 0, room_ = 1, calm_ = 0, liftWas_ = 0, farWait_ = 0, phraseWait_ = 0, noteWait_ = 0;
+    double clock_ = 0, look_ = 0, around_ = 0, room_ = 1, calm_ = 0, liftWas_ = 0, farWait_ = 0;
     double openAt_ = 0, softAt_ = 0, wellAt_ = 0, siftWait_ = 6;
     Spot branch_{0, 0};  // one of the trees nearby
     std::vector<Other> others_;
@@ -173,7 +169,7 @@ private:
     struct Known { bool down, airborne, here; double airTime; };
     std::map<int, Known> known_;
     double pastX_ = 0;
-    int begun_ = -1, notesLeft_ = 0, step_ = 0, lastFar_ = -1;
+    int begun_ = -1, lastFar_ = -1;
     uint32_t seed_ = 23;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -336,40 +332,6 @@ private:
         lastFar_ = found;
         if (found < 0) return;
         say(Voice(found), random(0.5, 1) * hush() * room_ * (1 - 0.8 * space.inside) * (1 - 0.6 * muffled), random(-0.8, 0.8), found == Bell ? 1 : random(0.92, 1.08));
-    }
-
-    // A few plucked notes and then a long rest. The scale goes with the light.
-    void play(double dt) {
-        phraseWait_ -= dt;
-        noteWait_ -= dt;
-        if (music <= 0) { notesLeft_ = 0; phraseWait_ = std::max(phraseWait_, 2.0); return; }
-        if (calm_ < 1.2) {  // the player needs their ears; a phrase that was cut off is not taken up again
-            notesLeft_ = 0;
-            phraseWait_ = std::max(phraseWait_, 5.0);
-            return;
-        }
-        if (notesLeft_ == 0) {
-            if (phraseWait_ > 0) return;
-            notesLeft_ = 3 + int(random(0, 3.99));
-            step_ = int(random(2, 7.99));
-            noteWait_ = 0;
-            say(Pluck, 0.55 * music, -0.15, pitchOf(-5));  // the root, low, under the first note
-        }
-        if (noteWait_ > 0) return;
-        const bool last = --notesLeft_ == 0;
-        if (last) step_ = step_ >= 5 ? 5 : step_ >= 2 ? 3 : 0;  // home, or the fifth
-        say(Pluck, music * random(0.55, 0.9), 0.3 * std::sin(clock_), pitchOf(step_));
-        noteWait_ = random() < 0.3 ? random(0.45, 0.6) : random(0.9, 1.7);
-        const int hop = random() < 0.7 ? 1 : 2;
-        step_ = std::max(0, std::min(8, step_ + (random() < 0.55 ? -hop : hop)));
-        if (last) phraseWait_ = tune.musicEvery * random(0.6, 1.5);
-    }
-    // Steps of a five note scale as playback speed. Step 3 of each is a fifth above the root.
-    double pitchOf(int step) const {
-        static const int bright[] = {0, 2, 4, 7, 9}, dusk[] = {0, 2, 3, 7, 8}, snow[] = {0, 2, 5, 7, 10};
-        const int* scale = day_.snowfall > 0.5 ? snow : day_.elevation < 12 ? dusk : bright;
-        const int octave = step < 0 ? (step - 4) / 5 : step / 5;
-        return std::pow(2.0, octave + scale[step - octave * 5] / 12.0);
     }
 };
 

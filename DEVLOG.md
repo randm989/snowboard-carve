@@ -436,6 +436,13 @@ The full controls ask for three things at once: twist, lean and edge. The design
 - The first day of riding showed what the scripted riders had missed: on Beginner and Medium any change of slope wiped people out. The tests had steered sensibly down smooth runs. A new bench rides over drop-offs, runouts, kickers and bumps at up to 20 m/s while turning or braking. The snow tilted under the rider faster than the body followed, and the automatic edge then kept pushing the body the way it was already falling.
 - Now the edge looks ahead of the falling body, and after a change of slope or a hard landing there is a moment of grace: wider balance at every difficulty, and on the easier two a pull toward a balanced lean, like aim assist, fading over about two seconds. The body also follows half of any change of slope by itself, as people do without thinking about it. Leaning the wrong way in Medium still throws you.
 
+## Music
+
+The first music was a few plucked notes and then a long rest. The designer preferred the laid-back synthwave in a trailer cut for the game and asked for music like it. That track was measured, not copied: its tempo, its chords, how long it waits before the drums, how dark it is. Then five new tunes were written as code, notes and instruments both (`Sound/Music`). Claude can't hear them. It could only check the notes against the chords and the balance of low and high against the trailer's track. The designer liked them, two most of all, and "couldn't tell you why". Those two now play about 60% of the time.
+
+- A tune plays on through falls and restarts. In a game where you fall this often, music that began again each time would wear thin.
+- It drops by two thirds when you are about to lose an edge, so the board can be heard.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

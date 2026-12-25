@@ -650,7 +650,7 @@ void ARiderPawn::HoldStill(double DeltaSeconds)
 	}
 	ShowLift(1.0);
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Play(Sim.s, Ui.settings.music, true, DeltaSeconds);
+	Sound->Play(Sim.s, Ui.settings.music, true, Film->IsOut(), DeltaSeconds);
 	if (Course && Course->GetRiders())
 	{
 		Sound->Speak(Course->GetRiders()->GetVoices(), true);
@@ -1121,7 +1121,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
-	Sound->Play(State, Ui.settings.music, Ui.paused(), DeltaSeconds);
+	Sound->Play(State, Ui.settings.music, Ui.paused(), Film->IsOut() || Shoot != nullptr, DeltaSeconds);
 	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
