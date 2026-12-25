@@ -1,14 +1,19 @@
 // The models that are kept out of this repository, in BoardSim/data/private, and what each stands in for. The host reads
 // whichever files are there and gives them before the first Scenery is made. Without them everything is as made in code.
-// Scenery.h and Skin.h say what the files hold. Standard C++17.
+// Scenery.h, Skin.h and Person.h say what the files hold. Standard C++17.
 #pragma once
 #include "Life.h"
+#include "Person.h"
 
 namespace board {
 
 struct Models {
     static constexpr const char* files[] = {"signpost.shape", "stump.shape", "hollow.shape", "skull.shape", "boat.shape", "plane.shape", "fox.shape", "chair.shape",
-        "burnt.shape", "bear.skin", "hare.skin"};
+        "burnt.shape", "bear.skin", "hare.skin",
+        // the people, in the order of Person::Who
+        "rook.person", "isa.person", "bram.person", "patrol.person", "sam.person",
+        "helmet.person", "beanie.person", "pompom.person", "hood.person", "child.person"};
+    static constexpr int people = 11;  // where they start
     static constexpr int count = int(sizeof files / sizeof files[0]);
 
     // False if the bytes are not such a model.
@@ -26,7 +31,7 @@ struct Models {
             case 9: return Life::give(Life::BearSkin, data, size);
             case 10: return Life::give(Life::HareSkin, data, size);
         }
-        return false;
+        return rider::Person::give(i - people, data, size);
     }
 };
 
