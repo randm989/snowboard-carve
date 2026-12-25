@@ -2165,7 +2165,7 @@ private:
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);
-        c_.paragraph(Body, said, 100, 550, 22, c_.width - 200, ink);
+        c_.paragraph(Body, said, 100, 568, 22, c_.width - 200, ink);
         c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 640, 19, c_.width - 200, wash);
     }
 
