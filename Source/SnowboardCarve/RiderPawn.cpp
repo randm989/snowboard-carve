@@ -760,6 +760,11 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	RideInput.Left = Trigger(EKeys::Gamepad_LeftTriggerAxis, DualSense.Get().l2, -FeetKeys.Value);
 	RideInput.Right = Trigger(EKeys::Gamepad_RightTriggerAxis, DualSense.Get().r2, FeetKeys.Value);
 	RideInput.bJump = Ui.jumping();
+	const double Reins = Ui.reins(); // none while a scene hands over to the ride
+	for (double* Value : {&RideInput.Lean, &RideInput.Twist, &RideInput.Feet, &RideInput.Fore, &RideInput.Left, &RideInput.Right})
+	{
+		*Value *= Reins;
+	}
 }
 
 void ARiderPawn::CoverStart(double DeltaSeconds)
@@ -902,7 +907,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 
 	const double Now = FPlatformTime::Seconds();
 	board::Together& Session = Together->Session;
-	Accumulator += DeltaSeconds;
+	Accumulator += DeltaSeconds * Ui.pace(); // slower for a moment as a scene hands over
 	AgreeOnLift(Now - Accumulator);
 	while (Accumulator >= StepSeconds)
 	{

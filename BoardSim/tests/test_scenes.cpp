@@ -88,6 +88,54 @@ static void tell(const Scene& scene, bool aloud) {
     }
 }
 
+// Skips a scene at each of its lines and lets the ride begin, hands off, to see how the camera gets back behind the rider.
+static void hand(const Scene& scene, bool aloud) {
+    int lines = 0;
+    for (const Scene::Beat& b : scene.beats) lines += b.what == Scene::Beat::Say;
+    for (int at = 1; at <= lines + 1; ++at) {  // one past the last is reading all of it
+        Set set(scene.mission, scene.when);
+        Snow snow;
+        snow.reset(set.me.s.pos);
+        RideCamera watch;
+        watch.restart(set.me.s, set.me.s.heading, *set.course);
+        ScenePlayer p;
+        p.start(scene);
+        const auto look = [&] { return p.through({watch.eye, watch.target, watch.overhead, watch.fov, watch.roll}, ui::GameUi::stageOf(set.view())); };
+        ScenePlayer::View v = look();
+        const Scene::Beat* was = nullptr;
+        for (int said = 0, i = 0; p.on() && i < 60 * 300; ++i) {
+            p.update(1.0 / 60);
+            if (!p.on()) break;
+            v = look();
+            if (p.saying() != was) { was = p.saying(); said += was != nullptr; }
+            if (said == at && p.here() > 0.5) p.stop();
+            else if (p.saying() && p.written() && p.since() > 1) p.press();
+        }
+        const std::string name = scene.mission + (at > lines ? " read to its end" : " skipped at line " + std::to_string(at));
+        CHECK(p.reins() < 0.01, "%s: the rider sets off alone", name.c_str());
+        double close = 99, jump = 0, time = 0, tree = 0, owed = 0;
+        for (; p.settling() && time < 5; time += 1.0 / 60) {
+            for (owed += 2 * p.pace(); owed >= 1; owed -= 1) {
+                const Ground g = set.course->sample(set.me.s.pos.x, set.me.s.pos.y);
+                set.me.step({}, g, *set.course, 1.0 / 120);
+                set.riders->step(set.me.s, set.me.tune, g, snow, 1.0 / 120);
+                set.missions.update(set.me.s, *set.riders, *set.course, 1.0 / 120);
+            }
+            watch.update(set.me.s, set.me.s.pos, set.me.s.pos + Vec3{0, 0, 0.9}, *set.course, 1.0 / 60);
+            p.update(1.0 / 60);
+            const ScenePlayer::View next = look();
+            jump = std::max(jump, length(next.eye - v.eye));
+            v = next;
+            for (const auto& f : ui::GameUi::stageOf(set.view()).figures) close = std::min(close, length(v.eye - f.pos - Vec3{0, 0, 1}));
+            if (!set.course->mountain) tree = std::max(tree, watch.blocked(v.eye, v.eye + Vec3{0.01, 0, 0}, *set.course));
+        }
+        if (aloud) std::printf("  %s: %.1f s, nobody nearer than %.1f m, at most %.2f m a frame, handed over at %.1f m/s\n", name.c_str(), time, close, jump, length(set.me.s.vel));
+        CHECK(p.reins() == 1 && set.me.s.fall == Fall::None && length(set.me.s.vel) > 1, "%s: and is handed over moving, at %.1f m/s", name.c_str(), length(set.me.s.vel));
+        CHECK(close > 1.2 && tree < 0.5, "%s: the camera comes round clear of everybody (%.1f m)", name.c_str(), close);
+        CHECK(length(v.eye - watch.eye) < 0.3, "%s: and ends where the ride has it", name.c_str());
+    }
+}
+
 static std::string mistake(const std::string& text) { SceneBook b; b.readCast("Rook moods=grin\nIsa"); return b.read("loser-buys", text); }
 
 int main(int argc, char** argv) {
@@ -101,7 +149,7 @@ int main(int argc, char** argv) {
         wrong = scenes().read(f.path().stem().string(), textOf(f.path()));
         CHECK(wrong.empty(), "%s can be read %s", f.path().filename().string().c_str(), wrong.c_str());
     }
-    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) tell(s, argc > 1);
+    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) { tell(s, argc > 1); if (s.when == Scene::Before) hand(s, true); }
     if (argc > 1) return failed != 0;
 
     CHECK(mistake("scene before\nRook (grin): Hi.").empty(), "a short scene is fine");
@@ -118,7 +166,7 @@ int main(int argc, char** argv) {
     SceneBook kept = scenes();
     scenes() = {};
     scenes().readCast("Rook\nIsa\nAna");
-    CHECK(scenes().read("loser-buys", "scene before\nperson Ana ahead=6 side=5\nshot on=Ana\nRook: One.\nIsa: Two, two.\nscene during after=1\nIsa: Go.\nscene lost\nRook: Three.").empty(), "the tried scene can be read");
+    CHECK(scenes().read("loser-buys", "scene before\nperson Ana ahead=6 side=5\nshot on=Ana\nRook: One.\nIsa: Two, two.\nscene during after=1\nIsa: Go.\nscene lost\nshot on=Ana\nRook: Three.").empty(), "the tried scene can be read");
     Set set("loser-buys", Scene::Before);
     ui::GameUi menu;
     const auto step = [&](int frames, uint32_t pressed = 0) { for (int i = 0; i < frames; ++i) { ui::MenuInput in; in.hasPad = true; in.pressed = i ? 0 : pressed; menu.update(in, set.view(), 1.0 / 60); menu.draw(set.view(), 16.0 / 9); } };
@@ -136,7 +184,7 @@ int main(int argc, char** argv) {
     CHECK(!menu.telling() && !menu.paused(), "after the last line the ride begins");
     const ScenePlayer::View game{{0, 0, 5}, {5, 0, 4}, {0, 0, 1}, 60, 0};
     ScenePlayer brief;
-    brief.start(*scenes().find("loser-buys", Scene::Before));
+    brief.start(*scenes().find("loser-buys", Scene::Lost));
     brief.update(1.0 / 60); brief.through(game, ui::GameUi::stageOf(set.view()));
     CHECK(!brief.settling(), "a scene that is on has its own camera");
     brief.stop();
@@ -146,7 +194,7 @@ int main(int argc, char** argv) {
     const auto leave = [&](const Vec3& to) {  // where the picture is just after a skip, with the game's camera there
         const auto stage = ui::GameUi::stageOf(set.view());
         const ScenePlayer::View there{to, to + Vec3{1, 0, 0}, {0, 0, 1}, 60, 0};
-        brief.start(*scenes().find("loser-buys", Scene::Before));
+        brief.start(*scenes().find("loser-buys", Scene::Lost));
         brief.update(1.0 / 60);
         const Vec3 eye = brief.through(there, stage).eye;
         brief.stop();
@@ -155,7 +203,7 @@ int main(int argc, char** argv) {
     };
     const auto stage = ui::GameUi::stageOf(set.view());
     const auto ana = std::find_if(stage.figures.begin(), stage.figures.end(), [](const auto& f) { return f.name == "Ana"; });
-    brief.start(*scenes().find("loser-buys", Scene::Before));
+    brief.start(*scenes().find("loser-buys", Scene::Lost));
     brief.update(1.0 / 60);
     const Vec3 eye = brief.through(game, stage).eye, chest = ana->pos + Vec3{0, 0, 1};
     CHECK(leave(eye + (eye - chest) * 0.5).first < 0.1, "with a clear way back the picture glides");

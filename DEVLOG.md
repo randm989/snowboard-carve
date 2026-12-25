@@ -402,6 +402,8 @@ No motion from the films is in the game, only what they taught us.
 
 **What went wrong.** The first close-ups cut the tops off heads, because the camera had been set without the text box and the bar at the top in mind. The words on the result card repeated the last line of the scene. Neither broke a test; both were plain in the first pictures. And a painted face can't be asked to only open its mouth: each came back a few pixels off, so a script lines them up by hair and shoulders, or the head would shake with every word.
 
+**Letting go of the camera.** The first version slid the camera straight back when a scene ended, sometimes through somebody's jacket. The designer wanted one smooth move: the camera swings round behind the rider, who is already rolling when the player takes over. The missions start at speed, so letting time run at once looked like a shove. For those two seconds the hill's time starts slow and catches up.
+
 **Sources.** The portraits were generated with Kling and cut out by our own script. The letter sound is made by our own code.
 
 ## Say this carefully

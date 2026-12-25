@@ -163,7 +163,11 @@ public:
     int control() const { return lesson_ >= 0 ? int(board::Helper::Expert) : settings.level; }
     bool paused() const { return screen_ != Ride || coming_ > 0; }
     // The rider is getting ready for a jump, for Input::jump. A press that chose something in a menu does not count.
-    bool jumping() const { return screen_ == Ride && jump_; }
+    bool jumping() const { return screen_ == Ride && jump_ && reins() >= 1; }
+    // How much of what the player does the rider gets, 0 to 1: nothing while a scene hands over to the ride. Hosts multiply by it.
+    double reins() const { return screen_ == Ride ? tale_.reins() : 1; }
+    // How fast the ride's own time goes, 0 to 1, for the same moment. Hosts step the ride by this much of each frame.
+    double pace() const { return screen_ == Ride ? tale_.pace() : 1; }
 
     // The opening film, which leads into the title. The host plays it underneath what is drawn here.
     void startFilm() { show(Film); film_ = filmSound_ = 1; stalled_ = 0; }
@@ -1877,7 +1881,8 @@ private:
             if (read || (told_ && (in.hasPad || since_ > 6))) { told_ = out.settingsChanged = true; show(Title); veil_ = 0.6; }
             return out;
         }
-        if (screen_ != Telling) tale_.update(dt);  // the picture glides back to the ride
+        if (screen_ == Ride) tale_.update(dt);  // the picture goes back to the ride
+        else if (screen_ != Telling && screen_ != Pause) tale_.forget();
         if (screen_ == Telling) {
             if (veil_ > 0.2 || !tale_.on()) { if (!tale_.on()) show(Ride); return out; }
             const auto key = [&](uint32_t what) { return (in.pressed & what) || std::any_of(in.keys.begin(), in.keys.end(), [&](const std::string& k) { return (meaning(k) & what) != 0; }); };

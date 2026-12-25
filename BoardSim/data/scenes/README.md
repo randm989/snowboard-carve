@@ -24,6 +24,8 @@ People talking in text boxes, with their faces beside them, while a camera shows
 
 A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
+A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player has control. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
+
 ## What a scene is made of
 
 - `Name (mood): words` is a line. The mood is one of theirs in `cast.txt`, or left out. Three lines of text fit in the box, two during a ride, and the test says when it is too much. Plain ASCII only.

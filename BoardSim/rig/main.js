@@ -586,7 +586,7 @@ function lookAround(s) {
 const HEARD = 27; // what sim.sounds() gives: 12 loops, two pitches and 13 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
-  acc += dt;
+  acc += dt * sim.pace();
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }

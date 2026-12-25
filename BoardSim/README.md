@@ -401,7 +401,7 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 
 ## Scenes
 
-Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. `tests/test_scenes.cpp` checks every file there.
+Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. `tests/test_scenes.cpp` checks every file there.
 
 ## Dynamite
 

@@ -13,8 +13,8 @@ Rook (annoyed): I didn't forget it. I left it somewhere safe.
 shot on=Bram around=200 up=2 away=3.6 y=0.05
 Bram (worried): Can we take the first bank slow? Last time I ate it right there.
 Isa (happy): Nope!
-shot on=rider around=0 up=14 away=6 y=0.1
-move over=5 up=20 away=9
+shot on=rider around=145 up=8 away=5 y=0.1
+move over=5 around=125 away=4.5
 Rook (grin): New deal. Everyone but the winner buys. Drop in when you're ready.
 
 scene during after=9

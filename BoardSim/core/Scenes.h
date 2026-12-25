@@ -274,7 +274,7 @@ public:
     struct Figure { std::string name; Vec3 pos, vel; };
     struct Stage { const Course* course = nullptr; std::vector<Figure> figures; };
 
-    double pace = 44;        // letters a second
+    double letterRate = 44;  // letters a second
     double gaps = 0.13;      // s at a comma, and three times that at the end of a sentence
 
     void start(const Scene& scene) {
@@ -284,7 +284,9 @@ public:
         leaving_ = 0;
         go();
     }
-    void stop() { if (scene_ && seen_) leaving_ = leaveFor; scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; }
+    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; }
+    // The picture is the game's at once: the ride it was going back to is gone.
+    void forget() { leaving_ = 0; seen_ = false; }
     bool on() const { return scene_ != nullptr; }
     const Scene* scene() const { return scene_; }
 
@@ -308,7 +310,7 @@ public:
             rest_ -= dt;
             if (rest_ > 0) return;
             const size_t before = size_t(letters_);
-            letters_ = std::min(double(b.words.size()), letters_ + pace * dt);
+            letters_ = std::min(double(b.words.size()), letters_ + letterRate * dt);
             for (size_t i = before; i < size_t(letters_); ++i) {
                 const char c = b.words[i];
                 if (std::isalnum(static_cast<unsigned char>(c)) && ++sounded_ % 3 == 1) blip_ = pitch_ * (0.94 + 0.02 * (std::tolower(static_cast<unsigned char>(c)) % 7));
@@ -335,16 +337,22 @@ public:
 
     // The picture is still on its way back to the game's own camera, so nothing placed by that one lines up yet.
     bool settling() const { return !on() && seen_ && leaving_ > 0; }
+    // How much of the player's hands the rider gets, 0 to 1. After a scene that leads into the ride the rider sets off alone
+    // while the camera comes round behind, and is handed over moving.
+    double reins() const { return on() || !rides_ ? 1 : ease(1 - leaving_ / 0.35); }
+    // How fast the hill's time goes meanwhile, 0 to 1. Missions start at speed, and from a still picture that would be a jolt.
+    double pace() const { return on() || !rides_ || leaving_ <= 0 ? 1 : 0.05 + 0.95 * ease((1 - leaving_ / span_) / 0.75); }
     // What the hill is seen through: `game` is the game's own camera, which has the picture until the first shot and again
-    // after the scene, gliding back if it is near.
+    // after the scene: round the rider if the ride begins, else gliding back if it is near.
     View through(const View& game, const Stage& stage) {
         if (!on() || !held_ || !shot_ || stage.figures.empty() || !stage.course) {
             if (on()) return game;
+            if (rides_ && leaving_ > 0 && seen_ && !stage.figures.empty() && stage.course) return swing(game, stage);
             if (leaving_ <= 0 || !seen_ || length(was_.eye - game.eye) > 25) { seen_ = false; return game; }
             // Straight back, unless that leads through somebody. Then it cuts, and that is settled at the start.
             if (!back_) for (const Figure& f : stage.figures) if (passes(was_.eye, game.eye, f.pos + Vec3{0, 0, 1}) < 1.5) { seen_ = false; return game; }
             back_ = true;
-            return between(was_, game, ease(1 - leaving_ / leaveFor));
+            return between(was_, game, ease(1 - leaving_ / span_));
         }
         const double k = moving_ > 0 ? ease(moveAge_ / moving_) : 1;
         was_ = k >= 1 ? look(to_, stage) : between(look(from_, stage), look(to_, stage), k);
@@ -356,9 +364,14 @@ public:
     }
 
 private:
-    static constexpr double leaveFor = 0.9;
+    static constexpr double leaveFor = 0.9, handFor = 2.0;
     const Scene* scene_ = nullptr;
-    bool held_ = true, shot_ = false, seen_ = false, back_ = false;
+    bool held_ = true, shot_ = false, seen_ = false, back_ = false, rides_ = false;
+    double span_ = leaveFor;
+    struct Round { double turn = 0, wide = 0, high = 0; };  // from the rider: the direction, how far off, how high
+    Round start_;
+    Vec3 aimed_;             // what was looked at, from the rider
+    double turned_ = 0, over_ = 0;  // how far round it goes, and how much it rises on the way
     size_t at_ = 0;
     double clock_ = 0, ever_ = 0, letters_ = 0, rest_ = 0, done_ = 0, cameAt_ = 0, blip_ = 0, pitch_ = 1, leaving_ = 0;
     int sounded_ = 0;
@@ -395,6 +408,48 @@ private:
         }
         const Speaker* s = scenes().speaker(name);
         pitch_ = s ? s->pitch : 1;
+    }
+    static Round round(const Vec3& d) { return {std::atan2(d.y, d.x), std::hypot(d.x, d.y), d.z}; }
+    static double wrapped(double a) { return std::remainder(a, 6.283185307179586); }
+    Vec3 around(const Round& end, double turned, double over, double k) const {
+        const double a = start_.turn + turned * k, r = start_.wide + (end.wide - start_.wide) * k;
+        return {std::cos(a) * r, std::sin(a) * r, start_.high + (end.high - start_.high) * k + over * 4 * k * (1 - k)};
+    }
+    // Round the rider and in behind, whichever way is clear of everybody, over their heads if need be.
+    View swing(const View& game, const Stage& stage) {
+        const Vec3 rider = stage.figures[0].pos + Vec3{0, 0, 1};
+        const Round end = round(game.eye - rider);
+        if (!back_) {
+            back_ = true;
+            const auto plan = [&](const View& from) {
+                start_ = round(from.eye - rider); aimed_ = from.target - rider;
+                const double way = wrapped(end.turn - start_.turn);
+                for (const double over : {0.0, 1.0, 2.0, 3.0}) for (const double turned : {way, way - std::copysign(6.283185307179586, way)}) {
+                    bool clear = std::fabs(turned) < 4.7;
+                    for (double k = 0; k <= 1 && clear; k += 0.04) {
+                        const Vec3 eye = rider + around(end, turned, over, k);
+                        for (const Figure& f : stage.figures) clear &= length(eye - f.pos - Vec3{0, 0, 1}) > 1.6;
+                        if (stage.course->mountain) clear &= stage.course->clear(eye.x, eye.y, 0.6);
+                    }
+                    if (clear) { turned_ = turned; over_ = over; return true; }
+                }
+                return false;
+            };
+            // From too far off, or with no clear way, it cuts to the rider's face and comes round from there.
+            Scene::Camera face;
+            face.around = 150; face.up = 8;
+            if (length(was_.eye - rider) > 25 || !plan(was_)) {
+                was_ = look(face, stage);
+                if (!plan(was_)) { seen_ = false; return game; }
+            }
+        }
+        const double k = ease(1 - leaving_ / span_);
+        View v = between(was_, game, k);
+        // The end moves with the ride, so the turn is measured to where it is now.
+        v.eye = rider + around(end, turned_ + wrapped(end.turn - start_.turn - turned_), over_, k);
+        if (stage.course->paths.empty()) v.eye.z = std::max(v.eye.z, stage.course->height(v.eye.x, v.eye.y) + 0.5 * std::min(1.0, 8 * (1 - k)));
+        v.target = rider + aimed_ * ((1 - k) * (1 - k)) + (game.target - rider) * (k * k);
+        return v;
     }
     // How near the straight way from one place to another comes to a third.
     static double passes(const Vec3& from, const Vec3& to, const Vec3& by) {

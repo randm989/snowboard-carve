@@ -314,7 +314,8 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     stick.swapped = menu.settings.swapSticks;
-    const Input given{lean, left, right, twist, fore, menu.jumping(), feet};
+    const double reins = menu.reins();
+    const Input given{lean * reins, left * reins, right * reins, twist * reins, fore * reins, menu.jumping(), feet * reins};
     const Input asked = stick.aim(given, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     helper.level = menu.control();
     const bool onKeys = lessons.device == Device::Keyboard;
@@ -819,6 +820,7 @@ EXPORT(sceneFile) const char* sceneFile(int nameLength) {
 }
 EXPORT(uiScene) void uiScene(int when) { menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
 EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
+EXPORT(pace) double pace() { return menu.pace(); }        // how fast the ride's time goes, below 1 as a scene hands over
 EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
 // For films and tests: who is speaking in a scene and what of it is written, or nothing.
 EXPORT(sceneWords) const char* sceneWords() { static std::string said; said = menu.scene(); return said.c_str(); }
