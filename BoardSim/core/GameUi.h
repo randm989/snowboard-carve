@@ -2136,7 +2136,7 @@ private:
 
     void drawOptions(const std::vector<std::string>& words) {
         static const char* about[] = {
-            "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "A few notes here and there. They fade out when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
+            "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "It fades down when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
             "On twos holds each pose for a beat, like the trailer.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", ""};
         static const char* seen[] = {"A few tips during lessons. Watch the rider and listen to the snow for the rest.", "Shows your balance, edge, and weighting as you ride, to see how it all works.", "Just you and the hill. Lessons will still give you pointers."};
         constexpr double pitch = 62, top = 210;
