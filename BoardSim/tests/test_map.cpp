@@ -32,7 +32,7 @@ int main() {
 
     menu.startRide(int(CourseId::BunnyHill) + 1);
     press(ui::Down);
-    CHECK(!menu.paused(), "there is no map of the other hills");
+    CHECK(!menu.paused(), "no button opens the map during a ride on the other hills");
     menu.startRide(number);
     CHECK(!menu.drop(), "a ride starts at the top");
     press(ui::Down);
@@ -62,10 +62,16 @@ int main() {
     bool inside = true;
     for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 90 && at.y < TrailMap::height; }
     CHECK(inside, "every way down lies on the painting");
+    for (const Level& l : levels) if (l.id != CourseId::Mountain) {
+        bool lies = TrailMap::site(l.id).size() > 1;
+        for (const TrailMap::Spot& p : TrailMap::site(l.id)) lies = lies && p.x > 40 && p.x < TrailMap::width - 5 && p.y > 62 && p.y < 700;
+        CHECK(lies, "%s has its run on the painting", l.name);
+    }
     press(ui::Circle);
-    press(ui::Down); press(ui::Down); press(ui::Down);
+    press(ui::Down); press(ui::Down);
+    CHECK(menu.choosing() == m.drops()[runs].name, "the starts without a groomed run stand under Freeride: %s", menu.choosing().c_str());
     const ui::Commands go = press(ui::Cross);
-    CHECK(go.restart && !menu.paused() && menu.drop() && menu.drop()->name == m.drops()[2].name, "a start is picked: %s", menu.drop() ? menu.drop()->name.c_str() : "none");
+    CHECK(go.restart && !go.course && !menu.paused() && menu.drop() && menu.drop()->name == m.drops()[runs].name, "a start is picked: %s", menu.drop() ? menu.drop()->name.c_str() : "none");
     press(ui::Options);
     const ui::Commands back = (press(ui::Down), press(ui::Cross));
     CHECK(back.restart && menu.drop(), "starting again starts there again");
@@ -73,6 +79,82 @@ int main() {
     other.load(menu.save());
     CHECK(other.course() == number && !other.drop(), "the next visit starts at the top");
 
+    // From the title and from the levels: the map comes up without a ride there, and picking a start begins one.
+    const auto tap = [&](ui::GameUi& g, uint32_t pad) {
+        ui::MenuInput in;
+        in.hasPad = true; in.pressed = pad;
+        const ui::Commands c = g.update(in, view, 1.0 / 60);
+        g.draw(view, 16.0 / 9);
+        return c;
+    };
+    ui::GameUi title;
+    title.load("met=1\n");
+    for (int i = 0; i < 60; ++i) tap(title, 0);
+    for (int i = 0; i < 9 && title.choosing() != "Trail map"; ++i) tap(title, ui::Down);
+    CHECK(title.choosing() == "Trail map", "the main menu has the trail map");
+    tap(title, ui::Cross);
+    CHECK(title.choosing() == "Bunny Hill", "it opens at the level last ridden");
+    tap(title, ui::Circle);
+    CHECK(title.choosing() == "Trail map", "it can be left again");
+    tap(title, ui::Cross);
+    std::vector<std::string> listed;
+    for (int tab = 0; tab < 5; ++tab, tap(title, ui::Right)) {
+        const std::string first = title.choosing();
+        do { listed.push_back(title.choosing()); tap(title, ui::Down); } while (title.choosing() != first && listed.size() < 200);
+    }
+    std::vector<std::string> ways;
+    for (const Level& l : levels) ways.push_back(l.name);
+    for (size_t i = 1; i < m.drops().size(); ++i) ways.push_back(m.drops()[i].name);
+    std::sort(listed.begin(), listed.end()); std::sort(ways.begin(), ways.end());
+    CHECK(listed == ways, "all %zu levels and starts are on it, each once", ways.size());
+    tap(title, ui::Left);  // the last part is next to the first
+    CHECK(title.choosing() == "The Mountain", "the mountain leads Freeride");
+    tap(title, ui::Down);
+    ui::Commands c = tap(title, ui::Cross);
+    CHECK(c.course == number && title.drop() && title.drop()->name == m.drops()[runs].name, "a start picked there begins a ride on the mountain, at %s", title.drop() ? title.drop()->name.c_str() : "none");
+
+    // With the mouse, on the painting itself.
+    ui::GameUi clicked;
+    clicked.load("met=1\n");
+    const auto point = [&](double x, double y, bool click) {
+        ui::MenuInput in;
+        in.mouseX = x; in.mouseY = y; in.click = click;
+        const ui::Commands told = clicked.update(in, view, 1.0 / 60);
+        clicked.draw(view, 16.0 / 9);
+        return told;
+    };
+    for (int i = 0; i < 60; ++i) tap(clicked, 0);
+    for (int i = 0; i < 9 && clicked.choosing() != "Trail map"; ++i) tap(clicked, ui::Down);
+    tap(clicked, ui::Cross);
+    const TrailMap::Spot spot = TrailMap::site(CourseId::Wall)[20];
+    point(280 + spot.x, spot.y, false);
+    CHECK(clicked.choosing() == "Bunny Hill", "pointing at a run of another kind changes nothing yet");
+    CHECK(!point(280 + spot.x, spot.y, true).course && clicked.choosing() == "The Wall", "a click on its run chooses it: %s", clicked.choosing().c_str());
+    int ridden = point(280 + spot.x, spot.y, true).course;
+    for (int i = 0; i < 9 && !ridden; ++i) ridden = point(280 + spot.x, spot.y, false).course;  // its painting comes first
+    CHECK(ridden == int(CourseId::Wall) + 1, "and a second one rides it");
+
+    // In company the host picks the hill, and a guest only where to start on it.
+    ui::GameUi guest;
+    guest.load("met=1\n");
+    ui::FriendsView friends;
+    friends.stage = ui::FriendsView::Joined;
+    ui::RideView company = view;
+    company.friends = &friends;
+    const auto visit = [&](uint32_t pad) {
+        ui::MenuInput in;
+        in.hasPad = true; in.pressed = pad;
+        const ui::Commands told = guest.update(in, company, 1.0 / 60);
+        guest.draw(company, 16.0 / 9);
+        return told;
+    };
+    guest.startRide(number);
+    visit(0);
+    visit(ui::Down);
+    bool levelless = true;
+    for (int i = 0; i < 12; ++i, visit(i % 4 ? ui::Down : ui::Right)) for (const Level& l : levels) levelless = levelless && (l.id == CourseId::Mountain || guest.choosing() != l.name);
+    CHECK(levelless, "a guest finds no levels on it, only starts on the mountain");
+    CHECK(visit(ui::Cross).restart, "and can pick one of them");
     bool stands = true;
     for (Place& p : m.places) p.found = true;
     for (const auto& d : m.drops()) if (d.trail >= 0) {
@@ -87,7 +169,7 @@ int main() {
     CHECK(stands && m.drops().size() == open + m.trails.size() - runs, "with everything found there are %zu, and the rider is on their feet and going down from each", m.drops().size());
     press(0, "Tab");
     size_t last = 0;
-    for (size_t i = 0; i < m.drops().size(); ++i) { press(ui::Up); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
+    for (int tab = 0; tab < 5; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
     CHECK(last < 60000, "the whole map takes %zu corners to draw", last);
     menu.startRide(number, 0);
     CHECK(!menu.drop(), "a lesson keeps its own start");

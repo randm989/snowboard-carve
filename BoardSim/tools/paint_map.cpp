@@ -121,6 +121,10 @@ double runRoom(const Mountain& m, double x, double y) {  // m to the middle of t
     for (const Lift& l : m.lifts) { const double up = l.upOf(x, y - TrailMap::liftAside); if (up > -20 && up < l.length + 20) best = std::min(best, std::fabs(l.asideOf(x, y - TrailMap::liftAside)) + 24); }
     return best;
 }
+bool onSite(double x, double y) {  // among the runs of the other levels, which are placed on the picture itself
+    for (const Level& l : levels) for (const TrailMap::Spot& s : TrailMap::site(l.id)) if (std::hypot(s.x - x, s.y - y) < 7.5) return true;
+    return false;
+}
 
 void fir(double x, double y, double h, uint32_t id, double lit, double far) {
     const Rgb dark = mix(mix(mix(ink, pine, 0.2 + 0.8 * lit + 0.3 * chance(id, 1)), moss, 0.55 * lit * lit), blue, 0.30 * far), light = mix(mix(pine, blue, 0.55), mix(moss, paper, 0.45), lit);
@@ -164,6 +168,7 @@ void trees(const Mountain& m, const TrailMap& map) {
                 for (double y : {double(t.y), (t.y < 0 ? -2 : 2) * Mountain::halfWidth - t.y}) {  // and the mountain's mirror past its sides
                     const TrailMap::Spot at = map.at(t.x, y);
                     if (at.x < -20 || at.x > TrailMap::width + 20) continue;
+                    if (onSite(at.x, at.y) || onSite(at.x, at.y - 7)) continue;  // nor before one
                     all.push_back({at.x * S, at.y * S, t, id, 1 - t.x / Mountain::length, lit, mist(t.x, y)});
                 }
             }
