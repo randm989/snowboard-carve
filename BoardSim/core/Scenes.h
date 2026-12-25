@@ -284,9 +284,9 @@ public:
         leaving_ = 0;
         go();
     }
-    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; }
+    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; gone_ = 0; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; }
     // The picture is the game's at once: the ride it was going back to is gone.
-    void forget() { leaving_ = 0; seen_ = false; }
+    void forget() { leaving_ = 0; rides_ = false; seen_ = false; }
     bool on() const { return scene_ != nullptr; }
     const Scene* scene() const { return scene_; }
 
@@ -300,6 +300,7 @@ public:
 
     void update(double dt) {
         leaving_ = std::max(0.0, leaving_ - dt);
+        gone_ += dt;
         blip_ = 0;
         if (!on()) return;
         clock_ += dt; ever_ += dt; titleAge_ += dt; moveAge_ += dt;
@@ -338,10 +339,10 @@ public:
     // The picture is still on its way back to the game's own camera, so nothing placed by that one lines up yet.
     bool settling() const { return !on() && seen_ && leaving_ > 0; }
     // How much of the player's hands the rider gets, 0 to 1. After a scene that leads into the ride the rider sets off alone
-    // while the camera comes round behind, and is handed over moving.
-    double reins() const { return on() || !rides_ ? 1 : ease(1 - leaving_ / 0.35); }
+    // while the camera comes round behind, and is handed over moving. Bit by bit, or a key still held would throw them at once.
+    double reins() const { return on() || !rides_ ? 1 : ease((gone_ - 1.6) / 1.1); }
     // How fast the hill's time goes meanwhile, 0 to 1. Missions start at speed, and from a still picture that would be a jolt.
-    double pace() const { return on() || !rides_ || leaving_ <= 0 ? 1 : 0.05 + 0.95 * ease((1 - leaving_ / span_) / 0.75); }
+    double pace() const { return on() || !rides_ || leaving_ <= 0 ? 1 : 0.05 + 0.95 * ease(1 - leaving_ / span_); }
     // What the hill is seen through: `game` is the game's own camera, which has the picture until the first shot and again
     // after the scene: round the rider if the ride begins, else gliding back if it is near.
     View through(const View& game, const Stage& stage) {
@@ -367,7 +368,7 @@ private:
     static constexpr double leaveFor = 0.9, handFor = 2.0;
     const Scene* scene_ = nullptr;
     bool held_ = true, shot_ = false, seen_ = false, back_ = false, rides_ = false;
-    double span_ = leaveFor;
+    double span_ = leaveFor, gone_ = 0;  // how long the way back takes, and s since it began
     struct Round { double turn = 0, wide = 0, high = 0; };  // from the rider: the direction, how far off, how high
     Round start_;
     Vec3 aimed_;             // what was looked at, from the rider
@@ -424,11 +425,11 @@ private:
             const auto plan = [&](const View& from) {
                 start_ = round(from.eye - rider); aimed_ = from.target - rider;
                 const double way = wrapped(end.turn - start_.turn);
-                for (const double over : {0.0, 1.0, 2.0, 3.0}) for (const double turned : {way, way - std::copysign(6.283185307179586, way)}) {
+                for (const double room : {3.0, 2.4, 1.6}) for (const double over : {0.0, 1.0, 2.0, 3.0}) for (const double turned : {way, way - std::copysign(6.283185307179586, way)}) {
                     bool clear = std::fabs(turned) < 4.7;
                     for (double k = 0; k <= 1 && clear; k += 0.04) {
                         const Vec3 eye = rider + around(end, turned, over, k);
-                        for (const Figure& f : stage.figures) clear &= length(eye - f.pos - Vec3{0, 0, 1}) > 1.6;
+                        for (const Figure& f : stage.figures) clear &= length(eye - f.pos - Vec3{0, 0, 1}) > (f.name == "rider" ? 1.6 : room);
                         if (stage.course->mountain) clear &= stage.course->clear(eye.x, eye.y, 0.6);
                     }
                     if (clear) { turned_ = turned; over_ = over; return true; }

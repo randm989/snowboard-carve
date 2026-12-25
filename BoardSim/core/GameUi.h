@@ -163,7 +163,7 @@ public:
     int control() const { return lesson_ >= 0 ? int(board::Helper::Expert) : settings.level; }
     bool paused() const { return screen_ != Ride || coming_ > 0; }
     // The rider is getting ready for a jump, for Input::jump. A press that chose something in a menu does not count.
-    bool jumping() const { return screen_ == Ride && jump_ && reins() >= 1; }
+    bool jumping() const { return screen_ == Ride && jump_; }
     // How much of what the player does the rider gets, 0 to 1: nothing while a scene hands over to the ride. Hosts multiply by it.
     double reins() const { return screen_ == Ride ? tale_.reins() : 1; }
     // How fast the ride's own time goes, 0 to 1, for the same moment. Hosts step the ride by this much of each frame.
@@ -198,8 +198,13 @@ public:
 
     // A scene holds the ride still like a menu, but the people breathe and look about, so the host goes on drawing them.
     bool telling() const { return screen_ == Telling && coming_ <= 0; }
-    // What to see the hill through, given the ride's own camera. Once a frame, whether a scene is on or not.
-    board::ScenePlayer::View through(const board::ScenePlayer::View& game, const RideView& ride) { return tale_.through(game, stageOf(ride)); }
+    // What to see the hill through, given the ride's own camera. Once a frame, whether a scene is on or not. `rider` is where they are
+    // drawn, for a host that draws them between two steps, or the camera would shiver.
+    board::ScenePlayer::View through(const board::ScenePlayer::View& game, const RideView& ride, const board::Vec3* rider = nullptr) {
+        board::ScenePlayer::Stage s = stageOf(ride);
+        if (rider && !s.figures.empty()) s.figures[0].pos = *rider;
+        return tale_.through(game, s);
+    }
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
         s.course = ride.course;
@@ -836,7 +841,7 @@ private:
         if (press) { holding_ = 1e-3; if (down && !s.rising) out.getUp = true; }
         else if (holding_ > 0) holding_ = (in.held & Circle) || in.holding ? holding_ + dt : 0;
         const bool held = holding_ >= holdFor;
-        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) { jump_ = !down && !(over && confirm) && !ride.lifted; out.skip = ride.lifted; }
+        if ((in.pressed & Cross) || has(in, settings.keys[int(Action::Jump)].c_str())) { jump_ = !down && reins() > 0.3 && !(over && confirm) && !ride.lifted; out.skip = ride.lifted; }
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");

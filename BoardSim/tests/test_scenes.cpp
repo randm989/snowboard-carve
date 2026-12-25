@@ -130,7 +130,9 @@ static void hand(const Scene& scene, bool aloud) {
             if (!set.course->mountain) tree = std::max(tree, watch.blocked(v.eye, v.eye + Vec3{0.01, 0, 0}, *set.course));
         }
         if (aloud) std::printf("  %s: %.1f s, nobody nearer than %.1f m, at most %.2f m a frame, handed over at %.1f m/s\n", name.c_str(), time, close, jump, length(set.me.s.vel));
-        CHECK(p.reins() == 1 && set.me.s.fall == Fall::None && length(set.me.s.vel) > 1, "%s: and is handed over moving, at %.1f m/s", name.c_str(), length(set.me.s.vel));
+        const double held = p.reins();
+        p.update(1);
+        CHECK(held < 0.5 && p.reins() == 1 && set.me.s.fall == Fall::None && length(set.me.s.vel) > 1, "%s: and is handed over moving, at %.1f m/s", name.c_str(), length(set.me.s.vel));
         CHECK(close > 1.2 && tree < 0.5, "%s: the camera comes round clear of everybody (%.1f m)", name.c_str(), close);
         CHECK(length(v.eye - watch.eye) < 0.3, "%s: and ends where the ride has it", name.c_str());
     }

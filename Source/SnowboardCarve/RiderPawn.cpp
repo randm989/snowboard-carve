@@ -1171,7 +1171,8 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	board::ScenePlayer::View Seen{Watch.eye, Watch.target, Watch.overhead, Watch.fov, Watch.roll};
 	if (!Shoot)
 	{
-		Seen = Ui.through(Seen, GetRideView()); // a scene has its own
+		const board::Vec3 Drawn{At.X, At.Y, At.Z};
+		Seen = Ui.through(Seen, GetRideView(), &Drawn); // a scene has its own
 	}
 	const board::Vec3 Shake = Course->GetBlasts().shake();
 	const FVector Eye = ToUnreal(Seen.eye + Shake) * ToCentimetres;

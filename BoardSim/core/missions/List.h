@@ -105,7 +105,7 @@ inline Mission lastSweep() {
     m.lost = "It's too dark to see the tracks. Patrol's taking over with headlamps.";
     m.course = CourseId::Mountain;
     m.from = {330, 0, "Last Light"};
-    m.speed = 4;
+    m.speed = 2;
     m.cast = {{"Sam", Cast::Waits, {330, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
     m.tracks = {{0, "Last Light", 338, 640}, {0, "Lamplighter", 8, 326}};
     m.meet = 0; m.within = 9;
