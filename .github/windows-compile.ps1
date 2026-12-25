@@ -26,7 +26,7 @@ foreach ($test in Get-ChildItem BoardSim/tests/test_*.cpp) {
 }
 # The program that plays the film while the game loads, compiled as Ride.bat does it.
 $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
-$said = & "$net\csc.exe" /nologo "/lib:$net\WPF" /r:PresentationCore.dll /r:PresentationFramework.dll /r:WindowsBase.dll /r:WindowsFormsIntegration.dll /r:System.Xaml.dll /target:winexe "/out:$env:RUNNER_TEMP\Heelside.exe" Launch/Heelside.cs 2>&1
+$said = & "$net\csc.exe" /nologo "/lib:$net\WPF" /r:PresentationCore.dll /r:PresentationFramework.dll /r:WindowsBase.dll /r:WindowsFormsIntegration.dll /r:System.Xaml.dll /target:winexe "/out:$env:RUNNER_TEMP\Heelside.exe" Launch\Heelside.cs 2>&1
 if ($LASTEXITCODE -ne 0) {
 	$bad++
 	Write-Output "::error file=Launch/Heelside.cs::$($said | Select-String 'error' | Select-Object -First 1)"
