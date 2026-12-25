@@ -267,6 +267,7 @@ private:
     }
     // How many of the usual firs stand `out` metres past the run's edge.
     double wooded(Country c, double x, double out, int side) const {
+        if (x < 120 && c != Cliffs && c != Woods) return 0.8;  // a run starts among trees, some with lights in December
         switch (c) {
         case Cliffs: { const double past = out - cliffFoot(x, side); return past < -5 ? 0.9 : past < 14 ? 0 : 1.2; }
         case Valley: return out < 12 ? 0.45 : 1.1;
