@@ -39,7 +39,7 @@ public:
         const Person* const model = detail > 0 ? Person::of(o.model()) : nullptr;
         if (model) {
             dress(*model, model->level[fine ? 0 : detail == 2 ? 1 : 2]);
-            if (detail == 2) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5));
+            if (detail == 2) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5), model);
             if (o.pack) pack();
             if (o.scarf >= 0) { if (!model->scarf) wound(); if (hung) ends(); }
             room(used);
@@ -296,21 +296,25 @@ private:
         tube(boot, c, [&](int, int) { return leather; });
         if (detail == 2) binding(side, leather);
     }
-    // The plate behind the calf and a strap over the foot.
-    void binding(double side, double leather) {
-        const double strap = against(leather, 0.05, 0.6);
+    // The plate behind the calf and a strap over the foot, round a modelled boot if there is one.
+    void binding(double side, double leather, const Person* who = nullptr) {
+        const double strap = against(leather, 0.05, 0.6), set = who ? who->boot.back : 0;
         const auto at = [&](double x, double y, double z) { return world(carried(side < 0 ? FootR : FootL, {side * (0.26 + x), y, z})); };
         const Vec3 back = at(0, -1, 0.14) - at(0, 0, 0.14);
-        const Vec3 rim[] = {at(-0.066, -0.120, 0.03), at(-0.050, -0.152, 0.25), at(0, -0.172, 0.03), at(0, -0.186, 0.28), at(0.066, -0.120, 0.03), at(0.050, -0.152, 0.25)};
+        const Vec3 rim[] = {at(-0.066, -0.120 - set, 0.03), at(-0.050, -0.152 - set, 0.25), at(0, -0.172 - set, 0.03), at(0, -0.186 - set, 0.28), at(0.066, -0.120 - set, 0.03), at(0.050, -0.152 - set, 0.25)};
         for (int i = 0; i < 4; i += 2)
             for (double way : {1.0, -1.0}) { flat(rim[i], rim[i + 1], rim[i + 2], back * way, 0.26); flat(rim[i + 1], rim[i + 3], rim[i + 2], back * way, 0.26); }
-        const Vec3 above = at(0, 0, 1) - at(0, 0, 0);
+        const Vec3 above = at(0, 0, 1) - at(0, 0, 0), aside = at(1, 0, 0) - at(0, 0, 0);
+        const auto band = [&](const Vec3& a, const Vec3& b, const Vec3& d, const Vec3& e, const Vec3& out) { flat(a, b, d, out, strap); flat(b, e, d, out, strap); };
+        if (who) {
+            const auto edge = [&](int e, int i) { const double* p = who->boot.strap[e][i]; return at(p[0], e ? 0.080 : 0.035, p[1]); };
+            for (int i = 0; i < 5; ++i) band(edge(0, i), edge(1, i), edge(0, i + 1), edge(1, i + 1), above + aside * (i - 2.0) * 2);
+            return;
+        }
         const double arch[][2] = {{-0.070, 0.03}, {-0.045, 0.142}, {0.045, 0.142}, {0.070, 0.03}};
         for (int i = 0; i < 3; ++i) {
             const auto edge = [&](int k, double y) { return at(arch[k][0], y, arch[k][1] - (y > 0.03 ? 0.024 : 0)); };
-            const Vec3 a = edge(i, 0.015), b = edge(i, 0.065), d = edge(i + 1, 0.015), e = edge(i + 1, 0.065);
-            const Vec3 out = above + (at(1, 0, 0) - at(0, 0, 0)) * (i - 1.0) * 3;
-            flat(a, b, d, out, strap); flat(b, e, d, out, strap);
+            band(edge(i, 0.015), edge(i, 0.065), edge(i + 1, 0.015), edge(i + 1, 0.065), above + aside * (i - 1.0) * 3);
         }
     }
 

@@ -1138,8 +1138,14 @@ private:
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
+        const Vec3 sun = day_.toSun();
         for (size_t i = from; i < mesh.vertices.size(); ++i) {
+            const Shape::Vertex& v = mesh.vertices[i];
             float& tone = mesh.vertices[i].tone;
+            // A low sun gives what faces it far more light than level snow gets. Pale cloth and skin would be bare white
+            // there, without folds or a face, so nobody gets much more than the snow does.
+            const double by = day_.sky() + day_.facing() * lit * std::max(0.0, v.nx * sun.x + v.ny * sun.y + v.nz * sun.z), over = by - 1;
+            if (over > 0 && !scarf::dyed(tone)) tone = float(tone * (1 + 0.1 * over / (over + 0.1)) / by);
             tone = scarf::dyed(tone) ? scarf::lit(tone, light) : float(mix(double(tone) * light, 0.7, fade));  // a scarf is there to be found by
         }
         rider::thin(mesh, from, there);  // the shadow stays
