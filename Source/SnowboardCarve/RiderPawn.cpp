@@ -33,6 +33,7 @@
 #include "SceneryActor.h"
 #include "SnowCover.h"
 #include "Styling/CoreStyle.h"
+#include "Tasks/Pipe.h"
 #include "TestCourse.h"
 #include "Widgets/Layout/SBorder.h"
 
@@ -46,6 +47,11 @@ namespace
 	FVector ToUnreal(const board::Vec3& V) { return FVector(V.x, V.y, V.z); }
 
 	FString SettingsFile() { return FPaths::ProjectSavedDir() / TEXT("Ride.txt"); }
+	UE::Tasks::FPipe& SettingsWriter()
+	{
+		static UE::Tasks::FPipe Pipe(TEXT("RideSettings"));
+		return Pipe;
+	}
 
 	/** Everything on the keyboard. */
 	const TArray<FKey>& KeyboardKeys()
@@ -133,6 +139,7 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		StoreSettings();
 	}
+	SettingsWriter().WaitUntilEmpty();
 	FRideFilm::Keep(MoveTemp(Kept), true);
 	Together.Reset(); // says goodbye
 	if (Cover)
@@ -561,10 +568,14 @@ void ARiderPawn::ShowCursor(bool bShow)
 
 void ARiderPawn::StoreSettings() const
 {
-	if (!FFileHelper::SaveStringToFile(FString(UTF8_TO_TCHAR(Ui.save().c_str())), *SettingsFile()))
+	// Written beside the game, as this happens in the middle of a ride and a disk can take its time. One after the other.
+	SettingsWriter().Launch(UE_SOURCE_LOCATION, [Text = FString(UTF8_TO_TCHAR(Ui.save().c_str())), File = SettingsFile()]
 	{
-		UE_LOG(LogTemp, Error, TEXT("Could not write %s"), *SettingsFile());
-	}
+		if (!FFileHelper::SaveStringToFile(Text, *File))
+		{
+			UE_LOG(LogTemp, Error, TEXT("Could not write %s"), *File);
+		}
+	});
 }
 
 void ARiderPawn::TendLight()

@@ -413,7 +413,11 @@ private:
         }
         if (const Way* w = wayOf(p, x)) return w->line(x) + (w->carved ? 0 : clamp(p.offset, -0.4 * w->half(x), 0.4 * w->half(x)));
         const double wide = std::max(0.5, half(x) - 1.5);
-        return middle(p, x) + clamp(p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase), -wide, wide);
+        double off = p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase);
+        // They stop just past the finish, so on a wide run they come in to one side and leave the middle to the player.
+        if (const double t = clamp((x - bottom() + 60) / 60, 0, 1); t > 0 && !course.mountain && !p.part && wide > 11)
+            off = mix(off, std::copysign(std::max(8.0, std::fabs(off)), p.offset), t * t * (3 - 2 * t));
+        return middle(p, x) + clamp(off, -wide, wide);
     }
 
     // ---------- people ----------

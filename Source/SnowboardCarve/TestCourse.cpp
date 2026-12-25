@@ -15,7 +15,11 @@
 namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
-	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Strip = 6.0;
+	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Strip = 40.0;
+	// From about here on the hill is drawn with a corner every 4 m down it and every 2 m across, not every metre. For a few
+	// strips both are drawn, with the rough one a little lower, so that no gap opens between them.
+	constexpr double FineTo = 260.0, RoughFrom = 250.0, RoughSunk = 0.06;
+	constexpr int32 RoughAlong = 4, RoughAcross = 2;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
 
@@ -204,22 +208,18 @@ void ATestCourse::BuildHill()
 		return;
 	}
 	const double Side = Course->halfWidth + 17.0; // as board::Scenery::hillSide
-	const int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
 
 	// Worked out on every core, as a long level has over half a million corners.
 	const int32 Strips = FMath::CeilToInt32((Course->length + Beyond + Behind) / Strip);
-	TArray<FSheet> Sheets;
-	Sheets.SetNum(Strips);
-	ParallelFor(Strips, [&](int32 Number)
+	const auto Lay = [&](FSheet& Sheet, double From, double To, int32 StepAlong, int32 StepAcross, double Sunk)
 	{
-		const double Start = -Behind + Number * Strip;
-		FSheet& Sheet = Sheets[Number];
+		const int32 Along = FMath::RoundToInt32((To - From) / StepAlong), Across = FMath::CeilToInt32(2 * Side / StepAcross);
 		for (int32 I = 0; I <= Along; ++I)
 		{
 			for (int32 J = 0; J <= Across; ++J)
 			{
-				const double X = Start + I, Y = J - Side;
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y))));
+				const double X = From + I * StepAlong, Y = FMath::Min(J * StepAcross - Side, Side);
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y) - Sunk), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y))));
 				if (I < Along && J < Across)
 				{
 					const int32 A = I * (Across + 1) + J;
@@ -227,10 +227,32 @@ void ATestCourse::BuildHill()
 				}
 			}
 		}
-	});
-	for (FSheet& Sheet : Sheets)
+	};
+	// Folded land can be seen from much nearer than it lies, so there all of it is fine.
+	const bool bRough = Course->fold.empty();
+	TArray<FSheet> Fine, Rough;
+	Fine.SetNum(Strips);
+	Rough.SetNum(bRough ? Strips : 0);
+	ParallelFor(Strips, [&](int32 Number)
 	{
-		Sheet.Commit(AddSurface(false), Snow->GetBroadMaterial()); // its shadows are in the shade map
+		const double Start = -Behind + Number * Strip;
+		Lay(Fine[Number], Start, Start + Strip, 1, 1, 0.0);
+		if (bRough)
+		{
+			Lay(Rough[Number], Start - RoughAlong, Start + Strip + RoughAlong, RoughAlong, RoughAcross, RoughSunk); // on under its neighbours
+		}
+	});
+	for (int32 Number = 0; Number < Strips; ++Number)
+	{
+		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
+		Fine[Number].Commit(Mesh, Snow->GetBroadMaterial());
+		if (bRough)
+		{
+			Mesh->SetCullDistance(FineTo * 100.0);
+			UProceduralMeshComponent* Far = AddSurface(false);
+			Far->MinDrawDistance = RoughFrom * 100.0;
+			Rough[Number].Commit(Far, Snow->GetBroadMaterial()); // which also hands the distance on to the renderer
+		}
 	}
 }
 
