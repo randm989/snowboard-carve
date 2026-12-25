@@ -48,7 +48,7 @@ static SavedSpots spots;
 static Ghosts ghosts;
 static Company company;
 static std::unique_ptr<PretendFriends> pretend;
-static int friendCount = 0, friendWeather = 2, scarfWorn = 0;
+static int friendCount = 0, friendWeather = 2, scarfWorn = 0, shareOf = 0;  // shareOf: which half of a pretend split screen
 static std::function<Input()> scripted;  // who rides instead of the player, if anybody
 static double sinceStart = 0;           // s, for the connection
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
@@ -667,6 +667,8 @@ EXPORT(ghost) const double* ghostNow() {  // for tests: how strongly it shows, a
 EXPORT(friends) void friends(int count, int weather) { friendCount = count; for (int i = 0, k = 0; i < count; ++i, ++k) { if (k == scarfWorn) ++k; company.dye(i, k % scarf::dyes); } friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
 // The dyes of core/Scarves.h, and which of them the player wears.
 EXPORT(scarves) const float* scarves() { static float all[scarf::dyes * 3]; for (int i = 0; i < scarf::dyes; ++i) std::copy(scarf::dye[i].worn, scarf::dye[i].worn + 3, all + i * 3); return all; }
+EXPORT(split) void split(int which) { shareOf = which; if (which == 2) menu.startSecond(); }
+EXPORT(lens) double lens(double degrees, double aspect) { return RideCamera::lens(degrees, aspect); }
 EXPORT(wear) void wear(int color) { scarfWorn = color; }
 EXPORT(worn) int worn() { return friendCount ? scarfWorn : 0; }
 EXPORT(friendAt) const double* friendAt(int i) {  // for tests: where, how late, how strongly
@@ -798,7 +800,10 @@ static ui::RideView rideView() {
             friends.here.push_back(p);
         }
         friends.color = scarfWorn;
-        if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
+        friends.half = shareOf; friends.homely = shareOf == 1; friends.canSplit = friends.canSwap = true;
+        if (shareOf) for (auto& p : friends.here) p.name = shareOf == 1 ? "Player 2" : "Player 1";
+        if (shareOf) {}
+        else if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
         v.friends = &friends;
     }
     return v;

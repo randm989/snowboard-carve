@@ -59,7 +59,7 @@ public:
 	double GetMaxLean() const { return Sim.tune.maxLean; }
 	int32 GetCourseNumber() const { return CourseNumber; }
 	double GetRideTime() const { return RideTime; }
-	bool HasDualSense() const { return DualSense.IsConnected(); }
+	bool HasDualSense() const { return DualSense.IsPlayStation(); }
 	double GetFinishTime() const { return FinishTime; }
 	const board::LessonView& GetLesson() const { return Lessons.view(); }
 	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
@@ -99,6 +99,15 @@ private:
 	void MeetFriends();
 	void DoWithFriends(const ui::Commands& Wanted);
 	bool IsTogether() const;
+	/** 0 with the whole screen, else which half of a split one this is. */
+	int32 GetHalf() const { return Together ? Together->Split.GetHalf() : 0; }
+	/** The hill is shared with the other half of the screen from here on. */
+	void ShareHill();
+	/** Hands this half the controller it is to have. */
+	void TendControls();
+	/** What an Xbox controller sends through Unreal. Nothing in a split screen, where DualSense has the one that is this half's. */
+	double ReadOtherPad(const FKey& Key) const;
+	double GetMusic() const { return GetHalf() == 2 ? 0.0 : Ui.settings.music; } // it plays in the other half
 	/** Friends ride on while this player looks at a menu. */
 	void WatchFriends(double DeltaSeconds);
 	void Raise(board::CourseId Id, double Steepness);

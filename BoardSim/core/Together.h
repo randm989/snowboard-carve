@@ -16,7 +16,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 29;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 30;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
 
@@ -26,6 +26,7 @@ public:
     Company company;                      // the friends, to be stepped and drawn
     std::string note;                     // the last thing that happened, for the player to read
     double noted = -99;                   // when, by the clock given to step()
+    uint64_t close = 0;                   // who rides on this same computer, by their address (Pair.h), or 0. They are told more often, so that the two halves of a screen agree
 
     Stage stage() const { return stage_; }
     bool together() const { return stage_ == Hosting || stage_ == Joined; }
@@ -70,6 +71,8 @@ public:
         p.visit = unlikely(now, address);
         p.heard = now;
     }
+    // One guest goes, and the others are told.
+    void part(uint64_t address) { if (stage_ == Hosting) lose(address, " called it a day"); }
     void leave() {
         if (link_) for (auto& p : peers_) { for (int i = 0; i < 3; ++i) link_->send(p.first, head(Bye, p.second.visit)); link_->drop(p.first); }
         link_ = nullptr;
@@ -85,7 +88,7 @@ public:
     }
     // Looks for hosts on the same network, a few times a second at most. They turn up in nearby().
     void look(Link& link, double now) {
-        if (stage_ != Alone) return;
+        if (guest()) return;  // a host looks through another link than it hosts on
         if (now - looked_ > 1) { looked_ = now; link.send(Link::everybody, head(Who, 0)); }
         uint64_t from;
         Bytes b;
@@ -104,13 +107,18 @@ public:
     // ---------- the player's own ride ----------
 
     // The player was put somewhere: the top, a saved spot, beside a friend. Their last ride is over.
-    void placed() { voice_.placed(); if (snow_) snow_->finish(); }
+    void placed() { voice_.placed(); quick_.placed(); if (snow_) snow_->finish(); }
     // After each step of the ride.
     void ride(const State& s, const Input& in, bool goofy, double now) {
         if (!together()) return;
         const Bytes b = voice_.step(s, in, goofy, now);
-        if (!b.empty()) tell(uint8_t(me_), b, 0);
+        // A guest's own go to the host both ways, who passes these on.
+        if (!b.empty()) tell(uint8_t(me_), b, stage_ == Hosting ? close : 0);
         if (snow_) snow_->note(s);
+        const auto beside = close ? peers_.find(close) : peers_.end();
+        if (beside == peers_.end() || !beside->second.in) return;
+        const Bytes q = quick_.step(s, in, goofy, now);
+        if (!q.empty()) beside->second.wire.send(loose(uint8_t(me_), q, true));
     }
 
     // ---------- once a frame, also behind a menu ----------
@@ -205,7 +213,7 @@ private:
     std::unique_ptr<SharedSnow> snow_;
     std::deque<int> asking_;          // who is waiting for the snow, in order
     int newest_ = 0;
-    Voice voice_;
+    Voice voice_, quick_{Voice::often};
     std::string name_;
     int me_ = 0, next_ = 1, course_ = 0;
     unsigned turn_ = 0;
@@ -239,6 +247,7 @@ private:
         asking_.clear();
         newest_ = 0;
         voice_.placed();
+        quick_.placed();
         snow_.reset();
         if (mountain) {
             snow_ = std::make_unique<SharedSnow>(uint8_t(me_));
@@ -270,10 +279,15 @@ private:
         for (const Bytes& b : snow_->out) for (auto& p : peers_) if (p.second.in && (stage_ == Joined || p.second.snow)) p.second.wire.sendSurely(snowy(b));
         snow_->out.clear();
     }
+    // `quick`: straight from the same computer, and nobody else's business.
+    Bytes loose(uint8_t who, const Bytes& moments, bool quick) const {
+        Bytes b = {who, round_, uint8_t(quick)};
+        b.insert(b.end(), moments.begin(), moments.end());
+        return b;
+    }
     // Where somebody is, to everybody but them.
     void tell(uint8_t who, const Bytes& moments, uint64_t but) {
-        Bytes b = {who, round_};
-        b.insert(b.end(), moments.begin(), moments.end());
+        const Bytes b = loose(who, moments, false);
         for (auto& p : peers_) if (p.second.in && p.first != but) p.second.wire.send(b);
     }
     void lose(uint64_t address, const std::string& how) {
@@ -325,19 +339,21 @@ private:
             known->second.in = true;
             known->second.heard = now_;
             voice_ = Voice();
+            quick_ = Voice(Voice::often);
         } else if (kind == Full && stage_ == Joining) end("The session is full");
         else if (kind == Old && stage_ == Joining) end("You and the host are running different game versions", 10);
         else if (kind == Bye) {
             if (stage_ == Hosting) lose(from, " called it a day"); else end("The host called it a day");
         } else if (kind == Data && known->second.in) {
             known->second.heard = now_;
-            std::vector<Bytes> loose, sure;
+            std::vector<Bytes> soon, sure;
             Peer& p = known->second;
-            p.wire.take(r.p, size_t(r.end - r.p), now_, loose, sure);
+            p.wire.take(r.p, size_t(r.end - r.p), now_, soon, sure);
             const int id = p.id;
-            for (const Bytes& m : loose) if (m.size() > 2 && m[1] == round_ && m[0] != me_ && (stage_ == Joined || m[0] == id)) {
-                company.receive(m[0], m.data() + 2, m.size() - 2, now_);
-                if (stage_ == Hosting) tell(m[0], Bytes(m.begin() + 2, m.end()), from);
+            for (const Bytes& m : soon) if (m.size() > 3 && m[1] == round_ && m[0] != me_ && (stage_ == Joined || m[0] == id)) {
+                const bool quick = m[2] != 0;
+                if (quick || stage_ == Joined || from != close) company.receive(m[0], m.data() + 3, m.size() - 3, now_, quick);
+                if (stage_ == Hosting && !quick) tell(m[0], Bytes(m.begin() + 3, m.end()), from);
             }
             for (const Bytes& m : sure) if (!obey(m, id)) { if (stage_ == Hosting) lose(from, " sent bad data"); else end("The host sent bad data"); return; }
         }

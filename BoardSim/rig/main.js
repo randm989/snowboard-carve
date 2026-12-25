@@ -564,7 +564,8 @@ function draw(s, dt) {
   camera.position.copy(conv(v[0], v[1], v[2]));
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);
-  if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
+  const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
+  if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
   others.update(dt, camera);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
@@ -576,6 +577,7 @@ if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
 if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);

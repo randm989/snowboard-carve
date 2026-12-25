@@ -121,6 +121,36 @@ int main() {
     did = step(ui::Cross);
     CHECK(did.friends == ui::Commands::GoTo && did.who == 3, "without a saved spot there is none in the list");
 
+    // ---------- half a screen each ----------
+    friends = {};
+    friends.ready = friends.canSplit = friends.canSwap = true;
+    const auto pick = [&](const char* words) { for (int i = 0; i < 12 && menu.choosing() != words; ++i) step(ui::Down); return menu.choosing() == words; };
+    const auto friendsMenu = [&] { fresh(); step(ui::Options); return pick("Friends") && (step(ui::Cross), true); };
+    CHECK(friendsMenu() && pick("Split screen"), "alone, the Friends menu offers a split screen");
+    did = step(0, "Enter");
+    CHECK(did.friends == ui::Commands::NoChange && menu.paused() && menu.choosing() == "Split screen (needs a controller)", "but not with only a keyboard");
+    CHECK(friendsMenu() && pick("Split screen"), "and does again with a controller");
+    did = step(ui::Cross);
+    CHECK(did.friends == ui::Commands::Split && !menu.paused(), "picking it goes straight to the ride");
+    friends.half = 1; friends.stage = ui::FriendsView::Hosting; friends.homely = true;
+    CHECK(friendsMenu() && !pick("Split screen") && pick("Ride with friends") && pick("Swap controllers") && pick("End split screen"), "then it can be opened to friends far off too, and ended");
+    CHECK(pick("Put halves top and bottom"), "or turned");
+    did = step(ui::Cross);
+    CHECK(menu.settings.stacked && did.settingsChanged && menu.choosing() == "Put halves side by side", "which is kept as a setting");
+    CHECK(menu.save().find("stacked=1") != std::string::npos, "and saved");
+    friends.half = 2; friends.stage = ui::FriendsView::Joined; friends.homely = false;
+    fresh();
+    menu.startSecond();
+    menu.arrive(3);
+    CHECK(menu.paused() && pick("Beginner"), "whoever sits down second is asked how they ride, also when the hill changes meanwhile");
+    step(ui::Cross);
+    did = step(ui::Cross);
+    CHECK(did.restart && !menu.paused() && menu.settings.level == board::Helper::Beginner, "and then rides from the top");
+    step(ui::Options);
+    CHECK(!pick("Main menu"), "their half has no main menu of its own");
+    const auto widest = [&](double aspect) { double x = 0; for (const ui::Vertex& v : menu.draw(view, aspect)) x = std::max(x, double(v.x)); return x; };
+    CHECK(widest(8.0 / 9) <= 640.5, "a menu keeps inside half a screen (%.0f of 640)", widest(8.0 / 9));
+    CHECK(RideCamera::lens(50.5, 16.0 / 9) > 50.49 && RideCamera::lens(50.5, 16.0 / 9) < 50.51 && RideCamera::lens(50.5, 8.0 / 9) > 55 && RideCamera::lens(50.5, 32.0 / 9) < 40, "and the lens suits the shape");
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     return failed ? 1 : 0;
 }

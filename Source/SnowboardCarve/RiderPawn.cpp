@@ -84,6 +84,9 @@ ARiderPawn::ARiderPawn()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(RootComponent);
 	Camera->SetFieldOfView(80.0f);
+	// MoveCamera gives the angle across the picture. Unreal would read it as that of a 16:9 one, and zoom in on a tall one.
+	Camera->bOverrideAspectRatioAxisConstraint = true;
+	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
 	// The light is set for the ink pass, so exposure is fixed.
 	Camera->PostProcessSettings.bOverride_AutoExposureMethod = true;
 	Camera->PostProcessSettings.AutoExposureMethod = AEM_Manual;
@@ -97,6 +100,7 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
+	TendControls(); // before the first PlayStation controller found is taken
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
 	{
@@ -345,8 +349,21 @@ void ARiderPawn::GoToFriend(int32 Who)
 
 void ARiderPawn::MeetFriends()
 {
-	Together->Update(Ui.atFriends());
+	Together->Update(Ui.atFriends(), Ui.settings.stacked);
+	TendControls();
 	board::Together& Session = Together->Session;
+	if (Together->NeedsHost()) // also when a session with others has ended
+	{
+		ShareHill();
+	}
+	if (Together->TakeShown() && GetHalf() == 1)
+	{
+		ResetRide(); // both begin at the top
+	}
+	if (GetHalf() == 2 && !Cover && FramesDrawn == 300)
+	{
+		Together->Split.SetReady();
+	}
 	if (Session.stage() == board::Together::Joined && Session.course() > 0 && Session.turn() != HillTurn)
 	{
 		HillTurn = Session.turn();
@@ -373,6 +390,28 @@ void ARiderPawn::MeetFriends()
 	}
 }
 
+void ARiderPawn::ShareHill()
+{
+	Course->PressRide(false); // from here on, rides go to everybody
+	Lessons.leave();
+	Raise(static_cast<board::CourseId>(CourseNumber - 1), 1.0); // a lesson may have had it flatter
+	Together->HostSplit(CourseNumber, *Course->GetCourse());
+	ResetRide();
+}
+
+void ARiderPawn::TendControls()
+{
+	const FSplitScreen& Split = Together->Split;
+	DualSense.Choose(GetHalf() ? Split.GetPad() : FDualSensePad::First);
+	DualSense.SetBeside(Split.GetOtherWindow());
+}
+
+double ARiderPawn::ReadOtherPad(const FKey& Key) const
+{
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	return GetHalf() || !Player || !Player->PlayerInput ? 0.0 : Player->PlayerInput->GetRawKeyValue(Key);
+}
+
 void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 {
 	switch (Wanted.friends)
@@ -396,6 +435,21 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 		break;
 	case ui::Commands::Leave:
 		Together->Leave();
+		break;
+	case ui::Commands::Split:
+		StoreSettings();
+		SettingsWriter().WaitUntilEmpty();
+		IFileManager::Get().Copy(*(FPaths::ProjectDir() / TEXT("Saved_Two/Ride.txt")), *SettingsFile(), false); // the second player starts out with the same ones, and keeps their own from then on
+		Missions->leave();
+		Lessons.leave();
+		Raise(static_cast<board::CourseId>(Ui.course() - 1), 1.0);
+		Together->StartSplit(CourseNumber);
+		break;
+	case ui::Commands::Unsplit:
+		Together->EndSplit();
+		break;
+	case ui::Commands::Swap:
+		Together->Split.SwapControls();
 		break;
 	default:
 		break;
@@ -459,22 +513,22 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.jumping = IsDown(ui::Action::Jump);
 	for (const FMatch& Match : Buttons)
 	{
-		const bool bOther = Player->WasInputKeyJustPressed(Match.Key);
+		const bool bOther = !GetHalf() && Player->WasInputKeyJustPressed(Match.Key);
 		bOtherPad |= bOther;
 		if (bOther || DualSense.WasJustPressed(Match.Button))
 		{
 			In.pressed |= Match.Bit;
 		}
-		if (Player->IsInputKeyDown(Match.Key) || (DualSense.Get().buttons & Match.Button))
+		if ((!GetHalf() && Player->IsInputKeyDown(Match.Key)) || (DualSense.Get().buttons & Match.Button))
 		{
 			In.held |= Match.Bit;
 		}
 	}
-	const double OtherX = Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftX), OtherY = Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftY);
+	const double OtherX = ReadOtherPad(EKeys::Gamepad_LeftX), OtherY = ReadOtherPad(EKeys::Gamepad_LeftY);
 	bOtherPad |= FMath::Max(FMath::Abs(OtherX), FMath::Abs(OtherY)) > 0.5;
 	In.stickX = DualSense.IsConnected() ? DualSense.Get().leftX : OtherX;
 	In.stickY = DualSense.IsConnected() ? DualSense.Get().leftY : -OtherY;
-	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), static_cast<double>(FMath::Max(Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_LeftTriggerAxis), Player->PlayerInput->GetRawKeyValue(EKeys::Gamepad_RightTriggerAxis))));
+	In.trigger = FMath::Max(FMath::Max(DualSense.Get().l2, DualSense.Get().r2), FMath::Max(ReadOtherPad(EKeys::Gamepad_LeftTriggerAxis), ReadOtherPad(EKeys::Gamepad_RightTriggerAxis)));
 	In.filmLeft = Film->GetSecondsLeft();
 	if (bFilmAhead)
 	{
@@ -482,8 +536,8 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 		In.filmLeft = bFilmAhead ? 60.0 : 0.0; // the title comes up on 0
 	}
 	bOtherPad |= In.trigger > 0.5 && !DualSense.IsConnected();
-	In.hasPad = DualSense.IsConnected() || bOtherPad || FSlateApplication::Get().IsGamepadAttached(); // also one that has not been touched yet
-	In.xbox = !DualSense.IsConnected();
+	In.hasPad = DualSense.IsConnected() || (!GetHalf() && (bOtherPad || FSlateApplication::Get().IsGamepadAttached())); // also one that has not been touched yet
+	In.xbox = !DualSense.IsPlayStation();
 
 	float MouseX = 0.0f, MouseY = 0.0f;
 	int32 Width = 0, Height = 0;
@@ -536,7 +590,7 @@ const std::vector<ui::Vertex>& ARiderPawn::DrawUi(double Aspect)
 void ARiderPawn::RunMenus(double DeltaSeconds)
 {
 	// Lessons name the controls of whatever was used last.
-	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsConnected() ? board::Device::PlayStation : board::Device::Xbox;
+	Lessons.device = !Ui.onPad() ? board::Device::Keyboard : DualSense.IsPlayStation() ? board::Device::PlayStation : board::Device::Xbox;
 	const ui::Commands Wanted = Ui.update(ReadMenuInput(), GetRideView(), DeltaSeconds);
 	if (Course && Course->GetRiders())
 	{
@@ -658,7 +712,7 @@ void ARiderPawn::HoldStill(double DeltaSeconds)
 	}
 	ShowLift(1.0);
 	DualSense.Send({}, {}, 0.0, 0.0);
-	Sound->Play(Sim.s, Ui.settings.music, true, Film->IsOut() || bFilmAhead, DeltaSeconds);
+	Sound->Play(Sim.s, GetMusic(), true, Film->IsOut() || bFilmAhead, DeltaSeconds);
 	if (Course && Course->GetRiders())
 	{
 		Sound->Speak(Course->GetRiders()->GetVoices(), true);
@@ -741,7 +795,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	// Raw values, because the engine's default dead zone would swallow small movements.
 	const auto Read = [&](const FKey& Key, double Pad)
 	{
-		const double Other = Player->PlayerInput->GetRawKeyValue(Key);
+		const double Other = ReadOtherPad(Key);
 		return FMath::Abs(Pad) > FMath::Abs(Other) ? Pad : Other; // whichever controller is in use
 	};
 	const auto Stick = [&](const FKey& Key, double Pad, double Otherwise, double DeadZone = 0.08)
@@ -751,7 +805,7 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	};
 	const auto Trigger = [&](const FKey& Key, double Pad, double Otherwise)
 	{
-		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, Player->PlayerInput->GetRawKeyValue(Key)), 0.0, 1.0);
+		return FMath::Clamp(FMath::Max3<double>(Otherwise, Pad, ReadOtherPad(Key)), 0.0, 1.0);
 	};
 	FKey LeanStick = EKeys::Gamepad_LeftX, TwistStick = EKeys::Gamepad_RightX, ForeStick = EKeys::Gamepad_LeftY, PressStick = EKeys::Gamepad_RightY;
 	double LeanPad = DualSense.Get().leftX, TwistPad = DualSense.Get().rightX, ForePad = -DualSense.Get().leftY, PressPad = -DualSense.Get().rightY; // down is positive there
@@ -863,6 +917,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		else if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
 		{
 			Ui.startRide(CourseNumber, Lessons.current()); // past the title
+			if (GetHalf() == 2)
+			{
+				Ui.startSecond();
+			}
 		}
 		else
 		{
@@ -1137,7 +1195,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	Sound->Hear(Course->GetRiders()->GetNearby(IsTogether() ? &Together->Session.company : nullptr));
 	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
-	Sound->Play(State, Ui.settings.music, Ui.paused(), Film->IsOut() || bFilmAhead || Shoot != nullptr, DeltaSeconds);
+	Sound->Play(State, GetMusic(), Ui.paused(), Film->IsOut() || bFilmAhead || Shoot != nullptr, DeltaSeconds);
 	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
@@ -1206,7 +1264,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
 	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Ui.telling() ? 0.0 : Watch.thin);
-	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Seen.fov) / 2.0) * Aspect))));
+	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(board::RideCamera::lens(Seen.fov, Aspect)) / 2.0) * Aspect))));
 }
 
 void ARiderPawn::KeepNewRide(bool bAlone)
@@ -1279,9 +1337,6 @@ bool ARiderPawn::StartFilm()
 	Course->RearmBlasts(false);
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::length(Sim.s.vel) > 1.0 ? Sim.s.vel : Down, *Course->GetCourse());
-	// MoveCamera gives the angle across the picture. Unreal would read it as that of a 16:9 one, and zoom in on a tall one.
-	Camera->bOverrideAspectRatioAxisConstraint = true;
-	Camera->SetAspectRatioAxisConstraint(AspectRatio_MaintainXFOV);
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetSnow()->GetSnow().tune.filmed = true;
 	Course->GetLife()->Restart(Sim.s);
@@ -1363,7 +1418,7 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	Right.strength *= Ui.settings.triggers;
 	DualSense.Send(Left, Right, Motors.heavy * Ui.settings.rumble, Rumble);
 
-	APlayerController* Player = Cast<APlayerController>(GetController());
+	APlayerController* Player = GetHalf() ? nullptr : Cast<APlayerController>(GetController()); // Unreal would shake somebody else's
 	RumbleWait -= DeltaSeconds;
 	const float FallRumble = static_cast<float>(Ui.settings.rumble);
 	if (Player && !bUp && !bFellBefore && FallRumble > 0.0f)
