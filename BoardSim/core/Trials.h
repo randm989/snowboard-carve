@@ -14,7 +14,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -28,12 +28,13 @@ struct Trials {
             {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down does the reverse. Left stick just leans.", "Left stick moves your body and feet together. Right stick up and down does nothing."},
             {"legs", "Stronger legs", "Your legs soak up a third more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},
             {"air", "Move in the air", "In the air, the right stick turns the board under you and presses either foot, and a lean slowly tips you that way.", "Once you're in the air, the board stays the way it left the snow."},
+            {"carves", "Carve like real riders", "Hips drop into toe turns, you stand tall between edges, and your arms swing with each turn.", "The lower, stiffer body from before. It rides the same."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -44,6 +45,7 @@ struct Trials {
         stick.feetApart = on[Feet];
         animator.looseAtOnce = on[Falls];
         snow.felt = on[Tracks];
+        animator.shaped = on[Carves];  // only how the body looks
     }
     void ride(Tuning& t) const {
         const Tuning now;

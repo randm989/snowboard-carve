@@ -73,6 +73,7 @@ public:
     Figure manner = nothing();
     // Turned off for people who must cost little: the scarf, and the loose body once a fall is under way.
     bool scarf = true, limp = true;
+    bool shaped = true;       // see Trials.h; false: the body carves as it did before it was measured against real riders
     bool looseAtOnce = true;  // see Trials.h; false: a fall starts as a Figure, and the body goes loose as it comes down
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
@@ -233,6 +234,7 @@ private:
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1;
+    double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
     double sit_ = 0;  // how far into a chairlift, 0 to 1
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
@@ -323,7 +325,7 @@ private:
         const double fast = board::lowAt(speed);
         careful_ = started_ ? careful_ + (fast - careful_) * (1 - std::exp(-dt / 0.5)) : fast;
         const double low = careful_;
-        double crouch = 0.04 + 0.32 * low + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
+        double crouch = (shaped ? 0.36 * std::pow(low, 1.5) : 0.04 + 0.32 * low) + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
         if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
         // Going over quickly from one edge to the other the knees fold and let the board through under
         // the body, or it would be thrown up over the top of its own legs.
@@ -331,6 +333,22 @@ private:
         aimed_ = s.leanTarget;
         fold_ += ((s.airborne ? 0 : smooth(across_ / 3.5) * smooth(1 - std::fabs(s.lean) / 0.5)) - fold_) * (1 - std::exp(-dt / 0.03));
         crouch += 0.06 * fold_;
+        // The shape of a carve, measured from film of good riders (see README.md, "Shape of a carve"). Toe side the
+        // hips go in over the snow and the body is one line from board to head, with no bend at the waist. Heel side
+        // the legs reach out and the chest stays upright. Between the two they stand tall for a moment. The quicker
+        // turn follows turn, the longer the legs and the wider the arms.
+        const double settle = 1 - std::exp(-dt / 0.05), cut = shaped && !s.airborne && s.coil <= 0 ? (1 - s.skid) * smooth((speed - 2) / 4) * (1 - shaken) : 0;
+        toeing_ += (cut * smooth(lean / 0.5) - toeing_) * settle;
+        heeling_ += (cut * smooth(-lean / 0.5) - heeling_) * settle;
+        rolling_ += ((started_ ? (s.lean - leaned_) / dt : 0) - rolling_) * (1 - std::exp(-dt / 0.06));  // most of it is the feet, which leanRate leaves out
+        leaned_ = s.lean;
+        const double hurry = cut * smooth((std::fabs(rolling_) - 0.6) / 1.4);
+        linking_ += (hurry - linking_) * (1 - std::exp(-dt / (hurry > linking_ ? 0.12 : 0.9)));
+        const double shape = toeing_ + heeling_, tall = linking_ * smooth(1 - std::fabs(lean) / 0.45);
+        // Slow, nobody bothers to bend: they lean over nearly straight. Fast and deep they sit low, unless they are in a hurry.
+        const double sits = 0.02 + low * (0.28 - 0.06 * toeing_ - 0.10 * linking_);
+        crouch += (sits + clamp(press * 0.12, -0.05, 0.26) - crouch) * std::min(1.0, shape) * (0.8 + 0.15 * linking_);
+        crouch += (0.08 - crouch) * 0.85 * tall;
         crouch += 0.27 * (1 - 0.4 * low) * s.coil;  // down for a jump, and straight again as the legs push
         const double height = 0.95 - crouch;
 
@@ -340,6 +358,9 @@ private:
         f.hips = {0.03 * ahead * pace, std::sin(hipLean) * height - 0.04 - 0.15 * heel - 0.05 * crouch + 0.05 * toe, std::cos(hipLean) * height};
         f.hipsForward = lean * 0.85 + 0.12 + 1.1 * crouch + 0.06 * low + 0.10 * heel - 0.22 * toe;
         f.chestForward = 0.10 + 1.0 * crouch - 0.10 * low - lean * 0.45 + 0.30 * heel - 0.16 * toe;
+        f.hips.y += 0.09 * toeing_;
+        f.hipsForward += (lean * 0.95 + 0.10 - f.hipsForward) * 0.9 * toeing_;
+        f.chestForward += (0.06 - f.chestForward) * 0.8 * toeing_ - 0.14 * heeling_;
         f.hipsSide = 0.05 * ahead * pace;
         f.chestSide = 0.05 * ahead * pace - 0.10 * ahead * scrape;
         f.knees = 0.35 + 0.10 * low + 0.2 * heel - 0.12 * toe;
@@ -422,6 +443,12 @@ private:
             }
             if (s.airborne && tune.airTwist > 0) h.z -= 0.34 * clamp(std::fabs(s.shifty) / tune.airTwist, 0, 1);  // low when wound against the board, or one stands up behind the head
             if (!s.airborne) h = h + Vec3{which * 0.04, -0.06, -0.10} * s.coil;  // back and down, ready to swing up
+            // In linked turns they balance the body like a pole. Heel side the front arm is out behind at the height of the
+            // shoulder and the back one reaches over the toes; toe side the front hand comes down across the knees and the
+            // back one goes up.
+            const double swings = 0.25 * low + 0.75 * linking_;
+            h = h + ((front ? Vec3{which * 0.58, 0.06, 0.00} : Vec3{which * 0.44, 0.36, -0.20}) - h) * (heeling_ * swings);
+            h = h + ((front ? Vec3{which * 0.30, 0.38, -0.36} : Vec3{which * 0.50, 0.30, 0.16}) - h) * (toeing_ * swings);
             const double phase = swing_ + (i ? 2.7 : 0), circle = std::cos(phase), high = std::sin(phase);  // one arm up as the other comes down
             h = h + Vec3{which * 0.10, 0.09 * circle, 0.26 + 0.12 * high} * (shaken * (1 - std::fabs(topple_)));
             const Vec3 circling = topple_ > 0 ? Vec3{which * (0.36 + 0.05 * high), 0.30 + 0.24 * circle, 0.12 + 0.32 * high}
@@ -438,7 +465,7 @@ private:
         f.chestForward += 0.10 * sway;
         f.chestSide += 0.08 * shaken * std::cos(swing_ * 0.6);
         f.hips.y += -0.035 * sway - 0.17 * forward + 0.06 * backward;
-        f.hips.z -= 0.04 * forward;
+        f.hips.z -= (shaped ? 0.09 : 0.04) * forward;  // down as well, or the boots would not let them go back from so tall a stance
         f.hipsForward += 0.35 * forward;
         f.chestForward += 0.35 * forward + 0.22 * backward + 0.15 * guard;
         f.headForward += topple_ > 0 ? -0.25 * forward : 0.6 * guard;  // eyes up going forward, chin in going back
