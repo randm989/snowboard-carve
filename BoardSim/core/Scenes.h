@@ -341,6 +341,9 @@ public:
         if (!on() || !held_ || !shot_ || stage.figures.empty() || !stage.course) {
             if (on()) return game;
             if (leaving_ <= 0 || !seen_ || length(was_.eye - game.eye) > 25) { seen_ = false; return game; }
+            // Straight back, unless that leads through somebody. Then it cuts, and that is settled at the start.
+            if (!back_) for (const Figure& f : stage.figures) if (passes(was_.eye, game.eye, f.pos + Vec3{0, 0, 1}) < 1.5) { seen_ = false; return game; }
+            back_ = true;
             return between(was_, game, ease(1 - leaving_ / leaveFor));
         }
         const double k = moving_ > 0 ? ease(moveAge_ / moving_) : 1;
@@ -348,13 +351,14 @@ public:
         const double low = stage.course->height(was_.eye.x, was_.eye.y) + 0.35;
         if (stage.course->paths.empty() && was_.eye.z < low) was_.eye.z = low;
         seen_ = true;
+        back_ = false;
         return was_;
     }
 
 private:
     static constexpr double leaveFor = 0.9;
     const Scene* scene_ = nullptr;
-    bool held_ = true, shot_ = false, seen_ = false;
+    bool held_ = true, shot_ = false, seen_ = false, back_ = false;
     size_t at_ = 0;
     double clock_ = 0, ever_ = 0, letters_ = 0, rest_ = 0, done_ = 0, cameAt_ = 0, blip_ = 0, pitch_ = 1, leaving_ = 0;
     int sounded_ = 0;
@@ -391,6 +395,12 @@ private:
         }
         const Speaker* s = scenes().speaker(name);
         pitch_ = s ? s->pitch : 1;
+    }
+    // How near the straight way from one place to another comes to a third.
+    static double passes(const Vec3& from, const Vec3& to, const Vec3& by) {
+        const Vec3 way = to - from;
+        const double k = std::max(0.0, std::min(1.0, dot(by - from, way) / std::max(1e-9, dot(way, way))));
+        return length(from + way * k - by);
     }
     static View between(const View& a, const View& b, double k) {
         const auto mid = [k](const Vec3& p, const Vec3& q) { return p + (q - p) * k; };

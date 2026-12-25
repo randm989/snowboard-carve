@@ -143,6 +143,23 @@ int main(int argc, char** argv) {
     CHECK(brief.settling(), "names wait while the picture goes back to the ride");
     brief.update(1);
     CHECK(!brief.settling(), "and only as long as that takes");
+    const auto leave = [&](const Vec3& to) {  // where the picture is just after a skip, with the game's camera there
+        const auto stage = ui::GameUi::stageOf(set.view());
+        const ScenePlayer::View there{to, to + Vec3{1, 0, 0}, {0, 0, 1}, 60, 0};
+        brief.start(*scenes().find("loser-buys", Scene::Before));
+        brief.update(1.0 / 60);
+        const Vec3 eye = brief.through(there, stage).eye;
+        brief.stop();
+        brief.update(1.0 / 60);
+        return std::make_pair(length(brief.through(there, stage).eye - eye), length(brief.through(there, stage).eye - to));
+    };
+    const auto stage = ui::GameUi::stageOf(set.view());
+    const auto ana = std::find_if(stage.figures.begin(), stage.figures.end(), [](const auto& f) { return f.name == "Ana"; });
+    brief.start(*scenes().find("loser-buys", Scene::Before));
+    brief.update(1.0 / 60);
+    const Vec3 eye = brief.through(game, stage).eye, chest = ana->pos + Vec3{0, 0, 1};
+    CHECK(leave(eye + (eye - chest) * 0.5).first < 0.1, "with a clear way back the picture glides");
+    CHECK(leave(chest + (chest - eye) * 0.5).second < 1e-9, "with somebody in the way it cuts");
     step(90);
     CHECK(length(menu.through(game, set.view()).eye - game.eye) < 1e-6, "and the picture is the ride's own again");
     Snow snow;
