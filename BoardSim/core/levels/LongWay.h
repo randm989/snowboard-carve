@@ -95,7 +95,7 @@ inline Layout longWay() {
                   {1540, "The old road", "Road ahead. Stay low and soak it up."},
                   {1760, "Three ways down", "Trees left, creek right, or keep cruising."},
                   {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
-                  {2890, "The step", "It drops off here. Set an edge and ride it out."},
+                  {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
                   {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
     return l;
 }

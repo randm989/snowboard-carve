@@ -13,6 +13,7 @@
 // `think` does the same work a few replays at a time, for a host that cannot spare the frame.
 #pragma once
 #include "Courses.h"
+#include "Helper.h"
 #include "Lessons.h"
 #include "StickLean.h"
 #include <string>
@@ -41,6 +42,7 @@ struct Glimpse {
 class Coach {
 public:
     bool goofy = false;
+    int level = Helper::Expert;  // advice is only about what the player does for themselves
     Device device = Device::Keyboard;
     const StickLean* stick = nullptr;  // which way the stick leans; without it, sideways is across the board
 
@@ -63,7 +65,7 @@ public:
     // Up to `replays` replays of about 2.5 s each. True once the advice is ready.
     bool think(const Course& course, const Tuning& tune, int replays = 4) {
         // Nothing the rider does with their balance would have moved the tree or softened the drop.
-        if (!fallen_ || end_.fall == Fall::Crumpled || end_.fall == Fall::Collided || held() < 0.3 / dt_) done_ = true;
+        if (!fallen_ || end_.fall == Fall::Crumpled || end_.fall == Fall::Collided || held() < 0.3 / dt_ || level == Helper::Beginner) done_ = true;
         for (; !done_ && replays > 0; --replays) {
             if (advice_.kind == Advice::None) look(course, tune);
             else later(course, tune);
@@ -116,6 +118,7 @@ private:
     // earlier wobble set the fall up, but it reads as nonsense, so it is never given.
     bool sensible(int kind) const {
         const double down = end_.lean > 0 ? 1 : -1, way = kind % 2 ? 1 : -1;
+        if (kind > 1 && kind < 4 && level != Helper::Expert) return false;
         if (kind == 4) return end_.fall != Fall::OverEdged;
         if (kind < 2) return way != down;
         return end_.fall == Fall::CaughtEdge ? way != down : way == down;
@@ -150,7 +153,7 @@ private:
         }
         if (kind_ != both) kind_ = 0;
         if (++size_ < sizeCount) return;
-        if (kind_ == both) done_ = true;
+        if (kind_ == both || level != Helper::Expert) done_ = true;
         else { kind_ = both; size_ = 0; }
     }
 

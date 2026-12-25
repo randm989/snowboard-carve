@@ -26,8 +26,8 @@ inline Layout frost() {
         {358, 404, -22, 18, ice, 0.65, 6}, {347, 364, 0, 16, ice, 0.4, 6}, {368, 384, 14, 27, ice, 0.6, 5}, {400, 420, -24, -8, ice, 0.5, 6}, {380, 396, -34, -18, ice, 0.6, 5}};
     for (double x : {82, 152, 242, 352}) l.gate(x);  // the ice is faint from far off, so poles stand where it begins
     l.sections = {{0, "Firm snow", "Ice starts at the poles. Finish your turn before you hit it."},
-                  {120, "Flat across", "Ease the board almost flat and just let it glide over."},
-                  {215, "Icy corner", "A touch of edge and a light lean. The bank does the rest."},
+                  {120, "Flat across", "Ease the board almost flat and just let it glide over.", "Point it straight and just let it glide over."},
+                  {215, "Icy corner", "A touch of edge and a light lean. The bank does the rest.", "Steer gently. The bank does the rest."},
                   {320, "Long ice", "Get your turn done on the snow. Then just ride it out."}};
     return l;
 }

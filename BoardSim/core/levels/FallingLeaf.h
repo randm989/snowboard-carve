@@ -22,9 +22,9 @@ inline Layout fallingLeaf() {
     thicket(56, 1); thicket(108, -1); thicket(158, 1); thicket(187, -1); thicket(211, 1);
     for (double x : {14.0, 66.0, 122.0}) l.gate(x);
     l.sections = {{0, "Get across", "Get the board across the hill before it gets steep."},
-                  {14, "Side-slip", "Stand on the uphill edge. Ease off to slide, press it to slow."},
-                  {64, "Drift right", "Same edge. Point the right end of the board slightly downhill."},
-                  {120, "Falling leaf", "Same edge. Point one end slightly downhill, then the other."}};
+                  {14, "Side-slip", "Stand on the uphill edge. Ease off to slide, press it to slow.", "Stay sideways. Ease off to slide, hold it to slow."},
+                  {64, "Drift right", "Same edge. Point the right end of the board slightly downhill.", "Ease off a little and drift to the right."},
+                  {120, "Falling leaf", "Same edge. Point one end slightly downhill, then the other.", "Drift one way, then the other."}};
     return l;
 }
 

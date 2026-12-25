@@ -46,7 +46,7 @@ inline Layout bigPark() {
     l.sections = {{0, "Jumps right, boxes left", "Check your speed early, then stay quiet over the lip."},
                   {92, "Up onto the box", "Left: pop up, land flat. Middle: a rail. Right: a longer jump."},
                   {180, "The big one", "Carry your speed. Clear the second poles, land on the slope."},
-                  {302, "Dropping into the pipe", "The hill leans left. Hold an edge and line it up."},
+                  {302, "Dropping into the pipe", "The hill leans left. Hold an edge and line it up.", "The hill leans left. Steer against it and line it up."},
                   {372, "The pipe", "Cross the flat bottom, ride up, turn on the wall."}};
     return l;
 }

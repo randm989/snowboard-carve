@@ -95,7 +95,8 @@ struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
 struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
 // Something to tell the rider when they pass x.
-struct Section { double x; const char* name; const char* hint; };
+// `steer` takes the place of a hint about edges for a player whose edges look after themselves (Helper.h).
+struct Section { double x; const char* name; const char* hint; const char* steer = nullptr; };
 // Dynamite in the snow, which goes off when a rider comes near; see Blasts.h. It leaves a crater `radius` wide from the
 // middle to the rim and about `depth` deep. With `through` above 0 it stands against a wall of snow instead and blows a
 // hole in that, twice `radius` wide, whose far end is at x = through. The ground there is what `heaped` left out.
