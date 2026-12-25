@@ -892,7 +892,7 @@ private:
         const board::LessonView* l = lesson(ride);
         const board::MissionView* m = mission(ride);
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
-        if (settings.view != Settings::Nothing) drawNames(ride);
+        if (settings.view != Settings::Nothing && !tale_.settling()) drawNames(ride);
         written_.clear();
         if (settings.view != Settings::Nothing) drawBleed(ride, learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
@@ -900,7 +900,6 @@ private:
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m);
-        if (radio_.saying()) drawSpeech(radio_, true);
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
@@ -938,6 +937,12 @@ private:
         else if (m && ended_ > 0) drawMissionEnd(*m, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7 && !ride.state->rising) drawFall(ride);
+
+        if (!radio_.saying()) return;
+        // Last, to stand on top of a card that has the bottom of the picture.
+        double foot = 700;
+        for (const Row& a : written_) if (a.y > 360 && a.x < 24 + 118 + 14 + 330) foot = std::min(foot, a.y - 12);
+        drawSpeech(radio_, true, foot + (700 - foot) * (1 - rise(fallen_, 0.8, 1.05)));
     }
 
     static Color dyeOf(int color) { const float* c = scarf::of(color).shown; return {c[0], c[1], c[2], 1}; }
@@ -2000,13 +2005,13 @@ private:
     }
 
     // Somebody's words, with their face beside them. `small` is for a ride: in the corner, clear of the rider, and it goes by itself.
-    void drawSpeech(const board::ScenePlayer& p, bool small) {
+    void drawSpeech(const board::ScenePlayer& p, bool small, double foot = 690) {
         const board::Scene::Beat& b = *p.saying();
         const board::Speaker* who = board::scenes().speaker(b.who);
         if (!who) return;
         const bool right = p.onRight() && !small;
         const double in = rise(p.here(), 0, 0.22), face = small ? 118 : 206, size = small ? 18 : 25, wide = small ? 330 : std::min(c_.width - 2 * 48 - face - 14, 800.0), tall = small ? 104 : 172;
-        const double all = face + 14 + wide, left = small ? 24 : (c_.width - all) / 2, foot = small ? 700 : 690, slide = (1 - in) * (right ? 40 : -40);
+        const double all = face + 14 + wide, left = small ? 24 : (c_.width - all) / 2, slide = (1 - in) * (right ? 40 : -40);
         const double fx = (right ? left + wide + 14 : left) + slide, fy = foot - face, bx = right ? left : left + face + 14, by = foot - tall;
         const Color name = who->scarf >= 0 ? dyeOf(who->scarf) : ink;
         sheet(bx, by, wide, tall, in);
