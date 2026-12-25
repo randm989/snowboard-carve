@@ -51,6 +51,14 @@ public:
     double wider = 14;         // degrees more at full speed
     double nearer = 0.10;      // share of the height and distance given up for it
     double aloft = 0.24;       // where the board may stand at most in a jump: higher in the picture, with all of it and the landing in view
+    // The lens from top to bottom, in degrees, for a picture of this shape (width / height). Half a screen is too narrow to
+    // see where a turn leads, or so wide that the sides are stretched. Ordinary screens keep what they have.
+    static double lens(double degrees, double aspect) {
+        const double half = std::tan(degrees * 3.14159265358979 / 360);
+        const double narrow = 1.25, wide = 2.4;
+        const double k = aspect < narrow ? std::pow(narrow / std::max(0.3, aspect), 0.6) : aspect > wide ? wide / aspect : 1;
+        return std::atan(half * k) * 360 / 3.14159265358979;
+    }
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.

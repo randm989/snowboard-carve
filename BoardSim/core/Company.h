@@ -82,11 +82,12 @@ public:
         return at;
     }
 
-    // A packet from somebody. `who` is a small number that stays theirs.
-    void receive(int who, const uint8_t* data, size_t size, double now) {
+    // A packet from somebody. `who` is a small number that stays theirs. `beside`: they ride on this same computer.
+    void receive(int who, const uint8_t* data, size_t size, double now, bool beside = false) {
         const auto f = all_.find(who);
         Member& m = f != all_.end() ? f->second : all_[who];
         if (f == all_.end()) { m.outfit = clothes(who); const auto d = dyes_.find(who); m.outfit.scarf = d != dyes_.end() ? d->second : -1; }
+        if (beside) m.ride.tune.beside();
         m.ride.receive(data, size, now);
     }
 

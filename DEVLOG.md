@@ -198,6 +198,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (`0db0efd`). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (`575f91a`).
 
+Split screen came from the same code. Showing two views in one game would have meant taking apart everything that exists once per game: the snow near the board, the mountain being built, the materials, the menus. So the second half of the screen is a second copy of the game, joined to the first like a friend online, but through shared memory. That way each player has their own pace and menus, and two people on one computer can ride with others elsewhere. The price is loading and keeping everything twice. The first player must have a controller, since one keyboard has too few keys for two.
+
 ## 13. Snow with depth
 
 **What.** The board now rides on the tracks that others left (`bd8e0fc`). Crossing a carve bumps the rider's weight and tips the board, and in deep snow a trench is quicker to follow. Tracks look like dents too, with a shaded wall, a lit wall and torn lumps along the edge.

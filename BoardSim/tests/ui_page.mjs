@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, moments, falls, missions, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -449,6 +449,22 @@ if (asked('sizes')) for (const [width, height] of [[1024, 768], [2560, 1080]]) {
   await ride(next, ...LEAN_OVER); await step(next, 100); await tap(next, 2); await shot(next, 'fall' + size);
   await tap(next, 12, 1); await step(next, 100); await shot(next, 'ride' + size);
   await next.close();
+}
+
+// Half a screen each, side by side and one above the other.
+if (asked('halves')) for (const [width, height] of [[800, 900], [1600, 450]]) for (const half of [1, 2]) {
+  const size = `-half${half}-${width}x${height}`, page = await open({ width, height, hash: `&course=3&friends=1&half=${half}` });
+  if (half === 2) {
+    await step(page, 40); await shot(page, 'skill' + size); await press(page, 'Enter', 40); await shot(page, 'stance' + size); await press(page, 'Enter', 40);
+  }
+  await step(page, 200); await shot(page, 'ride' + size);
+  await press(page, 'Escape', 40); await shot(page, 'pause' + size);
+  const rows = half === 1 ? 3 : 2;
+  await down(page, rows); await press(page, 'Enter', 40); await shot(page, 'friends' + size);
+  await press(page, 'Escape', 20); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
+  await press(page, 'Escape', 20); await press(page, 'Escape', 20);
+  if (half === 1) { await press(page, 'Escape', 30); await down(page, 2); await press(page, 'Enter', 60); await shot(page, 'map' + size); }
+  await page.close();
 }
 
 for (const [name, r] of Object.entries(RIDES)) {

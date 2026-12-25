@@ -11,7 +11,7 @@ public class SnowboardCarve : ModuleRules
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
-			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib" }); // the PS5 controller
+			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib", "xinput.lib" }); // PS5 and Xbox controllers
 			PrivateDependencyModuleNames.Add("SteamShared"); // riding with friends
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}

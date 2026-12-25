@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <cfgmgr32.h>
 #include <hidsdi.h>
+#include "PairWindows.h"
 #include "Windows/HideWindowsPlatformTypes.h"
 #undef near // windows.h makes these words vanish from every file compiled after this one
 #undef far
@@ -88,8 +89,10 @@ struct FDualSensePad::FDevice
 		}
 	}
 
-	static HANDLE Open(bool& bIsOlder)
+	/** The one with this number, or with less than 0 the first. Skipped counts those before it. */
+	static HANDLE Open(int32 Number, bool& bIsOlder, int32& Skipped)
 	{
+		Skipped = 0;
 		GUID Hid;
 		HidD_GetHidGuid(&Hid);
 		ULONG Length = 0;
@@ -114,7 +117,7 @@ struct FDualSensePad::FDevice
 			{
 				continue;
 			}
-			if (IsPad(File, bIsOlder))
+			if (IsPad(File, bIsOlder) && (Number < 0 || Skipped++ == Number))
 			{
 				return File;
 			}
@@ -148,20 +151,82 @@ struct FDualSensePad::FDevice
 	}
 };
 
-namespace
+/** The controller answers whoever asks, so leave it alone while another window is in front. */
+bool FDualSensePad::IsGameInFront() const
 {
-	/** The controller answers whoever asks, so leave it alone while another window is in front. */
-	bool IsGameInFront()
+	DWORD Process = 0;
+	GetWindowThreadProcessId(GetForegroundWindow(), &Process);
+	return Process == GetCurrentProcessId() || pairwindows::isInFront(Beside);
+}
+
+TArray<int32> FDualSensePad::List()
+{
+	TArray<int32> All;
+	bool bOlder = false;
+	int32 Count = 0;
+	FDevice::Open(MAX_int32, bOlder, Count); // finds none, but counts them
+	for (int32 Index = 0; Index < FMath::Min(Count, Xbox); ++Index)
 	{
-		DWORD Process = 0;
-		GetWindowThreadProcessId(GetForegroundWindow(), &Process);
-		return Process == GetCurrentProcessId();
+		All.Add(Index);
 	}
+	pairwindows::Pad Any;
+	for (int32 Index = 0; Index < XUSER_MAX_COUNT; ++Index)
+	{
+		if (pairwindows::readPad(Index, Any))
+		{
+			All.Add(Xbox + Index);
+		}
+	}
+	return All;
+}
+
+void FDualSensePad::ReadXbox(double DeltaSeconds)
+{
+	Wait -= DeltaSeconds;
+	pairwindows::Pad Now;
+	if (!bXbox && Wait > 0.0)
+	{
+		return; // asking after one that is not there takes Windows long
+	}
+	const uint32 Before = Pad.buttons;
+	Pad = dualsense::Pad();
+	bXbox = pairwindows::readPad(Which - Xbox, Now);
+	if (!bXbox)
+	{
+		Wait = 2.0;
+		return;
+	}
+	if (!IsGameInFront())
+	{
+		return;
+	}
+	Pad.leftX = Now.LeftX;
+	Pad.leftY = -Now.LeftY; // down is positive there
+	Pad.rightX = Now.RightX;
+	Pad.rightY = -Now.RightY;
+	Pad.l2 = Now.LeftTrigger;
+	Pad.r2 = Now.RightTrigger;
+	constexpr uint32 Same[][2] = {{XINPUT_GAMEPAD_A, dualsense::Cross}, {XINPUT_GAMEPAD_B, dualsense::Circle}, {XINPUT_GAMEPAD_X, dualsense::Square}, {XINPUT_GAMEPAD_Y, dualsense::Triangle},
+		{XINPUT_GAMEPAD_DPAD_UP, dualsense::Up}, {XINPUT_GAMEPAD_DPAD_DOWN, dualsense::Down}, {XINPUT_GAMEPAD_DPAD_LEFT, dualsense::Left}, {XINPUT_GAMEPAD_DPAD_RIGHT, dualsense::Right}, {XINPUT_GAMEPAD_START, dualsense::Options}};
+	for (const auto& Each : Same)
+	{
+		Pad.buttons |= Now.Buttons & Each[0] ? Each[1] : 0u;
+	}
+	Pressed = Pad.buttons & ~Before;
 }
 
 void FDualSensePad::Read(double DeltaSeconds)
 {
 	Pressed = 0;
+	if (Which >= Xbox)
+	{
+		ReadXbox(DeltaSeconds);
+		return;
+	}
+	if (Which < 0 && Which != First)
+	{
+		return;
+	}
 	if (!Device)
 	{
 		Wait -= DeltaSeconds;
@@ -171,7 +236,8 @@ void FDualSensePad::Read(double DeltaSeconds)
 		}
 		Wait = 2.0;
 		bool bOlder = false;
-		const HANDLE File = FDevice::Open(bOlder);
+		int32 Skipped = 0;
+		const HANDLE File = FDevice::Open(Which, bOlder, Skipped);
 		if (File == INVALID_HANDLE_VALUE)
 		{
 			return;
@@ -206,6 +272,16 @@ void FDualSensePad::Read(double DeltaSeconds)
 
 void FDualSensePad::Send(const board::TriggerForce& Left, const board::TriggerForce& Right, double Heavy, double Light)
 {
+	if (bXbox)
+	{
+		const bool bFront = IsGameInFront();
+		const double Hard = bFront ? Heavy + 2.0 * Light : 0.0;
+		if (Hard != Shaken) // each time takes Windows a moment
+		{
+			Shaken = Hard;
+			pairwindows::shakePad(Which - Xbox, bFront ? Heavy : 0.0, bFront ? Light : 0.0);
+		}
+	}
 	if (Device)
 	{
 		uint8 Report[dualsense::outputSize] = {};
@@ -224,6 +300,12 @@ void FDualSensePad::Send(const board::TriggerForce& Left, const board::TriggerFo
 
 void FDualSensePad::Close()
 {
+	if (bXbox && Shaken != 0.0)
+	{
+		pairwindows::shakePad(Which - Xbox, 0.0, 0.0);
+	}
+	bXbox = false;
+	Shaken = 0.0;
 	if (Device)
 	{
 		uint8 Report[dualsense::outputSize] = {};
@@ -248,9 +330,22 @@ struct FDualSensePad::FDevice {};
 void FDualSensePad::Read(double) {}
 void FDualSensePad::Send(const board::TriggerForce&, const board::TriggerForce&, double, double) {}
 void FDualSensePad::Close() {}
+TArray<int32> FDualSensePad::List() { return {}; }
 
 #endif
 
 FDualSensePad::FDualSensePad() = default;
 FDualSensePad::~FDualSensePad() { Close(); }
-bool FDualSensePad::IsConnected() const { return Device.IsValid(); }
+bool FDualSensePad::IsConnected() const { return Device.IsValid() || bXbox; }
+
+void FDualSensePad::Choose(int32 InWhich)
+{
+	if (InWhich != Which)
+	{
+		Close();
+		Which = InWhich;
+		Wait = 0.0;
+		Pad = dualsense::Pad();
+		Pressed = 0;
+	}
+}
