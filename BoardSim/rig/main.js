@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, letter, speak, volume } from './sound.js';
+import { answer, hear, around, letter, music, speak, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -628,6 +628,7 @@ function advance(dt) {
   if (!paused && performance.now() > rumbleAt) { const [heavy, light] = doubles(sim.motors(), 2); if (heavy + light > 0.02) { rumble(heavy, light, 60); rumbleAt = performance.now() + 50; } }
   const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91);
   around(air, own); // the wind goes on behind a menu
+  music(doubles(sim.music(paused ? 1 : 0, own < 1 ? 1 : 0, dt), 3), tune => words(sim.musicFile(tune)), own);
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   { const pitch = sim.blip(); if (pitch) letter(pitch, own); }

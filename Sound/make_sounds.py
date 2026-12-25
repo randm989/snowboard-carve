@@ -186,20 +186,7 @@ def mountain():
         clack += (x >= at) * rng.uniform(0.6, 1) * np.exp(-y / 0.03) * (np.sin(2 * np.pi * 430 * y) + 0.5 * np.sin(2 * np.pi * 1170 * y) + 0.4 * shaped(len(x), band(500, 2500)))
     save('clack', far(clack, [(0.12, 0.15, 1200)]), 0.06)
 
-    # One plucked string, for the music. Ambience.h plays it faster or slower for the other notes.
-    x = t(5.0)
-    period = RATE / 293.66
-    whole = int(period - 0.5)  # the averaging below adds half a sample
-    late = period - 0.5 - whole
-    line = np.convolve(rng.uniform(-1, 1, whole + 2), np.ones(5) / 5, 'same')
-    string = np.zeros(len(x))
-    string[:len(line)] = line
-    for i in range(len(line), len(x)):
-        a = (1 - late) * string[i - whole] + late * string[i - whole - 1]
-        b = (1 - late) * string[i - whole - 1] + late * string[i - whole - 2]
-        string[i] = 0.9975 * 0.5 * (a + b)
-    string = through(string - string.mean(), band(120, 2600, 1)) * np.minimum(1, x / 0.004) * np.clip((5 - x) / 0.8, 0, 1)
-    save('pluck', far(string, [(0.09, 0.16, 1600), (0.21, 0.13, 1300), (0.37, 0.10, 1000), (0.61, 0.07, 800), (0.95, 0.04, 600)]), 0.07)
+    rng.uniform(-1, 1, 151)  # a sound that is gone took these; without them every sound below would change
 
     # Landings on deep snow and on something hard. Packed snow is 'landed'.
     x = t(0.7)

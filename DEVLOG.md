@@ -434,6 +434,13 @@ The full controls ask for three things at once: twist, lean and edge. The design
 - The first idea for Medium was an edge that follows the lean. That would have made it impossible to fall, since the edge would forgive every lean. It follows the turn instead, so leaning the wrong way still throws you.
 - Turning the board quickly threw the automatic rider at first. A person's body goes into the turn before the board comes round, and the helper had to learn that too.
 
+## Music
+
+The first music was a few plucked notes and then a long rest. The designer preferred the laid-back synthwave in a trailer cut for the game and asked for music like it. That track was measured, not copied: its tempo, its chords, how long it waits before the drums, how dark it is. Then five new tunes were written as code, notes and instruments both (`Sound/Music`). Claude can't hear them. It could only check the notes against the chords and the balance of low and high against the trailer's track. The designer liked them, two most of all, and "couldn't tell you why". Those two now play about 60% of the time.
+
+- A tune plays on through falls and restarts. In a game where you fall this often, music that began again each time would wear thin.
+- It drops by two thirds when you are about to lose an edge, so the board can be heard.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

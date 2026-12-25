@@ -3,7 +3,8 @@
 
 Laid-back synthwave: 84 to 104 BPM, minor keys, two bars to a chord, a drumless opening whose filter slowly
 lets go, long low bass notes, kick and snare taking turns, a sixteenth-note arpeggio, a melody that leaves gaps.
-Needs numpy, scipy and ffmpeg. Every track loops: play the .flac end to start.
+Needs numpy, scipy and ffmpeg. Every track loops: play the .wav end to start. For the game, copy those to
+SourceArt/Sound and run Sound/import_sounds.py. The .mp3 files are for listening.
 """
 import subprocess
 import sys
@@ -282,9 +283,10 @@ def write(name, folder):
     dither = np.random.default_rng(0).random(sound.shape) - 0.5
     wavfile.write(raw, SR, np.round(sound.T * 32767 + dither.T).astype(np.int16))
     tags = ["-metadata", f"title={name.replace('_', ' ').title()}", "-metadata", "album=Heelside"]
-    for args in (["-c:a", "flac", f"{name}.flac"], ["-b:a", "224k", f"{name}.mp3"]):
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, *tags, *args[:-1], folder / args[-1]], check=True)
-    raw.unlink()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, *tags, "-b:a", "224k", folder / f"{name}.mp3"], check=True)
+    small = folder / f"{name}.small.wav"  # for the game: nothing here goes above 11 kHz anyway
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-ar", "32000", "-map_metadata", "-1", "-fflags", "+bitexact", small], check=True)
+    small.replace(raw)
     return f"{name}: {sound.shape[1] / SR:.0f} s, highest peak before rounding {most:.2f}"
 
 
