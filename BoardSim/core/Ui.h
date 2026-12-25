@@ -45,14 +45,14 @@ public:
     }
 
     // As large as fits the rectangle, in its middle or against its left side. Without the painting it draws nothing and returns false.
-    bool painting(const std::string& name, double x, double y, double w, double h, double strength = 1, Align align = Align::Centre) {
+    bool painting(const std::string& name, double x, double y, double w, double h, double strength = 1, Align align = Align::Centre, bool flip = false) {
         const auto found = paintings().find(name);
         if (found == paintings().end()) return false;
         const double wide = std::min(w, h * found->second), tall = wide / found->second;
         if (align == Align::Centre) x += (w - wide) / 2;
         y += (h - tall) / 2;
         hung.push_back({list.size(), name});
-        quad({x, y}, {x + wide, y}, {x + wide, y + tall}, {x, y + tall}, 0, 0, atlasSize, atlasSize, fade({1, 1, 1, 1}, strength));
+        quad({x, y}, {x + wide, y}, {x + wide, y + tall}, {x, y + tall}, flip ? atlasSize : 0, 0, flip ? 0 : atlasSize, atlasSize, fade({1, 1, 1, 1}, strength));
         return true;
     }
 

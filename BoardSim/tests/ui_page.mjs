@@ -342,18 +342,20 @@ if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad',
 if (asked('missions')) {
   const page = await open();
   await step(page, 40); await down(page, 3); await press(page, 'Enter', 40); await shot(page, 'missions'); await down(page, 4);
-  let s = await press(page, 'Enter', 90); check(s.paused && s.mission.id === 4 && s.mission.time === 0 && s.course === 4, 'a mission is told before it starts'); await shot(page, 'mission-brief');
-  s = await press(page, 'Enter', 2); check(!s.paused, 'and then starts');
+  let s = await press(page, 'Enter', 90); check(s.paused && s.mission.id === 4 && s.mission.time === 0 && s.course === 4, 'a mission is told before it starts'); await shot(page, 'mission-scene');
+  const words = () => page.evaluate(() => rig.ui.text(rig.sim.sceneWords())), telling = () => page.evaluate(() => rig.sim.telling());
+  const first = await words(); await press(page, 'Enter', 40); await press(page, 'Enter', 40); check(await telling() && await words() !== first, 'its scene goes on line by line');
+  s = await press(page, 'Escape', 2); check(!s.paused && !await telling(), 'and can be skipped');
   await page.evaluate(() => rig.sim.rideItself(0)); await step(page, 120); await shot(page, 'mission-start');
-  s = await page.evaluate(() => { let s; for (let i = 0; i < 4000 && !(s = rig.step()).mission.passed && !s.mission.failed; i++); return s; });
-  check(s.mission.passed && s.mission.stars > 0, 'a good rider wins the race'); await step(page, 60); await shot(page, 'mission-done');
+  s = await page.evaluate(() => { let s; for (let i = 0; i < 6000 && !(s = rig.step()).mission.passed && !s.mission.failed; i++); return s; });
+  check(s.mission.passed && s.mission.stars > 0, 'a good rider wins the race'); await step(page, 60); check(await telling(), 'the end has its scene'); await shot(page, 'mission-end-scene'); await press(page, 'Escape', 60); check(!await telling(), 'which gives way to the result'); await shot(page, 'mission-done');
   check((await saved(page)).includes('mission.loser-buys=' + s.mission.stars), 'its stars are kept');
   s = await press(page, 'Space', 2); check(!s.paused && s.mission.id === 4 && s.mission.time < 0.1, 'Space rides it again, without the words');
   s = await ride(page, ...LEAN_OVER); await unplug(page); await step(page, 60); check(s.fall > 0 && !s.mission.failed, 'a fall does not end this one'); await shot(page, 'mission-fall');
   s = await press(page, 'Backspace', 2); check(s.mission.time < 0.1 && !s.fall, 'Backspace starts it again');
   // Down the list, one after the other.
   for (const i of [5, 6, 0, 1, 2, 3]) {
-    await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter', 5); await down(page, 1); await press(page, 'Enter', 90); await press(page, 'Enter', 2);
+    await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter', 5); await down(page, 1); await press(page, 'Enter', 90); await press(page, await telling() ? 'Escape' : 'Enter', 2);
     await page.evaluate(() => rig.sim.rideItself(0)); s = await step(page, 240); check(!s.paused && s.mission.id === i && s.mission.time > 3 && !s.mission.failed, `mission ${i + 1} runs`); await shot(page, 'mission-' + (i + 1));
   }
   await press(page, 'Escape'); await press(page, 'ArrowUp', 2); s = await press(page, 'Enter', 60); check(s.paused && s.mission.id < 0 && s.course === 1, 'the title brings the level back'); await shot(page, 'mission-left');

@@ -14,7 +14,7 @@ export again=; [ "${1:-}" = --all ] && { again=1; shift; }
 one() {
     local t=$1 began=$SECONDS key
     # What the compiler sees, comments and all the headers included, and the data that tests read.
-    key=$( { echo "$flags"; g++ --version; g++ $flags -E -P "BoardSim/tests/test_$t.cpp"; cat BoardSim/data/mountain.bin; } 2>/dev/null | sha256sum | cut -c1-32)
+    key=$( { echo "$flags"; g++ --version; g++ $flags -E -P "BoardSim/tests/test_$t.cpp"; cat BoardSim/data/mountain.bin BoardSim/data/scenes/*; } 2>/dev/null | sha256sum | cut -c1-32)
     if [ -z "$again" ] && [ "$(cat "$out/$t.passed" 2>/dev/null)" = "$key" ]; then echo "same    $t"; return; fi
     rm -f "$out/$t.passed"
     if ! g++ $flags "BoardSim/tests/test_$t.cpp" -o "$out/$t" > "$out/$t.txt" 2>&1; then echo "BROKEN  $t does not compile: $out/$t.txt"; return 1; fi

@@ -58,6 +58,7 @@ static double slope = 1;               // steepness of a free ride; a lesson has
 static int built = 0;                  // counts the courses made, so the page knows when to draw another
 static Vec3 facing;                    // where the camera starts from
 static ui::GameUi menu;
+static ui::RideView rideView();
 static RideCamera camera;
 static LiftRide lift;
 static rider::Animator besideMe;       // whoever shares the chair
@@ -197,8 +198,9 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
     camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
     lift.look(camera, sim.s.pos, *course, dt);
-    const Vec3 shake = blasts.shake(), eye = camera.eye + shake, target = camera.target + shake * 1.6;
-    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, camera.fov, camera.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, camera.thin, camera.overhead.x, camera.overhead.y, camera.overhead.z};
+    const ScenePlayer::View seen = menu.through({camera.eye, camera.target, camera.overhead, camera.fov, camera.roll}, rideView());  // a scene has its own
+    const Vec3 shake = blasts.shake(), eye = seen.eye + shake, target = seen.target + shake * 1.6;
+    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, seen.fov, seen.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, menu.telling() ? 0 : camera.thin, seen.overhead.x, seen.overhead.y, seen.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
@@ -807,6 +809,19 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     if (ride) menu.startRide(int(course->id) + 1, lessons.current());
 }
 EXPORT(uiMission) void uiMission(int i) { if (i >= 0 && i < Missions::count()) { chooseMission(i); menu.startMission(i); } }  // straight to one, past the title
+// The files of data/scenes, before the first ride: the name in words and then the text. Says what is wrong, or nothing.
+EXPORT(sceneFile) const char* sceneFile(int nameLength) {
+    static std::string said;
+    const std::string name = words.substr(0, size_t(nameLength)), text = words.substr(size_t(nameLength));
+    said = name == "cast" ? scenes().readCast(text) : scenes().read(name, text);
+    if (!said.empty()) said = name + ", " + said;
+    return said.c_str();
+}
+EXPORT(uiScene) void uiScene(int when) { menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
+EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
+EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
+// For films and tests: who is speaking in a scene and what of it is written, or nothing.
+EXPORT(sceneWords) const char* sceneWords() { static std::string said; said = menu.scene(); return said.c_str(); }
 // For films and tests: how it goes: number, passed, failed, stars, time; then what is said about it. And its own time of day, or below 0.
 EXPORT(mission) const double* missionNow() {
     const MissionView& m = errands.view();

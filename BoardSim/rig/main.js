@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, speak, volume } from './sound.js';
+import { answer, hear, around, letter, speak, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -570,9 +570,10 @@ function draw(s, dt) {
 }
 
 
-// #mission=4 goes straight to that one, once the mountain is here. #trail=2 starts on that trail, and &at=100 that many metres along it.
+// #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
+if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
@@ -627,13 +628,14 @@ function advance(dt) {
   if (now.settingsChanged) applySettings();
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
-  if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  if (paused) { hear(QUIET); draw(read(), sim.telling() ? dt : 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
   const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91), clock = performance.now();
   around(air, own); // the wind goes on behind a menu
   if (!paused && clock > rumbleAt && air[3] > 0.1) { rumble(0.3 * air[3], 0.1 * air[3], 120); rumbleAt = clock + 100; } // land on the move
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
+  { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }

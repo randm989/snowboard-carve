@@ -103,6 +103,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Engine;
 	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Treads;
 
+	/** One letter of somebody's words in a scene. */
+	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Blip;
+
 	/** One plucked note, the D above middle C at normal speed. */
 	UPROPERTY(Config, EditAnywhere, Category = "Music") TSoftObjectPtr<USoundBase> Pluck;
 };
@@ -144,6 +147,8 @@ public:
 	void SendToSpace(UAudioComponent* Heard, float Share = 1.0f);
 	/** What the other people are saying. Once a frame, behind a menu too, where they fall silent. */
 	void Speak(const board::Voices& Voices, bool bInMenu);
+	/** One letter of somebody's words in a scene, at this pitch. */
+	void PlayLetter(double Pitch);
 	/** How hard the ground shakes while the land changes its shape, 0 to 1. */
 	double GetShaking() const { return Around ? Around->shaking : 0.0; }
 	/** How loud everything is now, settings and mute included. */
@@ -169,6 +174,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Beds;  // in the order of Ambience::Bed
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Passers; // in the order of Ambience::passing, then the snowcats' engines and tracks
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
+	UPROPERTY() TObjectPtr<USoundBase> Letter;
 	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
 	UPROPERTY() TObjectPtr<USoundSubmix> Space;			   // what is sent here is answered by the place around the ride
 	UPROPERTY() TObjectPtr<USubmixEffectSpacePreset> Answers;

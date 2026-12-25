@@ -123,6 +123,7 @@ void URideSoundPlayer::BeginPlay()
 	{
 		Voices.Add(Voice->LoadSynchronous());
 	}
+	Letter = Set->Blip.LoadSynchronous();
 	check(Beds.Num() == board::Ambience::BedCount && Voices.Num() == board::Ambience::VoiceCount);
 
 	TArray<FSoftObjectPath> Lines;
@@ -311,6 +312,14 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 			Ringing.Add(Hit);
 		}
 		Loudest[Index] = 0.0;
+	}
+}
+
+void URideSoundPlayer::PlayLetter(double Pitch)
+{
+	if (Letter && GetVolume() > 0.0f)
+	{
+		UGameplayStatics::PlaySound2D(this, Letter, 0.45f * GetVolume(), static_cast<float>(Pitch));
 	}
 }
 

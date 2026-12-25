@@ -1,0 +1,29 @@
+# Placeholder, to show what a scene can do. Not the story.
+
+scene before
+fade in over=1.5
+shot around=180 up=4 away=9 fov=45 y=-0.05
+move over=9 around=140 up=8 away=6
+title Last Sweep
+wait 2.2
+Patrol: Sweep, this is base. You still up top?
+Patrol (worried): We're one rider short. Someone dipped into the trees below you and hasn't come out.
+shot ahead=6 around=0 up=16 away=13
+Patrol: You'll see their tracks from where you are. Stay on them.
+Patrol (worried): You've got maybe a minute and a half of light. Go.
+
+scene during after=14
+Patrol: Tracks still good? They cut left into the trees.
+
+scene during after=48
+Patrol (worried): Sun's about gone. Keep moving.
+
+scene after
+shot on=Sam around=160 up=8 away=4.5
+move over=7 around=130 away=3.6
+Sam (worried): Hello? Is someone there?
+Sam (happy): You found me! I ducked in for one quick lap, and then every tree looked the same.
+Patrol (happy): Good work, sweep. Bring them home.
+
+scene lost
+Patrol (worried): That's the light gone. Head on down. We'll go back in with headlamps.

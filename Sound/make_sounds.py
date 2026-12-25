@@ -292,6 +292,14 @@ def cats():
     save('treads', shaped(n, band(250, 1500, 1.5)) * bars + 0.7 * through(grains(n, 400, 0.02, 300, 2000, 0.5, 0), band(300, 2600)) * bars + 0.7 * shaped(n, band(500, 2600, 1.5)) * drift(n, 30, 0.3), 0.13)
 
 
+def letters():
+    """One letter of somebody speaking in a scene: a soft brush handle on paper, short enough to come fifteen times a second."""
+    n = int(RATE * 0.07)
+    y = np.arange(n) / RATE
+    x = np.exp(-y / 0.014) * (np.sin(2 * np.pi * 340 * y) + 0.45 * np.sin(2 * np.pi * 690 * y) * np.exp(-y / 0.006)) + 0.25 * np.exp(-y / 0.004) * shaped(n, band(700, 3000))
+    save('blip', x * np.minimum(1, y / 0.001) * np.minimum(1, (y[-1] - y) / 0.01), 0.09)
+
+
 def quakes():
     """A mountain on the move: the blow as it lets go, and the ground shaking under it. Most of it is lower than small
     speakers reach, so both carry some grit an octave or two up, where those still hear it."""
@@ -330,3 +338,5 @@ rng = np.random.default_rng(37)
 quakes()
 rng = np.random.default_rng(37)
 blast()
+rng = np.random.default_rng(41)
+letters()

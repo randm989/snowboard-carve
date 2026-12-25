@@ -13,6 +13,7 @@
 #include "Missions.h"
 #include "RideCamera.h"
 #include "Scarves.h"
+#include "Scenes.h"
 #include "TrailMap.h"
 #include "Trials.h"
 #include "Ui.h"
@@ -187,7 +188,25 @@ public:
     int lesson() const { return lesson_; }
     int mission() const { return mission_; }  // the one being ridden, or -1
     // Straight to a mission, without the title. The host has it standing already.
-    void startMission(int i) { mission_ = i; lesson_ = -1; begun(); under_.clear(); show(Brief); }
+    void startMission(int i) { mission_ = i; lesson_ = -1; begun(); under_.clear(); openMission(); }
+    // For looking at one scene of a mission that stands ready, without playing up to it.
+    void startScene(board::Scene::When when) { if (const board::Scene* s = board::scenes().find(missionNow().key, when)) { ready(); if (when == board::Scene::During) radio_.start(*s); else tellNow(*s); } }
+
+    // A scene holds the ride still like a menu, but the people breathe and look about, so the host goes on drawing them.
+    bool telling() const { return screen_ == Telling && coming_ <= 0; }
+    // What to see the hill through, given the ride's own camera. Once a frame, whether a scene is on or not.
+    board::ScenePlayer::View through(const board::ScenePlayer::View& game, const RideView& ride) { return tale_.through(game, stageOf(ride)); }
+    static board::ScenePlayer::Stage stageOf(const RideView& ride) {
+        board::ScenePlayer::Stage s;
+        s.course = ride.course;
+        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
+        if (const board::MissionView* m = mission(ride)) for (const auto& p : m->people) s.figures.push_back({p.name, p.pos, p.vel});
+        return s;
+    }
+    // Who is speaking and what of it is written so far, for tests.
+    std::string scene() const { const board::ScenePlayer& p = screen_ == Telling ? tale_ : radio_; return p.saying() ? p.saying()->who + ": " + p.saying()->words.substr(0, p.letters()) : ""; }
+    // The pitch of a letter's sound to play now, or 0.
+    double blip() const { return screen_ == Telling ? tale_.blip() : screen_ == Ride ? radio_.blip() : 0; }
     // Where a free ride on the mountain starts, as picked on the map. The host puts the rider there on every restart.
     const board::Mountain::Drop* drop() const { return onMountain() && drop_.trail >= 0 && size_t(drop_.trail) < board::theMountain().trails.size() ? &drop_ : nullptr; }
     void dropAt(int trail, int point) { drop_ = {trail >= 0 ? board::theMountain().trails[size_t(trail)].name : "", trail, point}; }
@@ -267,7 +286,7 @@ public:
     }
 
 private:
-    enum Screen { Film, Title, Lessons, Options_, Keys, Pause, Friends, Skill, Stance, How, Map, Notice, Where, News, Group, Errands, Brief, Ride, ScreenCount };
+    enum Screen { Film, Title, Lessons, Options_, Keys, Pause, Friends, Skill, Stance, How, Map, Notice, Where, News, Group, Errands, Brief, Telling, Ride, ScreenCount };
     static constexpr int actions = int(Action::ActionCount);
 
     Canvas c_;
@@ -284,6 +303,10 @@ private:
     std::string refused_;              // why the last key was not taken
     int course_ = 1, lesson_ = -1;     // what is being ridden
     int mission_ = -1;                 // or this one, in place of either
+    board::ScenePlayer tale_, radio_;  // a scene that has the screen, and words during a ride
+    bool spoken_ = false;              // this ride's end had its scene, so the card has only the result
+    std::vector<const board::Scene*> heard_;   // since this mission was picked; trying it again does not bring them back
+    const board::Scene* due_ = nullptr;        // comes in a moment, before the card
     bool told_ = false;                // has read that a gamepad is the way to play
     bool greeted_ = false;             // that has been seen to since the game started
     bool met_ = false;                 // has ridden before; until then the title offers to teach
@@ -315,6 +338,7 @@ private:
     std::vector<Row> written_;         // where the last picture of the ride had words, which names keep clear of
 
     // The ride as last seen.
+    board::Vec3 from_;                 // where the mission began
     board::Vec3 at_;                   // where the player is now
     board::State seen_;                // from before a fall, so the reading that led to it stays up
     board::Input seenInput_;
@@ -379,8 +403,12 @@ private:
     void begun() { met_ = greeted_ = true; starting_ = false; tumbles_ = 0; bound_ = 0; }
     const board::Mission& missionNow() const { return board::missions()[size_t(std::max(0, mission_))]; }
     int missionStars(int i) const { return int(record("mission.", board::missions()[size_t(i)].key)); }
+    // The mission's first scene, or without one a sheet with its words.
+    void openMission() { heard_.clear(); radio_.stop(); due_ = nullptr; if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
+    void tellNow(const board::Scene& s) { heard_.push_back(&s); radio_.stop(); tale_.start(s); show(Telling); }
+    bool heard(const board::Scene& s) const { return std::find(heard_.begin(), heard_.end(), &s) != heard_.end(); }
     // Its words come first, over the hill, and the ride waits for them.
-    void rideMission(int i, Commands& out) { drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; chosen_[Errands] = i; begun(); ready(); show(Brief); out.mission = i; }
+    void rideMission(int i, Commands& out) { drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; chosen_[Errands] = i; begun(); ready(); openMission(); out.mission = i; }
     void rideCourse(int number, Commands& out) { mission_ = -1; drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; }
     void rideLesson(int i, Commands& out, int bound = 0) { mission_ = -1; lesson_ = i; pick(Lessons, i); begun(); bound_ = bound; ready(); out.lesson = i; out.settingsChanged = true; }
 
@@ -781,6 +809,7 @@ private:
             }
         }
         ended_ = over ? ended_ + dt : 0;
+        if (m) { if (runScenes(*m, s, dt)) return; } else radio_.stop();
 
         const board::Section* here = ride.course && !l && !m && !ride.lifted ? ride.course->sectionAt(s.pos.x) : nullptr;
         const int way = here ? ride.course->wayAt(s.pos.x, s.pos.y) : -1;
@@ -797,7 +826,7 @@ private:
         if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
 
         // A jump over the line is not a wish to start again.
-        const bool confirm = ended_ > 1 && ((in.pressed & Cross) || has(in, "SpaceBar")), onward = (in.pressed & Triangle) || has(in, "Enter");
+        const bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar")), onward = (in.pressed & Triangle) || has(in, "Enter");
         // Pressed, the rider gets up where they lie. Held, it is back to the spot or the start.
         const bool press = (in.pressed & Circle) || has(in, settings.keys[int(Action::Restart)].c_str());
         if (press) { holding_ = 1e-3; if (down && !s.rising) out.getUp = true; }
@@ -807,7 +836,7 @@ private:
         else if (!(in.held & Cross) && !in.jumping) jump_ = false;
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
-        if (over && ended_ > 0.4 && onward) {
+        if (over && ended_ > 0.4 && onward && !due_) {
             if (m && m->passed) { rideMission((mission_ + 1) % board::Missions::count(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
@@ -823,6 +852,29 @@ private:
         if (turn) { nextCamera(turn); cameraSince_ = 0; out.settingsChanged = true; }
         if (out.restart || out.back || down) jump_ = false;
         if (out.restart || out.back) { fallen_ = ended_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); riding_ = std::max(riding_, 4.5); }  // the name is known by now, and a hint can come at once
+    }
+
+    // Scenes on the way and at the end. True when one has just taken the screen.
+    bool runScenes(const board::MissionView& m, const board::State& s, double dt) {
+        const bool over = m.passed || m.failed;
+        if (m.time < 0.1) { from_ = s.pos; radio_.stop(); due_ = nullptr; }
+        if (!over) {
+            due_ = nullptr;
+            spoken_ = false;
+            for (const board::Scene& one : board::scenes().all)
+                if (one.when == board::Scene::During && !radio_.on() && !heard(one) && one.mission == m.mission->key && (one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); radio_.start(one); }
+            radio_.update(dt);
+            return false;
+        }
+        radio_.stop();
+        const board::Scene* last = board::scenes().find(m.mission->key, m.passed ? board::Scene::After : board::Scene::Lost);
+        due_ = last && !heard(*last) ? last : nullptr;
+        if (!due_ || ended_ < (m.passed ? 0.35 : 1.4)) return false;  // a fall is seen to its end first
+        tellNow(*due_);
+        spoken_ = true;
+        due_ = nullptr;
+        ended_ = 0.01;
+        return true;
     }
 
     // A lesson that will not come can be left for later.
@@ -848,6 +900,7 @@ private:
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m);
+        if (radio_.saying()) drawSpeech(radio_, true);
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow
             std::string words;
             double show = 1;
@@ -881,6 +934,7 @@ private:
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
 
         if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
+        else if (m && ended_ > 0 && due_) {}  // its last scene comes first
         else if (m && ended_ > 0) drawMissionEnd(*m, ride);
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7 && !ride.state->rising) drawFall(ride);
@@ -1137,9 +1191,9 @@ private:
     }
     void drawMissionEnd(const board::MissionView& m, const RideView& ride) {
         const board::Mission& it = *m.mission;
-        const std::string said = m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
+        const std::string said = spoken_ ? "" : m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const bool down = m.failed && ride.state->fall != board::Fall::None;
-        const std::string words = m.passed ? "\"" + said + "\"  " + m.result : (said.empty() ? "" : said + "  ") + m.result;
+        const std::string words = (said.empty() ? "" : m.passed ? "\"" + said + "\"  " : said + "  ") + m.result;
         const double top = card(m.passed ? "Nailed it" : "Not quite", words, (m.passed ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
         if (m.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
@@ -1344,6 +1398,7 @@ private:
         case Lessons: backdrop(0.9); heading("Lessons"); drawTabs(); drawLessons(words); footer(choose + sides + " difficulty    " + back); break;
         case Errands: backdrop(0.9); heading("Missions"); drawMissions(words); footer(choose + back); break;
         case Brief: drawBrief(missionNow()); break;
+        case Telling: drawScene(); break;
         case News: backdrop(0.9); heading("New features"); drawNews(words); footer(choose + back); break;
         case Options_: backdrop(0.9); heading("Settings"); drawSettings(words); footer(choose + back); break;
         case Group: backdrop(0.9); heading(optionGroups[group_[Group]]); drawOptions(words); footer(key("d-pad", "Left") + (pad_ ? "" : " [Right]") + " adjust    " + back); break;
@@ -1817,6 +1872,17 @@ private:
             if (read || (told_ && (in.hasPad || since_ > 6))) { told_ = out.settingsChanged = true; show(Title); veil_ = 0.6; }
             return out;
         }
+        if (screen_ != Telling) tale_.update(dt);  // the picture glides back to the ride
+        if (screen_ == Telling) {
+            if (veil_ > 0.2 || !tale_.on()) { if (!tale_.on()) show(Ride); return out; }
+            const auto key = [&](uint32_t what) { return (in.pressed & what) || std::any_of(in.keys.begin(), in.keys.end(), [&](const std::string& k) { return (meaning(k) & what) != 0; }); };
+            const bool first = tale_.scene()->when == board::Scene::Before;
+            tale_.update(dt);
+            if (since_ > 0.25 && (key(Circle) || (in.pressed & Options))) tale_.stop();
+            else if (since_ > 0.25 && (key(Cross) || in.click || pulled)) tale_.press();
+            if (!tale_.on()) { if (first) { ready(); riding_ = 4.5; } else show(Ride); }  // and after the last one comes the card
+            return out;
+        }
         if (screen_ == Ride) {
             rideUpdate(in, ride, dt, out);
             if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
@@ -1931,6 +1997,62 @@ private:
         rich(lines, c_.width / 2, y + 138, 23, fade(ink, show), Align::Centre);
         rich(layout(m.goal, 20, w - 60), c_.width / 2, y + h - 58, 20, fade(rust, show), Align::Centre);
         rich(layout(key("cross", "Enter") + " drop in    " + key("circle", "Escape") + " missions", 17, w - 60), c_.width / 2, y + h - 22, 17, fade(wash, show), Align::Centre);
+    }
+
+    // Somebody's words, with their face beside them. `small` is for a ride: in the corner, clear of the rider, and it goes by itself.
+    void drawSpeech(const board::ScenePlayer& p, bool small) {
+        const board::Scene::Beat& b = *p.saying();
+        const board::Speaker* who = board::scenes().speaker(b.who);
+        if (!who) return;
+        const bool right = p.onRight() && !small;
+        const double in = rise(p.here(), 0, 0.22), face = small ? 118 : 206, size = small ? 18 : 25, wide = small ? 330 : std::min(c_.width - 2 * 48 - face - 14, 800.0), tall = small ? 104 : 172;
+        const double all = face + 14 + wide, left = small ? 24 : (c_.width - all) / 2, foot = small ? 700 : 690, slide = (1 - in) * (right ? 40 : -40);
+        const double fx = (right ? left + wide + 14 : left) + slide, fy = foot - face, bx = right ? left : left + face + 14, by = foot - tall;
+        const Color name = who->scarf >= 0 ? dyeOf(who->scarf) : ink;
+        sheet(bx, by, wide, tall, in);
+        sheet(fx, fy, face, face, in);
+        const double nod = p.mouthOpen() ? -1.5 : 0, pad = face * 0.05;
+        const bool open = p.mouthOpen();
+        const auto hang = [&](const std::string& painting) { return c_.painting(painting, fx + pad, fy + pad + nod, face - 2 * pad, face - 2 * pad, in, Align::Centre, right); };
+        if (!hang(who->face(b.mood, open)) && !hang(who->face(b.mood, false)) && !hang(who->face("", open)) && !hang(who->face("", false))) {
+            // Nobody has painted them yet.
+            c_.turned(Blot, {fx + face / 2, fy + face / 2 + nod}, face * 0.86, face * 0.86, 0.4, fade(name, in));
+            const std::string initial = b.who.substr(0, 1);
+            c_.text(ui::Title, initial, fx + face / 2, fy + face * 0.64 + nod, face * 0.46, fade(paper, in), Align::Centre);
+        }
+        const double tx = bx + (small ? 20 : 34), top = by + (small ? 31 : 48);
+        c_.text(ui::Title, b.who, tx, top, small ? 25 : 38, fade(name, in));
+        // Broken into lines as a whole, so that no word jumps to the next line while it is being written.
+        size_t left_ = p.letters();
+        double y = top + size * (small ? 1.35 : 1.5);
+        for (const std::string& line : speechLines(b.words, small, c_.width)) {
+            const size_t n = std::min(left_, line.size());
+            c_.text(Body, line.substr(0, n), tx, y, size, fade(ink, in));
+            left_ -= n;
+            if (left_ > 0) --left_;  // the space at its end
+            y += size * 1.36;
+        }
+        if (small) { written_.push_back({left, fy, all, face}); return; }
+        if (p.written()) rich(layout(key("cross", "Enter") + (p.last() && p.scene()->when == board::Scene::Before ? " drop in" : ""), 17, 200), bx + wide - 30, by + tall - 20 + 2 * std::sin(clock_ * 5), 17, wash, Align::Right);
+    }
+public:
+    // How the words of a scene fall into lines. More than speechRoom() of them don't fit, which tests/test_scenes.cpp checks.
+    static std::vector<std::string> speechLines(const std::string& words, bool small, double width = 1280) { return Canvas::wrap(Body, words, small ? 18 : 25, small ? 292 : std::min(width - 2 * 48 - 206 - 14, 800.0) - 68); }
+    static int speechRoom(bool small) { return small ? 2 : 3; }
+private:
+    void drawScene() {
+        const double in = rise(since_, 0, 0.4), w = c_.width;
+        if (tale_.cover() > 0) c_.sprite(Solid, 0, 0, w, 720, fade(paper, tale_.cover()));
+        // Two torn edges of paper say that this is not for riding.
+        c_.sprite(Solid, 0, -8, w, 44 * in, paper);
+        c_.sprite(Strip, -40, 44 * in - 30, w + 80, 36, paper);
+        if (tale_.titleStrength() > 0) {
+            const double show = tale_.titleStrength(), wide = Canvas::textWidth(ui::Title, tale_.title(), 84);
+            c_.text(ui::Title, tale_.title(), w / 2, 190, 84, fade(ink, show), Align::Centre);
+            c_.line(StrokeFull, {w / 2 - wide * 0.52, 216}, {w / 2 - wide * 0.52 + 1.04 * wide * show, 216}, 18, fade(rust, show), 0, std::max(0.05, show));
+        }
+        if (tale_.saying()) drawSpeech(tale_, false);
+        rich(layout(key("circle", "Escape") + " skip", 15, 200), w - 40, 25, 15, fade(wash, 0.9 * in), Align::Right);
     }
 
     void drawFriends(const std::vector<std::string>& words) {
