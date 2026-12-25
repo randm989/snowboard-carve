@@ -6,6 +6,7 @@
 #include "FeaturePaint.h"
 #include "LifeActor.h"
 #include "LightLevel.h"
+#include "RideLook.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
@@ -78,6 +79,7 @@ ATestCourse::ATestCourse()
 void ATestCourse::BeginPlay()
 {
 	Super::BeginPlay();
+	URideLook::Prepare(); // before there is a hill to build again
 	PrepareMountain();
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
