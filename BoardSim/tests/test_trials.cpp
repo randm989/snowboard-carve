@@ -74,6 +74,7 @@ int main() {
         if (bits >> Trials::Triggers & 1) continue;  // only felt in the hand, so the ride is the same
         if (bits >> Trials::Legs & 1 && bits != 1 << Trials::Legs) continue;  // only for hard landings and steep walls, and there are none here
         if (bits >> Trials::Air & 1 && bits != 1 << Trials::Air) continue;  // and nobody here jumps
+        if (bits >> Trials::Slopes & 1 && bits != 1 << Trials::Slopes) continue;  // for hills that bend, tested in test_helper
         const Trials t = mixed(bits);
         int up = 0, tries = 0;
         bool sound = true;

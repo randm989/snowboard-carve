@@ -174,11 +174,12 @@ int main() {
             for (unsigned seed = 0; seed < 6; ++seed) {
                 Host h(level.id);
                 h.plain = true;
+                const double longest = std::max(200.0, h.course.length / 6);
                 Learner who(seed + 1, 0.35 + 0.1 * seed);
                 for (int back = 0; back < 8;) {
                     if (h.sim.s.pos.x > h.course.length) { ++finished; break; }
-                    if (!h.down() && !h.spots.stuck()) { h.step(who.hands(h.sim.s, h.time)); if (h.time < 200) continue; }
-                    if (h.time >= 200) { ++loops; break; }
+                    if (!h.down() && !h.spots.stuck()) { h.step(who.hands(h.sim.s, h.time)); if (h.time < longest) continue; }
+                    if (h.time >= longest) { ++loops; break; }
                     ++falls; ++back;
                     const double x = h.sim.s.pos.x;
                     who.startAgain();

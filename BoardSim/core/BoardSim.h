@@ -175,17 +175,19 @@ struct Tuning {
     double kneeRoom = 0.8;        // share of a change in the slope along the board that a front foot pulled all the way up leaves room for
     double noseSoaks = 1.5;       // how much longer it spreads the bump's push over
     double foreP = 18, foreD = 8;
-    // Grace after the slope changes or the snow hits hard: for a moment balance is wider, the body goes along with the
-    // snow and leans toward where it would stand, and then all of that fades. Each difficulty has its share (Helper.h).
-    double grace = 0;             // 0 is none, 1 all of what follows
+    // Without a thought people stay square to the snow. What they lean on purpose for a turn comes on top of that.
+    double slopeGoes = 0.5;       // share of a change in the slope that the body goes along with by itself
+    // Grace after the slope changes or the snow hits hard: for a moment the rider absorbs more, and then that fades.
+    double grace = 1;             // 0 is none, 1 all of what follows
+    double assist = 0;            // help with the lean while it lasts. Only the easier difficulties have it (Helper.h)
     double graceTime = 2.0;       // from all of it to none, s
     double graceTilt = 0.12;      // a change in the slope that brings all of it, rad
     double graceFrom = 0.05;      // turning of the snow too slow to count, rad/s
     double graceHit = 0.5;        // how much heavier or lighter than usual a rider gets before it counts, in g
     double graceWide = 1.0;       // how much more upset the rider absorbs, as a share of the usual
-    double graceHelp = 0.7;       // share of a lean further off balance than graceRoom that is taken back
+    double graceHelp = 0.7;       // with all of the assist, share of a lean further off balance than graceRoom that is taken back
     double graceRoom = 0.25;      // how far off balance they can lean before that sets in, so it never steers for them, rad
-    double graceGoes = 0.6;       // share of the change in the slope that the body goes along with
+    double graceGoes = 0.4;       // and how much more of the slope the body goes along with
     // Where the snow turns the rider over and presses hard, as in a loop (Ground::bends). It would hold on a hill too, but
     // there it would change how drops into powder and the halfpipe ride.
     double carryTime = 0.12;      // how long it takes the body to go along with snow that keeps on turning, s
@@ -312,8 +314,8 @@ public:
         if (speed < 0) s.travel = -1;
     }
 
-    // How much of the grace after a jolt the rider feels, 0 to 1.
-    double eased() const { return tune.grace * smooth(s.grace); }
+    // How much of the grace after a jolt the rider gets, 0 to 1. One who does nothing at all isn't trying to stay up.
+    double eased() const { return tune.grace * smooth(s.grace) * std::max(s.braced, tune.assist); }
 
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
@@ -394,6 +396,7 @@ private:
         } else if (height > 0.10) {
             leaveGround();
         }
+        const bool fresh = s.load < 0;  // only just put here
         if (!s.airborne) {
             const double push = legs(in, ground.surface, dt, real);
             const double raw = support(ground.surface, push - dot(gravity, n), -dot(s.vel, n), dt);
@@ -409,6 +412,7 @@ private:
         s.armsFore = s.armsSide = 0;
 
         standOn(n, ground.bends, real);
+        if (fresh) s.grace = 0;
         s.vel = onPlane(s.vel, n);
         const Vec3 downhill = onPlane(gravity, n);
         const double load = s.load;
@@ -513,7 +517,7 @@ private:
         const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
-        const double limit = pressed * (footing + (1 - footing) * 0.5 * eased()) * (1 + tune.graceWide * eased()) * absorbs * tune.gravity / tune.comHeight;
+        const double limit = pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * absorbs * tune.gravity / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
                                     -limit, limit);
         // With footing the body swings about planted feet. Without it the feet shoot out and
@@ -571,7 +575,7 @@ private:
     void moveBody(const Input& in, double footing, double dt) {
         const double asked = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
         const double off = asked - s.balancedLean, room = tune.graceRoom;
-        const double wanted = asked - (off - clamp(off, -room, room)) * tune.graceHelp * eased();
+        const double wanted = asked - (off - clamp(off, -room, room)) * tune.graceHelp * tune.assist * eased();
         const double across = clamp(wanted - s.leanTarget, -tune.leanSpeed * dt, tune.leanSpeed * dt);
         const double along = clamp(clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, -tune.foreSpeed * dt, tune.foreSpeed * dt);
         s.feet += clamp(clamp(in.feet, -1, 1) * s.travel * tune.feetShift - s.feet, -tune.feetSpeed * dt, tune.feetSpeed * dt);
@@ -626,9 +630,10 @@ private:
 
     // Balance along the board. The feet push back by pressing nearer the nose or the tail, which
     // is also what tips the board in soft snow.
+    // No grace here: a nose going under is what teaches them to sit back.
     void balanceAlong(double baseAcc, double load, double dt) {
         const double tipping = (load * std::sin(s.pitch) - baseAcc * std::cos(s.pitch)) / tune.comHeight;
-        const double limit = std::max(1e-6, (1 + tune.graceWide * eased()) * load * tune.stance / (tune.comHeight * tune.comHeight));
+        const double limit = std::max(1e-6, load * tune.stance / (tune.comHeight * tune.comHeight));
         const double balanced = clamp(std::atan2(baseAcc + tune.unready * s.nosePush * tune.gravity * sign(-baseAcc), std::max(load, 1.0)), -0.45, 0.45);
         s.upright += (balanced - s.upright) * (1 - std::exp(-dt / tune.foreEase));
         const double effort = clamp(tune.foreP * (s.pitchTarget + s.upright - s.pitch) - tune.foreD * s.pitchRate - tipping, -limit, limit);
@@ -654,11 +659,11 @@ private:
         const double fast = length(s.rolling);
         const Vec3 jolt = bends && fast > tune.carryFrom ? cross(turned - s.rolling * (smooth((fast - tune.carryFrom) / tune.carryFrom) * dt), s.up) : n;
         s.grace = clamp(s.grace + std::max(0.0, std::asin(std::min(1.0, length(turned))) - tune.graceFrom * dt) / tune.graceTilt, 0, 1);
-        const double goes = 1 - tune.graceGoes * eased();
+        const double goes = 1 - std::min(1.0, tune.slopeGoes + tune.graceGoes * tune.assist * eased());
         s.lean -= goes * felt * std::asin(clamp(dot(jolt, cross(s.up, s.heading)), -1, 1));
         // A front foot already pulled up lets the snow come up under the nose, and the body stays where it is.
         const double pulled = 1 - tune.kneeRoom * std::max(0.0, -s.feet * s.travel);
-        s.pitch -= goes * std::min(felt, pulled) * (1 - tune.legsGive) * std::asin(clamp(dot(jolt, s.heading), -1, 1));
+        s.pitch -= (1 - tune.graceGoes * tune.assist * eased()) * std::min(felt, pulled) * (1 - tune.legsGive) * std::asin(clamp(dot(jolt, s.heading), -1, 1));
         s.up = n;
         s.heading = onPlane(s.heading, n);
         s.heading = s.heading * (1.0 / length(s.heading));

@@ -25,7 +25,7 @@ static void ride(const Course& c, int level, Hands feet, Body body, unsigned see
     b.reset(at.point, onPlane({1, 0.1 * chance(), 0}, at.normal), 2 + chance());
     Helper h;
     h.level = level;
-    b.tune.grace = Helper::graceOf(level);
+    b.tune.assist = Helper::assistOf(level);
     const State& s = b.s;
     double stick = 0, want = 0, next = 0, lean = 0;
     bool braking = false;
@@ -63,7 +63,7 @@ static Rides rides(CourseId id, int level, Hands feet, Body body = Still) {
 // The hill goes from one steepness to another over a few metres while the rider is turning, braking or going straight.
 // How many of them are still up a few seconds later.
 struct Bend { const char* name; double before, after, over; };
-static int through(const Bend& bend, int level, double grace, double* left = nullptr) {
+static int through(const Bend& bend, int level, bool grace, double* left = nullptr) {
     const auto steep = [&](double x) { const double t = std::max(0.0, std::min(1.0, (x - 40) / bend.over)); return std::tan((bend.before + (bend.after - bend.before) * t * t * (3 - 2 * t)) / 57.29578); };
     std::vector<double> z(8000);
     for (size_t i = 1; i < z.size(); ++i) z[i] = z[i - 1] - steep(double(i) * 0.05) * 0.05;
@@ -81,7 +81,8 @@ static int through(const Bend& bend, int level, double grace, double* left = nul
         BoardSim b;
         const Ground first = under({40 - speed * 1.3, 0, 0});
         b.reset(first.point, onPlane({1, 0, 0}, first.normal), speed);
-        b.tune.grace = grace;
+        if (grace) b.tune.assist = Helper::assistOf(level);
+        else b.tune.grace = b.tune.slopeGoes = 0;
         Helper h;
         h.level = level;
         double twist = 0, lean = 0;
@@ -102,11 +103,11 @@ static int through(const Bend& bend, int level, double grace, double* left = nul
 int main() {
     for (const Bend& bend : {Bend{"a drop-off", 5, 30, 6}, Bend{"a runout", 30, 5, 6}, Bend{"a sharp runout", 25, 8, 3}}) for (const int level : {int(Helper::Beginner), int(Helper::Medium)}) {
         double left = 0;
-        const int with = through(bend, level, Helper::graceOf(level), &left), without = through(bend, level, 0);
-        CHECK(with >= 55 && with >= without, "%s, %s: %d of 56 ride through it, %d without the grace", Helper::nameOf(level), bend.name, with, without);
+        const int with = through(bend, level, true, &left), without = through(bend, level, false);
+        CHECK(with >= 55 && with >= without, "%s, %s: %d of 56 ride through it, %d without any of that", Helper::nameOf(level), bend.name, with, without);
         CHECK(left < 0.05, "and later there is %.2f of the grace left", left);
     }
-    CHECK(Helper::graceOf(Helper::Expert) == 0, "expert has no grace");
+    CHECK(Helper::assistOf(Helper::Expert) == 0, "expert has no assist");
     for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);

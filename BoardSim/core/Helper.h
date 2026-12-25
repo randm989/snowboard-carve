@@ -25,9 +25,9 @@ public:
     bool leans() const { return level >= Medium; }   // the player does
     bool edges() const { return level >= Expert; }
 
-    // How much of the grace after a change of slope or a hard landing goes with it, for Tuning::grace. It widens the
-    // balance and helps it for a moment, so a really bad landing can still go wrong.
-    static double graceOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
+    // For Tuning::assist: help with the lean for a moment after a change of slope or a hard landing. The wider balance
+    // that comes with it is for everybody, so a really bad landing can still go wrong.
+    static double assistOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
 
     void reset() { edge_ = lean_ = 0; }
 

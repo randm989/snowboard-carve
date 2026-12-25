@@ -728,7 +728,7 @@ private:
     // A fall takes a while to finish, so go back to the last moment the rider could still hold it.
     Fault blame(const State& s) {
         faultSide_ = 0;
-        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 2)) return Fault::HalfSpin;
+        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 3)) return Fault::HalfSpin;
         if (s.fall == Fall::Crumpled) return Fault::HardLanding;
         if (s.fall == Fall::Collided) return Fault::HitSomething;
         if (s.fall == Fall::OverNose) return Fault::NoseUnder;

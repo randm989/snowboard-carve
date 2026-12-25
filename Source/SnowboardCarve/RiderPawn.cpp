@@ -929,7 +929,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		LeanAim.swapped = Ui.settings.swapSticks;
 		const board::Input Given = RideInput.ForRide();
 		Helper.level = Ui.control();
-		Sim.tune.grace = board::Helper::graceOf(Helper.level);
+		Sim.tune.assist = board::Helper::assistOf(Helper.level);
 		Hands = Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Sim.step(Input, Ground, Hill, StepSeconds);
