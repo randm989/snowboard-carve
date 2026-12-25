@@ -200,7 +200,7 @@ struct Layout {
 
     // A pair of poles either side of the line at x.
     void gate(double x) {
-        for (double side : {-1.0, 1.0}) poles.push_back({x, line(x) + side * half(x), Pole::Edge});
+        for (double way : {-1.0, 1.0}) poles.push_back({x, line(x) + way * half(x), Pole::Edge});
     }
     // One solid tree, for places where the woods must have one.
     void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }

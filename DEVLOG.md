@@ -369,6 +369,17 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **A detail worth showing.** The wide and the vertical clip of the same jump: one ride, two cameras.
 
+## 30. A long run with other ways down
+
+**What.** A level 3.4 km long: one wide, easy run that swings from side to side of a valley, with ten other ways down beside it, among them tree runs, deep snow, a small park and a road to jump over. Scripted riders take between 4 and 6.5 minutes down the main run. Most of the other ways have a signpost, a few you have to notice yourself.
+
+**Why.** The designer's split: short runs teach one thing, long runs are for finding a flow. The hard parts are therefore never on the main run.
+
+**What went wrong.**
+
+- The deep snow took a scripted expert almost three minutes. The snow was only part of it. Getting there meant riding across the hill and up the bank of the main run, at less than walking pace. Now the main run bends away and the other way simply goes straight on.
+- Ten of twelve experts fell after the road jump, while beginners were fine. The bank of the run next to it tilted the kicker by three degrees, and only fast riders flew far enough for that to matter.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
