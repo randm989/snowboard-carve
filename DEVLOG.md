@@ -74,13 +74,16 @@ This is the best single story in the project. Each version was ridden within min
 
 **Why.** It began with a short, calm film made with Kling, an AI video generator, inspired by the ink trailers of Street Fighter IV. The first plan was to limit the film to what a game could draw. The designer turned that around: make the film as beautiful as possible, and let the game chase it. The style also leans on light and shape instead of detailed textures.
 
-**What went wrong with the film.** It took six drafts.
+**What went wrong with the film.** It took eight drafts.
 
 - The first was a set of pretty closeups with no journey. One shot had a board and no rider.
 - The rider went right to left, except in one shot. A hand went into the snow twice, once on each side of a cut.
 - A dramatic flip to a black screen made no sense in a calm film and was dropped.
 - A stitched film loses speed at the joins. After getting up, the rider lost about 40% of their speed across a cut. The joins were retimed, and one soundtrack was laid under the whole film.
 - The final version has 7 long shots where an earlier draft had 15. The rider falls early, improves, and lands at the end the same stop that threw them at the start.
+- Two of the last shots of draft 6, above all a fast carve on the tail of the board, had lost the watercolor and ink look, and the designer noticed. The cause was in the pictures those clips started from: they were smooth, as if airbrushed, and Kling drifted from the style. The lesson was to check the first picture for brush texture before making a clip from it.
+- Draft 7 mended that without making new clips. A script repainted three shots (the one at ground level, the carve on the tail and the ending) with dry brush, ragged edges, deeper black, hard blots and the rust-red scarf. The cut and the sound stayed as they were. The designer found it closer in style to the rest of the film, and it became the game's opening.
+- Then the designer wanted every shot in that repainted style. Draft 8, the final one, repaints them all, each as strongly as it needs, again with the same cut and sound. The designer approved it, and it replaced draft 7 as the opening.
 
 **What went wrong in the game.**
 
