@@ -399,6 +399,10 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 
 `tests/test_missions.cpp` gives each one to four scripted players, from careful to one who does nothing, and tries the same rules on other hills. `./test_missions last-sweep 6` tries one, six times each. They ride well but judge nothing: whether a mission is fun, or its tracks can be read, takes a person.
 
+## Scenes
+
+Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. `tests/test_scenes.cpp` checks every file there.
+
 ## Dynamite
 
 "Fire in the Hole" (`core/levels/Blasting.h`) has charges in the snow that go off ahead of the rider. A level lists them in `Layout::charges`: where, how wide, how deep. One with `through` above 0 stands against a wall of snow (`Layout::heaped`) and opens it. `Course::bare` is the hill as the blasts so far have left it, so the ride, the snow and the camera need to know nothing about craters. `core/Blasts.h` lights the fuses, sets the charges off, throws the snow about and says how loud, how shaky and how much rumble. Hosts call `Blasts::reset` at each start and `Blasts::step` before each step of the ride. They draw `Course::chargePiece` for each charge twice, before and after, when the level is built, and show one of the two, so a blast costs no time.

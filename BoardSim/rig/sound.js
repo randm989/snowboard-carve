@@ -14,6 +14,7 @@ import rumble from '../../Sound/rumble.wav'; import blast from '../../Sound/blas
 import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav'; import engine from '../../Sound/engine.wav'; import treads from '../../Sound/treads.wav';
 import recorded from 'voices';
+import blip from '../../Sound/blip.wav';
 import quake from '../../Sound/quake.wav'; import boom from '../../Sound/boom.wav';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
@@ -28,7 +29,7 @@ const LOOPS = [
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast];
 const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
-let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
+let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, spoken, loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -91,7 +92,7 @@ function start() {
     Object.assign(limiter.threshold, { value: -6 }); Object.assign(limiter.ratio, { value: 12 });
     master.connect(limiter).connect(ctx.destination);
     surround();
-    hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode));
+    hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode)); spoken = await decode(blip);
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); l.send = new GainNode(ctx, { gain: 0 }); l.out.connect(l.send).connect(space); play(l, l.made, 1); }));
     dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000, Q: 0 }); dull.connect(master);  // snow all round takes the top off
     const others = new GainNode(ctx, { gain: OTHERS }); others.connect(space);
@@ -173,6 +174,12 @@ export function around(v, share = 1) {
     const [which, loud, side, speed] = v.subarray(first + 1 + i * 4, first + 5 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
     s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); if (which !== 5) p.connect(new GainNode(ctx, { gain: OTHERS })).connect(space); s.start(); // the music is not on the mountain
   }
+}
+
+// One letter of somebody's words in a scene.
+export function letter(pitch, share = 1) {
+  if (!spoken) return;
+  const s = new AudioBufferSourceNode(ctx, { buffer: spoken, playbackRate: pitch }); s.connect(new GainNode(ctx, { gain: 0.7 * share })).connect(master); s.start();
 }
 
 // `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with

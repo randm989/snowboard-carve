@@ -1,0 +1,77 @@
+# Cuts a painted sheet of one person's faces into the portraits for the scenes (BoardSim/data/scenes/README.md), and
+# writes them to BoardSim/data/private/menu as face-<person>.png, face-<person>-<mood>.png, and the same with -open.
+#   python Look/fit_faces.py rook=rook.png:grin,annoyed patrol=patrol.png:happy,worried
+# A sheet has three columns, the plain face and two moods, and two rows, the mouth closed and open, with the head in the
+# same place in every cell. The words that ask for one are at the end. Needs numpy and Pillow.
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BoardSim", "data", "private", "menu")
+PAPER = np.array([0.905, 0.862, 0.785], np.float32)  # as in core/Ui.h
+SIZE = 400  # px, enough for a 1440-high screen
+
+
+def shift(a, dx, dy):
+    return np.roll(a, (dy, dx), (0, 1))
+
+
+def offset(cell, like):
+    """How far to move a cell so that hair and shoulders lie on those of the plain face: the talking mouth must not shake the head."""
+    small = [1 - np.asarray(Image.fromarray(c).convert("L").resize((208, 208), Image.BOX), np.float32) / 255 for c in (cell, like)]
+    for s in small:
+        s[80:135, 105:165] = 0  # not the face, which differs
+    f = np.fft.irfft2(np.fft.rfft2(small[1]) * np.conj(np.fft.rfft2(small[0])))
+    near = [(f[dy, dx], dx, dy) for dx in range(-10, 11) for dy in range(-10, 11)]
+    _, dx, dy = max(near)
+    k = cell.shape[0] // 208
+    full = [1 - np.asarray(Image.fromarray(c).convert("L"), np.float32) / 255 for c in (cell, like)]
+    for s in full:
+        s[80 * k:135 * k, 105 * k:165 * k] = 0
+    near = [(-np.abs(shift(full[0], x, y) - full[1])[::3, ::3].mean(), x, y) for x in range(dx * k - k, dx * k + k + 1) for y in range(dy * k - k, dy * k + k + 1)]
+    return max(near)[1:]
+
+
+def fit(name, path, moods):
+    sheet = np.asarray(Image.open(path).convert("RGB"))
+    h, w = sheet.shape[0] // 2, sheet.shape[1] // 3
+    side = min(h, w)
+    cells = [[sheet[r * h:r * h + side, c * w:c * w + side] for c in range(3)] for r in range(2)]
+    for r in range(2):
+        for c, mood in enumerate([""] + moods):
+            cell, (dx, dy) = cells[r][c], (0, 0) if r == c == 0 else offset(cells[r][c], cells[0][0])
+            paper = np.percentile(cell[:12].reshape(-1, 3), 60, axis=0)
+            cell = np.roll(cell, (dy, dx), (0, 1)).copy()
+            if dy > 0: cell[:dy] = paper
+            if dy < 0: cell[dy:] = paper
+            if dx > 0: cell[:, :dx] = paper
+            if dx < 0: cell[:, dx:] = paper
+            rgb = np.asarray(Image.fromarray(cell).resize((SIZE, SIZE), Image.LANCZOS), np.float32) / 255
+            seen = np.clip(rgb / (paper.astype(np.float32) / 255), 0, 1)
+            # The least ink that gives this colour on paper, and what colour that ink then has.
+            amount = np.clip((1 - seen.min(axis=2) - 0.04) / 0.82, 0, 1)
+            ink = np.clip((seen - (1 - amount[..., None])) / np.maximum(amount[..., None], 0.02), 0, 1) * PAPER
+            ink = np.where(amount[..., None] > 0.02, ink, 0.1)
+            y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+            amount *= np.clip(np.minimum(np.minimum(x, SIZE - 1 - x), np.minimum(y, SIZE - 1 - y)) / 14, 0, 1)
+            os.makedirs(OUT, exist_ok=True)
+            file = f"face-{name}{'-' + mood if mood else ''}{'-open' if r else ''}.png"
+            Image.fromarray((np.dstack([ink, amount]) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, file))
+            print(file, "moved", dx, dy)
+
+
+for wish in sys.argv[1:]:
+    person, rest = wish.split("=", 1)
+    file, moods = rest.rsplit(":", 1)
+    fit(person, file, moods.split(","))
+
+# How the first five were asked for, with GPT-Image-2.5 on Kling, 2k, 3:2, 5 credits a sheet. The style came from the menu
+# paintings, and from the second person on from the first one's sheet, which kept heads and brushes alike:
+#   "The reference image is a finished portrait sheet of one character for a video game dialogue box. Paint the matching sheet for a
+#   DIFFERENT character, in exactly the same ink style, the same warm beige paper, the same strict grid of 3 columns and 2 rows, the same
+#   head size, position and three-quarter angle facing right in every cell, cut off at the chest with a loose fading brush edge. Character:
+#   <age, build, hair, headgear, jacket, scarf in strong <colour> ink. The scarf is the only colour in the picture.> Top row, mouth closed,
+#   left to right: calm; <mood>; <mood>. Bottom row, the very same three faces with the mouth open, talking: calm talking; <mood> talking;
+#   <mood> talking. No text, no lettering, no signature, no seal, no frames."

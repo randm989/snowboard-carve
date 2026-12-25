@@ -394,6 +394,16 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 No motion from the films is in the game, only what they taught us.
 
+## 32. People who talk
+
+**What.** Scenes before, during and after a mission: text boxes with ink portraits, a mouth that moves while the letters appear, and a camera that cuts between the people on the hill. Two missions have one, with placeholder words.
+
+**Why.** The designer wants to tell a story later, the way Mega Man X did it, and it isn't written yet. So the system came first, and a scene is a plain text file: who speaks, in what mood, where the camera stands. Writing one takes no code and no build.
+
+**What went wrong.** The first close-ups cut the tops off heads, because the camera had been set without the text box and the bar at the top in mind. The words on the result card repeated the last line of the scene. Neither broke a test; both were plain in the first pictures. And a painted face can't be asked to only open its mouth: each came back a few pixels off, so a script lines them up by hair and shoulders, or the head would shake with every word.
+
+**Sources.** The portraits were generated with Kling and cut out by our own script. The letter sound is made by our own code.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

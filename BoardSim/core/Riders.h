@@ -58,6 +58,7 @@ struct Part {
     double weave = 2;      // m they swing to each side of that
     int trail = -1;        // on the mountain, the line they ride
     bool waits = false;    // sits where they are put and stays there
+    bool stands = false;   // and stands there, for one who waits
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     int scarf = -1;        // from Scarves.h, or none
@@ -198,10 +199,10 @@ public:
         plan(p);
         const Ground g = course.sample(x, y);
         const double next = part.waits ? y : p.inWoods ? middle(p, x + 2) : part.behind ? y : lane(p, x + 2);
-        p.sim.reset(g.point, onPlane({2, part.waits ? 0 : clamp(next - y, -1, 1), 0}, g.normal), part.waits ? 0 : 2 * ridePace);
+        p.sim.reset(g.point, onPlane({part.stands ? 0.3 : 2, part.stands ? 2 : part.waits ? 0 : clamp(next - y, -1, 1), 0}, g.normal), part.waits ? 0 : 2 * ridePace);
         p.sim.s.up = g.normal;
         p.before = g.point;
-        if (part.waits) settle(p, true); else steerWith(p);
+        if (part.waits) settle(p, !part.stands); else steerWith(p);
         people_.push_back(std::move(made));
         return people_.back()->id;
     }

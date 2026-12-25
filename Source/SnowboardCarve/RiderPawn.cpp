@@ -17,6 +17,7 @@
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/FileManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -106,6 +107,7 @@ void ARiderPawn::BeginPlay()
 		CoverStart(0.0);
 	}
 
+	ReadScenes();
 	FString Saved;
 	if (FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
 	{
@@ -174,6 +176,36 @@ void ARiderPawn::ChooseLesson(int32 Index)
 	Missions->leave();
 	Lessons.choose(Index);
 	ResetRide();
+}
+
+/** Everything in BoardSim/data/scenes, read afresh at each start, so a scene can be changed without building the game. */
+void ARiderPawn::ReadScenes()
+{
+	board::SceneBook& Book = board::scenes();
+	Book.clear();
+	const FString Folder = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/scenes"));
+	const auto Read = [&](const FString& File, bool bCast)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *(Folder / File)))
+		{
+			UE_LOG(LogTemp, Error, TEXT("Could not read the scenes in %s"), *File);
+			return;
+		}
+		const std::string Words = TCHAR_TO_UTF8(*Text);
+		const std::string Wrong = bCast ? Book.readCast(Words) : Book.read(TCHAR_TO_UTF8(*FPaths::GetBaseFilename(File)), Words);
+		if (!Wrong.empty())
+		{
+			UE_LOG(LogTemp, Error, TEXT("Scenes: %s, %s"), *File, UTF8_TO_TCHAR(Wrong.c_str()));
+		}
+	};
+	Read(TEXT("cast.txt"), true);
+	TArray<FString> Files;
+	IFileManager::Get().FindFiles(Files, *(Folder / TEXT("*.scene")), true, false);
+	for (const FString& File : Files)
+	{
+		Read(File, false);
+	}
 }
 
 void ARiderPawn::ChooseMission(int32 Index)
@@ -798,6 +830,17 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			Mission = FMath::Clamp(Mission, 1, board::Missions::count()) - 1;
 			ChooseMission(Mission);
 			Ui.startMission(Mission);
+			FString Part; // -scene=after goes straight to that one of its scenes
+			if (FParse::Value(FCommandLine::Get(), TEXT("scene="), Part))
+			{
+				for (int32 When = 0; When <= board::Scene::Lost; ++When)
+				{
+					if (Part == UTF8_TO_TCHAR(board::Scene::nameOf(static_cast<board::Scene::When>(When))))
+					{
+						Ui.startScene(static_cast<board::Scene::When>(When));
+					}
+				}
+			}
 		}
 		else if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
 		{
@@ -831,6 +874,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	DualSense.Read(DeltaSeconds);
 	MeetFriends();
 	RunMenus(DeltaSeconds);
+	if (const double Pitch = Ui.blip(); Pitch > 0.0)
+	{
+		Sound->PlayLetter(Pitch);
+	}
 	MixFilm();
 	double Aspect = 0.0;
 	// The first pictures come out before the sky has given its light, and the film needs a moment for its first one.
@@ -843,6 +890,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	{
 		TendLight();
 		HoldStill(DeltaSeconds);
+		if (Ui.telling()) // the ride stands still, but everybody breathes and looks about, and the camera has its own way
+		{
+			Pose(DeltaSeconds, 1.0);
+		}
 		WatchFriends(DeltaSeconds);
 		return;
 	}
@@ -1056,7 +1107,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	ShowLift(Blend);
 	Course->GetRiders()->PoseBeside(*Lift, Sim.tune, DeltaSeconds);
-	if (!Shoot)
+	if (!Shoot && !Ui.telling())
 	{
 		SendFeel(DeltaSeconds);
 	}
@@ -1112,10 +1163,15 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 			Watch.thin = 0.0;
 		}
 	}
+	board::ScenePlayer::View Seen{Watch.eye, Watch.target, Watch.overhead, Watch.fov, Watch.roll};
+	if (!Shoot)
+	{
+		Seen = Ui.through(Seen, GetRideView()); // a scene has its own
+	}
 	const board::Vec3 Shake = Course->GetBlasts().shake();
-	const FVector Eye = ToUnreal(Watch.eye + Shake) * ToCentimetres;
-	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Watch.target + Shake * 1.6) * ToCentimetres - Eye, ToUnreal(Watch.overhead)).Rotator();
-	Facing.Roll += Watch.roll;
+	const FVector Eye = ToUnreal(Seen.eye + Shake) * ToCentimetres;
+	FRotator Facing = FRotationMatrix::MakeFromXZ(ToUnreal(Seen.target + Shake * 1.6) * ToCentimetres - Eye, ToUnreal(Seen.overhead)).Rotator();
+	Facing.Roll += Seen.roll;
 	Camera->SetWorldLocationAndRotation(Eye, Facing);
 	// RideCamera gives the lens from top to bottom, and Unreal wants it from side to side.
 	int32 Width = 16, Height = 9;
@@ -1124,8 +1180,8 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 		Player->GetViewportSize(Width, Height);
 	}
 	const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
-	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Watch.thin);
-	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Watch.fov) / 2.0) * Aspect))));
+	Course->GetScenery()->ThinTree(*Course->GetCourse(), Watch.thinX, Watch.thinY, Ui.telling() ? 0.0 : Watch.thin);
+	Camera->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Seen.fov) / 2.0) * Aspect))));
 }
 
 void ARiderPawn::KeepNewRide(bool bAlone)

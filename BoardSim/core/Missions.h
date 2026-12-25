@@ -12,6 +12,7 @@
 #pragma once
 #include "Lessons.h"
 #include "Riders.h"
+#include "Scenes.h"
 #include "missions/List.h"
 
 namespace board {
@@ -28,8 +29,8 @@ struct MissionView {
     int stars = 0;         // 1..3 once passed
     double time = 0;       // s since the start
     double whole = 1;      // what is left of something fragile, 0..1
-    struct Person { const char* name; int scarf; Vec3 head; bool shown; };
-    std::vector<Person> people;
+    struct Person { std::string name; int scarf; Vec3 head; bool shown; Vec3 pos, vel; };
+    std::vector<Person> people;  // the cast, then whoever a scene brought
 };
 
 class Missions {
@@ -42,7 +43,7 @@ public:
     const Mission& mission() const { return mission_; }
     const MissionView& view() const { return view_; }
     bool crowd() const { return mission_.crowd; }
-    void leave() { id_ = -1; mission_ = {}; view_ = {}; ids_.clear(); }
+    void leave() { id_ = -1; mission_ = {}; view_ = {}; ids_.clear(); extras_.clear(); }
     void choose(int i) { play(missions()[size_t(std::max(0, std::min(count() - 1, i)))]); id_ = std::max(0, std::min(count() - 1, i)); }
     void play(const Mission& m) { leave(); mission_ = m; }
 
@@ -66,7 +67,7 @@ public:
         view_ = {};
         view_.active = true;
         view_.mission = &mission_;
-        ids_.clear(); ways_.clear(); done_.clear();
+        ids_.clear(); extras_.clear(); ways_.clear(); done_.clear();
         track_.clear();
         falls_ = 0; loose_ = spoilt_ = told_ = 0;
         down_ = false;
@@ -81,6 +82,17 @@ public:
             const Vec3 at = place(c.from, course.id, way);
             const Vec3 spot = p.waits ? besideTrees(course, at) : at;
             ids_.push_back(riders.bring(spot.x, spot.y, p));
+        }
+        if (const Scene* scene = scenes().find(mission_.key, Scene::Before)) for (const Scene::Person& one : scene->people) {
+            const Speaker* known = scenes().speaker(one.name);
+            Part p;
+            p.self = Regulars::named(one.name.c_str(), Manner::Mellow, 0);
+            p.scarf = known ? known->scarf : -1;
+            p.waits = true;
+            p.stands = !one.sits;
+            Vec3 way;
+            const Vec3 at = place(mission_.from, course.id, way) + way * (one.ahead / std::max(1e-6, flat(way))) + Vec3{-way.y, way.x, 0} * (one.side / std::max(1e-6, flat(way)));
+            extras_.push_back({riders.bring(at.x, at.y, p), one.name, p.scarf});
         }
         ways_.resize(ids_.size());
         // The snowcats would take a leap in time for a night's work, and comb the hill smooth.
@@ -97,6 +109,7 @@ public:
         for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) {  // names stay up afterwards too
             if (view_.people.size() <= i) continue;
             view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Ride ? 1.9 : 1.3);
+            view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
         }
         if (!running()) return;
         view_.time += dt;
@@ -141,6 +154,8 @@ private:
     Mission mission_;
     MissionView view_;
     std::vector<int> ids_;
+    struct Extra { int id; std::string name; int scarf; };
+    std::vector<Extra> extras_;            // whoever a scene brought
     std::vector<std::vector<Vec3>> ways_;  // where each of the cast has been, a metre apart
     std::vector<double> done_;             // when each got to the end, or 0
     std::vector<float> track_;             // the player's, y at each metre of x, for whoever follows
@@ -329,8 +344,9 @@ private:
         view_.people.clear();
         for (size_t i = 0; i < ids_.size(); ++i) {
             const Riders::Person* p = riders.person(ids_[i]);
-            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && (!m.cast[i].secret || view_.passed)});
+            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && (!m.cast[i].secret || view_.passed), p ? p->sim.s.pos : Vec3{}, p ? p->sim.s.vel : Vec3{}});
         }
+        for (const Extra& e : extras_) if (const Riders::Person* p = riders.person(e.id)) view_.people.push_back({e.name, e.scarf, p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit ? 1.3 : 1.9), false, p->sim.s.pos, {}});
     }
 
     void pass(const State& s, const Riders& riders) {

@@ -66,6 +66,7 @@ public:
 
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
+	void ReadScenes();
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
 	/** Counted from 0, like board::Lessons::Id. */

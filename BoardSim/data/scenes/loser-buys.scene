@@ -1,0 +1,31 @@
+# Placeholder, to show what a scene can do. Not the story.
+
+scene before
+shot on=Rook ahead=-1.5 side=2.5 around=180 up=7 away=10 fov=38 y=-0.1
+move over=6 around=150 away=7.5
+title Loser Buys
+wait 1.6
+Rook (grin): Three of us, one of you. Last one down buys the hot chocolate.
+shot on=Isa around=205 up=2 away=3.6 y=0.05
+Isa (annoyed): You said that yesterday, Rook. And then you forgot your wallet.
+shot on=Rook around=155 up=2 away=3.6 y=0.05
+Rook (annoyed): I didn't forget it. I left it somewhere safe.
+shot on=Bram around=200 up=2 away=3.6 y=0.05
+Bram (worried): Can we take the first bank slow? Last time I ate it right there.
+Isa (happy): Nope!
+shot on=rider around=0 up=14 away=6 y=0.1
+move over=5 up=20 away=9
+Rook (grin): New deal. Everyone but the winner buys. Drop in when you're ready.
+
+scene during after=9
+Bram (worried): Too fast, too fast, too fast...
+
+scene after
+shot around=150 up=8 away=4.5
+move over=6 around=120 away=5.5
+Rook (annoyed): Fine. Fine! What are you having?
+Isa (happy): Marshmallows. They're having marshmallows.
+
+scene lost
+shot around=200 up=10 away=5
+Rook (grin): Whipped cream on mine, thanks.
