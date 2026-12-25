@@ -73,7 +73,7 @@ int main() {
         }
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
-        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 210 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 11000, id, "over budget");
+        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 11000, id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

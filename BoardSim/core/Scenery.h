@@ -31,7 +31,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, KindCount = PlainRock + 3 };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -80,14 +80,14 @@ public:
     explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 260), course(c) {
         const Daylight& day = daylights[lightFor(c.id)];
         for (int side : {0, 1}) shaded_[side] = (side ? 1 : -1) * day.bearing > 0 ? std::tan(day.elevation / 57.3) / std::sin(std::fabs(day.bearing) / 57.3) : 10;
-        for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
+        for (int i = 0; i < 3; ++i) { shapes[RockLow + i] = rock(i); shapes[PlainRock + i] = rock(i, 2); }
         shapes[Tower] = tower();
         shapes[Chair] = shapes[OldChair] = chair();
         shapes[Station] = station();
         shapes[Entrance] = entrance();
         shapes[Rope] = rope();
         shapes[Fence] = fence();
-        birch(shapes[WhiteTree]);
+        farBirch(shapes[WhiteTree]);
         shapes[Marker] = marker();
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
@@ -180,7 +180,7 @@ public:
         for (const TreePlace& t : trees) all.push_back({Caster::Tree, t.x, t.y, tall[t.kind] * t.scale, wide[t.kind] * t.scale, ++seed});
         for (const Placement& p : placements[Tower]) all.push_back({Caster::Post, p.x, p.y, towerHeight, 0.3, ++seed});
         for (const Placement& p : placements[WhiteTree]) all.push_back({Caster::Post, p.x, p.y, 7.0 * p.scale, 0.16, ++seed});
-        for (int k = RockLow; k <= RockSplit; ++k)
+        for (int k : {int(RockLow), int(RockTall), int(RockSplit), int(PlainRock), PlainRock + 1, PlainRock + 2})
             for (const Placement& p : placements[k])
                 if (p.scale > 1.4) all.push_back({Caster::Post, p.x, p.y, (k == RockTall ? 1.7 : 0.9) * p.scale, 1.0 * p.scale, ++seed});
         return all;
@@ -374,7 +374,8 @@ public:
         sheet(white, soft, last, [](size_t) { return 0.84; });
     }
     // About 2 m across at scale 1, and rooted 0.45 m into the ground.
-    static Shape rock(int kind) {
+    // plain: how many times fewer corners it has round and up, for those that lie well beside a run.
+    static Shape rock(int kind, int plain = 1) {
         Shape s;
         const auto cuts = [&](int seed, int sides, double lean, double tight, double top) {
             std::vector<Cut> all;
@@ -389,15 +390,15 @@ public:
             return all;
         };
         if (kind == RockTall) {
-            stone(s, {0, 0, 0.75}, {1.12, 0.86, 1.34}, cuts(3, 7, 0.16, 0.76, 0.86), 3, 28, 17, 0.17);
+            stone(s, {0, 0, 0.75}, {1.12, 0.86, 1.34}, cuts(3, 7, 0.16, 0.76, 0.86), 3, 28 / plain, 17 / plain, 0.17);
         } else if (kind == RockLow) {
-            stone(s, {0, 0, 0.25}, {1.02, 0.94, 0.74}, cuts(17, 8, 0.45, 0.78, 0.84), 8, 28, 17, 0.17);
+            stone(s, {0, 0, 0.25}, {1.02, 0.94, 0.74}, cuts(17, 8, 0.45, 0.78, 0.84), 8, 28 / plain, 17 / plain, 0.17);
         } else {  // frost has split it, and one half has sunk a little
             std::vector<Cut> left = cuts(31, 7, 0.28, 0.78, 0.84), right = cuts(31, 7, 0.28, 0.78, 0.76);
             left.push_back({{0.995, 0.05, -0.08}, 0.55});
             right.push_back({{-0.99, -0.05, -0.13}, 0.52});
-            stone(s, {-0.46, 0, 0.42}, {0.66, 0.74, 0.92}, left, 5, 20, 13, 0.15);
-            stone(s, {0.50, 0.07, 0.35}, {0.68, 0.72, 0.88}, right, 12, 20, 13, 0.15);
+            stone(s, {-0.46, 0, 0.42}, {0.66, 0.74, 0.92}, left, 5, 20 / plain, 13 / plain, 0.15);
+            stone(s, {0.50, 0.07, 0.35}, {0.68, 0.72, 0.88}, right, 12, 20 / plain, 13 / plain, 0.15);
         }
         return s;
     }
@@ -730,6 +731,23 @@ public:
             const Vec3 from{0.07, 0.03, z}, mid{0.07 + 0.55 * l * std::cos(a), 0.03 + 0.55 * l * std::sin(a), z + 0.75 * l};
             bar(s, from, mid, 0.035, 0.02, 0.10, 3);
             for (double turn : {-0.55, 0.5}) bar(s, mid, mid + Vec3{0.4 * l * std::cos(a + turn), 0.4 * l * std::sin(a + turn), 0.5 * l}, 0.018, 0.005, 0.08, 3);
+        }
+    }
+
+    // The same with a quarter of the corners, for the woods beside a run, which stand well away from the rider.
+    // Its twigs are thick enough to be a pixel wide there: thinner ones cost more to draw than they show.
+    static void farBirch(Shape& s) {
+        bar(s, {0, 0, -0.4}, {0.05, 0.03, 3.0}, 0.16, 0.11, 0.66, 4);
+        bar(s, {0.05, 0.03, 3.0}, {0.1, 0.1, 7.6}, 0.11, 0.02, 0.30, 4);
+        for (int i = 0; i < 5; ++i) {
+            const double z = 0.4 + 0.55 * i + 0.2 * chance(i, 41), turn = 6.2832 * chance(i, 42), thick = 0.04 + 0.04 * chance(i, 44), wide = 0.175 - 0.015 * z;
+            const Vec3 mid{0.015 * z, 0.01 * z, z}, u{wide * std::cos(turn), wide * std::sin(turn), 0}, v{wide * std::cos(turn + 1), wide * std::sin(turn + 1), 0};
+            quad(s, mid + u - Vec3{0, 0, thick}, mid + v - Vec3{0, 0, thick}, mid + v + Vec3{0, 0, thick}, mid + u + Vec3{0, 0, thick}, u + v, 0.02);
+        }
+        for (int i = 0; i < 8; ++i) {
+            const double z = 2.5 + 0.52 * i, a = i * 2.4, l = 1.5 - 0.11 * i;
+            const Vec3 from{0.07, 0.03, z}, to{0.07 + 0.85 * l * std::cos(a), 0.03 + 0.85 * l * std::sin(a), z + 1.15 * l};
+            bar(s, from, to, 0.045, 0.012, 0.10, 3);
         }
     }
 
@@ -1082,26 +1100,39 @@ public:
     void buildCrags() {
         constexpr double wide = 3.6;
         constexpr int rows = 13;
+        constexpr double ledge = 0.55;  // snow, as grey as the land about it
         for (int side : {0, 1}) {
             const auto stands = [&](double x) { const Beside b = beside(x, side); return (b.now == Cliffs ? 1 - b.on : 0) + (b.next == Cliffs ? b.on : 0); };
+            // How far the rock stands out of the snow: at the ends and beside a gully it dives under, so that no edge shows.
+            // Each step ends somewhere else.
+            const auto bare = [&](double x, int k) {
+                x += 26 * (noise(x / 40, k / 2 * 1.3 + side * 5.0 + 110) - 0.5);
+                return smooth(std::min((stands(x) - 0.45) / 0.45, (noise(x / 13, side * 3.0 + 80) - 0.22) / 0.16));
+            };
             const auto at = [&](int i, int k) {
                 const double x = i * wide + 1.6 * (chance(i, k + 1300) - 0.5), foot = cliffFoot(x, side), away = side ? 1 : -1;
                 const double low = drawnLand(x, away * (hillSide + foot - 3)) - 1.5, high = drawnLand(x, away * (hillSide + foot + 11)) + 0.3;
                 const int step = k / 2;  // up, then back along a ledge
                 const double t = std::min(1.0, (step + (k % 2 ? 0.94 : 0)) / (rows / 2 + 0.0)), rough = noise(x / 11, step * 0.8 + side * 7.0 + 50) - 0.5;
                 const double out = foot - 3.5 + 12.5 * step / (rows / 2) + (k % 2 ? 0.5 : 0) + (k == rows - 1 ? 1.5 : 5.5 * rough + 2.6 * (chance(i, k + 1350) - 0.5));
-                return Vec3{x, away * (hillSide + out), low + (high - low) * t + (k && k < rows - 1 ? 6.0 * (noise(x / 17, step * 0.6 + 60.0) - 0.5) + 1.4 * (chance(i, step + 1380) - 0.5) : 0)};
+                const double up = low + (high - low) * t + (k && k < rows - 1 ? 9.0 * (noise(x / 12, step * 0.6 + 60.0) - 0.5) + 1.4 * (chance(i, step + 1380) - 0.5) : 0);
+                const double under = std::min(up, drawnLand(x, away * (hillSide + out)) - 1.5);
+                return Vec3{x, away * (hillSide + out), under + (up - under) * bare(x, k)};
             };
+            std::vector<Vec3> last, next(rows);  // a column of corners, and the one after it
             for (int i = int(-hillBehind / wide); i * wide < course.length + hillBeyond; ++i) {
                 const double x = i * wide;
-                if (stands(x) < 0.55 || stands(x + wide) < 0.55) continue;
-                if (noise(x / 13, side * 3.0 + 80) < 0.24) continue;  // a gully, full of snow
+                if (std::max(stands(x - 15), stands(x + 15)) <= 0.4) { last.clear(); continue; }
+                if (last.empty()) for (int k = 0; k < rows; ++k) last.push_back(at(i, k));
+                for (int k = 0; k < rows; ++k) next[size_t(k)] = at(i + 1, k);
                 for (int k = 0; k + 1 < rows; ++k) {
-                    const Vec3 a = at(i, k), b = at(i + 1, k), c = at(i, k + 1), d = at(i + 1, k + 1), out{0, side ? -1.0 : 1.0, 0.6};
-                    const double tone = k % 2 ? 0.8 : 0.05 + 0.20 * noise(x / 9, k * 1.7 + 90) + 0.16 * chance(i, k + 1400);
+                    if (std::max({bare(x, k), bare(x + wide, k), bare(x, k + 1), bare(x + wide, k + 1)}) <= 0) continue;
+                    const Vec3 a = last[size_t(k)], b = next[size_t(k)], c = last[size_t(k + 1)], d = next[size_t(k + 1)], out{0, side ? -1.0 : 1.0, 0.6};
+                    const double tone = k % 2 ? ledge : 0.05 + 0.20 * noise(x / 9, k * 1.7 + 90) + 0.16 * chance(i, k + 1400);
                     face(cable, a, b, c, out, tone);
-                    face(cable, b, d, c, out, k % 2 ? 0.8 : tone * (0.4 + 0.9 * chance(i, k + 1500)));
+                    face(cable, b, d, c, out, k % 2 ? ledge : tone * (0.4 + 0.9 * chance(i, k + 1500)));
                 }
+                std::swap(last, next);
             }
         }
     }
@@ -1126,9 +1157,9 @@ public:
                     place(kind, x, side * (hillSide + out), 2 * pi * chance(i * 40 + n, 1900 + s), size, 0.2 * (chance(i * 40 + n, 1910 + s) - 0.5), std::min(0.33, sink * size));
                 };
                 const auto luck = [&](int n, int what) { return chance(i * 40 + n, 1920 + what * 2 + s); };
-                if (c == Slide) for (int n = 0; n < 16; ++n) put(Kind(RockLow + n % 3), n, from + countryLength * (0.05 + 0.7 * luck(n, 0)), -6 + 60 * luck(n, 1) * luck(n, 2), 0.6 + 2.0 * luck(n, 3) * luck(n, 4), 0.25);
+                if (c == Slide) for (int n = 0; n < 16; ++n) put(Kind(PlainRock + n % 3), n, from + countryLength * (0.05 + 0.7 * luck(n, 0)), -6 + 60 * luck(n, 1) * luck(n, 2), 0.6 + 2.0 * luck(n, 3) * luck(n, 4), 0.25);
                 if (c == Meadow) {
-                    for (int n = 0; n < 5; ++n) put(Kind(RockLow + n % 3), n, from + countryLength * (0.08 + 0.14 * n + 0.08 * luck(n, 0)), 4 + 70 * luck(n, 1), 2.2 + 2.6 * luck(n, 3), 0.12);
+                    for (int n = 0; n < 5; ++n) put(Kind(PlainRock + n % 3), n, from + countryLength * (0.08 + 0.14 * n + 0.08 * luck(n, 0)), 4 + 70 * luck(n, 1), 2.2 + 2.6 * luck(n, 3), 0.12);
                     const double x = from + countryLength * (0.25 + 0.25 * luck(20, 0)), out = 24 + 22 * luck(20, 1);
                     if (x > 0 && x < course.length) place(Hut, x, side * (hillSide + out), side > 0 ? -pi / 2 - 0.4 : pi / 2 + 0.4, 1.35, 0);
                 }
