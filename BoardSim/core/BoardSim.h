@@ -189,7 +189,8 @@ struct Tuning {
     double assist = 0;            // help with the lean while it lasts. Only the easier difficulties have it (Helper.h)
     double graceTime = 2.0;       // from all of it to none, s
     double graceTilt = 0.12;      // a change in the slope that brings all of it, rad
-    double graceFrom = 0.05;      // turning of the snow too slow to count, rad/s
+    double graceFrom = 0.04;      // and one too small to count
+    double graceOver = 0.4;       // how long a slope takes to be the one the rider is used to, s
     double graceHit = 0.5;        // how much heavier or lighter than usual a rider gets before it counts, in g
     double graceWide = 0.75;       // how much more upset the rider absorbs, as a share of the usual
     double graceHelp = 0.7;       // with all of the assist, share of a lean further off balance than graceRoom that is taken back
@@ -284,6 +285,7 @@ struct State {
     Fall fall = Fall::None;
     bool rising = false;      // down, and trying to get up by themselves; rider::Animator does it and says when
     double grace = 0;         // 1 right after a change of slope or a heavy hit, fading; see Tuning. Kept up at every difficulty
+    Vec3 used{0, 0, 1};       // the slope the rider is used to, as an upward normal
     double steady = 0;        // 1 just after getting up, while the rider keeps their own balance and lets the player take over
     // Telemetry for camera, animation, rumble and tuning.
     double rut = 0;           // how far a track under the board puts it above or below the hill itself, m
@@ -423,7 +425,7 @@ private:
         s.armsFore = s.armsSide = 0;
 
         standOn(n, ground.bends, real);
-        if (fresh) s.grace = 0;
+        if (fresh) { s.grace = 0; s.used = s.up; }
         s.vel = onPlane(s.vel, n);
         const Vec3 downhill = onPlane(gravity, n);
         const double load = s.load;
@@ -683,7 +685,9 @@ private:
         s.rolling = s.rolling + (turned * (1 / dt * std::min(1.0, tune.carryMost / std::max(quick, 1e-9))) - s.rolling) * (1 - std::exp(-dt / tune.carryTime));
         const double fast = length(s.rolling);
         const Vec3 jolt = bends && fast > tune.carryFrom ? cross(turned - s.rolling * (smooth((fast - tune.carryFrom) / tune.carryFrom) * dt), s.up) : n;
-        s.grace = clamp(s.grace + std::max(0.0, std::asin(std::min(1.0, length(turned))) - tune.graceFrom * dt) / tune.graceTilt, 0, 1);
+        // Against the slope of a moment ago, and never added up: rolling snow would keep it full for a whole run.
+        s.used = s.used + (n - s.used) * (1 - std::exp(-dt / tune.graceOver));
+        s.grace = std::max(s.grace, clamp((length(n - s.used) - tune.graceFrom) / (tune.graceTilt - tune.graceFrom), 0, 1));
         const double goes = 1 - std::min(1.0, tune.slopeGoes + tune.graceGoes * tune.assist * eased());
         s.lean -= goes * felt * std::asin(clamp(dot(jolt, cross(s.up, s.heading)), -1, 1));
         // A front foot already pulled up lets the snow come up under the nose, and the body stays where it is.

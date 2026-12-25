@@ -435,6 +435,7 @@ The full controls ask for three things at once: twist, lean and edge. The design
 - Turning the board quickly threw the automatic rider at first. A person's body goes into the turn before the board comes round, and the helper had to learn that too.
 - The first day of riding showed what the scripted riders had missed: on Beginner and Medium any change of slope wiped people out. The tests had steered sensibly down smooth runs. A new bench rides over drop-offs, runouts, kickers and bumps at up to 20 m/s while turning or braking. The snow tilted under the rider faster than the body followed, and the automatic edge then kept pushing the body the way it was already falling.
 - Now the edge looks ahead of the falling body, and after a change of slope or a hard landing there is a moment of grace: wider balance at every difficulty, and on the easier two a pull toward a balanced lean, like aim assist, fading over about two seconds. The body also follows half of any change of slope by itself, as people do without thinking about it. Leaning the wrong way in Medium still throws you.
+- The first version of that grace never faded on a rolling run: every small change of slope topped it up, for up to a minute at a time. Now the slope is held against the one from a moment before instead of being added up, and as many scripted riders stay up as before.
 
 ## Music
 
