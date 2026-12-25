@@ -381,6 +381,7 @@ int main() {
             seen[i % 19] = b.s; const State& s = seen[(i + 1) % 19];
             const double x = s.pos.x, y = s.pos.y, drift = s.heading.y / std::max(0.2, s.heading.x);
             if (id == CourseId::BoarderCross) target = c.trackCentre(x + look);
+            else if (id == CourseId::Park) target = 6;  // the jumps
             else if (id == CourseId::BunnyHill) target = int(x / 25) % 2 ? 3 : -3;
             else if (id == CourseId::TreeRun && i % 12 == 0) {
                 double best = 1e9;

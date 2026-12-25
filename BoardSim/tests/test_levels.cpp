@@ -115,6 +115,43 @@ static void detail(const Course& c, const std::vector<Rider>& riders, const std:
     }
 }
 
+// A rail, held dead straight `off` its middle: how much of it is ridden, and whether the rider is still up after it.
+struct OnRail { double share = 0; Fall fall = Fall::None; };
+static OnRail rail(const Course& c, const Feature& f, double off, bool edge, bool sideways) {
+    BoardSim b;
+    const Ground at = c.sample(f.x0 - 9, (f.y0 + f.y1) / 2 + off);
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), 7 * ridePace);
+    OnRail out;
+    for (double t = 0; t < 6 && b.s.fall == Fall::None && b.s.pos.x < f.x1 + 4; t += DT) {
+        Input in;
+        in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+        if (edge && b.s.pos.x > f.x0 + 1) { in.right = 0.6; in.lean = 0.4; }
+        if (sideways && b.s.pos.x > f.x0 - 0.8 && b.s.pos.x < f.x1 - 1) in.twist = 1;
+        b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+        const int on = c.featureAt(b.s.pos.x, b.s.pos.y);
+        if (on >= 0 && c.features[size_t(on)].kind == Feature::Rail && !b.s.airborne) out.share += length(b.s.vel) * DT / (f.x1 - f.x0);
+    }
+    out.fall = b.s.fall;
+    return out;
+}
+static int rails() {
+    int bad = 0;
+    for (CourseId id : {CourseId::Park, CourseId::BigPark}) {
+        const Course c(id);
+        int count = 0;
+        for (const Feature& f : c.features) {
+            if (f.kind != Feature::Rail) continue;
+            ++count;
+            const OnRail flat = rail(c, f, 0, false, false), side = rail(c, f, 0, false, true), edged = rail(c, f, 0, true, false), wide = rail(c, f, (f.y1 - f.y0) / 2 - 0.02, false, false);
+            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.8 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
+            std::printf("%s  the rail at %.0f m: straight %.0f%%, sideways %.0f%%, on an edge a fall (%s), off centre %.0f%%\n", ok ? "pass" : "FAIL", f.x0, 100 * flat.share, 100 * side.share, falls[int(edged.fall)], 100 * wide.share);
+            bad += !ok;
+        }
+        if (count < 2) { ++bad; std::printf("FAIL  %d rails\n", count); }
+    }
+    return bad;
+}
+
 int main(int argc, char** argv) {
     const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
@@ -186,6 +223,7 @@ int main(int argc, char** argv) {
         }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
+    failed += rails();
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

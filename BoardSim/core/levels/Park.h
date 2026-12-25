@@ -31,7 +31,15 @@ inline Layout park() {
         if (w.rock <= 0) continue;
         const double from = w.box + 1, to = from + w.rock, edge = 22;
         l.rockBed(from, to, -edge, w.y - side - 0.6);
-        l.rockBed(from, to, w.y + side + 0.6, jumps - lane - 0.2);
+        // The middle way, for the first two beds: a rail, two bars wide and then a single one.
+        const bool railed = w.box < 200;
+        if (railed) {
+            const double y = w.box < 150 ? -2.5 : 0, clear = 1.1, at = from - 4;
+            l.rail(at, y, w.rock + 7.5, 0.3, w.box < 150 ? 0.6 : 0.2);
+            for (double s : {-1.0, 1.0}) l.poles.push_back({at, y + s * 1.2});
+            l.rockBed(from, to, w.y + side + 0.6, y - clear);
+            l.rockBed(from, to, y + clear, jumps - lane - 0.2);
+        } else l.rockBed(from, to, w.y + side + 0.6, jumps - lane - 0.2);
         l.rockBed(from, to, jumps + lane + 0.2, edge);
         // Trees stand close together past both ends of it.
         for (double y = edge + 1.5; y < 42; y += 3)
@@ -45,7 +53,7 @@ inline Layout park() {
     for (auto [x, y] : {std::pair{121.0, -32.0}, {134, 28}, {139, 23}, {149, -27}, {153, -34}, {166, 27}, {197, -34}, {213, 26}, {217, -29}, {223, -36}, {239, 30}, {283, 27}, {290, -27}, {312, 24}})
         l.tree(x, y);
     l.sections = {{0, "Boxes left, jumps right", "Stay flat on metal. Any edge will slide out."},
-                  {58, "Over the rocks", "Finish the turn early. Meet the metal with quiet feet."},
+                  {58, "Over the rocks", "Finish your turn early. There's a rail up the middle: hit it dead straight, flat base."},
                   {118, "The hill leans", "Hold a light edge, then let it go before the box."},
                   {188, "The other way", "Same again, on the other edge. The last box is long and skinny."}};
     return l;

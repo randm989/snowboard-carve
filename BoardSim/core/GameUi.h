@@ -1756,6 +1756,7 @@ private:
             if (fx > left + wide * drawn || fx < left) continue;
             const double long_ = std::max(8.0, (f.x1 - f.x0) * sx);
             if (f.kind == board::Feature::Trunk && seenTrunks++ % every == 0) c_.sprite(Tree, fx - 7, fy - 16, 14, 21, fade(ink, 0.8));
+            if (f.kind == board::Feature::Rail) c_.line(StrokeFull, {fx - long_ / 2, fy}, {fx + long_ / 2, fy}, 4, ink, 0, 0.9);
             if (f.kind == board::Feature::Rock) c_.turned(Dot, {fx, fy}, 8, 6, 0, ink);
             if (f.kind == board::Feature::Box) c_.line(StrokeFull, {fx - long_ / 2, fy}, {fx + long_ / 2, fy}, 11, ink, 0, 0.7);
             if (f.kind == board::Feature::Ramp) c_.turned(Arrow, {fx, fy}, 17, 17, 0, ink);

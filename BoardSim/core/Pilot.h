@@ -145,8 +145,8 @@ private:
         quiet_ = metal_ = s.airborne;
         for (double t : {0.0, 0.15, 0.3}) {
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
-            if (f >= 0 && c_.features[size_t(f)].kind <= Feature::Box) quiet_ = true;
-            if (f >= 0 && c_.features[size_t(f)].kind == Feature::Box) metal_ = true;
+            if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
+            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) metal_ = true;
         }
     }
 
@@ -181,9 +181,10 @@ private:
             for (size_t i = from; i < things_.size() && things_[i]->x0 < p.x + 2; ++i) {
                 const Feature& f = *things_[i];
                 if (f.x1 < p.x - 2 || f.y0 > p.y + 2 || f.y1 < p.y - 2) continue;
-                if (f.kind <= Feature::Box) {  // taken on purpose if the lane runs up the middle of it
+                if (f.ridden()) {  // taken on purpose if the lane runs up the middle of it
                     const double at = laneNear(f.x0);
-                    if (at > f.y0 + 0.2 && at < f.y1 - 0.2) continue;
+                    const double in = std::min(0.2, (f.y1 - f.y0) / 4);
+                    if (at > f.y0 + in && at < f.y1 - in) continue;
                 }
                 const double dx = std::max({f.x0 - p.x, p.x - f.x1, 0.0}), dy = std::max({f.y0 - p.y, p.y - f.y1, 0.0}), gap = std::hypot(dx, dy);
                 p.near = std::min(p.near, gap + 0.03 * d);  // further off there is time to do better
@@ -255,7 +256,7 @@ private:
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;
-            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
+            else if (t.ridden()) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
         }
         wantSpeed *= clamp(1.2 - 0.1 * trees, 0.729, 1);
         // Land that climbs ahead takes the speed by itself, and it takes speed to get up it.

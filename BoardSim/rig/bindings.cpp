@@ -449,6 +449,13 @@ EXPORT(lipPaint) const double* paintOnLip(int i) {  // three strips: x0, x1, y0,
     for (size_t k = 0; k < strips.size(); ++k) { out[k * 4] = strips[k].x0; out[k * 4 + 1] = strips[k].x1; out[k * 4 + 2] = strips[k].y0; out[k * 4 + 3] = strips[k].y1; }
     return out;
 }
+EXPORT(railShape) const double* shapeOfRail(int i) {  // how many numbers, then they, three to a corner
+    static std::vector<double> all;
+    all.assign(1, 0);
+    for (const Vec3& p : railShape(course->features[size_t(i)], [](double x, double y) { return course->hill(x, y); })) { all.push_back(p.x); all.push_back(p.y); all.push_back(p.z); }
+    all[0] = double(all.size() - 1);
+    return all.data();
+}
 EXPORT(boxDeck) const double* deckOfBox(int i) {  // x0, x1, y0, y1, tone
     const PaintStrip d = boxDeck(course->features[size_t(i)]);
     out[0] = d.x0; out[1] = d.x1; out[2] = d.y0; out[3] = d.y1; out[4] = deckTone;
