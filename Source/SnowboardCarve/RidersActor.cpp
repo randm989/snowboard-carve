@@ -240,52 +240,63 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);
 	Riders->events.clear();
-	Show(People, Riders->mesh, PeopleRoom);
+	Show(People, Riders->mesh, PeoplePieces);
 	Cast->SetCastShadow(!Riders->cast.indices.empty()); // hiding it would not stop its shadow
-	Show(Cast, Riders->cast, CastRoom);
+	Show(Cast, Riders->cast, CastPieces);
 	if (TrackVersion != Riders->trails.version)
 	{
 		TrackVersion = Riders->trails.version;
-		Show(Tracks, Riders->trails.mesh, TrackRoom);
+		Show(Tracks, Riders->trails.mesh, TrackPieces);
 	}
 }
 
-/** Sends the triangles to the screen, three corners each. */
-void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room)
+/**
+ * Sends the triangles to the screen, three corners each, in pieces of one size. A piece can be filled again
+ * quickly but not resized, so more are added when needed, and those not in use are hidden and not sent.
+ */
+void ARiders::Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces)
 {
+	constexpr int32 Size = 3072;
 	const int32 Count = static_cast<int32>(Shape.indices.size());
 	Mesh->SetVisibility(Count > 0);
 	if (Count == 0)
 	{
 		return;
 	}
-	// Room is only ever added, and the corners not in use all sit on the first one.
-	const int32 Needed = FMath::Max(Room, FMath::DivideAndRoundUp(Count, 3072) * 3072);
-	const bool bGrown = Needed != Room;
-	Room = Needed;
-	Points.SetNumUninitialized(Room);
-	Normals.SetNumUninitialized(Room);
-	Colors.SetNumUninitialized(Room);
-	for (int32 Index = 0; Index < Room; ++Index)
+	Points.SetNumUninitialized(Size);
+	Normals.SetNumUninitialized(Size);
+	Colors.SetNumUninitialized(Size);
+	const int32 Used = FMath::DivideAndRoundUp(Count, Size);
+	for (int32 Piece = 0; Piece < Used; ++Piece)
 	{
-		const board::Shape::Vertex& Corner = Shape.vertices[Shape.indices[Index < Count ? Index : 0]];
-		Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
-		Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
-		float Paint[3];
-		scarf::color(Corner.tone, Paint);
-		Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
+		const int32 First = Piece * Size;
+		for (int32 Index = 0; Index < Size; ++Index)
+		{
+			// In the last piece, the corners left over all sit on its first one.
+			const board::Shape::Vertex& Corner = Shape.vertices[Shape.indices[First + Index < Count ? First + Index : First]];
+			Points[Index] = FVector(Corner.x, Corner.y, Corner.z) * 100.0;
+			Normals[Index] = FVector(Corner.nx, Corner.ny, Corner.nz);
+			float Paint[3];
+			scarf::color(Corner.tone, Paint);
+			Colors[Index] = FColor(static_cast<uint8>(255.0f * Paint[0]), static_cast<uint8>(255.0f * Paint[1]), static_cast<uint8>(255.0f * Paint[2]));
+		}
+		if (Piece < Pieces.Made)
+		{
+			Mesh->UpdateMeshSection(Piece, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
+			continue;
+		}
+		TArray<int32> Triangles;
+		Triangles.SetNumUninitialized(Size);
+		for (int32 Index = 0; Index < Size; ++Index)
+		{
+			Triangles[Index] = Index;
+		}
+		Mesh->CreateMeshSection(Piece, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->SetMaterial(Piece, GetDefault<URideLook>()->Prop.LoadSynchronous());
 	}
-	if (!bGrown)
+	for (int32 Piece = FMath::Min(Used, Pieces.Shown); Piece < FMath::Max(Used, Pieces.Shown); ++Piece)
 	{
-		Mesh->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
-		return;
+		Mesh->SetMeshSectionVisible(Piece, Piece < Used);
 	}
-	TArray<int32> Triangles;
-	Triangles.SetNumUninitialized(Room);
-	for (int32 Index = 0; Index < Room; ++Index)
-	{
-		Triangles[Index] = Index;
-	}
-	Mesh->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
-	Mesh->SetMaterial(0, GetDefault<URideLook>()->Prop.LoadSynchronous());
+	Pieces = {FMath::Max(Pieces.Made, Used), Used};
 }

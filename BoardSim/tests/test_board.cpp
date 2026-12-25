@@ -109,7 +109,7 @@ int main() {
       CHECK(h.drift < 0.5 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
     { auto a = stop(1, 8, 0.25, 0.3, 0.3), b = stop(1, 8, 0.25, 0.6, 0.4); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
     for (double v : {5.0, 11.0}) { auto r = stop(1, v, 0.25, 0.45, 0.35); CHECK(r.s.fall == Fall::None && r.t < 15, "the same stop from %.0f m/s: %s, %.1f s", v, name(r.s.fall), r.t); }
-    { auto r = stop(1, 8, 0.25, 0.6, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto r = stop(1, 8, 0.25, 1.0, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
     { auto turned = [](double lean, double edge, Surface what) {
           BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), 6 * ridePace);
           for (int i = 0; i < 120 && b.s.fall == Fall::None; ++i) b.step({-lean, edge, 0, -1}, g, 1.0 / 120);
@@ -132,7 +132,7 @@ int main() {
     { auto r = sideways(5, 8, 3, surfaces::ice()); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
     { auto r = sideways(5, 8, 3, surfaces::metal); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 10 * ridePace);
-      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
+      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 80 ? -1.0 : 0}, g, 1.0 / 120);
       CHECK(b.s.fall != Fall::None, "twisting against the wrong edge: %s", name(b.s.fall)); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7 * ridePace); double most = 0;
       for (int i = 0; i < 240; ++i) { b.step({0.35, 0, 0.45}, g, 1.0 / 120); if (i > 60) most = std::max(most, b.s.skid); }
@@ -195,7 +195,7 @@ int main() {
               if (r.edge > 8 && b.s.edge < -0.85 * edge) r.edge = i / 120.0;
           }
           r.fall = b.s.fall; return r; };
-      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.4 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
+      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.6 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
     { // A flat board, a full twist for 0.3 s, with the weight in different places.
       auto flick = [](double feet) {
           BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6 * ridePace);
@@ -454,6 +454,24 @@ int main() {
       for (double tr : {0.3, 0.5, 0.7, 0.9}) { double lo = 9, hi = -1;
         for (double l = 0; l <= 1.001; l += 0.05) if (run(12, {1,0,0}, v, 2, [=](const State&, double t) { double k = std::min(1.0, t / 0.4); return Input{l * k, 0, tr * k}; }).s.fall == Fall::None) { lo = std::min(lo, l); hi = std::max(hi, l); }
         if (hi < 0) std::printf("     none     "); else std::printf("  %.2f - %.2f ", lo, hi); } }
-    std::printf("\n\n%d failed\n", failed);
+    std::printf("\n\nThe body follows the stick\n");
+    for (const double much : {1.0, 0.3}) {
+        BoardSim b; b.reset({0, 0, 0}, {1, 0, 0}, 8);
+        const double end = much * b.tune.maxLean;
+        double fastest = 0, jolt = 0, over = 0, was = 0, going = 0, there = 0;
+        for (int i = 0; i < 180; ++i) {
+            Input in; in.lean = i < 60 ? -much : much;
+            b.step(in, Ground{}, 1.0 / 120);
+            b.s.lean = b.s.leanTarget; b.s.leanRate = 0;  // held up, this is about the moves
+            const double goes = (b.s.leanTarget - was) * 120;
+            was = b.s.leanTarget;
+            fastest = std::max(fastest, std::fabs(goes)); jolt = std::max(jolt, std::fabs(goes - going) * 120); over = std::max(over, b.s.leanTarget - end);
+            going = goes;
+            if (there == 0 && i >= 60 && b.s.leanTarget > 0.8 * end) there = (i - 59) / 120.0;
+        }
+        CHECK(fastest < 1.01 * b.tune.leanSpeed && jolt < 1.1 * b.tune.leanSpeed / b.tune.getsGoing && over < 0.001 && std::fabs(b.s.leanTarget - end) < 0.001, "the lean stick thrown over by %.1f: no jolt, no running past", much);
+        CHECK(there > 0.12 && there < 0.6, "and the body is across in %.2f s, quick enough for turns among trees", there);
+    }
+    std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

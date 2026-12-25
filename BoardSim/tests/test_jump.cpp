@@ -191,6 +191,22 @@ int main() {
         CHECK(full.turned > 55 && full.turned < 75 && half.turned > 0.4 * full.turned && half.turned < 0.6 * full.turned && none.turned < 2, "in the air a full twist turns the board %.0f degrees, half of one %.0f, and before it was %.0f", full.turned, half.turned, none.turned);
         CHECK(full.back < 3 && full.fall == Fall::None, "let go, it comes back to %.0f degrees, so nothing keeps turning", full.back);
     }
+    {   // The board has a top speed there, and gets to it and out of it gradually, however the stick is thrown about.
+        BoardSim b; b.reset({}, {1, 0, 0}, 8); b.s.airborne = true; b.s.pos.z = 40;
+        double fastest = 0, jolt = 0, was = 0, going = 0, before = 0, late = 0;
+        for (int i = 0; i < 240; ++i) {
+            Input in; in.twist = i < 90 ? 1 : -1;
+            b.step(in, Ground{}, DT);
+            const double goes = (b.s.shifty - was) / DT;
+            was = b.s.shifty;
+            fastest = std::max(fastest, std::fabs(goes)); jolt = std::max(jolt, std::fabs(goes - going) / DT);
+            going = goes;
+            if (i == 89) before = b.s.shifty;
+            if (late == 0 && i >= 90 && b.s.shifty < -0.9 * b.tune.airTwist) late = (i - 89) * DT;
+        }
+        CHECK(before > 0.98 * b.tune.airTwist && fastest < 1.01 * b.tune.airTwistSpeed && jolt < 1.1 * b.tune.airTwistSpeed / b.tune.getsGoing, "the board turns under them at %.0f degrees a second at most and takes a moment to turn round", fastest * degrees);
+        CHECK(late > 0.4 && late < 1 && std::fabs(b.s.shifty + b.tune.airTwist) < 0.01, "from one side to the other in %.2f s, and it stops there", late);
+    }
     {   // The twist that wound up a spin may be held on to without undoing it.
         const auto spin = [](bool held) { BoardSim b; b.reset({}, {1, 0, 0}, 8); for (int i = 0; i < 500 && !(i > 130 && !b.s.airborne); ++i) { Input in; in.jump = i < 72; in.twist = i < 72 || held ? 1 : 0; b.step(in, Ground{}, DT); } return b.s.spun * degrees; };
         const double let = spin(false), held = spin(true);

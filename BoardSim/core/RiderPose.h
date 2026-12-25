@@ -387,7 +387,7 @@ private:
         const double spinning = s.airborne ? smooth(std::fabs(s.yawRate) / 3) : 0;
         // Turning the board in the air takes the shoulders the other way, and they stay there for as long as it is turned.
         const bool turns = tune.airTwist > 0 && (s.airborne || std::fabs(s.shifty) > 0.05);
-        const double twisted = turns ? 1.7 * s.shifty / tune.airTwist - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning : s.coil > 0 ? -1.5 * s.wind / tune.windMost : clamp(-in.twist, -1, 1) * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
+        const double twisted = turns ? 1.7 * s.shifty / tune.airTwist - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning : s.coil > 0 ? -1.5 * s.wind / tune.windMost : -s.twist * (1 - 1.4 * light) * (1 - spinning) - clamp(s.yawRate * 0.1, -0.6, 0.6) * spinning;
         lead_ += (twisted - lead_) * (1 - std::exp(-dt / 0.05));
         // A quick turn of the board needs something to push against. The shoulders and arms are thrown one way
         // and the board snaps round the other, which leaves the body wound up for the next one, back again.

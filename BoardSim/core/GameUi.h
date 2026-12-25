@@ -2159,9 +2159,9 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 29;
-        list(words, 100, 186, pitch, 27, 420);
-        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 186 + pitch * i - 5, 23, settings.trials.on[i] ? ink : rust);
+        constexpr double pitch = 23.5;
+        list(words, 100, 182, pitch, 23, 420);
+        for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);

@@ -44,7 +44,7 @@ static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i
 
 int main() {
     // ---------- the feet ----------
-    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance | 1 << Trials::Speed);
+    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance | 1 << Trials::Speed | 1 << Trials::Follow | 1 << Trials::Calm | 1 << Trials::Slopes);
     Tuning now, before;
     all.ride(now);
     slow.ride(before);
@@ -75,6 +75,8 @@ int main() {
         if (bits >> Trials::Legs & 1 && bits != 1 << Trials::Legs) continue;  // only for hard landings and steep walls, and there are none here
         if (bits >> Trials::Air & 1 && bits != 1 << Trials::Air) continue;  // and nobody here jumps
         if (bits >> Trials::Slopes & 1 && bits != 1 << Trials::Slopes) continue;  // for hills that bend, tested in test_helper
+        if (bits >> Trials::Follow & 1 && bits != 1 << Trials::Follow) continue;  // only how the hands get there
+        if (bits >> Trials::Calm & 1 && bits != 1 << Trials::Calm) continue;  // the same ride with less to spare
         const Trials t = mixed(bits);
         int up = 0, tries = 0;
         bool sound = true;
