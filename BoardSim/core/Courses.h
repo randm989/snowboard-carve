@@ -16,6 +16,7 @@
 #include "levels/Gully.h"
 #include "levels/Impossible.h"
 #include "levels/LongCarve.h"
+#include "levels/LongWay.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
@@ -27,7 +28,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -58,6 +59,7 @@ inline constexpr Level levels[] = {
     {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Black},
+    {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of mellow turns, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Black},
@@ -103,9 +105,8 @@ inline TrunkLook lookOfTrunk(int i) {
 
 class Course {
 public:
-    static constexpr double halfWidth = 45;  // nothing solid stands further out than this
-
     CourseId id;
+    double halfWidth;                 // nothing solid stands further out than this
     double length;                    // the finish line
     double startY;
     std::vector<Feature> features;
@@ -118,6 +119,9 @@ public:
     explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
+        halfWidth = l_.side;
+        run_.push_back({l_.line, l_.carved, l_.kicker});
+        for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker}); }
         blown_.assign(l_.charges.size(), 1);  // paths are laid from the ground as it will be
         startY = l_.startY;
         features = l_.features;
@@ -132,7 +136,7 @@ public:
         if (l_.paths.empty() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-                return f.kind == Feature::Trunk && std::fabs(y - (42 - 8 * (x - length - 46) / (length + 58))) < 5;
+                return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - 8 * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
         // No tree stands up through one.
@@ -166,7 +170,7 @@ public:
         const auto snow = [this](double x, double y) { return bare(x, y); };
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
         if (mountain) return;
-        if (l_.paths.empty()) lift_.emplace_back(length + 46, 42, -12, 50, 1, 5, 4, snow);
+        if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -48, -20, -48, -1, 5, 4, snow); lift_[0].open = false; }
     }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
@@ -276,6 +280,7 @@ public:
             if (u > 0 && u < r.count * r.spacing) z += r.height * (1 - std::cos(u * 2 * pi / r.spacing)) / 2;
         }
         for (const Mound& m : l_.mounds) {
+            if (std::fabs(x - m.x) >= m.length) continue;
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
             if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
@@ -284,7 +289,7 @@ public:
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
-        if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > 32 ? 32 + 8 * (1 - std::exp(-(y - 32) / 8)) : y < -40 ? -40 : y);
+        if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
         return z + shapes_.at(x, y);
     }
 
@@ -356,6 +361,11 @@ public:
     Surface snowAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
         Surface s = l_.snow;
+        if (l_.besides > 0) s = mix(s, l_.beside, l_.besides * ease((std::fabs(y - l_.line(x)) - l_.half(x)) / 4 + 0.5));
+        for (const Way& w : l_.ways) if (!w.carved && x > w.x0 && x < w.x1) {
+            const double out = std::max(std::fabs(y - w.line(x)) - w.half(x), l_.half(x) - std::fabs(y - l_.line(x)));  // the line keeps its own snow
+            if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
+        }
         if (const double k = dugAt(x, y).packed; k > 0) s = mix(s, surfaces::groomed, k);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
         return s;
@@ -371,6 +381,21 @@ public:
             return std::max(0.95 * (1 - ease((d - 0.15) / 0.55)), ray * ray * 1.3 * (1 - ease((d - 0.5) / 1.1)));
         }
         return 0;
+    }
+
+    // The other ways down, where each parts from the line, and which of them a spot is on, or -1.
+    const std::vector<Way>& ways() const { return l_.ways; }
+    double parts(const Way& w) const {
+        double x = w.x0;
+        while (x < w.x1 && std::fabs(w.line(x) - l_.line(x)) - (w.carved ? 1 : w.half(x)) < l_.half(x) + 1.5) x += 0.5;
+        return x;
+    }
+    int wayAt(double x, double y) const {
+        for (size_t i = l_.ways.size(); i-- > 0;) {
+            const Way& w = l_.ways[i];
+            if (x > w.x0 && x < w.x1 && std::fabs(y - w.line(x)) < w.half(x) + 1 && std::fabs(y - l_.line(x)) > l_.half(x) + 4) return int(i);
+        }
+        return -1;
     }
 
     // How strongly to draw snow that others have packed, 0..1.
@@ -465,17 +490,24 @@ private:
 
     // The tree run dug along the line: its height against the snow around, how far it decides the ground, and how packed it is.
     struct Dug { double height = 0, hold = 0, packed = 0; };
+    struct Run { Curve line, carved; double kicker; };
     Dug dugAt(double x, double y) const {
+        for (const Run& r : run_) if (const Dug d = dugAt(r, x, y); d.hold > 0) return d;
+        return {};
+    }
+    Dug dugAt(const Run& r, double x, double y) const {
         Dug d;
-        const double share = l_.kicker <= 0 || x > l_.kicker + run_.behind ? 0 : l_.carved(x);
-        if (share <= 0 || std::fabs(y - l_.line(x)) > 2 * run_.reach) return d;
-        const double e = 2, a = l_.line(x - e), b = l_.line(x), c = l_.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
-        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (l_.kicker - x) / flat;  // sharp is positive for a bend to the right
-        const double kick = ease((run_.ramp + run_.into - left) / 6), slope = run_.side + (run_.bank(sharp, 9.5) - run_.side) * (1 - kick);
-        const double out = sharp > 0 ? -off : off, floor = run_.floorAt(left) + run_.roll * (1 - 2 * std::min(1.0, sharp * sharp / 0.0025)) * (1 - kick);
-        d.height = run_.across(out, slope, floor);
-        d.hold = share * run_.hold(out);
-        d.packed = share * run_.packed(out, slope);
+        const double share = r.kicker <= 0 || x > r.kicker + dig_.behind ? 0 : r.carved(x);
+        if (share <= 0) return d;
+        const double e = 2, b = r.line(x);
+        if (std::fabs(y - b) > 2 * dig_.reach) return d;
+        const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
+        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (r.kicker - x) / flat;  // sharp is positive for a bend to the right
+        const double kick = ease((dig_.ramp + dig_.into - left) / 6), slope = dig_.side + (dig_.bank(sharp, 9.5) - dig_.side) * (1 - kick);
+        const double out = sharp > 0 ? -off : off, floor = dig_.floorAt(left) + dig_.roll * (1 - 2 * std::min(1.0, sharp * sharp / 0.0025)) * (1 - kick);
+        d.height = dig_.across(out, slope, floor);
+        d.hold = share * dig_.hold(out);
+        d.packed = share * dig_.packed(out, slope);
         return d;
     }
     static TreeRunShape easier() {  // the level is there to learn on, so its walls are softer than the mountain's
@@ -486,14 +518,15 @@ private:
         r.side = 0.36;
         return r;
     }
-    TreeRunShape run_ = easier();
+    TreeRunShape dig_ = easier();
+    std::vector<Run> run_;  // the line, and every way that is carved
 
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));
         return t * t * (3 - 2 * t);
     }
     // The run lies in a shallow valley: past its edge the snow curves up, and gravity turns riders back.
-    static double rim(double y) {
+    double rim(double y) const {
         const double out = std::fabs(y) - (halfWidth - 7), curved = 10, steep = 0.35;
         return out <= 0 ? 0 : out < curved ? steep * out * out / (2 * curved) : steep * (out - curved / 2);
     }
@@ -520,7 +553,7 @@ private:
 
     // Where people get on and off the lift the rise at the edge of the hill begins further out, to leave room to stand.
     double terrace(double x, double y) const {
-        return y < 34 || !l_.paths.empty() ? 0 : 11 * std::max(1 - ease((x - 6) / 22), ease((x - length - 14) / 14));
+        return y < halfWidth - 11 || !l_.paths.empty() ? 0 : 11 * std::max(1 - ease((x - 6) / 22), ease((x - length - 14) / 14));
     }
     // Drop per metre. After the finish the hill levels off and then climbs to a crest, to bring riders to rest.
     double fallAt(double x) const {
@@ -569,7 +602,8 @@ private:
                 const double tx = x + random() * 4.5, ty = y + random() * 4.5, kind = random();
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
-                const double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
+                double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
+                for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
                 else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
             }

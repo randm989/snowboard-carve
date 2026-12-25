@@ -369,7 +369,7 @@ private:
             const double side = random() < 0.5 ? -1 : 1, off = side * random(5, 11);
             const double on = random(38, 50);
             const Vec3 spot = rider_ + Vec3{on * way_.x, on * way_.y * 0.4 + off, 0};  // a turn seldom keeps going where it points
-            if (!f.crow && spot.x < course.length && std::fabs(spot.y) < Course::halfWidth && clear(spot.x, spot.y)) settle(f, {spot.x, spot.y, ground(spot.x, spot.y), 1, 1, 0, true});
+            if (!f.crow && spot.x < course.length && std::fabs(spot.y) < course.halfWidth && clear(spot.x, spot.y)) settle(f, {spot.x, spot.y, ground(spot.x, spot.y), 1, 1, 0, true});
             return;
         }
         const double off = away(f.home.x, f.home.y, rider_);
@@ -1044,7 +1044,7 @@ private:
             return true;
         };
         // Where families go. The snowman looks up the hill, at whoever is coming.
-        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom) {
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay) {
             for (int i = 0; i < 12; ++i) {
                 const double x = course.length * (0.14 + 0.3 * luck(20 + i));
                 if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;

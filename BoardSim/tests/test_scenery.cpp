@@ -28,15 +28,19 @@ int main() {
             same = same && s.placements[k].size() == again.placements[k].size() &&
                    !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
             for (const Placement& p : s.placements[k]) {
+                if (k == Scenery::Signpost) {  // between the run and the way that it points out
+                    outside = outside && course.wayAt(p.x, p.y) < 0 && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
+                    continue;
+                }
                 const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on
-                outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? 32 : 41.5 : Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8));
+                outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? course.halfWidth - 13 : course.halfWidth - 3.5 : course.halfWidth + (k == Scenery::Marker ? 0 : 0.8));
                 const double off = p.z - s.drawnLand(p.x, p.y);
                 onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : k == Scenery::Station ? 1.4 : 0.35);  // towers have deep feet
             }
             for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
         }
         for (const TreePlace& t : s.trees) {
-            outside = outside && (std::fabs(t.y) > Course::halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
+            outside = outside && (std::fabs(t.y) > course.halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
             onLand = onLand && std::fabs(t.z - s.drawnLand(t.x, t.y)) < 0.35;
         }
         check(outside, id, "something stands on the run");
@@ -64,7 +68,7 @@ int main() {
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
-        check(beside > 150 && beside <= 750 && rocks <= 160 && s.landMesh.vertices.size() < 7000, id, "over budget");
+        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 7000, id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

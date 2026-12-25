@@ -12,7 +12,7 @@
 #include <thread>
 using namespace board;
 
-static const double DT = 1.0 / 120, LIMIT = 240;
+static const double DT = 1.0 / 120;
 static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
 
 struct Rider { const char* name; Skill skill; bool handsOff = false; std::function<double(double)> lane = {}; bool counts = true; };
@@ -39,7 +39,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     Run out;
     const State& s = b.s;
     double before = 0;
-    for (; out.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
+    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
         b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
@@ -152,6 +152,53 @@ static int rails() {
     return bad;
 }
 
+// The ways beside a long run: an expert who takes one gets back to the line, and the level knows which way it was. One
+// without a sign may lie inside another, and is then come to from there.
+static int ways() {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain) continue;
+        const Course c(level.id);
+        for (size_t i = 0; i < c.ways().size(); ++i) {
+            const Way& w = c.ways()[i];
+            const Way *before = nullptr, *after = nullptr;
+            for (const Way& o : c.ways()) if (&o != &w) {
+                if (o.x0 + 40 < w.x0 && o.x1 > w.x0 && std::fabs(o.line(w.x0) - w.line(w.x0)) < o.half(w.x0) && std::fabs(o.line(w.x0) - c.trackCentre(w.x0)) > c.trackHalf(w.x0)) before = &o;
+                if (o.x0 < w.x1 && o.x1 > w.x1 + 40 && std::fabs(o.line(w.x1) - w.line(w.x1)) < o.half(w.x1) + 8 && std::fabs(w.line(w.x1) - c.trackCentre(w.x1)) > c.trackHalf(w.x1) + 4) after = &o;
+            }
+            const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
+            const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
+            constexpr int rides = 12;
+            std::atomic<int> back{0}, known{0};
+            std::vector<std::thread> crew;
+            for (int n = 0; n < 4; ++n) crew.emplace_back([&, n] {
+                for (int seed = n; seed < rides; seed += 4) {
+                    PilotOptions o;
+                    o.lane = o.middle = lane;
+                    o.wide = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
+                    const double from = std::max(0.0, w.x0 - 40);
+                    const Ground at = c.sample(from, lane(from));
+                    BoardSim b;
+                    b.reset(at.point, onPlane({1, (lane(from + 3) - lane(from)) / 3, 0}, at.normal), 8);
+                    Pilot pilot(c, skills::expert, unsigned(seed + 1), o);
+                    bool seen = false;
+                    for (double t = 0; t < 200 && b.s.fall == Fall::None && b.s.pos.x < w.x1 + 30; t += DT) {
+                        b.step(pilot(b.s, DT), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+                        seen |= c.wayAt(b.s.pos.x, b.s.pos.y) == int(i);
+                    }
+                    back += b.s.fall == Fall::None && b.s.pos.x >= w.x1 + 30;
+                    known += seen;
+                }
+            });
+            for (std::thread& t : crew) t.join();
+            const bool ok = back >= 0.7 * rides && known == rides;
+            std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known));
+            bad += !ok;
+        }
+    }
+    return bad;
+}
+
 int main(int argc, char** argv) {
     const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
@@ -224,6 +271,7 @@ int main(int argc, char** argv) {
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     failed += rails();
+    if (argc == 1 || !std::strcmp(argv[1], "long-way")) failed += ways();
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

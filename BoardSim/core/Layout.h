@@ -145,8 +145,24 @@ struct Fold {
     bool heavy = false;
 };
 
+// Another way down beside the line: it leaves the line somewhere, runs on its own through the woods and comes back.
+// No trees stand on it. Coming upon one for the first time shows its name.
+struct Way {
+    const char* key;              // never changes, for saved progress
+    const char* name;
+    const char* hint;
+    double x0, x1;                // where it parts from the line, and where it is back
+    Curve line;                   // its middle, across the hill
+    Curve half;                   // half its width
+    Surface snow = surfaces::groomed;
+    bool carved = false;          // dug as a tree run, see TreeRun.h
+    double kicker = 0;            // where that ends in a small kicker, or 0
+    bool sign = true;             // a signpost where it parts. Without one it is for the rider to notice
+};
+
 struct Layout {
     double length = 400;          // the finish line
+    double side = 45;             // how far out to each side the level goes
     double startY = 0;
     Curve pitch{8.0};             // steepness down the hill, degrees; negative is uphill
     Curve line{0.0};              // middle of the ridden line, across the hill
@@ -165,6 +181,8 @@ struct Layout {
     Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
     double kicker = 0;            // where that run ends in a small kicker, or 0
     unsigned seed = 11;
+    double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
+    Surface beside = surfaces::powder;
     bool marked = false;          // poles down both sides of the line
     Surface snow = surfaces::groomed;
     std::vector<Rollers> rollers;
@@ -178,6 +196,7 @@ struct Layout {
     std::vector<Charge> charges;  // no two may reach the same spot
     std::vector<Fold> folds;      // with any, the land is a strip that hangs in the air and can be wound up. One after another
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
+    std::vector<Way> ways;        // a later one lies on top of an earlier one
 
     // A pair of poles either side of the line at x.
     void gate(double x) {

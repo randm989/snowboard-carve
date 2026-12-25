@@ -1,5 +1,6 @@
 #include "TestCourse.h"
 
+#include "Async/ParallelFor.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FeaturePaint.h"
@@ -14,7 +15,7 @@
 namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
-	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Side = board::Scenery::hillSide, Strip = 6.0;
+	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Strip = 6.0;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
 
@@ -202,12 +203,17 @@ void ATestCourse::BuildHill()
 		BuildPaths();
 		return;
 	}
-	constexpr int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
+	const double Side = Course->halfWidth + 17.0; // as board::Scenery::hillSide
+	const int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
 
-	for (double Start = -Behind; Start < Course->length + Beyond; Start += Strip)
+	// Worked out on every core, as a long level has over half a million corners.
+	const int32 Strips = FMath::CeilToInt32((Course->length + Beyond + Behind) / Strip);
+	TArray<FSheet> Sheets;
+	Sheets.SetNum(Strips);
+	ParallelFor(Strips, [&](int32 Number)
 	{
-		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
-		FSheet Sheet;
+		const double Start = -Behind + Number * Strip;
+		FSheet& Sheet = Sheets[Number];
 		for (int32 I = 0; I <= Along; ++I)
 		{
 			for (int32 J = 0; J <= Across; ++J)
@@ -221,7 +227,10 @@ void ATestCourse::BuildHill()
 				}
 			}
 		}
-		Sheet.Commit(Mesh, Snow->GetBroadMaterial());
+	});
+	for (FSheet& Sheet : Sheets)
+	{
+		Sheet.Commit(AddSurface(false), Snow->GetBroadMaterial()); // its shadows are in the shade map
 	}
 }
 
@@ -278,6 +287,7 @@ void ATestCourse::BuildPaths()
 		return Mesh;
 	};
 	constexpr double Piece = 40.0;
+	const double Side = Course->halfWidth + 17.0;
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Piece)
 	{
 		Lay(Course->hillPiece(Start, Start + Piece, -Side, Side, 1.0), true);

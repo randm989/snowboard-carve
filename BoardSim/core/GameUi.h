@@ -253,7 +253,7 @@ public:
             else if (name == "course") course_ = std::max(1, std::min(board::courseCount, int(v)));
             else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
             else if (name.rfind("key.", 0) == 0) { const int i = std::atoi(name.c_str() + 4); if (i >= 0 && i < actions && !word.empty()) settings.keys[i] = word; }
-            else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0) records_[name] = v;
+            else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0 || name.rfind("way.", 0) == 0) records_[name] = v;
         }
         for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) pick(Levels, i);
         if (lesson_ >= 0) pick(Lessons, lesson_);
@@ -317,7 +317,7 @@ private:
     double holding_ = 0;               // how long that button has been down in this ride
     double danger_ = 0;                // strain, following slowly
     bool newBest_ = false;
-    std::string section_, found_;
+    std::string section_, found_, came_;  // came_: the last one the host told of
     double sectionSince_ = 0, foundSince_ = 99, cameraSince_ = 99;
     std::vector<Point> woods_;         // where trees stand on the mountain's map, in metres
     std::unique_ptr<board::TrailMap> trailMap_;
@@ -723,8 +723,15 @@ private:
         ended_ = over ? ended_ + dt : 0;
 
         const board::Section* here = ride.course && !l && !m && !ride.lifted ? ride.course->sectionAt(s.pos.x) : nullptr;
-        const std::string words = !here || !here->hint || drop() ? "" : settings.swapSticks ? board::StickLean::swap(here->hint) : here->hint;
-        if (ride.found != found_) { found_ = ride.found; foundSince_ = 0; }
+        const int way = here ? ride.course->wayAt(s.pos.x, s.pos.y) : -1;
+        const char* hint = way >= 0 ? ride.course->ways()[size_t(way)].hint : here ? here->hint : nullptr;
+        const std::string words = !hint || drop() ? "" : settings.swapSticks ? board::StickLean::swap(hint) : hint;
+        if (way >= 0 && !down) {
+            const board::Way& w = ride.course->ways()[size_t(way)];
+            double& known = records_[std::string("way.") + level().key + "." + w.key];
+            if (known <= 0) { known = 1; found_ = w.name; foundSince_ = 0; out.settingsChanged = true; }
+        }
+        if (ride.found != came_) { came_ = found_ = ride.found; foundSince_ = 0; }
         foundSince_ += dt;
         if (words != section_) { section_ = words; sectionSince_ = 0; }
         if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
@@ -1720,7 +1727,11 @@ private:
         char t[48];
         std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : "Not ridden yet", best);
         c_.text(Body, t, x + w - 42, y + 62, 19, wash, Align::Right);
-        std::snprintf(t, sizeof t, "%.0f m", hill.length);
+        if (!hill.ways().empty()) {
+            int known = 0;
+            for (const board::Way& way : hill.ways()) known += record("way.", std::string(l.key) + "." + way.key) > 0;
+            std::snprintf(t, sizeof t, "%d of %d side trails found, %.0f m", known, int(hill.ways().size()), hill.length);
+        } else std::snprintf(t, sizeof t, "%.0f m", hill.length);
         c_.text(Body, t, x + w - 42, y + 90, 19, wash, Align::Right);
 
         const std::vector<std::string> note = Canvas::wrap(Body, l.note, 21, w - 84);
@@ -1731,16 +1742,17 @@ private:
         const double left = x + 46, wide = w - 92, sx = wide / hill.length, drawn = rise(moved_, 0, 0.5);
         const double drop = std::max(1.0, hill.hill(0, hill.trackCentre(0)) - hill.hill(hill.length, hill.trackCentre(hill.length)));
         std::vector<Point> side, line;
+        const double wideScale = 76.5 / hill.halfWidth;
         const int n = 90;
         for (int i = 0; i <= n * std::max(0.05, drawn); ++i) {
             const double at = hill.length * i / n;
             side.push_back({left + at * sx, y + 130 + 90 * (hill.hill(0, hill.trackCentre(0)) - hill.hill(at, hill.trackCentre(at))) / drop});
-            line.push_back({left + at * sx, y + 335 + hill.trackCentre(at) * 1.7});
+            line.push_back({left + at * sx, y + 335 + hill.trackCentre(at) * wideScale});
         }
         c_.stroke(StrokeFull, side, 13, ink, 0, drawn);
         const double middle = y + 335;
         const double noteTop = noteAt - 20;
-        const double across = hill.mountain ? std::min(0.105, (noteTop - 14 - middle) / board::Mountain::halfWidth) : 1.7;  // the map ends above the words
+        const double across = hill.mountain ? std::min(0.105, (noteTop - 14 - middle) / board::Mountain::halfWidth) : wideScale;  // the map ends above the words
         if (hill.mountain) for (size_t i = 0; i < woods_.size(); i += 3) if (const Point& tree = woods_[i]; tree.x < hill.length * drawn) c_.sprite(Tree, left + tree.x * sx - 5, middle + tree.y * across - 11, 10, 14, fade(ink, 0.5));
         if (hill.mountain) for (const board::Trail& trail : hill.mountain->trails) {
             if (!trail.groomed) continue;  // the rest are for the rider to find
@@ -1752,7 +1764,7 @@ private:
         for (const board::Feature& f : hill.features) trunks += f.kind == board::Feature::Trunk;
         const int every = trunks / 260 + 1;  // of a thick wood, a sample all the way down
         for (const board::Feature& f : hill.features) {
-            const double fx = left + (f.x0 + f.x1) / 2 * sx, fy = middle + (f.y0 + f.y1) / 2 * 1.7;
+            const double fx = left + (f.x0 + f.x1) / 2 * sx, fy = middle + (f.y0 + f.y1) / 2 * wideScale;
             if (fx > left + wide * drawn || fx < left) continue;
             const double long_ = std::max(8.0, (f.x1 - f.x0) * sx);
             if (f.kind == board::Feature::Trunk && seenTrunks++ % every == 0) c_.sprite(Tree, fx - 7, fy - 16, 14, 21, fade(ink, 0.8));
@@ -1762,7 +1774,7 @@ private:
             if (f.kind == board::Feature::Ramp) c_.turned(Arrow, {fx, fy}, 17, 17, 0, ink);
         }
         if (!hill.mountain) c_.stroke(StrokeThin, line, 16, rust, 0, drawn);
-        c_.turned(Dot, {left, middle + hill.trackCentre(0) * 1.7}, 14, 14, 0, rust);
+        c_.turned(Dot, {left, middle + hill.trackCentre(0) * wideScale}, 14, 14, 0, rust);
     }
 
     void drawLessons(const std::vector<std::string>& words) {

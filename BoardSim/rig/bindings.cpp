@@ -236,6 +236,18 @@ EXPORT(rideItself) void rideItself(double offset) {
         scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
     }
 }
+// The same from a little above one of the ways beside a run, and down that.
+EXPORT(rideWay) void rideWay(int number, int way, double before) {
+    if (int(course->id) + 1 != number) chooseCourse(number);
+    lookAt(number, course->ways()[size_t(way)].x0 - before, 9);
+    const Way& w = course->ways()[size_t(way)];  // of the course that was just made
+    const auto on = [&w](double x) { return x > w.x0 && x < w.x1; };
+    PilotOptions o;
+    o.lane = o.middle = [on, &w](double x) { return on(x) ? w.line(x) : course->trackCentre(x); };
+    o.wide = [on, &w](double x) { return on(x) ? w.half(x) : course->trackHalf(x); };
+    auto p = std::make_shared<Pilot>(*course, skills::expert, 9, o);
+    scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
+}
 // The rest of a step while the chairlift has the rider.
 static bool onLift(const Input& asked) {
     const bool was = lift.on();
@@ -434,6 +446,7 @@ EXPORT(pole) double* pole(int i) {
     out[0] = p.x; out[1] = p.y; out[2] = p.kind;
     return out;
 }
+EXPORT(courseSide) double courseSide() { return course->halfWidth; }
 EXPORT(courseLength) double courseLength() { return course->length; }
 EXPORT(featureCount) int featureCount() { return int(course->features.size()); }
 EXPORT(feature) double* feature(int i) {
@@ -504,9 +517,9 @@ EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own m
     hillSheets.clear();
     chargeSheets.clear();
     if (course->paths.empty()) return 0;
-    for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -62, 62, 0.8));
+    for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -course->halfWidth - 17, course->halfWidth + 17, 0.8));
     for (const auto& s : hillSheets) sheets.push_back(&s);
-    for (size_t i = 0; i < course->charges().size(); ++i) for (bool after : {false, true}) chargeSheets.push_back(course->chargePiece(i, after, -25, -62, 0.8));
+    for (size_t i = 0; i < course->charges().size(); ++i) for (bool after : {false, true}) chargeSheets.push_back(course->chargePiece(i, after, -25, -course->halfWidth - 17, 0.8));
     for (const auto& s : chargeSheets) sheets.push_back(&s);
     for (const auto& s : course->paths.snow) sheets.push_back(&s);
     const int snowy = int(sheets.size());

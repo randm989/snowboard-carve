@@ -343,7 +343,7 @@ function buildCourse() {
     const m = new THREE.Mesh(cut(sim.sheetCorners(i), sim.sheetCornerCount(i), sim.sheetIndices(i), sim.sheetIndexCount(i), i < snowy, true), i < snowy ? snowMat : propInk);
     m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m); if (sim.sheetGate(i)) gates.push([i, m]);
   }
-  if (!snowy) sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
+  if (!snowy) sheet(-25, length + 120, -sim.courseSide() - 17, sim.courseSide() + 17, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);

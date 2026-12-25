@@ -419,15 +419,16 @@ int main() {
         double kink = 0, step = 0; bool in = true;
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
             if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
+            if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && std::fabs(x - w.kicker) < 0.05; })) continue;
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
-        for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -Course::halfWidth && f.y1 < Course::halfWidth;
+        for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -c.halfWidth && f.y1 < c.halfWidth;
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
         const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::Blasting;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps ? 40 : 2) && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        CHECK(kink < (jumps || level.id == CourseId::LongWay ? 40 : 2) && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;

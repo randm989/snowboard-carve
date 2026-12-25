@@ -334,7 +334,7 @@ private:
         case CourseId::FallingLeaf: return 0.15;
         case CourseId::CatTrack: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
-        case CourseId::TopToBottom: return 0.45;
+        case CourseId::TopToBottom: case CourseId::LongWay: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
@@ -353,6 +353,7 @@ private:
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it
         case CourseId::TopToBottom: n = 7; break;
+        case CourseId::LongWay: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
         case CourseId::Gully: case CourseId::Wall: n = 3; break;
@@ -386,6 +387,15 @@ private:
     double half(double x) const { return course.mountain ? Mountain::groomedHalf(x) - 2 : std::min(28.0, course.trackHalf(x)); }
     double bottom() const { return course.length; }
 
+    // The way beside the run that somebody has taken at x, or none. The signed ones only, and only those they can ride.
+    const Way* wayOf(const Person& p, double x) const {
+        for (size_t i = 0; i < course.ways().size(); ++i) {
+            const Way& w = course.ways()[i];
+            if (w.sign && !p.pupil && !p.teacher && !p.part && x > w.x0 && x < w.x1 && p.nature.skill > (w.carved ? 0.75 : 0.5) && sameChance(p.id, 400 + int(i)) < 0.3) return &w;
+        }
+        return nullptr;
+    }
+
     double lane(const Person& p, double x) const {
         if (p.part && p.part->behind) {  // in somebody's track for as far as it goes, then on from there
             const auto& track = *p.part->behind;
@@ -401,6 +411,7 @@ private:
             const double t = clamp((x - 245) / 115, 0, 1);
             return mix(middle(p, x), mix(-10, middle(p, x), t * t * (3 - 2 * t)), clamp(p.offset / 12, 0, 1));
         }
+        if (const Way* w = wayOf(p, x)) return w->line(x) + (w->carved ? 0 : clamp(p.offset, -0.4 * w->half(x), 0.4 * w->half(x)));
         const double wide = std::max(0.5, half(x) - 1.5);
         return middle(p, x) + clamp(p.offset + p.swing * std::sin(6.2832 * x / p.wave + p.phase), -wide, wide);
     }
@@ -548,8 +559,8 @@ private:
         }
         PilotOptions o;
         o.lane = [this, self](double x) { return lane(*self, x); };
-        o.middle = [this, self](double x) { return middle(*self, x); };
-        o.wide = [this](double x) { return half(x); };
+        o.middle = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->line(x) : middle(*self, x); };
+        o.wide = [this, self](double x) { const Way* w = wayOf(*self, x); return w ? w->half(x) : half(x); };
         p.pilot = std::make_unique<Pilot>(course, skillOf(p), unsigned(p.id), std::move(o));
     }
 
@@ -560,7 +571,7 @@ private:
         const Nature& n = p.nature;
         double v = mix(4.6, 11.5, n.skill) * mix(0.72, 1.4, n.nerve) * mix(0.82, 1.1, p.energy) * mix(0.7, 1.06, p.heart) * mix(1.2, 0.95, n.turns);
         v *= mix(1, 0.62, part((p.sim.s.pos.x - me_.pos.x - 25) / 60));  // so that the player meets them
-        if (course.id == CourseId::TreeRun || p.inWoods) v = std::min(v, 8.5);
+        if (const Way* w = wayOf(p, p.sim.s.pos.x); course.id == CourseId::TreeRun || p.inWoods || (w && w->carved)) v = std::min(v, 8.5);
         if (p.teacher) v = 4.6;
         return clamp(v, 3.2, 17);
     }

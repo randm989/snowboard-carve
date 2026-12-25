@@ -165,7 +165,7 @@ public:
         }
         const double down = s.pos.x - from_.x;
         if (v.speed > p.tooFast) { fail(Fault::TooFast); return; }
-        if (down > p.room || std::fabs(s.pos.y) > Course::halfWidth - 5) { fail(Fault::RanOut); return; }
+        if (down > p.room || std::fabs(s.pos.y) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
         if (id_ == StopBox && down > boxFrom + boxLength) { fail(Fault::RanOut); return; }
 
         // How this moment counts.

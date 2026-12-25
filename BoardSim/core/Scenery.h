@@ -33,10 +33,10 @@ class Scenery {
 public:
     enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, KindCount };  // from OldChair on, as in Thing
 
-    static constexpr double hillSide = 62;     // the course's own ground is drawn out to here on both sides,
+    const double hillSide;                     // the course's own ground is drawn out to here on both sides,
     static constexpr double hillBehind = 25;   // this far behind the start,
     static constexpr double hillBeyond = 120;  // and this far past the finish. The land takes over there.
-    static constexpr double reach = 222;       // the land's outer edge, to each side
+    const double reach;                        // the land's outer edge, to each side
     static constexpr double farEnd = 270;      // its last row past the finish
     static constexpr double towerHeight = Lift::towerHeight, cableApart = Lift::apart;
 
@@ -75,7 +75,7 @@ public:
     // A chair with few corners, for those far off.
     static Shape farChair() { return chair(); }
 
-    explicit Scenery(const Course& c) : course(c) {
+    explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 160), course(c) {
         for (int i = 0; i < 3; ++i) shapes[RockLow + i] = rock(i);
         shapes[Tower] = tower();
         shapes[Chair] = shapes[OldChair] = chair();
@@ -97,6 +97,7 @@ public:
         buildLand();
         buildLifts();
         buildFences();
+        putSigns();
         plantRun();
         buildTrees();
         buildRocks();
@@ -958,14 +959,26 @@ public:
             for (double x = 6 + 20 * chance(side + 4, 90); x < course.length; ) {
                 const int id = int(x), panels = 5 + int(8 * chance(id, 91));
                 for (int i = 0; i < panels && x < course.length; ++i, x += 2.4) {
-                    const double y = side * (Course::halfWidth + 1.4 + 1.1 * noise(x / 17, side + 60));
+                    const double y = side * (course.halfWidth + 1.4 + 1.1 * noise(x / 17, side + 60));
                     if (byLift(x, y, 1.5)) continue;
                     const double slope = (land(x + 1.2, y) - land(x - 1.2, y)) / 2.4;
                     place(Fence, x, y, 0.06 * (chance(int(x * 3), 92) - 0.5), 1, std::atan(slope));
                 }
                 x += 20 + 50 * chance(id, 93);
             }
-            for (double x = 12; x < course.length; x += 24) place(Marker, x, side * Course::halfWidth, 0, 1, 0.08 * (chance(int(x), 94 + side) - 0.5));
+            for (double x = 12; x < course.length; x += 24) place(Marker, x, side * course.halfWidth, 0, 1, 0.08 * (chance(int(x), 94 + side) - 0.5));
+        }
+    }
+
+    // The longest course gets more beside it, or it would be bare.
+    double longer() const { return std::max(1.0, course.length / 2500); }
+
+    // A post where another way parts from the line, in the wedge between the two.
+    void putSigns() {
+        for (const Way& w : course.ways()) {
+            if (!w.sign) continue;
+            const double x = course.parts(w) + 4, side = w.line(x) < course.trackCentre(x) ? -1 : 1;
+            place(Signpost, x, course.trackCentre(x) + side * (course.trackHalf(x) + 1.2), 0, 1, 0, 0.05);
         }
     }
 
@@ -982,13 +995,13 @@ public:
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
     void buildTrees() {
-        const double from = -30, to = course.length + 215, across = course.fold.empty() ? 160 : hillSide - Course::halfWidth - 4;
-        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / 2000));
+        const double from = -30, to = course.length + 215, across = course.fold.empty() ? 160 : hillSide - course.halfWidth - 4;
+        const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / (2000 * longer())));
         for (int side : {-1, 1})
             for (double x = from; x < to; x += cell)
                 for (double out = 0; out < across; out += cell) {
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
-                    const double tx = x + cell * chance(a, b + 100), off = Course::halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
+                    const double tx = x + cell * chance(a, b + 100), off = course.halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
                     if (byLift(tx, ty, 3)) continue;
                     if (off > (course.fold.empty() ? reach - 6 : hillSide - 1)) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
@@ -1001,22 +1014,22 @@ public:
 
     // Outcrops: a big rock with smaller ones fallen below it. A few lie near the run, most up on the shoulders.
     void buildRocks() {
-        const int groups = std::min(38, int((course.length + 120) / 14));
+        const int groups = std::min(int(38 * longer()), int((course.length + 120) / 14));
         for (int g = 0; g < groups; ++g) {
             const int side = chance(g, 800) < 0.55 ? -1 : 1;
             const double near = chance(g, 801), x = (g + chance(g, 802)) * (course.length + 120) / groups;
-            const double y = Course::halfWidth + (near < 0.4 || !course.fold.empty() ? 5 + 12 * chance(g, 803) : 20 + 85 * chance(g, 803));
+            const double y = course.halfWidth + (near < 0.4 || !course.fold.empty() ? 5 + 12 * chance(g, 803) : 20 + 85 * chance(g, 803));
             const int count = 2 + int(3 * chance(g, 804));
             for (int i = 0; i < count; ++i) {
                 const double size = i ? 0.35 + 0.7 * chance(g, 810 + i) : (near < 0.4 ? 1.0 : 1.6) + 1.3 * chance(g, 805);
-                const double rx = x + (i ? 1.2 + 3.5 * chance(g, 820 + i) : 0), ry = side * std::max(Course::halfWidth + 3.0, y + (i ? 5 * (chance(g, 830 + i) - 0.5) : 0));
+                const double rx = x + (i ? 1.2 + 3.5 * chance(g, 820 + i) : 0), ry = side * std::max(course.halfWidth + 3.0, y + (i ? 5 * (chance(g, 830 + i) - 0.5) : 0));
                 if (byLift(rx, side * std::fabs(ry), 1.5)) continue;
                 place(Kind(RockLow + int(3 * chance(g, 840 + i))), rx, ry, 2 * pi * chance(g, 850 + i), size, 0.25 * (chance(g, 860 + i) - 0.5), 0.1 * size);
             }
         }
-        const int shrubs = std::min(140, int(course.length / 5));
+        const int shrubs = std::min(int(140 * longer()), int(course.length / 5));
         for (int i = 0; i < shrubs; ++i) {
-            const double x = (i + chance(i, 900)) * (course.length + 60) / shrubs, y = Course::halfWidth + 1 + 26 * chance(i, 901) * chance(i, 902);
+            const double x = (i + chance(i, 900)) * (course.length + 60) / shrubs, y = course.halfWidth + 1 + 26 * chance(i, 901) * chance(i, 902);
             if (!byLift(x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 1)) place(chance(i, 903) < 0.5 ? ShrubBare : ShrubTuft, x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 2 * pi * chance(i, 905), 0.7 + 0.7 * chance(i, 906), 0);
         }
     }
