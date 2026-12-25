@@ -160,6 +160,8 @@ The model itself is not in this repository.
 
 `core/DualSense.h` packs that into the PS5 controller's USB reports. In Unreal, `DualSensePad` opens the controller directly, because the engine does not see one on Windows. It needs the cable: Bluetooth uses different reports. A PS4 controller on a cable works too, with rumble but no push in the triggers.
 
+`core/Rumble.h` is the two vibration motors. A thing that happens is one hit: a blip for a track, however many lie close together, and one knock when the land starts to move, with nothing while it goes on. Only danger goes on for as long as it lasts: lost balance, a catch, a buried nose.
+
 ## Forward and back, and soft snow
 
 `core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. Pushing up goes to the front foot for as long as the board points within about 60 degrees of that way, so the tail can be flicked about with the stick held up. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. Players can also swap the two sticks in Settings, feet on the left and lean on the right. The host then reads the other stick and sets `StickLean::swapped`. Write every text for the usual sticks: `worded()` swaps the names. The older way, across the board, is a setting. No button changes it during a ride. `tests/test_stick.cpp` checks both.

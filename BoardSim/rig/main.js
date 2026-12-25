@@ -590,11 +590,6 @@ function tick(dt, input) {
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
-  const now = performance.now();
-  if (!s.fall && now > rumbleAt && (s.strain > 0.6 || s.nose > 0.1)) { rumble(s.catching ? 0.9 : 0.7 * s.nose, Math.min(1, Math.max(0, s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  const jolt = sim.snowJolt();
-  if (now > rumbleAt && sim.thump() > 0.08) { rumble(sim.thump(), 0.7 * sim.thump(), 70); rumbleAt = now + 60; }
-  if (!s.fall && now > rumbleAt && jolt > 0.15) { rumble(0.5 * jolt, 0.6 * jolt, 60); rumbleAt = now + 50; }
   hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 4));
   draw(s, dt);
 }
@@ -630,9 +625,9 @@ function advance(dt) {
   if (now.quit) close(); // a browser only allows this for a window that a page opened
   if (paused) { hear(QUIET); draw(read(), sim.telling() ? dt : 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91), clock = performance.now();
+  if (!paused && performance.now() > rumbleAt) { const [heavy, light] = doubles(sim.motors(), 2); if (heavy + light > 0.02) { rumble(heavy, light, 60); rumbleAt = performance.now() + 50; } }
+  const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91);
   around(air, own); // the wind goes on behind a menu
-  if (!paused && clock > rumbleAt && air[3] > 0.1) { rumble(0.3 * air[3], 0.1 * air[3], 120); rumbleAt = clock + 100; } // land on the move
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
