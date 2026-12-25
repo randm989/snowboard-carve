@@ -433,6 +433,8 @@ The full controls ask for three things at once: twist, lean and edge. The design
 - The physics did not change. A helper moves the same stick and triggers a player would, so trees, big drops and bad landings still count.
 - The first idea for Medium was an edge that follows the lean. That would have made it impossible to fall, since the edge would forgive every lean. It follows the turn instead, so leaning the wrong way still throws you.
 - Turning the board quickly threw the automatic rider at first. A person's body goes into the turn before the board comes round, and the helper had to learn that too.
+- The first day of riding showed what the scripted riders had missed: on Beginner and Medium any change of slope wiped people out. The tests had steered sensibly down smooth runs. A new bench rides over drop-offs, runouts, kickers and bumps at up to 20 m/s while turning or braking. The snow tilted under the rider faster than the body followed, and the automatic edge then kept pushing the body the way it was already falling.
+- Now the edge looks ahead of the falling body, and after a change of slope or a hard landing there is a moment of grace: wider balance at every difficulty, and on the easier two a pull toward a balanced lean, like aim assist, fading over about two seconds. The body also follows half of any change of slope by itself, as people do without thinking about it. Leaning the wrong way in Medium still throws you.
 
 ## Being worked on
 

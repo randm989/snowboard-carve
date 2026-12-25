@@ -378,7 +378,7 @@ int main() {
                 apart += up >= 0 && !fell && length(seen.pose[Head].pos - rider.pose[Head].pos) > 0.3;
             }
         }
-        check(falls > 60 && never == 0, std::to_string(never) + " of " + std::to_string(falls) + " never got up");
+        check(falls > 50 && never == 0, std::to_string(never) + " of " + std::to_string(falls) + " never got up");
         check(taking / falls < 5, "getting up takes " + std::to_string(taking / falls) + " s on average, and it should be brisk");
         check(longest < 12, "getting up took " + std::to_string(longest) + " s");
         check(again <= 2, std::to_string(again) + " fell again within 2 s without touching anything");

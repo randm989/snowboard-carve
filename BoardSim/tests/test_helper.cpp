@@ -5,6 +5,7 @@
 #include "Helper.h"
 #include <cstdio>
 #include <thread>
+#include <vector>
 using namespace board;
 static int failed = 0;
 #define CHECK(ok, ...) do { const bool good_ = (ok); failed += !good_; std::printf(good_ ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
@@ -24,6 +25,7 @@ static void ride(const Course& c, int level, Hands feet, Body body, unsigned see
     b.reset(at.point, onPlane({1, 0.1 * chance(), 0}, at.normal), 2 + chance());
     Helper h;
     h.level = level;
+    b.tune.assist = Helper::assistOf(level);
     const State& s = b.s;
     double stick = 0, want = 0, next = 0, lean = 0;
     bool braking = false;
@@ -58,7 +60,54 @@ static Rides rides(CourseId id, int level, Hands feet, Body body = Still) {
     return all;
 }
 
+// The hill goes from one steepness to another over a few metres while the rider is turning, braking or going straight.
+// How many of them are still up a few seconds later.
+struct Bend { const char* name; double before, after, over; };
+static int through(const Bend& bend, int level, bool grace, double* left = nullptr) {
+    const auto steep = [&](double x) { const double t = std::max(0.0, std::min(1.0, (x - 40) / bend.over)); return std::tan((bend.before + (bend.after - bend.before) * t * t * (3 - 2 * t)) / 57.29578); };
+    std::vector<double> z(8000);
+    for (size_t i = 1; i < z.size(); ++i) z[i] = z[i - 1] - steep(double(i) * 0.05) * 0.05;
+    int up = 0;
+    for (const double speed : {7.0, 11.0, 15.0, 20.0}) for (const double stick : {0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0}) for (const double began : {0.3, 0.7}) {
+        const auto under = [&](const Vec3& at) {
+            Ground g;
+            const double f = std::max(0.0, std::min(7998.0, at.x / 0.05));
+            const size_t i = size_t(f);
+            g.point = {at.x, at.y, z[i] + (z[i + 1] - z[i]) * (f - double(i))};
+            const Vec3 n{steep(at.x), 0, 1};
+            g.normal = n * (1 / length(n));
+            return g;
+        };
+        BoardSim b;
+        const Ground first = under({40 - speed * 1.3, 0, 0});
+        b.reset(first.point, onPlane({1, 0, 0}, first.normal), speed);
+        if (grace) b.tune.assist = Helper::assistOf(level);
+        else b.tune.grace = b.tune.slopeGoes = 0;
+        Helper h;
+        h.level = level;
+        double twist = 0, lean = 0;
+        for (double t = 0; t < 7 && b.s.fall == Fall::None; t += DT) {
+            twist += std::max(-5 * DT, std::min(5 * DT, (t > began ? stick : 0) - twist));
+            lean += std::max(-4 * DT, std::min(4 * DT, 0.25 * twist + 0.6 * b.s.balancedLean * b.s.travel / b.tune.maxLean - lean));
+            Input raw;
+            raw.twist = twist; raw.lean = lean;
+            const Ground g = under(b.s.pos);
+            b.step(h.help(raw, raw, b.s, g, b.tune, false, DT), g, DT);
+        }
+        up += b.s.fall == Fall::None;
+        if (left && b.s.pos.x > 85) *left = std::max(*left, b.eased());
+    }
+    return up;
+}
+
 int main() {
+    for (const Bend& bend : {Bend{"a drop-off", 5, 30, 6}, Bend{"a runout", 30, 5, 6}, Bend{"a sharp runout", 25, 8, 3}}) for (const int level : {int(Helper::Beginner), int(Helper::Medium)}) {
+        double left = 0;
+        const int with = through(bend, level, true, &left), without = through(bend, level, false);
+        CHECK(with >= 55 && with >= without, "%s, %s: %d of 56 ride through it, %d without any of that", Helper::nameOf(level), bend.name, with, without);
+        CHECK(left < 0.05, "and later there is %.2f of the grace left", left);
+    }
+    CHECK(Helper::assistOf(Helper::Expert) == 0, "expert has no assist");
     for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);

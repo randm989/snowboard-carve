@@ -319,6 +319,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     const Input given{lean * reins, left * reins, right * reins, twist * reins, fore * reins, menu.jumping(), feet * reins};
     const Input asked = stick.aim(given, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     helper.level = menu.control();
+    sim.tune.assist = Helper::assistOf(helper.level);
     const bool onKeys = lessons.device == Device::Keyboard;
     hands = scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);

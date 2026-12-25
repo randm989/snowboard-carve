@@ -25,6 +25,10 @@ public:
     bool leans() const { return level >= Medium; }   // the player does
     bool edges() const { return level >= Expert; }
 
+    // For Tuning::assist: help with the lean for a moment after a change of slope or a hard landing. The wider balance
+    // that comes with it is for everybody, so a really bad landing can still go wrong.
+    static double assistOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
+
     void reset() { edge_ = lean_ = 0; }
 
     // `raw` is what the player's hands ask for and `aimed` the same after StickLean. With `keys` a beginner can
@@ -86,7 +90,7 @@ public:
         if (!leans() && !s.airborne) {
             // Both are ours, so the edge pushes about as hard as the body is ready for, and catches one that goes too far.
             // Too slow for that, a flat board under them is the better footing.
-            const double q = std::tan(clamp(body, -1.1, 1.1));
+            const double q = std::tan(clamp(body + falls * s.leanRate * way, -1.1, 1.1));
             const auto pushing = [&](double push) {
                 const double size = std::fabs(push), cut = std::atan(tune.sidecut * g * size / std::max(speed * speed, 1.0)), slid = std::asin(clamp((size - 0.1) / 0.77, 0, 0.8));
                 return std::copysign(cut + (slid - cut) * sideways, push);
@@ -122,6 +126,7 @@ public:
 
 private:
     static constexpr double mostAcross = 1.4, mostEdge = 0.5;  // rad
+    static constexpr double falls = 0.3;  // how far ahead of the body the edge gets under it, s: what a body on its feet takes to go over
     double edge_ = 0, lean_ = 0;  // where they are now, to the rider's right
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
