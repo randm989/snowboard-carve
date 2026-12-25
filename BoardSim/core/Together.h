@@ -154,6 +154,7 @@ public:
             write(hello, name_);
             link_->send(peers_.begin()->first, hello);
         }
+        company.alike = people_.size() == 2;
         passSnow();
         for (auto& p : peers_) if (p.second.in) for (const Bytes& out : p.second.wire.packets(head(Data, p.second.visit), now)) link_->send(p.first, out);
     }

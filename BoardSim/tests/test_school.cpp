@@ -152,6 +152,11 @@ int main(int argc, char** argv) {
         CHECK(slowed == 6 && fastest < 0.35, "%s: slowed down each time, to %.0f%% of their speed, for %.0f s at most", who.c_str(), 100 * fastest, longest);
         CHECK(mates == 6, "%s: the partner has slow moments too, seen at full speed: %d of 6", who.c_str(), mates);
     }
+    // Nobody is kept in slow time for not doing what they are asked.
+    for (int level = 0; level < Helper::LevelCount; ++level) {
+        const Outcome r = ride(level, false, 3, 0.02, false, 1);
+        CHECK(r.passed && r.longest < 13, "%s: time goes on by itself for somebody who doesn't do the move, after %.1f s", Helper::nameOf(level), r.longest);
+    }
     // Whoever needs another run gets one, with what they know already behind them.
     for (int level = 0; level < Helper::LevelCount; ++level) {
         const Outcome r = ride(level, false, 3, 0.02, false, 2);

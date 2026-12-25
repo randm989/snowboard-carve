@@ -84,7 +84,9 @@ static void tell(const Scene& scene, bool aloud) {
     CHECK(wrong.empty(), "%s can be seen %s", name.c_str(), wrong.c_str());
     for (const Scene::Beat& b : scene.beats) if (b.what == Scene::Beat::Say) {
         const bool small = scene.when == Scene::During;
-        const int lines = int(ui::GameUi::speechLines(b.words, small).size()), room = ui::GameUi::speechRoom(small);
+        int lines = 0;
+        for (double width : {1280.0, 800.0, 640.0}) lines = std::max(lines, int(ui::GameUi::speechLines(b.words, small, width).size()));  // also on half a screen
+        const int room = ui::GameUi::speechRoom(small);
         if (lines > room) CHECK(false, "%s, line %d: %d lines, and there is room for %d. Make two of it", name.c_str(), b.line, lines, room);
     }
 }

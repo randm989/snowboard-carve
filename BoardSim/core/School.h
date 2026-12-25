@@ -24,6 +24,7 @@ public:
 
     enum Look { Everything, Toes, Heels, Body, Board };
     static constexpr double slowest = 0.2;  // of full speed, while a move is shown
+    static constexpr double longest = 9;    // s that this lasts for somebody who doesn't do it. They ride on at full speed then, and can still do it there
 
     // From the first move again.
     void begin() { at_ = 0; planned_ = level; again(); }
@@ -73,10 +74,12 @@ public:
             if ((rest_ -= dt) <= 0 && !speaking && (room || !m->shown) && (!m->shown || length(s.vel) > 2.5)) {
                 on_ = true;
                 done_ = off_ = since_ = 0;
+                seen_ = false;
                 if (m->shown) { look_ = m->look; lookSide_ = sideOf(m->side); }
             }
         }
-        const bool showing = up && on_ && m && m->shown;
+        if (on_ && since_ > longest + (done_ > 0 ? 5 : 0)) seen_ = true;  // a little more for somebody who is getting it
+        const bool showing = up && on_ && m && m->shown && !seen_;
         slow_ += clampTo((showing ? slowest : 1) - slow_, -1.6 * dt, up ? 1.3 * dt : 4 * dt);
         close_ += clampTo((showing ? 1 : 0) - close_, -dt / 0.9, dt / 0.8);
         if (!showing && close_ <= 0) look_ = Everything;
@@ -233,6 +236,7 @@ private:
 
     int at_ = 0, planned_ = Helper::Expert;
     bool on_ = false;                      // the move at_ is being done now
+    bool seen_ = false;                    // and has been shown for long enough
     double slow_ = 1, close_ = 0, rest_ = 0, since_ = 0, told_ = 0;
     Look look_ = Everything;
     double lookSide_ = 1;

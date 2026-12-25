@@ -2125,7 +2125,8 @@ private:
         const board::Speaker* who = board::scenes().speaker(b.who);
         if (!who) return;
         const bool right = p.onRight() && !small;
-        const double in = rise(p.here(), 0, 0.22), face = small ? 118 : 206, size = small ? 18 : 25, wide = small ? 330 : std::min(c_.width - 2 * 48 - face - 14, 800.0), tall = small ? 104 : 172;
+        const Talk t = talk(small, c_.width);
+        const double in = rise(p.here(), 0, 0.22), face = t.face, size = t.size, wide = t.wide, tall = small ? 104 : 172;
         const double all = face + 14 + wide, left = small ? 24 : (c_.width - all) / 2, slide = (1 - in) * (right ? 40 : -40);
         const double fx = (right ? left + wide + 14 : left) + slide, fy = foot - face, bx = right ? left : left + face + 14, by = foot - tall;
         const Color name = who->scarf >= 0 ? dyeOf(who->scarf) : ink;
@@ -2157,9 +2158,12 @@ private:
     }
 public:
     // How the words of a scene fall into lines. More than speechRoom() of them don't fit, which tests/test_scenes.cpp checks.
-    static std::vector<std::string> speechLines(const std::string& words, bool small, double width = 1280) { return Canvas::wrap(Body, words, small ? 18 : 25, small ? 292 : std::min(width - 2 * 48 - 206 - 14, 800.0) - 68); }
+    static std::vector<std::string> speechLines(const std::string& words, bool small, double width = 1280) { const Talk t = talk(small, width); return Canvas::wrap(Body, words, t.size, t.wide - (small ? 38 : 68)); }
     static int speechRoom(bool small) { return small ? 2 : 3; }
 private:
+    // The box and the face beside it. Half a screen has less room, so there both are smaller and closer to its edges.
+    struct Talk { double face, size, wide; };
+    static Talk talk(bool small, double width) { return small ? Talk{118, 18, 330} : width < 1000 ? Talk{130, 20, width - 2 * 20 - 130 - 14} : Talk{206, 25, std::min(width - 2 * 48 - 206 - 14, 800.0)}; }
     void drawScene() {
         const double in = rise(since_, 0, 0.4), w = c_.width;
         if (tale_.cover() > 0) c_.sprite(Solid, 0, 0, w, 720, fade(paper, tale_.cover()));

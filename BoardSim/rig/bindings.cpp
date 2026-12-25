@@ -678,7 +678,7 @@ EXPORT(ghost) const double* ghostNow() {  // for tests: how strongly it shows, a
     return out;
 }
 // Scripted friends through a pretend connection, one of `weathers`. They come at the next start.
-EXPORT(friends) void friends(int count, int weather) { friendCount = count; for (int i = 0, k = 0; i < count; ++i, ++k) { if (k == scarfWorn) ++k; company.dye(i, k % scarf::dyes); } friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
+EXPORT(friends) void friends(int count, int weather) { friendCount = count; company.alike = count == 1; for (int i = 0, k = 0; i < count; ++i, ++k) { if (k == scarfWorn) ++k; company.dye(i, k % scarf::dyes); } friendWeather = std::max(0, std::min(3, weather)); if (!count) { pretend.reset(); company.clear(); } }
 // The dyes of core/Scarves.h, and which of them the player wears.
 EXPORT(scarves) const float* scarves() { static float all[scarf::dyes * 3]; for (int i = 0; i < scarf::dyes; ++i) std::copy(scarf::dye[i].worn, scarf::dye[i].worn + 3, all + i * 3); return all; }
 EXPORT(split) void split(int which) { shareOf = which; if (which == 2) menu.startSecond(); }
