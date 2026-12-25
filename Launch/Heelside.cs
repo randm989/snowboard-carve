@@ -228,7 +228,8 @@ class Picture : Form
 
 	void WatchFilm()
 	{
-		if (FilmRuns.WaitOne(0) || Trouble != null || PadPressed())
+		bool pad = PadPressed(), key = KeyPressed(); // both every time, to know what is new
+		if (FilmRuns.WaitOne(0) || Trouble != null || pad || (key && GameInFront()))
 		{
 			SkipFilm();
 		}
@@ -247,6 +248,30 @@ class Picture : Form
 		{
 			CloseStage();
 		}
+	}
+
+	/** The game's window takes the keyboard when it opens, seconds before the game listens. */
+	bool KeyPressed()
+	{
+		bool fresh = false;
+		for (int key = 0x08; key < 0xFF; ++key)
+		{
+			bool shifts = key == 0x09 || (key >= 0x10 && key <= 0x12) || key == 0x5B || key == 0x5C || (key >= 0xA0 && key <= 0xB7); // Alt+Tab, volume and the like
+			if ((GetAsyncKeyState(key) & 1) != 0 && !shifts) // pressed since the last look
+			{
+				fresh = true;
+			}
+		}
+		return fresh;
+	}
+
+	static bool GameInFront()
+	{
+		StringBuilder kind = new StringBuilder(64), title = new StringBuilder(64);
+		IntPtr front = GetForegroundWindow();
+		GetClassName(front, kind, kind.Capacity);
+		GetWindowText(front, title, title.Capacity);
+		return kind.ToString() == "UnrealWindow" && title.ToString().StartsWith("Heelside");
 	}
 
 	/** Any new button on any gamepad. The game reads them too, but only once it runs. */
@@ -358,10 +383,7 @@ class Picture : Form
 		IntPtr front = GetForegroundWindow();
 		if (front != IntPtr.Zero && front != Handle)
 		{
-			StringBuilder kind = new StringBuilder(64), title = new StringBuilder(64);
-			GetClassName(front, kind, kind.Capacity);
-			GetWindowText(front, title, title.Capacity);
-			cover = kind.ToString() == "UnrealWindow" && title.ToString().StartsWith("Heelside");
+			cover = GameInFront();
 		}
 		else
 		{
@@ -429,6 +451,7 @@ class Picture : Form
 	}
 
 	[DllImport("winmm.dll")] static extern uint joyGetPosEx(uint pad, ref JoyInfo info);
+	[DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
 	[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 	[DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
