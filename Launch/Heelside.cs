@@ -53,6 +53,7 @@ class Picture : Form
 	const double LastPaper = 1.4; // s of empty paper at its end, as in GameUi.h
 	bool FilmComes; // until it has been started
 	ElementHost Stage;
+	System.Windows.Controls.Border Sheet; // paper over the film, which is black until some moments after its clock starts
 	Media Film;
 	EventWaitHandle FilmRuns;
 	double Leaving = -1.0; // s since the film began to fade, or -1
@@ -174,12 +175,14 @@ class Picture : Form
 		Film = new Media();
 		Film.LoadedBehavior = Film.UnloadedBehavior = System.Windows.Controls.MediaState.Manual;
 		Film.Volume = SavedVolume();
-		Film.Opacity = 0.0; // it is black until it has its first picture
 		Film.MediaFailed += delegate { DropFilm(); };
 		Film.Source = new Uri(FilmFile);
 		System.Windows.Controls.Grid sheet = new System.Windows.Controls.Grid();
 		sheet.Background = new System.Windows.Media.SolidColorBrush(FilmPaper);
 		sheet.Children.Add(Film);
+		Sheet = new System.Windows.Controls.Border();
+		Sheet.Background = sheet.Background;
+		sheet.Children.Add(Sheet);
 		sheet.MouseDown += delegate { SkipFilm(); };
 		sheet.KeyDown += delegate { SkipFilm(); };
 		Stage = new ElementHost();
@@ -240,9 +243,10 @@ class Picture : Form
 		}
 		if (Leaving < 0.0)
 		{
-			if (Film.Position > TimeSpan.Zero)
+			double shown = Film.Position.TotalSeconds;
+			if (shown > 0.0)
 			{
-				Film.Opacity = 1.0;
+				Sheet.Opacity = Math.Max(0.0, Math.Min(1.0, 1.0 - (shown - 0.3) / 0.25));
 			}
 			else if (Clock.Elapsed.TotalSeconds > 10.0)
 			{
@@ -251,7 +255,7 @@ class Picture : Form
 			return;
 		}
 		double left = 1.0 - (Clock.Elapsed.TotalSeconds - Leaving) / 0.4;
-		Film.Opacity = Math.Min(Film.Opacity, Math.Max(0.0, left));
+		Sheet.Opacity = Math.Max(Sheet.Opacity, Math.Min(1.0, 1.0 - left));
 		Film.Volume = Math.Min(Film.Volume, Math.Max(0.0, left));
 		if (left <= 0.0 && !Ready) // else the paper stays until the game's title comes up on it
 		{
@@ -357,7 +361,7 @@ class Picture : Form
 		{
 			WatchFilm();
 		}
-		if (Ready && (Film == null || (Leaving >= 0.0 && Film.Opacity <= 0.0)))
+		if (Ready && (Film == null || (Leaving >= 0.0 && Sheet.Opacity >= 1.0)))
 		{
 			Beat.Stop();
 			if (FilmRuns != null)

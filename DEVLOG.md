@@ -416,6 +416,16 @@ No motion from the films is in the game, only what they taught us.
 
 **The warning that came with every turn.** Watching a scripted rider carve calmly down the bunny hill, the designer saw the warning for a fall come up again and again. The obvious fix was to forgive more. The measurements said something else: the ride was calm except for one short spike in each change of edge, when the new edge met a board that was still drifting and gripped at once. Now an edge has to dig in before it can trip you. After that a bit more forgiveness (18%) was enough: from about 40 warnings a minute to one. Without looking at the spikes it would have taken far more, and leaning much too far would have gone unpunished.
 
+## 34. The film goes first
+
+**What.** The opening film now starts about a second and a half after the click, and the game loads behind it. A level is built when it is picked, behind its painting, and the menu stands in front of the smallest hill.
+
+**Why.** The designer had just waited 67 seconds and asked for loading to be spread out: something to watch first, then the menu, then a level.
+
+**What we found.** Our own loading before the menu is only about one second. Nearly all the rest is Unreal's editor starting, which a finished game does not have: an older packaged copy showed the film after about two and a half seconds. So the little program that showed the loading picture now plays the film itself.
+
+**What went wrong.** The game's window takes the keyboard seconds before the game can listen, so a key pressed to skip the film was lost. The little program now listens for it.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
