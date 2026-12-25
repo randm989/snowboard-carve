@@ -644,7 +644,10 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, -(p.feet ?? 0)], buttons: b };
+  const body = [p?.lean ?? 0, -(p?.fore ?? 0)], feet = [p?.twist ?? 0, -(p?.feet ?? 0)];  // on whichever sticks the settings put them
+  const axes = ui.settings.swapSticks ? [...feet, ...body] : [...body, ...feet];
+  if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = { bulbs,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,

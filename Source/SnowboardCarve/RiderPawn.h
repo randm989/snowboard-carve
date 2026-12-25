@@ -7,6 +7,7 @@
 #include "DualSensePad.h"
 #include "GameFramework/Pawn.h"
 #include "GameUi.h"
+#include "Helper.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
 #include "Missions.h"
@@ -144,6 +145,7 @@ private:
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	board::StickLean LeanAim;	// turns the stick into a lean for the rider
+	board::Helper Helper;		// does the part of the riding that the player has left to it
 	board::Input Hands;			// what the rider was last asked for
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys, PressKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres

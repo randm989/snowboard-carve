@@ -1,0 +1,100 @@
+// The three difficulties: what is ridden for the player holds up, and what is left to them still counts. Run from anywhere.
+#include "Coach.h"
+#include "Courses.h"
+#include "GameUi.h"
+#include "Helper.h"
+#include <cstdio>
+#include <thread>
+using namespace board;
+static int failed = 0;
+#define CHECK(ok, ...) do { const bool good_ = (ok); failed += !good_; std::printf(good_ ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+static constexpr double DT = 1.0 / 120;
+
+enum Hands { Off, Steering, Mashing };             // the feet: nothing, a newcomer following the run and braking, or anything at all
+enum Body { Still, Leaning, WrongWay };            // and the body, in Medium
+struct Rides { int finished = 0, fell = 0, caught = 0; };
+static constexpr int many = 24;
+
+static void ride(const Course& c, int level, Hands feet, Body body, unsigned seed, Rides& out) {
+    unsigned n = seed * 2654435761u + 5u;
+    const auto chance = [&] { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; };
+    chance();
+    BoardSim b;
+    const Ground at = c.sample(0, c.startY + chance());
+    b.reset(at.point, onPlane({1, 0.1 * chance(), 0}, at.normal), 2 + chance());
+    Helper h;
+    h.level = level;
+    const State& s = b.s;
+    double stick = 0, want = 0, next = 0, lean = 0;
+    bool braking = false;
+    for (double t = 0; t < 300 && s.pos.x < c.length && s.fall == Fall::None; t += DT) {
+        if (feet == Steering) {
+            const double v = length(s.vel), look = std::max(8.0, v * 1.2);
+            const double going = v < 1 ? std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) : std::atan2(s.vel.y, s.vel.x);
+            const double off = std::remainder(std::atan2(c.trackCentre(s.pos.x + look) - s.pos.y, look) - going, 6.2832), fast = 9 + seed % 6;
+            braking = v > fast || (braking && v > 0.6 * fast);
+            want = braking ? (off >= 0 ? 1 : -1) : std::max(-0.5, std::min(0.5, off * 1.3));
+        } else if (feet == Mashing && t > next) { want = chance() > 0.6 ? 0 : std::max(-1.0, std::min(1.0, chance() * 1.3)); next = t + 0.8 + 0.5 * chance(); }
+        const auto toward = [](double& v, double to) { v += std::max(-4 * DT, std::min(4 * DT, to - v)); };
+        toward(stick, want);
+        const double asked = s.balancedLean * s.travel / b.tune.maxLean;
+        toward(lean, body == Leaning ? 0.25 * stick + 0.55 * asked : body == WrongWay ? -asked : 0);
+        Input raw;
+        raw.twist = stick; raw.lean = lean;
+        const Ground g = c.sample(s.pos.x, s.pos.y);
+        b.step(h.help(raw, raw, s, g, b.tune, false, DT), g, c, DT);
+    }
+    out.finished += s.pos.x >= c.length;
+    out.fell += s.fall != Fall::None && s.fall != Fall::Collided;
+    out.caught += s.fall == Fall::CaughtEdge;
+}
+static Rides rides(CourseId id, int level, Hands feet, Body body = Still) {
+    const Course c(id);
+    Rides each[4], all;
+    std::vector<std::thread> some;
+    for (int k = 0; k < 4; ++k) some.emplace_back([&, k] { for (int i = k; i < many; i += 4) ride(c, level, feet, body, unsigned(i + 1), each[k]); });
+    for (std::thread& t : some) t.join();
+    for (const Rides& e : each) { all.finished += e.finished; all.fell += e.fell; all.caught += e.caught; }
+    return all;
+}
+
+int main() {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
+        const char* name = levelOf(id).key;
+        const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);
+        CHECK(good.finished >= many - 1, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
+        CHECK(any.fell <= 1, "beginner, %s: %d of %d lose their balance steering any which way", name, any.fell, many);
+    }
+    int caught = 0;
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::TopToBottom}) {
+        const char* name = levelOf(id).key;
+        const Rides good = rides(id, Helper::Medium, Steering, Leaning), wrong = rides(id, Helper::Medium, Steering, WrongWay), none = rides(id, Helper::Medium, Mashing);
+        CHECK(good.finished >= many / 2, "medium, %s: leaning into the turns gets %d of %d down", name, good.finished, many);
+        CHECK(wrong.fell >= many - 2, "medium, %s: leaning the wrong way throws %d of %d", name, wrong.fell, many);
+        caught += good.caught + wrong.caught + none.caught;
+    }
+    CHECK(caught == 0, "medium: %d edges caught in all of those", caught);
+
+    {   // Expert is the player's own hands and nothing else.
+        Helper h;
+        const State s;
+        const Ground g = Course(CourseId::BunnyHill).sample(10, 0);
+        const Input raw{0.1, 0.2, 0.3, 0.4, 0.5, true, 0.6}, aimed{-0.3, 0.2, 0.3, 0.4, -0.1, true, 0.6}, in = h.help(raw, aimed, s, g, Tuning{}, true, DT);
+        CHECK(in.lean == aimed.lean && in.left == aimed.left && in.right == aimed.right && in.twist == aimed.twist && in.fore == aimed.fore && in.jump && in.feet == aimed.feet, "expert: everything goes through untouched");
+    }
+    {   // What is kept from one start of the game to the next.
+        ui::GameUi old, again, fresh;
+        old.load("goofy=1\nswap=0\ntime.bunny-hill=30\n");
+        CHECK(old.settings.swapSticks && old.settings.goofy && old.settings.level == Helper::Expert, "a save from before twists with the left stick too, and stays expert");
+        old.settings.swapSticks = false; old.settings.level = Helper::Medium;
+        again.load(old.save());
+        CHECK(!again.settings.swapSticks && again.settings.level == Helper::Medium, "and a choice made since is kept");
+        CHECK(fresh.settings.swapSticks, "the left stick twists for somebody new");
+        again.startRide(1, 0);
+        CHECK(again.control() == Helper::Expert, "a lesson is ridden with full control");
+        again.startRide(1);
+        CHECK(again.control() == Helper::Medium, "and a level with what was chosen");
+    }
+    std::printf(failed ? "%d failed\n" : "All good\n", failed);
+    return failed != 0;
+}

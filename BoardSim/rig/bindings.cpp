@@ -51,6 +51,7 @@ static double sinceStart = 0;           // s, for the connection
 static double clock_ = 0, finish = 0;  // s of riding, and when the line was crossed
 static bool partway = false;           // the ride began below the top, so it sets no time
 static Input hands;       // last asked for
+static Helper helper;    // rides what the player has left to it
 static StickLean stick;   // which way they lean
 static std::string advice;             // what would have saved the last fall
 static double slope = 1;               // steepness of a free ride; a lesson has its own
@@ -179,7 +180,7 @@ EXPORT(top) void top() { resetRide(); }
 EXPORT(returned) int returned() { return spots.returns() > 0; }  // the rider stands at a saved spot
 EXPORT(courseBuilt) int courseBuilt() { return built; }
 EXPORT(courseId) int courseId() { return int(course->id); }
-EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); }
+EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.restart(sim.s, facing, *course); stick.reset(facing); helper.reset(); }
 // Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
 // rider as a quaternion, for the sky. Else 0.
 EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
@@ -256,7 +257,7 @@ static bool onLift(const Input& asked) {
     if (!was) { finish = 0; ghosts.over(); coach.reset(); advice.clear(); scripted = nullptr; besideMe.reset(); }
     hands = lift.hands();
     if (lift.jumped()) { snow.reset(sim.s.pos); life->restored(); riders->restored(sim.s); facing = sim.s.vel; camera.restart(sim.s, facing, *course); }
-    if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); hands = {}; }
+    if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); helper.reset(); hands = {}; }
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
@@ -299,7 +300,7 @@ EXPORT(rideToLift) void rideToLift() {
     auto p = std::make_shared<Pilot>(*course, skills::expert, 9, o);
     scripted = [p] { return (*p)(sim.s, 1.0 / 120); };
 }
-EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double speed) { place(x, y, {wx, wy, 0}, speed); partway = true; facing = sim.s.heading; riders->restored(sim.s); animator.reset(); stick.reset(facing); }
+EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double speed) { place(x, y, {wx, wy, 0}, speed); partway = true; facing = sim.s.heading; riders->restored(sim.s); animator.reset(); stick.reset(facing); helper.reset(); }
 // The feet's stick as it reads, right and up: how much it twists the board, and presses the front foot.
 EXPORT(stickTwist) double stickTwist(double x, double y) { return StickLean::feet(x, y).twist; }
 EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(x, y).press; }
@@ -311,8 +312,11 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     stick.swapped = menu.settings.swapSticks;
-    const Input asked = stick.aim({lean, left, right, twist, fore, menu.jumping(), feet}, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
-    hands = scripted ? scripted() : asked;
+    const Input given{lean, left, right, twist, fore, menu.jumping(), feet};
+    const Input asked = stick.aim(given, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
+    helper.level = menu.control();
+    const bool onKeys = lessons.device == Device::Keyboard;
+    hands = scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     sim.step(eased, g, *course, 1.0 / 120);
@@ -321,6 +325,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     coach.record(sim.s, eased, 1.0 / 120);
     if (up && sim.s.fall != Fall::None) {
         coach.goofy = menu.settings.goofy;
+        coach.level = helper.level;
         coach.device = lessons.device;
         coach.stick = &stick;
         advice = coach.advise(*course, sim.tune).line;
@@ -891,6 +896,7 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     wasUp = up;
     const double nose = noseWarning(s), strong = std::max(hard ? 1.0 : up && s.strain > 0.6 ? std::min(1.0, s.strain - 0.4) : 0.0, 0.3 * nose);
     TriggerForce left = feel.left, right = feel.right;
+    if (!helper.edges()) left = right = {};  // nothing to press, so nothing to feel
     left.strength *= menu.settings.triggers; right.strength *= menu.settings.triggers;
     const double k = menu.settings.rumble;
     if (shake > 0) dualsense::write(left, right, k, k, report);

@@ -264,6 +264,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
 	LeanAim.reset(bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal));
+	Helper.reset();
 	Up = ToUnreal(Start.normal);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restart(Sim.s);
@@ -652,6 +653,7 @@ void ARiderPawn::ReturnToSpot()
 	Watch.style = Ui.settings.camera;
 	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
 	LeanAim.reset(board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal));
+	Helper.reset();
 	Up = ToUnreal(Sim.s.up);
 	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 	Course->GetSnow()->Restored();
@@ -867,7 +869,9 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		LeanAim.swapped = Ui.settings.swapSticks;
-		Hands = LeanAim.aim(RideInput.ForRide(), Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds);
+		const board::Input Given = RideInput.ForRide();
+		Helper.level = Ui.control();
+		Hands = Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Sim.step(Input, Ground, Hill, StepSeconds);
 		if (!Session.sharesSnow()) // else it goes to everybody
@@ -912,6 +916,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	if (Sim.s.fall != board::Fall::None)
 	{
 		Coach.goofy = Ui.settings.goofy;
+		Coach.level = Helper.level;
 		Coach.device = Lessons.device;
 		Coach.stick = &LeanAim;
 		Coach.think(*Course->GetCourse(), Sim.tune, 2); // a little each frame
@@ -990,6 +995,7 @@ bool ARiderPawn::StepLift(double Now)
 		RideTime = FinishTime = 0.0;
 		bPartWay = true; // not from the start line, so no best time
 		LeanAim.reset(Sim.s.vel);
+		Helper.reset();
 		LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
 		Hands = board::Input();
 	}
@@ -1272,6 +1278,10 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const double Thump = Course->GetBlasts().thump; // dynamite
 	const double Rumble = FMath::Max(FMath::Max3(Strength, 0.3 * Nose, 0.6 * Jolt), FMath::Max(0.15 * Quake, 0.8 * Thump)) * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;
+	if (!Helper.edges()) // nothing to press, so nothing to feel
+	{
+		Left = Right = board::TriggerForce();
+	}
 	Left.strength *= Ui.settings.triggers;
 	Right.strength *= Ui.settings.triggers;
 	DualSense.Send(Left, Right, bHard ? Rumble : FMath::Max(FMath::Max3(0.7 * Nose, 0.5 * Jolt, 0.4 * Quake), Thump) * Ui.settings.rumble, Rumble);

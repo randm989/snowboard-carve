@@ -132,6 +132,8 @@ In Unreal, `MountainStream` builds the ground in tiles that get coarser with dis
 - **Snow on the clothes:** `core/Caked.h` keeps how much snow sticks to each of 32 places on the body. A place gathers it only while it faces the snow and lies in it, more in deep snow, hardly any on ice. A hop, a landing and the wind of the ride shake it off again as small lumps. `Look/caked.hlsl` draws it for both hosts by where a point is on the rest pose. Call `Caked::update` after `tumble`. `tests/test_caked.cpp` checks it.
 - **The ground:** pass the course as the last argument of `update`. Without it the snow is flat under the board. The body stays near `State::pos`, which the camera follows.
 
+**Shape of a carve.** Three films of good riders set what `ride()` aims for. The quick one was measured with a pose reader (MediaPipe) and compared with our rider in turns of the same length, seen from the front; the slow and the deep one were studied by eye. Toe side, their hips go in over the snow and the body is one line from board to head; ours bent at the waist with the hips back over the board. Heel side the legs reach out and the chest stays upright. Between turns they stand tall. Slow, they hardly bend their knees; fast and deep they sit low; in quick turns the legs are longer and the arms swing wide. The targets are our own round numbers, and no recorded motion is in the game. The switch is `Carves` in `Trials.h`, and only the look changes.
+
 `posesPerSecond = 12` holds each pose for a few frames, like the trailer. In Unreal, take a bone's reference rotation in component space and set it to `turn * reference`, going down the list in order. Positions are in metres.
 
 The model itself is not in this repository.
@@ -161,6 +163,10 @@ The model itself is not in this repository.
 ## Forward and back, and soft snow
 
 `core/StickLean.h` turns the lean stick, or A, D, W and S, into `Input::lean` and `Input::fore`. The rider leans toward where the stick points on the screen, whichever way the board lies, so in a stop with the board across the hill pulling back leans into the hill. Pushing up goes to the front foot for as long as the board points within about 60 degrees of that way, so the tail can be flicked about with the stick held up. The way the ride is going stands for the screen: the camera looks that way too, 4 degrees off on average, but lags in a turn. The triggers stay with the feet. The lessons and the fall advice ask it which way to name. Players can also swap the two sticks in Settings, feet on the left and lean on the right. The host then reads the other stick and sets `StickLean::swapped`. Write every text for the usual sticks: `worded()` swaps the names. The older way, across the board, is a setting. No button changes it during a ride. `tests/test_stick.cpp` checks both.
+
+`core/Helper.h` is the difficulty, under Settings, Riding. Beginner: the player twists the board, and lean and edges look after themselves. Medium: the player twists and leans. Expert: all of it, untouched. The helper moves the same inputs a player has, so the physics knows nothing of it. In Medium the edge follows the turn and never the lean, so a wrong lean still tips the rider. Lessons always run on Expert. Best times are kept apart (`time.<level>@Beginner`), under the most help there was in the run. A course hint that names an edge needs a `steer` version in its `Section`. `tests/test_helper.cpp` rides all three.
+
+By default the left stick twists and the right one leans, at every difficulty. Settings, Controls, Sticks puts it back. Texts are still written for the old layout and swapped on the way out (`StickLean::worded`).
 
 `Input::fore` leans the rider over the end that leads (1) or back from it (-1), with a wide dead zone on a stick. The rider balances along the board as well as across it, but the feet stand apart that way, so on firm snow it takes no attention.
 
