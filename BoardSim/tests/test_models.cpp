@@ -1,5 +1,6 @@
 // Models given from outside the repository. Run from the repository root: it tries the files in BoardSim/data/private that are there.
 #include "../core/Models.h"
+#include "../core/Regulars.h"
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -21,7 +22,45 @@ static std::vector<uint8_t> skinOf(uint32_t bones, float bone) {  // one triangl
     return d;
 }
 
+static std::vector<uint8_t> personOf(uint8_t bone, uint8_t part) {  // the same triangle in every level, held by one bone
+    std::vector<uint8_t> d;
+    const auto put = [&](const void* p, size_t n) { const uint8_t* b = static_cast<const uint8_t*>(p); d.insert(d.end(), b, b + n); };
+    const uint32_t head[] = {3, 3, 3, 3, 3, 3, 3}, order[] = {0, 1, 2};
+    put("PER1", 4);
+    put(head, sizeof head);
+    for (int i = 0; i < 9; ++i) {
+        const rider::Person::Corner c{0.1f * float(i % 3 == 1), 0, 1.7f + 0.1f * float(i % 3 == 2), 0, 127, 0, part, {bone, 0, 0}, {255, 0, 0}, 128, 0};
+        put(&c, sizeof c);
+    }
+    for (int i = 0; i < 3; ++i) put(order, sizeof order);
+    return d;
+}
+static Shape drawn(const rider::Outfit& o, int detail) {
+    rider::Animator body;
+    body.scarf = false;
+    Shape m;
+    rider::drawRider(m, body, State{}, o, detail);
+    return m;
+}
+
 int main() {
+    {
+        using rider::Person;
+        rider::Outfit o;
+        o.hat = rider::Outfit::Hood; o.hatTone = 0.55; o.self = Person::Isa;
+        const Shape made = drawn(o, 2);
+        const auto good = personOf(rider::Head, Person::Hat), bone = personOf(200, Person::Hat), part = personOf(rider::Head, 9);
+        CHECK(!Person::give(Person::Isa, bone.data(), bone.size()) && !Person::give(Person::Isa, part.data(), part.size()) && !Person::give(Person::Isa, good.data(), good.size() - 1) && !Person::of(Person::Isa), "a person with the wrong bones, parts or length is turned down");
+        CHECK(Person::give(Person::Isa, good.data(), good.size()) && Person::of(Person::Isa), "a good one is taken");
+        const Shape near = drawn(o, 3), far = drawn(o, 0);
+        bool hat = false;
+        for (const auto& v : near.vertices) hat |= std::fabs(v.tone - 0.55f) < 1e-6 && std::fabs(v.z - 1.8f) < 1e-3;
+        CHECK(hat && near.vertices.size() < made.vertices.size(), "it is drawn on its bones, in the grey of the outfit");
+        o.self = -1;
+        CHECK(drawn(o, 2).vertices.size() == made.vertices.size() && far.vertices.size() > 9, "others, and those far off, are still made in code");
+        Person::forget();
+    }
+    CHECK(Regulars::named("Rook", Manner::Mellow, 0).outfit.model() == rider::Person::Rook && Regulars::pupil(1).outfit.model() == rider::Person::Child && Regulars::named("Nobody", Manner::Mellow, 0).outfit.self < 0, "those with a name wear their own model, and children a child's");
     {
         Skin s;
         const std::vector<uint8_t> good = skinOf(Skin::BoneCount, 1), few = skinOf(3, 1), far = skinOf(Skin::BoneCount, 40);

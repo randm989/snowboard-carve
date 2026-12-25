@@ -61,7 +61,7 @@ int main() {
       Course c(bunny); BoardSim sim; SoundFeel sound; double warned = -1, tripped = -1;
       const Ground start = c.sample(0, 0);
       sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 11 * ridePace);
-      for (double t = 0; t < 2.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
+      for (double t = 0; t < 3.5 && sim.s.fall == Fall::None; t += 1.0 / 120) {
           const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
           sim.step(t < 0.8 ? stopping(sim.s, t) : Input{0.3 * sim.s.balancedLean * sim.s.travel / 0.9, std::max(0.0, 0.3 - 0.6 * (t - 0.8)), 0, 0}, g, 1.0 / 120);
           sound.update(sim.s, g.surface, 1.0 / 120);

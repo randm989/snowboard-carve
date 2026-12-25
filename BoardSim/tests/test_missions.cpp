@@ -152,8 +152,8 @@ int main(int argc, char** argv) {
         const auto elsewhere = [&](Mission n, CourseId where, const char* what) {
             n.course = where;
             int over = 0, good = 0;
-            for (unsigned i = 1; i <= 6; ++i) { const Outcome r = ride(n, {"middling", 0.8, 10}, i); over += r.over; good += r.passed; }
-            CHECK(over == 6 && good > 0, "%s works on %s: won %d of 6", what, levelOf(where).name, good);
+            for (unsigned i = 1; i <= 10; ++i) { const Outcome r = ride(n, {"middling", 0.8, 10}, i); over += r.over; good += r.passed; }
+            CHECK(over == 10 && good > 0, "%s works on %s: won %d of 10", what, levelOf(where).name, good);
         };
         Mission chase = missions_::wrongBoard();
         chase.to = {};

@@ -406,6 +406,16 @@ No motion from the films is in the game, only what they taught us.
 
 **Sources.** The portraits were generated with Kling and cut out by our own script. The letter sound is made by our own code.
 
+## 33. A body that weighs something
+
+**What.** The stick now says where the rider's body should be, and the body goes there. It has a top speed and needs a moment to get to it and to slow down again. That goes for leaning, for twisting on the snow and for turning the board in the air, which takes 0.36 s instead of 0.17.
+
+**Why.** Two days earlier the body had been made quicker, because real riders are quick between trees. After playing it the designer found it had gone a little too far: throw the stick from side to side and the rider snapped over, exactly as fast as the thumb.
+
+**What went wrong.** The first try gave each move 0.15 s to get going. The scripted riders fell more in the big park and could no longer flick the tail twice a second. It was not the lower top speed that did it but the time to turn round. With 0.10 s both came back, and the jolt was still gone.
+
+**The warning that came with every turn.** Watching a scripted rider carve calmly down the bunny hill, the designer saw the warning for a fall come up again and again. The obvious fix was to forgive more. The measurements said something else: the ride was calm except for one short spike in each change of edge, when the new edge met a board that was still drifting and gripped at once. Now an edge has to dig in before it can trip you. After that a bit more forgiveness (18%) was enough: from about 40 warnings a minute to one. Without looking at the spikes it would have taken far more, and leaning much too far would have gone unpunished.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.

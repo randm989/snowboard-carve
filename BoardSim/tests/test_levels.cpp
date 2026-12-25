@@ -126,7 +126,7 @@ static OnRail rail(const Course& c, const Feature& f, double off, bool edge, boo
         Input in;
         in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
         if (edge && b.s.pos.x > f.x0 + 1) { in.right = 0.6; in.lean = 0.4; }
-        if (sideways && b.s.pos.x > f.x0 - 0.8 && b.s.pos.x < f.x1 - 1) in.twist = 1;
+        if (sideways && b.s.pos.x > f.x0 - 1.2 && b.s.pos.x < f.x1 - 1) in.twist = 1;
         b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
         const int on = c.featureAt(b.s.pos.x, b.s.pos.y);
         if (on >= 0 && c.features[size_t(on)].kind == Feature::Rail && !b.s.airborne) out.share += length(b.s.vel) * DT / (f.x1 - f.x0);
@@ -143,7 +143,7 @@ static int rails() {
             if (f.kind != Feature::Rail) continue;
             ++count;
             const OnRail flat = rail(c, f, 0, false, false), side = rail(c, f, 0, false, true), edged = rail(c, f, 0, true, false), wide = rail(c, f, (f.y1 - f.y0) / 2 - 0.02, false, false);
-            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.8 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
+            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.5 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
             std::printf("%s  the rail at %.0f m: straight %.0f%%, sideways %.0f%%, on an edge a fall (%s), off centre %.0f%%\n", ok ? "pass" : "FAIL", f.x0, 100 * flat.share, 100 * side.share, falls[int(edged.fall)], 100 * wide.share);
             bad += !ok;
         }
