@@ -105,7 +105,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -193,6 +193,12 @@ const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
+function rail(i) {
+  const at = sim.railShape(i), all = doubles(at, 1 + doubles(at, 1)[0]), pos = [];
+  for (let k = 1; k < all.length; k += 3) pos.push(...conv(all[k], all[k + 1], all[k + 2]).toArray());
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, metalMat); m.castShadow = true; world.add(m);
+}
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
   const pos = [], ice = [], worn = [], idx = [], rim = skirt ? 1 : 0;
@@ -342,6 +348,7 @@ function buildCourse() {
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
     if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
+    if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
     if (kind === KIND.box) { const [a, b, c, d, tone] = doubles(sim.boxDeck(i), 5); sheet(a, b, c, d, 0.4, (x, y) => sim.height(x, y) + 0.02, rockMat, false, () => tone); }

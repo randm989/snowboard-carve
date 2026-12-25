@@ -551,6 +551,10 @@ private:
             return f.height * (1 - 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)));
         }
         case Feature::Trunk: return f.height;
+        case Feature::Rail: {
+            const double off = std::max(0.0, std::fabs(y - (f.y0 + f.y1) / 2) - f.bar / 2);
+            return f.height - 0.5 * off * off;
+        }
         }
         return 0;
     }

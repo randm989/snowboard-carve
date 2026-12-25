@@ -303,6 +303,18 @@ void ATestCourse::BuildPaths()
 /** The top of a feature, with a rim that drops to the snow to make its sides. */
 void ATestCourse::BuildFeature(const board::Feature& Feature)
 {
+	if (Feature.kind == board::Feature::Rail)
+	{
+		const std::vector<board::Vec3> Corners = board::railShape(Feature, [this](double X, double Y) { return Course->hill(X, Y); });
+		FSheet Metal;
+		for (size_t Index = 0; Index + 2 < Corners.size(); Index += 3)
+		{
+			const auto At = [&](size_t Which) { const board::Vec3& Corner = Corners[Index + Which]; return ToWorld(Corner.x, Corner.y, Corner.z); };
+			Metal.FlatTriangle(At(0), At(1), At(2));
+		}
+		Metal.Commit(AddSurface(true), URideLook::Material(ELook::Metal, this));
+		return;
+	}
 	const bool bRock = Feature.kind == board::Feature::Rock;
 	const double Step = bRock ? 0.1 : 0.4, In = 0.001;
 	const double X0 = Feature.x0 + In, X1 = Feature.x1 - In, Y0 = Feature.y0 + In, Y1 = Feature.y1 - In;

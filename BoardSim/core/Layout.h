@@ -11,10 +11,12 @@ namespace board {
 
 // A shape standing on the hill, over the rectangle x0..x1, y0..y1.
 struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk } kind;
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail } kind;
     double x0, x1, y0, y1;
     double height;  // at its highest, above the hill
     Surface surface;
+    double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
+    bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
 // A number that changes down the hill. Between keys it eases from one value to the next, so it
@@ -188,6 +190,15 @@ struct Layout {
     void box(double x, double y, double len, double width, double h) {
         features.push_back({Feature::Lead, x - 6, x, y - width / 2 - 0.4, y + width / 2 + 0.4, h + 0.02, surfaces::groomed});
         features.push_back({Feature::Box, x + 0.15, x + 0.15 + len, y - width / 2, y + width / 2, h, surfaces::metal});
+    }
+    // A rail, from the same place as a box. The board rests on it for as long as any of the base is over the metal, and
+    // past the metal's own edge it starts to tip off. `gap` metres of air before it make it one to hop or fly onto.
+    void rail(double x, double y, double len, double h, double bar, double gap = 0) {
+        constexpr double board = 0.26;
+        if (gap > 0) jump(x, y, 5, h + 0.05, 2);
+        else features.push_back({Feature::Lead, x - 6, x, y - 0.9, y + 0.9, h + 0.02, surfaces::groomed});
+        const double from = x + std::max(gap, 0.15), half = (bar + board) / 2;
+        features.push_back({Feature::Rail, from, from + len, y - half, y + half, h, surfaces::metal, bar});
     }
     // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over
     // three or four, so boxes and jumps are the ways over.
