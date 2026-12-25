@@ -117,7 +117,7 @@ struct FDualSensePad::FDevice
 			{
 				continue;
 			}
-			if (IsPad(File, bIsOlder) && (Number < 0 || Skipped++ == Number))
+			if (IsPad(File, Path, bIsOlder) && (Number < 0 || Skipped++ == Number))
 			{
 				return File;
 			}
@@ -126,11 +126,19 @@ struct FDualSensePad::FDevice
 		return INVALID_HANDLE_VALUE;
 	}
 
-	static bool IsPad(HANDLE File, bool& bIsOlder)
+	/** Once Steam runs in this game, Windows answers nothing about a controller any more, though it still reads. Then its path has to do. */
+	static bool IsPad(HANDLE File, const WCHAR* Path, bool& bIsOlder)
 	{
 		HIDD_ATTRIBUTES Who = {};
 		Who.Size = sizeof(Who);
-		if (!HidD_GetAttributes(File, &Who) || Who.VendorID != dualsense::vendor)
+		const bool bAnswers = HidD_GetAttributes(File, &Who) != 0;
+		if (!bAnswers)
+		{
+			const WCHAR* Product = FCString::Stristr(Path, TEXT("vid_054c&pid_")); // written like this for one on a cable
+			Who.VendorID = Product ? dualsense::vendor : 0;
+			Who.ProductID = Product ? static_cast<USHORT>(FCString::Strtoi(Product + 13, nullptr, 16)) : 0;
+		}
+		if (Who.VendorID != dualsense::vendor)
 		{
 			return false;
 		}
@@ -138,6 +146,10 @@ struct FDualSensePad::FDevice
 		if (!bIsOlder && Who.ProductID != dualsense::products[0] && Who.ProductID != dualsense::products[1])
 		{
 			return false;
+		}
+		if (!bAnswers)
+		{
+			return true;
 		}
 		PHIDP_PREPARSED_DATA Data = nullptr;
 		if (!HidD_GetPreparsedData(File, &Data))

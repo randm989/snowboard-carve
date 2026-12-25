@@ -412,7 +412,7 @@ void ARiderPawn::MeetFriends()
 	{
 		ResetRide(); // both begin at the top
 	}
-	if (GetHalf() == 2 && !Cover && FramesDrawn == 300)
+	if (GetHalf() == 2 && !Cover && FramesDrawn >= 300)
 	{
 		Together->Split.SetReady();
 	}

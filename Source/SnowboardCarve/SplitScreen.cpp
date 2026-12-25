@@ -46,7 +46,7 @@ FSplitScreen::FSplitScreen()
 	{
 		UE_LOG(LogTemp, Error, TEXT("Split screen: there is no first half to join"));
 		LetGo();
-		FPlatformMisc::RequestExit(false);
+		FPlatformMisc::RequestExit(true); // at once: Unreal would go on loading, and then wait for a model for ever
 		return;
 	}
 	Link = MakeUnique<board::PairLink>(*Pair, 1);
