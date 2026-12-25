@@ -346,7 +346,8 @@ class Picture : Form
 		if (!Ready && Drawn.WaitOne(0))
 		{
 			Ready = true;
-			if (!Building)
+			// A start with a save folder of its own leaves the player's alone.
+			if (!Building && !Regex.IsMatch(Arguments, "-saveddirsuffix=", RegexOptions.IgnoreCase))
 			{
 				try
 				{
