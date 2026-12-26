@@ -247,6 +247,10 @@ int main(int argc, char** argv) {
                 round += a.done && !std::strcmp(j.riders[r].name, "round it all");
             }
         }
+        // This rider brakes by swinging wide, which a narrow run, moguls and chutes have no room for. test_sideslip rides those.
+        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::Keyhole;
+        if (idle > 0 && rough) { ++failed; std::printf("FAIL  hands off finishes %s\n", j.level->name); }
+        if (rough) continue;
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }

@@ -137,7 +137,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	for (const board::Feature& Feature : Course->features)
 	{
-		if (Feature.kind != board::Feature::Trunk)
+		if (Feature.kind != board::Feature::Trunk && Feature.kind != board::Feature::Boulder) // the scenery draws those
 		{
 			BuildFeature(Feature);
 		}

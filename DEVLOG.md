@@ -464,6 +464,14 @@ The designer wants a story about two snowboarders learning the mysteries of the 
 - Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
 - All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
 
+## Real black diamonds
+
+The designer, who rides, pointed out that nearly every run signed black was a blue square in real life: steep, but smooth and groomed. So the groomed ones got blue signs, and three new runs were built to earn a black one: a narrow path that winds between rocks and thick trees, a mogul run, and a double black with a chute and one cliff that has no way around.
+
+- The scripted riders that test every level failed all three. The obvious reading was that the runs were too hard. The real reason was how they brake: they swing wide across the hill, and here there is no room. A second scripted rider, who side-slips carefully on the uphill edge as a cautious person would, got down in most tries.
+- That one kept hitting the same few rocks, in the same places. Moving those was better than making the runs easier.
+- The first version rode like a black but looked like a blue: thin trees and moguls you could hardly see. Trees now stand close along the edges, the troughs between moguls are scraped darker, and every cliff has a rock at each end, because from above a cliff is invisible.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

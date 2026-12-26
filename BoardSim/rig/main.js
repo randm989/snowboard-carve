@@ -105,7 +105,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -347,7 +347,7 @@ function buildCourse() {
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
+    if (kind === KIND.trunk || kind === KIND.boulder) continue; // core/Scenery.h draws those
     if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);

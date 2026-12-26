@@ -23,7 +23,7 @@ inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall };
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
-    case CourseId::LongCarve: case CourseId::Wall: return Evening;
+    case CourseId::LongCarve: case CourseId::Wall: case CourseId::Keyhole: return Evening;
     case CourseId::Powder: return Snowfall;
     default: return Morning;
     }
@@ -105,6 +105,7 @@ public:
         buildFences();
         putSigns();
         plantRun();
+        layRocks();
         buildTrees();
         buildRocks();
         buildCountry();
@@ -1075,6 +1076,27 @@ public:
             const TrunkLook look = lookOfTrunk(++i);
             trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), look.size, look.kind});
         }
+    }
+
+    // The boulders on the run, and the rock faces of its ledges.
+    void layRocks() {
+        int i = 0;
+        for (const Feature& f : course.features) {
+            if (f.kind != Feature::Boulder) continue;
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, size = (f.x1 - f.x0) / 2;
+            ++i;
+            place(chance(i, 960) < 0.6 ? RockLow : RockSplit, x, y, 2 * pi * chance(i, 961), size * 1.05, 0.2 * (chance(i, 962) - 0.5), 0.1 * size);
+        }
+        for (const Ledge& e : course.ledges())
+            for (double y = e.y0 + 1; y < e.y1 - 1; ) {
+                const double tall = e.tall(y), k = chance(++i, 963);
+                const Kind kind = k < 0.4 ? RockSplit : k < 0.75 ? RockTall : RockLow;
+                const double top = kind == RockTall ? 1.95 : kind == RockSplit ? 1.2 : 0.9, size = std::max(0.35, tall / top * (0.95 + 0.12 * chance(i, 964)));
+                // Its back lies in the snow behind the lip, so only the face shows.
+                const double x = e.lip(y) + e.face() - 0.55 * size, foot = land(e.lip(y) + e.face() + 0.3, y);
+                if (tall > 0.35) placements[kind].push_back({x, y, foot - 0.05, 2 * pi * chance(i, 965), size, 0});
+                y += std::max(0.5, 1.1 * size);
+            }
     }
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
