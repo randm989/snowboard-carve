@@ -154,10 +154,10 @@ static int rails() {
 
 // The ways beside a long run: an expert who takes one gets back to the line, and the level knows which way it was. One
 // without a sign may lie inside another, and is then come to from there.
-static int ways() {
+static int ways(const char* only) {
     int bad = 0;
     for (const Level& level : levels) {
-        if (level.id == CourseId::Mountain) continue;
+        if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
         const Course c(level.id);
         for (size_t i = 0; i < c.ways().size(); ++i) {
             const Way& w = c.ways()[i];
@@ -194,6 +194,35 @@ static int ways() {
             for (std::thread& t : crew) t.join();
             const bool ok = back >= 0.7 * rides && known == rides;
             std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known));
+            bad += !ok;
+        }
+    }
+    return bad;
+}
+
+// Below an open edge: whoever ends up there, at speed or standing about, gets back to the run by letting the hill take them.
+static int brinks() {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain) continue;
+        const Course c(level.id);
+        for (const Brink& b : c.brinks()) for (double part : {0.1, 0.5, 0.9}) {
+            const double x = b.full + (b.last - b.full) * part;
+            const auto shelf = [&](double at) { return at < b.x1 - 40 ? b.side * std::min(c.halfWidth - 9, std::fabs(c.trackCentre(at) + b.side * (c.trackHalf(at) + b.off + 16))) : c.trackCentre(at); };
+            int back = 0;
+            for (int seed = 1; seed <= 6; ++seed) {
+                PilotOptions o;
+                o.lane = o.middle = shelf;
+                o.wide = [&](double at) { return at < b.x1 - 40 ? 7.0 : c.trackHalf(at); };
+                const Ground at = c.sample(x, shelf(x));
+                BoardSim s;
+                s.reset(at.point, onPlane({1, 0, 0}, at.normal), 1);
+                Pilot pilot(c, skills::intermediate, unsigned(seed), o);
+                for (double t = 0; t < 180 && s.s.fall == Fall::None && s.s.pos.x < b.x1 + 40; t += DT) s.step(pilot(s.s, DT), c.sample(s.s.pos.x, s.s.pos.y), c, DT);
+                back += s.s.pos.x >= b.x1 + 40 && std::fabs(s.s.pos.y - c.trackCentre(s.s.pos.x)) < c.trackHalf(s.s.pos.x) + 2;
+            }
+            const bool ok = back >= 4;
+            std::printf("%s  %s: from under the edge at %.0f m, %d of 6 are back on the run at %.0f m\n", ok ? "pass" : "FAIL", level.name, x, back, b.x1 + 40);
             bad += !ok;
         }
     }
@@ -276,7 +305,8 @@ int main(int argc, char** argv) {
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     failed += rails();
-    if (argc == 1 || !std::strcmp(argv[1], "long-way")) failed += ways();
+    if (argc == 1 || !std::strcmp(argv[1], "long-way") || !std::strcmp(argv[1], "sidewinder")) failed += ways(argc > 1 ? argv[1] : nullptr);
+    if (argc == 1 || !std::strcmp(argv[1], "sidewinder")) failed += brinks();
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

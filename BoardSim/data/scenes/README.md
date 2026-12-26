@@ -19,20 +19,24 @@ People talking in text boxes, with their faces beside them, while a camera shows
 | `scene before` | instead of the sheet with the mission's words, before the start |
 | `scene during after=9` | 9 s into the ride, in a small box that needs no button |
 | `scene during at=300` | the same, 300 m from the start |
+| `scene during waiting=2` | the second time the group has pulled over to wait for the player, on a run they take together |
+| `scene during fell=3` | at the player's third fall |
 | `scene after` | when the mission is passed, before the result |
 | `scene lost` | when it isn't, once a fall has come to rest |
 
-A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry.
+A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry. On a run taken together (`sidewinder.scene`) the `during` ones are told again from the top.
 
 In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` is said when that move comes up. The names of the moves are in `core/School.h`, and there are three more: `chair` on the way up, `again` when another run starts, and `learned` once the player knows it all. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 
+`scene after live=yes` plays while the hill goes on moving: the riders come in and fall during it, by themselves. There `wait heave` holds until the snow moves and `wait down` until both are down and it lies still again, 12 s at the most. Lines can still be hurried, but not the waits.
+
 ## What a scene is made of
 
 - `Name (mood): words` is a line. The mood is one of theirs in `cast.txt`, or left out. Three lines of text fit in the box, two during a ride, and the test says when it is too much. Plain ASCII only.
 - `shot` cuts to a camera and `move over=5` glides to one. A move keeps whatever it doesn't name, and the talk goes on meanwhile.
-- `wait 1.6` holds the picture, `title Words` writes them large at the top, `fade in over=1.5` and `fade out over=1` bring the paper off or over it.
+- `wait 1.6` holds the picture, `title Words` writes them large at the top, `fade in over=1.5` and `fade out over=1` bring the paper off or over it. `fade black over=3` goes to black, and it stays dark behind the result.
 - `person Sam ahead=6 side=2 does=sits` puts somebody by the start who isn't in the mission. Only in `before`.
 - A line that starts with `#` is a remark.
 
@@ -40,7 +44,7 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 
 | Word | Means | Usually |
 | --- | --- | --- |
-| `on` | who it looks at: `rider`, or somebody in the scene | `rider` |
+| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about | `rider` |
 | `around` | degrees round from behind them. 180 looks them in the face | 0 |
 | `up` | degrees above them | 12 |
 | `away` | metres | 5 |

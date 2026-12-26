@@ -242,7 +242,8 @@ export class Look {
     const middle = this.shared.middle.value.set(x + (hx * run - hy * slip) * ahead, y + (hy * run + hx * slip) * ahead);
     const mx = Math.round(middle.x), my = Math.round(middle.y), hole = this.shared.hole.value;
     this.patch.visible = this.patched !== false;
-    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
+    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my); else if (this.heaving || this.heaved) this.lift(mx, my);
+    this.heaved = this.heaving;
     if (this.patch.visible) { hole.set(mx, my); this.course = 'laid'; }
 
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
@@ -250,8 +251,14 @@ export class Look {
     p.needsUpdate = k.needsUpdate = v.needsUpdate = true; geo.setDrawRange(0, n);
   }
 
+  // Only the snow that heaves has moved, so that alone is asked for again.
+  lift(mx, my) {
+    const { sim, side } = this, p = this.patch.geometry.attributes.position;
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) { const k = i * side + j; p.setY(k, this.flat[k] + sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE)); }
+    this.lean();
+  }
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn;
     const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
@@ -262,13 +269,20 @@ export class Look {
     const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
     if (bed) beds.array.set(new Float32Array(sim.memory.buffer, bed, side * side * 4)); else beds.array.fill(0);
     beds.needsUpdate = true;
+    this.flat ??= new Float32Array(side * side);
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) this.flat[i * side + j] = p.getY(i * side + j) - (this.heaving ? sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE) : 0);
+    ice.needsUpdate = worn.needsUpdate = true;
+    this.lean();
+  }
+  lean() {
+    const { side } = this, { position: p, normal: n } = this.patch.geometry.attributes, v = new THREE.Vector3();
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const i0 = Math.max(0, i - 1), i1 = Math.min(last, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(last, j + 1);
       v.set(-slope(i * side + j0, i * side + j1, j1 - j0), 1, slope(i0 * side + j, i1 * side + j, i1 - i0)).normalize();
       n.setXYZ(i * side + j, v.x, v.y, v.z);
     }
-    p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
+    p.needsUpdate = n.needsUpdate = true;
   }
 
   // How far the snowcats have got, how fresh the snow is ahead of them, then three lamps.

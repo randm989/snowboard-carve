@@ -1,0 +1,67 @@
+// The campaign's second mission rides this one: a long, easy run of ordinary width that is never straight. It starts out
+// along two cliffs, coils from side to side through the middle, and opens at the bottom onto one steep, wide face, combed on
+// the right and left as the storm made it on the left.
+#pragma once
+#include "../Layout.h"
+
+namespace board::levels_ {
+
+inline Layout sidewinder() {
+    Layout l;
+    l.length = 2860;
+    l.side = 62;
+    l.pitch = {{0, 5}, {50, 7}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1220, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6}, {2170, 6}, {2220, 9},
+               {2275, 14}, {2640, 14.5}, {2740, 9.5}, {2860, 5}};
+    // Long bends along the edges, then the sidewinder's quick ones, then nothing but the face.
+    std::vector<Curve::Key> bends{{0, 0}, {60, -6}};
+    int turn = 0;
+    for (double x = 145; x < 1300; x += 104 + 10 * std::sin(turn * 1.7), ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * (12 + 2.5 * std::sin(turn * 2.3))});
+    bends.push_back({1350, 0});
+    turn = 0;
+    for (double x = 1420; x < 2050; x += 73, ++turn) bends.push_back({x, (turn % 2 ? -1 : 1) * 20.0});
+    bends.insert(bends.end(), {{2120, 4}, {2200, 0}, {2860, 0}});
+    l.line = bends;
+    l.half = {{0, 18}, {70, 14}, {980, 13}, {1350, 17}, {1410, 11}, {2050, 11}, {2120, 16}, {2210, 18}, {2280, 38}, {2730, 38}, {2860, 24}};
+    l.flat = {{0, 5}, {1350, 5}, {1410, 3}, {2050, 3}, {2120, 6}, {2280, 25}, {2860, 14}};
+    l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.14}, {1350, 0.1}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
+    l.shoulder = 4;  // the coils' banks are walls with a flat top, so the woods beside them ride level
+    // The land falls away on the right first and then on the left. Whoever goes over comes down on a shelf that leads back up to the run.
+    l.brinks = {{120, 190, 430, 770, 1, 7, 15}, {690, 760, 960, 1310, -1, 7, 16}};
+    l.woods = {{0, 0.3}, {110, 0.6}, {990, 0.65}, {1400, 0.8}, {2050, 0.85}, {2200, 0.8}, {2290, 0.5}, {2710, 0.4}, {2860, 0.2}};
+    l.besides = 1;
+
+    l.ways = {
+        {"marmot", "Marmot Alley", "One board wide. Look two corners ahead.", 1362, 2070,
+         {{1362, -6}, {1428, -41}, {1476, -46}, {1519, -42}, {1561, -46.5}, {1603, -42}, {1645, -46.5}, {1688, -42.5}, {1730, -46}, {1772, -42}, {1815, -46}, {1857, -42}, {1905, -45}, {1953, -42}, {2014, -34}, {2070, -10}}, 3.8, surfaces::groomed, true, 1990},
+        {"attic", "The Attic", "Nobody's been in here. Sit back a little and float.", 1375, 2060,
+         {{1375, 8}, {1446, 44}, {1519, 47}, {1929, 47}, {1990, 40}, {2060, 10}}, 8, mix(surfaces::medium, surfaces::deep, 0.1)},
+        {"gate", "Wind Gate", "Over the roll and into the soft stuff.", 2100, 2290, {{2100, 8}, {2150, 34}, {2210, 38}, {2290, 24}}, 7, surfaces::medium, false, 0, false},
+    };
+
+    // Low rollers where the coils let go, to pump over.
+    l.rollers = {{2116, 3, 22, 0.35}};
+    // The face: the storm's snow on the left, with what lies under it showing.
+    l.patches = {{2278, 2755, -62, -4, mix(surfaces::medium, surfaces::deep, 0.1), 1, 5}};
+    for (auto [px, py, wide, high] : {std::array{2315.0, -16.0, 9.0, 1.1}, {2332, -31, 8, 1.3}, {2358, -12, 7, 0.9}, {2378, -26, 10, 1.6}, {2403, -38, 8, 1.2}, {2420, -15, 8, 1.2}, {2445, -29, 9, 1.4}, {2472, -11, 7, 0.8},
+                                      {2490, -36, 10, 1.6}, {2514, -21, 9, 1.3}, {2540, -9, 6, 0.8}, {2556, -32, 9, 1.4}, {2586, -17, 9, 1.2}, {2614, -37, 9, 1.3}, {2632, -24, 8, 1.0}, {2664, -13, 8, 0.9}})
+        l.mounds.push_back({px, py, 1.5 * wide, wide, high});
+    l.jump(2396, -24, 6, 0.6, 7, surfaces::medium);
+    l.jump(2528, -34, 7, 0.8, 7, surfaces::medium);
+    l.jump(2606, -13, 6, 0.6, 6, surfaces::medium);
+    for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2434, -8.5}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2578, -11}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, ty);
+    l.rockBed(2466, 2469, -17, -14);
+    l.rockBed(2560, 2563, -20, -16);
+    // Where the two halves meet.
+    for (double x = 2295; x < 2740; x += 27) l.poles.push_back({x, -2.5});
+
+    l.sections = {{0, "The top", "Easy turns. Stay off the edge."},
+                  {150, "The ledges", "Look at the snow, not at the drop."},
+                  {1340, "The junction", "Trees left, pow right, or stay in the coils."},
+                  {1410, "The sidewinder", "Quick turns. Let each bank send you to the next one."},
+                  {2100, "The rollers", "Loosen up. The face is next."},
+                  {2270, "The face", "Groomed on the right, storm snow on the left."},
+                  {2740, "Runout", "Let it run."}};
+    return l;
+}
+
+}  // namespace board::levels_

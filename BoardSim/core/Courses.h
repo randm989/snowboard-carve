@@ -24,6 +24,7 @@
 #include "levels/Park.h"
 #include "levels/BigPark.h"
 #include "levels/Powder.h"
+#include "levels/Sidewinder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
 #include "levels/Wall.h"
@@ -31,7 +32,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, GoatPath = 19, Knuckles = 20, Keyhole = 21 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -52,6 +53,7 @@ inline constexpr Level levels[] = {
     {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "A mellow slope to get your feet under you.", levels_::bunnyHill, Rating::Green},
     {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Side-slipping", "Short steps with breaks in between. Side-slip down to where the snow opens up.", levels_::fallingLeaf, Rating::Green},
     {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Even turns that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::Frost, "frost", "First Frost", "A light touch", "Firm morning snow with stretches of gray ice.", levels_::frost, Rating::Blue},
     {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
@@ -296,10 +298,29 @@ public:
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
+        for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
-        return z + shapes_.at(x, y);
+        return z + shapes_.at(x, y) + (swell.high != 0 ? swell.at(x, y) : 0);
     }
+    // How far down an open edge a spot is, 0 to 1.
+    double drops(const Brink& b, double x, double y) const {
+        const double k = b.share(x);
+        return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / Brink::face);
+    }
+    const std::vector<Brink>& brinks() const { return l_.brinks; }
+
+    // Snow that heaves up for a moment and lies down again, for a scene. Nothing else about the hill ever moves, so a host
+    // draws a sheet over this spot for as long as `high` isn't 0. Only the scene that uses it sets it, between two steps.
+    struct Swell {
+        double x = 0, y = 0, high = 0;       // the middle, and m above the snow there. Never below it
+        double length = 2.4, width = 5.5;    // m from the middle to where it ends, down the hill and across
+        double at(double px, double py) const {
+            const double u = (px - x) / length, v = (py - y) / width, d = u * u + v * v;
+            return d < 1 ? high * (1 - d) * (1 - d) : 0;
+        }
+    };
+    mutable Swell swell;
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
@@ -632,6 +653,7 @@ private:
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
+                for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 if (kind > 1 - trees && std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; })) continue;
                 if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
@@ -645,6 +667,8 @@ private:
         if (l_.marked)
             for (double x = 14; x < length; x += 13.75)
                 for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
+        for (const Brink& b : l_.brinks)
+            for (double x = b.x0; x < b.x1; x += 9) if (b.share(x) > 0.15) poles.push_back({x, l_.line(x) + b.side * (l_.half(x) + b.off - 1.6), Pole::Edge});
         const double half = std::min(10.0, l_.half(length));
         for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});
     }

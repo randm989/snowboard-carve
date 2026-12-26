@@ -44,6 +44,11 @@ ASnowCover::ASnowCover()
 	Patch->SetupAttachment(RootComponent);
 	Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Patch->SetCastShadow(false);
+	Swell = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Swell"));
+	Swell->SetupAttachment(RootComponent);
+	Swell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Swell->SetCastShadow(false);
+	Swell->SetVisibility(false);
 	Spray = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Spray"));
 	Spray->SetupAttachment(RootComponent);
 	Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -196,6 +201,12 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		PatchAt = Under;
 		LayPatch(Course);
 	}
+	else if (bPatched && (Course.swell.high != 0.0 || bHeaved))
+	{
+		LiftPatch(Course);
+	}
+	DrawSwell(Course);
+	bHeaved = Course.swell.high != 0.0;
 	if (Broad)
 	{
 		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
@@ -236,6 +247,72 @@ void ASnowCover::SendTrack()
 	});
 }
 
+/** Up the hill's side and across it, as LayPatch and DrawSwell list their points. */
+static void FaceUp(const TArray<FVector>& Points, int32 Rows, int32 Columns, TArray<FVector>& Normals)
+{
+	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, Rows - 1) * Columns + FMath::Clamp(J, 0, Columns - 1)]; };
+	Normals.Reset(Points.Num());
+	for (int32 I = 0; I < Rows; ++I)
+	{
+		for (int32 J = 0; J < Columns; ++J)
+		{
+			Normals.Add(((At(I + 1, J) - At(I - 1, J)) ^ (At(I, J + 1) - At(I, J - 1))).GetSafeNormal());
+		}
+	}
+}
+
+/** Only the snow that heaves has moved since the patch was laid, so that alone is asked for again. */
+void ASnowCover::LiftPatch(const board::Course& Course)
+{
+	TArray<FVector> Points = Laid, Normals;
+	for (FVector& Point : Points)
+	{
+		Point.Z += 100.0 * Course.swell.at(Point.X / 100.0, Point.Y / 100.0);
+	}
+	FaceUp(Points, PatchSide, PatchSide, Normals);
+	Patch->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), TArray<FVector2D>(), TArray<FVector2D>(), TArray<FVector2D>(), TArray<FColor>(), TArray<FProcMeshTangent>());
+}
+
+/** Snow that heaves up in a scene: a sheet over what lies there, with its rim under the snow. */
+void ASnowCover::DrawSwell(const board::Course& Course)
+{
+	const auto& Moved = Course.swell;
+	Swell->SetVisibility(Moved.high > 0.0);
+	if (Moved.high <= 0.0)
+	{
+		return;
+	}
+	constexpr int32 Rows = 21, Columns = 45;
+	TArray<FVector> Points, Normals;
+	TArray<FColor> Colors;
+	Colors.Init(FColor(0, 0, 0), Rows * Columns);
+	for (int32 I = 0; I < Rows; ++I)
+	{
+		for (int32 J = 0; J < Columns; ++J)
+		{
+			const double X = Moved.x + (2.0 * I / (Rows - 1) - 1.0) * Moved.length, Y = Moved.y + (2.0 * J / (Columns - 1) - 1.0) * Moved.width;
+			Points.Add(FVector(X, Y, Course.snowTop(X, Y) + FMath::Min(0.012, Moved.at(X, Y) - 0.03)) * 100.0);
+		}
+	}
+	FaceUp(Points, Rows, Columns, Normals);
+	if (Swell->GetNumSections() > 0)
+	{
+		Swell->UpdateMeshSection(0, Points, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
+		return;
+	}
+	TArray<int32> Triangles;
+	for (int32 I = 0; I + 1 < Rows; ++I)
+	{
+		for (int32 J = 0; J + 1 < Columns; ++J)
+		{
+			const int32 A = I * Columns + J;
+			Triangles.Append({A, A + 1, A + Columns, A + 1, A + Columns + 1, A + Columns});
+		}
+	}
+	Swell->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	Swell->SetMaterial(0, Broad);
+}
+
 void ASnowCover::LayPatch(const board::Course& Course)
 {
 	TArray<FVector> Points, Normals;
@@ -263,14 +340,15 @@ void ASnowCover::LayPatch(const board::Course& Course)
 			}
 		}
 	}
-	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, PatchSide - 1) * PatchSide + FMath::Clamp(J, 0, PatchSide - 1)]; };
-	for (int32 I = 0; I < PatchSide; ++I)
+	Laid = Points;
+	if (Course.swell.high != 0.0)
 	{
-		for (int32 J = 0; J < PatchSide; ++J)
+		for (FVector& Point : Laid)
 		{
-			Normals.Add(((At(I + 1, J) - At(I - 1, J)) ^ (At(I, J + 1) - At(I, J - 1))).GetSafeNormal());
+			Point.Z -= 100.0 * Course.swell.at(Point.X / 100.0, Point.Y / 100.0);
 		}
 	}
+	FaceUp(Points, PatchSide, PatchSide, Normals);
 	if (Patch->GetNumSections() > 0)
 	{
 		Patch->UpdateMeshSection(0, Points, Normals, Beds.Across, Beds.Share, Beds.Along, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());

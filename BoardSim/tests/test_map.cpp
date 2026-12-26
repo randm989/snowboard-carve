@@ -170,7 +170,7 @@ int main() {
     press(0, "Tab");
     size_t last = 0;
     for (int tab = 0; tab < 5; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
-    CHECK(last < 60000, "the whole map takes %zu corners to draw", last);
+    CHECK(last < 65000, "the whole map takes %zu corners to draw", last);
     menu.startRide(number, 0);
     CHECK(!menu.drop(), "a lesson keeps its own start");
     std::printf("\n%d failed\n", failed);

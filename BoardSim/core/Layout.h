@@ -176,6 +176,19 @@ struct Way {
     std::vector<double> hops = {};  // lips of small jumps along a carved one, for its straights
 };
 
+// An open edge beside the line: from `off` metres past the side of the run the land lies `deep` lower, down a face of rock. It
+// begins at x0 and is all there from `full` until `last`. By x1 what lies below has come back up to the run.
+struct Brink {
+    double x0, full, last, x1;
+    int side;                     // -1 is the left, 1 the right
+    double off, deep;
+    static constexpr double face = 5;  // m that the drop takes, across the hill
+    double share(double x) const {
+        const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+        return x <= x0 || x >= x1 ? 0 : ease((x - x0) / (full - x0)) * (1 - ease((x - last) / (x1 - last)));
+    }
+};
+
 struct Layout {
     double length = 400;          // the finish line
     double side = 45;             // how far out to each side the level goes
@@ -215,6 +228,7 @@ struct Layout {
     std::vector<Charge> charges;  // no two may reach the same spot
     std::vector<Fold> folds;      // with any, the land is a strip that hangs in the air and can be wound up. One after another
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
+    std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
 
     // A pair of poles either side of the line at x.

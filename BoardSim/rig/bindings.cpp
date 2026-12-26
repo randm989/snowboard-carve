@@ -336,7 +336,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     helper.level = menu.control();
     sim.tune.assist = Helper::assistOf(helper.level);
     const bool onKeys = lessons.device == Device::Keyboard;
-    hands = scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
+    hands = errands.plays() ? errands.play(sim.s, *course, 1.0 / 120) : scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     errands.prepare(sim.tune, sim.s);
@@ -467,6 +467,9 @@ EXPORT(pass) double* pass(double hours) {
 }
 EXPORT(height) double height(double x, double y) { return course->height(x, y); }
 EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
+// Snow that heaves up in a scene: where, how high, and how far it reaches down the hill and across. And how much of that is at a spot.
+EXPORT(swell) const double* swellNow() { const auto& w = course->swell; const double v[] = {w.x, w.y, w.high, w.length, w.width}; std::copy(std::begin(v), std::end(v), out); return out; }
+EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
@@ -590,6 +593,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
     animator.sunk = snow.sink;
     animator.wind = life->wind();
+    animator.glances = errands.glances(animator.glance);
     animator.update(sim.s, hands, sim.tune, dt * errands.slow(), false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);

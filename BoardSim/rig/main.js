@@ -225,6 +225,25 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; if (skirt && material === snowMat) mesh.customDepthMaterial = look.jumpShade; world.add(mesh);
 }
 
+// Snow that heaves up in a scene, a sheet over what lies there. Its rim is under the snow.
+let heave = null;
+function drawSwell() {
+  const [x, y, high, long, wide] = doubles(sim.swell(), 5);
+  look.heaving = high > 0;
+  if (heave) heave.visible = high > 0;
+  if (!(high > 0)) return;
+  const step = 0.25, nx = Math.ceil(2 * long / step), ny = Math.ceil(2 * wide / step);
+  if (!heave) {
+    const idx = [], n = (nx + 1) * (ny + 1), geo = new THREE.BufferGeometry();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j; idx.push(a, a + 1, a + ny + 1, a + 1, a + ny + 2, a + ny + 1); }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setIndex(idx); heave = new THREE.Mesh(geo, snowMat); heave.frustumCulled = false; heave.receiveShadow = true; scene.add(heave);
+  }
+  const p = heave.geometry.attributes.position;
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const px = x + (2 * i / nx - 1) * long, py = y + (2 * j / ny - 1) * wide; p.setXYZ(i * (ny + 1) + j, py, sim.hill(px, py) + Math.min(0.012, sim.swellAt(px, py) - 0.03), -px); }
+  p.needsUpdate = true; heave.geometry.computeVertexNormals();
+}
+
 function pole(x, y, color) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), grey(color));
   m.position.copy(conv(x, y, sim.hill(x, y) + 0.9)); m.castShadow = true; world.add(m);
@@ -556,7 +575,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
