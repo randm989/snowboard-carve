@@ -3,7 +3,7 @@
 // the picture is made into ink, and `Shine` goes over it. All places are metres on the simulation's axes.
 
 #define GEM_RINGS 5
-#define GEM_WIDE 0.088
+#define GEM_WIDE 0.055
 
 // A cut stone is what is left between flat faces. Ring by ring from the top down, eight to a ring: which way the face looks and
 // how far it is from the middle, in units of GEM_WIDE. The same numbers are in core/Gem.h, which makes the mesh.
@@ -37,18 +37,29 @@ float GemLeaves(float3 p, float3 d, out float3 n)
 	return max(far_, 0.0);
 }
 
-// What the stone sees of the room: old boards, a window and the open door with the snow outside.
-float3 GemRoom(float3 d)
+float3 GemTurn(float a, float3 v) { return float3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z); }
+
+// What the stone sees around it, by the world's axes, so that it slides over the faces as the stone or the eye moves. In the room: old boards,
+// a window and the open door with the snow outside. outside: 1 under the sky, with snow below and dark trees all round.
+float3 GemRoom(float3 d, float outside)
 {
+	float3 at = d * 5.5, cell = floor(at), from = frac(at) - 0.5;
+	float luck = frac(sin(dot(cell, float3(12.99, 78.23, 37.72))) * 4375.85);
+	if (outside > 0.5)
+	{
+		float turn = atan2(d.y, d.x), tops = 0.13 + 0.07 * sin(turn * 9.0) + 0.05 * sin(turn * 23.0 + 1.0);
+		float3 open = d.z > 0.0 ? lerp(float3(0.75, 0.86, 1.05), float3(0.22, 0.36, 0.70), saturate(d.z * 1.3)) : lerp(float3(0.80, 0.86, 0.98), float3(0.42, 0.48, 0.60), saturate(-d.z * 1.4));
+		float trees = smoothstep(tops + 0.02, tops - 0.02, d.z) * smoothstep(-0.10, -0.06, d.z);
+		float sun = smoothstep(0.965, 0.985, dot(d, normalize(float3(-0.45, 0.45, 0.65))));
+		return lerp(open, float3(0.020, 0.028, 0.030), trees) + float3(1.0, 0.95, 0.85) * 9.0 * sun;
+	}
 	float window = smoothstep(0.30, 0.22, abs(d.x - 0.1)) * smoothstep(0.30, 0.22, abs(d.z - 0.22)) * step(0.0, d.y) * step(0.03, abs(d.x - 0.1)) * step(0.03, abs(d.z - 0.22));
 	float door = smoothstep(0.32, 0.22, abs(d.y + 0.15)) * smoothstep(0.75, 0.55, abs(d.z)) * step(0.0, -d.x);
 	float beams = 0.5 + 0.5 * sin(d.z * 26.0);
 	float3 wood = float3(0.055, 0.045, 0.040) * (0.5 + beams * 0.7) + float3(0.02, 0.025, 0.035) * saturate(d.z + 0.4);
 	// Glints of its own light on whatever is about, which is what makes a cut stone flash as it turns.
-	float3 at = d * 5.5, cell = floor(at), from = frac(at) - 0.5;
-	float luck = frac(sin(dot(cell, float3(12.99, 78.23, 37.72))) * 4375.85);
-	float glints = step(0.72, luck) * smoothstep(0.34, 0.12, length(from)) * (0.6 + 2.6 * frac(luck * 37.0));
-	return wood + float3(0.95, 1.05, 1.20) * (3.4 * window + 2.2 * door + 1.5 * glints);
+	float glints = step(0.70, luck) * smoothstep(0.36, 0.10, length(from)) * (0.6 + 2.6 * frac(luck * 37.0));
+	return wood + float3(0.95, 1.05, 1.20) * (3.4 * window + 2.2 * door + 1.1 * glints);
 }
 
 // The lights that move about in it.
@@ -58,20 +69,39 @@ float GemSoul(float3 p, float3 d, float reach, int i, float seconds)
 	float3 at = float3(0.50 * sin(t + k), 0.50 * cos(t * 0.8 + k * 1.7), 0.10 + 0.26 * sin(t * 0.6 + k * 2.3) - 0.12);
 	float along = clamp(dot(at - p, d), 0.0, reach);
 	float3 off = p + d * along - at;
-	return exp(-dot(off, off) * 420.0) + 0.16 * exp(-dot(off, off) * 40.0);
+	return 1.6 * exp(-dot(off, off) * 700.0) + 0.14 * exp(-dot(off, off) * 60.0);
 }
 
-// p: on the stone, from its middle. n: the face. d: the way the eye looks. All as the stone lies.
-float3 GemColour(float3 p, float3 n, float3 d, float glow, float seconds)
+// p: on the stone, from its middle. n: the face. d: the way the eye looks. All by the world's axes, in which the stone is `turned`.
+float3 GemColour(float3 p, float3 n, float3 d, float glow, float seconds, float turned, float outside)
 {
-	p = p / GEM_WIDE;
+	p = GemTurn(-turned, p) / GEM_WIDE; n = GemTurn(-turned, n); d = GemTurn(-turned, d);
+	// Where two faces meet, the edge is ground off a little. It catches light of its own, which is what tells the eye that this is solid.
+	float edge = 0.0;
+	float3 over = n, up = float3(0.0, 0.0, 1.0);
+	if (n.z < 0.99) { float t = smoothstep(0.011, 0.002, (0.46 - p.z) / max(sqrt(1.0 - n.z * n.z), 0.1)); if (t > edge) { edge = t; over = up; } }
+	for (int ring = 0; ring < GEM_RINGS; ring++)
+	{
+		for (int i = 0; i < 8; i++)
+		{
+			float4 f = GemFace(ring, i);
+			float same = dot(f.xyz, n);
+			if (same < 0.995)
+			{
+				float t = smoothstep(0.011, 0.002, (f.w - dot(f.xyz, p)) / max(sqrt(1.0 - same * same), 0.1));
+				if (t > edge) { edge = t; over = f.xyz; }
+			}
+		}
+	}
+	float3 ground = normalize(n + over);
+	float3 key = GemTurn(-turned, outside > 0.5 ? normalize(float3(-0.45, 0.45, 0.65)) : normalize(float3(-0.75, 0.35, 0.55)));
 	float bare = pow(1.0 - saturate(-dot(d, n)), 5.0);
-	float mirror = 0.05 + 0.95 * bare;
+	float mirror = 0.06 + 0.94 * bare;
 	float3 through = float3(0.0, 0.0, 0.0);
 	for (int c = 0; c < 3; c++) // red bends least and blue most: that is all the rainbow there is
 	{
 		float bends = c == 0 ? 1.56 : c == 1 ? 1.61 : 1.68;
-		float thick = c == 0 ? 1.25 : c == 1 ? 0.62 : 0.10; // how much of each the stone keeps
+		float thick = c == 0 ? 2.40 : c == 1 ? 1.15 : 0.16; // how much of each the stone keeps
 		float shines = c == 0 ? 0.03 : c == 1 ? 0.20 : 0.95;
 		float3 at = p, way = refract(d, n, 1.0 / bends);
 		float left = 1.0, sum = 0.0;
@@ -80,15 +110,15 @@ float3 GemColour(float3 p, float3 n, float3 d, float glow, float seconds)
 			float3 face;
 			float run = GemLeaves(at, way, face);
 			float soul = 0.0;
-			if (hop < 3) { for (int i = 0; i < 6; i++) { soul += GemSoul(at, way, run, i, seconds); } }
-			sum += left * glow * (shines * 0.055 * run + soul * (0.50 + shines * 0.8) * 1.5);
+			if (hop < 2) { for (int i = 0; i < 6; i++) { soul += GemSoul(at, way, run, i, seconds); } }
+			sum += left * glow * (shines * 0.060 * run + soul * (0.50 + shines * 0.8) * (hop == 0 ? 1.3 : 0.6));
 			left *= exp(-thick * run);
 			at += way * run;
-			float3 outside = refract(way, -face, bends);
-			if (dot(outside, outside) > 0.01)
+			float3 leaves = refract(way, -face, bends);
+			if (dot(leaves, leaves) > 0.01)
 			{
-				float back = 0.05 + 0.95 * pow(1.0 - saturate(dot(outside, face)), 5.0);
-				float3 seen = GemRoom(outside);
+				float back = 0.05 + 0.95 * pow(1.0 - saturate(dot(leaves, face)), 5.0);
+				float3 seen = GemRoom(GemTurn(turned, leaves), outside);
 				sum += left * (1.0 - back) * (c == 0 ? seen.r : c == 1 ? seen.g : seen.b);
 				left *= back;
 			}
@@ -97,7 +127,11 @@ float3 GemColour(float3 p, float3 n, float3 d, float glow, float seconds)
 		}
 		if (c == 0) { through.r = sum; } else if (c == 1) { through.g = sum; } else { through.b = sum; }
 	}
-	return through * (1.0 - mirror) + GemRoom(reflect(d, n)) * mirror;
+	// The side away from the light is darker, inside and out, as on anything round.
+	float side = 0.30 + 1.25 * pow(saturate(dot(n, key) * 0.55 + 0.45), 1.6);
+	float3 result = through * side * (1.0 - mirror) + GemRoom(GemTurn(turned, reflect(d, n)), outside) * mirror * 0.75;
+	float catches = 0.10 + 0.9 * saturate(dot(ground, key)) + 4.0 * pow(saturate(dot(reflect(d, ground), key)), 12.0);
+	return lerp(result, float3(0.42, 0.58, 0.95) * catches * (0.35 + 0.35 * outside + 0.4 * glow), edge * 0.55);
 }
 
 // The light it throws, by the way it goes: bright lines as under water, each with a rainbow along its edge, slowly turning.
@@ -181,8 +215,9 @@ float2 Spill(float3 p, float2 way)
 
 // Over the finished ink. picture: what was drawn there, light of any strength where it is real, and k: how much it is that.
 // gem: from the eye, and how strongly it shines. dim: how much darker the room is than the snow outside, 0 to 1, or 0 for a picture from outside.
+// solid: 1 where the stone itself can be seen, so that it darkens what it rests on.
 // way: which way the cabin's front looks, or 0 where there is none round it and the light goes everywhere.
-float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float2 way, float seconds,
+float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float2 way, float solid, float seconds,
 	float4 a, float4 b, float4 c, float4 d, float4 e, float4 f)
 {
 	float3 result = inked;
@@ -214,13 +249,20 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 		// Snow is near white already, so blue on it has to take the other colours away.
 		if (dim <= 0.0) result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b);
 	}
+	if (solid > 0.0)
+	{
+		// What it lies in gets less of the day.
+		float3 p = (ahead + (uv.x * 2.0 - 1.0) * across + (uv.y * 2.0 - 1.0) * upward) * DEPTH(uv) - gem.xyz;
+		float near_ = max(length(p) - GEM_WIDE * 0.7, 0.0) / GEM_WIDE;
+		result *= 1.0 - 0.6 * (1.0 - 0.6 * gem.w) * exp(-near_ * near_ * 2.2);
+	}
 	result = lerp(result, Filmed(picture), k);
-	if (gem.w > 0.0 && dim > 0.0)
+	if (gem.w > 0.0 && solid > 0.0)
 	{
 		// The glare round the stone itself.
 		float away = DEPTH(uv) / max(dot(dir, ahead), 0.2), along = dot(gem.xyz, dir), far_ = length(gem.xyz);
 		float3 off = gem.xyz - dir * along;
-		float wide = dot(off, off), seen = smoothstep(-0.25, 0.05, away - along) * step(0.0, along);
+		float wide = dot(off, off), seen = smoothstep(-0.05, 0.0, away - along) * step(0.0, along);
 		float3 side = normalize(cross(dir, float3(0.0, 0.0, 1.0)) + float3(0.0, 0.0001, 0.0));
 		float turn = atan2(off.z, dot(off, side));
 		float rays = NOISE(float2(turn / 6.2831853 * 2.0, seconds * 0.013)).r;
@@ -240,6 +282,5 @@ float3 Bumped(float3 n, float3 bump, float3 px, float3 py, float2 ux, float2 uy)
 	float most = max(max(dot(t, t), dot(s, s)), 0.0000000001);
 	return normalize(n * bump.z + (t * bump.x + s * bump.y) * pow(most, -0.5));
 }
-// The same things while they are ink like the rest: plain tones for ink.hlsl to read. The stone keeps its blue there.
+// What it stands on while that is ink like the rest: plain tones for ink.hlsl to read.
 float3 StoneInk(float3 n, float3 paint) { return float3(1.0, 1.0, 1.0) * (0.10 + 0.55 * saturate(dot(n, float3(-0.62, 0.30, 0.72))) + 0.9 * (dot(paint, float3(0.3, 0.6, 0.1)) - 0.12)); }
-float3 GemInk(float3 n) { return float3(0.05, 0.15, 0.92) * (0.28 + 0.72 * saturate(dot(n, float3(-0.62, 0.30, 0.72)))); }

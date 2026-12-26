@@ -9,12 +9,11 @@ namespace board {
 struct Gem {
     Vec3 at;             // its middle
     bool shown = false;  // or it is there and out of sight, in a pocket
-    double glow = 0;     // how strongly it shines, 0 to 1, shown or not
-    double real = 0;     // how far round it the picture is no longer ink, m
+    double glow = 0;     // how strongly it shines, 0 to 1, shown or not. The stone itself is never ink
     double turned = 0;   // about the vertical
     double held = 0;     // how far it has come into the player's hand, 0 to 1. `at` is where it was. See carried() in Cabin.h
 
-    static constexpr double wide = 0.088;  // m from its middle to its rim, as in real.hlsl
+    static constexpr double wide = 0.055;  // m from its middle to its rim, as in real.hlsl
 };
 
 // Where it was found. A course has a place for one, and only a mission opens it.
@@ -32,7 +31,7 @@ struct Cabin {
     // From the room's own axes, x out of the door and y to its right as one leaves, to the hill's.
     Vec3 out(const Vec3& p) const { return {at.x + p.x * std::cos(yaw) - p.y * std::sin(yaw), at.y + p.x * std::sin(yaw) + p.y * std::cos(yaw), at.z + p.z}; }
     Vec3 top() const { return out({standAt, 0, stand}); }
-    Vec3 rests() const { return out({standAt, 0, stand + 0.135}); }  // the gem, over it
+    Vec3 rests() const { return out({standAt, 0, stand - 0.006}); }  // the gem, its tip down in the bowl
 };
 
 }  // namespace board

@@ -698,7 +698,7 @@ private:
         Gem& gem = course.gem;
         gem.held = ease(took_ / 0.8);  // the light with it
         gem.shown = took_ > 1.75;  // clear of the jacket
-        gem.turned = 0.35 + 0.25 * took_;
+        gem.turned = 0.35;
         const Riders::Person* one = seat == 1 ? mate : nullptr;
         const State& holder = one ? one->sim.s : s;
         const bool left = one ? one->animator.goofy : school.goofy;  // which way their chest looks

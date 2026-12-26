@@ -1364,7 +1364,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	if (const board::Riders* People = Course->GetRiders()->GetPeople())
 	{
 		const board::Course& Hill = *Course->GetCourse();
-		Course->GetScenery()->ShowCabin(Hill, board::carried(Hill.gem, Animator, State, Course->GetSnow()->GetSink()), board::shadowsBy(Hill.gem, State.pos, *People));
+		Course->GetScenery()->ShowCabin(Hill, board::carried(Hill.gem, Animator, State, Course->GetSnow()->GetSink()), board::turnedBy(Hill.gem, State), board::shadowsBy(Hill.gem, State.pos, *People));
 	}
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last

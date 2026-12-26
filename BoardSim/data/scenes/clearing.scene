@@ -100,8 +100,8 @@ fade in over=0.9
 shot on=spot around=-34 up=16 away=3.5 fov=62 aim=0 y=0.02
 move over=6 away=2.7 around=-40
 wait 4.5
-shot on=spot around=24 up=9 away=0.85 fov=34 aim=0 y=0.12
-move over=9 around=52 away=0.7
+shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
+move over=9 around=92 up=17 away=0.5
 wait 2.5
 Pip: Whoa.
 Isa: Why does it look like that? Nothing looks like that.
@@ -112,7 +112,7 @@ Bram (worried): Don't touch it. Nobody touch it.
 shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 Rook (grin): You two found it. Go ahead.
 # Nobody says a word.
-shot on=spot around=158 up=7 away=1.5 fov=52 aim=0.12 y=-0.02
+shot on=spot around=158 up=9 away=1.35 fov=48 aim=0.16 y=-0.02
 wait 0.7
 act lift
 wait dark
