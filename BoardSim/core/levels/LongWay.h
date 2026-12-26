@@ -85,7 +85,7 @@ inline Layout longWay() {
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
     l.tabletop(2984, 3000, 12, 30, -30, 11, 3.0);
-    l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}};
+    l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
     l.rollers = {{2480, 5, 24, 0.2}};
 

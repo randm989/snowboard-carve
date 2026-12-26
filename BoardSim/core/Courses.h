@@ -281,7 +281,8 @@ public:
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
             if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + l_.shoulder * (1 - std::exp(-(rise - wide) / l_.shoulder)));
         }
-        if (const Dug d = dugAt(x, y); d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
+        const Dug d = dugAt(x, y);
+        if (d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) {
@@ -290,8 +291,8 @@ public:
         }
         for (const Mound& m : l_.mounds) {
             if (std::fabs(x - m.x) >= m.length) continue;
-            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
-            if (d < 1) z += m.height * (1 - d) * (1 - d);
+            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, away = u * u + v * v;
+            if (away < 1) z += m.height * (1 - away) * (1 - away);
         }
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
@@ -302,7 +303,7 @@ public:
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
-        return z + shapes_.at(x, y) + (swell.high != 0 ? swell.at(x, y) : 0);
+        return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.

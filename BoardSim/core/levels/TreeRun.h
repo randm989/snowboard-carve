@@ -8,7 +8,7 @@ namespace board::levels_ {
 inline Layout treeRun() {
     Layout l;
     l.length = 400;
-    l.pitch = {{0, 7.5}, {34, 6.8}, {60, 4.6}, {300, 4.7}, {322, 7.5}, {375, 7}};  // gentle: this is ridden slowly
+    l.pitch = {{0, 7.5}, {34, 6.8}, {60, 4.4}, {300, 4.4}, {322, 7.5}, {375, 7}};  // gentle: this is ridden slowly
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}};
     // The bends come closer together and get tighter on the way down.
