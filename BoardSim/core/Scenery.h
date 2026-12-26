@@ -75,6 +75,29 @@ public:
         return true;
     }
 
+    // A tree of one of the kinds of TreePlace with few corners, for those so far off that no branch shows. As large and as dark as the
+    // simplest shape of its model, which has six to fifteen times the triangles. tests/test_scenery.cpp checks the size.
+    static constexpr int treeKinds = 5;
+    static Shape farTree(int kind) {
+        Shape s;
+        if (kind == 4) {  // the twisted pine: a bent trunk under flat pads of needles
+            bar(s, {0, 0, -0.4}, {0.22, 0, 1.7}, 0.17, 0.12, 0.13, 3);
+            bar(s, {0.22, 0, 1.7}, {-0.1, 0, 4.4}, 0.12, 0.05, 0.13, 3);
+            const double pads[][5] = {{-0.95, 0.75, 1.75, 0.95, 0.62}, {1.25, -0.6, 2.2, 0.95, 0.62}, {-1.2, -0.45, 3.25, 0.95, 0.6}, {0.35, 0.9, 3.0, 0.8, 0.45}, {0.75, 0.25, 4.05, 0.85, 0.45}, {-0.25, 0.1, 4.75, 0.8, 0.45}};
+            for (const auto& p : pads) skirt(s, {p[0], p[1], p[2]}, p[3], p[4], 3, p[0] * 5, 0.13, 0.15);
+            return s;
+        }
+        static constexpr struct { double high, wide; int tiers; } firs[] = {{7.13, 1.78, 4}, {6.16, 1.18, 4}, {5.18, 1.80, 4}, {2.33, 0.74, 3}};
+        const auto& f = firs[kind];
+        const double low = 0.05 * f.high;
+        bar(s, {0, 0, -0.4}, {0, 0, low + 0.2 * f.high}, 0.03 * f.high, 0.02 * f.high, 0.13, 3);
+        for (int i = 0; i < f.tiers; ++i) {
+            const double u = double(i) / f.tiers, foot = low + (f.high - low) * u * 0.92, step = (f.high - low) / f.tiers;
+            skirt(s, {0, 0, std::min(f.high, foot + 1.55 * step)}, f.wide * std::pow(1 - u, 1.0), std::min(f.high, foot + 1.55 * step) - foot, 4, i * 0.8 + kind, 0.25, 0.17);
+        }
+        return s;
+    }
+
     // A chair with few corners, for those far off.
     static Shape farChair() { return chair(); }
 
@@ -423,6 +446,22 @@ public:
             stone(s, {0.50, 0.07, 0.35}, {0.68, 0.72, 0.88}, right, 12, 20 / plain, 13 / plain, 0.15);
         }
         return s;
+    }
+
+    // A ragged cone hanging from `top`: `tips` points reach out to `wide`, `high` below it, with notches between them.
+    static void skirt(Shape& s, const Vec3& top, double wide, double high, int tips, double turn, double tone, double dark) {
+        const unsigned first = unsigned(s.vertices.size());
+        const auto put = [&](const Vec3& at, const Vec3& out, double t) {
+            const Vec3 n = out * (1 / length(out));
+            s.vertices.push_back({float(at.x), float(at.y), float(at.z), float(n.x), float(n.y), float(n.z), float(t)});
+        };
+        put(top, {0, 0, 1}, tone);
+        for (int i = 0; i < 2 * tips; ++i) {
+            const double a = turn + pi * i / tips, r = i % 2 ? 0.68 * wide : wide;
+            const Vec3 out{std::cos(a), std::sin(a), 0};
+            put(top + out * r + Vec3{0, 0, i % 2 ? -0.8 * high : -high}, out + Vec3{0, 0, 0.7}, i % 2 ? dark : tone);
+        }
+        for (int i = 0; i < 2 * tips; ++i) for (const unsigned k : {0u, unsigned(1 + (i + 1) % (2 * tips)), unsigned(1 + i)}) s.indices.push_back(first + k);
     }
 
     // The line runs along x. The cable passes at towerHeight.

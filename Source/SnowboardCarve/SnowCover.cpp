@@ -1,5 +1,6 @@
 #include "SnowCover.h"
 
+#include "Async/ParallelFor.h"
 #include "Components/MeshComponent.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -204,8 +205,9 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 	Patch->SetVisibility(bPatched);
 	if (bPatched && Under != PatchAt)
 	{
+		const FIntPoint Was = PatchAt;
 		PatchAt = Under;
-		LayPatch(Course);
+		LayPatch(Course, Was);
 	}
 	else if (bPatched && (Course.swell.high != 0.0 || bHeaved))
 	{
@@ -257,14 +259,14 @@ void ASnowCover::SendTrack()
 static void FaceUp(const TArray<FVector>& Points, int32 Rows, int32 Columns, TArray<FVector>& Normals)
 {
 	const auto At = [&](int32 I, int32 J) -> const FVector& { return Points[FMath::Clamp(I, 0, Rows - 1) * Columns + FMath::Clamp(J, 0, Columns - 1)]; };
-	Normals.Reset(Points.Num());
-	for (int32 I = 0; I < Rows; ++I)
+	Normals.SetNumUninitialized(Points.Num());
+	ParallelFor(Rows, [&](int32 I)
 	{
 		for (int32 J = 0; J < Columns; ++J)
 		{
-			Normals.Add(((At(I + 1, J) - At(I - 1, J)) ^ (At(I, J + 1) - At(I, J - 1))).GetSafeNormal());
+			Normals[I * Columns + J] = ((At(I + 1, J) - At(I - 1, J)) ^ (At(I, J + 1) - At(I, J - 1))).GetSafeNormal();
 		}
-	}
+	}, Rows < 100 ? EParallelForFlags::ForceSingleThread : EParallelForFlags::None);
 }
 
 /** Only the snow that heaves has moved since the patch was laid, so that alone is asked for again. */
@@ -319,39 +321,62 @@ void ASnowCover::DrawSwell(const board::Course& Course)
 	Swell->SetMaterial(0, Broad);
 }
 
-void ASnowCover::LayPatch(const board::Course& Course)
+void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 {
+	// It moves by whole metres, so most of its points lie where others lay before, and only the new edge has to be asked for. Asking
+	// for all of them took about 8 ms, once a metre. A blast changes the snow, so there nothing is kept.
+	constexpr int32 PerMetre = 20;
+	static_assert(PerMetre * PatchCell == 1.0);
+	const bool bKeep = LaidOn == &Course && Laid.Num() == PatchSide * PatchSide && Course.charges().empty() && FMath::Abs(static_cast<int64>(Was.X) - PatchAt.X) < 8 && FMath::Abs(static_cast<int64>(Was.Y) - PatchAt.Y) < 8;
+	const FIntPoint Moved = bKeep ? (PatchAt - Was) * PerMetre : FIntPoint::ZeroValue;
+	LaidOn = &Course;
 	TArray<FVector> Points, Normals;
 	TArray<FColor> Colors;
-	Points.Reserve(PatchSide * PatchSide);
-	Normals.Reserve(PatchSide * PatchSide);
-	Colors.Reserve(PatchSide * PatchSide);
 	FGroomedBeds Beds;
+	Points.SetNumUninitialized(PatchSide * PatchSide);
+	Colors.SetNumUninitialized(PatchSide * PatchSide);
 	if (Course.mountain)
 	{
-		Beds.Reserve(PatchSide * PatchSide);
+		Beds.SetNum(PatchSide * PatchSide);
+		board::groomedRuns(); // made here if it wasn't yet, not by all threads at once
 	}
-	for (int32 I = 0; I < PatchSide; ++I)
+	ParallelFor(PatchSide, [&](int32 I)
 	{
 		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
+		const int32 OldI = I + Moved.X;
 		for (int32 J = 0; J < PatchSide; ++J)
 		{
+			const int32 Point = I * PatchSide + J, OldJ = J + Moved.Y;
+			if (bKeep && OldI >= 0 && OldI < PatchSide && OldJ >= 0 && OldJ < PatchSide)
+			{
+				const int32 Old = OldI * PatchSide + OldJ;
+				Points[Point] = Laid[Old];
+				Colors[Point] = LaidColors[Old];
+				if (Course.mountain)
+				{
+					Beds.Copy(Point, LaidBeds, Old);
+				}
+				continue;
+			}
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
-			Points.Add(FVector(X, Y, Course.snowTop(X, Y)) * 100.0);
+			const double Heaved = Course.swell.high != 0.0 ? Course.swell.at(X, Y) : 0.0;
+			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved) * 100.0;
 			// Blue is packed snow, as on the mountain's own tiles.
-			Colors.Add(FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y))));
+			Colors[Point] = FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y)));
 			if (Course.mountain)
 			{
-				Beds.Add(X, Y);
+				Beds.Set(Point, X, Y);
 			}
 		}
-	}
+	});
 	Laid = Points;
+	LaidColors = Colors;
+	LaidBeds = Beds;
 	if (Course.swell.high != 0.0)
 	{
-		for (FVector& Point : Laid)
+		for (FVector& Point : Points)
 		{
-			Point.Z -= 100.0 * Course.swell.at(Point.X / 100.0, Point.Y / 100.0);
+			Point.Z += 100.0 * Course.swell.at(Point.X / 100.0, Point.Y / 100.0);
 		}
 	}
 	FaceUp(Points, PatchSide, PatchSide, Normals);

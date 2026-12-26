@@ -10,5 +10,6 @@ set "HEELSIDE_PICTURE=1"
 :next
 if "%~1"=="" exit /b 0
 call "%~dp0Ride.bat" -measure -course=%~1 -lightlevel=1 %MEASURE_MORE%
-shift
+rem /1 keeps the name of this file, which holds the folder.
+shift /1
 goto next
