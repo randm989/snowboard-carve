@@ -72,21 +72,29 @@ float2 Mountainside(TEX, float2 at, float down, float fall, float turned, float 
 	float4 rough = NOISE(float2(at.x * 17.0, turned + 0.57));
 	float crest = -down * fall * 1.05 - 0.02 + up * (0.10 + 0.20 * exp(-top * top * 60.0) + 0.05 * (big - 0.5)) + 0.006 * (rough.r - 0.5);
 	float under = crest - at.y;
-	// Firs stand on it, thick low down and none near the top. Each is a dab in a cell of its own.
+	if (under < -0.0012) { return float2(0.0, 0.0); }
+	// Firs stand on it in woods with open snow between, thick low down and none near the top. Each is a dab in a cell of its
+	// own, in three layers of different sizes laid over each other, so that no rows show.
 	float high = smoothstep(0.11, 0.01, under) * up;
-	float2 cell = float2(at.x * 480.0, under * 46.0), i = floor(cell);
-	cell.y += 0.37 * i.x; // no two columns stand level
-	i = floor(cell);
-	float2 f = cell - i;
-	float turn = i.x - 480.0 * floor(i.x / 480.0);
-	float3 luck = frac(sin(float3(turn * 12.99 + i.y * 78.23, turn * 39.35 + i.y * 11.14, turn * 73.16 + i.y * 52.24) + turned * 7.0) * 437.585);
-	float wood = NOISE(float2(at.x * 11.0, turned + under * 1.6)).r;
-	float tree = step(luck.x, saturate(4.0 * (wood - 0.30)) * (1.0 - high));
-	float from = 0.15 + 0.35 * luck.y, wide = (0.24 + 0.20 * luck.y) * saturate((f.y - from) / 0.55);
-	float dab = tree * smoothstep(wide, wide - 0.14, abs(f.x - 0.35 - 0.30 * luck.z)) * step(from, f.y) * step(f.y, from + 0.55);
+	float wood = NOISE(float2(at.x * 11.0, turned + under * 1.6)).r, edge = NOISE(float2(at.x * 47.0, turned + under * 7.0)).r;
+	float thick = saturate(7.0 * (wood + 0.45 * (edge - 0.5) - 0.42)) * (1.0 - high);
+	float dab = 0.0;
+	for (int k = 0; k < 3; ++k)
+	{
+		float across = 430.0 + 170.0 * float(k);
+		float2 cell = float2(at.x * across, under * (50.0 + 19.0 * float(k)));
+		float column = floor(cell.x), turn = column - across * floor(column / across);
+		cell.y += 7.0 * frac(sin(turn * 12.99 + float(k) * 5.1) * 437.585);
+		float row = floor(cell.y);
+		float3 luck = frac(sin(float3(turn * 12.99 + row * 78.23, turn * 39.35 + row * 11.14, turn * 73.16 + row * 52.24) + turned * 7.0 + float(k) * 3.7) * 437.585);
+		float2 f = float2(cell.x - column, cell.y - row);
+		float tall = 0.45 + 0.45 * luck.y, from = (1.0 - tall) * luck.z, wide = 0.34 * tall * saturate((f.y - from) / tall);
+		float one = smoothstep(wide, wide - 0.14, abs(f.x - 0.32 - 0.36 * luck.z)) * step(from, f.y) * step(f.y, from + tall);
+		dab = max(dab, one * step(luck.x, thick * 0.85) * (0.65 + 0.35 * luck.y));
+	}
 	// Rock shows near the top, in strokes that run down the slope.
 	float rock = NOISE(float2(at.x * 24.0 + under * 0.7, turned + under * 1.3)).r;
-	float ink = 0.55 * dab + 0.16 * high * smoothstep(0.55, 0.66, rock) + 0.05 * wood;
+	float ink = max(0.66 * dab, 0.13 * thick) + 0.20 * high * smoothstep(0.55, 0.66, rock) + 0.07 * smoothstep(0.35, 0.65, big);
 	ink += 0.50 * smoothstep(0.0045, 0.0, under) * smoothstep(0.25, 0.55, rough.g);
 	return float2(saturate(ink * lerp(0.25, 1.0, clear)), smoothstep(-0.0012, 0.0012, under));
 }
