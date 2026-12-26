@@ -335,6 +335,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Sim.reset(Start.point, board::onPlane(From.heading, Start.normal), From.speed);
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
+	Watch.goofy = Ui.settings.goofy;
 	Watch.restart(Sim.s, bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal), *Course->GetCourse()); // downhill, also when starting sideways
 	LeanAim.reset(bPartWay ? Sim.s.heading : board::onPlane({1, 0, 0}, Start.normal));
 	Helper.reset();
@@ -812,6 +813,7 @@ void ARiderPawn::ReturnToSpot()
 	const board::Vec3 Along = board::onPlane(Sim.s.vel, Ground.normal);
 	PreviousPosition = ToUnreal(Sim.s.pos);
 	Watch.style = Ui.settings.camera;
+	Watch.goofy = Ui.settings.goofy;
 	Watch.restart(Sim.s, board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal), *Course->GetCourse());
 	LeanAim.reset(board::length(Along) > 1.0 ? Along : board::onPlane({1, 0, 0}, Ground.normal));
 	Helper.reset();
@@ -1320,6 +1322,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	const FVector Body = GetActorQuat().RotateVector(ToUnreal(Animator.pose[rider::Pelvis].pos));
 	const FVector At = Position / ToCentimetres;
 	Watch.style = Ui.settings.camera;
+	Watch.goofy = Ui.settings.goofy;
 	Watch.steadyFov = 50.5; // 80 degrees across a 16:9 screen, as the first camera had here
 	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
 	Lift->look(Watch, {At.X, At.Y, At.Z}, *Course->GetCourse(), DeltaSeconds);
@@ -1428,6 +1431,7 @@ bool ARiderPawn::StartFilm()
 	Lift->clock = From.liftClock;
 	Course->RearmBlasts(false);
 	Watch.style = Ui.settings.camera;
+	Watch.goofy = Ui.settings.goofy;
 	Watch.restart(Sim.s, board::length(Sim.s.vel) > 1.0 ? Sim.s.vel : Down, *Course->GetCourse());
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetSnow()->GetSnow().tune.filmed = true;
