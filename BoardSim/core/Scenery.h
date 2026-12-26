@@ -145,6 +145,11 @@ public:
 
     // How far round the far ranges are turned, 0 to 1, so that each run looks out on another part of them.
     double turned() const { const double t = 0.381966 * int(course.id); return t - std::floor(t); }
+    // How steeply the course goes down as a whole, as height over length. The country far below and the mountain above hang on it.
+    double fall() const {
+        const double far = course.mountain ? 3000 : course.length, to = course.mountain ? course.mountain->bare(far, 0) : course.hill(far, 0);
+        return std::max(0.10, std::min(0.35, -to / far));
+    }
 
     // The country at x on the left (0) or right (1), and how far it has gone over to the next one, 0 to 1.
     struct Beside { Country now, next; double on; };
@@ -1100,7 +1105,7 @@ public:
     void buildCrags() {
         constexpr double wide = 3.6;
         constexpr int rows = 13;
-        constexpr double ledge = 0.55;  // snow, as grey as the land about it
+        constexpr double ledge = 0.47;  // snow, as grey as the land about it
         for (int side : {0, 1}) {
             const auto stands = [&](double x) { const Beside b = beside(x, side); return (b.now == Cliffs ? 1 - b.on : 0) + (b.next == Cliffs ? b.on : 0); };
             // How far the rock stands out of the snow: at the ends and beside a gully it dives under, so that no edge shows.
