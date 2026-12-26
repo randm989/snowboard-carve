@@ -17,7 +17,7 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok_ = (c); if (!ok_) ++failed; std::printf("%s  ", ok_ ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120;
 
-struct Outcome { bool passed = false, slowed = false, mateSlowed = false, seen = false, apart = false; int runs = 0, falls = 0, stars = 0, mate = 0, stray = 0, early = 0, wrong = 0, stuck = 0; double time = 0, fastest = 0, longest = 0; std::string left; };
+struct Outcome { bool passed = false, slowed = false, mateSlowed = false, seen = false, apart = false; int runs = 0, falls = 0, stars = 0, mate = 0, stray = 0, early = 0, wrong = 0, stuck = 0, hasty = 0, flips = 0; double time = 0, fastest = 0, longest = 0; std::string left; };
 
 // `stray`: 1 or -1 for somebody who goes right or left between moves, all the way until they stand, whatever they are told for 4 s.
 // `asleep`: how many runs they only glide down before they try anything. `two`: somebody else plays the partner, and learns as slowly as that.
@@ -40,8 +40,8 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
     rider::Animator body(goofy);
     Pupil hands{level, goofy, std::mt19937(seed), shaky};
     State seen[19];
-    std::string last;
-    double away = 4, still = 0;
+    std::string last, tip, turn;
+    double away = 4, still = 0, tipFor = 0;
     const auto place = [&] {
         const LessonStart from = m.start();
         const Ground g = c.sample(from.x, from.y);
@@ -96,6 +96,16 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
             last = key;
         }
         if (stray && (away -= DT) > 0 && key.empty()) asked = Input{level == Helper::Beginner ? 0 : 0.3 * stray, level == Helper::Expert && stray < 0 ? 0.3 : 0, level == Helper::Expert && stray > 0 ? 0.3 : 0, double(stray), 0};
+        // Advice on getting going that is gone again before anybody could read it.
+        const std::string& brief = m.school.brief();
+        const std::string now = key.empty() ? brief : "";
+        if (now != tip) { r.hasty += !tip.empty() && !now.empty() && tipFor < 0.7; tip = now; tipFor = 0; }
+        tipFor += DT;
+        // And which way to turn stays the same through a move.
+        const size_t cut = brief.find("wist ");
+        const std::string side = key.empty() || key == "stop" || cut == std::string::npos ? "" : brief.substr(cut + 5, 4);
+        r.flips += !side.empty() && !turn.empty() && side != turn;
+        turn = side;
         // Standing still while a turn is asked for, and not told how to get going.
         still = !m.view().chair && me.s.fall == Fall::None && pace < 1 && !key.empty() && key != "stop" && key != "brake" && key != "twist" && slow > 0.95 && m.view().brief.find("get moving") == std::string::npos ? still + DT : 0;
         r.stuck += still > 1.5 && still < 1.5 + DT;
@@ -178,14 +188,14 @@ int main(int argc, char** argv) {
     }
     // Somebody who turns away and stops between moves is never asked for what can't be done from there.
     for (int level = 0; level < Helper::LevelCount; ++level) for (const int stray : {-1, 1}) {
-        int passed = 0, early = 0, wrong = 0, stuck = 0, runs = 0;
+        int passed = 0, early = 0, wrong = 0, stuck = 0, hasty = 0, flips = 0, runs = 0;
         std::string at;
         for (unsigned seed = 1; seed <= 3; ++seed) {
             const Outcome r = ride(level, seed == 2, seed, 0.05, false, 0, -1, stray);
-            passed += r.passed; early += r.early; wrong += r.wrong; stuck += r.stuck; runs += r.runs;
+            passed += r.passed; early += r.early; wrong += r.wrong; stuck += r.stuck; hasty += r.hasty; flips += r.flips; runs += r.runs;
             if (!r.passed) at += " " + r.left;
         }
-        CHECK(passed == 3 && !early && !wrong && !stuck, "%s, going %s to a stop between moves: %d of 3 learn it in %.1f runs, asked %d times without speed, %d times for a turn already made, left standing %d times%s", Helper::nameOf(level), stray > 0 ? "right" : "left", passed, runs / 3.0, early, wrong, stuck, at.c_str());
+        CHECK(passed == 3 && !early && !wrong && !stuck && !hasty && !flips, "%s, going %s to a stop between moves: %d of 3 learn it in %.1f runs, asked %d times without speed, %d times for a turn already made, left standing %d times, advice too short to read %d times, side changed %d times%s", Helper::nameOf(level), stray > 0 ? "right" : "left", passed, runs / 3.0, early, wrong, stuck, hasty, flips, at.c_str());
     }
     // Whoever needs another run gets one, with what they know already behind them.
     for (int level = 0; level < Helper::LevelCount; ++level) {
