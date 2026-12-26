@@ -24,7 +24,7 @@ int main() {
             const RiverNode &p = r.way()[i], &q = r.way()[i + 1];
             if (std::fabs(p.y) > c.halfWidth || p.x > c.length) continue;
             const double dx = q.x - p.x, dy = q.y - p.y, d = std::hypot(dx, dy), far = p.half + p.bank + 0.3;
-            for (double s : {-1.0, 1.0}) if (p.bank < 3 && p.half > 3) least = std::min(least, c.hill(p.x - s * dy / d * far, p.y + s * dx / d * far) - c.hill(p.x, p.y));
+            for (double s : {-1.0, 1.0}) if (p.deep > 2.2) least = std::min(least, c.hill(p.x - s * dy / d * far, p.y + s * dx / d * far) - c.hill(p.x, p.y));
             ++wet;
             bare += c.iceAt(p.x, p.y) < 0.5;
         }

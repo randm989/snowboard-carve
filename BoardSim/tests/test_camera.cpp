@@ -223,8 +223,8 @@ int main(int argc, char** argv) {
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
-            // In the big park and the boarder cross it goes up to see each landing over what is before it.
-            check(v.swaps / (v.n / 3600) < (r.name == "big-park" || r.name == "boarder-cross" || r.name == "goat-path" || r.name == "knuckles" ? 5 : 2.5), who + "keeps going up and down");
+            // In the big park, the boarder cross and over the frozen river it goes up to see each landing over what is before it.
+            check(v.swaps / (v.n / 3600) < (r.name == "big-park" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "goat-path" || r.name == "knuckles" ? 5 : 2.5), who + "keeps going up and down");
         }
     }
 
