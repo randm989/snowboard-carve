@@ -5,6 +5,7 @@
 #include "Pilot.h"
 #include "RideCamera.h"
 #include "RiderPose.h"
+#include "StandIn.h"
 #include "TrailRider.h"
 #include <cstdio>
 using namespace board;
@@ -54,6 +55,20 @@ static int make(const std::map<std::string, std::string>& with) {
     const double line = value("line", 0);
     if (line != 0) options.lane = [line, &c](double x) { return c.trackCentre(x) + line; };
     options.speed = value("speed", 0);
+    const std::string control = text("control", "");
+    std::unique_ptr<StandIn> player;
+    if (!control.empty() || value("weave", 0) != 0) {
+        StandIn::Way w;
+        for (int i = 0; i < Helper::LevelCount; ++i) {
+            std::string name = Helper::nameOf(i);
+            name[0] = char(std::tolower(name[0]));
+            if (control == name) { w.level = i; break; }
+            if (i + 1 == Helper::LevelCount && !control.empty()) stop("control is beginner, medium or expert");
+        }
+        w.seed = unsigned(value("seed", 1)); w.speed = value("speed", 0); w.weave = value("weave", 0); w.wave = value("wave", 60); w.line = line; w.goofy = value("goofy", 0) != 0;
+        if (c.mountain) stop("control= and weave= are for the runs, not the mountain");
+        player = std::make_unique<StandIn>(c, w);
+    }
     Pilot pilot(c, skill == "beginner" ? skills::beginner : skill == "expert" ? skills::expert : skills::intermediate, unsigned(value("seed", 1)), options);
     TrailRider guide;
     double x = value("x", 0), y = c.startY + line;
@@ -80,8 +95,15 @@ static int make(const std::map<std::string, std::string>& with) {
     rider::Animator body(start.goofy != 0);
     const double longest = value("seconds", 90), after = value("after", 4);
     double down = 0, over = 0;
+    if (player) sim.tune.assist = Helper::assistOf(player->level());
+    FILE* hands = with.count("hands") ? std::fopen(with.at("hands").c_str(), "w") : nullptr;
+    if (hands) std::fprintf(hands, "seconds,lean,fore,twist,feet,left,right,all_lean,all_fore,all_twist,all_feet,all_left,all_right\n");
     while (log.seconds() < longest && down < after && over < 2) {
-        const Input in = c.mountain ? guide.ride(sim.s, sim.tune, dt) : pilot(sim.s, dt);
+        const Input in = c.mountain ? guide.ride(sim.s, sim.tune, dt) : player ? player->ride(sim.s, c.beneath(sim.s.pos), sim.tune, dt) : pilot(sim.s, dt);
+        if (hands) {
+            const Input& own = player ? player->hands : in;
+            std::fprintf(hands, "%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n", log.seconds(), own.lean, own.fore, own.twist, own.feet, own.left, own.right, in.lean, in.fore, in.twist, in.feet, in.left, in.right);
+        }
         sim.step(in, c.beneath(sim.s.pos), c, dt);
         log.note(sim.s, in, c.height(sim.s.pos.x, sim.s.pos.y));
         body.update(sim.s, in, sim.tune, dt, false, &c);
@@ -89,6 +111,7 @@ static int make(const std::map<std::string, std::string>& with) {
         if (sim.s.fall != Fall::None) down += dt;
         if (c.mountain ? guide.finished() : sim.s.pos.x > c.length) over += dt;
     }
+    if (hands) std::fclose(hands);
     const std::string to = text("to", "scripted.ride");
     const auto data = log.save();
     FILE* f = std::fopen(to.c_str(), "wb");
@@ -242,7 +265,7 @@ int main(int argc, char** argv) {
     if (what == "list" && argc == 3) return list(open(argv[2]));
     if (what == "check" && argc == 3) return check(argv[2]);
     if (what == "ride") {
-        static const char* const known[] = {"level", "skill", "line", "speed", "seed", "x", "trail", "bold", "start", "goofy", "hours", "seconds", "after", "to"};
+        static const char* const known[] = {"level", "skill", "line", "speed", "seed", "x", "trail", "bold", "start", "goofy", "hours", "seconds", "after", "to", "control", "weave", "wave", "hands"};
         std::map<std::string, std::string> with;
         for (int i = 2; i < argc; ++i) {
             const std::string a = argv[i];
@@ -252,6 +275,6 @@ int main(int argc, char** argv) {
         }
         return make(with);
     }
-    std::fprintf(stderr, "film ride level=KEY [skill= seed= line= speed= x= trail= seconds= after= hours= goofy= to=FILE]\nfilm list FILE.ride\nfilm check FILE.film\n");
+    std::fprintf(stderr, "film ride level=KEY [skill= seed= line= speed= x= trail= seconds= after= hours= goofy= control= weave= wave= hands=FILE to=FILE]\nfilm list FILE.ride\nfilm check FILE.film\n");
     return 1;
 }

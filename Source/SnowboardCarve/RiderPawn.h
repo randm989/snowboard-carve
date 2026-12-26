@@ -5,6 +5,7 @@
 #include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
+#include "FilmFriends.h"
 #include "Rumble.h"
 #include "GameFramework/Pawn.h"
 #include "GameUi.h"
@@ -20,6 +21,7 @@
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
+#include "StandIn.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
@@ -141,6 +143,13 @@ private:
 	void NoteStep(const board::Input& Input);
 	/** The ride that is to be filmed, in place of the player's. False if it can't be. */
 	bool StartFilm();
+	/** The same when the script plays the game. */
+	bool StartPlay();
+	/** A kept ride is being filmed, and nobody plays. */
+	bool IsReplay() const { return Shoot && !Shoot->Script.play.on; }
+	/** Whoever rides along, or null. */
+	board::Company* GetCompany();
+	int32 GetScarf() const;
 	void TickFilm();
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
 	void SendFeel(double DeltaSeconds);
@@ -169,6 +178,9 @@ private:
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	TUniquePtr<board::FilmFriends> Crew; // who rides along in a filmed ride
+	mutable ui::FriendsView CrewView;
+	TUniquePtr<board::StandIn> Stand; // plays, when a film says so
 	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
