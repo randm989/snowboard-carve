@@ -225,7 +225,7 @@ struct Layout {
     Curve glades{0.0};            // and inside it
     Curve rocks{0.0};             // low rocks inside it
     Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
-    double kicker = 0;            // where that run ends in a small kicker, or 0
+    double kicker = 0;            // where that run ends in a small kicker, or 0 if it does without
     std::vector<double> hops;     // and lips of small jumps along it, for its straights
     unsigned seed = 11;
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`

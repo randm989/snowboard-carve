@@ -28,8 +28,8 @@ struct Speaker {
 };
 
 struct Scene {
-    enum When { Before, During, After, Lost };
-    static const char* nameOf(When w) { static const char* const all[] = {"before", "during", "after", "lost"}; return all[w]; }
+    enum When { Before, During, After, Lost, Amid };  // Amid: halfway, where a mission stops the ride for it
+    static const char* nameOf(When w) { static const char* const all[] = {"before", "during", "after", "lost", "amid"}; return all[w]; }
 
     // Where it is seen from, all of it relative to somebody.
     struct Camera {
@@ -58,7 +58,7 @@ struct Scene {
     int line = 0;
     double after = -1, at = -1;  // During: s since the start, or m from it
     int waiting = 0, fell = 0;   // or, on an outing, the time they wait for the player that this is, or the fall
-    bool live = false;           // Before or After: the hill goes on moving meanwhile, and the mission has the ride
+    bool live = false;           // Before, Amid or After: the hill goes on moving meanwhile, and the mission has the ride
     // It ends in the dark, and what follows starts there.
     bool dark() const { bool is = false; for (const Beat& b : beats) if (b.what == Beat::Fade) is = b.black && b.to > 0.5; return is; }
     std::string lesson;          // or, in a class, once that move comes up (School.h)
@@ -107,8 +107,8 @@ public:
                 Scene s;
                 s.mission = mission; s.line = line_;
                 int is = -1;
-                for (int i = 0; i <= Scene::Lost; ++i) if (w.second == Scene::nameOf(Scene::When(i))) is = i;
-                if (is < 0) return "scene is followed by before, during, after or lost";
+                for (int i = 0; i <= Scene::Amid; ++i) if (w.second == Scene::nameOf(Scene::When(i))) is = i;
+                if (is < 0) return "scene is followed by before, during, amid, after or lost";
                 s.when = Scene::When(is);
                 w.value("after", s.after); w.value("at", s.at); w.text("lesson", s.lesson);
                 double waiting = 0, fell = 0;
@@ -116,7 +116,7 @@ public:
                 w.value("waiting", waiting); w.value("fell", fell); w.text("live", live);
                 s.waiting = int(waiting); s.fell = int(fell);
                 if (s.waiting < 0 || s.fell < 0) return "waiting and fell count from 1";
-                if (!live.empty() && (live != "yes" || (s.when != Scene::After && s.when != Scene::Before) || (m->acts.empty() && m->cues.empty()))) return "live=yes is for scene before or after, of a mission with acts or cues";
+                if (!live.empty() && (live != "yes" || s.when == Scene::During || s.when == Scene::Lost || (m->acts.empty() && m->cues.empty()))) return "live=yes is for scene before, amid or after, of a mission with acts or cues";
                 s.live = !live.empty();
                 const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty() + (s.waiting > 0) + (s.fell > 0);
                 if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, waiting= or fell= on an outing, and it needs one of them";

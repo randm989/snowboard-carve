@@ -10,9 +10,11 @@
 //     missions.view();                             what to show
 // To try again, put the rider at the start and call begin again.
 #pragma once
+#include "AtCabin.h"
 #include "Lessons.h"
 #include "Riders.h"
 #include "Scenes.h"
+#include "Stillness.h"
 #include "Pilot.h"
 #include "School.h"
 #include "missions/List.h"
@@ -52,6 +54,7 @@ struct MissionView {
     int cue = 0;           // in the last scene: 1 once the snow moves, 2 once both are down and it lies still again
     Vec3 spot;             // where that is
     int ones = 0;          // as Mission::ones, for now. It may change on the way
+    bool amid = false;     // it has stopped halfway for its scene amid
 };
 
 class Missions {
@@ -81,18 +84,27 @@ public:
     void hear(const Word& w) { theirs_ = w; }
     // The same as bytes, for the way between two machines.
     std::vector<uint8_t> packed() const { const Word w = word(); return {uint8_t(w.stage), uint8_t(w.run), uint8_t(w.learned), uint8_t((w.knows ? 1 : 0) + (w.down ? 2 : 0)), uint8_t(w.far & 255), uint8_t(w.far >> 8)}; }
-    void hear(const std::vector<uint8_t>& b) { if (b.size() == 6 && b[0] <= Foot) hear(Word{b[0], b[1], b[2], (b[3] & 1) != 0, (b[3] & 2) != 0, b[4] + 256 * b[5]}); }
+    void hear(const std::vector<uint8_t>& b) { if (b.size() == 6 && b[0] <= Onward) hear(Word{b[0], b[1], b[2], (b[3] & 1) != 0, (b[3] & 2) != 0, b[4] + 256 * b[5]}); }
     // What the scene on the screen asks for, from GameUi::act: empty when there is none that the hill moves under. The host sets it
     // before each step. The words are in Mission::acts. One may be skipped past, so a later one stands for those before it too.
     std::string act;
-    enum Stage { Chair, Hill, Foot };  // on the way up, riding, and everybody together at the bottom
+    enum Stage { Chair, Hill, Foot, Found, Onward };  // on the way up, riding, and everybody together at the bottom. Then stopped halfway at what they found, and riding on from there
     // How fast the player's own time goes. The host steps the player, their snow and their body by this much of each step, and
     // everything else by all of it. Before the player's step it calls prepare().
     double slow() const { return teaching() ? school.slow() : 1; }
-    void prepare(Tuning& tune, State& s) const { if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; } if (mission_.school && teaching()) school.apply(tune, s); else tune.quickEdge = tune.quickLean = tune.quickTwist = 1; }
+    void prepare(Tuning& tune, State& s) const {
+        if (stage_ == Found && view_.active) {  // on their feet, wherever the scene has them
+            const double load = s.load;
+            s = {};
+            s.pos = cabin_.at; s.load = load;
+            s.heading = Riders::standing(cabin_.faces, school.goofy);
+        }
+        if (pushes_ && s.fall == Fall::None) s.vel = s.vel + s.heading * (0.04 * (s.heading.x < 0 ? -1 : 1));
+        if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; } if (mission_.school && teaching()) school.apply(tune, s); else tune.quickEdge = tune.quickLean = tune.quickTwist = 1; }
     // The end of an outing rides the player as well: the host asks play() for their hands instead of the player's, each step.
-    bool plays() const { return mission_.outing && stage_ == Foot && view_.active; }
+    bool plays() const { return view_.active && ((mission_.outing && !mission_.finds && stage_ == Foot) || stage_ == Found); }
     Input play(const State& s, const Course& course, double dt) {
+        if (stage_ == Found) return {};
         if (!hands_) {
             PilotOptions o;
             const double aside = s.pos.y - course.trackCentre(s.pos.x);
@@ -103,6 +115,14 @@ public:
             hands_ = std::make_shared<Pilot>(course, k, 9, o);
         }
         return s.fall == Fall::None ? (*hands_)(s, dt) : Input{};
+    }
+    // On their feet there: the board stays outside, and this is how they hold themselves, for the player's Animator.
+    bool afoot() const { return stage_ == Found && view_.active; }
+    rider::Figure manner() const { return afoot() ? cabin_.manner : rider::Animator::nothing(); }
+    // Where the snow hangs in the air, for Stillness::Place. The host sets it before each step of the snow.
+    std::vector<Stillness::Spot> hush() const {
+        if (!mission_.finds || !view_.active || hush_ <= 0) return {};
+        return {{hut_.at, 13, 46, hush_}};
     }
     // And somebody down in the snow looks across at the other one.
     bool glances(Vec3& at) const { if (view_.cue < 2) return false; at = mate_at_; return true; }
@@ -116,15 +136,22 @@ public:
         return false;
     }
     // Straight to where one of its scenes plays, for looking at that. The host starts the ride again after it.
-    void stand(Scene::When when) { if (staged()) { view_.passed = false; going_ = when == Scene::After ? Foot : Hill; cover_ = 1; } }
+    void stand(Scene::When when) { if (staged()) { view_.passed = false; going_ = when == Scene::After ? Foot : when == Scene::Amid && mission_.finds ? Found : Hill; cover_ = 1; } }
 
     LessonStart start() const {
         LessonStart from;
         from.course = mission_.course;
         if (staged() && next() == Foot) {
             const Layout l = levelOf(from.course).layout();
-            from.x = foot() - (mission_.outing ? inFrom : 0); from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0);
-            if (mission_.outing) from.speed = inPace * ridePace;
+            const bool comes = mission_.outing && !mission_.finds;
+            from.x = foot() - (comes ? inFrom : 0); from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0);
+            if (comes) from.speed = inPace * ridePace;
+            return from;
+        }
+        if (staged() && (next() == Found || next() == Onward)) {
+            const Layout l = levelOf(from.course).layout();
+            const Vec3 at = next() == Found ? AtCabin::of(l).out(AtCabin::before(seat)) : Vec3{l.cabin.x + onFrom, l.line(l.cabin.x + onFrom) - (duo && seat == 1 ? beside : 0), 0};
+            from.x = at.x; from.y = at.y; from.speed = next() == Onward ? mission_.speed * ridePace : 0;
             return from;
         }
         const Vec3 at = place(mission_.from, from.course, from.heading);
@@ -146,6 +173,7 @@ public:
             const int to = next();
             if (view_.passed) fresh();
             top_ = stage_ != Hill;
+            if (Stage(to) == Hill || stage_ != to) { cabin_.begin(); told_scene_ = false; asked_ = 0; }
             stage_ = Stage(to);
             going_ = -1;
         }
@@ -153,7 +181,9 @@ public:
         view_ = {};
         view_.active = true;
         view_.mission = &mission_;
-        view_.ones = mission_.ones;
+        view_.ones = mission_.finds && (stage_ == Onward || stage_ == Foot) ? 1 : mission_.ones;
+        view_.amid = stage_ == Found;
+        hush_ = mission_.finds && (stage_ == Hill || stage_ == Found) ? 1 : 0; pushes_ = false; idle_ = stuck_ = 0;
         ids_.clear(); extras_.clear(); ways_.clear(); done_.clear();
         track_.clear();
         loose_ = spoilt_ = told_ = 0;
@@ -161,14 +191,17 @@ public:
         if (staged()) gather(ran); else falls_ = 0;
         course.swell = {};
         course.gem = {};
-        course.cabin.inside = false; course.cabin.real = 0;
+        course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
+        hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
         for (const Cast& c : mission_.cast) {
+            if (c.does == Cast::Teaches && (stage_ == Found || stage_ == Onward)) { ids_.push_back(-1); continue; }  // nobody knows where
             if (c.does == Cast::Learns && (duo || stage_ == Chair)) { ids_.push_back(-1); continue; }  // played by somebody, or sits in it, and the host draws them
             Part p;
             p.self = Regulars::named(c.name, c.manner, c.voice);
             p.skill = c.skill; p.speed = c.speed; p.weave = c.weave; p.scarf = c.scarf; p.aside = c.from.aside;
             p.waits = c.does == Cast::Waits;
+            p.eager = mission_.finds;  // the trees have room for one after the other, so they go first
             p.trail = lineOf(c.from.line);
             if (c.does == Cast::Follows) p.behind = &track_;
             Vec3 way;
@@ -176,7 +209,8 @@ public:
             if (staged()) {  // stand about until it is time to go
                 p.waits = p.stands = true;
                 if (stage_ == Foot) { const Vec3 me = place({foot()}, course.id, way); at = {me.x + c.from.at - mission_.from.at, me.y + c.from.aside, 0}; }
-                if (stage_ == Foot && mission_.outing) await(c, p, at, course);
+                if (stage_ == Onward) { at.x = hut_.at.x + onFrom + c.from.at - mission_.from.at; at.y = course.trackCentre(at.x) + 0.7 * c.from.aside; }
+                if (stage_ == Foot && mission_.outing && !mission_.finds) await(c, p, at, course);
             }
             const Vec3 spot = p.waits && !staged() ? besideTrees(course, at) : at;
             ids_.push_back(riders.bring(spot.x, spot.y, p));
@@ -202,6 +236,7 @@ public:
         remember(s, riders);
         tell(s, riders);
         if (staged() && stage_ == Foot) finish(s, riders);
+        if (stage_ == Found) cabin_.update({}, ids_, mission_.cast, seat, school.goofy, riders, course, 0);
         move(riders);
     }
 
@@ -216,6 +251,7 @@ public:
             view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9);
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
         }
+        if (stage_ == Found) { discover(riders, course, dt); return; }
         if (plays()) arrive(s, riders, course, dt);
         if (!running()) return;
         view_.time += dt;
@@ -284,6 +320,13 @@ private:
     double loose_ = 0, spoilt_ = 0, told_ = 0;  // s apart now, s apart in all
     bool down_ = false;
 
+    // What they find on the way, for one that does.
+    static constexpr double onFrom = 21;   // m past the cabin, where the ride goes on
+    AtCabin cabin_;
+    Cabin hut_;                            // where it is
+    double hush_ = 0, asked_ = 0;          // how still the snow hangs round it, and s that its scene has been asked for
+    bool told_scene_ = false;              // it has begun
+
     // An outing.
     static constexpr double inFrom = 40, inPace = 6, beside = 2.6;  // the last bit: from how far above the others, m/s in the ride's own time, and m between the two
     static constexpr double heave = 0.34, heaves = 1.7;               // s that the snow takes to rise, and until it lies still
@@ -293,6 +336,10 @@ private:
     Vec3 mate_at_;                         // the other one
     int stop_ = 0, far_ = 0;               // the next place to wait at, and how far down the player is
     double still_ = 0;                     // s that the group has stood there
+    static constexpr double slipsAt = 300;  // m down, where the teacher begins to get away from them
+    double idle_ = 0;                      // s that they have stood still between the trees, pointing down the hill
+    bool pushes_ = false;                  // so they push off with a foot: a small rise is enough to hold a board
+    double stuck_ = 0;                     // s that the player has stood in sight of the cabin
 
     bool staged() const { return mission_.school || mission_.outing; }
     // Where the snow heaves up: between the two, just before the others.
@@ -343,13 +390,41 @@ private:
             p->eyes = (i % 2 ? s.pos : mate_at_) + up1;
         }
     }
+    // The scene at the cabin has the hill. Once it is over, or if there is none, the ride goes on.
+    void discover(Riders& riders, const Course& course, double dt) {
+        cabin_.update(act, ids_, mission_.cast, seat, school.goofy, riders, course, dt);
+        view_.ones = cabin_.ones; view_.cue = cabin_.cue; hush_ = cabin_.hush;
+        view_.spot = course.cabin.rests();
+        move(riders);
+        view_.time += dt;
+        if (!act.empty()) told_scene_ = true;
+        asked_ = told_scene_ ? 0 : asked_ + dt;
+        if (going_ < 0 && ((told_scene_ && act.empty()) || asked_ > 2)) { go(Onward); cover_ = 1; }
+    }
+    // Ahead of everybody in the trees, further and further, until he isn't there any more.
+    void slipAway(size_t i, double slowest, Riders& riders) {
+        Part* p = riders.partOf(ids_[i]);
+        const Riders::Person* who = riders.person(ids_[i]);
+        if (!p || !who) return;
+        const double gap = who->sim.s.pos.x - slowest;
+        p->halt = false; p->edge = 0;
+        p->speed = mission_.cast[i].speed;
+        p->pace = gap > 30 ? 1.5 : 1.25;
+        if (gap > 62 || gap < -15 || who->sim.s.pos.x > hut_.at.x - 75) { riders.dismiss(ids_[i]); ids_[i] = -1; }
+    }
     // On the way down: everybody a little ahead of the slower of the two, and off to the side at the next stop until both are near.
     void stroll(const State& s, Riders& riders, const Course& course, double dt) {
         far_ = std::max(0, int(s.pos.x));
         const double length_ = course.length;
         if (s.pos.x > length_) over_ = true;
+        const bool points = mission_.finds && s.fall == Fall::None && course.trackHalf(s.pos.x) < 4 && std::fabs(s.heading.x) > 0.6;
+        idle_ = points && length(s.vel) < (pushes_ ? 3 : 0.4) ? idle_ + dt : 0;
+        pushes_ = idle_ > 2 && idle_ < 4;
+        if (idle_ > 6) idle_ = 0;
+        const bool seeks = mission_.finds && stage_ == Hill;
+        if (seeks && going_ < 0 && (s.pos.x > hut_.at.x - 13 || (duo && theirs_.stage >= Found) || (s.pos.x > hut_.at.x - 40 && length(s.vel) < 0.4 && s.fall == Fall::None && (stuck_ += dt) > 3))) { stuck_ = 0; go(Found); }
         double slowest = s.pos.x, theirs = length(s.vel) / ridePace;
-        if (duo) { if (theirs_.stage == Hill && theirs_.far > 0 && theirs_.far < slowest) { slowest = theirs_.far; theirs = 7; } }
+        if (duo) { if (theirs_.stage == int(stage_) && theirs_.far > 0 && theirs_.far < slowest) { slowest = theirs_.far; theirs = 7; } }
         else for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (const Riders::Person* p = riders.person(ids_[i]); p && p->sim.s.pos.x < slowest) slowest = std::max(p->sim.s.pos.x, s.pos.x - 12);  // that one catches up by itself, and the player shouldn't lose the group over it
         while (size_t(stop_) < mission_.stops.size() && slowest > mission_.stops[size_t(stop_)] - 24) ++stop_;
         const double stop = size_t(stop_) < mission_.stops.size() ? mission_.stops[size_t(stop_)] : 1e9;
@@ -359,17 +434,21 @@ private:
             const Riders::Person* who = riders.person(ids_[i]);
             if (!p || !who) continue;
             const Cast& c = mission_.cast[i];
+            if (seeks && c.does == Cast::Teaches && slowest > slipsAt) { slipAway(i, slowest, riders); continue; }
             if (p->waits) { p->waits = view_.time < (c.does == Cast::Teaches ? 0.0 : 0.25 * double(i)); continue; }
             const double x = who->sim.s.pos.x;
             // Whoever is far behind, stuck in the trees or picking themselves up, is back on the run by the time anybody looks round.
             if (x < s.pos.x - 75 && x < slowest - 1 + (c.does == Cast::Learns ? 2 : 0) && length(s.vel) > 4 && s.fall == Fall::None) { riders.catchUp(ids_[i], s.pos.x - 48 - 3 * double(i), length(s.vel)); continue; }
+            // Between trees nobody can pass. Whoever has dropped back is with them again where the trees hide it, further down or close behind.
+            const double hidden = c.does == Cast::Learns ? s.pos.x - 11 : s.pos.x + 50 + 5 * double(i);
+            if (course.trackHalf(x) < 4 && x < s.pos.x - 20 && length(s.vel) > 4 && s.fall == Fall::None && course.trackHalf(hidden) < 4) { riders.catchUp(ids_[i], hidden, length(s.vel)); continue; }
             // Behind the player and out of sight, whoever has dropped back gets a little more out of every second.
             // Those who should be ahead of a quick one get a little of it in sight too, too little to be seen.
             const bool leads = c.does != Cast::Learns;
             p->pace = x > s.pos.x - 8 ? 1 + (leads ? 0.12 * part((s.pos.x + c.lead - x) / 10) : 0) : 1.12 + (leads ? 0.33 : 0.18) * part((s.pos.x - 8 - x) / 25);
-            // One line each through the quick turns, and on the wide face they leave the rough half to whoever wants it.
-            const double half = course.trackHalf(x), own = half > 26 ? 3.5 + 3.6 * double(i) : half < 12.5 ? 0.55 * c.from.aside : 0;
-            const double most = half < 12.5 ? std::min(c.speed, 11.0) : half > 26 && x > s.pos.x ? std::min(c.speed, std::max(5.0, theirs + 1)) : c.speed;  // it takes them long to stop on something steep
+            // One line each through the quick turns, the same one between trees, and on the wide face they leave the rough half to whoever wants it.
+            const double half = course.trackHalf(x), own = half > 26 ? 3.5 + 3.6 * double(i) : half < 4 ? 0.02 : half < 12.5 ? 0.55 * c.from.aside : 0;
+            const double most = half < 4 ? std::min(c.speed, 7.6) : half < 12.5 ? std::min(c.speed, 11.0) : half > 26 && x > s.pos.x ? std::min(c.speed, std::max(5.0, theirs + 1)) : c.speed;  // it takes them long to stop on something steep
             p->edge = own;
             if (c.does == Cast::Learns) {  // with the player
                 const double gap = x - s.pos.x;
@@ -383,6 +462,7 @@ private:
             const bool held = x > here && (p->halt || gap > 42);     // at the junction, with the slower one still well above it
             p->halt = held || (p->halt ? gap > c.lead + 10 : gap > limit);
             if (half < 26 && (p->halt || (x > here - 38 && gap > 30))) p->edge = (c.from.aside < 0 ? -1 : 1) * std::max(2.0, half - 2.6 - 0.5 * double(i % 3));  // out of the way
+            if (seeks && x > hut_.at.x - 30 - 2.5 * double(i)) { p->halt = true; p->edge = -4 - 1.6 * double(i); }  // out of the trees, they stop and stare
             stands += p->halt && length(who->sim.s.vel) < 0.8;
         }
         const bool all = others > 0 && 2 * stands > others;
@@ -406,7 +486,7 @@ private:
     void gather(double ran) {
         school.again();
         over_ = false;
-        view_.time = stage_ == Hill && !top_ ? ran : stage_ == Foot ? ran : 0;
+        view_.time = stage_ == Hill && !top_ ? ran : stage_ >= Foot ? ran : 0;
         view_.chair = stage_ == Chair;
         view_.welcome = mission_.school && stage_ == Hill && top_;
         view_.moves = mission_.school ? school.count() : 0;

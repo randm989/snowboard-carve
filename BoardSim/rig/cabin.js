@@ -12,12 +12,12 @@ export class CabinView {
     Object.assign(this, { sim, look, conv, course: -1 });
     this.whole = new THREE.Group(); scene.add(this.whole);
     this.at = { gem: { value: new THREE.Vector4() }, turned: { value: 0 }, middle: { value: new THREE.Vector4() }, eye: { value: new THREE.Vector3() }, around: { value: new THREE.Vector4() } };
-    this.room = new THREE.Mesh(shape(sim.cabinShape(0)), ink); this.outside = new THREE.Mesh(shape(sim.cabinShape(1)), ink); this.outside.castShadow = true;
+    this.room = new THREE.Mesh(shape(sim.cabinShape(0)), ink); this.outside = new THREE.Mesh(shape(sim.cabinShape(1)), ink); this.outside.castShadow = true; this.boards = new THREE.Mesh(shape(sim.cabinShape(3)), ink); this.boards.castShadow = true;
     this.gem = new THREE.Mesh(shape(sim.cabinShape(2)), this.real(`
       vec3 p = vLocal, d = turnedBy(-turned, vAt - eye); d = normalize(d);
       float k = around.w > 0.0 ? 1.0 : 0.0;
       gl_FragColor = vec4(k > 0.0 ? GemColour(p, normalize(vOwn), d, gem.w, seconds) : GemInk(normalize(vNormal_)), 1.0 - k);`, {}));
-    this.whole.add(this.room, this.outside, this.gem);
+    this.whole.add(this.room, this.outside, this.boards, this.gem);
     if (stand.shape) this.makeStand();
   }
   // p on the simulation's axes. The body has vAt, the place, vNormal_, vLocal and vOwn, both in the shape's own axes, and vUv_.
@@ -50,13 +50,13 @@ export class CabinView {
   }
   // Once the camera is in its place.
   update(camera) {
-    const c = new Float64Array(this.sim.memory.buffer, this.sim.cabin(), 41), { look } = this;
-    const [there, x, y, z, yaw, inside, real, sx, sy, sz, gx, gy, gz, shown, glow, gemReal, turned] = c;
+    const c = new Float64Array(this.sim.memory.buffer, this.sim.cabin(), 42), { look } = this;
+    const [there, x, y, z, yaw, inside, real, sx, sy, sz, gx, gy, gz, shown, glow, gemReal, turned, boards] = c;
     this.whole.visible = there > 0;
-    look.gem = there || glow > 0 ? { at: [gx, gy, gz], glow, dim: inside ? 0.42 : 0, people: Array.from(c.slice(17, 41)) } : null;
+    look.gem = there || glow > 0 ? { at: [gx, gy, gz], glow, dim: inside ? 0.42 : 0, people: Array.from(c.slice(18, 42)) } : null;
     if (!there && !shown) return;
-    this.whole.visible = true; this.room.visible = inside > 0; if (this.stand) this.stand.visible = inside > 0; this.outside.visible = there > 0 && !inside; this.gem.visible = shown > 0;
-    for (const m of [this.room, this.outside]) { m.position.copy(this.conv(x, y, z)); m.rotation.y = -yaw; }
+    this.whole.visible = true; this.room.visible = inside > 0; if (this.stand) this.stand.visible = inside > 0; this.outside.visible = there > 0 && !inside; this.boards.visible = boards > 0 && !inside; this.gem.visible = shown > 0;
+    for (const m of [this.room, this.outside, this.boards]) { m.position.copy(this.conv(x, y, z)); m.rotation.y = -yaw; }
     if (this.stand) { this.stand.position.copy(this.conv(sx, sy, z)); this.stand.rotation.y = -yaw; }
     this.gem.position.copy(this.conv(gx, gy, gz)); this.gem.rotation.y = -turned;
     this.at.gem.value.set(gx, gy, gz, glow); this.at.turned.value = turned; this.at.middle.value.set(sx, sy, sz, real); this.at.around.value.set(gx, gy, gz, gemReal);

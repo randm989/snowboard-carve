@@ -596,7 +596,7 @@ function draw(s, dt) {
 // #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
-if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
+if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost', 'amid'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them

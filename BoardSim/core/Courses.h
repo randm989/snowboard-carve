@@ -576,12 +576,12 @@ private:
     }
     Dug dugAt(const Run& r, double x, double y) const {
         Dug d;
-        const double share = r.kicker <= 0 || x > r.kicker + dig_.behind ? 0 : r.carved(x);
+        const double share = r.kicker > 0 && x > r.kicker + dig_.behind ? 0 : r.carved(x);
         if (share <= 0) return d;
         const double e = 2, b = r.line(x);
         if (std::fabs(y - b) > 2 * dig_.reach) return d;
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
-        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (r.kicker - x) / flat;  // sharp is positive for a bend to the right
+        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left);
         for (double lip : r.hops) if (std::fabs(lip - x) < 12) floor += dig_.hopAt((lip - x) / flat, fallAt(lip));

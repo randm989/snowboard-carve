@@ -135,7 +135,7 @@ static void after(int at) {
 
 int main(int argc, char**) {
     int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing) at = i;
+    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing && !missions()[size_t(i)].finds) at = i;
     CHECK(at >= 0, "there is a run that is taken together");
     if (at < 0) return 1;
     const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1500, 40, 8}};

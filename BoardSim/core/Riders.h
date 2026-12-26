@@ -59,12 +59,15 @@ struct Part {
     int trail = -1;        // on the mountain, the line they ride
     bool waits = false;    // sits where they are put and stays there
     bool stands = false;   // and stands there, for one who waits
+    bool eager = false;    // sets off when told to, even in front of somebody who comes down
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     double edge = 0;       // m to the right of the middle to pull over to, or 0. Unlike `aside` it is taken up at once
     bool lies = false;     // stays down after a fall, and `eyes` are for whoever is down or stands
     bool gazes = false;    // looks at `eyes`, whoever comes by
     Vec3 eyes;
+    Vec3 faces;            // or stands with their chest that way, at once, for a scene
+    bool afoot = false;    // out of their bindings, with no board
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     int scarf = -1;        // from Scarves.h, or none
     int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
@@ -239,6 +242,21 @@ public:
         p->wantsStop = p->flying = false;
         steerWith(*p);
     }
+    // Stood somewhere, facing somewhere, between two pictures of a scene.
+    void put(int id, const Vec3& at, const Vec3& faces) {
+        Person* p = find(id);
+        if (!p || !p->part) return;
+        p->part->waits = p->part->stands = true;
+        p->part->faces = faces;
+        p->sim.s.pos = at;
+        p->sim.s.heading = standing(faces, p->animator.goofy);
+        settle(*p, false);
+        p->look = 0;
+    }
+    // Which way the board, or the feet, point for a chest that faces `way`.
+    static Vec3 standing(const Vec3& way, bool goofy) { return Vec3{way.y, -way.x, 0} * ((goofy ? -1 : 1) / std::max(1e-6, flat(way))); }
+    // Gone from the hill, while nobody sees it.
+    void dismiss(int id) { people_.erase(std::remove_if(people_.begin(), people_.end(), [id](const auto& p) { return p->id == id; }), people_.end()); }
     // Already on the way, at this speed.
     void hurry(int id, double speed) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.heading * (speed * ridePace); }
     // Somebody goes down, for a scene.
@@ -304,6 +322,7 @@ public:
             const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
+            p.animator.afoot = p.part && p.part->afoot;
             p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
@@ -1005,7 +1024,7 @@ private:
         if (p.pupil) if (const Person* t = find(p.leader); t && t->doing != Doing::Ride && t->sim.s.pos.x - p.sim.s.pos.x < 18 && p.wait < 0.5) p.wait = 0.5 + p.random();
         if (p.wait > 0) return;
         // Nobody sets off in front of somebody coming down.
-        for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
+        if (!p.part || !p.part->eager) for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
         p.waited = false;
         p.animator.resting = false;
         tell(Event::SetOff, p);

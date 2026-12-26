@@ -1,0 +1,187 @@
+# The campaign's third mission. Every line is a placeholder until there is a script.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# Nobody says what the stone is, because nobody knows. And nobody tells Walt.
+
+scene before
+fade in over=0.8
+shot on=Walt ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
+move over=7 around=140 away=8.5
+title Losing Walt
+wait 4.2
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt (happy): Hey, you two. We've got time for one good one, so we're doing the trees.
+Walt: There's a packed track in there. One board wide. Stay in it and it does half the work.
+shot on=Pip around=-20 up=2 away=3.6 y=0.05
+Pip (worried): Who does the other half?
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt (wry): You do, Pip.
+shot on=Rook around=15 up=2 away=3.6 y=0.05
+Rook (grin): What if I leave the track?
+shot on=Isa around=-15 up=2 away=3.6 y=0.05
+Isa: Then you're swimming. And we're filming it.
+shot on=Walt around=20 up=2 away=3.6 y=0.05
+Walt: Look at the gaps, not at the trees. And keep me in sight.
+shot around=150 up=7 away=5 y=0.1
+move over=5 around=135 away=4.4
+Walt (happy): Okay. Follow me.
+
+# In the trees, by how far down they are.
+scene during at=62
+Isa (happy): Oh, this is good. Who packed this?
+Walt: Forty years of me going the same way.
+
+scene during at=145
+Pip: Tree. Tree. Tree. Big tree.
+Bram: You don't have to call them out.
+Pip (happy): It's helping!
+
+scene during at=235
+Rook: What's everybody eating after this?
+Isa (happy): Fries. The big basket.
+Bram: The chili's better.
+Rook (annoyed): Nobody rides for chili, Bram.
+Bram (happy): I do.
+
+# He is getting away from them by now.
+scene during at=345
+Walt: Little roller up here. Don't brake, just let it go.
+Pip (happy): Whoo!
+
+scene during at=430
+Isa: Does anybody still see Walt?
+Rook: He's right there.
+Isa (annoyed): That's a stump, Rook.
+
+scene during at=515
+Bram (worried): Did he go left or right back there?
+Pip (worried): There was a left or right?
+
+scene during at=600
+Rook (grin): He's fast for an old guy. Bet he's already got his feet up.
+Isa: Just stay in the track. It has to go somewhere.
+
+scene during at=682
+Pip: Hey. Is it snowing slower over here?
+Bram (worried): Snow doesn't do that.
+
+# When the player goes down.
+scene during fell=1
+Isa: You okay? The trees usually win.
+
+scene during fell=3
+Rook (grin): You're supposed to go between them.
+
+scene during fell=5
+Pip (happy): I hit that one too!
+
+# At the cabin, with their boards off. `in` is through the door, `lift` is when the stone is picked up, `dark` when its light has gone.
+scene amid live=yes
+fade in over=0.9
+shot on=rider around=8 up=9 away=6.5 fov=52 side=-0.4 aim=1.5 y=-0.05
+move over=6 away=5.2
+wait 3
+shot on=Isa around=168 up=2 away=3.2 y=0.05
+Isa: Okay. Tell me you're all seeing this.
+shot on=Rook around=190 up=2 away=3.2 y=0.05
+Rook (grin): The snow stopped. It's just hanging there.
+shot on=Bram around=170 up=2 away=3.2 y=0.05
+Bram (worried): I poked one. It stayed poked.
+shot on=Pip around=188 up=2 away=3.2 y=0.05
+Pip (worried): You guys? There's a light on in there.
+shot on=spot around=-24 up=6 away=9.5 fov=44 aim=0.6 y=0.1
+Isa: Out here? There's no road. There's no anything.
+Rook (grin): So nobody's going to mind if we look.
+Bram (worried): I vote we wait for Walt.
+Rook: Door's open, Bram.
+fade out over=0.5
+wait 0.6
+act in
+fade in over=0.9
+shot on=spot around=-12 up=11 away=3.6 fov=62 aim=0.1 y=0
+move over=6 away=2.9 around=-4
+wait 4.5
+shot on=spot around=24 up=9 away=0.85 fov=34 aim=0 y=0.12
+move over=9 around=52 away=0.7
+wait 2.5
+Pip: Whoa.
+Isa: Why does it look like that? Nothing looks like that.
+shot on=Rook around=140 up=3 away=1.7 fov=44 y=0.05
+Rook: Blue. My buddy said it was blue.
+shot on=Bram around=172 up=3 away=1.9 fov=44 y=0.05
+Bram (worried): Don't touch it. Nobody touch it.
+shot on=Rook around=140 up=3 away=1.7 fov=44 y=0.05
+Rook (grin): You two found it. Go ahead.
+# Nobody says a word.
+shot on=spot around=-58 up=8 away=1.7 fov=46 aim=0.08 y=0.08
+wait 0.7
+act lift
+wait dark
+wait 0.8
+shot on=Pip around=165 up=3 away=1.9 fov=44 y=0.05
+Pip (worried): Who got the lights?
+shot on=Isa around=215 up=3 away=1.7 fov=44 y=0.05
+Isa: Did you feel that? It's like my boots got lighter.
+shot on=Bram around=172 up=3 away=1.9 fov=44 y=0.05
+Bram (worried): Look at my hand. Look how it moves. Has it always moved like that?
+fade out over=0.5
+wait 0.6
+act out
+fade in over=0.9
+shot on=rider around=205 up=7 away=6.4 fov=48 y=-0.05
+move over=6 around=192 away=5.4
+wait 1.6
+Rook (grin): That is coming home with us.
+shot on=Bram around=165 up=2 away=3 y=0.05
+Bram: Somebody put it on a stand, Rook.
+shot on=Rook around=195 up=2 away=3 y=0.05
+Rook: Yeah, so people like us would find it. You know what that's worth?
+shot on=Isa around=175 up=2 away=3 y=0.05
+Isa (happy): No, and I want to. Somebody at the resort has to know.
+act thaw
+shot on=rider around=196 up=-4 away=5.4 fov=54 aim=1.9 y=-0.1
+move over=6 up=-9
+wait falls
+shot on=Pip around=188 up=2 away=3 y=0.05
+Pip (happy): Look! It's snowing again!
+Isa: Then let's go, before it changes its mind.
+fade out over=0.6
+wait 0.7
+
+# Boards back on, and down through the rest of the trees.
+scene during at=780
+Rook (grin): New boards for everybody. I'm calling it.
+Isa (happy): New boards? I'm getting a truck.
+Bram: You can't drive, Isa.
+
+scene during at=885
+Pip: That was the weirdest thing I've ever seen. And I've had the chili.
+Bram: The chili is good.
+
+scene during at=985
+Isa: So what do we tell Walt?
+Rook: Nothing. Not till we know what it's worth.
+Bram (worried): I'm really bad at nothing.
+
+# The end of a trail like any other. Walt has been here a while, and he still moves the way everybody used to.
+scene after
+fade in over=0.8
+shot on=Walt around=14 up=6 away=7 fov=46 y=0
+move over=4 away=5
+wait 2
+shot on=Walt around=18 up=2 away=3.4 y=0.05
+Walt: There you are.
+Walt: I counted you twice just now. Don't do that to me again.
+shot on=Pip around=-15 up=2 away=3.4 y=0.05
+Pip: Sorry, Walt. We were looking at this cab...
+shot on=Rook around=12 up=2 away=3.4 y=0.05
+Rook (annoyed): View. We were looking at the view.
+shot on=Walt around=18 up=2 away=3.4 y=0.05
+Walt (wry): Must have been some view.
+Walt: Well, this trail stops here, and the parking lot's on the other side. We ride the lift up and take the front way home.
+shot on=Isa around=-12 up=2 away=3.4 y=0.05
+Isa (happy): Great. Back to the resort. Can't wait.
+shot on=Bram around=12 up=2 away=3.4 y=0.05
+Bram (worried): Me too. No reason.
+shot around=-28 up=6 away=2.8 fov=38 y=0
+move over=5 away=2.3
+wait 3.6

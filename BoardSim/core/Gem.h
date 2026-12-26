@@ -12,6 +12,7 @@ struct Gem {
     double glow = 0;     // how strongly it shines, 0 to 1, shown or not
     double real = 0;     // how far round it the picture is no longer ink, m
     double turned = 0;   // about the vertical
+    double held = 0;     // how far it has come into the player's hand, 0 to 1. `at` is where it was. See carried() in Cabin.h
 
     static constexpr double wide = 0.088;  // m from its middle to its rim, as in real.hlsl
 };
@@ -23,6 +24,7 @@ struct Cabin {
     double yaw = 0;      // the way its door looks, about the vertical from downhill toward the right
     // The mission changes these.
     bool inside = false; // the picture is in the room, so the walls are drawn from within and the outside is not
+    bool boards = false; // everybody's boards stand in the snow beside the door
     double real = 0;     // how far round the top of the stand the picture is no longer ink, m
 
     static constexpr double deep = 5.4, wide = 5.0, high = 2.2, ridge = 3.3, stand = 1.0;  // m: the room, and how tall the stand is
