@@ -31,8 +31,8 @@ inline Layout goatPath() {
     // Small rolls that catch a rider who has stopped looking.
     l.mounds = {{64, 3, 9, 6, 0.5}, {204, -3, 10, 6, 0.6}, {372, 1, 10, 6, 0.6}, {606, 3, 10, 6, 0.6}, {866, -1, 10, 7, 0.6}, {898, 4, 9, 6, 0.5}};
 
-    l.treeWay("thread", "The Thread", "In and out. Quick feet, eyes up.", 196, 352, {{196, 1}, {224, 9.5}, {248, 16}, {272, 18.5}, {298, 16}, {326, 12}, {352, 6}}, 226, 306, 316, {16, 0.085, 50, 2.5, 6}).half = {{318, 2.4}, {336, 9}};
-    l.treeWay("dodge", "Dodge", "Tight in here. Keep it slow.", 556, 682, {{556, 0}, {582, -11}, {604, -16}, {626, -13}, {648, -14}, {682, -4}}, 586, 643, 652, {13.5, 0.105, 0, 2.3, 7}).half = {{654, 2.4}, {670, 8}};
+    l.treeWay("thread", "The Thread", "In and out. Quick feet, eyes up.", 196, 352, {{196, 1}, {224, 9.5}, {248, 16}, {272, 18.5}, {298, 16}, {326, 12}, {352, 6}}, 226, 306, 316, {15, 0.08, 60, 2.6, 9}).half = {{318, 2.4}, {336, 9}};
+    l.treeWay("dodge", "Dodge", "Tight in here. Keep it slow.", 556, 682, {{556, 0}, {582, -11}, {604, -16}, {626, -13}, {648, -14}, {682, -4}}, 586, 643, 652, {15, 0.09, 0, 2.6, 5}).half = {{654, 2.4}, {670, 8}};
     l.hem(48, 925);
 
     l.sections = {{0, "Never groomed", "No grooming on this one. Pick a line and take your time."},
