@@ -59,7 +59,7 @@ The close-ups here use `up=2 away=3.6 y=0.05` with `around` between 150 and 210.
 
 ## Faces
 
-`face-<name>.png`, `face-<name>-<mood>.png`, and the same with `-open` for the mouth, 400 px square, in `data/private/menu`, which stays off GitHub. Without a picture there is only the name, and it still plays. `Look/fit_faces.py` cuts them from one painted sheet per person, and the words that ask for a sheet are at its end.
+`face-<name>.png`, `face-<name>-<mood>.png`, and the same with `-open` for the mouth, 400 px square, in `data/private/menu`, which stays off GitHub. Without a picture there is only the name, and it still plays. `Look/fit_faces.py` cuts them from one painted sheet per person, and the words that ask for a sheet are at its end. An `-open` face is the closed one with only its mouth changed, so the eyes hold still while somebody talks.
 
 ## Trying one
 
