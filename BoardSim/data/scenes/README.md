@@ -30,7 +30,11 @@ In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` i
 
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 
-`scene after live=yes` plays while the hill goes on moving: the riders come in and fall during it, by themselves. There `wait heave` holds until the snow moves and `wait down` until both are down and it lies still again, 12 s at the most. Lines can still be hurried, but not the waits.
+`live=yes`, behind `scene before` or `scene after`, lets the hill go on moving under the scene. The mission has the ride then, and the two talk to each other. `wait <word>` holds until the mission has got that far, 12 s at the most, and `act <word>` tells it to do something. Lines can still be hurried, but not the waits. Which words a mission knows is in its `cues` and `acts` in `core/missions/List.h`:
+
+| Mission | `wait` | `act` |
+| --- | --- | --- |
+| `sidewinder`, after | `heave`: the snow moves. `down`: both have fallen and it lies still again | |
 
 ## What a scene is made of
 

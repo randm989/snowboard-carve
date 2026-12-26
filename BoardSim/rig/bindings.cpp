@@ -326,6 +326,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     }
     errands.school.goofy = menu.settings.goofy; errands.school.device = lessons.device; errands.school.stick = &stick;
     errands.school.level = menu.control(); errands.school.speaking = menu.talking();
+    errands.act = menu.act();
     const double slow = errands.slow(), mine = slow / 120;  // a player in the middle of a lesson has slower time than everybody else
     blasts.step(*course, sim.s, snow, 1.0 / 120);
     const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, mine);

@@ -81,6 +81,9 @@ public:
     // The same as bytes, for the way between two machines.
     std::vector<uint8_t> packed() const { const Word w = word(); return {uint8_t(w.stage), uint8_t(w.run), uint8_t(w.learned), uint8_t((w.knows ? 1 : 0) + (w.down ? 2 : 0)), uint8_t(w.far & 255), uint8_t(w.far >> 8)}; }
     void hear(const std::vector<uint8_t>& b) { if (b.size() == 6 && b[0] <= Foot) hear(Word{b[0], b[1], b[2], (b[3] & 1) != 0, (b[3] & 2) != 0, b[4] + 256 * b[5]}); }
+    // What the scene on the screen asks for, from GameUi::act: empty when there is none that the hill moves under. The host sets it
+    // before each step. The words are in Mission::acts. One may be skipped past, so a later one stands for those before it too.
+    std::string act;
     enum Stage { Chair, Hill, Foot };  // on the way up, riding, and everybody together at the bottom
     // How fast the player's own time goes. The host steps the player, their snow and their body by this much of each step, and
     // everything else by all of it. Before the player's step it calls prepare().

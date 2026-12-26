@@ -41,7 +41,7 @@ struct Scene {
         double fov = 40, roll = 0;             // from top to bottom, and degrees
     };
     struct Beat {
-        enum What { Say, Wait, Shot, Move, Title, Fade } what = Say;
+        enum What { Say, Wait, Shot, Move, Title, Fade, Act } what = Say;
         int line = 0;
         std::string who, mood, words;
         double seconds = 0;
@@ -58,7 +58,7 @@ struct Scene {
     int line = 0;
     double after = -1, at = -1;  // During: s since the start, or m from it
     int waiting = 0, fell = 0;   // or, on an outing, the time they wait for the player that this is, or the fall
-    bool live = false;           // After, on an outing: the ride goes on meanwhile, ridden by the mission
+    bool live = false;           // Before or After: the hill goes on moving meanwhile, and the mission has the ride
     // It ends in the dark, and what follows starts there.
     bool dark() const { bool is = false; for (const Beat& b : beats) if (b.what == Beat::Fade) is = b.black && b.to > 0.5; return is; }
     std::string lesson;          // or, in a class, once that move comes up (School.h)
@@ -116,7 +116,7 @@ public:
                 w.value("waiting", waiting); w.value("fell", fell); w.text("live", live);
                 s.waiting = int(waiting); s.fell = int(fell);
                 if (s.waiting < 0 || s.fell < 0) return "waiting and fell count from 1";
-                if (!live.empty() && (live != "yes" || s.when != Scene::After || !m->outing)) return "live=yes is for scene after of an outing";
+                if (!live.empty() && (live != "yes" || (s.when != Scene::After && s.when != Scene::Before) || (m->acts.empty() && m->cues.empty()))) return "live=yes is for scene before or after, of a mission with acts or cues";
                 s.live = !live.empty();
                 const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty() + (s.waiting > 0) + (s.fell > 0);
                 if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, waiting= or fell= on an outing, and it needs one of them";
@@ -236,8 +236,7 @@ private:
             if (!w.second.empty()) return "'" + w.second + "' should be name=value";
         } else if (w.first == "wait") {
             b.what = Beat::Wait;
-            static const char* const cues[] = {"", "heave", "down"};
-            for (int i = 1; i < 3; ++i) if (w.second == cues[i]) b.cue = i;
+            for (size_t i = 0; i < m.cues.size(); ++i) if (w.second == m.cues[i]) b.cue = int(i) + 1;
             if (b.cue && !scene.live) return "wait " + w.second + " is for a live scene";
             b.seconds = b.cue ? 12 : w.number(w.second);
             if (w.wrong.empty() && (b.seconds <= 0 || b.seconds > 20)) return "wait up to 20 s";
@@ -250,6 +249,11 @@ private:
             b.black = w.second == "black";
             b.to = w.second != "in";
             if (b.seconds <= 0) return "over is above 0";
+        } else if (w.first == "act") {
+            if (!scene.live) return "act is for a live scene";
+            b.what = Beat::Act;
+            b.words = w.second;
+            if (std::none_of(m.acts.begin(), m.acts.end(), [&](const char* one) { return b.words == one; })) return "this mission can't do that: " + b.words;
         } else if (w.first == "title") {
             if (!held) return "a title would cover the ride";
             b.what = Beat::Title;
@@ -261,7 +265,7 @@ private:
         } else {
             // Name (mood): words
             const size_t colon = row.find(':'), open = row.find('(');
-            if (colon == std::string::npos) return "neither somebody speaking, as in \"Name: words\", nor one of scene, person, shot, move, wait, fade and title";
+            if (colon == std::string::npos) return "neither somebody speaking, as in \"Name: words\", nor one of scene, person, shot, move, wait, act, fade and title";
             const bool moody = open < colon;
             b.who = row.substr(0, moody ? open : colon);
             while (!b.who.empty() && b.who.back() == ' ') b.who.pop_back();
@@ -301,6 +305,7 @@ public:
     void start(const Scene& scene) {
         stop();
         scene_ = &scene;
+        act_.clear();
         held_ = scene.when != Scene::During;
         leaving_ = 0;
         go();
@@ -309,6 +314,8 @@ public:
     // The picture is the game's at once: the ride it was going back to is gone.
     void forget() { leaving_ = 0; rides_ = false; seen_ = false; }
     bool on() const { return scene_ != nullptr; }
+    // The last thing that a live scene has asked the mission to do.
+    const std::string& act() const { return act_; }
     int cue = 0;             // how far the mission is with what a live scene shows
     const Scene* scene() const { return scene_; }
 
@@ -401,7 +408,7 @@ private:
     double clock_ = 0, ever_ = 0, letters_ = 0, rest_ = 0, done_ = 0, cameAt_ = 0, blip_ = 0, pitch_ = 1, leaving_ = 0;
     int sounded_ = 0;
     bool black_ = false;
-    std::string title_, who_;
+    std::string title_, who_, act_;
     double titleAge_ = 0, titleFor_ = 0, cover_ = 0, coverTo_ = 0, coverOver_ = 1;
     std::map<std::string, bool> side_;  // which side each has: the first on the left, the second on the right
     Scene::Camera from_, to_;
@@ -418,6 +425,7 @@ private:
         for (; at_ < scene_->beats.size() && !takesTime(now()); ++at_) {
             const Scene::Beat& b = now();
             if (b.what == Scene::Beat::Title) { title_ = b.words; titleAge_ = 0; titleFor_ = b.seconds; }
+            else if (b.what == Scene::Beat::Act) act_ = b.words;
             else if (b.what == Scene::Beat::Fade) { coverTo_ = b.to; coverOver_ = b.seconds; if (b.to > 0.5) black_ = b.black; if (at_ == 0 && b.to < 0.5) cover_ = 1; }
             else { from_ = to_; to_ = b.camera; moving_ = b.what == Scene::Beat::Move ? b.seconds : 0; moveAge_ = 0; shot_ = true; }
         }
