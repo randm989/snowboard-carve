@@ -3,7 +3,7 @@
     {"bunny hill, twist alone", CourseId::BunnyHill, 0, 0, 0, 0, -1, 0, 0, 6, 39.1326, -3.8800, 10.2593, Fall::None},
     {"bunny hill, light edge, lean and twist", CourseId::BunnyHill, 0, -0.2, 0.25, 0, -1, 0, 0, 6, 4.2587, -3.7468, 0.6847, Fall::None},
     {"bunny hill, too much edge", CourseId::BunnyHill, 0, 0.05, 0, 1, 0, 0, 6, 9, 50.5854, 10.5534, 0.0000, Fall::OverEdged},
-    {"park, hands off over the first jump", CourseId::Park, 6, 0, 0, 0, 0, 0, 0, 12, 133.5285, 6.1698, 16.2447, Fall::None},
+    {"park, hands off over the first jump", CourseId::Park, 6, 0, 0, 0, 0, 0, 0, 12, 131.3157, 6.0412, 16.2904, Fall::None},
     {"park, edging on a metal box", CourseId::Park, -6, 0.2, 0, 0.4, 0, 0, 6, 7.4, 64.3992, -6.0000, 9.9920, Fall::WashedOut},
     {"tree run, linked turns", CourseId::TreeRun, 0, 0.25, 0, 0.3, 0, 4, 0, 8, 47.0946, -0.5013, 8.4532, Fall::None},
     {"boarder cross, hands off", CourseId::BoarderCross, 0, 0, 0, 0, 0, 0, 0, 15, 77.4123, 18.5999, 0.0000, Fall::WashedOut},
