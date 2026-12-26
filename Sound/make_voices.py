@@ -144,6 +144,8 @@ def radio(s):
 def keep(name, s):
     if name.startswith("say_patrol_"):
         s = radio(s)  # who is only ever heard over the radio
+    if name.startswith("say_"):  # a sound starts a little late, and the next line must not cut its end off
+        s = s + array.array("h", bytes(int(0.2 * RATE) * 2))
     # Written under another name first, so that a run cut short leaves no half files.
     path = os.path.join(OUT, name + ".wav")
     with wave.open(path + ".part", "wb") as f:
@@ -161,6 +163,16 @@ def make(job, again):
     return [(name, text, keep(name, tidy(ask(f"text-to-speech/{voice}", {"text": text, "seed": seed, "voice_settings": {"stability": 0.5}}))))]
 
 
+def quiet(raw, start, end):
+    """The quietest moment between two times, for a cut that takes nothing from the word before it."""
+    s = array.array("h", raw[int(start * RATE) * 2 : int(end * RATE) * 2])
+    if sys.byteorder == "big":
+        s.byteswap()
+    step = RATE // 100
+    loud = [sum(v * v for v in s[i : i + step]) for i in range(0, len(s) - step, step)]
+    return start + (loud.index(min(loud)) + 0.5) / 100 if loud else end
+
+
 def talk(lines, wanted, again):
     """Records a whole scene and keeps the lines that are wanted."""
     body = {"inputs": [{"text": text, "voice_id": voice} for _, voice, text in lines], "seed": random.randrange(1 << 31) if again else 7}
@@ -170,10 +182,13 @@ def talk(lines, wanted, again):
         i = part["dialogue_input_index"]
         first, last = spans.get(i, (1e9, 0))
         spans[i] = (min(first, part["start_time_seconds"]), max(last, part["end_time_seconds"]))
-    made = []
+    made, cuts = [], [0.0]
+    for i in range(1, len(lines)):  # the times given are often a little early for the end of a word
+        cuts.append(quiet(raw, spans[i - 1][1] - 0.05, max(spans[i][0], spans[i - 1][1]) + 0.1))
+    cuts.append(len(raw) / 2 / RATE)
     for i, (name, _, text) in enumerate(lines):
         if name in wanted:
-            made.append((name, text, keep(name, tidy(raw[int(spans[i][0] * RATE) * 2 : int(spans[i][1] * RATE) * 2]))))
+            made.append((name, text, keep(name, tidy(raw[int(cuts[i] * RATE) * 2 : int(cuts[i + 1] * RATE) * 2]))))
     return made
 
 
