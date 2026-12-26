@@ -39,8 +39,8 @@ struct TreeRunShape {
         const double plain = std::max(side, -0.9 * floor);  // a deep dip has sides, or the snow would fall into it
         const double steep = outer ? std::max(plain, slope) : plain, top = std::max(floor, outer ? risen(slope) : 0.0);
         const double wall = floor + (r < bend ? steep * r * r / (2 * bend) : steep * (r - bend / 2));
-        const double soft = 0.16, t = std::max(0.0, std::min(1.0, 0.5 + 0.5 * (top - wall) / soft));
-        const double high = top + (wall - top) * t - soft * t * (1 - t);  // the wall runs smoothly into its top
+        const double soft = std::max(1e-4, std::min(0.16, top - floor)), t = std::max(0.0, std::min(1.0, 0.5 + 0.5 * (top - wall) / soft));
+        const double high = top + (wall - top) * t - soft * t * (1 - t);  // the wall runs smoothly into its top, and both sides begin at the floor
         const double crest = tread + (top - floor) / steep + bend / 2;  // where the wall meets its top
         return high * (1 - ease((std::fabs(out) - crest - 0.3) / 1.5));
     }

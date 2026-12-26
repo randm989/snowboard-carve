@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     failed += rails();
-    if (argc == 1 || !std::strcmp(argv[1], "long-way")) failed += ways();
+    if (argc == 1 || !std::strcmp(argv[1], "long-way") || !std::strcmp(argv[1], "goat-path")) failed += ways();
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }
