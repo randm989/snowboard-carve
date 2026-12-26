@@ -9,7 +9,7 @@ static double apart(const Vec3& a, const Vec3& b) { return length(a - b); }
 
 int main() {
     for (const Level& l : levels) {
-        if (l.id == CourseId::Folding) continue;
+        if (l.id == CourseId::Folding || l.id == CourseId::Restless) continue;
         const Course c(l.id);
         const Ground g = c.start();
         CHECK(c.fold.empty() && g.down.z == -1 && length(g.turns) == 0, "%s lies still", l.name);

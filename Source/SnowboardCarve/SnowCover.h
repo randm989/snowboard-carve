@@ -76,6 +76,7 @@ private:
 	TArray<FColor> LaidColors;
 	FGroomedBeds LaidBeds;
 	const board::Course* LaidOn = nullptr; // only to tell whether it is the same one
+	int32 LaidAfter = 0; // blasts
 	bool bHeaved = false;
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;

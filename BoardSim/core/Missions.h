@@ -350,7 +350,7 @@ private:
     int stop_ = 0, far_ = 0;               // the next place to wait at, and how far down the player is
     double still_ = 0;                     // s that the group has stood there
     static constexpr double slipsAt = 300;  // m down, where the teacher begins to get away from them
-    double idle_ = 0;                      // s that they have stood still between the trees, pointing down the hill
+    double idle_ = 0;                      // s that they have stood still, pointing down the hill, where the snow is flat or a small rise holds them
     bool pushes_ = false;                  // so they push off with a foot: a small rise is enough to hold a board
     double stuck_ = 0;                     // s that the player has stood in sight of the cabin
 
@@ -437,7 +437,7 @@ private:
         far_ = std::max(0, int(s.pos.x));
         const double length_ = course.length;
         if (s.pos.x > length_) over_ = true;
-        const bool points = mission_.finds && s.fall == Fall::None && course.trackHalf(s.pos.x) < 4 && std::fabs(s.heading.x) > 0.6;
+        const bool points = mission_.finds && s.fall == Fall::None && s.pos.x > 20 && std::fabs(s.heading.x) > 0.6;
         idle_ = points && length(s.vel) < (pushes_ ? 3 : 0.4) ? idle_ + dt : 0;
         pushes_ = idle_ > 2 && idle_ < 4;
         if (idle_ > 6) idle_ = 0;

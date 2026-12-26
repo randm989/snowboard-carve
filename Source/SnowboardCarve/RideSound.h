@@ -77,6 +77,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Call;
 	/** Dynamite going off. The only loud one here. */
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Blast;
+	/** A trunk that gives way all at once, and its crown stopping dead. */
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Snapped;
 
 	/** Wind in the open and in the trees, and the lift. Looped. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Breeze;

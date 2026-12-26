@@ -456,7 +456,8 @@ int main() {
         CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
         int stuck = 0;  // where a rider at rest on the line could never start again
         for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.hops().begin(), c.hops().end(), [x](double lip) { return x > lip - 5 && x < lip + 1; })) for (double across = -0.8; across < 0.9; across += 0.2) {
-            if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
+            if ((c.kicker() > 0 || level.id == CourseId::LostLine) && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
+            if (level.id == CourseId::LostLine && x > 655 && x < 1076) continue;  // a clearing, where its mission has everybody push off: see test_found
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
