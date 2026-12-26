@@ -1134,7 +1134,7 @@ private:
         }
         for (const Plate& a : all) {
             const double size = 19 * std::max(0.74, std::min(1.0, 1.06 - a.away / 400)), h = size * 1.7, wide = Canvas::textWidth(Body, a.who->name, size) + size * (a.out ? 3 : 2);
-            Row r{a.x - wide / 2, a.out ? a.y - h / 2 : a.y - h - 8, wide, h};
+            Row r{a.x - wide / 2, a.out ? a.y - h / 2 : a.y - h * 1.2 - 8, wide, h};  // the paint is a little taller than its row
             r.x = std::max(10.0, std::min(w - 10 - wide, r.x));
             r.y = std::max(10.0, std::min(710 - h, r.y));
             if (a.out && r.x < me.x + me.w && me.x < r.x + r.w && r.y < me.y + me.h && me.y < r.y + r.h) r.x = a.x < me.x + me.w / 2 ? me.x - wide : me.x + me.w;
@@ -1965,7 +1965,7 @@ private:
 
     // The one idea everything rests on: a lean and an edge hold each other up. Seen from behind.
     void drawHow() {
-        const double w = c_.width - 140, each = w / 3, foot = 372;
+        const double w = c_.width - 140, each = w / 3, foot = 356;
         sheet(70, 140, w, 422);
         const double t = std::fmod(since_, 4.5), go = rise(t, 0.4, 1.6) * (1 - rise(t, 3.9, 4.4)), lost = rise(t, 1.5, 2.4) * (1 - rise(t, 3.9, 4.4));
         const std::string feet = "[" + footKey(false) + "] [" + footKey(true) + "]";
@@ -1991,9 +1991,9 @@ private:
             c_.line(StrokeFull, {x - 62 * std::cos(edge), foot - 62 * std::sin(edge)}, {x + 62 * std::cos(edge), foot + 62 * std::sin(edge)}, 18, ink, 0.02, 0.8);
             c_.line(StrokeBody, polar(at, 8, lean), polar(at, 116, lean), 34, color);
             c_.turned(Dot, polar(at, 140, lean), 34, 34, 0, color);
-            rich(layout(way.keys, 22, each - 40), x, 444, 22, ink, Align::Centre);
-            c_.text(ui::Title, way.does, x, 488, 32, i == 2 ? rust : ink, Align::Centre);
-            c_.paragraph(Body, way.end, x, 518, 18, each - 30, wash, Align::Centre);
+            rich(layout(way.keys, 22, each - 40), x, 426, 22, ink, Align::Centre);
+            c_.text(ui::Title, way.does, x, 468, 32, i == 2 ? rust : ink, Align::Centre);
+            c_.paragraph(Body, way.end, x, 496, 18, each - 30, wash, Align::Centre);
         }
         const std::string left = settings.goofy ? "Toes" : "Heels", right = settings.goofy ? "Heels" : "Toes";
         const std::string rest = "Jump " + key("cross", settings.keys[int(Action::Jump)].c_str()) + "    Get up " + getUpKey();
