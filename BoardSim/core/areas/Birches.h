@@ -74,7 +74,7 @@ struct Birches : Plain {
     // ---------- the places ----------
     // A spot on the line exactly where it runs, weave and all.
     template <class Maker> static typename Maker::Spot on(const Maker& m, const char* line, double share, int more = 0) {
-        for (const auto& t : m.m_.trails) {
+        for (const auto& t : m.all) {
             if (t.name != line) continue;
             const size_t i = size_t(std::max(4, std::min(int(t.points.size()) - 5, int(share * double(t.points.size())) + more)));
             const auto &a = t.points[i - 3], &b = t.points[i + 3];
@@ -114,7 +114,7 @@ struct Birches : Plain {
     template <class Maker> static void bends(Maker& m) {
         const auto s = on(m, "Quickstep", 0.5);
         if (!s.good) return;
-        const auto& t = *std::find_if(m.m_.trails.begin(), m.m_.trails.end(), [](const auto& o) { return o.name == "Quickstep"; });
+        const auto& t = *std::find_if(m.all.begin(), m.all.end(), [](const auto& o) { return o.name == "Quickstep"; });
         const int middle = int(t.points.size() / 2), reach = 95;
         m.cut(s, reach, [&](double u, double v, double z) {
             if (std::fabs(v) > 40) return z;

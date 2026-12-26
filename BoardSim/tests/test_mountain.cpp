@@ -51,7 +51,8 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 72 && lines == 83, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 25, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.trails.size() + size_t(levelCount) - 1 <= 50, "%zu runs in the game, and no more than fifty", m.trails.size() + size_t(levelCount) - 1);  // the mountain counts as its runs
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
@@ -63,7 +64,7 @@ static void places(const Course& c, Mountain& m) {
         for (int found = m.visit(p.x, p.y); found >= 0 && !p.found; ) found = m.visit(p.x, p.y);  // two may be in reach at once
         named = named && p.found && p.radius > 0 && p.pull > 0 && p.z > m.bare(p.x, p.y);
     }
-    CHECK(far < 45 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+    CHECK(far < 320 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
 
     m.forgetFinds();
     const int hut = int(std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Trapper's Hut"; }) - m.places.begin());
@@ -194,9 +195,9 @@ int main() {
             if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; }  // both sides, as a track across a hillside is cut level
         }
     }
-    CHECK(lines == 83 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(lines == 25 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.7 && walled / straights < 0.15, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
-    CHECK(sent >= kickers - 2 && back >= 38, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
+    CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);
     {

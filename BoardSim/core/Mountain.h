@@ -319,6 +319,7 @@ public:
     static constexpr double groomedWash = 0.35;
 
     std::vector<Trail> trails;
+    std::vector<Trail> former;   // lines nobody rides any more. No track and no gap in the trees, but the places beside them are still there
     Wear wear;
     std::vector<Place> places;   // the lines come last
     std::vector<Quiet> quiet;
@@ -616,7 +617,8 @@ public:
 
     // Finds the trails, from the shape of the ground. Slow; the result is saved with the wear.
     void plan();
-    void planBeyond();  // only those in the country beyond the ridges, for a mountain that has the others
+    void planBeyond();
+    void trim();  // only those in the country beyond the ridges, for a mountain that has the others
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
     template <class Area> void planArea(const Area& area);  // and then the lines of one area there
@@ -645,11 +647,13 @@ public:
 
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> out = {'M', 'T', 'N', '1'};
-        Wear::put32(out, uint32_t(trails.size()));
-        for (const Trail& t : trails) {
+        Wear::put32(out, uint32_t(trails.size() + former.size()));
+        for (size_t i = 0; i < trails.size() + former.size(); ++i) {
+            const bool gone = i >= trails.size();
+            const Trail& t = gone ? former[i - trails.size()] : trails[i];
             Wear::put32(out, uint32_t(t.name.size()));
             for (char c : t.name) out.push_back(uint8_t(c));
-            Wear::put32(out, uint32_t(t.groomed));
+            Wear::put32(out, uint32_t(t.groomed) + (gone ? 2 : 0));
             Wear::put32(out, uint32_t(t.riders));
             Wear::put32(out, uint32_t(t.points.size()));
             for (const Trail::Point& p : t.points) {
@@ -671,6 +675,7 @@ public:
         uint32_t count = 0;
         Wear::get32(at, end, count);
         trails.clear();
+        former.clear();
         for (uint32_t i = 0; i < count; ++i) {
             Trail t;
             uint32_t n = 0, flag = 0, riders = 0;
@@ -678,7 +683,7 @@ public:
             t.name.assign(at, at + n);
             at += n;
             if (!Wear::get32(at, end, flag) || !Wear::get32(at, end, riders) || !Wear::get32(at, end, n) || size_t(end - at) / 8 < n) return false;
-            t.groomed = flag != 0;
+            t.groomed = flag & 1;
             t.riders = int(riders);
             for (uint32_t k = 0; k < n; ++k) {
                 uint32_t x = 0, y = 0;
@@ -686,7 +691,7 @@ public:
                 Wear::get32(at, end, y);
                 t.points.push_back({int32_t(x) / 1000.0, int32_t(y) / 1000.0});
             }
-            trails.push_back(std::move(t));
+            (flag & 2 ? former : trails).push_back(std::move(t));
         }
         if (!wear.load(at, end)) return false;
         settle();
@@ -1511,8 +1516,50 @@ inline void Mountain::carveRuns() {
         }
 }
 
+// The lines that stay, out of all that were ever found: the best of each part of the mountain, long and short, and such
+// that no place is left far from all of them. With the five groomed runs and the levels, the game has fifty runs.
+namespace kept {
+inline constexpr const char* lines[] = {
+    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler", "Side Door",  // the valley
+    "Cathedral", "Slipstream", "The Long Quiet",                                                             // the giants
+    "Big Empty", "Skyline", "The Narrows",                                                                   // the bowl
+    "Cinder Way", "Long Ember", "Backburn",                                                                  // the Burn
+    "Paperbark", "The Cradle", "Hopscotch",                                                                  // the Birches
+    "Meltwater", "Rim Walk",                                                                                 // the Gorge
+    "Old Church Road", "The Far Acre", "Headland", "Lamplighter",                                            // the Terraces
+};
+inline bool has(const std::string& name) {
+    for (const char* n : lines) if (name == n) return true;
+    return false;
+}
+}  // namespace kept
+// Lets every other line grow over, its tracks too.
+inline void Mountain::trim() {
+    std::vector<Trail> stay;
+    for (Trail& t : trails) (t.groomed || kept::has(t.name) ? stay : former).push_back(std::move(t));
+    trails = std::move(stay);
+    deep_.clear();
+    settle();
+    Wear left;
+    left.tune = wear.tune;
+    for (int64_t key : wear.keys()) {
+        const Wear::Tile& was = *std::as_const(wear).tile(key);
+        const int tx = int(key >> 32), ty = int(int32_t(key & 0xffffffff));
+        for (int i = 0; i < Wear::side; ++i) for (int j = 0; j < Wear::side; ++j) {
+            const int cx = tx * Wear::side + i, cy = ty * Wear::side + j;
+            const size_t k = Wear::slot(cx, cy);
+            if ((was.height[k] == 0 && was.packed[k] == 0) || nearest((cx + 0.5) * Wear::cell, (cy + 0.5) * Wear::cell, 5).trail < 0) continue;
+            Wear::Tile& t = left.tile(key);
+            t.height[k] = was.height[k];
+            t.packed[k] = was.packed[k];
+        }
+    }
+    wear = left;
+}
+
 inline void Mountain::plan() {
     trails.clear();
+    former.clear();
     wear = Wear{};
     cut_ = Wear{};
     carved_ = Wear{};
