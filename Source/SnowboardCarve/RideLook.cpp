@@ -56,7 +56,7 @@ void URideLook::Prepare()
 	}
 	const URideLook* Set = GetDefault<URideLook>();
 	TSet<UMaterialInterface*> All;
-	for (const TSoftObjectPtr<UMaterialInterface>& Named : {Set->PostProcess, Set->Snow, Set->Spray, Set->Flakes, Set->Prop, Set->Bulbs, Set->ThinTree, Set->Flat, Set->Metal, Set->Rock, Set->Pole})
+	for (const TSoftObjectPtr<UMaterialInterface>& Named : {Set->PostProcess, Set->Snow, Set->Spray, Set->Flakes, Set->Prop, Set->Gem, Set->Stand, Set->Bulbs, Set->ThinTree, Set->Flat, Set->Metal, Set->Rock, Set->Pole})
 	{
 		All.Add(Named.LoadSynchronous());
 	}

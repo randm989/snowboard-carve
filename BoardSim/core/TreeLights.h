@@ -27,6 +27,7 @@ public:
     // The trees with lights on, where they stand. Always the same ones.
     static std::vector<TreePlace> hang(const Course& course, const Scenery& around) {
         std::vector<TreePlace> lit;
+        if (course.remote()) return lit;
         if (course.mountain) { onMountain(*course.mountain, lit); return single(lit); }
         const auto folds = [&](const TreePlace& t) { for (const Snap& one : course.snaps()) if (std::hypot(one.x - t.x, one.y - t.y) < 0.1) return true; return false; };
         for (const TreePlace& t : around.trees) if (chosen(t.x, t.y)) lit.push_back(t);

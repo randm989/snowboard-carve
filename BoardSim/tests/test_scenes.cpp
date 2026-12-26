@@ -120,7 +120,8 @@ static void hand(const Scene& scene, bool aloud) {
         for (; p.settling() && time < 5; time += 1.0 / 60) {
             for (owed += 2 * p.pace(); owed >= 1; owed -= 1) {
                 const Ground g = set.course->sample(set.me.s.pos.x, set.me.s.pos.y);
-                set.me.step({}, g, *set.course, 1.0 / 120);
+                set.missions.prepare(set.me.tune, set.me.s);
+                set.me.step({}, g, *set.course, set.missions.slow() / 120);
                 set.riders->step(set.me.s, set.me.tune, g, snow, 1.0 / 120);
                 set.missions.update(set.me.s, *set.riders, *set.course, 1.0 / 120);
             }

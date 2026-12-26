@@ -149,6 +149,7 @@ inline Mission sidewinderDay() {
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = true;
+    m.cues = {"heave", "down"};
     m.stops = {112, 640, 1338, 2088, 2262};
     m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
@@ -159,11 +160,63 @@ inline Mission sidewinderDay() {
     return m;
 }
 
+// The third day, in the trees. They lose Walt, and find something else.
+inline Mission lostWalt() {
+    Mission m;
+    m.key = "clearing"; m.title = "Losing Walt"; m.kind = "Ride with the group"; m.rating = Rating::Blue;
+    m.who = "Walt, instructor";
+    m.before = "There's a packed track in the trees, one board wide. Stay in it and keep me in sight.";
+    m.goal = "Follow the packed track through the trees.";
+    m.after = "There you are. I counted you twice just now. Don't do that to me again.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::LostLine;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.finds = true;
+    m.ones = 2;
+    m.acts = {"in", "lift", "out", "thaw"};  // AtCabin.h
+    m.cues = {"dark", "falls"};
+    m.cast = {{"Walt", Cast::Teaches, {19, 1.6}, 0.99, 15, 0, 3, false, Manner::Mellow, 0, 25},
+              {"Partner", Cast::Learns, {5.5, -2.6}, 0.99, 14, 0, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 3.2}, 0.99, 14, 0, 6, false, Manner::Learner, 1, 8},
+              {"Bram", Cast::Joins, {12.5, -3.4}, 0.99, 14, 0, 4, false, Manner::Worrier, 0, 12},
+              {"Rook", Cast::Joins, {17, -2.4}, 0.99, 15, 0, 1, false, Manner::Keen, 0, 21},
+              {"Isa", Cast::Joins, {14.8, 2.8}, 0.99, 15, 0, 3, false, Manner::Showy, 1, 16.5}};
+    m.cast[0].twos = true;
+    return m;
+}
+
+// Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
+inline Mission goodRiddance() {
+    Mission m;
+    m.key = "good-riddance"; m.title = "Good Riddance"; m.kind = "Outrun it"; m.rating = Rating::Black;
+    m.who = "Rook, at the edge of the trees";
+    m.before = "I'm done with this thing. I throw it, we ride, and nobody ever talks about it again.";
+    m.goal = "Stay ahead of the avalanche.";
+    m.after = "We made it. Everybody's here. Everybody made it.";
+    m.lost = "It got you. Everybody else is still riding, so shake it off and go again.";
+    m.course = CourseId::Runout;
+    m.from = {192};
+    m.speed = 0;
+    m.ones = 1;
+    m.story = true;
+    m.acts = {"throw", "break", "run", "glow"};
+    m.cues = {"landed", "loose", "in", "lit"};
+    m.avalanche.head = 46; m.avalanche.pace = 10.5; m.avalanche.close = 32;
+    m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
+    m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},
+              {"Isa", Cast::Joins, {198.5, -4.8}, 0.96, 17, 0, 3, false, Manner::Showy, 1, 30},
+              {"Bram", Cast::Joins, {195, 7}, 0.88, 17, 0, 4, false, Manner::Worrier, 0, 17},
+              {"Pip", Cast::Joins, {194.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
+    return m;
+}
+
 }  // namespace missions_
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), goodRiddance()};
     return all;
 }
 

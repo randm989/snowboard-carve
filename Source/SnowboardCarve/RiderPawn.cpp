@@ -1125,6 +1125,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Missions->school.stick = &LeanAim;
 		Missions->school.level = Ui.control();
 		Missions->school.speaking = Ui.talking();
+		Missions->act = Ui.act();
 		// A player in the middle of a lesson has slower time than everybody else.
 		const double Slow = Missions->slow(), OwnSeconds = Slow * StepSeconds;
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it
@@ -1148,7 +1149,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		board::State Told = Sim.s;
 		Told.vel = Told.vel * Slow; // how fast the others see them go
 		Session.ride(Told, Input, Ui.settings.goofy, Now - Accumulator);
-		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, OwnSeconds);
+		Course->GetSnow()->GetSnow().still.of[board::Stillness::Place] = Missions->hush();
+		board::State Pressing = Sim.s;
+		Pressing.airborne = Pressing.airborne || Missions->afoot(); // no board to press a hollow
+		Course->GetSnow()->Step(Pressing, Sim.tune, Ground, Hill, OwnSeconds);
 		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Slow > 0.9 && Sim.s.fall == board::Fall::None)
 		{
 			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
@@ -1303,15 +1307,22 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	TOptional<FTimedWork> Timed(InPlace, EWork::Pose);
 	Animator.goofy = Ui.settings.goofy;
-	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
+	const bool bOnes = Shoot ? !Shoot->Script.twos : Ui.ones(Missions->view()); // a film says so itself
+	Animator.posesPerSecond = bOnes ? 0.0 : 12.0;
+	if (Course->GetRiders()->GetPeople())
+	{
+		Course->GetRiders()->GetPeople()->ones = bOnes;
+	}
 	Animator.sunk = Course->GetSnow()->GetSink();
 	const board::Life* Life = Course->GetLife()->GetLife();
 	Animator.wind = Life ? Life->wind() : board::Vec3{};
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
 	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
 	{
+		Animator.afoot = Missions->afoot();
+		Animator.manner = Missions->manner();
 		Animator.glances = Missions->glances(Animator.glance);
-		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
+		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->body(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children
@@ -1347,6 +1358,11 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 		Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
+	}
+	if (const board::Riders* People = Course->GetRiders()->GetPeople())
+	{
+		const board::Course& Hill = *Course->GetCourse();
+		Course->GetScenery()->ShowCabin(Hill, board::carried(Hill.gem, Animator, State, Course->GetSnow()->GetSink()), board::shadowsBy(Hill.gem, State.pos, *People));
 	}
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last

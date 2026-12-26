@@ -2,6 +2,7 @@
 // x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
 #include "Fold.h"
+#include "Gem.h"
 #include "Layout.h"
 #include "Lift.h"
 #include "Mountain.h"
@@ -20,12 +21,15 @@
 #include "levels/Knuckles.h"
 #include "levels/LongCarve.h"
 #include "levels/LongWay.h"
+#include "levels/LostLine.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
 #include "levels/Powder.h"
 #include "levels/Restless.h"
+#include "levels/Runout.h"
 #include "levels/Sidewinder.h"
+#include "Slide.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
 #include "levels/Wall.h"
@@ -33,7 +37,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, Restless = 25 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -47,6 +51,7 @@ struct Level {
     const char* note;     // one sentence for a menu
     Layout (*layout)();
     Rating rating;
+    bool story = false;   // only ridden in its mission: no menu names it, so that nothing is given away
     int remade = 0;       // count up when its shape changes so much that old best times mean nothing
 };
 
@@ -56,15 +61,16 @@ inline constexpr Level levels[] = {
     {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Side-slipping", "Short steps with breaks in between. Side-slip down to where the snow opens up.", levels_::fallingLeaf, Rating::Green},
     {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Even turns that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
+    {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Black, true},
     {CourseId::Frost, "frost", "First Frost", "A light touch", "Firm morning snow with stretches of gray ice.", levels_::frost, Rating::Blue},
     {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
-    {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, 1},
+    {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 1},
     {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::Blue},
-    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, 1},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black},
@@ -75,6 +81,7 @@ inline constexpr Level levels[] = {
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
+    {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
@@ -149,7 +156,7 @@ public:
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
         plant();
-        if (l_.paths.empty() && !mountain)  // no trees in the way of the lift
+        if (l_.paths.empty() && !l_.remote && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - 8 * (x - length - 46) / (length + 58))) < 5;
@@ -184,6 +191,12 @@ public:
                 if (bins_.size() <= b) bins_.resize(b + 1);
                 bins_[b].push_back(int(i));
             }
+        if (l_.cabin.x > 0) {
+            cabin.there = true;
+            const double y = l_.line(l_.cabin.x) + l_.cabin.y;
+            cabin.at = {l_.cabin.x, y, bare(l_.cabin.x, y)};
+            cabin.yaw = l_.cabin.yaw;
+        }
         // The runs' trees stand close together, out of the wind.
         shapes_.cover(0, -halfWidth - 5, length + 80, halfWidth + 5);
         if (!mountain)
@@ -195,9 +208,11 @@ public:
         const auto snow = [this](double x, double y) { return bare(x, y); };
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
         if (mountain) return;
+        if (l_.remote) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
     }
+    bool remote() const { return l_.remote; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
@@ -368,6 +383,9 @@ public:
         }
     };
     mutable Swell swell;
+    mutable Slide slide;  // an avalanche on its way down, while a mission has one. Like the swell, only that mission moves it
+    mutable Gem gem;  // the same goes for this: only a mission sets it
+    mutable Cabin cabin;
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
@@ -598,12 +616,12 @@ private:
     }
     Dug dugAt(const Run& r, double x, double y) const {
         Dug d;
-        const double share = r.kicker <= 0 || x > r.kicker + dig_.behind() ? 0 : r.carved(x);
+        const double share = r.kicker > 0 && x > r.kicker + dig_.behind() ? 0 : r.carved(x);
         if (share <= 0) return d;
         const double e = 2, b = r.line(x);
         if (std::fabs(y - b) > 2 * dig_.reach) return d;
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
-        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (r.kicker - x) / flat;  // sharp is positive for a bend to the right
+        const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left);
         double wide = dig_.widens(left);

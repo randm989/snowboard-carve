@@ -73,7 +73,7 @@ int main() {
         double top = -1e9;
         for (double y = -200; y <= 200; y += 10) top = std::max(top, s.land(course.length + 260, y) - s.land(course.length + 120, y));
         check(top < (course.fold.empty() ? -20 : 0), id, "the land does not drop away past the finish");
-        bool hung = s.chairCount() > 0;
+        bool hung = (s.chairCount() > 0) != course.remote();  // no lift goes deep into the woods
         for (int i = 0; i < s.chairCount(); ++i)
             for (double t : {0.0, 33.3, 500.0}) {
                 const Placement p = s.chairAt(i, t), q = s.chairAt(i, t + 0.01);
@@ -82,7 +82,7 @@ int main() {
             }
         check(hung, id, "a chair drags on the snow or jumps");
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size() - own;
-        if (course.fold.empty()) {
+        if (course.fold.empty() && !course.remote()) {
             bool differ = true;
             for (double x = 0; x < course.length; x += 40) {
                 const auto left = s.beside(x, 0), right = s.beside(x, 1);
@@ -94,7 +94,7 @@ int main() {
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
         const bool folds = !course.fold.empty();  // that land is far larger, and looked at from above
-        check(beside > 150 && beside <= (folds ? 1500 : 750 * std::max(1.0, course.length / 2500)) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < (folds ? 22000u : 11000u), id, "over budget");
+        check(beside > 150 && beside <= (folds ? 1500 : course.remote() ? 3500 : 750 * std::max(1.0, course.length / 2500)) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < (folds ? 22000u : 11000u), id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

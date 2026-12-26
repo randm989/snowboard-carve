@@ -42,6 +42,10 @@ static Told ride(const Pace& way, int at, bool talk) {
         pilot = std::make_unique<Pilot>(c, skills::intermediate, way.seed, o);
     };
     put();
+    for (int i = 0; i < 240; ++i) m.update(me.s, riders, c, DT);
+    const double waited = m.view().time;
+    put();  // a restart, soon after the start
+    CHECK(waited > 1 && m.view().time == 0, "a restart after %.1f s starts the clock over, and with it what they tell", waited);
     bool last = false;
     double stood = 0, after = 0, say = 0;
     for (double t = 0; t < 900 && after < 6; t += DT) {
@@ -135,7 +139,7 @@ static void after(int at) {
 
 int main(int argc, char**) {
     int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing) at = i;
+    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing && !missions()[size_t(i)].finds) at = i;
     CHECK(at >= 0, "there is a run that is taken together");
     if (at < 0) return 1;
     const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1500, 40, 8}};
