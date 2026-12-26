@@ -131,6 +131,14 @@ int main() {
             }
         }
         CHECK(resting > 800, "only %d pieces lie still", resting);
+        // Land that lies tilted without turning any further is seen on edge, and ends in a straight line against the sky.
+        for (double x = 0; x < hill.length; x += 5) {
+            hill.fold.rows(x, hill.trackCentre(x));
+            for (int i = Folding::behind + 1; i + 2 < Folding::count; ++i) {
+                const double a = hill.fold.row(i).roll, b = hill.fold.row(i + 2).roll;
+                CHECK(std::fabs(b - a) > 1e-3 || std::fabs(std::sin(a / 2)) < 0.05, "from %.0f m the land %.0f m ahead lies tilted, by %.0f degrees", x, (i - Folding::behind) * Folding::step, a * 57.3);
+            }
+        }
     }
     const Layout l = levels_::restless();
     const Course c(CourseId::Restless);
