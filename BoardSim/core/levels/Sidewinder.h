@@ -39,7 +39,7 @@ inline Layout sidewinder() {
     };
 
     // Low rollers where the coils let go, to pump over.
-    l.rollers = {{2116, 3, 22, 0.4}};
+    l.rollers = {{2116, 3, 22, 0.35}};
     // The face: the storm's snow on the left, with what lies under it showing.
     l.patches = {{2278, 2755, -62, -4, mix(surfaces::medium, surfaces::deep, 0.1), 1, 5}};
     for (auto [px, py, wide, high] : {std::array{2315.0, -16.0, 9.0, 1.1}, {2332, -31, 8, 1.3}, {2358, -12, 7, 0.9}, {2378, -26, 10, 1.6}, {2403, -38, 8, 1.2}, {2420, -15, 8, 1.2}, {2445, -29, 9, 1.4}, {2472, -11, 7, 0.8},

@@ -863,6 +863,11 @@ private:
         for (int i = 0; i < board::Missions::count(); ++i) if (board::missions()[size_t(i)].story) { at = i; if (missionStars(i) <= 0) break; }
         return at;
     }
+    // The mission after this one. The last part of the story leads nowhere yet.
+    int onto() const {
+        const int next = (mission_ + 1) % board::Missions::count();
+        return missionNow().story && !board::missions()[size_t(next)].story ? -1 : next;
+    }
     static const board::MissionView* mission(const RideView& r) { return r.mission && r.mission->active ? r.mission : nullptr; }
     static const board::LessonView* lesson(const RideView& r) { return r.lesson && r.lesson->active ? r.lesson : nullptr; }
 
@@ -932,7 +937,7 @@ private:
         if (held) holding_ = 0;
         bool again = (in.pressed & Up) || has(in, "BackSpace");
         if (over && ended_ > 0.4 && onward && !due_) {
-            if (m && m->passed && alone()) { rideMission((mission_ + 1) % board::Missions::count(), out); return; }
+            if (m && m->passed && alone() && onto() >= 0) { rideMission(onto(), out); return; }
             if (!l && !m && !(together_ && friends_.guest())) { take(afterLevel(), out); return; }
             if (l && (l->passed || stuck())) { take(afterLesson(), out); return; }
         }
@@ -1321,7 +1326,7 @@ private:
         const std::string said = spoken_ ? "" : m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
         const bool down = m.failed && ride.state->fall != board::Fall::None;
         const std::string words = (said.empty() ? "" : m.passed ? "\"" + said + "\"  " : said + "  ") + m.result;
-        const double top = card(m.passed ? it.outing ? "That's the run" : "Nailed it" : "Not quite", words, (m.passed && alone() ? key("triangle", "Enter") + " next: " + board::missions()[size_t((mission_ + 1) % board::Missions::count())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
+        const double top = card(m.passed ? it.outing ? "That's the run" : "Nailed it" : "Not quite", words, (m.passed && alone() && onto() >= 0 ? key("triangle", "Enter") + " next: " + board::missions()[size_t(onto())].title + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
         if (m.passed) for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < m.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < m.stars ? rust : wash, show));
