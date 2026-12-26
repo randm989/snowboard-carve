@@ -897,6 +897,12 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		*Value *= Reins;
 	}
+	const auto Hand = [&](ui::Action Key, uint32 Button, const FKey& Shoulder)
+	{
+		return Reins > 0.5 && (Player->IsInputKeyDown(Chosen(Key)) || (DualSense.Get().buttons & Button) != 0 || (!GetHalf() && Player->IsInputKeyDown(Shoulder)));
+	};
+	RideInput.bHandLeft = Hand(ui::Action::HandLeft, dualsense::L1, EKeys::Gamepad_LeftShoulder);
+	RideInput.bHandRight = Hand(ui::Action::HandRight, dualsense::R1, EKeys::Gamepad_RightShoulder);
 }
 
 void ARiderPawn::CoverStart(double DeltaSeconds)

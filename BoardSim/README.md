@@ -41,6 +41,16 @@ On the way up something steep (from `wallFrom`, all of it from `wallAll`) the le
 
 A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
 
+## Hands
+
+`Input::handLeft` and `handRight` are L1 and R1, or V and N. They are the rider's own hands: riders stand turned toward where they go, so the left one is on the left of the way they travel in regular, goofy and switch alike, and the physics needs no stance.
+
+**On the snow** the hand on the low side (`handOn`) reaches down as the lean grows from `handFrom` to `handAll`. With its weight on the snow (`State::handDown`) it pushes back against a lean that is too far for the edge, up to `handHolds`, so with a light edge a rider can hold the stick at about 1.0 before going down instead of 0.8. They also lean up to `handLean` farther, and the hand slows them a little (`handDrag`). It is no help against an edge that throws them the other way, and the hand on the high side does nothing at all. Soft snow gives way under it (`handSinks`).
+
+**In the air** it takes hold of the board. The front hand takes the heel edge and the back hand the toe edge, and both at once is allowed. A grab changes nothing about the jump or the landing.
+
+`reachOut()` in `core/RiderPose.h` moves the body for both, and a fall lets go of both. `Snow::comb` draws the thin trail and the small kickup, called from `rider::tumble`, so other people's hands do it too. The hands travel in a `Moment`, in two spare bits, so ghosts and friends show them and old ghosts have none. `Trials::Hands` switches it all off. `tests/test_hands.cpp` checks it.
+
 ## Snow pile
 
 A board sliding sideways heaps snow against the side that leads. Snow arrives as fast as the board slides and spills away in its own time, and shoving the heap takes more force the faster it has to move. So a slow slide carries a small heap for ever, and a fast one is tripped almost at once. No catching speed is written down: it is wherever the push outgrows what the rider can balance, about 3 m/s on groomed snow for a rider who does nothing.
