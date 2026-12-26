@@ -131,14 +131,14 @@ float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0),
 dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
 float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon);
 // The stone in the cabin, and what it stands on: not ink while they are what they are (BoardSim/core/Gem.h). Nowhere else.
-[branch] if (Stone.w > 0.0 || Room.x > 0.0 || Stand.w > 0.0)
+[branch] if (Stone.w > 0.0 || Room.x > 0.0 || Stand.w > 0.0 || Room.w > 0.0)
 {
 	float3 ahead = mul(float4(0.0, 0.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz, across = mul(float4(1.0, 0.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz, down = -mul(float4(0.0, 1.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz;
 	float3 view = ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * down, eye = Eye / 100.0;
 	float real = 0.0;
-	if (K.Marked(at, 1.0)) { real = Room.w; }
+	if (K.Marked(at, 1.0)) { real = 1.0; } // the stone, wherever nothing is in front of it
 	else if (K.Marked(at, 2.0)) { real = K.Reality(Noise, NoiseSampler, view * K.Depth(at) + eye - Stand.xyz, Stand.w); }
-	drawn = K.Shine(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, drawn, K.Scene(at), real, normalize(view), ahead, across, down, float4(Stone.xyz - eye, Stone.w), Room.x, Room.yz, Seconds,
+	drawn = K.Shine(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, drawn, K.Scene(at), real, normalize(view), ahead, across, down, float4(Stone.xyz - eye, Stone.w), Room.x, Room.yz, Room.w, Seconds,
 		float4(Near0.xyz - eye, Near0.w), float4(Near1.xyz - eye, Near1.w), float4(Near2.xyz - eye, Near2.w), float4(Near3.xyz - eye, Near3.w), float4(Near4.xyz - eye, Near4.w), float4(Near5.xyz - eye, Near5.w));
 }
 return drawn;
@@ -161,7 +161,7 @@ out = shader(ink, INK, F3,
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
              Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
              # The stone and how strongly it shines, where its stand is not ink and how far round, and who stands in the light, all in
-             # metres. Room: how dark it is in there, the way the front of the cabin looks, and 1 where the stone is not ink. AScenery sets them.
+             # metres. Room: how dark it is in there, the way the front of the cabin looks, and 1 while the stone can be seen. AScenery sets them.
              Eye=node(ink, "CameraPositionWS"),
              **{name: (node(ink, "VectorParameter", parameter_name=name, default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA") for name in ["Stone", "Stand", "Room"] + [f"Near{k}" for k in range(6)]},
              Marks=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL), "Color"),
@@ -385,7 +385,6 @@ REAL = """
 struct FReal
 {
 """ + text("real.hlsl") + """
-	float3 Turn(float a, float3 v) { return float3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z); }
 };
 FReal K;
 float3 p = Where / 100.0, d = normalize(Where - Eye), n = normalize(Up);
@@ -401,10 +400,8 @@ def real(owner, code, **inputs):
 
 
 gem = material("M_Gem", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
-real(gem, """
-if (Real < 0.5) { return K.GemInk(n); }
-return K.GemColour(K.Turn(-Turned, p - Stone.xyz), K.Turn(-Turned, n), K.Turn(-Turned, d), Stone.w, Seconds);""",
-     Real=node(gem, "ScalarParameter", parameter_name="Real", default_value=0.0), Turned=node(gem, "ScalarParameter", parameter_name="Turned", default_value=0.0))
+real(gem, "return K.GemColour(p - Stone.xyz, n, d, Stone.w, Seconds, Turned, Outside);",
+     Outside=node(gem, "ScalarParameter", parameter_name="Outside", default_value=0.0), Turned=node(gem, "ScalarParameter", parameter_name="Turned", default_value=0.0))
 stone = material("M_Stand", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
 real(stone, """
 float3 paint = pow(Color, 2.2), bump = Bumps * 2.0 - 1.0;

@@ -484,14 +484,14 @@ EXPORT(cabinShape) const double* cabinShape(int i) {
 // Where the cabin and the stone are and how they are: see rig/cabin.js. Then who stands near it, six times feet and height.
 EXPORT(cabin) const double* cabinNow() {
     const Cabin& c = course->cabin; const Gem& g = course->gem; const Vec3 top = c.top(), stone = carried(g, animator, sim.s, snow.sink);
-    const double v[] = {double(c.there), c.at.x, c.at.y, c.at.z, c.yaw, double(c.inside), c.real, top.x, top.y, top.z, stone.x, stone.y, stone.z, double(g.shown), g.glow, g.real, g.turned, double(c.boards)};
+    const double v[] = {double(c.there), c.at.x, c.at.y, c.at.z, c.yaw, double(c.inside), c.real, top.x, top.y, top.z, stone.x, stone.y, stone.z, double(g.shown), g.glow, double(c.there && c.inside), turnedBy(g, sim.s), double(c.boards)};
     std::fill(out, out + 42, 0.0);
     std::copy(std::begin(v), std::end(v), out);
     const std::vector<Vec4> near = shadowsBy(g, sim.s.pos, *riders);
     for (size_t i = 0; i < near.size(); ++i) { double* to = out + 18 + 4 * i; to[0] = near[i].x; to[1] = near[i].y; to[2] = near[i].z; to[3] = near[i].w; }
     return out;
 }
-EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.real = real; g.turned = 0.3; }  // for pictures
+EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.turned = 0.3; }  // for pictures
 EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.pace({x, y, z}); }  // how fast the snow's time goes there
 EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }

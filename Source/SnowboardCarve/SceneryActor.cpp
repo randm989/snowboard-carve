@@ -388,33 +388,33 @@ void AScenery::AddCabin(const board::Course& Course)
 	CabinParts.Reset();
 	Stand = nullptr;
 	bIndoors = false;
-	if (!Course.cabin.there)
-	{
-		return;
-	}
 	const URideLook* Look = GetDefault<URideLook>();
 	UMaterialInterface* Prop = Look->Prop.LoadSynchronous();
 	if (UMaterialInterface* Base = GemPaint ? nullptr : Look->Gem.LoadSynchronous())
 	{
 		GemPaint = UMaterialInstanceDynamic::Create(Base, this);
 	}
-	if (CabinShapes.IsEmpty())
-	{
-		UMaterialInterface* Stone = GemPaint ? GemPaint.Get() : Prop;
-		CabinShapes.Add(MakeShapeMesh(this, board::cabinRoom(), Prop));
-		CabinShapes.Add(MakeShapeMesh(this, board::cabinOutside(), Prop));
-		CabinShapes.Add(MakeShapeMesh(this, board::boardsWaiting(), Prop));
-		CabinShapes.Add(MakeShapeMesh(this, board::gemMesh(), Stone));
-	}
+	CabinShapes.SetNum(4);
+	const board::Shape& (*const Shapes[])() = {&board::cabinRoom, &board::cabinOutside, &board::boardsWaiting, &board::gemMesh};
+	// The stone can turn up on any run, and all the rest only where the cabin is.
 	const FTransform Place(FRotator(0.0, FMath::RadiansToDegrees(Course.cabin.yaw), 0.0), ToWorld(Course.cabin.at.x, Course.cabin.at.y, Course.cabin.at.z));
 	for (int32 Index = 0; Index < CabinShapes.Num(); ++Index)
 	{
+		if (Index < 3 && !Course.cabin.there)
+		{
+			CabinParts.Add(nullptr);
+			continue;
+		}
+		if (!CabinShapes[Index])
+		{
+			CabinShapes[Index] = MakeShapeMesh(this, Shapes[Index](), Index == 3 && GemPaint ? GemPaint.Get() : Prop);
+		}
 		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 		Part->SetStaticMesh(CabinShapes[Index]);
 		Part->SetupAttachment(RootComponent);
 		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCastShadow(Index == 1 || Index == 2);
+		Part->SetCastShadow(Index != 0);
 		Part->ComponentTags.Add(TEXT("props"));
 		Part->SetWorldTransform(Place);
 		Part->SetVisibility(Index == 1);
@@ -427,7 +427,10 @@ void AScenery::AddCabin(const board::Course& Course)
 		Pieces.Add(Part);
 		CabinParts.Add(Part);
 	}
-	AddStand(FTransform(Place.GetRotation(), ToWorld(Course.cabin.top().x, Course.cabin.top().y, Course.cabin.at.z)));
+	if (Course.cabin.there)
+	{
+		AddStand(FTransform(Place.GetRotation(), ToWorld(Course.cabin.top().x, Course.cabin.top().y, Course.cabin.at.z)));
+	}
 }
 
 /** Its files are made by BoardSim/tools/pack_stand.py and kept out of the repository. Without them the stone hangs in the air. */
@@ -501,12 +504,12 @@ void AScenery::AddStand(const FTransform& Place)
 	Pieces.Add(Stand);
 }
 
-void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, const std::vector<board::Vec4>& Near)
+void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, double Turned, const std::vector<board::Vec4>& Near)
 {
 	const board::Cabin& Cabin = Course.cabin;
 	const board::Gem& Gem = Course.gem;
 	const auto Four = [](const board::Vec3& Place, double Last) { return FLinearColor(static_cast<float>(Place.x), static_cast<float>(Place.y), static_cast<float>(Place.z), static_cast<float>(Last)); };
-	const bool bInside = Cabin.there && Cabin.inside, bGem = Cabin.there && Gem.shown;
+	const bool bInside = Cabin.there && Cabin.inside, bGem = Gem.shown;
 	if (bInside != bIndoors)
 	{
 		bIndoors = bInside;
@@ -517,9 +520,12 @@ void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, con
 		const bool Seen[] = {bInside, !bInside, Cabin.boards && !bInside, bGem};
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
-			CabinParts[Index]->SetVisibility(Seen[Index]);
+			if (CabinParts[Index])
+			{
+				CabinParts[Index]->SetVisibility(Seen[Index]);
+			}
 		}
-		CabinParts[3]->SetWorldLocationAndRotation(ToWorld(At.x, At.y, At.z), FRotator(0.0, FMath::RadiansToDegrees(Gem.turned), 0.0));
+		CabinParts[3]->SetWorldLocationAndRotation(ToWorld(At.x, At.y, At.z), FRotator(0.0, FMath::RadiansToDegrees(Turned), 0.0));
 	}
 	if (Stand)
 	{
@@ -528,21 +534,20 @@ void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, con
 	const FLinearColor Stone = Four(At, Gem.glow), Middle = Four(Cabin.top(), bInside ? Cabin.real : 0.0);
 	for (UMaterialInstanceDynamic* Paint : {GemPaint.Get(), StandPaint.Get(), Ink.Get()})
 	{
-		if (Paint && (Cabin.there || Paint == Ink))
+		if (Paint)
 		{
 			Paint->SetVectorParameterValue(TEXT("Stone"), Stone);
 			Paint->SetVectorParameterValue(TEXT("Stand"), Middle);
 		}
 	}
-	const float Real = bGem && Gem.real > 0.0 ? 1.0f : 0.0f;
 	if (GemPaint)
 	{
-		GemPaint->SetScalarParameterValue(TEXT("Real"), Real);
-		GemPaint->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Gem.turned));
+		GemPaint->SetScalarParameterValue(TEXT("Outside"), bInside ? 0.0f : 1.0f);
+		GemPaint->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Turned));
 	}
 	if (Ink)
 	{
-		Ink->SetVectorParameterValue(TEXT("Room"), FLinearColor(bInside ? 0.42f : 0.0f, Cabin.there ? static_cast<float>(FMath::Cos(Cabin.yaw)) : 0.0f, Cabin.there ? static_cast<float>(FMath::Sin(Cabin.yaw)) : 0.0f, Real));
+		Ink->SetVectorParameterValue(TEXT("Room"), FLinearColor(bInside ? 0.42f : 0.0f, Cabin.there ? static_cast<float>(FMath::Cos(Cabin.yaw)) : 0.0f, Cabin.there ? static_cast<float>(FMath::Sin(Cabin.yaw)) : 0.0f, bGem ? 1.0f : 0.0f));
 		static const FName Names[] = {TEXT("Near0"), TEXT("Near1"), TEXT("Near2"), TEXT("Near3"), TEXT("Near4"), TEXT("Near5")};
 		for (int32 Index = 0; Stone.A > 0.0f && Index < 6; ++Index)
 		{

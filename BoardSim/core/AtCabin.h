@@ -58,9 +58,8 @@ public:
         gem.at = c.rests();
         if (seat == 1 && t > 1.9) gem.shown = false;  // it is in the other one's hand
         gem.glow = 1 - fades;
-        gem.real = 1.2 * (1 - turns);
         c.real = inside ? 3.0 * (1 - turns) : 0;
-        if (turns >= 1) gem.real = c.real = 0;
+        if (turns >= 1) c.real = 0;
         gem.turned = 0.35;
         ones = t > 2.2 ? 1 : 2;
         // Outside it goes on standing still for a while, and then time comes back a little at a time.

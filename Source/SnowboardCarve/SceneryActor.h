@@ -64,7 +64,7 @@ public:
 	/** For filming: this time of day and no other, on a course whose light never changes too. */
 	void HoldHours(double InHours);
 	/** The cabin of the course, its stone at At with whoever stands in its light, and whether the picture is in the room. Call once a frame. */
-	void ShowCabin(const board::Course& Course, const board::Vec3& At, const std::vector<board::Vec4>& Near);
+	void ShowCabin(const board::Course& Course, const board::Vec3& At, double Turned, const std::vector<board::Vec4>& Near);
 	/** For RideMeasure.h: the picture without live shadows, or without ink. */
 	void ShowForMeasure(bool bShadows, bool bInk);
 	const board::Scenery& GetAround() const { return *Around; }
