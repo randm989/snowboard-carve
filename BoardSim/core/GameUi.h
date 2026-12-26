@@ -118,7 +118,7 @@ struct Settings {
     int view = Calm;
     int camera = board::RideCamera::DownHill;
     bool goofy = false, onTwos = false;
-    bool swapSticks = true;  // the left stick twists the board and the right one leans
+    bool swapSticks = false;  // the left stick twists the board and the right one leans
     int level = board::Helper::Expert;  // how much of the riding is the player's own
     bool screenLean = true;  // the rider leans toward where the stick points on the screen, not across the board
     board::Trials trials;    // new changes that can be switched off; not saved
@@ -300,7 +300,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("sticks", settings.swapSticks); put("level", visitor_ ? own_.level : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -323,7 +323,7 @@ public:
             else if (name == "shot") settings.camera = std::max(0, std::min(int(board::RideCamera::StyleCount) - 1, int(v)));
             else if (name == "goofy") settings.goofy = v > 0;
             else if (name == "twos") settings.onTwos = v > 0;
-            else if (name == "sticks") settings.swapSticks = v > 0;  // "swap" was saved when the left stick leaned by default, and doesn't count any more
+            else if (name == "twistleft") settings.swapSticks = v > 0;  // "swap" and "sticks" were saved under other defaults, and don't count any more
             else if (name == "level") settings.level = std::max(0, std::min(int(board::Helper::LevelCount) - 1, int(v)));
             else if (name == "aim") settings.screenLean = v > 0;
             else if (name == "ghost") settings.ghost = v > 0;
@@ -1277,8 +1277,8 @@ private:
     std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
     std::string leanKeys() const { return !pad_ ? "[A] [D]" : settings.swapSticks ? "[right stick]" : "[left stick]"; }
 
-    // Beginners have nothing else on a controller, and on keys the ones for leaning steer as well.
-    std::string twistKeys() const { return !pad_ ? control() == board::Helper::Beginner ? "[A] [D]" : "[Q] [E]" : settings.swapSticks ? "[left stick]" : "[right stick]"; }
+    // For beginners what leans steers as well, so they are told the ones that come first.
+    std::string twistKeys() const { return !pad_ ? control() == board::Helper::Beginner ? "[A] [D]" : "[Q] [E]" : settings.swapSticks || control() == board::Helper::Beginner ? "[left stick]" : "[right stick]"; }
     // Why they went down, in terms of what was theirs to do.
     const char* helpedFall(board::Fall fall, const char* words) const {
         const bool leans = control() == board::Helper::Medium;
@@ -1904,7 +1904,7 @@ private:
     }
 
     static const char* aboutLevel(int level) {
-        static const char* all[] = {"You just steer. Leaning and edges happen on their own. Watch out for trees and big drops.", "You steer and lean. Your edges happen on their own, so you won't catch one, but you still have to stay balanced.", "It's all yours: steering, leaning, and both edges."};
+        static const char* all[] = {"You just steer. Leaning and edges happen on their own. Watch out for trees and big drops.", "You steer and lean, side to side and forward and back. Your edges happen on their own, so you won't catch one, but you still have to stay balanced.", "It's all yours: steering, leaning, and both edges."};
         return all[level];
     }
     void drawSkill() {
@@ -1985,7 +1985,7 @@ private:
         }
         const std::string left = settings.goofy ? "Toes" : "Heels", right = settings.goofy ? "Heels" : "Toes";
         const std::string rest = "Jump " + key("cross", settings.keys[int(Action::Jump)].c_str()) + "    Get up " + getUpKey();
-        const std::string mine = control() == board::Helper::Beginner ? "" : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    " : "Lean forward or back " + leanKeys() + "    ")
+        const std::string mine = control() == board::Helper::Beginner ? (pad_ ? "Either stick steers    " : "") : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    Front or back foot [I] [K]    " : "Lean forward or back " + leanKeys() + "    Press a foot " + twistKeys() + ", up or down    ")
             : left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + twistKeys() + (!pad_ ? "    Front or back foot [I] [K]" : ", up or down presses a foot") + "    ";
         rich(layout(mine + rest, 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
     }
