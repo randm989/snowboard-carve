@@ -395,7 +395,7 @@ void AScenery::AddCabin(const board::Course& Course)
 		GemPaint = UMaterialInstanceDynamic::Create(Base, this);
 	}
 	CabinShapes.SetNum(4);
-	const board::Shape& (*const Shapes[])() = {&board::cabinRoom, &board::cabinOutside, &board::boardsWaiting, &board::gemMesh};
+	const board::Shape& (*const Makers[])() = {&board::cabinRoom, &board::cabinOutside, &board::boardsWaiting, &board::gemMesh};
 	// The stone can turn up on any run, and all the rest only where the cabin is.
 	const FTransform Place(FRotator(0.0, FMath::RadiansToDegrees(Course.cabin.yaw), 0.0), ToWorld(Course.cabin.at.x, Course.cabin.at.y, Course.cabin.at.z));
 	for (int32 Index = 0; Index < CabinShapes.Num(); ++Index)
@@ -407,7 +407,7 @@ void AScenery::AddCabin(const board::Course& Course)
 		}
 		if (!CabinShapes[Index])
 		{
-			CabinShapes[Index] = MakeShapeMesh(this, Shapes[Index](), Index == 3 && GemPaint ? GemPaint.Get() : Prop);
+			CabinShapes[Index] = MakeShapeMesh(this, Makers[Index](), Index == 3 && GemPaint ? GemPaint.Get() : Prop);
 		}
 		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
 		Part->SetStaticMesh(CabinShapes[Index]);
