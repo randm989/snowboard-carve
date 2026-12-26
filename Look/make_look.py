@@ -269,10 +269,14 @@ if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 float clean = value;
 value = K.InShade(value, open);
 float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
-float paint = value * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone)) * min(1.0, lit) / max(0.01, lit);
+float plain = value * min(1.0, lit) / max(0.01, lit), paint = plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone));
+// The live shadow of a tree may fall here too, which this can't know. Snow that is only lit by the sky takes less of that ink,
+// or it would turn black there. So the sun's share is made smaller by the difference, and the glow makes up for it.
+float dimmed = max(paint, plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, plain * Shade)));
+float sunny = max(0.0, paint * open * low - (dimmed - paint) * Shade / max(0.05, direct));
 float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
 // The engine does not light the snow with the cats' lamps, so what they add glows by itself.
-return float3(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
+return float3(sunny, (dimmed - sunny) * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
 value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
                StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
