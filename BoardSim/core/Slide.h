@@ -53,7 +53,9 @@ struct Slide {
         const int n = int(wide / apart);
         for (int c = -n; c <= n; ++c) {
             const double place = c * apart, mid = lane(half(place)), x = edge(place, mid);
-            for (int row = 0; row < 5; ++row) {
+            const double out = std::fabs(place) - mid;  // how far beside the run
+            const bool flank = out > 0 && out < 14;
+            for (int row = 0; row < 5 && !flank; ++row) {
                 const int id = c * 5 + row + 5000;
                 const double rate = row < 2 ? 0.75 + 0.4 * luck(id, 1) : 0.3 + 0.15 * luck(id, 1);
                 const double turn = clock * rate * (0.35 + 0.65 * power) + luck(id, 2), age = turn - std::floor(turn);
@@ -66,16 +68,16 @@ struct Slide {
                 if (x - back < from) continue;
                 use(Ball{x - back, place + 2.2 * (luck(id, 3 + again) - 0.5), high, size, 1 + (id * 7 + again) % 90});
             }
-            // Where it has run ahead in the woods, its flank is seen from the run as well. What lies behind that is hidden by it.
-            const double out = std::fabs(place) - mid;
-            if (out < 1 || out > 14) continue;
+            // Where it runs ahead in the woods it is seen from the side, close by, and nothing may hang in the air. So there it is one
+            // heap that leans on the snow and rolls in place: low beside the run and at its head, higher behind, each ball against the next.
+            if (!flank) continue;
             const double least = std::max(from, front - 4);
-            for (int k = 0; x - 14 - 2.6 * k > least; ++k) {
+            for (int k = 0; x - 0.8 - 1.9 * k > least; ++k) {
                 const int id = c * 64 + k + 9000;
-                const double turn = clock * (0.5 + 0.4 * luck(id, 1)) + luck(id, 2), age = turn - std::floor(turn), swell = std::sin(3.14159265 * std::min(1.0, 0.15 + 0.9 * age));
-                const int again = int(std::floor(turn)) & 1023;
-                const double toRun = out < 6 ? (place > 0 ? -1.6 : 1.6) * age : 0;  // it spills down towards the run
-                use(Ball{x - 14 - 2.6 * k + 2.2 * luck(id, 3 + again) + 2 * age, place + toRun + 1.6 * (luck(id, 4 + again) - 0.5), (0.3 + 0.30 * out + 1.9 * age) * power, (0.6 + 0.05 * out + 0.7 * luck(id, 5 + again)) * (0.4 + 0.7 * swell) * power, 1 + (id * 7 + again) % 90});
+                const double turn = 6.2831853 * (clock * (0.35 + 0.3 * luck(id, 1)) + luck(id, 2));
+                const double back = 0.8 + 1.9 * k, tall = std::min(0.42 * out, 0.4 * back), grown = 0.65 + 0.35 * std::min(1.0, back / 6);
+                const double size = (1.25 + 0.03 * out + 0.45 * luck(id, 5) + 0.15 * std::sin(turn)) * grown * power;
+                use(Ball{x - back + 0.9 * (luck(id, 3) - 0.5) + 0.5 * std::cos(turn), place + 1.0 * (luck(id, 4) - 0.5), (0.1 + tall + 0.35 * std::sin(turn) * grown) * power, size, 1 + (id * 7) % 90});
             }
         }
     }
