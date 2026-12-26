@@ -979,7 +979,7 @@ private:
                                [this](double x, double y) { return groomed(x, y) < 0.05 && nearest(x, y, 4).trail < 0 && !solidAt(x, y); });
             const Lift& l = lifts.back();
             for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
-            for (double end : {0.0, l.length}) for (double up : {-12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
+            for (double end : {0.0, l.length}) for (double up : {-24.0, -12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
             for (const Lift::Tower& t : l.towers) solids.push_back({t.x, t.y, 1, 0, 0.35, 0.35, t.ground + 2.5, 0, surfaces::metal});
         }
     }
