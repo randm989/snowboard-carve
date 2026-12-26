@@ -370,7 +370,8 @@ struct Layout {
             }
     }
 
-    // A jump that lands downhill, with poles at its lip and where the landing begins.
+    // A jump that lands downhill, with poles at its lip and where the landing begins. Its run up has to climb less than the hill
+    // falls, or whoever stops on it is stuck: tests/test_landings.cpp looks for that.
     void flowJump(double lip, double y, double width, const Rise& shape, bool poled = true) {
         jumps.push_back({lip, y, width / 2, shape});
         if (poled) for (double x : {lip, lip + std::max(shape.gap, 0.35 * shape.back())}) for (double s : {-1.0, 1.0}) poles.push_back({x, y + s * (width / 2 + 0.7)});

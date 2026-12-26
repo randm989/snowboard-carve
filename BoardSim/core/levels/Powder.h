@@ -21,9 +21,9 @@ inline Layout powder() {
     const double wide = 80;
     l.patches = {{25, 590, -wide, wide, surfaces::medium, 1.0, 14}, {215, 580, -wide, wide, surfaces::deep, 0.45, 40}, {360, 570, -wide, wide, surfaces::deep, 0.70, 50}};
     // Lips to drop off, each a little higher, with a way past them on either side. The line runs over all three.
-    l.flowJump(80, 0, 7, {5.5, 0.7, 1.4, 0.14, 1.5}, false);
-    l.flowJump(120, 3, 9, {6.9, 1.1, 1.5, 0.13, 2}, false);
-    l.flowJump(165, 0, 9, {6.5, 1.3, 1.7, 0.14, 2}, false);
+    l.flowJump(80, 0, 7, {7, 0.62, 0.2, 0.21, 2}, false);
+    l.flowJump(120, 3, 9, {8, 0.85, 0.5, 0.2, 2.2}, false);
+    l.flowJump(165, 0, 9, {8.5, 0.9, 0.5, 0.16, 3}, false);
     l.mounds = {{290, -9, 14, 9, 0.7}, {325, 8, 14, 9, 0.7}, {435, -4, 16, 10, 0.9}, {495, 9, 16, 10, 0.8}};
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
                   {195, "Knee deep", "Go around the trees, then sit back. Pull the left stick toward you, or hold S.", "Go around the trees, stay back, and keep your speed up."},

@@ -11,8 +11,8 @@ namespace board::levels_ {
 inline Layout boarderCross() {
     Layout l;
     l.length = 960;
-    // Steep out of the gate and over the rollers, so that nobody gets stuck between two, easier up to each lip, steeper where the jumps land.
-    l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {336, 8.5}, {344, 8.5}, {352, 18}, {355, 18}, {372, 9}, {540, 9}, {556, 11}, {588, 11}, {604, 8.5}, {614, 8.5}, {622, 18}, {626, 18}, {645, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {900, 8.5}, {911, 8.5}, {919, 21}, {922, 21}, {942, 8}};
+    // Steep out of the gate and over the rollers, so that nobody gets stuck between two, never level on the way up to a lip, steeper where the jumps land.
+    l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {345, 11}, {353, 18}, {359, 18}, {378, 9}, {540, 9}, {556, 11}, {588, 11}, {615, 11}, {623, 19}, {626, 19}, {644, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {912, 11}, {918, 20}, {923, 20}, {942, 8}};
     // Level where the lift lets people off, then the first rollers lean across the hill and tip over whoever only stands there.
     l.tilt = {{14, 0}, {32, 0.15}, {60, 0.15}, {90, 0}};
     // Level keys side by side are the straights; the keys between them are the middles of the turns.
@@ -43,9 +43,9 @@ inline Layout boarderCross() {
         l.poles.push_back({r.x0 + (i + 0.5) * r.spacing, l.line(r.x0) + s * 5});
     // Racers take these at speed, so every one of them lands on a long slope: two are one long bump, and at the one between
     // them the landing is the back of a second bump behind a gap.
-    l.flowJump(344, -14, 12, {9.5, 1.05, 1.6, 0.09, 2.5});
-    l.flowJump(614, 0, 12, {9, 1.2, 1.0, 0.10, 3.5, 3, 0.3});
-    l.flowJump(911, 0, 12, {9.8, 1.35, 2.0, 0.09, 1.5});
+    l.flowJump(344, -14, 12, {11, 1.05, 1.2, 0.09, 3});
+    l.flowJump(614, 0, 12, {9.5, 0.9, 1.3, 0.09, 2, 3.2, 0.15});
+    l.flowJump(911, 0, 12, {10.7, 1.05, 0.8, 0.08, 3.5});
     l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
                   {92, "The big banks", "Ride up the wall on edge. Change edges between the banks.", "Ride up the wall. Start turning back between the banks."},
                   {282, "Rollers and a jump", "Stay quiet over the lip. The far side catches you."},

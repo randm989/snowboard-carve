@@ -45,6 +45,11 @@ int main() {
         for (const Feature& f : c.features) if (f.kind == Feature::Ramp)
             flat += std::none_of(c.features.begin(), c.features.end(), [&](const Feature& o) { return (o.kind == Feature::Box || o.kind == Feature::Rail) && o.x0 >= f.x1 && o.x0 < f.x1 + 6 && o.y0 < f.y1 && o.y1 > f.y0; });
         CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
+        for (const Jump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
+            double least = 9;
+            for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
+            CHECK(least > 0, "%s, the jump at %.0f m: nobody gets stuck on it (%.3f to spare)", level.name, j.lip, least);
+        }
         const auto look = [&](const char* kind, double from, double lip, double y, double along, std::initializer_list<double> speeds) {
             double drop = 0, air = 0, steeper = 0;
             bool up = true;
