@@ -68,7 +68,11 @@ int main() {
         const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
         if (course.fold.empty()) {
             bool differ = true;
-            for (double x = 0; x < course.length; x += 40) differ = differ && s.beside(x, 0).now != s.beside(x, 1).next && s.beside(x, 0).now != s.beside(x, 0).next;
+            for (double x = 0; x < course.length; x += 40) {
+                const auto left = s.beside(x, 0), right = s.beside(x, 1);
+                if (!course.brinks().empty() && (left.now == Scenery::Valley || right.now == Scenery::Valley || right.next == Scenery::Valley)) continue;  // past an edge it stays open for as long as the edge goes on
+                differ = differ && left.now != right.next && left.now != left.next;
+            }
             check(differ, id, "the two sides are the same country, or one goes on without a change");
         }
         size_t beside = s.trees.size();  // the course decides how many stand on the run
