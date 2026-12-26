@@ -63,6 +63,7 @@ namespace surfaces {
 inline constexpr Surface groomed{};
 inline constexpr Surface powder{0.06, 0.14, 0.8, 1.4};
 inline constexpr Surface medium{0.06, 0.14, 0.75, 1.4, 0.2};  // soft enough to land in, too shallow to lose the nose in
+inline constexpr Surface untouched{0.06, 0.14, 0.75, 1.4, 0.25};  // beside a line between trees that everybody rides
 inline constexpr Surface deep{0.06, 0.14, 0.7, 1.4, 0.5};  // powder that nobody has packed down
 inline constexpr Surface chopped{0.09, 0.13, 0.95, 1.2};  // cut up by boards and never groomed, as between trees: firm but slow
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};

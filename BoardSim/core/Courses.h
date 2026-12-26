@@ -281,7 +281,8 @@ public:
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
             if (rise > 0) z += rise < wide ? bank * rise * rise / (2 * wide) : bank * (wide / 2 + l_.shoulder * (1 - std::exp(-(rise - wide) / l_.shoulder)));
         }
-        if (const Dug d = dugAt(x, y); d.hold > 0) z += d.hold * d.height;
+        const Dug d = dugAt(x, y);
+        if (d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) {
@@ -290,8 +291,8 @@ public:
         }
         for (const Mound& m : l_.mounds) {
             if (std::fabs(x - m.x) >= m.length) continue;
-            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
-            if (d < 1) z += m.height * (1 - d) * (1 - d);
+            const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, away = u * u + v * v;
+            if (away < 1) z += m.height * (1 - away) * (1 - away);
         }
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
@@ -302,7 +303,7 @@ public:
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
-        return z + shapes_.at(x, y) + (swell.high != 0 ? swell.at(x, y) : 0);
+        return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
@@ -395,18 +396,26 @@ public:
         const int f = featureAt(x, y);
         return f >= 0 ? features[size_t(f)].surface : snowAt(x, y);
     }
+    // What a carved run makes of a spot.
+    struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0; Surface snow = surfaces::groomed; };
     // The snow itself, whatever stands on it.
     Surface snowAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
+        const Dug d = dugAt(x, y);
+        const Surface s = laidAt(x, y, d.packed > 0 ? &d : nullptr);
+        for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
+        return s;
+    }
+    // The snow as it was laid, with what the riders of a carved run packed, or without.
+    Surface laidAt(double x, double y, const Dug* run) const {
         Surface s = l_.snow;
         if (l_.besides > 0) s = mix(s, l_.beside, l_.besides * ease((std::fabs(y - l_.line(x)) - l_.half(x)) / 4 + 0.5));
         for (const Way& w : l_.ways) if (!w.carved && x > w.x0 && x < w.x1) {
             const double out = std::max(std::fabs(y - w.line(x)) - w.half(x), l_.half(x) - std::fabs(y - l_.line(x)));  // the line keeps its own snow
             if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
         }
-        if (const Dug d = dugAt(x, y); d.packed > 0) s = mix(s, d.snow, d.packed);
+        if (run) s = mix(s, run->snow, run->packed);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
-        for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
         return s;
     }
 
@@ -537,7 +546,6 @@ private:
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
     // The tree run dug along the line: its height against the snow around, how far it decides the ground, and how packed it is.
-    struct Dug { double height = 0, hold = 0, packed = 0; Surface snow = surfaces::groomed; };
     struct Run { Curve line, carved; double kicker; std::vector<double> hops; Surface snow; };
     Dug dugAt(double x, double y) const {
         for (const Run& r : run_) if (const Dug d = dugAt(r, x, y); d.hold > 0) return d;
@@ -557,6 +565,7 @@ private:
         d.height = dig_.across(out, slope, floor);
         d.hold = share * dig_.hold(out);
         d.packed = share * dig_.packed(out, slope);
+        d.trodden = share * dig_.trodden(out, slope, left);
         d.snow = r.snow;
         return d;
     }

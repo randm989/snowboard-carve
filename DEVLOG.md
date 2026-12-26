@@ -492,6 +492,7 @@ The designer rode the tree runs and said real ones only have banks at the turns,
 
 - Measuring the old runs showed why. Nearly every straight stretch was walled in, and the bends were 26 to 33 metres apart. Now there is a turn about every 15 metres, with a bank on its outside and open snow between.
 - Tighter turns at the old speed threw every scripted rider into the trees. Real tree runs are slow because the snow is chopped up, so these got chopped snow, and the turns could be ridden again.
+- The designer finds a real tree run by its depth: the line is packed down by everybody who rode it, and the snow beside it is untouched. The line now lies 25 cm below the powder, with a drawn edge. The firm snow goes on level under the powder, so leaving the line means sinking in, not climbing a wall. Lowering the ground alone hardly showed in the ink look; a dark stroke at the cut edge and a white rim above it did. One mistake: the powder was now deep enough for wells to form round the trees, and those dug dents into the packed line where a slow rider got stuck.
 - The camera now sits low and close behind the rider while there are trees on both sides. Its first version also dropped down on open runs with trees along one edge, which felt wrong at speed.
 
 ## Fifty runs and no more

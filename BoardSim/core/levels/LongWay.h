@@ -33,6 +33,7 @@ inline Layout longWay() {
     l.bankRight = {{0, 0.05}, {60, 0.14}, {980, 0.14}, {1060, 0}, {1430, 0}, {1500, 0.14}, {3100, 0.14}, {3200, 0.08}, {3400, 0.08}};
     l.woods = {{0, 0.35}, {110, 0.82}, {3100, 0.82}, {3250, 0.4}, {3400, 0.25}};
     l.besides = 1;
+    l.beside = surfaces::untouched;
 
     // ---------- the ways beside it ----------
     l.ways = {
@@ -84,7 +85,7 @@ inline Layout longWay() {
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
     l.tabletop(2984, 3000, 12, 30, -30, 11, 3.0);
-    l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}};
+    l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
     l.rollers = {{2480, 5, 24, 0.2}};
 
