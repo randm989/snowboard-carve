@@ -1088,8 +1088,8 @@ private:
         return -1;
     }
     bool hangs(const Vec3& spot, double from) const {
-        const Vec3 at = course.fold.seen(spot) - me_.pos;
-        return at.x > from && at.x < 420 && at.z > 12 - 0.2 * at.x && at.z < 90;
+        const Vec3 seen = course.fold.seen(spot), at = seen - me_.pos;
+        return at.x > from && at.x < 420 && at.z > 12 - 0.2 * at.x && at.z < 90 && course.fold.seen(spot + Vec3{0, 0, 1}).z < seen.z - 0.8;
     }
     // Riding toward each other they pass quickly, so new ones keep coming, on top of those who are on the run anyway.
     void crowdAbove() {
