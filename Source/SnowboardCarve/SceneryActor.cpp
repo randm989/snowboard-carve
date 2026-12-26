@@ -714,10 +714,10 @@ void AScenery::AddTrees(const board::Course& Course)
 	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
 	// Most trees in sight are hundreds of metres off, and even the simplest shape of a model has some 300 triangles. So each stands
 	// there twice, as the model and as a few plain cones, and the graphics chip picks one by the tree's own distance. (A draw distance
-	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) On land that folds a tree
-	// can come close from any side, so there it is always the model.
+	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) Where a fold can bring
+	// far land close by, it is always the model.
 	constexpr int32 Swap = 30000, Never = 1000000; // cm
-	const bool bPlain = Course.fold.still() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
+	const bool bPlain = Course.fold.keepsAway() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
 	TArray<TArray<FTransform>> Places;
 	Places.SetNum(Kinds.Num());
 	for (const board::TreePlace& Tree : Around->trees)

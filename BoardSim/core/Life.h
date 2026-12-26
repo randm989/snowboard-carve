@@ -1221,11 +1221,17 @@ private:
         face(a, b, c, n, tone);
         face(a, b, c, n * -1, tone);
     }
+    // How finely a lump thrown up by a blast is worth drawing, by how large it is in the picture, or -1 for not at all. There are hundreds,
+    // and all of them go to the graphics chip anew for each picture.
+    int fineness(const Vec3& at, double radius) const {
+        const double looks = radius / std::max(1.0, length(at - rider_));
+        return looks > 0.030 ? 2 : looks > 0.010 ? 1 : looks > 0.002 ? 0 : -1;
+    }
     // A round body along f with u up. `rough` other than 0 breaks it up like a lump of snow.
     void blob(const Vec3& at, const Vec3& f, const Vec3& u, const Vec3& half, double above, double below, int rough = 0, int fine = 1) {
         const Vec3 r = cross(u, f);
         const size_t first = mesh.vertices.size();
-        const int around = 6 * fine, rings = 4 * fine;
+        const int around = fine > 0 ? 6 * fine : 5, rings = fine > 0 ? 4 * fine : 3;
         const auto point = [&](int k, int i) {
             const double a = k * pi / rings, b = (i % around + (k % 2) * 0.5) * 2 * pi / around;
             const double s = rough ? 0.78 + 0.4 * chance(rough, k, k == 0 || k == rings ? 0 : i % around) : 1;
@@ -1520,8 +1526,10 @@ private:
             if (away(c.x, c.y, rider_) > 150) continue;
             if (course.blown(i)) {
                 for (const Blasts::Lump& l : blasts->litter(i)) {
+                    const int fine = std::min(1, fineness(l.pos, l.radius));
+                    if (fine < 0) continue;
                     const double turn = l.look * 0.7;
-                    blob(l.pos, {std::cos(turn), std::sin(turn), 0}, {0, 0, 1}, {l.radius, l.radius * 0.8, l.radius * 0.65}, l.black ? 0.12 : 0.93, l.black ? 0.05 : 0.80, l.look);
+                    blob(l.pos, {std::cos(turn), std::sin(turn), 0}, {0, 0, 1}, {l.radius, l.radius * 0.8, l.radius * 0.65}, l.black ? 0.12 : 0.93, l.black ? 0.05 : 0.80, l.look, fine);
                 }
                 continue;
             }
@@ -1545,10 +1553,12 @@ private:
                 blob(tip + up * (0.25 + 0.05 * std::sin(9 * clock_)), {1, 0, 0}, up, {0.09, 0.09, 0.16}, 0.45, 0.4, 11);  // its smoke
             }
         }
-        for (const Blasts::Puff& p : blasts->puffs) if (const double r = p.size(); r > 0.03) blob(p.pos, {1, 0, 0}, {0, 0, 1}, {r, r, r * 0.92}, 0.95, 0.70, p.look, 2);
+        for (const Blasts::Puff& p : blasts->puffs) if (const double r = p.size(); r > 0.03) blob(p.pos, {1, 0, 0}, {0, 0, 1}, {r, r, r * 0.92}, 0.95, 0.70, p.look, std::max(0, fineness(p.pos, r)));
         for (const Blasts::Block& b : blasts->blocks) {
+            const int fine = fineness(b.pos, b.radius);
+            if (fine < 0) continue;
             const Vec3 f{std::cos(b.turn), 0.3 * std::sin(b.turn), std::sin(b.turn)}, along = f * (1 / length(f)), u = cross(Vec3{0, 1, 0}, along);
-            blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, 2);
+            blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, fine);
         }
     }
 

@@ -41,6 +41,9 @@ public:
         folds_ = std::move(folds);
         heaves_ = std::move(heaves);
         half_ = half;
+        keepsAway_ = true;
+        for (const Fold& f : folds_) for (double x = first; x < length + 1300; x += step / 2) keepsAway_ = keepsAway_ && f.rise(x) == 0 && f.turn(x) == 0 && f.curl(x) == 0;
+        rows_.clear();
         if (still()) return;
         for (double x = first; x < length + 1300; x += step) line_.push_back(line(x));
         if (empty()) return;
@@ -55,6 +58,20 @@ public:
     bool empty() const { return folds_.empty(); }                       // no land without end that bends,
     bool still() const { return folds_.empty() && heaves_.empty(); }    // and nothing on the hill ever moves
     double half() const { return half_; }
+    // Whether far land stays as far as it lies at rest, so that a host can draw it plainer. Rolling about the line keeps every
+    // distance to somebody on it. Any other bend can bring land from far off close by.
+    bool keepsAway() const { return keepsAway_; }
+    // Whether any land between x0 and x1 is seen elsewhere than it lies, by the last `rows`. What isn't can be left out when it is out of sight.
+    bool bent(double x0, double x1) const {
+        if (rows_.empty()) return false;
+        const auto place = [&](double x) { return std::max(0, std::min(count - 1, int(std::floor((x - rows_[0].rest.x) / step)))); };
+        for (int i = place(x0), last = std::min(count - 1, place(x1) + 1); i <= last; ++i) {
+            const Row& r = rows_[size_t(i)];
+            if (length(r.seen - r.rest) > 0.05 || length(r.turned.v) > 1e-4 || std::fabs(r.curl) > 1e-6 || std::fabs(r.roll) > 1e-4) return true;
+            for (const Lift& l : r.missing) if (std::fabs(l.up) + std::fabs(l.lean) * half_ > 0.05) return true;
+        }
+        return false;
+    }
 
     // What heaves make of the snow at one place down the hill: how much higher it is, and how much it leans, rise over run.
     struct Lift {
@@ -179,6 +196,7 @@ private:
     std::vector<Fold> folds_;
     std::vector<Heave> heaves_;
     double half_ = 16;
+    bool keepsAway_ = true;
     std::vector<Vec3> line_;    // the middle of the hill, every `step`
     std::vector<Felt> felt_;    // for the middle of the hill, every metre
     mutable std::vector<Row> rows_;  // the last ones asked for

@@ -49,6 +49,7 @@ private:
 	const board::Snow* Under = nullptr; // set by Update, until drawn
 	TArray<FVector> Points, Normals;
 	TArray<FColor> Colors;
+	int32 Idle = 0; // frames that most of them have not been needed
 
 	UPROPERTY() TObjectPtr<AScenery> Scenery;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Mesh;
