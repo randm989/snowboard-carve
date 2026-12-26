@@ -1086,7 +1086,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Input Given = RideInput.ForRide();
 		Helper.level = Ui.control();
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
-		Hands = Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
+		Hands = Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds) : Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Missions->prepare(Sim.tune, Sim.s);
 		Sim.step(Input, Ground, Hill, OwnSeconds);
@@ -1258,6 +1258,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
 	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
 	{
+		Animator.glances = Missions->glances(Animator.glance);
 		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));

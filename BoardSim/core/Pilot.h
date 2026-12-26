@@ -60,6 +60,7 @@ public:
         phase_ = random() * 6.28;
         for (const Feature& f : c.features) things_.push_back(&f);
         for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
+        if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood
         std::sort(things_.begin(), things_.end(), [](const Feature* a, const Feature* b) { return a->x0 < b->x0; });
         for (const Feature* f : things_) longest_ = std::max(longest_, f->x1 - f->x0);
     }
@@ -326,7 +327,7 @@ private:
         if (braking_) {
             // The side that also bends the way it wants to go. Change sides only for a real reason: at speed, one that
             // is still there further ahead. Following every swing of its own path, it would never get the board across.
-            if (bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
+            if (!(halt && v_ < 9) && bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
             const double k = clamp(across_ * side_ / 0.6, 0, 1);
             if (across_ * side_ > -0.1) {
                 edge = side_ * (0.177 + (tilt - 0.177) * k);

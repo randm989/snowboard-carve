@@ -76,6 +76,8 @@ public:
     bool shaped = true;       // see Trials.h; false: the body carves as it did before it was measured against real riders
     bool looseAtOnce = true;  // see Trials.h; false: a fall starts as a Figure, and the body goes loose as it comes down
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
+    bool glances = false;  // somebody who fell sits up, stays there and looks at `glance`, a place in the world
+    Vec3 glance;
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
     void reset() {
@@ -102,6 +104,8 @@ public:
         const bool climbing = s.rising && s.fall != board::Fall::None && (doll_.awake || up_ == Up::Crawling);
         const bool landing = limp && !looseAtOnce && fallTime_ >= 0 && riseTime_ < 0;  // too soon, the body is not loose yet
         if (s.rising && !climbing && !landing) rising = true;  // seen from afar, without a loose body: by the numbers
+        const bool sits = glances && s.fall != board::Fall::None && !s.rising;
+        if (sits) { rising = true; side_ = -1; }
         board::State upright = s;  // what a rider getting up is aiming for
         if (rising) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) { upright = stoodUp(s, 1 - smooth((upTime_ - onFeet) / (hops - onFeet))); upright.load = s.load; }  // just as the ride will set off, or the body would jump into it
@@ -116,9 +120,15 @@ public:
                 doll_.awake = false;
             }
             riseTime_ += dt;
-            if (resting) riseTime_ = std::min(riseTime_, 0.65);
+            if (resting || sits) riseTime_ = std::min(riseTime_, 0.65);
             now_ = rise(riseTime_, wanted);
             if (resting) for (int i = 0; i < figureSize; ++i) numbers(now_)[i] += numbers(manner)[i];
+            if (sits) {
+                const Vec3 to = unit(glance - s.pos - s.up * 0.7);
+                const double round = std::atan2(dot(to, s.heading), dot(to, cross(s.up, s.heading))), seen = smooth(riseTime_ / 0.65);
+                now_.headTurn += (clamp(std::remainder((face > 0 ? round : round + pi) - now_.hipsTurn - now_.chestTurn, 2 * pi), -1.3, 1.3) - now_.headTurn) * seen;
+                now_.headForward += (0.05 - now_.hipsForward - now_.chestForward - now_.headForward) * 0.7 * seen;
+            }
             grounded_ = true;
             snapTo(now_);
         } else if (climbing) {
@@ -1446,7 +1456,8 @@ private:
         f.chestForward += 0.05 * calm * std::sin(clock_ * 2.6);
         const double look = smooth((still_ - 0.9) / 0.6);
         f.headForward += ((onBack < 0 ? -0.65 : 0.55) - f.headForward) * look;
-        f.headTurn += (0.5 * std::sin((still_ - 0.9) * 1.3) - f.headTurn) * look;
+        const double turn = 0.5 * std::sin((still_ - 0.9) * 1.3);
+        f.headTurn += (turn - f.headTurn) * look;
 
         if (s.rising) {
             // Long and firm, to turn over as one, hands by the chest.
