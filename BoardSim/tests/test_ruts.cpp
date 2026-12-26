@@ -146,8 +146,8 @@ int main() {
     {   // Nothing stays on a halfpipe's walls, and the floor between them keeps tracks as ever.
         const Course p(CourseId::BigPark);
         double wall = 0;
-        while (wall < 9 && p.sample(440, wall).normal.z > 0.6) wall += 0.05;
-        const Ground side = p.sample(440, wall), floor = p.sample(440, 0);
+        while (wall < 9 && p.sample(617, wall).normal.z > 0.6) wall += 0.05;
+        const Ground side = p.sample(617, wall), floor = p.sample(617, 0);
         CHECK(side.surface.loose == 0 && side.surface.hold == 1 && !p.keepsTracks(side.point) && floor.surface.loose == 1 && p.keepsTracks(floor.point), "a pipe's wall is packed hard from %.1f m out, its floor is not", wall);
     }
     {   // Deep snow that somebody has packed is quicker, with nothing in the code that says so.

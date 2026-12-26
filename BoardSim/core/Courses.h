@@ -346,6 +346,7 @@ public:
         return found;
     }
 
+    const std::vector<Table>& tables() const { return l_.tables; }
     // Topmost feature at a spot, or -1.
     int featureAt(double x, double y) const {
         int found = -1;
