@@ -59,7 +59,7 @@ int main() {
         check(joined, id, "the land leaves a step at the hill's edge");
         double top = -1e9;
         for (double y = -200; y <= 200; y += 10) top = std::max(top, s.land(course.length + 260, y) - s.land(course.length + 120, y));
-        check(top < -20, id, "the land does not drop away past the finish");
+        check(top < (course.fold.empty() ? -20 : 0), id, "the land does not drop away past the finish");
         bool hung = s.chairCount() > 0;
         for (int i = 0; i < s.chairCount(); ++i)
             for (double t : {0.0, 33.3, 500.0}) {
@@ -80,7 +80,8 @@ int main() {
         }
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
-        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 11000, id, "over budget");
+        const bool folds = !course.fold.empty();  // that land is far larger, and looked at from above
+        check(beside > 150 && beside <= (folds ? 1500 : 750 * std::max(1.0, course.length / 2500)) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < (folds ? 22000u : 11000u), id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

@@ -1110,7 +1110,7 @@ public:
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
                     const double tx = x + cell * chance(a, b + 100), off = course.halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
                     if (byLift(tx, ty, 3)) continue;
-                    if (off > hillSide + 154) continue;
+                    if (off > hillSide + (course.fold.empty() ? 154 : 48)) continue;  // on land that folds clothe() goes on from there
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
                     if (chance(a, b + 300) > wooded(countryAt(tx, ty), tx, off - hillSide, ty > 0) * (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
