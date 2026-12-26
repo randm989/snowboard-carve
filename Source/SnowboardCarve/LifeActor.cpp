@@ -4,6 +4,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
 #include "Sound/SoundBase.h"
@@ -16,6 +17,7 @@ ALife::ALife()
 	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->ComponentTags.Add(TEXT("life")); // for RideMeasure.h
 }
 
 void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blasts& Blasts)
@@ -69,6 +71,7 @@ void ALife::Restart(const board::State& State)
 
 void ALife::Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume)
 {
+	const FTimedWork Timed(EWork::Life);
 	if (!Life)
 	{
 		return;
@@ -90,6 +93,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 
 void ALife::Tick(float DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Life);
 	Super::Tick(DeltaSeconds);
 	if (Life && Under)
 	{

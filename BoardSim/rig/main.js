@@ -501,6 +501,7 @@ function readInput(dt) {
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 1, 2, 3].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
+  sim.hands(...[12, 13].map((key, i) => +(keys.has(ui.settings.keys[key]) || !!pad?.buttons[4 + i]?.pressed)));
   return { lean, left, right, twist, fore, feet: front };
 }
 // The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks

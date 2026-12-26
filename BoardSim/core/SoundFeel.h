@@ -10,7 +10,7 @@
 // Deep snow has a sound of its own, which takes over from gliding and holding. Snow packing down
 // under a board that goes deeper is Sinking, and a tail swung round the front foot is Sweeping.
 // Wind and Rush are the air going past, low and then higher up, and grow with speed all the way. They
-// step back for a warning, and a little for a held edge.
+// step back for a warning, and a little for a held edge. A hand dragged through a carve is a quiet Dragging.
 // In the air only the wind is left, and it opens up. In a fall the board and the body are heard only while they are
 // on the snow: the host says so with touch(). Hands, knees and the ends of the board are each heard
 // as they come down on it, in a tumble as well as on the way up again.
@@ -116,6 +116,8 @@ public:
             // Turning faster than the ride is curving: that is the leg swinging the tail over the snow.
             const double swung = std::fabs(s.yawRate - s.sideForce * 9.81 / std::max(2.0, speed));
             want[Sweeping] = snow * rise(swung, 1.4, 4.5);
+            // A glove trailing through the snow, or over something hard.
+            want[Dragging] = 0.45 * s.handDown * rise(speed, 1, 12);
             want[Hard] = solid * moving * (0.35 + 0.65 * std::max(s.skid, rise(std::fabs(s.edge), 0, 0.3)));
 
             // Which way the rider is out of balance: past the lean the ground supports, or short of it.

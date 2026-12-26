@@ -40,6 +40,10 @@ struct Input {
     double fore = 0;   // left stick up and down, -1..1: 1 leans over the end that leads, -1 sits back from it
     bool jump = false; // held, the rider gets down for a jump and a twist winds up the body; let go, both come undone
     double feet = 0;   // right stick up and down, -1..1: 1 presses the foot at the leading end down and lifts the other, -1 the reverse
+    // The rider's own hands, each held out on its side while this is set. The one on the side they lean to reaches the
+    // snow and drags on it; in the air each takes hold of the board on its side, which changes nothing about the jump.
+    // Riders stand turned toward where they go, so the left hand is on the left of the way in either stance, and riding switch too.
+    bool handLeft = false, handRight = false;
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -235,6 +239,15 @@ struct Tuning {
     double lipRoll = 0.6;         // the same to the side, less, or a wobble at the lip throws beginners over by the landing
     double lipMost = 0.5;         // the most of that, rad/s
     double landsUpTo = 1.2;       // how far off the snow's own tilt the board can come down and still have the feet under the body, rad
+    // A hand on the snow. It can push up but not pull, so it holds a rider who leans too far, and does nothing for one
+    // thrown the other way.
+    double handTime = 0.10;       // how long it takes to put one out or take it back, s
+    double handFrom = 0.42;       // lean from which it can reach the snow, with all its weight on it from handAll on, rad
+    double handAll = 0.62;
+    double handHolds = 0.22;      // how much more they absorb on that side, in g
+    double handSinks = 2.0;       // how much less soft snow bears it, for each m deep
+    double handLean = 0.10;       // how much further they dare to lean on it at a full stick, rad
+    double handDrag = 0.03;       // what it slows them, in g
     // Soft snow. Planing is what 0.36 m^2 of base gets from throwing 130 kg/m^3 of snow downward,
     // with a rider of 80 kg. The rest is chosen for feel.
     double bearing = 1.0;         // load that sinks the board half way through soft snow, in g
@@ -282,6 +295,8 @@ struct State {
     double shifty = 0;        // how far the board is turned against the shoulders in the air, rad, positive right
     double tuck = 0;          // how far the feet have tipped it there, rad, positive nose down
     double armsFore = 0, armsSide = 0;  // how fast circling arms are tipping the rider, rad/s, toward the nose and to the right
+    double handLeft = 0, handRight = 0;  // how far each of the rider's own hands is held out, for the snow or for the board, 0 to 1
+    double handDown = 0;      // how much of its weight the one on the side they lean to has on the snow, 0 to 1
     double overFore = 0, overSide = 0;  // the same from going over at the lip, which nothing stops
     bool hopped = false;      // the current or last time in the air began with the legs, not only with the ground
     double spun = 0;          // how far the board has turned since it last left the ground, kept after landing, rad, positive right
@@ -341,6 +356,12 @@ public:
         return smooth((which * s.travel * (tune.feetShift * s.feet + tune.bodyShift * s.pitchTarget / tune.maxFore) - 0.2) / 0.7);
     }
 
+    // How much weight the hand on the side they lean to has on the snow, 0 to 1. The other one is up in the air.
+    static double handOn(const State& s, const Tuning& tune) {
+        if (s.airborne || s.fall != Fall::None) return 0;
+        return (s.lean * s.travel > 0 ? s.handRight : s.handLeft) * smooth((std::fabs(s.lean) - tune.handFrom) / (tune.handAll - tune.handFrom));
+    }
+
     // Call at a fixed rate; 1/120 s is the intended step.
     void step(const Input& in, const Ground& g, double dt) {
         const int sub = 2;
@@ -385,7 +406,7 @@ private:
         if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
         const double w = smooth(2 * s.steady);
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0)};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0), in.handLeft, in.handRight};
     }
 
     // `dt` is in the ride's own time and `real` by the clock, for what the rider's body does.
@@ -435,6 +456,7 @@ private:
         const double load = s.load;
         const double hit = std::fabs(load / tune.gravity - std::max(0.0, -dot(ground.down, n))) - tune.graceHit;
         s.grace = clamp(s.grace + std::max(0.0, hit) * 5 * real - real / tune.graceTime, 0, 1);
+        if (s.fall != Fall::None) s.handLeft = s.handRight = s.handDown = 0;
         if (s.fall != Fall::None) { slide(downhill, load, ground, n, dt); return; }
         if (load > tune.legLimit * tune.gravity) { s.fall = Fall::Crumpled; return; }
 
@@ -451,6 +473,7 @@ private:
 
         // Feet.
         moveFeet(in, real);
+        moveHands(in, real);
         const double tilt = std::fabs(s.edge);
         const double engaged = smooth(tilt / 0.35);
 
@@ -482,7 +505,8 @@ private:
         const double sideAcc = -grip * load * std::tanh(vLat / tune.slipScale);
         const double wading = sinkIn(under, load, vLong, dt);
         const double baseAcc = -((under.glide + under.hold * tune.edgeDrag * std::sin(tilt)) * load + wading) * std::tanh(vLong / 0.1);
-        const double alongAcc = baseAcc - tune.airDrag * speed * vLong;
+        const double leans = s.handDown * load / (1 + tune.handSinks * under.depth);  // on the hand, as far as the snow bears it
+        const double alongAcc = baseAcc - tune.airDrag * speed * vLong - tune.handDrag * leans * std::tanh(vLong / 0.1);
         s.catching = ((leading && grip > 0.6) || heap > 0.15) && std::fabs(vLat) > 0.25;
         s.catchImpulse *= std::exp(-dt / 0.8);
         if (s.catching) s.catchImpulse -= sideAcc * dt;
@@ -536,8 +560,9 @@ private:
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
         const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
         const double limit = pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * absorbs * tune.gravity / tune.comHeight;
+        const double props = tune.handHolds * std::min(leans, tune.gravity) / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
-                                    -limit, limit);
+                                    -limit - (s.lean > 0 ? props : 0), limit + (s.lean < 0 ? props : 0));
         // With footing the body swings about planted feet. Without it the feet shoot out and
         // the body spins about its own middle, which has far less inertia.
         const double inertia = tune.bodyInertia + (1 - tune.bodyInertia) * footing;
@@ -548,7 +573,7 @@ private:
         s.sideForce = sideAcc / tune.gravity;
         s.push += (s.sideForce - s.push) * (1 - std::exp(-real / 0.25));
         s.balancedLean = std::atan2(sideAcc, load) + perch;
-        s.strain = std::fabs(tipping) / limit;
+        s.strain = std::fabs(tipping) / (limit + (tipping * s.lean > 0 ? props : 0));
         s.slip = vLat;
 
         // Motion.
@@ -604,8 +629,15 @@ private:
         return goes * dt;
     }
 
+    void moveHands(const Input& in, double dt) {
+        const double get = tune.handHolds > 0 ? 1 - std::exp(-dt / tune.handTime) : 0;
+        s.handLeft += (in.handLeft - s.handLeft) * get;
+        s.handRight += (in.handRight - s.handRight) * get;
+        s.handDown = handOn(s, tune);
+    }
+
     void moveBody(const Input& in, double footing, double dt) {
-        const double asked = clamp(in.lean, -1, 1) * s.travel * tune.maxLean;
+        const double asked = clamp(in.lean, -1, 1) * s.travel * (tune.maxLean + tune.handLean * s.handDown);
         const double off = asked - s.balancedLean, room = tune.graceRoom;
         const double wanted = asked - (off - clamp(off, -room, room)) * tune.graceHelp * tune.assist * eased();
         const double across = follow(s.leanGoes, wanted - s.leanTarget, tune.leanSpeed, tune.getsGoing, dt * tune.quickLean);
@@ -826,12 +858,13 @@ private:
         s.airTime += real;
         s.vel = s.vel + (gravity - s.vel * (tune.airDrag * length(s.vel))) * dt;
         s.pos = s.pos + s.vel * dt;
-        if (s.fall != Fall::None) return;
+        if (s.fall != Fall::None) { s.handLeft = s.handRight = s.handDown = 0; return; }
         // They can get down for the next jump already, but there is nothing to push or to turn against.
         s.coil += ((in.jump ? 1 : 0) - s.coil) * (1 - std::exp(-real / tune.jumpDown));
         if (!in.jump) s.wind *= std::exp(-real / tune.jumpDown);
         if (s.coil < 0.01) s.coil = 0;
         moveFeet(in, real);
+        moveHands(in, real);
         moveBody(in, 0, real);
         s.leanRate += clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate, -tune.airControl, tune.airControl) * real;
         s.lean += s.leanRate * real;

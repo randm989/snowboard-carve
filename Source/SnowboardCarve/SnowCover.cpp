@@ -5,6 +5,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 
 #include <cmath>
 
@@ -44,6 +45,7 @@ ASnowCover::ASnowCover()
 	Patch->SetupAttachment(RootComponent);
 	Patch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Patch->SetCastShadow(false);
+	Patch->ComponentTags.Add(TEXT("patch")); // for RideMeasure.h
 	Swell = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Swell"));
 	Swell->SetupAttachment(RootComponent);
 	Swell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -53,6 +55,7 @@ ASnowCover::ASnowCover()
 	Spray->SetupAttachment(RootComponent);
 	Spray->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Spray->SetCastShadow(false);
+	Spray->ComponentTags.Add(TEXT("spray"));
 }
 
 void ASnowCover::BeginPlay()
@@ -162,11 +165,13 @@ void ASnowCover::Restart(const board::State& State)
 
 void ASnowCover::Step(const board::State& State, const board::Tuning& Ride, const board::Ground& Ground, const board::Course& Course, double DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Snow);
 	Snow.step(State, Ride, Ground, Course, DeltaSeconds);
 }
 
 void ASnowCover::Tumble(const rider::Animator& Animator, const board::State& State, const board::Course& Course, double DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Snow);
 	rider::tumble(Animator, State, Course, Snow, DeltaSeconds);
 }
 
@@ -189,6 +194,7 @@ void ASnowCover::Cake(UMeshComponent* Figure, rider::Caked& Caked, const rider::
 
 void ASnowCover::Draw(const board::State& State, const board::Course& Course, const FVector& Eye, const std::vector<board::Grain>& Haze)
 {
+	const FTimedWork Timed(EWork::DrawSnow);
 	SendTrack();
 	// More of it lies ahead of the rider, where the camera looks.
 	const double Ahead = 1.4 / FMath::Max(3.0, board::length(State.vel));

@@ -58,6 +58,8 @@ public:
 	void AskHours(double InHours) { AskedHours = InHours; }
 	/** For filming: this time of day and no other, on a course whose light never changes too. */
 	void HoldHours(double InHours);
+	/** For RideMeasure.h: the picture without live shadows, or without ink. */
+	void ShowForMeasure(bool bShadows, bool bInk);
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
 	/** The clock of the chairs, once a frame. While the player sits in one they move every frame, else on twos. */
