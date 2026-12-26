@@ -70,10 +70,10 @@ float2 Mountainside(TEX, float2 at, float down, float fall, float turned, float 
 	float top = frac(at.x + 0.05 * sin(turned * 40.0)) - 0.5; // one summit, a little to one side
 	float big = NOISE(float2(at.x * 3.0, turned + 0.17)).r;
 	float4 rough = NOISE(float2(at.x * 17.0, turned + 0.57));
-	float crest = -down * fall * 1.05 - 0.02 + up * (0.06 + 0.13 * exp(-top * top * 60.0) + 0.05 * (big - 0.5)) + 0.006 * (rough.r - 0.5);
+	float crest = -down * fall * 1.05 - 0.02 + up * (0.10 + 0.20 * exp(-top * top * 60.0) + 0.05 * (big - 0.5)) + 0.006 * (rough.r - 0.5);
 	float under = crest - at.y;
 	// Firs stand on it, thick low down and none near the top. Each is a dab in a cell of its own.
-	float high = smoothstep(0.05, 0.01, under) * up;
+	float high = smoothstep(0.11, 0.01, under) * up;
 	float2 cell = float2(at.x * 480.0, under * 46.0), i = floor(cell);
 	cell.y += 0.37 * i.x; // no two columns stand level
 	i = floor(cell);
