@@ -293,6 +293,9 @@ void URideSoundPlayer::Step(const board::State& State, const board::Surface& Und
 void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMenu, bool bWait, double DeltaSeconds)
 {
 	const FTimedWork Timed(EWork::Sound);
+	// While a line of a scene is heard, the hill and the wind make room for it. What the board tells the rider stays as it is.
+	const bool bTold = Telling.IsValid() && Telling->IsPlaying() && !bInMenu;
+	MakesRoom = FMath::Lerp(bTold ? 1.0f : 0.0f, MakesRoom, FMath::Exp(-static_cast<float>(DeltaSeconds) / (bTold ? 0.12f : 0.5f)));
 	PlayAround(State, bInMenu, DeltaSeconds);
 	PlayMusic(State, Music, bInMenu, bWait, DeltaSeconds);
 	const float Volume = bInMenu ? 0.0f : GetVolume();
@@ -300,8 +303,8 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 	{
 		if (UAudioComponent* Loop = Loops[Index])
 		{
-			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * Volume);
 			const bool bAir = Index == board::SoundFeel::Wind || Index == board::SoundFeel::Rush;
+			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * (bAir ? 1.0f - 0.5f * MakesRoom : 1.0f) * Volume);
 			Loop->SetPitchMultiplier(static_cast<float>(bAir ? Feel.windPitch : Feel.pitch));
 			const float Share = Around ? static_cast<float>(Around->space.send(static_cast<board::SoundFeel::Loop>(Index))) : 0.0f;
 			if (FMath::Abs(Share - Shares[Index]) > 0.01f)
@@ -415,7 +418,7 @@ void URideSoundPlayer::PlayMusic(const board::State& State, double Wanted, bool 
 	}
 	if (Tune)
 	{
-		Tune->SetVolumeMultiplier(static_cast<float>(Tunes.level * board::Music::gain) * GetDefault<URideSound>()->Tunes * GetVolume());
+		Tune->SetVolumeMultiplier(static_cast<float>(Tunes.level * board::Music::gain) * GetDefault<URideSound>()->Tunes * GetVolume() * (1.0f - 0.5f * MakesRoom));
 	}
 }
 
@@ -425,7 +428,7 @@ void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, doubl
 	{
 		return;
 	}
-	const float Volume = GetVolume();
+	const float Volume = GetVolume() * (1.0f - 0.65f * MakesRoom);
 	Around->setLight(Scenery->GetDaylight());
 	Around->update(State, Feel, Scenery->GetLiftSeconds(), bInMenu, DeltaSeconds);
 	if (Answers)
