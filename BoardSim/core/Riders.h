@@ -60,14 +60,18 @@ struct Part {
     int trail = -1;        // on the mountain, the line they ride
     bool waits = false;    // sits where they are put and stays there
     bool stands = false;   // and stands there, for one who waits
+    bool eager = false;    // sets off when told to, even in front of somebody who comes down
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     double edge = 0;       // m to the right of the middle to pull over to, or 0. Unlike `aside` it is taken up at once
     bool lies = false;     // stays down after a fall, and `eyes` are for whoever is down or stands
     bool gazes = false;    // looks at `eyes`, whoever comes by
     Vec3 eyes;
+    Vec3 faces;            // or stands with their chest that way, at once, for a scene
+    bool afoot = false;    // out of their bindings, with no board
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     int scarf = -1;        // from Scarves.h, or none
+    int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
     bool helps = false;    // a friend, who comes to help the player up. Not somebody to race or to catch
     // In the middle of a lesson (School.h) their time goes slower than everybody else's, but for the move they are learning.
     double pace = 1;
@@ -96,6 +100,7 @@ public:
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
+    bool ones = false;    // people move on ones, smoothly, and not on twos like a drawn film. The host sets it, from GameUi::ones
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
 
@@ -171,6 +176,9 @@ public:
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         course.swell = {};  // a scene may have been left with the snow up
+        course.slide = {};
+        course.gem = {};
+        course.cabin.inside = false; course.cabin.real = 0;
         people_.clear();
         leaving_.clear();
         seen_.clear();
@@ -239,8 +247,34 @@ public:
         p->wantsStop = p->flying = false;
         steerWith(*p);
     }
+    // Stood somewhere, facing somewhere, between two pictures of a scene.
+    void put(int id, const Vec3& at, const Vec3& faces) {
+        Person* p = find(id);
+        if (!p || !p->part) return;
+        p->part->waits = p->part->stands = true;
+        p->part->faces = faces;
+        p->sim.s.pos = at;
+        p->sim.s.heading = standing(faces, p->animator.goofy);
+        settle(*p, false);
+        p->animator.reset();  // or their scarf would come flying after them
+        p->look = 0;
+    }
+    // Which way the board, or the feet, point for a chest that faces `way`.
+    static Vec3 standing(const Vec3& way, bool goofy) { return Vec3{way.y, -way.x, 0} * ((goofy ? -1 : 1) / std::max(1e-6, flat(way))); }
+    // Gone from the hill, while nobody sees it.
+    void dismiss(int id) { people_.erase(std::remove_if(people_.begin(), people_.end(), [id](const auto& p) { return p->id == id; }), people_.end()); }
     // Already on the way, at this speed.
     void hurry(int id, double speed) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.heading * (speed * ridePace); }
+    // Comes to a stop within a few steps of the board, and stands there: a little of it, for one step.
+    void drawUp(int id, double dt) {
+        Person* p = find(id);
+        if (!p || !p->part || p->doing != Doing::Ride) return;
+        p->sim.s.vel = p->sim.s.vel * std::exp(-drawnUp * dt);
+        if (length(p->sim.s.vel) < 0.35 && p->sim.s.fall == Fall::None) { p->part->waits = p->part->stands = true; settle(*p, false); }
+    }
+    static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
+    // Throws an arm up, for a scene.
+    void raiseArm(int id) { if (Person* p = find(id)) p->waveTime = 1.8; }
     // Somebody goes down, for a scene.
     void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
     // Whoever has that id, or null once they are gone.
@@ -345,6 +379,8 @@ public:
             const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
+            p.animator.afoot = p.part && p.part->afoot;
+            p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             if (p.doing == Doing::Help) lendHands(p, dt);
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
@@ -455,9 +491,9 @@ private:
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
-        case CourseId::GoatPath: case CourseId::Knuckles: return 0.85;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: return 0.95;
-        case CourseId::TreeRun: return 0.85;
+        case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -468,7 +504,7 @@ private:
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
@@ -799,7 +835,7 @@ private:
                 p.met = true;
             } else p.met = false;
             if (p.nature.show > 0.6 && away < 25 && p.popWait > 1.5) p.popWait = 1.5 * p.random();
-            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
+            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && !(p.part && p.part->gazes) && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
         }
     }
 
@@ -1275,7 +1311,7 @@ private:
         if (p.pupil) if (const Person* t = find(p.leader); t && t->doing != Doing::Ride && t->sim.s.pos.x - p.sim.s.pos.x < 18 && p.wait < 0.5) p.wait = 0.5 + p.random();
         if (p.wait > 0) return;
         // Nobody sets off in front of somebody coming down.
-        for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
+        if (!p.part || !p.part->eager) for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
         p.waited = false;
         p.animator.resting = false;
         tell(Event::SetOff, p);

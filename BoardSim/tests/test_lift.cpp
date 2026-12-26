@@ -100,6 +100,7 @@ int main() {
         if (levels[k].id == CourseId::Mountain) continue;
         all.push_back(std::make_unique<Course>(levels[k].id));
         const Course& c = *all.back();
+        if (c.remote()) { CHECK(c.lifts().empty(), "%s: no lift this deep in the woods", levels[k].key); continue; }
         const Lift& l = c.lifts().at(0);
         const char* name = levels[k].key;
         if (!l.open) {

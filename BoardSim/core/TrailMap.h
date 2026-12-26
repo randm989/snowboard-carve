@@ -63,7 +63,8 @@ public:
 
     // Where each level has its run on the picture, from its start down. They are hills of their own, but the map makes one
     // resort of them. They are drawn longer than they are, or a short one would be a dot, with bends like those of their Layout::route. The
-    // last two belong to no mountain, so they hang in the sky. A new level needs a line here. Empty for The Mountain.
+    // last two belong to no mountain, so they hang in the sky. A new level needs a line here. Empty for The Mountain
+    // and for those only a story mission rides.
     static const std::vector<Spot>& site(CourseId id) {
         static const std::vector<std::pair<CourseId, std::vector<Spot>>> all = [] {
             std::vector<std::pair<CourseId, std::vector<Spot>>> rough = {

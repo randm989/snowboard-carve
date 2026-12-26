@@ -62,7 +62,7 @@ int main() {
     bool inside = true;
     for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 90 && at.y < TrailMap::height; }
     CHECK(inside, "every way down lies on the painting");
-    for (const Level& l : levels) if (l.id != CourseId::Mountain) {
+    for (const Level& l : levels) if (l.id != CourseId::Mountain && !l.story) {
         bool lies = TrailMap::site(l.id).size() > 1;
         for (const TrailMap::Spot& p : TrailMap::site(l.id)) lies = lies && p.x > 40 && p.x < TrailMap::width - 5 && p.y > 62 && p.y < 700;
         CHECK(lies, "%s has its run on the painting", l.name);
@@ -103,7 +103,7 @@ int main() {
         do { listed.push_back(title.choosing()); tap(title, ui::Down); } while (title.choosing() != first && listed.size() < 200);
     }
     std::vector<std::string> ways;
-    for (const Level& l : levels) ways.push_back(l.name);
+    for (const Level& l : levels) if (!l.story) ways.push_back(l.name);
     for (size_t i = 1; i < m.drops().size(); ++i) ways.push_back(m.drops()[i].name);
     std::sort(listed.begin(), listed.end()); std::sort(ways.begin(), ways.end());
     CHECK(listed == ways, "all %zu levels and starts are on it, each once", ways.size());

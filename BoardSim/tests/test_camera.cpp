@@ -195,8 +195,8 @@ int main(int argc, char** argv) {
         }
         Reel reel{l.key, &c, {}};
         for (unsigned seed = 1; seed <= 4; ++seed) {
-            Pilot p(c, seed % 2 ? skills::intermediate : skills::expert, seed);
-            reel.takes.push_back(film(c, {0, c.startY, 0}, {1, 0, 0}, 2, 120, [&](const State& s) { return p(s, DT); }));
+            Pilot p(c, seed % 2 && l.id != CourseId::LostLine ? skills::intermediate : skills::expert, seed);
+            reel.takes.push_back(film(c, {0, c.startY, 0}, {1, 0, 0}, 2, l.id == CourseId::LostLine ? 85 : 120, [&](const State& s) { return p(s, DT); }));
         }
         if (report) for (const Take& t : reel.takes) std::printf("%s: %.0f s, to %.0f of %.0f m\n", l.key, double(t.states.size()) * DT, t.states.back().pos.x, c.length);
         reels.push_back(std::move(reel));

@@ -1,0 +1,109 @@
+# Late in the campaign. They get rid of the thing they found, or think they do. Every line is a placeholder until there is a script.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# Rook has lost his nerve, Isa keeps everybody moving, Bram has been worried from the start and was right, Pip is Pip.
+
+scene before live=yes
+fade in over=0.8
+shot on=rider around=35 up=9 away=12 fov=46 y=-0.05
+move over=7 around=20 away=9
+title Good Riddance
+wait 3.4
+shot on=Rook around=15 up=2 away=3.4 y=0.05
+Rook (annoyed): Okay, I'm just gonna say it. I don't want this thing anymore.
+shot on=Isa around=-12 up=2 away=3.4 y=0.05
+Isa: You wanted to sell it. That was your whole plan.
+shot on=Rook around=15 up=2 away=3.4 y=0.05
+Rook (annoyed): I tried, remember? Nobody should have this. Come on, you two. Give it here.
+shot on=Bram around=12 up=2 away=3.4 y=0.05
+Bram (worried): I don't think you can just throw it away. It's not a soda can.
+shot on=Rook around=-80 up=7 away=8 fov=46 y=-0.3
+Rook: Watch me.
+act throw
+wait landed
+wait 1.2
+shot on=Pip around=-12 up=2 away=3.4 y=0.05
+Pip: Huh. That's it?
+shot on=Isa around=-12 up=2 away=3.4 y=0.05
+Isa (happy): That's it. It's the trees' problem now. Let's ride.
+# Up the hill, over their shoulders.
+shot on=rider around=180 up=2 away=9 fov=56 aim=1.4 y=-0.6
+act break
+wait loose
+wait 2.2
+shot on=Bram around=12 up=2 away=3.4 y=0.05
+Bram (worried): Guys? The mountain's moving.
+shot on=rider around=165 up=2 away=7 fov=58 aim=1.2 y=-0.45
+act run
+Isa: Go. Go, go, GO!
+
+# On the way, by how far down they are.
+scene during at=75
+Pip (worried): It's right behind us! It's right behind us!
+Isa: Don't look at it! Look where you're going!
+
+scene during at=235
+Bram (worried): I said don't throw it! I said that!
+Rook (annoyed): You said soda can!
+
+scene during at=345
+Isa: Gully! Ride up the walls, they'll throw you down the hill!
+
+scene during at=520
+Pip (happy): I'm ahead of an avalanche! I'm actually ahead of it!
+Bram (worried): Stop telling it that!
+
+scene during at=680
+Rook: Trees! Stay on the road!
+
+scene during at=830
+Bram (worried): It's in the woods! It's on both sides!
+Isa: Then go straight!
+
+scene during at=985
+Isa: Banks! Lean in and let it throw you!
+
+scene during at=1130
+Rook (annoyed): I'm sorry! Okay? I'm sorry, mountain!
+
+scene during at=1255
+Isa: Last one! Point it! Point it and hang on!
+
+scene during at=1420
+Pip (worried): Don't stop don't stop don't stop!
+
+scene lost
+shot around=25 up=14 away=7 fov=44 y=0
+Isa: They're down! Hey! Dig out and keep moving, we're right here!
+
+# They are down, it lies still, and everybody is all right. Then the light.
+scene after live=yes
+fade in over=0.7
+shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
+wait in
+wait 1
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+Isa: It stopped. Look. It stopped.
+shot on=Bram around=8 up=2 away=3.2 y=0.05
+Bram (worried): Is everybody here? Count off. Pip? Rook? You two?
+shot on=Pip around=-10 up=2 away=3.2 y=0.05
+Pip (happy): I'm here! I was so fast! Did anybody see how fast I was?
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+Rook (grin): We're alive! And it's gone! It's under a whole mountain of snow, and it can stay there.
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+Isa (happy): Okay. I'm never making fun of the bunny hill again.
+# Nobody says a word for a moment.
+shot on=rider around=50 up=5 away=5.5 fov=42 aim=0.9 y=0
+move over=7 away=3 around=68
+wait 1.6
+act glow
+wait lit
+wait 1.4
+shot on=Bram around=8 up=2 away=3.2 y=0.05
+Bram (worried): Um. Your jacket.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+Rook (annoyed): No. No, no. I threw it. You all saw me throw it.
+shot on=rider around=68 up=4 away=3.2 fov=36 aim=1.05 y=0
+move over=8 away=1.8
+wait 3.4
+fade black over=2.6
+wait 3.2

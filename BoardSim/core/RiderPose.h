@@ -80,6 +80,7 @@ public:
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
     bool glances = false;  // somebody who fell sits up, stays there and looks at `glance`, a place in the world
     Vec3 glance;
+    bool afoot = false;    // out of the bindings, so the board isn't there: its bones go far under the snow, where nobody sees it
     // Hands that have hold of something in the world: how much of each arm has gone there, 0 to 1, and where.
     struct Grip { std::array<Vec3, 2> at; double share = 0; } grip;
     // For whoever is being helped up: the way their toes will point, level enough, and whether the other one is there yet.
@@ -205,6 +206,7 @@ public:
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
         if (late_ > 0) { late_ -= held; assemble(mix(lying_, shapeOf(face), smooth(1 - late_ / gather)), face, true); }
         if (scarf) hangScarf(s, course, held);
+        if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
     }
 
     // Call after update with the ride itself. It changes nothing before a fall. From then on the ride goes

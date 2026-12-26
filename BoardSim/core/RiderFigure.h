@@ -31,15 +31,15 @@ static_assert(int(Person::Beanie) - int(Person::Helmet) == int(Outfit::Beanie) &
 class FigurePainter {
 public:
     FigurePainter(board::Shape& mesh_, const Animator& animator, const board::State& s, const Outfit& outfit, int detail_, double sink)
-        : mesh(mesh_), o(outfit), pose(animator.pose), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
+        : mesh(mesh_), o(outfit), pose(animator.pose), afoot(animator.afoot), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
           hung(animator.scarf), origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
 
     void draw() {
-        deck();
+        if (!afoot) deck();
         const Person* const model = detail > 0 ? Person::of(o.model()) : nullptr;
         if (model) {
             dress(*model, model->level[fine ? 0 : detail == 2 ? 1 : 2]);
-            if (detail == 2) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5), model);
+            if (detail == 2 && !afoot) for (double side : {1.0, -1.0}) binding(side, against(o.trousers, 0.07, 0.5), model);
             if (o.pack) pack();
             if (o.scarf >= 0) { if (!model->scarf) wound(); if (hung) ends(); }
             room(used);
@@ -79,6 +79,7 @@ private:
     board::Shape& mesh;
     const Outfit& o;
     const std::array<BonePose, BoneCount>& pose;
+    const bool afoot;  // without a board
     const int detail;
     const bool fine;  // so close that a model shows all it has
     const bool hung;  // the ends of the scarf move
@@ -294,7 +295,7 @@ private:
         const double leather = against(o.trousers, 0.07, 0.5);
         c.around = pick(3, 4, 6); c.wide = 1; c.fold = 0; c.square = 0.5; c.start = pi / 2;
         tube(boot, c, [&](int, int) { return leather; });
-        if (detail == 2) binding(side, leather);
+        if (detail == 2 && !afoot) binding(side, leather);
     }
     // The plate behind the calf and a strap over the foot, round a modelled boot if there is one.
     void binding(double side, double leather, const Person* who = nullptr) {
