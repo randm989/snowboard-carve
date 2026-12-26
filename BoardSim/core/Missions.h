@@ -214,6 +214,7 @@ public:
             }
             const Vec3 spot = p.waits && !staged() ? besideTrees(course, at) : at;
             ids_.push_back(riders.bring(spot.x, spot.y, p));
+            if (stage_ == Foot && mission_.finds) meet(riders, course, c);
             if (!p.waits && stage_ == Foot) if (const Riders::Person* one = riders.person(ids_.back())) riders.hurry(one->id, inPace);
         }
         if (const Scene* scene = scenes().find(mission_.key, Scene::Before)) for (const Scene::Person& one : scene->people) {
@@ -400,6 +401,13 @@ private:
         if (!act.empty()) told_scene_ = true;
         asked_ = told_scene_ ? 0 : asked_ + dt;
         if (going_ < 0 && ((told_scene_ && act.empty()) || asked_ > 2)) { go(Onward); cover_ = 1; }
+    }
+    // At the end the teacher has them all in front of him.
+    void meet(Riders& riders, const Course& course, const Cast& c) const {
+        static constexpr double around[][2] = {{5.5, 0.8}, {0.3, -1.6}, {2.0, 3.0}, {0.6, 3.9}, {3.4, -3.2}, {1.7, -4.0}};
+        const auto at = [&](size_t i) { const double x = foot() + around[i][0], y = course.trackCentre(foot()) + around[i][1]; return Vec3{x, y, course.height(x, y)}; };
+        const size_t i = std::min<size_t>(5, size_t(&c - mission_.cast.data()));
+        riders.put(ids_.back(), at(i), i ? at(0) - at(i) : Vec3{-1, -0.15, 0});
     }
     // Ahead of everybody in the trees, further and further, until he isn't there any more.
     void slipAway(size_t i, double slowest, Riders& riders) {

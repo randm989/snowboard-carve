@@ -22,7 +22,7 @@ public:
         return c;
     }
     // Where the player stands: in front of the door and then before the stone. The second of two has the partner's place.
-    static Vec3 before(int seat) { return seat == 1 ? Vec3{6.3, -0.8, 0} : Vec3{5.9, 0.5, 0}; }
+    static Vec3 before(int seat) { return seat == 1 ? Vec3{7.4, -0.9, 0} : Vec3{7.0, 0.5, 0}; }
     static Vec3 within(int seat) { return seat == 1 ? Vec3{-0.30, -0.62, 0} : Vec3{-0.36, 0.16, 0}; }
 
     int ones = 2;           // as Mission::ones
@@ -90,13 +90,13 @@ private:
     void stand(const std::vector<int>& who, const std::vector<Cast>& cast, int seat, Riders& riders, const Course& course) {
         const Cabin& c = course.cabin;
         const bool inside = act_ == In || act_ == Lift;
-        static constexpr double yard[][2] = {{6.9, 1.9}, {7.2, -2.1}, {5.0, 1.9}, {5.4, -2.2}}, room[][2] = {{0.75, 0.95}, {1.35, -0.55}, {-0.75, 1.15}, {-0.85, -1.35}}, ring[][2] = {{4.6, 1.8}, {4.3, -1.3}, {5.7, 2.3}, {5.0, -2.2}};
+        static constexpr double yard[][2] = {{8.1, 1.9}, {8.4, -2.2}, {6.7, 2.0}, {6.9, -2.4}}, room[][2] = {{1.05, 0.95}, {1.35, -0.55}, {-0.75, 1.15}, {-0.85, -1.35}}, ring[][2] = {{5.7, 2.0}, {5.4, -1.2}, {6.9, 2.5}, {6.1, -2.3}};
         const auto grounded = [&](const Vec3& p) { Vec3 v = c.out(p); v.z = course.height(v.x, v.y); return v; };
         const Vec3 door = c.out({2.7, 0, 0}), stone = c.out({Cabin::standAt, 0, 0});
         at = grounded(inside ? within(seat) : before(seat));
         const Vec3 mate = grounded(inside ? within(1 - seat) : before(1 - seat));
         // Afterwards they stand round whoever has it.
-        const Vec3 holder = seat == 1 ? mate : at, middle = act_ >= Out ? grounded({4.9, 0.1, 0}) : inside ? stone : door;
+        const Vec3 holder = seat == 1 ? mate : at, middle = act_ >= Out ? grounded({6.0, 0.1, 0}) : inside ? stone : door;
         faces = middle - at; faces.z = 0;
         size_t n = 0;
         for (size_t i = 0; i < who.size(); ++i) {

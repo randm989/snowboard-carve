@@ -588,7 +588,7 @@ function draw(s, dt) {
   thinned.value.set(v[12], -v[11], v[13]);
   const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
   if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
-  others.update(dt, camera); cabin.update(camera); look.passSnow(sim, camera, dt);
+  others.update(dt, camera); cabin.update(camera); look.indoors = cabin.room.visible && cabin.whole.visible; look.passSnow(sim, camera, dt);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 

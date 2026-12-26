@@ -172,6 +172,11 @@ inline const Shape& cabinRoom() {
 
 // From outside, in the same axes. Plain, for when there is no model.
 inline Shape& givenCabin() { static Shape given; return given; }
+// Panes for the model's window, which is a hole.
+inline bool glazed(bool there) {
+    if (there) Scenery::quad(givenCabin(), {1.62, -1.46, 1.38}, {1.62, -0.58, 1.38}, {1.62, -0.58, 2.38}, {1.62, -1.46, 2.38}, {1, 0, 0}, 0.16);
+    return there;
+}
 inline const Shape& cabinOutside() {
     if (!givenCabin().vertices.empty()) return givenCabin();
     static const Shape made = [] {
@@ -205,7 +210,7 @@ inline const Shape& boardsWaiting() {
         Shape s;
         for (int i = 0; i < 6; ++i) {
             const double k = 0.37 * i, tall[] = {1.56, 1.48, 1.60, 1.38, 1.52, 1.45}, tones[] = {0.10, 0.62, 0.24, 0.72, 0.34, 0.14}, way = 0.25 * std::sin(i * 2.4);
-            ridden(s, {4.1 + 0.12 * std::sin(i * 1.7), -2.3 - k, -0.34}, {std::cos(way), std::sin(way), 0}, {-std::sin(way), std::cos(way), 0}, tall[i], 0.28, 0.05 * std::sin(i * 3.1), tones[i], 1);
+            ridden(s, {3.5 + 0.12 * std::sin(i * 1.7), -2.9 - k, -0.34}, {std::cos(way), std::sin(way), 0}, {-std::sin(way), std::cos(way), 0}, tall[i], 0.28, 0.05 * std::sin(i * 3.1), tones[i], 1);
         }
         return s;
     }();

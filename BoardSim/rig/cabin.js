@@ -53,7 +53,7 @@ export class CabinView {
     const c = new Float64Array(this.sim.memory.buffer, this.sim.cabin(), 42), { look } = this;
     const [there, x, y, z, yaw, inside, real, sx, sy, sz, gx, gy, gz, shown, glow, gemReal, turned, boards] = c;
     this.whole.visible = there > 0;
-    look.gem = there || glow > 0 ? { at: [gx, gy, gz], glow, dim: inside ? 0.42 : 0, people: Array.from(c.slice(18, 42)) } : null;
+    look.gem = there || glow > 0 ? { at: [gx, gy, gz], yaw, glow, dim: inside ? 0.42 : 0, people: Array.from(c.slice(18, 42)) } : null;
     if (!there && !shown) return;
     this.whole.visible = true; this.room.visible = inside > 0; if (this.stand) this.stand.visible = inside > 0; this.outside.visible = there > 0 && !inside; this.boards.visible = boards > 0 && !inside; this.gem.visible = shown > 0;
     for (const m of [this.room, this.outside, this.boards]) { m.position.copy(this.conv(x, y, z)); m.rotation.y = -yaw; }

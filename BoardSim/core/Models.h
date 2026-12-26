@@ -32,7 +32,7 @@ struct Models {
             case 8: return Scenery::giveBurnt(data, size);
             case 9: return Life::give(Life::BearSkin, data, size);
             case 10: return Life::give(Life::HareSkin, data, size);
-            case people + 10: return readShape(givenCabin(), data, size);
+            case people + 10: return glazed(readShape(givenCabin(), data, size));
         }
         return rider::Person::give(i - people, data, size);
     }

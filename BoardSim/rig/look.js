@@ -119,9 +119,9 @@ export class Look {
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 }, gem: { value: new THREE.Vector4() }, dim: { value: 0 }, people: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 }, gem: { value: new THREE.Vector4() }, way: { value: new THREE.Vector2(1, 0) }, dim: { value: 0 }, people: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec4 place, gem, people[6]; uniform float beckon, dim; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec2 way; uniform vec4 place, gem, people[6]; uniform float beckon, dim; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
@@ -129,7 +129,7 @@ export class Look {
         ${inkSource}
         ${realSource}
         void main() { vec3 inked = Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, fall, ahead, place, beckon); vec4 c = texture2D(picture, at);
-          gl_FragColor = vec4(Shine(0.0, at, pixel, inked, c.rgb, 1.0 - c.a, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), ahead, across, upward, gem, dim, seconds, people[0], people[1], people[2], people[3], people[4], people[5]), 1.0); }` });
+          gl_FragColor = vec4(Shine(0.0, at, pixel, inked, c.rgb, 1.0 - c.a, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), ahead, across, upward, gem, dim, way, seconds, people[0], people[1], people[2], people[3], people[4], people[5]), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
   }
@@ -308,9 +308,10 @@ export class Look {
     if (this.lies) { const [x, y, z, w] = this.lies, q = new THREE.Quaternion(x, y, z, w); for (const v of [u.ahead, u.across, u.upward]) v.value.applyQuaternion(q); } // the sky stays where it is
     if (this.gem) {
       const [x, y, z] = this.gem.at, e = camera.position, rel = (v, x, y, z, w) => v.set(x + e.z, y - e.x, z - e.y, w);
-      rel(u.gem.value, x, y, z, this.gem.glow); u.dim.value = this.gem.dim; u.people.value.forEach((v, i) => rel(v, ...this.gem.people.slice(i * 4, i * 4 + 4)));
+      rel(u.gem.value, x, y, z, this.gem.glow); u.dim.value = this.gem.dim; u.way.value.set(Math.cos(this.gem.yaw), Math.sin(this.gem.yaw)); u.people.value.forEach((v, i) => rel(v, ...this.gem.people.slice(i * 4, i * 4 + 4)));
     } else u.gem.value.w = u.dim.value = 0;
     if (u.beckon.value > 0) { const [x, y, z] = this.calling, p = u.place.value, eye = camera.position; p.set(x + eye.z, y - eye.x, z - eye.y, p.w); }
+    this.flakes.visible = !this.indoors && this.flakes.material.uniforms.snowfall.value > 0;
     const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = this.fallen ?? 0; f.pace.value = this.pace ?? 1; f.eye.value.set(-c.z, c.x, c.y);
     if (dt > 0) { const past = f.eye.value.clone().sub(this.eyeWas).divideScalar(dt); if (past.length() < 60) f.eyeSpeed.value.lerp(past, 1 - Math.exp(-dt / 0.1)); this.eyeWas.copy(f.eye.value); this.eyeTime = u.seconds.value; }
     this.renderer.setRenderTarget(this.target); this.renderer.render(scene, camera);

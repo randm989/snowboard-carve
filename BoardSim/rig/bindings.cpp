@@ -356,7 +356,9 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         advice = coach.advise(*course, sim.tune).line;
     }
     snow.still.of[Stillness::Place] = errands.hush();
-    snow.step(sim.s, sim.tune, g, *course, mine);
+    State pressing = sim.s;
+    pressing.airborne = pressing.airborne || errands.afoot();  // no board to press a hollow
+    snow.step(pressing, sim.tune, g, *course, mine);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
     sim.s.leanRate += riders->nudge;  // brushed by somebody
     riders->nudge = 0;

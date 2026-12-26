@@ -166,9 +166,23 @@ float Blocked(float3 gem, float3 p, float4 who)
 	return 1.0 - 0.88 * body * step(t, 0.985 - 0.30 / sqrt(flat_ + 0.1)); // nobody is in their own shadow
 }
 
+// What of its light gets out of the cabin, for a place p from the stone: through the window, and round the door. way: which way the front looks.
+// x: on the snow outside, y: on the front itself, where the panes and the cracks shine.
+float2 Spill(float3 p, float2 way)
+{
+	float front = 2.65, out_ = dot(p.xy, way);
+	float3 q = p * (front / max(out_, 0.5));  // where it came through the front
+	float2 at = float2(dot(q.xy, float2(-way.y, way.x)), q.z);
+	float2 pane = abs(at - float2(-1.02, 0.745)) - float2(0.42, 0.48), leaf = abs(at - float2(0.88, 0.365)) - float2(0.46, 0.90);
+	float window = smoothstep(0.06, -0.04, max(pane.x, pane.y)), crack = smoothstep(0.05, 0.0, abs(max(leaf.x, leaf.y)));
+	float through = max(window, 0.5 * crack);
+	return through * float2(smoothstep(front + 0.5, front + 0.9, out_), smoothstep(0.32, 0.22, abs(out_ - front)));
+}
+
 // Over the finished ink. picture: what was drawn there, light of any strength where it is real, and k: how much it is that.
-// gem: from the eye, and how strongly it shines. dim: how much darker the room is than the snow outside, 0 to 1.
-float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float seconds,
+// gem: from the eye, and how strongly it shines. dim: how much darker the room is than the snow outside, 0 to 1, or 0 for a picture from outside.
+// way: which way the cabin's front looks.
+float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float2 way, float seconds,
 	float4 a, float4 b, float4 c, float4 d, float4 e, float4 f)
 {
 	float3 result = inked;
@@ -187,14 +201,21 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 			n = dot(n, dir) > 0.0 ? -n : n;
 			float open = Blocked(gem.xyz, p, a) * Blocked(gem.xyz, p, b) * Blocked(gem.xyz, p, c) * Blocked(gem.xyz, p, d) * Blocked(gem.xyz, p, e) * Blocked(gem.xyz, p, f);
 			light = GemLight(TEXARGS, p - gem.xyz, n, gem.w, seconds) * open;
+			if (dim <= 0.0)
+			{
+				float2 spill = Spill(p - gem.xyz, way);
+				light = light * spill.x * 5.0 + float3(0.25, 0.62, 1.6) * spill.y * gem.w * 1.6;
+			}
 		}
 		// Paint that light falls on, and a little that hangs in the air of the room.
 		float3 paint = result * (1.0 - dim) + (result * 0.86 + 0.05) * light;
 		float lit = saturate(gem.w * 3.0);
-		result = lerp(result * (1.0 - dim), 1.0 - exp(-1.25 * paint), lit);
+		result = dim > 0.0 ? lerp(result * (1.0 - dim), 1.0 - exp(-1.25 * paint), lit) : 1.0 - (1.0 - saturate(result)) * exp(-1.25 * (result * 0.86 + 0.12) * light);
+		// Snow is near white already, so blue on it has to take the other colours away.
+		if (dim <= 0.0) result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b);
 	}
 	result = lerp(result, Filmed(picture), k);
-	if (gem.w > 0.0)
+	if (gem.w > 0.0 && dim > 0.0)
 	{
 		// The glare round the stone itself.
 		float away = DEPTH(uv) / max(dot(dir, ahead), 0.2), along = dot(gem.xyz, dir), far_ = length(gem.xyz);
