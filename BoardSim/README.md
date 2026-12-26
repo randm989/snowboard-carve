@@ -456,7 +456,7 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 | Call | What it does |
 |---|---|
 | `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty |
-| `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 3 m high throws a fast rider and lets a slow one soak it up |
+| `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 2.7 m high throws a fast rider and lets a slow one soak it up. It takes a slope of 15 degrees, or a rider who stops in a trough stays there |
 | `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
 | `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |
 | `snaps` | A tree that shakes, then folds at the trunk. The stump stays upright, and the crown lies level across the run |

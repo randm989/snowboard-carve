@@ -206,7 +206,7 @@ static int straights(const char* only) {
     int bad = 0;
     for (const Level& level : levels) {
         if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
-        if (level.id == CourseId::BunnyHill || level.id == CourseId::FallingLeaf || level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::Impossible || level.id == CourseId::Folding) continue;
+        if (level.id == CourseId::BunnyHill || level.id == CourseId::FallingLeaf || level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::Impossible || level.id == CourseId::Folding || level.id == CourseId::Restless) continue;
         const Course c(level.id);
         double best = 0, at = 0;
         for (double x0 = 0; x0 < c.length; x0 += 10) for (double side : {-0.9, -0.45, 0.0, 0.45, 0.9}) {

@@ -8,7 +8,7 @@ namespace board::levels_ {
 inline Layout restless() {
     Layout l;
     l.length = 1560;
-    l.pitch = {{0, 9}, {40, 11}, {1460, 11}, {1560, 7}};
+    l.pitch = {{0, 9}, {40, 11}, {140, 13}, {420, 13}, {475, 15.5}, {594, 15.5}, {650, 11}, {1460, 11}, {1560, 7}};  // steeper under the waves, or somebody who stops in a trough stays there
     l.line = {{0, 0}, {60, 0}, {150, 7}, {260, -7}, {370, 7}, {470, 0}, {620, 0}, {730, -6}, {830, 5}, {930, 0}, {1380, 0}, {1470, 6}, {1560, 0}};
     l.half = {{0, 17}, {120, 15}, {1460, 15}, {1560, 20}};
     l.flat = 8;
@@ -17,7 +17,7 @@ inline Layout restless() {
 
     l.leans(170, 280, 9);
     l.leans(290, 410, -11);
-    l.waves(480, 3, 38, 3);
+    l.waves(480, 3, 38, 2.7);
 
     // The first beside the run, to be looked at. Then through the middle, the last two with a wave to fly off.
     const auto burst = [&](double x, double off, double wide, double deep, double ramp = 0) {
