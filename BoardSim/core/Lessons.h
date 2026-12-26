@@ -280,7 +280,11 @@ protected:  // School.h teaches with the same eyes and words
                  : !sideways(v) ? "Bring the board across: {turn} with your {edge} pressed." : v.edge < 0.3 ? "More weight on your {edge}." : v.lean < v.balanced - 0.1 ? "Lean against the pull: {lean}." : nullptr; };
         static const auto halt = [](const Seen& v) { return sideways(v) && v.speed < 0.5 ? 1.0 : 0.0; };
         static const auto carve = [](const Seen& v) { return v.edge > 0.12 && v.skid < 0.4 && v.turning > 0.03 && v.speed > 1.5 ? 1.0 : 0.0; };
+        // Round as far as it goes, or with no speed left to turn with. More of the same can't help then.
+        static const auto spent = [](const Seen& v) -> const char* {
+            return v.uphill && (v.over || v.across > (v.speed <= 2 ? 0.8 : 1.25)) ? "You're all the way across. Stay light on your {edge} and point it back downhill: {back}." : nullptr; };
         static const auto carveFix = [](const Seen& v) -> const char* {
+            if (const char* first = spent(v)) return first;
             return v.edge < 0 ? "Wrong edge. Press your {edge}."
                  : v.skid >= 0.4 ? "Edge washed out. Ease off and let the board point where it's going."
                  : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : v.turning <= 0.03 ? "More weight on your {edge}. It's barely turning." : nullptr; };
@@ -306,6 +310,7 @@ protected:  // School.h teaches with the same eyes and words
         static const auto releaseFix = [](const Seen& v) -> const char* { return v.edge > 0.2 ? "Lighter on your {edge} and the nose will drop." : v.across >= 0.6 ? "Stay light on your {edge} and gently {back}. Flat base sideways will catch an edge." : calm(v) ? nullptr : "Now go flat, and stand up straight."; };
         static const auto deep = [](const Seen& v) { return v.edge > 0.42 && v.skid < 0.4 && v.speed > 2 ? 1.0 : 0.0; };
         static const auto deepFix = [](const Seen& v) -> const char* {
+            if (v.speed <= 2) if (const char* first = spent(v)) return first;  // at speed a deep turn is round soon anyway
             return v.skid >= 0.4 ? "Edge washed out. Ease off and start again." : v.lean < v.balanced - 0.05 || v.lean < 0.15 ? "Lean in further: {lean}." : "Deeper. {Lean} and press your {edge} harder together."; };
         static const auto across = [](const Seen& v) { return v.uphill ? v.across / 1.05 : 0.0; };
         // Before a scrape the edge has to come loose as well, which only a light one does.

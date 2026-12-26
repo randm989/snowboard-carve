@@ -19,8 +19,8 @@ struct Pupil {
         want = std::clamp(want + (std::fabs(want) > 0.02 ? wobble[i] : 0), -1.0, 1.0);
         return v[i] += std::clamp(want - v[i], -4 * dt, 4 * dt);
     }
-    Input play(const State& s, const std::string& key) {
-        const double heel = goofy ? 1 : -1, side = key == "toes" || key == "lean" ? (level == Helper::Expert ? -heel : heel) : key == "toe-turn" || key == "turn-back" ? -heel : heel;
+    Input play(const State& s, const std::string& key, double way = 0) {  // `way` is School::way()
+        const double heel = goofy ? 1 : -1, side = way && !key.empty() ? way : key == "toes" || key == "lean" ? (level == Helper::Expert ? -heel : heel) : key == "toe-turn" || key == "turn-back" ? -heel : heel;
         const double angle = std::atan2(side * s.heading.y * s.travel, s.heading.x * s.travel), speed = length(s.vel) / ridePace, balanced = s.balancedLean * side / 0.9;
         double edge = 0, lean = 0, twist = 0;
         const bool carve = key == "toe-turn" || key == "heel-turn", stop = key == "stop" || key == "brake" || key == "twist";
@@ -36,8 +36,8 @@ struct Pupil {
                 lean = angle < 0.95 ? 0.25 : std::max(0.12, 0.3 * balanced + 0.2);
                 twist = std::fabs(e) < 0.08 ? 0 : std::clamp(e * 2.5, -1.0, 1.0);
             } else {  // back to pointing down the hill, on a light uphill edge
-                const double off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel), way = off > 0 ? 1 : -1;
-                if (std::fabs(off) > 0.15) { const double hill = dot(cross(s.up, s.heading), {0, 0, 1}) > 0 ? 1 : -1; edge = 0.16 * hill * side; lean = s.balancedLean / 0.9 * side; twist = -way * side * std::clamp(std::fabs(off), 0.0, 0.5); }
+                const double off = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel), toward = off > 0 ? 1 : -1;
+                if (std::fabs(off) > 0.15) { const double hill = dot(cross(s.up, s.heading), {0, 0, 1}) > 0 ? 1 : -1; edge = 0.16 * hill * side; lean = s.balancedLean / 0.9 * side; twist = -toward * side * std::clamp(std::fabs(off), 0.0, 0.5); }
                 else lean = s.balancedLean / 0.9 * side;
             }
         } else {

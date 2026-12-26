@@ -468,6 +468,7 @@ The designer wants a story about two snowboarders learning the mysteries of the 
 - While he explains something, time slows to a fifth for that player only. The part he's talking about, such as the edge under the toes, still moves at its real speed, and the camera comes down to it. Everybody else rides on as usual and sees one rider in slow motion.
 - Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
 - All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
+- The first version asked for a turn the moment the last one was done, always to the same side. A real player could be standing still, turned as far right as possible, and still be told to turn right. The scripted pupils never found it, because they all rode well. Now a move waits for some speed and goes to the other side from where you're heading, and there are scripted pupils who wander off and stop.
 
 ## Real black diamonds
 
