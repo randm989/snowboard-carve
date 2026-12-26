@@ -1094,7 +1094,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Input Given = RideInput.ForRide();
 		Helper.level = Ui.control();
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
-		Hands = Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds) : Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, !Ui.onPad(), StepSeconds);
+		Hands = Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds) : Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Missions->prepare(Sim.tune, Sim.s);
 		Sim.step(Input, Ground, Hill, OwnSeconds);

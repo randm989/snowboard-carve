@@ -118,7 +118,7 @@ struct Settings {
     int view = Calm;
     int camera = board::RideCamera::DownHill;
     bool goofy = false, onTwos = false;
-    bool swapSticks = true;  // the left stick twists the board and the right one leans
+    bool swapSticks = false;  // the left stick twists the board and the right one leans
     int level = board::Helper::Expert;  // how much of the riding is the player's own
     bool screenLean = true;  // the rider leans toward where the stick points on the screen, not across the board
     board::Trials trials;    // new changes that can be switched off; not saved
@@ -300,7 +300,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("sticks", settings.swapSticks); put("level", visitor_ ? own_.level : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("twos", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -323,7 +323,7 @@ public:
             else if (name == "shot") settings.camera = std::max(0, std::min(int(board::RideCamera::StyleCount) - 1, int(v)));
             else if (name == "goofy") settings.goofy = v > 0;
             else if (name == "twos") settings.onTwos = v > 0;
-            else if (name == "sticks") settings.swapSticks = v > 0;  // "swap" was saved when the left stick leaned by default, and doesn't count any more
+            else if (name == "twistleft") settings.swapSticks = v > 0;  // "swap" and "sticks" were saved under other defaults, and don't count any more
             else if (name == "level") settings.level = std::max(0, std::min(int(board::Helper::LevelCount) - 1, int(v)));
             else if (name == "aim") settings.screenLean = v > 0;
             else if (name == "ghost") settings.ghost = v > 0;
@@ -1079,6 +1079,23 @@ private:
 
     // A small name over every friend, over whatever stands between. Whoever is out of the picture has theirs at the
     // edge of it, with an arrow: below the rider for somebody behind.
+    // One pull of the brush in the scarf's dye with the name written along it. Everybody's has its own
+    // stroke and slant, always the same. The arrow, if any, points to somebody out of the picture.
+    void brushedName(const std::string& name, const Row& r, double size, const Color& dye, double show, const double* arrow) {
+        unsigned hand = 7;
+        for (char letter : name) hand = hand * 31 + (unsigned char)letter;
+        const Sprite dab = Sprite(DabA + hand % 3);
+        const double slant = (hand / 3 % 2 ? 1 : -1) * (0.02 + 0.006 * double(hand / 6 % 8)), middle = r.x + r.w / 2;
+        const auto drop = [&](double x) { return r.y + r.h / 2 + slant * (x - middle); };
+        // The end of the stroke, where the bristles part, runs on past the name.
+        c_.turned(dab, {middle + size * 0.35, drop(middle + size * 0.35)}, r.w + size * 1.5, r.h * 1.42, std::atan(slant), fade(dye, show));
+        // Light letters, except on the light dyes.
+        const Color letters = fade(0.21 * dye.r * dye.r + 0.72 * dye.g * dye.g + 0.07 * dye.b * dye.b > 0.24 ? ink : paper, show);
+        double x = r.x + size;
+        if (arrow) { c_.turned(Arrow, {x + size * 0.3, drop(x + size * 0.3)}, size * 1.1, size * 1.1, *arrow, letters); x += size; }
+        c_.textTurned(Body, name, {x, drop(x) + size * 0.32}, size, std::atan(slant), letters);
+    }
+
     void drawNames(const RideView& ride, bool outside = true) {
         const board::MissionView* m = mission(ride);
         std::vector<FriendsView::Person> cast;  // those in a mission wear their names like friends do
@@ -1116,7 +1133,7 @@ private:
             if (z > 0.1) me = {x - 0.5 * each, y - 0.9 * each, each, 1.2 * each};
         }
         for (const Plate& a : all) {
-            const double size = 17 * std::max(0.76, std::min(1.0, 1.06 - a.away / 400)), h = size * 1.5, mark = size * 0.95, wide = Canvas::textWidth(Body, a.who->name, size) + mark + 20;
+            const double size = 19 * std::max(0.74, std::min(1.0, 1.06 - a.away / 400)), h = size * 1.7, wide = Canvas::textWidth(Body, a.who->name, size) + size * (a.out ? 3 : 2);
             Row r{a.x - wide / 2, a.out ? a.y - h / 2 : a.y - h - 8, wide, h};
             r.x = std::max(10.0, std::min(w - 10 - wide, r.x));
             r.y = std::max(10.0, std::min(710 - h, r.y));
@@ -1129,13 +1146,7 @@ private:
                 if (r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h) { r.y = way > 0 ? o.y + o.h + 2 : o.y - h - 2; if (r.y < 8) { way = 1; r.y = start; } i = size_t(-1); }
             }
             taken.push_back(r);
-            const Color dye = dyeOf(a.who->color);
-            const double show = a.who->there;
-            c_.sprite(Panel, r.x, r.y, r.w, r.h, fade({0.945f, 0.915f, 0.855f, 1}, 0.82 * show));
-            const Point dot{r.x + 9 + mark / 2, r.y + h / 2};
-            if (a.out) c_.turned(Arrow, dot, mark * 1.25, mark * 1.25, a.arrow, fade(dye, show));
-            else c_.turned(Dot, dot, mark * 0.85, mark * 0.85, 0, fade(dye, show));
-            c_.text(Body, a.who->name, r.x + 13 + mark, r.y + h * 0.5 + size * 0.34, size, fade(ink, show));
+            brushedName(a.who->name, r, size, dyeOf(a.who->color), a.who->there, a.out ? &a.arrow : nullptr);
         }
     }
 
@@ -1278,8 +1289,8 @@ private:
     std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
     std::string leanKeys() const { return !pad_ ? "[A] [D]" : settings.swapSticks ? "[right stick]" : "[left stick]"; }
 
-    // Beginners have nothing else on a controller, and on keys the ones for leaning steer as well.
-    std::string twistKeys() const { return !pad_ ? control() == board::Helper::Beginner ? "[A] [D]" : "[Q] [E]" : settings.swapSticks ? "[left stick]" : "[right stick]"; }
+    // For beginners what leans steers as well, so they are told the ones that come first.
+    std::string twistKeys() const { return !pad_ ? control() == board::Helper::Beginner ? "[A] [D]" : "[Q] [E]" : settings.swapSticks || control() == board::Helper::Beginner ? "[left stick]" : "[right stick]"; }
     // Why they went down, in terms of what was theirs to do.
     const char* helpedFall(board::Fall fall, const char* words) const {
         const bool leans = control() == board::Helper::Medium;
@@ -1905,7 +1916,7 @@ private:
     }
 
     static const char* aboutLevel(int level) {
-        static const char* all[] = {"You just steer. Leaning and edges happen on their own. Watch out for trees and big drops.", "You steer and lean. Your edges happen on their own, so you won't catch one, but you still have to stay balanced.", "It's all yours: steering, leaning, and both edges."};
+        static const char* all[] = {"You just steer. Leaning and edges happen on their own. Watch out for trees and big drops.", "You steer and lean, side to side and forward and back. Your edges happen on their own, so you won't catch one, but you still have to stay balanced.", "It's all yours: steering, leaning, and both edges."};
         return all[level];
     }
     void drawSkill() {
@@ -1986,7 +1997,7 @@ private:
         }
         const std::string left = settings.goofy ? "Toes" : "Heels", right = settings.goofy ? "Heels" : "Toes";
         const std::string rest = "Jump " + key("cross", settings.keys[int(Action::Jump)].c_str()) + "    Get up " + getUpKey();
-        const std::string mine = control() == board::Helper::Beginner ? "" : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    " : "Lean forward or back " + leanKeys() + "    ")
+        const std::string mine = control() == board::Helper::Beginner ? (pad_ ? "Either stick steers    " : "") : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    Front or back foot [I] [K]    " : "Lean forward or back " + leanKeys() + "    Press a foot " + twistKeys() + ", up or down    ")
             : left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + twistKeys() + (!pad_ ? "    Front or back foot [I] [K]" : ", up or down presses a foot") + "    ";
         rich(layout(mine + rest, 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
         rich(layout("Your hands [" + handKey(false) + "] [" + handKey(true) + "]    Drag the low one in a carve, or grab the board in the air", 19, w), c_.width / 2, 628, 19, ink, Align::Centre);
@@ -2277,11 +2288,12 @@ private:
         const double x = 470, y = 150, w = c_.width - 530;
         if (words[size_t(at)] == "Back") return;
         if (at >= int(std::size(optionGroups))) {
-            sheet(x, y, w, 62 + 42 * double(board::Trials::Count));
+            const double pitch = std::min(42.0, 440.0 / double(board::Trials::Count));  // the sheet ends above the footer
+            sheet(x, y, w, 62 + pitch * double(board::Trials::Count));
             for (int i = 0; i < board::Trials::Count; ++i) {
-                const double line = y + 58 + 42 * i;
-                c_.text(ui::Title, board::Trials::about(i).name, x + 44, line, 27, ink);
-                c_.text(Body, settings.trials.on[i] ? "On" : "Off", x + w - 44, line - 1, 20, settings.trials.on[i] ? wash : rust, Align::Right);
+                const double line = y + 32 + pitch * (i + 0.62);
+                c_.text(ui::Title, board::Trials::about(i).name, x + 44, line, pitch * 0.72, ink);
+                c_.text(Body, settings.trials.on[i] ? "On" : "Off", x + w - 44, line - 1, pitch * 0.52, settings.trials.on[i] ? wash : rust, Align::Right);
             }
             return;
         }
