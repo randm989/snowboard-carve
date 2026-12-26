@@ -1051,7 +1051,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 			FString Part; // -scene=after goes straight to that one of its scenes
 			if (FParse::Value(FCommandLine::Get(), TEXT("scene="), Part))
 			{
-				for (int32 When = 0; When <= board::Scene::Lost; ++When)
+				for (int32 When = 0; When <= board::Scene::Amid; ++When)
 				{
 					if (Part == UTF8_TO_TCHAR(board::Scene::nameOf(static_cast<board::Scene::When>(When))))
 					{

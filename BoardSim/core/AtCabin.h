@@ -23,7 +23,7 @@ public:
     }
     // Where the player stands: in front of the door and then before the stone. The second of two has the partner's place.
     static Vec3 before(int seat) { return seat == 1 ? Vec3{7.4, -0.9, 0} : Vec3{7.0, 0.5, 0}; }
-    static Vec3 within(int seat) { return seat == 1 ? Vec3{-0.30, -0.62, 0} : Vec3{-0.36, 0.16, 0}; }
+    static Vec3 within(int seat) { return seat == 1 ? Vec3{-0.12, -0.86, 0} : Vec3{-0.50, 0.08, 0}; }
 
     int ones = 2;           // as Mission::ones
     int cue = 0;
@@ -53,28 +53,32 @@ public:
         c.boards = true;
         // They reach for it, it comes away, the light in it goes out, and what it had kept from being a drawing becomes one.
         const double t = act_ < Lift ? 0 : act_ > Lift ? 99 : since_;
-        const double reach = ease(t / 0.9), taken = ease((t - 1.0) / 0.9), fades = ease((t - 1.5) / 1.3), turns = ease((t - 2.2) / 2.6);
+        const double reach = ease(t / 1.2), taken = ease((t - 1.35) / 0.2), fades = ease((t - 1.9) / 1.3), turns = ease((t - 2.6) / 2.6);
         gem.shown = act_ < Out || seat == 0;
         gem.held = seat == 1 ? 0 : taken;
         gem.at = c.rests();
-        if (seat == 1 && t > 1.9) gem.shown = false;  // it is in the other one's hand
+        if (seat == 1 && t > 2.3) gem.shown = false;  // it is in the other one's hand
         gem.glow = 1 - fades;
         c.real = inside ? 3.0 * (1 - turns) : 0;
         if (turns >= 1) c.real = 0;
         gem.turned = 0.35;
-        ones = t > 2.2 ? 1 : 2;
+        ones = t > 2.6 ? 1 : 2;
         // Outside it goes on standing still for a while, and then time comes back a little at a time.
         if (act_ == Thaw) hush = 1 - ease(since_ / 9);
-        cue = act_ == Thaw && since_ > 6 ? 2 : t > 5.2 ? 1 : 0;
+        cue = act_ == Thaw && since_ > 6 ? 2 : t > 5.6 ? 1 : 0;
 
         manner = rider::Animator::nothing();
         manner.headTurn = goofy ? 1.3 : -1.3;  // straight ahead, and not down the hill
         manner.hips.z = 0.05;
         manner.headForward = inside ? 0.28 : act_ >= Out ? 0.32 : 0.02;
-        const double up = act_ >= Out ? 1 : std::max(0.0, reach - 0.45 * ease((t - 1.9) / 1.6));
         offer = {};
-        if (seat != 1 && t > 1.0) offer = {ease((t - 1.0) / 1.5), 0.85, 1};
-        if (seat != 1) { manner.right = Vec3{0.34, 0.33, 0.13} * up; manner.chestForward = 0.12 * up; }
+        if (seat != 1) {  // the hand is on it before it leaves the bowl, and carries it from there
+            const double lifts = ease((t - 1.6) / 1.5);
+            offer.takes = act_ >= Out ? 0 : reach; offer.from = c.rests();
+            offer.share = lifts; offer.out = 0.85; offer.up = 1;
+            manner.chestForward = act_ >= Out ? 0.12 : 0.42 * reach * (1 - lifts) + 0.12 * lifts;
+            if (goofy) manner.chestTurn = 0.5 * reach * (1 - lifts);  // their right shoulder is the far one
+        }
         for (size_t i = 0; i < who.size(); ++i) if (Part* p = riders.partOf(who[i])) {
             p->gazes = true;
             p->eyes = act_ < In ? c.out({2.8, 0.2, 1.5}) : inside ? c.rests() : at + Vec3{0, 0, 1.25};

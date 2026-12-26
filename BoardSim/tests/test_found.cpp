@@ -2,6 +2,7 @@
 // stops at the cabin, the stone is picked up there, and it goes on without the teacher until the end. Run from the repository root.
 //   test_found          all of it
 //   test_found talk     and where everybody is, every 5 s
+#include "../core/Cabin.h"
 #include "../core/GameUi.h"
 #include "../core/Missions.h"
 #include "../core/Pilot.h"
@@ -138,6 +139,28 @@ int main(int argc, char**) {
     ui::GameUi early;
     early.load("drawn=0\n");
     CHECK(!early.ones(MissionView{}), "and an old choice to move smoothly doesn't give it away");
+    // The hand gets to the stone before the stone leaves the bowl, and from then on they are never apart.
+    for (const bool goofy : {false, true}) {
+        const Course c(missions()[size_t(at)].course);
+        Riders riders(c);
+        AtCabin scene;
+        rider::Animator body;
+        body.goofy = goofy; body.posesPerSecond = 12; body.afoot = true;
+        double apart = 1e9, slips = 0, jumps = 0, high = 0;
+        Vec3 was;
+        for (double t = 0; t < 7; t += 1.0 / 60) {
+            scene.update(t < 1 ? "in" : "lift", {}, {}, 0, goofy, riders, c, 1.0 / 60);
+            State s;
+            s.pos = scene.at; s.heading = Riders::standing(scene.faces, goofy); s.up = {0, 0, 1};
+            body.manner = scene.manner; body.offer = scene.offer;
+            body.update(s, Input{}, Tuning{}, 1.0 / 60, false, &c);
+            const Vec3 stone = carried(c.gem, body, s), p = body.palm(), hand = s.pos + s.heading * p.x + cross(s.up, s.heading) * p.y + s.up * p.z;
+            if (c.gem.held <= 0) apart = length(hand - stone); else slips = std::max(slips, length(hand - stone));
+            if (t > 0) jumps = std::max(jumps, length(stone - was));
+            was = stone; high = stone.z - c.gem.at.z;
+        }
+        CHECK(apart < 0.015 && slips < 0.015 && jumps < 0.25 && high > 0.3, "%s: the hand is %.1f cm from the stone when it takes it, %.1f cm at most after that, and lifts it %.0f cm", goofy ? "goofy" : "regular", apart * 100, slips * 100, high * 100);
+    }
     const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
     std::vector<Told> all(ways.size());
     std::vector<std::thread> riding;

@@ -85,7 +85,8 @@ public:
     struct Grip { std::array<Vec3, 2> at; double share = 0; } grip;
     // The right hand goes into the pocket on the left of the chest and brings something out on a flat palm, before them with a straight
     // arm. How much of the arm does that, how far it has come from the pocket, how far the palm is turned up, all 0 to 1.
-    struct Offer { double share = 0, out = 0, up = 0; } offer;
+    // Or it takes something from a place in the world first, palm down on it, and carries it from there: how much of the arm has gone to it.
+    struct Offer { double share = 0, out = 0, up = 0, takes = 0; Vec3 from; } offer;
     // For whoever is being helped up: the way their toes will point, level enough, and whether the other one is there yet.
     struct Helped { Vec3 toes; bool here = false; } help;
     const Animator* inStep = nullptr;  // drawn on the same frames as this one, so that hands which hold each other stay together
@@ -203,6 +204,7 @@ public:
         const double every = inStep ? inStep->posesPerSecond : posesPerSecond, held = every > 0 ? 1 / every : dt;
         wait_ = every > 0 ? std::max(0.0, wait_ + held) : 0;
         fresh_ = true;
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
         for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) + Vec3{0, 0, sunk};
         handsShare_ = 1 - std::exp(-held / 0.05);
         if (up_ == Up::Crawling && s.helped && upTime_ < onFeet) sitUp(s, face, held); else if (up_ == Up::Crawling) crawl(s, face, held); else if (up_ == Up::Rolling || up_ == Up::Swinging) laidOut(s, course, face, held); else if (doll_.awake) assemble(body(s), face); else solve(riding ? shaken(now_) : now_, face);
@@ -307,6 +309,7 @@ private:
     enum class Up { Down, Stopping, Rolling, Swinging, Ready, Crawling } up_ = Up::Down;  // how far the rider is with getting up
     bool lifted_ = false, fresh_ = false;            // being pulled up, and a pose was drawn in this frame
     double alone_ = 0, turning_ = 0;                 // s since they asked, and how far round on the seat there is to go, rad
+    Vec3 taken_;                                     // and where `offer` takes from
     std::array<Vec3, 2> holds_;                      // where `grip` is, in the axes that a pose is solved in
     double upTime_ = 0, stage_ = 0;     // s on the way up, and since the roll or the swing round began
     double rollTime_ = 0, turned_ = 0, lay_ = 0, way_ = 1, swung_ = 0, raised_ = -1, gathered_ = 0;  // see rolling onto the stomach
@@ -2064,7 +2067,7 @@ private:
                 target = target + (rim - target) * smooth(grabs);
             }
             if (grip.share > 0.001) target = target + (holds_[size_t(i)] - target) * grip.share;
-            const double offers = i ? smooth(offer.share) : 0;
+            const double offers = i ? smooth(offer.share) : 0, takes = i ? smooth(offer.takes) : 0;
             if (offers > 0.001) {
                 const Vec3 ahead = unit(Vec3{(chest.turn * Vec3{0, 1, 0}).x, (chest.turn * Vec3{0, 1, 0}).y, 0});
                 const Vec3 pocket = middle + chest.turn * Vec3{0.0, 0.125 + 0.012 * std::sin(clock_ * 9), -0.05 + 0.016 * std::sin(clock_ * 7)}, straight = from + unit(ahead + Vec3{0, 0, -0.06}) * (0.99 * (upperArm + foreArm));
@@ -2077,21 +2080,29 @@ private:
                 elbowWay = unit(elbowWay) * (1 - in) + chest.turn * unit({-1, 0.25, -0.55}) * in;
             }
             if (grip.share > 0.001) elbowWay = unit(elbowWay) * (1 - grip.share) + chest.turn * unit({which * 1.0, -0.2, -0.5}) * grip.share;  // out to the side, so it never flips while the hand is held
-            const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
-            put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
-            easeArm(upper, which);
-            // An elbow under the snow is swung up out of it.
-            if (pose[size_t(lower)].pos.z < 0.05) {
-                bend(upper, lower, hand, from, wrist, elbowWay + Vec3{0, 0, 3}, {0, -1, 0}, upperArm, foreArm);
-                pose[size_t(hand)].turn = pose[size_t(lower)].turn * about({1, 0, 0}, 0.12);
+            const auto arm = [&] {
+                const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
+                put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
                 easeArm(upper, which);
-            }
-            if (offers > 0.001) {  // the palm turns up, two thirds of it in the forearm as in a real arm
-                const Vec3 along = unit(pose[size_t(hand)].turn * (bones[hand].rest - bones[lower].rest)), flat = pose[size_t(hand)].turn * inside;
-                const Vec3 to = unit(Vec3{0, 0, 1} - along * along.z), is = unit(flat - along * dot(flat, along));
-                const double turn = std::atan2(dot(cross(is, to), along), dot(is, to)) * smooth(offer.up) * offers;
-                pose[size_t(lower)].turn = about(along, turn * 0.67) * pose[size_t(lower)].turn;
-                pose[size_t(hand)].turn = about(along, turn) * pose[size_t(hand)].turn;
+                // An elbow under the snow is swung up out of it.
+                if (pose[size_t(lower)].pos.z < 0.05) {
+                    bend(upper, lower, hand, from, wrist, elbowWay + Vec3{0, 0, 3}, {0, -1, 0}, upperArm, foreArm);
+                    pose[size_t(hand)].turn = pose[size_t(lower)].turn * about({1, 0, 0}, 0.12);
+                    easeArm(upper, which);
+                }
+                if (offers > 0.001 || takes > 0.001) {  // the palm turns down over what it takes, and then up under it, two thirds of it in the forearm as in a real arm
+                    const Vec3 along = unit(pose[size_t(hand)].turn * (bones[hand].rest - bones[lower].rest)), flat = pose[size_t(hand)].turn * inside;
+                    const Vec3 to = unit(Vec3{0, 0, 1} - along * along.z), is = unit(flat - along * dot(flat, along)), side = cross(is, to);
+                    const double up = std::atan2(dot(side, along), dot(is, to)), down = up > 0 ? up - pi : up + pi, share = smooth(offer.up) * offers;
+                    const double turn = up * share + down * takes * (1 - share);
+                    pose[size_t(lower)].turn = about(along, turn * 0.67) * pose[size_t(lower)].turn;
+                    pose[size_t(hand)].turn = about(along, turn) * pose[size_t(hand)].turn;
+                }
+            };
+            arm();
+            if (takes > 0.001) {  // the wrist goes wherever it has to for the palm to be on it
+                const Vec3 goal = palm() + (taken_ - palm()) * (takes * (1 - offers));
+                for (int k = 0; k < 6; ++k) { target = target + (goal - palm()); arm(); }
             }
         }
 

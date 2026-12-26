@@ -130,7 +130,7 @@ public:
         blow(snow, dt);
         passThings();
         layTrails(snow, dt);
-        puff(s, snow, dt);
+        if (!course.cabin.inside) puff(s, snow, dt);  // close to the camera in there, it would hide their face
         rush(s, snow, dt);
         call(dt);
     }
