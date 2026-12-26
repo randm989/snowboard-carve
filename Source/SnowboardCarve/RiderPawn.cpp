@@ -689,6 +689,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	}
 	else if (Wanted.getUp && Sim.s.fall != board::Fall::None)
 	{
+		if (!Sim.s.rising && Course->GetRiders()->GetPeople())
+		{
+			Sim.s.helped = Course->GetRiders()->GetPeople()->help(Sim.s, Animator); // somebody near comes to pull them up
+		}
 		Sim.s.rising = true; // the Animator gets the rider up, and says when in holdBack
 	}
 	if (Wanted.skip)
@@ -1495,8 +1499,13 @@ void ARiderPawn::TickFilm()
 		const double Length = Seconds / Steps;
 		const board::Vec3 Was = Sim.s.pos;
 		const board::RideLog::Now Now = Shoot->Script.rideAt(Shoot->GetTime() - Length * (Steps - Index));
+		const bool bAsked = Now.s.helped && !Sim.s.helped;
 		Sim.s = Now.s;
 		Hands = Now.in;
+		if (bAsked && Course->GetRiders()->GetPeople())
+		{
+			Course->GetRiders()->GetPeople()->help(Sim.s, Animator); // whoever is near in the film
+		}
 		Lift->clock += Length;
 		if (board::length(Sim.s.pos - Was) > 5.0) // the lift was skipped, or the like
 		{

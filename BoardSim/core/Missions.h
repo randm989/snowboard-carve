@@ -163,6 +163,7 @@ public:
             p.skill = c.skill; p.speed = c.speed; p.weave = c.weave; p.scarf = c.scarf; p.aside = c.from.aside;
             p.waits = c.does == Cast::Waits;
             p.trail = lineOf(c.from.line);
+            p.helps = c.does != Cast::Rides && c.does != Cast::Waits && !(staged() && stage_ == Foot);
             if (c.does == Cast::Follows) p.behind = &track_;
             Vec3 way;
             Vec3 at = place(c.from, course.id, way);

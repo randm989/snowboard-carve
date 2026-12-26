@@ -524,6 +524,14 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 
 **What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
 
+## A hand up
+
+**What.** Fall near somebody friendly and ask to get up, and they ride in, stop below you and pull you to your feet by both hands. It takes about 3 seconds in place of 5.
+
+**How.** The helper is moved to just outside the picture and rides the last metres for real. Both figures are drawn toward the same two points in the air, halfway between their shoulders, so the hands meet on any slope.
+
+**What went wrong.** On gentle slopes the helper stood too far away and grabbed at air with one hand, because people stand sideways on a board. Now the shoulders come round until both arms are the same length. Chest to chest at the end, the elbows had nowhere to go and flipped, so the hands now sink between the two and the elbows point outward.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
