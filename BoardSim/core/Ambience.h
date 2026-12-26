@@ -139,6 +139,10 @@ public:
             pastX_ = s.pos.x;
             if (!menu) shaking = std::pow(course.fold.moving(s.pos.x), 0.6) * rise(length(s.vel), 0.5, 7);
         }
+        // An avalanche: the same blow when it breaks loose, then a roar for as long as it runs, louder the closer it is.
+        if (!menu && course.slide.on && !slid_) say(Boom, 1, 0);
+        slid_ = course.slide.on;
+        if (!menu) shaking = std::max(shaking, course.slide.near(s.pos.x));
         want[Quake] = shaking;
         for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : 0.06)));
 
@@ -170,6 +174,7 @@ private:
     std::map<int, Known> known_;
     double pastX_ = 0;
     int begun_ = -1, lastFar_ = -1;
+    bool slid_ = false;
     uint32_t seed_ = 23;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
