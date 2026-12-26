@@ -57,6 +57,7 @@ public:
         const bool crouched = raw.jump || s.coil > 0;
         const double much = crouched && !s.airborne ? 0 : std::fabs(turn), side = turn < 0 ? -1 : 1;
         const double brake = smooth((much - 0.45) / 0.5);
+        if (in.feet < 0) in.feet *= 1 - 0.5 * brake;  // all on the back foot, nobody could stop the board from swinging round
         const double hold = std::min(1.0, std::max(0.0, ground.surface.hold));
         // A body goes into a turn before the board comes round, or it is thrown out of it. Who leans for themselves has to know that.
         const double body = s.lean * way, into = leans() ? 1 : clamp((body * side + 0.02) / 0.2, 0, 1) * smooth((across * side + 0.3) / 0.2);
@@ -65,13 +66,14 @@ public:
         // In a carve the edge is the one inside the turn, no deeper than a body can lean against.
         const double carve = std::min(std::atan(tune.sidecut * 0.6 * g / std::max(speed * speed, 1.0)), mostEdge) * smooth(much / 0.75);
 
+        const double front = leans() ? BoardSim::overFoot(s, tune, 1) : 0, rear = leans() ? BoardSim::overFoot(s, tune, -1) : 0;
         if (s.airborne && !leans()) {
             // The board comes down along its path, whichever end is nearer to it.
             const double off = std::fabs(across) < 1.57 ? -across : std::copysign(3.14159265, across) - across;
             in.twist = clamp((s.shifty + off) / tune.airTwist, -1, 1);
         } else if (!s.airborne && !crouched) {
-            const double off = goal - across, front = leans() ? BoardSim::overFoot(s, tune, 1) : 0;
-            const double swing = leans() ? 1.7 * (1 + front) : 2.5;  // rad/s; a player who leans needs time for it, and asks for less over the front foot
+            const double off = goal - across;
+            const double swing = leans() ? 1.7 * (1 + front) : 2.5;  // rad/s; a player who leans needs time for it, less over the front foot
             const double bends = speed > 1 ? s.sideForce * way * g / speed : 0;  // the path itself is turning
             const double want = clamp(3 * off, -swing, swing) * smooth(std::max(brake, (std::fabs(off) - 0.06) / 0.15));
             in.twist = clamp(want / tune.twistRate * 1.3 + 0.3 * (want + bends * brake - s.yawRate / tune.pace) * std::min(1.0, std::fabs(want)), -1, 1);
@@ -79,9 +81,11 @@ public:
             // An edge hardly turns a slow board, so there they do most of it.
             const double bend = side * std::max(speed * std::tan(carve) / tune.sidecut, 1.2 * smooth(much / 0.6) * (1 - smooth((speed - 2) / 5)));
             if (much > 0.02 && across * side < 0.3) in.twist = clamp(in.twist + (1 - brake) * clamp(0.5 * turn + 1.5 * (bend - s.yawRate / tune.pace), -1, 1), -1, 1);
+            in.twist *= 1 - 0.75 * front * (1 - brake);  // a tail without weight swings at a touch
         }
 
-        double edge = side * carve * (1 - brake);
+        // With the weight on the tail a flat board won't be turned, so an edge starts it off.
+        double edge = side * carve * (1 - brake * (1 - rear * (1 - smooth(across * side / 0.4))));
         // Turned across, it scrapes: lightly while the board comes round, then as hard as they want to brake.
         const double sideways = smooth((std::fabs(across) - 0.10) / 0.35);
         const double steep = length(down);  // to stop, the snow has to push back harder than the hill pulls

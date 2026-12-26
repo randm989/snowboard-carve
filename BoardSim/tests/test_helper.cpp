@@ -164,7 +164,23 @@ int main() {
         rider(0.7, 0, 0, on); rider(-0.7, 0, 0, off);
         CHECK(on > 0.05 && off < -0.05, "medium: the body leans forward to %.2f and back to %.2f", on, off);
         const double front = rider(0, 1, 1, none), even = rider(0, 0, 1, none), back = rider(0, -1, 1, none);
-        CHECK(front < 0.8 * even && back > even && back < 4, "medium: the board comes across in %.2f s over the front foot, %.2f s evenly, %.2f s over the back foot", front, even, back);
+        CHECK(front < 0.8 * even && front < back && back < 2.5, "medium: the board comes across in %.2f s over the front foot, %.2f s evenly, %.2f s over the back foot", front, even, back);
+    }
+    for (const double feet : {-1.0, -0.5, 0.0, 0.5, 1.0}) {  // and whichever foot is pressed, all of the stick stops them
+        const Course c(CourseId::LongCarve);
+        BoardSim b;
+        const Ground at = c.sample(20, c.trackCentre(20));
+        b.reset(at.point, onPlane({1, 0, 0}, at.normal), 7);
+        Helper h;
+        h.level = Helper::Medium;
+        b.tune.assist = Helper::assistOf(h.level);
+        for (double t = 0; t < 7 && b.s.fall == Fall::None; t += DT) {
+            Input raw;
+            raw.feet = feet; raw.twist = 1; raw.lean = b.s.balancedLean * b.s.travel / b.tune.maxLean;
+            const Ground g = c.sample(b.s.pos.x, b.s.pos.y);
+            b.step(h.help(raw, raw, b.s, g, b.tune, DT), g, c, DT);
+        }
+        CHECK(b.s.fall == Fall::None && length(b.s.vel) < 0.5, "medium: feet at %.1f, braking leaves %.1f m/s", feet, length(b.s.vel));
     }
     {   // What is kept from one start of the game to the next.
         ui::GameUi old, again, fresh;
