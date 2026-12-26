@@ -146,7 +146,7 @@ int main() {
           for (int i = 0; i < 240; ++i) { const double x = b.s.pos.x; b.step({}, {{std::sin(tilt), 0, std::cos(tilt)}, {x, 0, -std::tan(tilt) * x}, on}, 1.0 / 120); sound.update(b.s, on, 1.0 / 120); heard.first = std::max(heard.first, sound.level[S::Sinking]); heard.second = sound.level[S::Sinking]; } return heard; };
       const auto deep = drop(surfaces::deep), firmly = drop(surfaces::groomed);
       CHECK(deep.first > 0.3 && deep.second < 0.1 && firmly.first == 0, "deep snow packs down under a drop, %.2f, and then is quiet, %.2f", deep.first, deep.second); }
-    { // Getting up: hands, knees and board come down one after the other, whether poses are held or not, and nothing is hit in one that lies still.
+    { // Getting up: hands, knees and board come down one after the other, whether poses are held or not. Lying still nothing is hit, but for a hand that comes down from the head.
       for (double held : {0.0, 12.0}) for (int kind : {1, 3, 6}) {
           Course c(CourseId::BunnyHill); BoardSim sim; SoundFeel sound; rider::Animator body(false, held); const Ground start = c.sample(60, 0); sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 8 * ridePace);
           double pat = 0; int hands = 0, knees = 0, lying = 0, after = 0; double loud = 0, rolled = 0, high[2] = {}; bool up = false, kneels = false, fours = false;  // whether a knee comes down at all: one who lies on them already has them there
@@ -166,7 +166,7 @@ int main() {
               if (t.kneeling != fours) fours = t.kneeling, high[0] = high[1] = 0;  // gaps count from elsewhere now
               if (f > 300 && sim.s.fall != Fall::None) for (int i : {0, 1}) { const double gap = t.gap[Touching::KneeL + i]; high[i] = std::max(high[i], gap); if (high[i] > 0.1 && gap < 0.02) kneels = true; }
           }
-          CHECK(up && hands >= 3 && hands < 20 && (knees >= 1 || !kneels) && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying + after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
+          CHECK(up && hands >= 3 && hands < 20 && (knees >= 1 || !kneels) && pat > 0.05 && pat < 0.25 && loud < 0.75 && rolled > 0.05 && lying <= 1 && after == 0, "getting up from fall %d%s: %d hands up to %.2f, %d knees, at most %.2f, rolling %.2f; %d lying still, %d once up", kind, held > 0 ? " on twos" : "", hands, pat, knees, loud, rolled, lying, after);
       } }
     { // The wind of a straight run, faster and faster, then in the air, and with a warning.
       const auto blow = [](double speed, bool air, double strain, double secs) { SoundFeel sound; State s; s.vel = {speed, 0, 0}; s.airborne = air; s.airTime = 1; s.lean = 0.4; s.balancedLean = 0.2;

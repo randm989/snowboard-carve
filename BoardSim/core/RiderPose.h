@@ -935,8 +935,10 @@ private:
         const double steep = length(uphill);
         if (up_ == Up::Stopping) {
             tumble(s, course, face, dt);
-            if (upTime_ < 0.32 || (length(doll_.speed()) > 0.7 && upTime_ < 5)) return;  // stretched out first
+            const bool sitting = side_ < 0 && caught_ > 0.6;
+            if ((upTime_ < 0.32 && !sitting) || (length(doll_.speed()) > 0.7 && upTime_ < 5)) return;  // stretched out first
             lieDown(s, face);
+            if (sitting && up_ == Up::Rolling) rollTime_ = std::max(rollTime_, 0.52);  // propped up already, so straight into the roll
         }
         slide_ = slide_ * std::exp(-dt / 0.15);
         lie_ = lie_ + slide_ * dt + clearOfTrunks(course) * std::min(1.0, 4 * dt);
@@ -1584,8 +1586,9 @@ private:
             for (int i = 0; i < figureSize; ++i) numbers(f)[i] += (numbers(c)[i] - numbers(f)[i]) * hold;
         }
 
-        if (s.rising && over && caught_ > 0.6) {
-            m.effort = {1.6, 1, 3, 1.1};
+        const std::array<double, Ragdoll::GroupCount> firm = over ? std::array<double, Ragdoll::GroupCount>{1.8, 1, 3.5, 1.2} : std::array<double, Ragdoll::GroupCount>{2.5, 1, 3.5, 0.8};
+        if (s.rising && caught_ > 0.6) {
+            m.effort = firm;
             return f;
         }
         if (s.rising) {
@@ -1616,7 +1619,6 @@ private:
         m.effort[Ragdoll::Legs] = able * (0.06 + 0.12 * trying + 0.35 * will.curl * danger) * (1 - 0.95 * calm) * (1 - 0.95 * gone) * (1 - doll_.settled) * (1 - smooth((spent_ - 1) / 0.8));
         m.effort[Ragdoll::Neckline] = std::max(able * trying, look);
         m.effort[Ragdoll::Arms] = std::max(m.effort[Ragdoll::Arms], 1.6 * covers * (1 - 0.4 * doll_.shock));
-        const std::array<double, Ragdoll::GroupCount> firm = over ? std::array<double, Ragdoll::GroupCount>{1.8, 1, 3.5, 1.2} : std::array<double, Ragdoll::GroupCount>{2.5, 1, 3.5, 0.8};
         for (size_t i = 0; i < firm.size(); ++i) m.effort[i] += (firm[i] - m.effort[i]) * hold;
         return f;
     }
