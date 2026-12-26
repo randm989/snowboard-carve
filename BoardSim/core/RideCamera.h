@@ -3,7 +3,8 @@
 //
 // In open country it sits close behind the rider and looks over their head down the hill, with the
 // board near the bottom of the picture: what is ahead matters more than snow already ridden. Among
-// trees it drops low and close, so that they stand up on both sides and rush past. Where the ground hides
+// trees it drops low and close, so that they stand up on both sides and rush past, and stands a little to
+// the side the rider's chest faces, to see past them. Where the ground hides
 // the way ahead it moves back and up instead. `closed` and `raised` say how much of each, from what stands
 // and rises ahead at the speed of the ride; no level is named anywhere. It moves in good time, waits before
 // it goes back, and goes back slowly, so it never swings between two trees.
@@ -20,6 +21,7 @@ struct Shot {
     double lead;          // how far it turns from the rider to the way the ride is going, 0 to 1
     double fov;           // from top to bottom of the picture, degrees
     double trail, look;   // s that the eye, and what it looks at, lag behind a turn
+    double aside = 0;     // how far it stands to the side that the rider's chest faces, so that they don't cover the way ahead
 };
 
 class RideCamera {
@@ -39,10 +41,10 @@ public:
     struct Views { Shot open, over, woods; };
     int style = DownHill;
     Views shots[Steady] = {
-        {{3.0, 2.10, 0.71, 0.50, 60, 0.55, 0.30}, {4.5, 3.6, 0.75, 0.50, 60, 0.60, 0.35}, {2.60, 1.40, 0.81, 0.60, 66, 0.40, 0.22}},
-        {{2.6, 1.55, 0.73, 0.50, 62, 0.55, 0.30}, {3.9, 2.9, 0.77, 0.50, 62, 0.60, 0.35}, {2.30, 1.20, 0.82, 0.60, 68, 0.40, 0.22}},
-        {{3.1, 2.10, 0.70, 1.00, 62, 1.00, 0.20}, {4.5, 3.6, 0.74, 1.00, 62, 0.90, 0.22}, {2.65, 1.40, 0.83, 1.00, 66, 0.60, 0.16}},
-        {{3.9, 3.90, 0.70, 0.50, 60, 0.60, 0.35}, {4.8, 5.0, 0.70, 0.50, 60, 0.60, 0.35}, {3.1, 2.90, 0.70, 0.55, 64, 0.45, 0.25}},
+        {{3.0, 2.10, 0.71, 0.50, 60, 0.55, 0.30}, {4.5, 3.6, 0.75, 0.50, 60, 0.60, 0.35}, {2.60, 1.40, 0.81, 0.60, 66, 0.40, 0.22, 0.90}},
+        {{2.6, 1.55, 0.73, 0.50, 62, 0.55, 0.30}, {3.9, 2.9, 0.77, 0.50, 62, 0.60, 0.35}, {2.30, 1.20, 0.82, 0.60, 68, 0.40, 0.22, 0.80}},
+        {{3.1, 2.10, 0.70, 1.00, 62, 1.00, 0.20}, {4.5, 3.6, 0.74, 1.00, 62, 0.90, 0.22}, {2.65, 1.40, 0.83, 1.00, 66, 0.60, 0.16, 0.90}},
+        {{3.9, 3.90, 0.70, 0.50, 60, 0.60, 0.35}, {4.8, 5.0, 0.70, 0.50, 60, 0.60, 0.35}, {3.1, 2.90, 0.70, 0.55, 64, 0.45, 0.25, 0.40}},
         {{3.6, 1.25, 0.43, 0.49, 60, 0.55, 0.30}, {6.6, 3.7, 0.49, 0.51, 60, 0.60, 0.35}, {2.8, 1.05, 0.43, 0.55, 64, 0.40, 0.22}},
     };
     Shot fallen{4.6, 2.9, 0.20, 0.1, 56, 0.55, 0.30};  // clear of the words along the bottom
@@ -60,6 +62,7 @@ public:
         const double k = aspect < narrow ? std::pow(narrow / std::max(0.3, aspect), 0.6) : aspect > wide ? wide / aspect : 1;
         return std::atan(half * k) * 360 / 3.14159265358979;
     }
+    bool goofy = false;        // the host says how the player stands: a regular rider's chest faces right, a goofy one's left, and the other way when they ride switch
     double steadyFov = 62;     // the first camera's lens, which was not the same on the page as in Unreal
 
     // In simulation axes and metres. Roll leans the camera to the right, degrees.
@@ -97,6 +100,7 @@ public:
         judge(s, course);
         for (Need* n : {&woods_, &over_way_}) { n->held = n->wanted; n->at = {n->held, 0}; n->since = 0; }
         aloft_ = {};
+        chest_ = {faces(s), 0};
         swingTo_ = swingFor(s.pos, course, 0);
         swing_ = {swingTo_, 0};
         lift_ = {liftFor(s.pos, course), 0};
@@ -259,6 +263,7 @@ private:
 
         // Bumps are over before it stirs.
         const double jumps = up && s.airborne ? ease(s.airTime / 0.18) : 0;
+        chest_.to(faces(s), 0.7, dt);
         aloft_.to(jumps, jumps > aloft_.at ? 0.22 : 0.6, dt);
 
         const Shot shot = now();
@@ -345,6 +350,8 @@ private:
     void tell() { closed = woods_.at.at; raised = over_way_.at.at; }
     bool under_ = false;
     Spring aloft_;     // 0 on the snow to 1 well into a jump
+    Spring chest_;     // the side the rider's chest faces: 1 right, -1 left
+    double faces(const State& s) const { return (goofy ? -1 : 1) * s.travel; }
     double near_ = 1;  // how much of the way to where the eye would like to be is clear
 
     Shot now() const {
@@ -352,14 +359,20 @@ private:
         const double t = woods_.at.at, up = over_way_.at.at, d = ease(down_), fast = ease((speed_ - fastFrom) / (fastBy - fastFrom)) * (1 - d), close = 1 - nearer * fast;
         const auto of = [&](double Shot::*m) { return mix(mix(mix(views.open.*m, views.over.*m, up), views.woods.*m, t), fallen.*m, d); };
         const double foot = of(&Shot::foot);
-        return {of(&Shot::back) * close, of(&Shot::up) * close, mix(foot, std::min(foot, aloft), aloft_.at), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look)};
+        return {of(&Shot::back) * close, of(&Shot::up) * close, mix(foot, std::min(foot, aloft), aloft_.at), of(&Shot::lead), of(&Shot::fov) + wider * fast, of(&Shot::trail), of(&Shot::look), of(&Shot::aside)};
     }
 
     // Behind a spot, turned `swing` round it.
     Vec3 eyeAt(const Vec3& spot, const Shot& shot, double swing) const {
         const double a = yaw_.at + swing;
         // Swung aside, it is no longer straight up the hill.
-        return {spot.x - std::cos(a) * shot.back, spot.y - std::sin(a) * shot.back, spot.z - slope_.at * std::cos(swing) * shot.back + shot.up};
+        const Vec3 by = beside(shot, swing);
+        return {spot.x - std::cos(a) * shot.back + by.x, spot.y - std::sin(a) * shot.back + by.y, spot.z - slope_.at * std::cos(swing) * shot.back + shot.up};
+    }
+    // Eye and target both move by this, so the picture still looks the same way.
+    Vec3 beside(const Shot& shot, double swing) const {
+        const double a = yaw_.at + swing, d = shot.aside * chest_.at;
+        return {-std::sin(a) * d, std::cos(a) * d, 0};
     }
 
     // ---------- keeping the rider in sight ----------
@@ -473,7 +486,7 @@ private:
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
             fov = shot.fov;
             // Tilted so that the board stands where the shot wants it, however high the eye had to go.
-            const Vec3 away = middle - eye;
+            const Vec3 away = middle + beside(shot, swing_.at) - eye;
             const double lens = std::tan(fov / 2 / 57.29578);
             const double tilt = std::atan2(-away.z, std::hypot(away.x, away.y)) - std::atan(shot.foot * lens);
             const double to = std::atan2(away.y, away.x), turn = std::max(-0.36, std::min(0.36, wrap(look_.at - to) * shot.lead));

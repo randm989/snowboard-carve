@@ -80,7 +80,7 @@ static bool clearOfSnow(const Course& c, const Vec3& from, const Vec3& to) {
 }
 
 struct Seen {
-    double n = 0, tight = 0, tree = 0, inTree = 0, lowest = 9, board = 0, one = 0, two = 0, jolt = 0, swaps = 0, longest = 0, ran = 0, ahead = 0, behind = 0, casts = 0, foot = 0, head = 0, chest = 0, covered = 0, gone = 0, goneFor = 0, goneLongest = 0, thins = 0;
+    double n = 0, tight = 0, tree = 0, inTree = 0, lowest = 9, board = 0, one = 0, two = 0, jolt = 0, swaps = 0, longest = 0, ran = 0, ahead = 0, behind = 0, casts = 0, foot = 0, head = 0, chest = 0, covered = 0, gone = 0, goneFor = 0, goneLongest = 0, thins = 0, way = 0, bodied = 0;
     std::vector<double> sides;
     std::vector<double> rates;
     double rate(double share) { if (rates.empty()) return 0; std::sort(rates.begin(), rates.end()); return rates[size_t(share * double(rates.size() - 1))]; }
@@ -143,6 +143,12 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         if (i + 120 < t.states.size()) out.one += see(t.states[i + 120].pos + Vec3{0, 0, 0.12}); else out.one += 1;
         if (i + 240 < t.states.size()) out.two += see(t.states[i + 240].pos + Vec3{0, 0, 0.12}); else out.two += 1;
         const Spot board = inPicture(cam, s.pos), chestAt = inPicture(cam, chest);
+        if (cam.closed > 0.7) for (size_t on = 80; on <= 300 && i + on < t.states.size(); on += 20) {  // among trees: how much of the way ahead the rider stands in front of
+            const Spot q = inPicture(cam, t.states[i + on].pos), low = inPicture(cam, s.pos), top = inPicture(cam, s.pos + Vec3{0, 0, 1.65});
+            const double wide = 0.28 / (std::tan(cam.fov / 2 / 57.29578) * 16 / 9 * std::max(1.0, length(s.pos - cam.eye)));
+            out.way += 1;
+            out.bodied += std::fabs(q.x - low.x - (top.x - low.x) * (q.y - low.y) / std::max(1e-3, top.y - low.y)) < wide && q.y > low.y && q.y < top.y;
+        }
         out.foot += board.y;
         out.chest += chestAt.y;
         out.head += inPicture(cam, s.pos + Vec3{0, 0, 1.6}).y;
@@ -238,6 +244,37 @@ int main(int argc, char** argv) {
         check(apart < 0.8, r.name + ": depends on the frame rate");
     }
 
+    // Among trees it looks past the side the chest faces: to the right of a regular rider, to the left of a goofy one, the
+    // other way when they ride switch, and it goes across without a jolt.
+    {
+        const Course woods(CourseId::TreeRun);
+        for (bool goofy : {false, true}) {
+            Pilot p(woods, skills::expert, 2);
+            const Take t = film(woods, {0, woods.startY, 0}, {1, 0, 0}, 2, 40, [&](const State& s) { return p(s, DT); });
+            RideCamera cam;
+            cam.goofy = goofy;
+            cam.restart(t.states[0], t.states[0].heading, woods);
+            const double chest = goofy ? -1 : 1;
+            double before = 0, after = 0, was = 0, fastest = 0;
+            int turned = 0, n = 0, m = 0;
+            for (State s : t.states) {
+                if (s.fall != Fall::None || s.pos.x > 300) break;
+                const bool across = s.pos.x > 180;  // from here on tail first
+                if (across) { s.travel = -1; ++turned; }
+                cam.update(s, s.pos, {}, woods, DT);
+                const double x = inPicture(cam, s.pos + Vec3{0, 0, 0.8}).x;
+                if (s.pos.x > 100 && !across) before += x, ++n;
+                if (turned > 240) after += x, ++m;
+                if (s.pos.x > 100) fastest = std::max(fastest, std::fabs(x - was) / DT);
+                was = x;
+            }
+            if (report) std::printf("%s: the rider stands at %.2f of the picture, at %.2f riding switch, moving by %.2f a second at most\n", goofy ? "goofy" : "regular", before / std::max(1, n), after / std::max(1, m), fastest);
+            check(n > 100 && before / n * chest < -0.12, "the view does not look past the rider's chest");
+            check(m > 100 && after / m * chest > 0.12, "it stays on the wrong side of a rider who goes switch");
+            check(fastest < 1.2, "it jumps from side to side");
+        }
+    }
+
     // A rider who hits a tree must still be in sight, and the edge that threw them.
     {
         const Course& c = *courses[8];
@@ -306,6 +343,7 @@ int main(int argc, char** argv) {
     for (const Reel& r : reels) for (int style = 0; style < RideCamera::StyleCount; ++style) {
         const Seen& v = seen[size_t(&r - reels.data()) * styles + size_t(style)];
         if (report && v.covered > 0) std::printf("%-21s %-20s rider hidden by trees: %.2f%% on average, all of them %.2f%% of the time, %.2f s at most, a tree thinned %.1f times a minute\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.covered / v.n, 100 * v.gone / v.n, v.goneLongest, v.thins / (v.n / 3600));
+        if (report && v.way > 0) std::printf("%-21s %-20s among trees the rider stands in front of %.0f%% of the way ahead\n", r.name.c_str(), RideCamera::nameOf(style), 100 * v.bodied / v.way);
         check(style == RideCamera::Steady || (v.gone < 0.025 * v.n && v.goneLongest < 1.5), r.name + ", " + RideCamera::nameOf(style) + ": trees hide the rider");
     }
     if (!failures) std::printf("camera: all good\n");
