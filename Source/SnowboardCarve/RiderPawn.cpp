@@ -1283,7 +1283,12 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	TOptional<FTimedWork> Timed(InPlace, EWork::Pose);
 	Animator.goofy = Ui.settings.goofy;
-	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
+	const bool bOnes = Shoot ? !Shoot->Script.twos : Ui.ones(Missions->view()); // a film says so itself
+	Animator.posesPerSecond = bOnes ? 0.0 : 12.0;
+	if (Course->GetRiders()->GetPeople())
+	{
+		Course->GetRiders()->GetPeople()->ones = bOnes;
+	}
 	Animator.sunk = Course->GetSnow()->GetSink();
 	const board::Life* Life = Course->GetLife()->GetLife();
 	Animator.wind = Life ? Life->wind() : board::Vec3{};

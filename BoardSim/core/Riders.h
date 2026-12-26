@@ -67,6 +67,7 @@ struct Part {
     Vec3 eyes;
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     int scarf = -1;        // from Scarves.h, or none
+    int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
     // In the middle of a lesson (School.h) their time goes slower than everybody else's, but for the move they are learning.
     double pace = 1;
     enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
@@ -94,6 +95,7 @@ public:
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
+    bool ones = false;    // people move on ones, smoothly, and not on twos like a drawn film. The host sets it, from GameUi::ones
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
 
@@ -169,6 +171,7 @@ public:
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         course.swell = {};  // a scene may have been left with the snow up
+        course.gem = {};
         people_.clear();
         leaving_.clear();
         seen_.clear();
@@ -300,6 +303,7 @@ public:
             const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
+            p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)

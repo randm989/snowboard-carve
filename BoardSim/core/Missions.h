@@ -51,6 +51,7 @@ struct MissionView {
     int falls = 0;         // the player's
     int cue = 0;           // in the last scene: 1 once the snow moves, 2 once both are down and it lies still again
     Vec3 spot;             // where that is
+    int ones = 0;          // as Mission::ones, for now. It may change on the way
 };
 
 class Missions {
@@ -149,12 +150,14 @@ public:
         view_ = {};
         view_.active = true;
         view_.mission = &mission_;
+        view_.ones = mission_.ones;
         ids_.clear(); extras_.clear(); ways_.clear(); done_.clear();
         track_.clear();
         loose_ = spoilt_ = told_ = 0;
         down_ = false;
         if (staged()) gather(ran); else falls_ = 0;
         course.swell = {};
+        course.gem = {};
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
         for (const Cast& c : mission_.cast) {
             if (c.does == Cast::Learns && (duo || stage_ == Chair)) { ids_.push_back(-1); continue; }  // played by somebody, or sits in it, and the host draws them
@@ -195,6 +198,7 @@ public:
         remember(s, riders);
         tell(s, riders);
         if (staged() && stage_ == Foot) finish(s, riders);
+        move(riders);
     }
 
     void update(const State& s, Riders& riders, const Course& course, double dt) {
@@ -202,6 +206,7 @@ public:
         if (going_ >= 0) cover_ = std::min(1.0, cover_ + dt / 0.5);
         else if ((bare_ -= dt) <= 0) cover_ = std::max(0.0, cover_ - dt / 0.5);
         view_.cover = cover_;
+        move(riders);
         for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) {  // names stay up afterwards too
             if (view_.people.size() <= i) continue;
             view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9);
@@ -482,6 +487,12 @@ private:
         view_.warning = school.fix();
         if (school.finished()) view_.lesson = "learned";
         else if (*school.key()) view_.lesson = school.key();
+    }
+
+    // On ones or on twos.
+    void move(Riders& riders) const {
+        for (size_t i = 0; i < ids_.size(); ++i) if (Part* p = riders.partOf(ids_[i])) p->ones = mission_.cast[i].twos ? 2 : view_.ones;
+        for (const Extra& e : extras_) if (Part* p = riders.partOf(e.id)) p->ones = view_.ones;
     }
 
     static double part(double v) { return std::max(0.0, std::min(1.0, v)); }

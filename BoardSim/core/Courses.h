@@ -2,6 +2,7 @@
 // x runs downhill and y to the right, in metres. Each level's numbers are in levels/.
 #pragma once
 #include "Fold.h"
+#include "Gem.h"
 #include "Layout.h"
 #include "Lift.h"
 #include "Mountain.h"
@@ -329,6 +330,7 @@ public:
         }
     };
     mutable Swell swell;
+    mutable Gem gem;  // the same goes for this: only a mission sets it
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width

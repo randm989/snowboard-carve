@@ -37,6 +37,7 @@ struct Cast {
     Manner manner = Manner::Mellow;  // how they talk, and which of the two voices it is. Their looks come from the name,
     int voice = 0;                   // so the same name is the same person in every mission and after every restart
     double lead = 0;                 // on an outing, m they like to be ahead of the slower of the two
+    bool twos = false;               // moves on twos whatever everybody else does
 };
 
 struct Mission {
@@ -67,6 +68,7 @@ struct Mission {
     bool school = false;
     double lift = 0;              // begins in a chair, this many metres before the top, beside whoever Learns
     bool story = false;           // part of the campaign
+    int ones = 0;                 // how people move: 0 as the player has it in Settings, 1 everybody on ones, 2 everybody on twos
 
     // A run with a group: nobody is hurried. They ride a little ahead of whoever is slower, the player or the one who Learns,
     // each by their own `lead`, and pull over at the next of `stops` until both are near. It ends with the two of them coming in
