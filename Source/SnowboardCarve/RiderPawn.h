@@ -22,6 +22,7 @@
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
+class FRideMeasure;
 class SWidget;
 class UCameraComponent;
 class UOpeningFilm;
@@ -50,6 +51,7 @@ class ARiderPawn : public APawn
 
 public:
 	ARiderPawn();
+	virtual ~ARiderPawn() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -167,6 +169,7 @@ private:
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	double RideTime = 0.0;

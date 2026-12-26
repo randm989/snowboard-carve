@@ -96,6 +96,7 @@ AScenery::AScenery()
 	Flakes->SetupAttachment(RootComponent);
 	Flakes->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Flakes->SetCastShadow(false);
+	Flakes->ComponentTags.Add(TEXT("flakes")); // these say what is what to RideMeasure.h
 }
 
 void AScenery::BeginPlay()
@@ -326,6 +327,12 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf
 	}
 }
 
+void AScenery::ShowForMeasure(bool bShadows, bool bInk)
+{
+	Sun->SetCastShadows(bShadows && Day.sun > 0.05); // as in Shine
+	Screen->bEnabled = bInk;
+}
+
 void AScenery::DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds)
 {
 	static const std::vector<board::Place> None;
@@ -376,6 +383,7 @@ UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMater
 	Mesh->RegisterComponent();
 	Mesh->CreateMeshSection(0, Points, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 	Mesh->SetMaterial(0, Material);
+	Mesh->ComponentTags.Add(bSnow ? TEXT("land") : TEXT("props"));
 	Pieces.Add(Mesh);
 	return Mesh;
 }
@@ -405,6 +413,7 @@ void AScenery::AddShapes(bool bLive)
 		{
 			UInstancedStaticMeshComponent* Copies = AddCopies(Shapes[Kind], Places);
 			Copies->SetCastShadow(bLive);
+			Copies->ComponentTags.Add(Kind == board::Scenery::WhiteTree ? TEXT("birches") : TEXT("props"));
 			if (Kind == board::Scenery::WhiteTree)
 			{
 				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
@@ -432,6 +441,7 @@ void AScenery::AddShapes(bool bLive)
 		Group->SetMobility(EComponentMobility::Movable);
 		Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Group->SetCastShadow(false);
+		Group->ComponentTags.Add(TEXT("props"));
 		Group->RegisterComponent();
 		Pieces.Add(Group);
 		return Group;
@@ -491,7 +501,7 @@ void AScenery::AddTrees()
 		UStaticMesh* Mesh = Kinds[Kind].LoadSynchronous();
 		if (Mesh && !Places[Kind].IsEmpty())
 		{
-			AddCopies(Mesh, Places[Kind]);
+			AddCopies(Mesh, Places[Kind])->ComponentTags.Add(TEXT("trees"));
 		}
 	}
 }
@@ -525,7 +535,9 @@ void AScenery::HangLights(const board::Course& Course)
 		{
 			Strings[Kind] = MakeBulbMesh(this, Kind, Bulbs);
 		}
-		AddCopies(Strings[Kind], Places[Kind])->SetCullDistances(30000, 38000); // the material has shrunk them to nothing by then
+		UInstancedStaticMeshComponent* Copies = AddCopies(Strings[Kind], Places[Kind]);
+		Copies->SetCullDistances(30000, 38000); // the material has shrunk them to nothing by then
+		Copies->ComponentTags.Add(TEXT("lights"));
 	}
 }
 
