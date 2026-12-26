@@ -379,13 +379,17 @@ private:
         const double fast = board::lowAt(speed);
         careful_ = started_ ? careful_ + (fast - careful_) * (1 - std::exp(-dt / 0.5)) : fast;
         const double low = careful_;
-        double crouch = (shaped ? 0.36 * std::pow(low, 1.5) : 0.04 + 0.32 * low) + (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
-        if (s.airborne) crouch += (0.24 - 0.14 * smooth(-rise / 4) - crouch) * smooth(s.airTime / 0.25);  // a hop is not a jump
+        // The trunk is held the way real riders hold it (crouch). The legs go halfway from there to a deeper bend (bent),
+        // because good riders do so little with their legs that it hardly shows in a game.
+        double bent = 0.04 + 0.32 * low, crouch = shaped ? 0.36 * std::pow(low, 1.5) : bent;
+        for (double* c : {&bent, &crouch}) *c += (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
+        if (s.airborne) for (double* c : {&bent, &crouch}) *c += (0.24 - 0.14 * smooth(-rise / 4) - *c) * smooth(s.airTime / 0.25);  // a hop is not a jump
         // Going over quickly from one edge to the other the knees fold and let the board through under
         // the body, or it would be thrown up over the top of its own legs.
         const double across_ = dt > 0 ? std::fabs(s.leanTarget - aimed_) / dt : 0;
         aimed_ = s.leanTarget;
         fold_ += ((s.airborne ? 0 : smooth(across_ / 3.5) * smooth(1 - std::fabs(s.lean) / 0.5)) - fold_) * (1 - std::exp(-dt / 0.03));
+        bent += 0.06 * fold_;
         crouch += 0.06 * fold_;
         // The shape of a carve, measured from film of good riders (see README.md, "Shape of a carve"). Toe side the
         // hips go in over the snow and the body is one line from board to head, with no bend at the waist. Heel side
@@ -403,16 +407,17 @@ private:
         const double sits = 0.02 + low * (0.28 - 0.06 * toeing_ - 0.10 * linking_);
         crouch += (sits + clamp(press * 0.12, -0.05, 0.26) - crouch) * std::min(1.0, shape) * (0.8 + 0.15 * linking_);
         crouch += (0.08 - crouch) * 0.85 * tall;
-        crouch += 0.27 * (1 - 0.4 * low) * s.coil;  // down for a jump, and straight again as the legs push
-        const double height = 0.95 - crouch;
+        const double coiled = 0.27 * (1 - 0.4 * low) * s.coil;  // down for a jump, and straight again as the legs push
+        crouch += coiled;
+        const double legs = shaped ? 0.5 * (bent + coiled + crouch) : crouch, height = 0.95 - legs;
 
         // Hips go into the turn further than the chest does, so the body bends over the edge:
         // sitting back over the heels, or knees and hips driven over the toes.
         const double hipLean = lean * 1.05;
-        f.hips = {0.03 * ahead * pace, std::sin(hipLean) * height - 0.04 - 0.15 * heel - 0.05 * crouch + 0.05 * toe, std::cos(hipLean) * height};
+        f.hips = {0.03 * ahead * pace, std::sin(hipLean) * height - 0.04 - 0.15 * heel - 0.05 * legs + 0.05 * toe, std::cos(hipLean) * height};
         f.hipsForward = lean * 0.85 + 0.12 + 1.1 * crouch + 0.06 * low + 0.10 * heel - 0.22 * toe;
         f.chestForward = 0.10 + 1.0 * crouch - 0.10 * low - lean * 0.45 + 0.30 * heel - 0.16 * toe;
-        f.hips.y += 0.09 * toeing_;
+        f.hips.y += 0.045 * toeing_;
         f.hipsForward += (lean * 0.95 + 0.10 - f.hipsForward) * 0.9 * toeing_;
         f.chestForward += (0.06 - f.chestForward) * 0.8 * toeing_ - 0.14 * heeling_;
         f.hipsSide = 0.05 * ahead * pace;
