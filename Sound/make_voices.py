@@ -48,6 +48,8 @@ CAST = {
 }
 MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}
 SHOUTED = {("good-riddance", "during"), ("good-riddance", "lost")}  # with an avalanche behind them
+LOUDER = 5  # dB that a shouted line is louder than the others, to be heard over the ride, and those that need more:
+LOUDEST = {"say_bram_3fb3196d": 8, "say_pip_e6129a87": 8, "say_isa_eb562cec": 8, "say_isa_e34c61ff": 8}
 
 
 def lines():
@@ -122,6 +124,25 @@ def tidy(raw):
         out.append(int(v * gain * min(1, i / 120, (len(s) - 1 - i) / fade)))
     if sys.byteorder == "big":
         out.byteswap()
+    return out
+
+
+def louder(s, decibels):
+    """Turned up, with the peaks held under the ceiling: the gain dips smoothly around each, so that nothing is torn."""
+    top, reach = 0.89 * 32767, RATE // 200
+    want, up = math.sqrt(sum(v * v for v in s)) * 10 ** (decibels / 20), 10 ** (decibels / 20)
+    for _ in range(4):  # what the dips take away is given back
+        need = [min(1.0, top / max(1.0, abs(v) * up)) for v in s]
+        blocks = [min(need[i : i + reach]) for i in range(0, len(need), reach)]
+        low = [min(blocks[max(0, i - 2) : i + 3]) for i in range(len(blocks))]
+        low = [sum(low[max(0, i - 1) : i + 2]) / len(low[max(0, i - 1) : i + 2]) for i in range(len(low))]
+        out = array.array("h")
+        for i, v in enumerate(s):
+            at = max(0.0, min(len(low) - 1.0, i / reach - 0.5))
+            k = int(at)
+            gain = low[k] + (low[min(k + 1, len(low) - 1)] - low[k]) * (at - k)
+            out.append(int(max(-top, min(top, v * up * gain))))
+        up *= want / math.sqrt(sum(v * v for v in out))
     return out
 
 
@@ -206,7 +227,8 @@ def talk(lines, wanted, again):
     cuts.append(len(raw) / 2 / RATE)
     for i, (name, _, text) in enumerate(lines):
         if name in wanted:
-            made.append((name, text, keep(name, tidy(raw[int(cuts[i] * RATE) * 2 : int(cuts[i + 1] * RATE) * 2]))))
+            s = tidy(raw[int(cuts[i] * RATE) * 2 : int(cuts[i + 1] * RATE) * 2])
+            made.append((name, text, keep(name, louder(s, LOUDEST.get(name, LOUDER)) if text.startswith("[shouting") else s)))
     return made
 
 
