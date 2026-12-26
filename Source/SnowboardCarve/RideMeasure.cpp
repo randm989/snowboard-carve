@@ -30,6 +30,7 @@ namespace
 
 	bool bCounting = false; // this frame's work, as it is a frame of riding
 	uint64 Worked[static_cast<int32>(EWork::Count)] = {};
+	uint64 WorkedBefore[static_cast<int32>(EWork::Count)] = {}; // at the last picture
 	const TCHAR* const WorkNames[] = {TEXT("riding physics"), TEXT("snow and its dents"), TEXT("other people"), TEXT("rider's body"), TEXT("animals, gusts"), TEXT("sound"), TEXT("camera, streaming"), TEXT("drawing people"), TEXT("drawing snow, spray"), TEXT("menus and gauges")};
 	static_assert(UE_ARRAY_COUNT(WorkNames) == static_cast<int32>(EWork::Count));
 
@@ -295,11 +296,15 @@ bool FRideMeasure::Next(const board::State& State)
 	}
 	if (StepsLeft > 0)
 	{
-		bCounting = StepsLeft < RideSteps - 120; // the first second still has the work of the start in it
+		// The first second still has the work of the start in it. On the mountain that is all there is, and putting up a whole new
+		// piece of it takes 100 ms, so nothing there counts as riding. Its long pictures are in the log of any real ride.
+		bCounting = !Course.GetCourse()->mountain && StepsLeft < RideSteps - 120;
 		if (bCounting)
 		{
 			Ridden.Add(Now());
+			NoteSlow(State);
 		}
+		FMemory::Memcpy(WorkedBefore, Worked, sizeof(Worked));
 		return false;
 	}
 	bCounting = false;
@@ -380,6 +385,25 @@ bool FRideMeasure::Next(const board::State& State)
 	return true;
 }
 
+/** What the game was doing in a picture that took long. */
+void FRideMeasure::NoteSlow(const board::State& State)
+{
+	const FTimes& Seen = Ridden.Last();
+	if (Seen.Whole < 1000.0 / 60.0)
+	{
+		return;
+	}
+	FString Line = FString::Printf(TEXT("  %5.1f ms at %4.0f m: graphics %.1f, render thread %.1f, game thread %.1f"), Seen.Whole, State.pos.x, Seen.Graphics, Seen.Render, Seen.Game);
+	for (int32 Index = 0; Index < static_cast<int32>(EWork::Count); ++Index)
+	{
+		if (const double Took = FPlatformTime::ToMilliseconds64(Worked[Index] - WorkedBefore[Index]); Took > 1.0)
+		{
+			Line += FString::Printf(TEXT(", %s %.1f"), WorkNames[Index], Took);
+		}
+	}
+	Slow.Emplace(Seen.Whole, Line);
+}
+
 void FRideMeasure::Report()
 {
 	const board::Course& Hill = *Course.GetCourse();
@@ -407,6 +431,12 @@ void FRideMeasure::Report()
 		for (int32 Index = 0; Index < static_cast<int32>(EWork::Count); ++Index)
 		{
 			Text += FString::Printf(TEXT("  %-22s %6.2f\n"), WorkNames[Index], FPlatformTime::ToMilliseconds64(Worked[Index]) / Frames.Num());
+		}
+		Slow.Sort([](const TPair<double, FString>& A, const TPair<double, FString>& B) { return A.Key > B.Key; });
+		Text += FString::Printf(TEXT("\nPictures below 60 fps: %d of %d. The slowest, with the game's work that took over 1 ms:\n"), Slow.Num(), Frames.Num());
+		for (int32 Index = 0; Index < FMath::Min(Slow.Num(), 15); ++Index)
+		{
+			Text += Slow[Index].Value + TEXT("\n");
 		}
 	}
 	Text += TEXT("\nStanding still, graphics ms. What is saved by taking each thing out, at each spot, then the middle of them and of the render thread:\n");

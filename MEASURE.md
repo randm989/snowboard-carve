@@ -4,7 +4,7 @@
 
 runs the game by itself on those levels (19 is Sidewinder, 18 The Long Way Down, 11 Top to Bottom; the window is as large as in a usual ride; a level's number is its place in `CourseId`, counted from 1) and writes a table for each to `Saved/Measure`. It keeps no rides, best times or settings.
 
-1. A scripted rider rides to four spots down the run. The first part of the table is about those rides: frames per second, and the time of the game's own work.
+1. A scripted rider rides to four spots down the run. The first part of the table is about those rides: frames per second, the time of the game's own work, and what was going on in the slowest pictures. The Mountain has no such part, because the scripted rider can't ride it. There the log of any real ride has a line for each long picture, `Long frame of`, with what the streaming did in it.
 2. At each spot the world stands still. One thing is taken out of the picture and put back, five times over, and compared with the whole picture just before and just after. A graphics chip that speeds up and slows down does so for both. What a line saves is what that thing costs.
 
 How to read it:

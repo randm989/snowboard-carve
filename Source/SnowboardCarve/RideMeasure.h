@@ -64,6 +64,7 @@ private:
 	void AddNearOnly(const TCHAR* Name, FName Tag, int32 Metres);
 	TArray<UPrimitiveComponent*> Find(FName Tag) const;
 	static FTimes Now();
+	void NoteSlow(const board::State& State);
 	void Report();
 
 	ATestCourse& Course;
@@ -72,6 +73,7 @@ private:
 	TArray<TArray<TArray<FTimes>>> Saved; // for each part and spot, what taking it out saves, once a round
 	TArray<TArray<FTimes>> Usual;		  // for each spot, the whole picture, once a turn
 	TArray<FTimes> Ridden;				  // every frame of the rides between the spots
+	TArray<TPair<double, FString>> Slow;  // those that took long, and a line about each
 	TArray<double> Reached;				  // how far down the spots were, m
 	TMap<TWeakObjectPtr<UPrimitiveComponent>, TArray<TWeakObjectPtr<UMaterialInterface>>> Painted; // what stood in the materials' places
 	int32 Spot = 0, Round = 0, Turn = 0, Picture = 0, StepsLeft = 0;
