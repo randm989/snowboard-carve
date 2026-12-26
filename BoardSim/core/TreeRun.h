@@ -1,5 +1,5 @@
-// The shape of a run that riders have carved between trees: a packed tread one rider wide that lies nearly level with
-// the snow beside it, a bank on the outside of every bend and none anywhere else, small jumps on the straights of a
+// The shape of a run that riders have carved between trees: a packed tread one rider wide with untouched powder standing
+// beside it, so that the line shows as a trench (Josh, 2026-12-26), a bank on the outside of every bend and none anywhere else, small jumps on the straights of a
 // longer one, and at the end a dip and a kicker. Also how such a run winds. Used by the open mountain and by every
 // level with `carved` in its Layout. Standard C++17, no engine dependency. All lengths in metres.
 #pragma once
@@ -48,7 +48,10 @@ struct TreeRunShape {
     // How much of the ground the run decides at `out`, 0 to 1. Further out the hill's own shape comes back.
     double hold(double out) const { return 1 - ease((std::fabs(out) - 2.4) / (reach - 2.4)); }
     // How firmly it is packed there.
-    double packed(double out, double slope) const { return 1 - ease((std::fabs(out) - tread - (out > 0 ? 0.6 + 1.0 * ease(slope / 0.6) : 0.6)) / 0.7); }
+    double packed(double out, double slope) const { return 1 - ease((std::fabs(out) - tread - (out > 0 ? 0.4 + 1.2 * ease(slope / 0.6) : 0.4)) / 0.6); }
+    // How much of the soft snow that lies beside the run is trodden down there, 0 to 1. What is under it goes on level, so a
+    // rider who strays off the line sinks in and doesn't climb a wall. The last kicker stands clear of it.
+    double trodden(double out, double slope, double left) const { return packed(out, slope) * (1 - kick(left)); }
 
     // The floor `left` metres before the lip of the kicker at the end, against the snow around. Behind the lip it falls away.
     double floorAt(double left) const {

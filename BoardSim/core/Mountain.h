@@ -533,7 +533,7 @@ public:
         if (const Solid* s = solidAt(x, y)) return s->surface;
         if (trunkAt(x, y)) return surfaces::rock;
         Surface loose = surfaces::powder;
-        if (const double d = depthAt(x, y); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
+        if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
     Ground sample(double x, double y) const {
@@ -1512,7 +1512,7 @@ inline void Mountain::carveRuns() {
                     for (int lip : hops) if (std::abs(lip - i) < 16) high += shape.hopAt(lip - i - along, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
                     const double hold = shape.hold(side) * share[size_t(i)], outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) + shape.across(outward, slope, high) - natural), hold, shape.packed(outward, slope) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) + shape.across(outward, slope, high) - natural) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left), hold, shape.packed(outward, slope) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
