@@ -481,6 +481,9 @@ int main() {
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, speed = 4 + falls * 7 % 9;
             board::BoardSim sim;
             const board::Ground start = course.sample(x - 1.5 - speed / 4, y - 0.7 + 0.35 * (falls % 5));
+            bool taken = false;  // another tree stands where the rider would begin
+            course.trunksNear(start.point.x, start.point.y, 1.5, [&](double tx, double ty, double half) { taken = taken || std::hypot(start.point.x - tx, start.point.y - ty) < half + 0.5; });
+            if (taken) continue;
             sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), speed);
             Animator rider(falls % 2);
             for (int i = 0; i < 4; ++i) rider.update(sim.s, {}, sim.tune, dt, false, &course);

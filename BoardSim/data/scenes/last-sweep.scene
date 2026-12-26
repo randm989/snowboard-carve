@@ -20,8 +20,8 @@ scene during after=48
 Patrol (worried): Sun's about gone. Keep moving.
 
 scene after
-shot on=Sam around=160 up=8 away=4.5
-move over=7 around=130 away=3.6
+shot on=Sam around=-160 up=8 away=4.5
+move over=7 around=-130 away=3.6
 Sam (worried): Hello? Is someone there?
 Sam (happy): You found me! I ducked in for one quick lap, and then every tree looked the same.
 Patrol (happy): Good work, sweep. Bring them home.
