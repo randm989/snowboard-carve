@@ -63,7 +63,7 @@ public:
     const Mission& mission() const { return mission_; }
     const MissionView& view() const { return view_; }
     bool crowd() const { return mission_.crowd; }
-    void leave() { id_ = -1; mission_ = {}; view_ = {}; ids_.clear(); extras_.clear(); stage_ = Hill; going_ = -1; }
+    void leave() { id_ = -1; mission_ = {}; view_ = {}; ids_.clear(); extras_.clear(); stage_ = Hill; going_ = -1; hands_.reset(); trips_ = false; heaved_ = -1; }
     void choose(int i) { play(missions()[size_t(std::max(0, std::min(count() - 1, i)))]); id_ = std::max(0, std::min(count() - 1, i)); }
     void play(const Mission& m) { leave(); mission_ = m; fresh(); }
 
