@@ -276,6 +276,10 @@ void FRideMeasure::AddParts()
 			}
 		}
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("measurequick"))) // the ink alone, whose time says how fast the graphics chip was going
+	{
+		Parts.RemoveAll([](const FPart& Part) { return !Part.Name.StartsWith(TEXT("ink")); });
+	}
 	Saved.SetNum(Parts.Num());
 	for (TArray<TArray<FTimes>>& Part : Saved)
 	{
