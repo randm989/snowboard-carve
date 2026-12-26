@@ -267,10 +267,10 @@ int main(int argc, char** argv) {
             j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
             j.riders.push_back({"round it all", skills::intermediate, false, [](double) { return 15.0; }, false});
         }
-        if (l.id == CourseId::BigPark) j.riders.push_back({"on the boxes", skills::intermediate, false, [](double x) {  // over to the left, along the boxes, and back above the pipe
+        if (l.id == CourseId::BigPark) j.riders.push_back({"on the boxes", skills::expert, false, [](double x) {  // over to the left, along the boxes, and back above the pipe
             static const Course park(CourseId::BigPark);
             const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
-            return 8 - 18 * ease((x - 8) / 60) + (park.trackCentre(x) + 10) * ease((x - 245) / 115); }, false});
+            return 8 - 18 * ease((x - 8) / 60) + (park.trackCentre(x) + 10) * ease((x - 430) / 110); }, false});
         j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
         j.riders.push_back({"hands off", skills::expert, true, {}, false});

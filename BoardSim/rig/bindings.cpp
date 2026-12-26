@@ -579,7 +579,13 @@ EXPORT(sheetIndices) const unsigned* sheetIndices(int i) { return sheets[size_t(
 EXPORT(boneCount) int boneCount() { return rider::BoneCount; }
 // Loses the balance on demand, to look at a fall. Side is 1 toward the toes.
 EXPORT(showFall) void showFall(int kind, double side) { sim.s.fall = Fall(kind); sim.s.lean = menu.settings.goofy ? -side : side; }
-EXPORT(getUp) void getUp() { sim.s.rising = sim.s.fall != Fall::None; }
+// Pulled up by whoever is near, or by themselves.
+static void rise() {
+    if (sim.s.fall == Fall::None || sim.s.rising) return;
+    sim.s.rising = true;
+    sim.s.helped = riders->help(sim.s, animator);
+}
+EXPORT(getUp) void getUp() { rise(); }
 EXPORT(cameraStyle) void cameraStyle(int i) { menu.settings.camera = camera.style = i; }
 // Where each bone starts, three numbers a bone.
 EXPORT(restBones) const double* restBones() {
@@ -931,7 +937,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance
     else if (c.back) returnToSpot();
     else if (errands.moves()) resetRide();
-    else if (c.getUp) { sim.s.rising = sim.s.fall != Fall::None; placed = false; }
+    else if (c.getUp) { rise(); placed = false; }
     else if (c.friends == ui::Commands::GoTo) {
         Vec3 at, way;
         double speed = 0;
