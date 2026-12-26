@@ -472,6 +472,15 @@ The designer, who rides, pointed out that nearly every run signed black was a bl
 - That one kept hitting the same few rocks, in the same places. Moving those was better than making the runs easier.
 - The first version rode like a black but looked like a blue: thin trees and moguls you could hardly see. Trees now stand close along the edges, the troughs between moguls are scraped darker, and every cliff has a rock at each end, because from above a cliff is invisible.
 
+## The campaign's second mission
+
+The instructor takes everybody down a long green run and tells the two riders to go at their own pace. The others chat on the way, about odd things on the mountain and a blue glow that nobody else has seen. At the very end the snow rises under the two of them, throws them both, and lies down again before anybody turns round.
+
+- A group that follows you sounds simple and wasn't. The first version kept to the pace of the slower of the two riders, as asked. But one of the two is played by the computer, and each time that one fell, everybody waited while the player rode off alone and listened to voices from nowhere. Now they only wait for somebody who is well behind, and quietly ride a little faster than physics allows when they should be in front.
+- Sixteen trees on the last slope made the scripted riders take the whole three kilometres for a forest, where they don't brake. They shot past every meeting point until that was found.
+- In the last scene the two lay flat on their backs, and a look between them couldn't be read. They now sit up while the camera is on the people teasing them.
+- The picture stays black behind the result. The first time it also hid the result.
+
 ## Tree runs like real ones
 
 The designer rode the tree runs and said real ones only have banks at the turns, not walls all the way down. They have quick turns at low speed, and longer ones have small jumps, almost like a little boardercross. The camera also had to come down: it used to pull back among trees for a better view, and that killed the tension.
