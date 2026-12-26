@@ -24,7 +24,7 @@ struct TreeRunShape {
     double ramp = 10, into = 13;  // length of the kicker, and of the way down into the dip before it
     // The kicker from the bottom of the dip, and the landing behind it from the snow around. Both have the same slope at the lip.
     Rise kicker{ramp, lip + dig + dip, 1.5, 0.11, 1.8}, beyond{ramp * lip / (lip + dig + dip), lip, 1.5, 0.11, 1.8};
-    Rise hop{3.4, 0.60, 2.0, 0.18, 1.4};  // a small jump on the floor: long enough that its far side is the landing
+    Rise hop{4.0, 0.42, 2.8, 0.18, 1.4};  // a small jump on the floor: long enough that its far side is the landing
     double hopInto = 3;       // the hollow before that
     double reach = 4.6;       // nothing changes further out than this
 
