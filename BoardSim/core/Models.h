@@ -2,6 +2,7 @@
 // whichever files are there and gives them before the first Scenery is made. Without them everything is as made in code.
 // Scenery.h, Skin.h and Person.h say what the files hold. Standard C++17.
 #pragma once
+#include "Cabin.h"
 #include "Life.h"
 #include "Person.h"
 
@@ -12,7 +13,8 @@ struct Models {
         "burnt.shape", "bear.skin", "hare.skin",
         // the people, in the order of Person::Who
         "rook.person", "isa.person", "bram.person", "patrol.person", "sam.person",
-        "helmet.person", "beanie.person", "pompom.person", "hood.person", "child.person"};
+        "helmet.person", "beanie.person", "pompom.person", "hood.person", "child.person",
+        "cabin.shape"};
     static constexpr int people = 11;  // where they start
     static constexpr int count = int(sizeof files / sizeof files[0]);
 
@@ -30,6 +32,7 @@ struct Models {
             case 8: return Scenery::giveBurnt(data, size);
             case 9: return Life::give(Life::BearSkin, data, size);
             case 10: return Life::give(Life::HareSkin, data, size);
+            case people + 10: return readShape(givenCabin(), data, size);
         }
         return rider::Person::give(i - people, data, size);
     }

@@ -15,6 +15,7 @@ import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
 import { RidersView } from './riders.js';
+import { CabinView } from './cabin.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -343,6 +344,7 @@ function hangLights() {
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 life.mesh.castShadow = true;
+const cabin = new CabinView(sim, scene, propInk, look, a => { const [n, m, corners, indices] = doubles(a, 4); return cut(corners, n, indices, m); }, conv);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -586,7 +588,7 @@ function draw(s, dt) {
   thinned.value.set(v[12], -v[11], v[13]);
   const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
   if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
-  others.update(dt, camera);
+  others.update(dt, camera); cabin.update(camera); look.passSnow(sim, camera, dt);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 
@@ -594,7 +596,7 @@ function draw(s, dt) {
 // #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
-if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
+if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost', 'amid'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
 if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them
@@ -669,7 +671,7 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = { bulbs,
+if (location.hash.includes('manual')) window.rig = { bulbs, cabin,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

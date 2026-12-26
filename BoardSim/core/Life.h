@@ -1524,6 +1524,7 @@ private:
                 }
                 continue;
             }
+            if (c.hangs) continue;  // nobody put it there
             const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
             const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
             for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);
@@ -1561,10 +1562,11 @@ private:
             const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
             const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
             const size_t first = mesh.vertices.size();
-            blob({b.x, y, ground(b.x, y) + b.high}, {std::cos(turn), std::sin(turn), 0}, up, {b.radius, b.radius * 1.05, b.radius * 0.85}, 1, 0.9, 0, off < 32 && b.radius > 0.7 ? 2 : 1);  // round, like the billows of a painted cloud, and not broken like a lump
-            for (size_t i = first; i < mesh.vertices.size(); ++i) {  // white nearly all round, or it would be lost against the paper when the sun is behind it
+            const double low = clamp(off / 7, 0.5, 1), r = b.radius * low;  // not a wall in front of the rider's face
+            blob({b.x, y, ground(b.x, y) + b.high * low}, {std::cos(turn), std::sin(turn), 0}, up, {r, r * 1.05, r * 0.85}, 1, 0.9, 0, off < 32 && b.radius > 0.7 ? 2 : 1);  // round, like the billows of a painted cloud, and not broken like a lump
+            for (size_t i = first; i < mesh.vertices.size(); ++i) {  // white on top whichever way the sun is, or it would be lost against the paper
                 Shape::Vertex& v = mesh.vertices[i];
-                const Vec3 n = Vec3{v.nx, v.ny, v.nz} + toSun_ * 0.95, unit = n * (1 / std::max(1e-6, length(n)));
+                const Vec3 n = Vec3{v.nx, v.ny, v.nz} + toSun_ * (1.3 * clamp(0.5 + 1.1 * v.nz, 0, 1)), unit = n * (1 / std::max(1e-6, length(n)));
                 v.nx = float(unit.x); v.ny = float(unit.y); v.nz = float(unit.z);
             }
         });

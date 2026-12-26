@@ -1,0 +1,139 @@
+// Rides the mission that finds something halfway, from the top to the last scene: the teacher gets away in the trees, the ride
+// stops at the cabin, the stone is picked up there, and it goes on without the teacher until the end. Run from the repository root.
+//   test_found          all of it
+//   test_found talk     and where everybody is, every 5 s
+#include "../core/Missions.h"
+#include "../core/Pilot.h"
+#include <cstdio>
+#include <memory>
+#include <thread>
+#include <vector>
+using namespace board;
+
+static int failed = 0;
+#define CHECK(c, ...) do { bool ok_ = (c); if (!ok_) ++failed; std::printf("%s  ", ok_ ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+static const double DT = 1.0 / 120;
+
+struct Pace { const char* name; Skill skill; double speed; unsigned seed; bool scene; };
+struct Told {
+    double upper = 0, lower = 0, least = 9, alone = 0, ahead = 0, gone = -1, lastSeen = 0, thawed = -1, onOnes = -1, dark = -1, apart = 1e9;
+    int falls = 0, stood = 0;
+    bool found = false, stands = true, hung = false, inside = false, ended = false, passed = false, late = false, ones = true;
+};
+
+static Told ride(const Pace& way, int at, bool talk) {
+    Told told;
+    Missions m;
+    m.choose(at);
+    const Course c(m.mission().course);
+    Riders riders(c);
+    BoardSim me;
+    Snow snow;
+    std::unique_ptr<Pilot> pilot;
+    const auto put = [&] {
+        const LessonStart from = m.start();
+        const Ground g = c.sample(from.x, from.y);
+        me.reset(g.point, onPlane(from.heading, g.normal), from.speed);
+        riders.reset(me.s, !m.crowd());
+        snow.reset(me.s.pos);
+        m.begin(riders, c, me.s);
+        PilotOptions o;
+        if (way.speed > 0) o.speed = way.speed;
+        pilot = std::make_unique<Pilot>(c, way.skill, way.seed, o);
+    };
+    put();
+    int leg = 0;  // down to the cabin, at it, on from there, at the end
+    double since = 0, say = 0;
+    const int walt = 0;
+    for (double t = 0; t < 240 && leg < 3; t += DT) {
+        since += DT;
+        if (m.moves()) {
+            (leg == 0 ? told.upper : told.lower) = since;
+            put(); ++leg; since = 0;
+        }
+        // The scene, as the menus would play it.
+        m.act.clear();
+        if (leg == 1 && way.scene && since < 34) m.act = since < 3 ? "on" : since < 7 ? "in" : since < 14 ? "lift" : since < 20 ? "out" : "thaw";
+        const Input in = m.plays() ? m.play(me.s, c, DT) : (*pilot)(me.s, DT);
+        m.prepare(me.tune, me.s);
+        const Ground g = c.beneath(me.s.pos);
+        me.step(in, g, c, DT);
+        snow.still.of[Stillness::Place] = m.hush();
+        riders.step(me.s, me.tune, g, snow, DT);
+        if (me.s.fall != Fall::None && length(me.s.vel) < 0.3) {
+            const Ground up = c.sample(me.s.pos.x, c.trackCentre(me.s.pos.x));
+            me.reset(up.point, onPlane({1, 0, 0}, up.normal), 2);
+            ++told.falls;
+        }
+        m.update(me.s, riders, c, DT);
+        const MissionView& v = m.view();
+        const auto* teacher = riders.person(m.idOf(walt));
+        double nearest = 1e9, front = -1e9;
+        for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) {
+            const double gap = p->sim.s.pos.x - me.s.pos.x;
+            nearest = std::min(nearest, std::fabs(gap));
+            if (p != teacher) front = std::max(front, gap);
+        }
+        if (leg == 0 || leg == 2) {
+            if (since > 15) { told.ahead = std::max(told.ahead, front); if (nearest > 50) told.alone += DT; }
+            if (leg == 0 && told.gone < 0) { if (teacher) told.lastSeen = teacher->sim.s.pos.x - me.s.pos.x; else told.gone = me.s.pos.x; }
+            if (leg == 2 && teacher) told.late = true;
+            const Riders::Person* mate = riders.person(m.idOf(1));
+            told.ones = told.ones && v.ones == (leg == 0 ? 2 : 1) && mate && riders.partOf(mate->id)->ones == v.ones;
+            if (leg == 0 && me.s.pos.x > 700) told.hung = told.hung || snow.still.pace(me.s.pos + Vec3{0, 4, 1}) < 0.6;
+        }
+        if (leg == 1) {
+            told.found = v.amid;
+            if (since > 0.1) told.stands = told.stands && me.s.fall == Fall::None && length(me.s.vel) < 0.1;
+            told.inside = told.inside || c.cabin.inside;
+            const double pace = snow.still.pace(c.cabin.at);
+            if (told.onOnes < 0 && v.ones == 1) told.onOnes = since;
+            if (told.dark < 0 && v.cue == 1) told.dark = since;
+            if (told.thawed < 0 && pace > 0.95) told.thawed = since;
+            if (since > 1) for (size_t i = 0; i < riders.people().size(); ++i) {
+                const Vec3 a = riders.people()[i]->sim.s.pos;
+                told.apart = std::min(told.apart, std::hypot(a.x - me.s.pos.x, a.y - me.s.pos.y));
+                for (size_t k = 0; k < i; ++k) told.apart = std::min(told.apart, std::hypot(a.x - riders.people()[k]->sim.s.pos.x, a.y - riders.people()[k]->sim.s.pos.y));
+            }
+        }
+        if (leg == 3) { told.ended = true; told.passed = v.passed; told.stood = int(riders.people().size()); told.ones = told.ones && riders.partOf(m.idOf(walt)) && riders.partOf(m.idOf(walt))->ones == 2 && riders.partOf(m.idOf(1))->ones == 1; }
+        if (talk && (say -= DT) <= 0) {
+            say = 10;
+            std::printf("      %s leg %d %5.1f s  at %6.1f %+5.1f  %4.1f m/s ", way.name, leg, t, me.s.pos.x, me.s.pos.y - c.trackCentre(me.s.pos.x), length(me.s.vel));
+            for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) std::printf(" %s %+.0f", m.mission().cast[i].name, p->sim.s.pos.x - me.s.pos.x);
+            std::printf("\n");
+        }
+    }
+    return told;
+}
+
+int main(int argc, char**) {
+    int at = -1;
+    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].finds) at = i;
+    CHECK(at >= 0, "there is a mission that finds something");
+    if (at < 0) return 1;
+    CHECK(Course(missions()[size_t(at)].course).cabin.there, "and its course has the cabin");
+    const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
+    std::vector<Told> all(ways.size());
+    std::vector<std::thread> riding;
+    for (size_t i = 0; i < ways.size(); ++i) riding.emplace_back([&, i] { all[i] = ride(ways[i], at, argc > 1); });
+    for (auto& one : riding) one.join();
+    for (size_t i = 0; i < ways.size(); ++i) {
+        const Told& t = all[i];
+        const char* n = ways[i].name;
+        std::printf("--- %s: %.0f s to the cabin and %.0f s on from there, %d falls, group %.0f m ahead at most, %.0f s alone\n", n, t.upper, t.lower, t.falls, t.ahead, t.alone);
+        CHECK(t.found && t.ended && t.passed, "%s: comes to the cabin and to the end", n);
+        CHECK(t.gone > 300 && t.gone < 640, "%s: the teacher gets away in the trees (last seen %+.0f m away, %.0f m down)", n, t.lastSeen, t.gone);
+        CHECK(!t.late && t.stood == 6, "%s: and is at the end again, not before (%d there)", n, t.stood);
+        CHECK(t.alone < 8 && t.ahead < 90, "%s: the rest stay near", n);
+        CHECK(t.stands, "%s: stands still at the cabin, whatever the stick does", n);
+        CHECK(t.hung, "%s: the snow slows on the way there", n);
+        CHECK(t.apart > 0.55, "%s: nobody stands in anybody else (%.2f m)", n, t.apart);
+        CHECK(t.ones, "%s: all on twos before, on ones after, but for the teacher", n);
+        if (!ways[i].scene) continue;
+        CHECK(t.inside && t.onOnes > 7 && t.dark > t.onOnes && t.dark < 14, "%s: the stone goes dark at %.1f s and they move on ones from %.1f s", n, t.dark, t.onOnes);
+        CHECK(t.thawed > 23 && t.thawed < 32, "%s: time comes back slowly, by %.1f s", n, t.thawed);
+    }
+    std::printf("%s\n", failed ? "FAILED" : "All good");
+    return failed != 0;
+}

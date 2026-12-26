@@ -116,7 +116,10 @@ struct Section { double x; const char* name; const char* hint; const char* steer
 // hole in that, twice `radius` wide, whose far end is at x = through. The ground there is what `heaped` left out.
 struct Charge {
     double x, y, radius, depth = 0.9, through = 0;
-    double reach() const { return through > 0 ? 13.013 : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
+    double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
+    static constexpr double runUp = 8;  // m that such a wave takes to rise
+    double reach() const { return through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
 };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -160,6 +163,16 @@ struct Fold {
     // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
     // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
     bool heavy = false;
+};
+
+// Snow that rises ahead of the rider and stays: one side of the run, so that it leans, or a wave to be pumped or flown off. It begins as the
+// rider passes `from` and is still by `to`, before anybody is on it. What is ridden is the hill as it ends up, and until then it is drawn
+// lower than it is (Fold.h), so other riders, tracks and trees need to know nothing. No two may lie at the same place.
+struct Heave {
+    double from, to;
+    Curve up{0.0};                // m, across the whole run
+    Curve lean{0.0};              // degrees, positive falls away to the right. The low side stays where it was and the other comes up
+    static constexpr double side = 14;  // m
 };
 
 // Another way down beside the line: it leaves the line somewhere, runs on its own through the woods and comes back.
@@ -212,7 +225,7 @@ struct Layout {
     Curve glades{0.0};            // and inside it
     Curve rocks{0.0};             // low rocks inside it
     Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
-    double kicker = 0;            // where that run ends in a small kicker, or 0
+    double kicker = 0;            // where that run ends in a small kicker, or 0 if it does without
     std::vector<double> hops;     // and lips of small jumps along it, for its straights
     unsigned seed = 11;
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
@@ -231,9 +244,37 @@ struct Layout {
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
+    std::vector<Heave> heaves;
+    double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
+    struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
+
+    bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
+
+    // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
+    // at each end to do so. `ahead` is how far before it the rider sets it off.
+    void leans(double x0, double x1, double degrees, double ahead = 130, double ease_ = 26) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        h.lean = {{x0, 0}, {x0 + ease_, degrees}, {x1 - ease_, degrees}, {x1, 0}};
+        heaves.push_back(h);
+    }
+    // Waves rise across the run, each `long_` m from foot to foot and `high` m tall. Ridden fast, one throws a rider onto the far side of the next.
+    void waves(double x0, int count, double long_, double high, double ahead = 130) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        std::vector<Curve::Key> keys{{x0, 0}};
+        for (int i = 0; i < count; ++i) { keys.push_back({x0 + (i + 0.5) * long_, high}); keys.push_back({x0 + (i + 1) * long_, 0}); }
+        h.up = keys;
+        heaves.push_back(h);
+    }
+    // The world rolls right over about the way the rider goes, `turns` times, and down stays toward the snow all along.
+    // It begins far enough ahead to be seen coming.
+    void corkscrew(double x0, double x1, double turns = 1, double ahead = 330) {
+        Fold f{x0 - ahead, x0 - 0.15 * ahead};
+        f.bank = {{x0, 0}, {x1, 360 * turns}};
+        folds.push_back(f);
+    }
 
     // A pair of poles either side of the line at x.
     void gate(double x) {

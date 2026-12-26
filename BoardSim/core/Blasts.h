@@ -5,6 +5,9 @@
 // itself, as it is before and after, is in Courses.h. A blast is always well ahead of the rider, so the ground never
 // changes under a board, and what it leaves is ordinary ground: nothing in the ride knows what a crater is.
 //
+// A charge that `hangs` is not dynamite but the hill itself: nothing stands there, the snow only starts to jump, and what it throws up slows
+// to a standstill in the air (Stillness.h) until the rider has gone through it.
+//
 // How a host runs it:
 //     blasts.reset(course, together);          at each start from the top, before anything reads the ground
 //     blasts.step(course, state, snow, dt);    before each step of the ride
@@ -20,6 +23,10 @@ struct BlastTuning {
     double lead = 1.9;            // s ahead of the rider that a charge goes off,
     double least = 16, most = 36; // but never nearer or further than this, m
     double wallLead = 2.7, wallLeast = 26, wallMost = 46;  // the same for one that opens the way, whose smoke has to clear
+    double hangLead = 2.5, hangLeast = 22, hangMost = 46;  // and for one whose snow hangs, to be seen flying and stopping
+    double fliesFor = 0.34, stopsIn = 0.5;  // s that such snow flies as any would, and then takes to stop
+    double hangsOn = 0.7, letsGo = 1.6;     // s after the rider has gone by that it hangs yet, and then takes to fall as any would
+    double hangsMost = 14;        // s in all, for somebody who stops to look
     double fuse = 2.2;            // s that a fuse can be seen burning before that
     double throwUp = 13;          // m/s, the fastest snow goes up
     double rush = 0.022;          // and by an avalanche right behind the rider, m
@@ -30,13 +37,14 @@ class Blasts {
 public:
     BlastTuning tune;
     // A block of snow in the air. It bursts where it lands.
-    struct Block { Vec3 pos, vel; double radius = 0, turn = 0, spin = 0; int look = 1; };
+    struct Block { Vec3 pos, vel; double radius = 0, turn = 0, spin = 0; int look = 1; bool hung = false; };
     std::vector<Block> blocks;
     // A ball of smoke. It swells at once and is gone before anybody rides into it.
     struct Puff {
         Vec3 pos, vel;
         double radius = 0, age = 0, lasts = 1;
         int look = 1;
+        bool hangs = false;
         double size() const { const double t = age / lasts, in = 1 - std::pow(1 - std::min(1.0, t / 0.35), 3), out = std::max(0.0, (t - 0.45) / 0.55); return radius * in * (1 - out * out); }
     };
     std::vector<Puff> puffs;
@@ -52,6 +60,7 @@ public:
         course.rearm();
         fuse_.assign(course.charges().size(), 0);
         going_.clear();
+        hung_.clear();
         blocks.clear();
         puffs.clear();
         bang = thump = slides_ = 0;
@@ -72,15 +81,22 @@ public:
             const Charge& c = all[i];
             if (course.blown(i)) continue;
             const bool wall = c.through > 0;
-            const double off = c.x - s.pos.x, at = std::min(wall ? tune.wallMost : tune.most, std::max(wall ? tune.wallLeast : tune.least, speed * (wall ? tune.wallLead : tune.lead)));
+            const double off = c.x - s.pos.x, at = c.hangs ? std::min(tune.hangMost, std::max(tune.hangLeast, speed * tune.hangLead))
+                : std::min(wall ? tune.wallMost : tune.most, std::max(wall ? tune.wallLeast : tune.least, speed * (wall ? tune.wallLead : tune.lead)));
             if (off < at) { blow(course, i, s); continue; }
             const double long_ = std::max(8.0, speed * tune.fuse);
             fuse_[i] = std::max(fuse_[i], std::min(0.99, 1 - (off - at) / long_));
-            if (fuse_[i] > 0 && random() < 45 * dt) {
+            if (c.hangs) {  // the snow jumps, more and more of it
+                if (random() < 260 * fuse_[i] * fuse_[i] * dt) {
+                    const double turn = random(0, 6.2832), out = c.radius * std::sqrt(random()), x = c.x + out * std::cos(turn), y = c.y + out * std::sin(turn);
+                    snow.crumb({x, y, course.bare(x, y) + 0.03}, {0, 0, random(0.6, 2.6) * fuse_[i]}, random(0.2e-4, 5e-4));
+                }
+            } else if (fuse_[i] > 0 && random() < 45 * dt) {
                 const Vec3 tip = tipOf(course, i);
                 snow.crumb(tip, {random(-1.2, 1.2), random(-1.2, 1.2), random(0.5, 2.5)}, random(0.4e-6, 3e-6));
             }
         }
+        hang(s, snow, dt);
         for (size_t i = 0; i < going_.size();) {
             Going& g = going_[i];
             const double before = g.age;
@@ -91,18 +107,25 @@ public:
         }
         for (size_t i = 0; i < puffs.size();) {
             Puff& p = puffs[i];
-            p.age += dt;
-            p.vel = p.vel * std::exp(-3.2 * dt) + Vec3{0, 0, 0.8 * dt};
-            p.pos = p.pos + p.vel * dt;
+            const double t = dt * snow.still.pace(p.pos);
+            p.age += t + (p.hangs ? dt * snow.still.stirred(p.pos) : 0);  // ridden through, it is blown away
+            p.vel = p.vel * std::exp(-3.2 * t) + Vec3{0, 0, 0.8 * t};
+            p.pos = p.pos + p.vel * t;
             if (p.age < p.lasts) { ++i; continue; }
             puffs[i] = puffs.back();
             puffs.pop_back();
         }
         for (size_t i = 0; i < blocks.size();) {
             Block& b = blocks[i];
-            b.vel = b.vel * std::exp(-0.15 * dt) + Vec3{0, 0, -9.81 * dt};
-            b.pos = b.pos + b.vel * dt;
-            b.turn += b.spin * dt;
+            const double pace = snow.still.pace(b.pos), t = dt * pace;
+            b.hung |= pace < 0.02;
+            if (const double by = b.hung ? snow.still.stirred(b.pos) : 0; by > 0) {
+                const Vec3 out = b.pos - snow.still.mover;
+                b.vel = b.vel + (s.vel * 0.4 + out * (2 / std::max(0.2, length(out))) - b.vel) * (by * (1 - std::exp(-dt / 0.08)));
+            }
+            b.vel = b.vel * std::exp(-0.15 * t) + Vec3{0, 0, -9.81 * t};
+            b.pos = b.pos + b.vel * t;
+            b.turn += b.spin * t;
             const double ground = course.bare(b.pos.x, b.pos.y);
             if (b.pos.z - 0.4 * b.radius > ground) { ++i; continue; }
             snow.land({b.pos.x, b.pos.y, ground}, b.radius * 0.6, b.vel, 0.6 * b.radius * b.radius * b.radius, course);
@@ -127,14 +150,32 @@ public:
     }
 
 private:
-    struct Going { Vec3 at; double size = 1, age = 0, late = 0, loud = 0; bool wall = false; };
+    struct Going { Vec3 at; double size = 1, age = 0, late = 0, loud = 0; bool wall = false, hangs = false; };
     std::vector<Going> going_;
+    struct Hung { Vec3 at; double size, age = 0, by = -1; };  // by: s since the rider went by, or below 0
+    std::vector<Hung> hung_;
     std::vector<double> fuse_;
     std::vector<std::vector<Lump>> litter_;
     double clock_ = 0, slides_ = 0;
     uint32_t seed_ = 5;
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
     double random(double lo, double hi) { return lo + (hi - lo) * random(); }
+
+    // The snow over each charge that hangs: how still it is by now.
+    void hang(const State& s, Snow& snow, double dt) {
+        auto& spots = snow.still.of[Stillness::Blasting];
+        spots.clear();
+        for (size_t i = 0; i < hung_.size();) {
+            Hung& h = hung_[i];
+            h.age += dt;
+            if (h.by >= 0 || s.pos.x > h.at.x + 4 * h.size || h.age > tune.hangsMost) h.by = std::max(0.0, h.by) + dt;
+            const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+            const double strength = ease((h.age - tune.fliesFor) / tune.stopsIn) * (1 - ease((h.by - tune.hangsOn) / tune.letsGo));
+            if (h.by > tune.hangsOn + tune.letsGo) { hung_[i] = hung_.back(); hung_.pop_back(); continue; }
+            spots.push_back({h.at + Vec3{0, 0, 2}, 10 * h.size, 15 * h.size, strength});
+            ++i;
+        }
+    }
 
     void blow(Course& course, size_t i, const State& s) {
         const Charge& c = course.charges()[i];
@@ -147,7 +188,9 @@ private:
         g.loud = std::min(1.0, 18 / std::max(10.0, away));
         course.blow(i);
         fuse_[i] = 1;
+        g.hangs = c.hangs;
         going_.push_back(g);
+        if (c.hangs) hung_.push_back({g.at, g.size});
         strew(course, i);
         for (int k = 0; k < (g.wall ? 30 : 20); ++k) {  // a column, and a skirt that runs out along the snow
             const bool skirt = k % 5 > 2;
@@ -158,9 +201,10 @@ private:
             p.radius = (skirt ? random(0.4, 0.8) : random(0.7, 1.5)) * g.size;
             p.lasts = random(0.8, g.wall ? 1.9 : 1.45);
             p.look = 1 + int(random(0, 90));
+            p.hangs = c.hangs;
             puffs.push_back(p);
         }
-        for (int k = 0; k < (g.wall ? 26 : 14); ++k) {
+        for (int k = 0; k < (g.wall ? 26 : c.hangs ? 40 : 14); ++k) {
             const double turn = random(0, 6.2832), out = random(1.5, 6.5);
             Block b;
             b.pos = g.at + Vec3{0, 0, random(0.2, g.wall ? 5.0 : 0.8)};
@@ -187,7 +231,7 @@ private:
                 y = c.y + (k % 2 ? 1 : -1) * (c.radius + 0.8 + 3.5 * chance(k, 3) * chance(k, 4));
                 l.radius = 0.15 + 0.5 * chance(k, 5) * chance(k, 6);
             } else {
-                l.black = k % 3 == 0;
+                l.black = !c.hangs && k % 3 == 0;
                 const double turn = 6.2832 * chance(k, 2), out = c.radius * (l.black ? 0.75 * chance(k, 3) : 0.95 + 0.8 * chance(k, 3));
                 x = c.x + out * std::cos(turn);
                 y = c.y + out * std::sin(turn);
@@ -204,11 +248,11 @@ private:
         const double wide = g.wall ? 3.6 : 0.5;
         const auto due = [&](double all) { return int(all * std::min(1.0, g.age / lasts)) - int(all * std::min(1.0, before / lasts)); };
         const double t = std::min(1.0, before / lasts), fast = tune.throwUp * std::sqrt(g.size) * (1 - 0.55 * t);
-        for (int k = due(130 * g.size); k > 0; --k) {  // clumps, that fall back
+        for (int k = due((g.hangs ? 260 : 130) * g.size); k > 0; --k) {  // clumps, that fall back
             const double turn = random(0, 6.2832), out = random(0.05, 0.25 + 0.5 * t) * fast, up = random(0.5, 1.0) * fast;
             snow.crumb(g.at + Vec3{std::cos(turn) * wide * random(), std::sin(turn) * wide * random(), random(0.1, g.wall ? 4.5 : 0.5)}, Vec3{std::cos(turn) * out - (g.wall ? 2.5 : 0), std::sin(turn) * out, up}, g.size * (random() < 0.2 ? random(2e-3, 9e-3) : random(1e-4, 1.6e-3)));
         }
-        for (int k = due(80 * g.size); k > 0; --k) {  // powder and smoke, that hang
+        for (int k = due((g.hangs ? 120 : 80) * g.size); k > 0; --k) {  // powder and smoke, that hang
             const double turn = random(0, 6.2832), high = random(), out = (0.3 + 0.9 * high) * random(1.5, 7) * (0.6 + t);
             snow.sift(g.at + Vec3{std::cos(turn) * (wide + 1.2 * high) * random(), std::sin(turn) * (wide + 1.2 * high) * random(), 0.3 + high * (g.wall ? 7 : 4.2) * g.size}, Vec3{std::cos(turn) * out, std::sin(turn) * out, random(5, 22)}, g.size * random(2e-3, 14e-3));
         }

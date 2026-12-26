@@ -993,6 +993,9 @@ private:
         if (m.cover <= 0) bared_ = false;
         if (m.welcome && m.time < 0.1) if (const board::Scene* first = board::scenes().find(m.mission->key, board::Scene::Before); first && !heard(*first)) { ready(); tellNow(*first); return true; }
         if (m.time < 0.1 && (m.mission->outing || m.mission->avalanche.head > 0)) heard_.erase(std::remove_if(heard_.begin(), heard_.end(), [](const board::Scene* one) { return one->when == board::Scene::During; }), heard_.end());  // from the top, they tell it all again
+        if (m.amid) {
+            if (const board::Scene* one = board::scenes().find(m.mission->key, board::Scene::Amid); one && !heard(*one)) { tellNow(*one); return true; }
+        } else heard_.erase(std::remove_if(heard_.begin(), heard_.end(), [](const board::Scene* one) { return one->when == board::Scene::Amid; }), heard_.end());
         if (m.time < 0.1) { from_ = s.pos; if (!m.chair) radio_.stop(); due_ = nullptr; }
         if (!over) {
             due_ = nullptr;

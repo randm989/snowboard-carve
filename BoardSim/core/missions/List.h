@@ -160,6 +160,32 @@ inline Mission sidewinderDay() {
     return m;
 }
 
+// The third day, in the trees. They lose Walt, and find something else.
+inline Mission lostWalt() {
+    Mission m;
+    m.key = "clearing"; m.title = "Losing Walt"; m.kind = "Ride with the group"; m.rating = Rating::Blue;
+    m.who = "Walt, instructor";
+    m.before = "There's a packed track in the trees, one board wide. Stay in it and keep me in sight.";
+    m.goal = "Follow the packed track through the trees.";
+    m.after = "There you are. I counted you twice just now. Don't do that to me again.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::LostLine;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.finds = true;
+    m.ones = 2;
+    m.acts = {"in", "lift", "out", "thaw"};  // AtCabin.h
+    m.cues = {"dark", "falls"};
+    m.cast = {{"Walt", Cast::Teaches, {19, 1.6}, 0.99, 15, 0, 3, false, Manner::Mellow, 0, 25},
+              {"Partner", Cast::Learns, {5.5, -2.6}, 0.99, 14, 0, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 3.2}, 0.99, 14, 0, 6, false, Manner::Learner, 1, 8},
+              {"Bram", Cast::Joins, {12.5, -3.4}, 0.99, 14, 0, 4, false, Manner::Worrier, 0, 12},
+              {"Rook", Cast::Joins, {17, -2.4}, 0.99, 15, 0, 1, false, Manner::Keen, 0, 21},
+              {"Isa", Cast::Joins, {14.8, 2.8}, 0.99, 15, 0, 3, false, Manner::Showy, 1, 16.5}};
+    m.cast[0].twos = true;
+    return m;
+}
+
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
@@ -190,7 +216,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), goodRiddance()};
     return all;
 }
 

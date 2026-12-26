@@ -13,6 +13,24 @@ struct Shape {
     std::vector<unsigned> indices;  // wound like the hill, so the same order works in Unreal and three.js
 };
 
+// A model's bytes: "SHP1", the numbers of corners and indices, 7 floats a corner as in Vertex, and the indices. False, with
+// nothing changed, if they are not one.
+inline bool readShape(Shape& to, const uint8_t* data, size_t size) {
+    uint32_t head[3];
+    if (size < sizeof head) return false;
+    std::memcpy(head, data, sizeof head);
+    static_assert(sizeof(Shape::Vertex) == 28 && sizeof(decltype(Shape::indices)::value_type) == 4);
+    if (std::memcmp(data, "SHP1", 4) != 0 || head[1] > 100000 || head[2] > 600000 || size != sizeof head + head[1] * size_t(28) + head[2] * size_t(4)) return false;
+    Shape s;
+    s.vertices.resize(head[1]);
+    s.indices.resize(head[2]);
+    std::memcpy(s.vertices.data(), data + sizeof head, head[1] * size_t(28));
+    std::memcpy(s.indices.data(), data + sizeof head + head[1] * size_t(28), head[2] * size_t(4));
+    for (const auto i : s.indices) if (size_t(i) >= s.vertices.size()) return false;
+    to = std::move(s);
+    return true;
+}
+
 // Turned by yaw about the vertical, from downhill toward the right, then its front end raised by tilt.
 struct Placement { double x, y, z, yaw, scale, tilt; };
 struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are tall firs, 3 young, 4 a twisted pine
@@ -48,23 +66,9 @@ public:
     std::vector<TreePlace> trees;
     Shape landMesh, cable;  // the second has the lifts' cables, and the rock under land that hangs in the air
 
-    // A model to stand in place of the shape made here, for models that can't be in this repository. Give it before the first
-    // Scenery is made. The bytes are "SHP1", the numbers of corners and indices, 7 floats a corner as in Vertex, and the indices.
-    static bool give(Kind kind, const uint8_t* data, size_t size) {
-        uint32_t head[3];
-        if (size < sizeof head) return false;
-        std::memcpy(head, data, sizeof head);
-        static_assert(sizeof(Shape::Vertex) == 28 && sizeof(decltype(Shape::indices)::value_type) == 4);
-        if (std::memcmp(data, "SHP1", 4) != 0 || head[1] > 100000 || head[2] > 600000 || size != sizeof head + head[1] * size_t(28) + head[2] * size_t(4)) return false;
-        Shape s;
-        s.vertices.resize(head[1]);
-        s.indices.resize(head[2]);
-        std::memcpy(s.vertices.data(), data + sizeof head, head[1] * size_t(28));
-        std::memcpy(s.indices.data(), data + sizeof head + head[1] * size_t(28), head[2] * size_t(4));
-        for (const auto i : s.indices) if (size_t(i) >= s.vertices.size()) return false;
-        given()[kind] = std::move(s);
-        return true;
-    }
+    // A model to stand in place of the shape made here, for models that can't be in this repository. Give it before the
+    // first Scenery is made. The bytes are as for readShape.
+    static bool give(Kind kind, const uint8_t* data, size_t size) { return readShape(given()[kind], data, size); }
 
     // The same for the burnt trunks, which are trees and not one of the kinds.
     static bool giveBurnt(const uint8_t* data, size_t size) {
@@ -275,6 +279,7 @@ private:
     double shaded_[2];  // how steeply the sun comes in over each side, as rise over distance across the run
     // The six in turn, in an order that is different for each run, and the two sides half a round apart, so that they never match.
     Country countryOf(int i, int side) const {
+        if (course.remote()) return Woods;
         const double from = i * countryLength - (side ? 160 : 60);
         for (const Brink& b : course.brinks()) if ((b.side > 0) == (side > 0) && b.full < from + countryLength && b.last > from) return Valley;  // nothing stands in the view from an edge
         const int turn = i + 600 + (side ? CountryCount / 2 : 0);
@@ -1080,6 +1085,7 @@ public:
 
     // Broken lengths of fence just outside the run, and a marker pole at its edge every so often.
     void buildFences() {
+        if (course.remote()) return;
         for (int side : {-1, 1}) {
             for (double x = 6 + 20 * chance(side + 4, 90); x < course.length; ) {
                 const int id = int(x), panels = 5 + int(8 * chance(id, 91));
@@ -1151,7 +1157,7 @@ public:
                     if (byLift(tx, ty, 3)) continue;
                     if (off > hillSide + (course.fold.empty() ? 154 : 48)) continue;  // on land that folds clothe() goes on from there
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
-                    if (chance(a, b + 300) > wooded(countryAt(tx, ty), tx, off - hillSide, ty > 0) * (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
+                    if (chance(a, b + 300) > (course.remote() ? 0.8 : 0) && chance(a, b + 300) > wooded(countryAt(tx, ty), tx, off - hillSide, ty > 0) * (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
                     trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});

@@ -132,9 +132,9 @@ public:
         // Land on the move (Fold.h): one deep blow as it lets go, then the ground shakes for as long as it lasts, as hard as
         // it moves. It stops when the rider does.
         shaking = 0;
-        if (!course.fold.empty()) {
+        if (!course.fold.still()) {
             const int begun = course.fold.begun(s.pos.x);
-            if (!menu && begun > begun_ && begun_ >= 0 && s.pos.x - pastX_ < 5) say(Boom, 1, 0);
+            if (!menu && begun > begun_ && begun_ >= 0 && s.pos.x - pastX_ < 5) say(Boom, course.fold.empty() ? 0.6 : 1, 0);
             begun_ = begun;
             pastX_ = s.pos.x;
             if (!menu) shaking = std::pow(course.fold.moving(s.pos.x), 0.6) * rise(length(s.vel), 0.5, 7);

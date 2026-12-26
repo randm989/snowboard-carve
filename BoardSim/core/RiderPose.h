@@ -78,6 +78,7 @@ public:
     bool resting = false;  // someone getting up stays down, sitting or on their knees, until this is cleared
     bool glances = false;  // somebody who fell sits up, stays there and looks at `glance`, a place in the world
     Vec3 glance;
+    bool afoot = false;    // out of the bindings, so the board isn't there: its bones go far under the snow, where nobody sees it
     static Figure nothing() { Figure f; for (int i = 0; i < figureSize; ++i) numbers(f)[i] = 0; return f; }
 
     void reset() {
@@ -195,6 +196,7 @@ public:
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
         if (late_ > 0) { late_ -= held; assemble(mix(lying_, shapeOf(face), smooth(1 - late_ / gather)), face, true); }
         if (scarf) hangScarf(s, course, held);
+        if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
     }
 
     // Call after update with the ride itself. It changes nothing before a fall. From then on the ride goes
