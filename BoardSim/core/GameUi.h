@@ -1162,7 +1162,7 @@ private:
         const auto hold = [&](double v) { return std::max(-limit, std::min(limit, v)); };
         const double lean = hold(s.lean) * way, middle = hold(s.balancedLean) * way;
         const double from = hold(middle - reach_), to = hold(middle + reach_), over = rise(aside ? seen_.strain : danger_, 0.7, 0.95);
-        c_.turned(Dot, {foot.x, foot.y - 58}, 330, 250, 0, fade(paper, 0.3));
+        c_.turned(Dot, {foot.x, foot.y - 58}, 330, 250, 0, fade(paper, 0.55));
         if (!s.airborne) {
             c_.arc(StrokeFull, foot, 112, from, to, 15, fade(wash, 0.55));
             for (double end : {from, to}) {
@@ -1192,12 +1192,14 @@ private:
             const Point a{foot.x + q * gap, y};
             c_.line(StrokeThin, a, {a.x + q * room, y}, 12, fade(ink, 0.4));
             if (weight > 0.01) c_.line(StrokeFull, a, {a.x + q * room * weight, y}, 18, rust, 0, 0.75);
-            c_.text(Body, name, a.x + q * (room + 10), y + 6, 18, ink, q < 0 ? Align::Right : Align::Left);
             const double wide = Canvas::textWidth(Body, name, 18), at = a.x + q * (room + 10);
+            slip(q < 0 ? at - wide : at, y - 11, wide, 24);
+            c_.text(Body, name, at, y + 6, 18, ink, q < 0 ? Align::Right : Align::Left);
             written_.push_back({q < 0 ? at - wide : at, y - 14, wide, 26});  // on half a screen a friend's name comes this low
         };
         side(-1, seenInput_.left, settings.goofy ? "Toes" : "Heels");
         side(1, seenInput_.right, settings.goofy ? "Heels" : "Toes");
+        slip(w - 28 - 150, 620, 150, 80);  // as wide as the longest of the three, so it keeps still
         char t[64];
         std::snprintf(t, sizeof t, "%.0f km/h%s", board::length(s.vel) * 3.6, s.travel < 0 ? ", switch" : "");
         c_.text(Body, t, w - 28, 666, 20, ink, Align::Right);
@@ -1435,6 +1437,8 @@ private:
         c_.sprite(Panel, x + 4, y + 5, w, h, fade(ink, 0.28 * show));
         c_.sprite(Panel, x, y, w, h, fade({0.945f, 0.915f, 0.855f, 1}, 0.97 * show));
     }
+    // Paper behind words that stand right on the picture, because dark branches sweep past there between trees.
+    void slip(double x, double y, double w, double h) { c_.sprite(Strip, x - 18, y - 5, w + 36, h + 10, fade({0.945f, 0.915f, 0.855f, 1}, 0.8)); }
     // Words on a torn strip, centred on x, y.
     void strip(const std::string& words, double x, double y, double size, double room, double show) {
         const auto lines = balanced(words, size, room);
