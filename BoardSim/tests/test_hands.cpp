@@ -95,6 +95,24 @@ int main() {
         CHECK(off < 0.20 && was.y * side > 0.05 && body.trailing(right) < 0.05, "  in the air it holds the %s edge, %.2f m from the middle of it", side > 0 ? "right" : "left", off);
         CHECK(jerk < 0.20, "  and got there in steps of at most %.2f m", jerk);
     }
+    // Losing it with a hand down, the fall takes the arm over, before and after the rider goes down.
+    {
+        BoardSim sim;
+        rider::Animator body;
+        const Course c(CourseId::BunnyHill, 1);
+        const Ground from = c.sample(40, c.startY);
+        sim.reset(from.point, onPlane({1, 0, 0}, from.normal), 6);
+        double held = 0, atFall = -1, after = 0;
+        for (int i = 0, down = 0; i < 1200 && down < 60; ++i) {
+            Input in;
+            in.lean = std::min(1.0, i / 60.0); in.right = i < 90 ? 0.4 : 0; in.handRight = true;
+            sim.step(in, c.sample(sim.s.pos.x, sim.s.pos.y), c, DT);
+            if (i % 2) body.update(sim.s, in, sim.tune, 2 * DT, false, &c);
+            if (sim.s.fall == Fall::None) held = std::max(held, body.trailing(true));
+            else { if (atFall < 0) atFall = body.trailing(true); ++down; after = body.trailing(true); }
+        }
+        CHECK(held > 0.8 && atFall >= 0 && atFall < 0.6 && after < 0.02, "a fall lets go of the snow: %.2f at most, %.2f as they go down, %.2f half a second later", held, atFall, after);
+    }
     // The snow: a thin line beside the board's, and a few grains.
     {
         const Course c(CourseId::BunnyHill, 1);
