@@ -17,6 +17,7 @@ public:
         Vec3 at;
         double inner = 5, outer = 9;  // m: as still as it gets up to `inner`, and nothing of it past `outer`
         double strength = 1;          // 0 leaves time alone, 1 stops it
+        bool own = false;             // only for the snow it threw up itself (Grain::blown). What boards throw there falls as ever
     };
     enum Owner { Blasting, Place, Owners };  // Blasts.h, and whatever a place on the hill does by itself
     std::array<std::vector<Spot>, Owners> of;
@@ -30,9 +31,10 @@ public:
     bool any() const { for (const auto& all : of) if (!all.empty()) return true; return false; }
 
     // How fast time runs there, 0 to 1.
-    double pace(const Vec3& p) const {
+    double pace(const Vec3& p, bool blown = false) const {
         double least = 1;
         for (const auto& all : of) for (const Spot& s : all) {
+            if (s.own && !blown) continue;
             const double t = 1 - ease((length(p - s.at) - s.inner) / std::max(0.01, s.outer - s.inner));
             least = std::min(least, 1 - t * std::max(0.0, std::min(1.0, s.strength)));
         }
