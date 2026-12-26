@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -354,12 +354,22 @@ if (asked('missions')) {
   s = await ride(page, ...LEAN_OVER); await unplug(page); await step(page, 60); check(s.fall > 0 && !s.mission.failed, 'a fall does not end this one'); await shot(page, 'mission-fall');
   s = await press(page, 'Backspace', 2); check(s.mission.time < 0.1 && !s.fall, 'Backspace starts it again');
   // Down the list, one after the other.
-  for (const i of [5, 6, 7, 0, 1, 2, 3]) {
+  for (const i of [5, 6, 0, 1, 2, 3]) {
     await press(page, 'Escape'); await down(page, 5); await press(page, 'Enter', 5); await down(page, 1); await press(page, 'Enter', 90); await press(page, await telling() ? 'Escape' : 'Enter', 2);
     await page.evaluate(() => rig.sim.rideItself(0)); s = await step(page, 240); check(!s.paused && s.mission.id === i && s.mission.time > 3 && !s.mission.failed, `mission ${i + 1} runs`); await shot(page, 'mission-' + (i + 1));
   }
   await press(page, 'Escape'); await press(page, 'ArrowUp', 2); s = await press(page, 'Enter', 60); check(s.paused && s.mission.id < 0 && s.course === 1, 'the title brings the level back'); await shot(page, 'mission-left');
   await page.close();
+}
+
+// The campaign: straight in for somebody new to it, and after that a choice of what's done, with nothing said about the rest.
+if (asked('campaign')) {
+  const start = async (saved, name) => { const page = await open({ saved }); await step(page, 40); await down(page, 1); const s = await press(page, 'Enter', 40); await shot(page, name); return [page, s]; };
+  let [page, s] = await start('met=1\n', 'campaign-new'); check(s.mission.id === 7, 'the first part starts at once'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-one'); check(s.paused && s.mission.id < 0, 'then there is a choice');
+  await down(page, 1, 20); await shot(page, 'campaign-one-done'); s = await press(page, 'Enter', 40); check(s.mission.id === 7, 'a part that is done can be ridden again'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-on'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'and the story goes on'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\nmission.sidewinder=2\n', 'campaign-all'); await down(page, 1, 20); await shot(page, 'campaign-all-second'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'all of it can be picked from'); await page.close();
 }
 
 // Words that must not come up at the wrong moment.
