@@ -30,6 +30,7 @@ public:
     double hush = 1;        // how still the snow hangs outside, 0 to 1
     Vec3 at, faces;         // the player
     rider::Figure manner = rider::Animator::nothing();
+    rider::Animator::Offer offer;  // the stone on their open palm
 
     void begin() { *this = {}; }
 
@@ -71,6 +72,8 @@ public:
         manner.hips.z = 0.05;
         manner.headForward = inside ? 0.28 : act_ >= Out ? 0.32 : 0.02;
         const double up = act_ >= Out ? 1 : std::max(0.0, reach - 0.45 * ease((t - 1.9) / 1.6));
+        offer = {};
+        if (seat != 1 && t > 1.0) offer = {ease((t - 1.0) / 1.5), 0.85, 1};
         if (seat != 1) { manner.right = Vec3{0.34, 0.33, 0.13} * up; manner.chestForward = 0.12 * up; }
         for (size_t i = 0; i < who.size(); ++i) if (Part* p = riders.partOf(who[i])) {
             p->gazes = true;

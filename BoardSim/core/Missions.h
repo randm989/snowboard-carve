@@ -130,7 +130,7 @@ public:
         return f;
     }
     // The player takes something out of their jacket.
-    rider::Animator::Offer offer() const { return seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
+    rider::Animator::Offer offer() const { return afoot() ? cabin_.offer : seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
     // Where the snow hangs in the air, for Stillness::Place. The host sets it before each step of the snow.
     std::vector<Stillness::Spot> hush() const {
         if (!mission_.finds || !view_.active || hush_ <= 0) return {};
