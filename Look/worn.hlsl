@@ -9,7 +9,8 @@ float WornInk(TEX, float worn, float2 xy, float tone)
 	// Where the packed snow ends, the untouched snow stands above it: a ragged dark stroke for the cut edge, and a light rim on
 	// the powder over it. The line is found between the trees by them. Combed runs lie between the two and get neither.
 	float at = worn + 0.24 * (WASH(xy * 0.31).b - 0.5);
-	float edge = 0.34 * smoothstep(0.42, 0.56, at) * smoothstep(0.90, 0.74, at);
+	float edge = 0.42 * smoothstep(0.42, 0.56, at) * smoothstep(0.90, 0.74, at);
 	float rim = 0.22 * smoothstep(0.02, 0.10, at) * smoothstep(0.32, 0.22, at);
-	return streaks * smoothstep(0.44, 0.72, tone) + clamp(edge, 0.0, max(0.0, 1.0 - 0.47 / max(0.1, tone))) - rim;
+	// Both together stop short of what the ink pass turns black, which in the shade of a tree is soon reached.
+	return min(streaks * smoothstep(0.44, 0.72, tone) + edge, max(0.0, 1.0 - 0.47 / max(0.1, tone))) - rim;
 }
