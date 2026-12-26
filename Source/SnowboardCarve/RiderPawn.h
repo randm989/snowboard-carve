@@ -38,8 +38,9 @@ struct FRideInput
 	double Fore = 0.0;	// -1..1, and up
 	double Feet = 0.0;	// -1..1, pressing the front foot and lifting the back one
 	bool bJump = false; // getting ready for a jump, which comes when it is let go
+	bool bHandLeft = false, bHandRight = false; // held out for the snow, or for the board in the air
 
-	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump, Feet}; }
+	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump, Feet, bHandLeft, bHandRight}; }
 };
 
 /** Runs BoardSim at a fixed 120 Hz on the current course and poses the rider from the result. */

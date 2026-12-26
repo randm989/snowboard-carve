@@ -31,14 +31,27 @@ inline std::vector<board::Limb> limbsOf(const Animator& animator, const board::S
         for (double k : {0.2, 0.4, 0.6, 0.8}) add(onEdge(middle + (animator.pose[size_t(end)].pos - middle) * k), 0.08);
     return limbs;
 }
-// Call each frame after Animator::update. Does nothing while the rider is up.
+// The hands of a rider who is up, where one of them drags in the snow.
+inline std::vector<board::Limb> handsOf(const Animator& animator, const board::State& s, double sink) {
+    const Vec3 right = cross(s.up, s.heading);
+    std::vector<board::Limb> hands;
+    for (int i = 0; i < 2; ++i) {
+        const Vec3 p = animator.fingers(i);
+        hands.push_back({s.pos - s.up * sink + s.heading * p.x + right * p.y + s.up * p.z, 0.07 * animator.trailing(i)});
+        if (hands.back().radius < 0.04) hands.back().radius = 0;  // too light a touch to leave a mark
+    }
+    return hands;
+}
+// Call each frame after Animator::update. While the rider is up, only a hand in the snow does anything.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
-    if (s.fall != board::Fall::None && !animator.movedOn()) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
+    if (s.fall == board::Fall::None) snow.comb(handsOf(animator, s, snow.sink), course, dt);
+    else if (!animator.movedOn()) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
 }
 // Somebody else, sunk by `sink`, if they are on the fine snow. `was` is theirs to keep.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt, double sink, std::vector<board::Limb>& was) {
     if (animator.movedOn()) return;
     if (s.fall != board::Fall::None && snow.reaches(s.pos.x, s.pos.y, 1)) snow.tumble(limbsOf(animator, s, sink), was, course, dt);
+    else if (s.fall == board::Fall::None && s.handDown > 0 && snow.reaches(s.pos.x, s.pos.y, 2)) snow.comb(handsOf(animator, s, sink), was, course, dt);
     else was.clear();
 }
 

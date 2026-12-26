@@ -14,7 +14,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -32,12 +32,13 @@ struct Trials {
             {"follow", "Body with some weight", "Your lean and twist chase the stick with a top speed and some momentum, on snow and in the air.", "Your body snaps to wherever the stick is."},
             {"calm", "Calmer balance", "You can be further off balance before you go down, and a new edge no longer snags on every turn.", "The stricter balance from before."},
             {"slopes", "Easier slope changes", "Your body goes with the slope by itself, and after a dip, drop, or landing you get a moment to find your balance.", "Your body stays put when the slope changes, and you get no extra time to recover."},
+            {"hands", "Hand drags and board grabs", "L1 and R1, or V and N, are your hands. Drag the low one in a carve to lean farther, or grab the board in the air.", "Those buttons do nothing."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -84,6 +85,7 @@ struct Trials {
         t.airTwistSpeed = f ? now.airTwistSpeed : 6;
         t.slopeGoes = on[Slopes] ? now.slopeGoes : 0;
         t.grace = on[Slopes] ? now.grace : 0;
+        t.handHolds = on[Hands] ? now.handHolds : 0;  // which leaves them where they are
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
     }
 };

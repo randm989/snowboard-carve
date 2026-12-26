@@ -316,6 +316,8 @@ EXPORT(rideFrom) void rideFrom(double x, double y, double wx, double wy, double 
 // The feet's stick as it reads, right and up: how much it twists the board, and presses the front foot.
 EXPORT(stickTwist) double stickTwist(double x, double y) { return StickLean::feet(x, y).twist; }
 EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(x, y).press; }
+static bool handLeft = false, handRight = false;  // held out by the player
+EXPORT(hands) void setHands(int left, int right) { handLeft = left != 0; handRight = right != 0; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
     if (lessons.current() < 0 && (!errands.chosen() || lift.on()) && onLift({lean, left, right, twist, fore, false})) {
@@ -331,7 +333,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     stick.onScreen = menu.settings.screenLean;
     stick.swapped = menu.settings.swapSticks;
     const double reins = menu.reins();
-    const Input given{lean * reins, left * reins, right * reins, twist * reins, fore * reins, menu.jumping(), feet * reins};
+    const Input given{lean * reins, left * reins, right * reins, twist * reins, fore * reins, menu.jumping(), feet * reins, handLeft && reins > 0.5, handRight && reins > 0.5};
     const Input asked = stick.aim(given, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     helper.level = menu.control();
     sim.tune.assist = Helper::assistOf(helper.level);

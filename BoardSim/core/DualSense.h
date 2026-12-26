@@ -11,7 +11,7 @@ inline constexpr uint16_t vendor = 0x054C, products[] = {0x0CE6, 0x0DF2};  // st
 inline constexpr uint16_t olderProducts[] = {0x05C4, 0x09CC};              // the PS4 controller, first and second make
 inline constexpr int inputSize = 64, outputSize = 48, olderOutputSize = 32; // report id included
 
-enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, Options = 0x2000 };
+enum Button : uint32_t { Up = 0x01, Right = 0x02, Down = 0x04, Left = 0x08, Square = 0x10, Cross = 0x20, Circle = 0x40, Triangle = 0x80, L1 = 0x100, R1 = 0x200, Options = 0x2000 };
 
 struct Pad {
     double leftX = 0, leftY = 0, rightX = 0, rightY = 0;  // -1..1, right and down are positive
@@ -34,7 +34,7 @@ inline bool read(const uint8_t* report, int size, Pad& pad, bool older = false) 
     // The D-pad comes as a direction, clockwise from up, with 8 for none.
     constexpr uint32_t ways[] = {Up, Up | Right, Right, Right | Down, Down, Down | Left, Left, Left | Up};
     const int way = pressed[0] & 0x0F;
-    pad.buttons = (pressed[0] & 0xF0u) | (way < 8 ? ways[way] : 0u) | (pressed[1] & 0x20u) << 8;
+    pad.buttons = (pressed[0] & 0xF0u) | (way < 8 ? ways[way] : 0u) | (pressed[1] & 0x23u) << 8;
     return true;
 }
 
