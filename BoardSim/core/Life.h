@@ -262,6 +262,7 @@ private:
     std::unordered_map<int64_t, std::vector<Fir>> squares_;  // on the mountain the trees come from Mountain.h
     std::vector<Flock> flocks_;
     std::vector<Lump> lumps_;
+    std::array<std::vector<Shape::Vertex>, 3> billows_;
     std::vector<Trail> trails_;
     Hare hare_;
     std::vector<Bear> bears_;
@@ -1253,6 +1254,29 @@ private:
         }
     }
 
+    // A ball of an avalanche's cloud: round, like the billows of a painted cloud, and not broken like a lump. White on top
+    // whichever way the sun is, or it would be lost against the paper, and grey below, darker than the paper, or it would look
+    // like a hole in the picture. There are hundreds in every picture, so each is a copy of one that is worked out once.
+    void billow(const Vec3& at, double radius, double turn, int fine) {
+        std::vector<Shape::Vertex>& made = billows_[size_t(fine)];
+        if (made.empty()) {
+            const size_t first = mesh.vertices.size();
+            blob({0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 1.05, 0.85}, 1, 1, 0, fine);
+            made.assign(mesh.vertices.begin() + long(first), mesh.vertices.end());
+            for (Shape::Vertex& v : made) v.tone = float(0.66 + 0.34 * clamp((v.nz + 0.45) / 0.5, 0, 1));
+            mesh.vertices.resize(first);
+            mesh.indices.resize(mesh.indices.size() - made.size());
+        }
+        const float c = float(std::cos(turn)), s = float(std::sin(turn)), r = float(radius), x = float(at.x), y = float(at.y), z = float(at.z);
+        const float sx = float(toSun_.x), sy = float(toSun_.y), sz = float(toSun_.z);
+        for (const Shape::Vertex& v : made) {
+            const float up = 1.3f * std::max(0.0f, std::min(1.0f, 0.5f + 1.1f * v.nz));
+            const float nx = c * v.nx - s * v.ny + up * sx, ny = s * v.nx + c * v.ny + up * sy, nz = v.nz + up * sz, k = 1 / std::sqrt(std::max(1e-9f, nx * nx + ny * ny + nz * nz));
+            mesh.indices.push_back(unsigned(mesh.vertices.size()));
+            mesh.vertices.push_back({x + r * (c * v.x - s * v.y), y + r * (s * v.x + c * v.y), z + r * v.z, nx * k, ny * k, nz * k, v.tone});
+        }
+    }
+
     // f, r, u: the bird's own axes. up: how high the wings are, radians.
     void bird(const Vec3& at, const Vec3& f, const Vec3& r, const Vec3& u, double size, double open, double up, double broad, double dark, double belly) {
         blob(at, f, u, {size * 0.34, size * 0.15, size * 0.16}, dark, belly);
@@ -1572,14 +1596,8 @@ private:
         a.balls(wide, from, [&](double) { return course.trackHalf(std::max(0.0, a.front)); }, [&](const Slide::Ball& b) {
             const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
             const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
-            const size_t first = mesh.vertices.size();
-            const double low = clamp(off / 5, 0.6, 1), r = b.radius * low;  // not a wall in front of the rider's face
-            blob({b.x, y, ground(b.x, y) + b.high * low}, {std::cos(turn), std::sin(turn), 0}, up, {r, r * 1.05, r * 0.85}, 1, 0.9, 0, off < 32 && b.radius > 0.7 ? 2 : 1);  // round, like the billows of a painted cloud, and not broken like a lump
-            for (size_t i = first; i < mesh.vertices.size(); ++i) {  // white on top whichever way the sun is, or it would be lost against the paper
-                Shape::Vertex& v = mesh.vertices[i];
-                const Vec3 n = Vec3{v.nx, v.ny, v.nz} + toSun_ * (1.3 * clamp(0.5 + 1.1 * v.nz, 0, 1)), unit = n * (1 / std::max(1e-6, length(n)));
-                v.nx = float(unit.x); v.ny = float(unit.y); v.nz = float(unit.z);
-            }
+            const double low = clamp(off / 5, 0.6, 1), r = b.radius * low, looks = b.radius / std::max(1.0, off);  // not a wall in front of the rider's face
+            billow({b.x, y, ground(b.x, y) + b.high * low}, r, turn, looks > 0.075 ? 2 : looks > 0.03 ? 1 : 0);
         });
         for (int i = 0; i < 26; ++i) {  // trunks it has taken along
             const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);

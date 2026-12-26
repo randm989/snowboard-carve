@@ -987,6 +987,7 @@ private:
         }
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) again = true;
+        if (m && m->failed && m->mission->avalanche.head > 0 && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
         if (onMountain() && ((in.pressed & Down) || has(in, "Tab"))) { open(Map); return; }

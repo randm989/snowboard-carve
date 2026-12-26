@@ -71,10 +71,6 @@ Isa: Last one! Point it! Point it and hang on!
 scene during at=1420
 Pip (worried): Don't stop don't stop don't stop!
 
-scene lost
-shot around=25 up=14 away=7 fov=44 y=0
-Isa: They're down! Hey! Dig out and keep moving, we're right here!
-
 # They are down, it lies still, and everybody is all right. Then the light.
 scene after live=yes
 fade in over=0.7

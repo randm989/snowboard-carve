@@ -438,7 +438,7 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 
 `Mission::avalanche` puts one behind the player: `good-riddance` on the run The Runout, which is only ridden in that mission (`Level::story`). `core/Slide.h` is a line across the hill with a front in the middle and two arms in the woods, which run ahead so that a rider who looks down the hill sees it on both sides. `Missions.h` moves it, `Life.h` draws it as billows, and `Ambience.h` and `Blasts.h` let it be heard and felt.
 
-It keeps close to whoever it is after: faster while it is far off, slower when it is near or they have fallen, and slower on Beginner and Medium. So one fall is not the end, but standing about is. Being caught starts the run again from the top, without the scene there. The rest of the group ride ahead by their own `lead`, and whoever drops out of sight is brought back close behind the player.
+It keeps close to whoever it is after: faster while it is far off, slower when it is near or they have fallen, and slower on Beginner and Medium. So one fall is not the end, but standing about is. Being caught starts the run again from the top by itself after about 3 s, without the scene there; with friends it waits for the button. The rest of the group ride ahead by their own `lead`, and whoever drops out of sight is brought back close behind the player.
 
 `tests/test_slide.cpp` rides it with every skill, with a fall, and doing nothing.
 

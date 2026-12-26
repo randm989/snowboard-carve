@@ -194,7 +194,7 @@ inline Mission goodRiddance() {
     m.before = "I'm done with this thing. I throw it, we ride, and nobody ever talks about it again.";
     m.goal = "Stay ahead of the avalanche.";
     m.after = "We made it. Everybody's here. Everybody made it.";
-    m.lost = "It got you. Everybody else is still riding, so shake it off and go again.";
+    m.lost = "Once more, from the top.";
     m.course = CourseId::Runout;
     m.from = {192};
     m.speed = 0;
