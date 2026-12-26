@@ -335,8 +335,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     const Input asked = stick.aim(given, sim.s, lessons.device == Device::Keyboard ? 0 : 0.185, 1.0 / 120);
     helper.level = menu.control();
     sim.tune.assist = Helper::assistOf(helper.level);
-    const bool onKeys = lessons.device == Device::Keyboard;
-    hands = errands.plays() ? errands.play(sim.s, *course, 1.0 / 120) : scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, onKeys, 1.0 / 120);
+    hands = errands.plays() ? errands.play(sim.s, *course, 1.0 / 120) : scripted ? scripted() : helper.help(given, asked, sim.s, g, sim.tune, 1.0 / 120);
     const Input eased = spots.ease(hands, 1.0 / 120);
     const bool up = sim.s.fall == Fall::None;
     errands.prepare(sim.tune, sim.s);
@@ -870,7 +869,7 @@ EXPORT(rideMission) void rideMission() {
         auto pupil = std::make_shared<Pupil>(Pupil{menu.control(), menu.settings.goofy, std::mt19937(1), 0.02});
         scripted = [pupil] {  // through the same help as a player
             const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key());
-            return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, false, 1.0 / 120);
+            return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120);
         };
         return;
     }

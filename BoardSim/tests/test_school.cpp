@@ -84,7 +84,7 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
         const Input asked = hands.play(seen[(i + 1) % 19], m.view().chair || m.runs() <= asleep ? "" : m.school.key());
         helper.level = level;
         me.tune.assist = Helper::assistOf(level);
-        const Input in = helper.help(asked, asked, me.s, g, me.tune, false, DT);
+        const Input in = helper.help(asked, asked, me.s, g, me.tune, DT);
         m.prepare(me.tune, me.s);
         const Vec3 was = me.s.pos;
         const bool up = me.s.fall == Fall::None;
@@ -110,7 +110,7 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
             const Input want = other.play(them.s, n.runs() <= two ? "" : n.school.key());
             theirs.level = level;
             them.tune.assist = Helper::assistOf(level);
-            const Input hold = theirs.help(want, want, them.s, h, them.tune, false, DT);
+            const Input hold = theirs.help(want, want, them.s, h, them.tune, DT);
             n.prepare(them.tune, them.s);
             them.step(hold, h, c, n.slow() * DT);
             if (them.s.fall != Fall::None && length(them.s.vel) < 0.1) them.reset(h.point, onPlane({1, 0, 0}, h.normal), 1);

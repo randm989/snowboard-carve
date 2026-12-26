@@ -1,8 +1,8 @@
 // Helper: does the part of the riding that a player has chosen not to do. Standard C++17, no engine dependency.
 //
 // There are three levels of control (Josh, 2026-12-24):
-//     Beginner  the player twists the board. Lean and edges look after themselves.
-//     Medium    the player twists and leans. Edges look after themselves.
+//     Beginner  the player twists the board, with either stick. Lean and edges look after themselves.
+//     Medium    the player twists and leans, side to side and forward and back, and presses either foot. Edges look after themselves.
 //     Expert    the player does all of it, and nothing here touches their hands.
 //
 // It only ever moves the sticks and triggers that a player has, so the ride is the same for everybody and a tree, a
@@ -10,7 +10,7 @@
 // lean, or in Medium nobody could lose their balance. It always sets the edge that a slide leaves behind, so it doesn't catch one.
 //
 //     helper.reset();                                              when a ride starts
-//     in = helper.help(asked, in, sim.s, ground, sim.tune, keys, dt);   each step, after StickLean::aim, with what it was given
+//     in = helper.help(asked, in, sim.s, ground, sim.tune, dt);   each step, after StickLean::aim, with what it was given
 #pragma once
 #include "BoardSim.h"
 
@@ -31,14 +31,14 @@ public:
 
     void reset() { edge_ = lean_ = 0; }
 
-    // `raw` is what the player's hands ask for and `aimed` the same after StickLean. With `keys` a beginner can
-    // turn with those for leaning too, as the first ones anybody tries.
-    Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, bool keys, double dt) {
+    // `raw` is what the player's hands ask for and `aimed` the same after StickLean. A beginner has nothing else
+    // to do with their hands, so what leans for others turns as well, whichever they try first.
+    Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, double dt) {
         if (edges()) return aimed;
         Input in = aimed;
-        const double turn = clamp(raw.twist + (keys && !leans() ? raw.lean : 0), -1, 1);
-        in.left = in.right = in.feet = 0;  // nothing of theirs to press an edge or a foot with
-        if (!leans()) in.lean = in.fore = 0;
+        const double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
+        in.left = in.right = 0;  // nothing of theirs to press an edge with
+        if (!leans()) in.lean = in.fore = in.feet = 0;
         in.twist = !leans() && raw.jump ? 0 : turn;  // no winding up: a spin that comes up short needs a body to save it
         if (s.fall != Fall::None) { reset(); return in; }
 
@@ -70,7 +70,8 @@ public:
             const double off = std::fabs(across) < 1.57 ? -across : std::copysign(3.14159265, across) - across;
             in.twist = clamp((s.shifty + off) / tune.airTwist, -1, 1);
         } else if (!s.airborne && !crouched) {
-            const double off = goal - across, swing = leans() ? 1.7 : 2.5;  // rad/s; a player who leans needs time for it
+            const double off = goal - across, front = leans() ? BoardSim::overFoot(s, tune, 1) : 0;
+            const double swing = leans() ? 1.7 * (1 + front) : 2.5;  // rad/s; a player who leans needs time for it, and asks for less over the front foot
             const double bends = speed > 1 ? s.sideForce * way * g / speed : 0;  // the path itself is turning
             const double want = clamp(3 * off, -swing, swing) * smooth(std::max(brake, (std::fabs(off) - 0.06) / 0.15));
             in.twist = clamp(want / tune.twistRate * 1.3 + 0.3 * (want + bends * brake - s.yawRate / tune.pace) * std::min(1.0, std::fabs(want)), -1, 1);

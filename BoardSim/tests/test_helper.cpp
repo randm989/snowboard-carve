@@ -44,7 +44,7 @@ static void ride(const Course& c, int level, Hands feet, Body body, unsigned see
         Input raw;
         raw.twist = stick; raw.lean = lean;
         const Ground g = c.sample(s.pos.x, s.pos.y);
-        b.step(h.help(raw, raw, s, g, b.tune, false, DT), g, c, DT);
+        b.step(h.help(raw, raw, s, g, b.tune, DT), g, c, DT);
     }
     out.finished += s.pos.x >= c.length;
     out.fell += s.fall != Fall::None && s.fall != Fall::Collided;
@@ -92,7 +92,7 @@ static int through(const Bend& bend, int level, bool grace, double* left = nullp
             Input raw;
             raw.twist = twist; raw.lean = lean;
             const Ground g = under(b.s.pos);
-            b.step(h.help(raw, raw, b.s, g, b.tune, false, DT), g, DT);
+            b.step(h.help(raw, raw, b.s, g, b.tune, DT), g, DT);
         }
         up += b.s.fall == Fall::None;
         if (left && b.s.pos.x > 85) *left = std::max(*left, b.eased());
@@ -128,17 +128,52 @@ int main() {
         Helper h;
         const State s;
         const Ground g = Course(CourseId::BunnyHill).sample(10, 0);
-        const Input raw{0.1, 0.2, 0.3, 0.4, 0.5, true, 0.6}, aimed{-0.3, 0.2, 0.3, 0.4, -0.1, true, 0.6}, in = h.help(raw, aimed, s, g, Tuning{}, true, DT);
+        const Input raw{0.1, 0.2, 0.3, 0.4, 0.5, true, 0.6}, aimed{-0.3, 0.2, 0.3, 0.4, -0.1, true, 0.6}, in = h.help(raw, aimed, s, g, Tuning{}, DT);
         CHECK(in.lean == aimed.lean && in.left == aimed.left && in.right == aimed.right && in.twist == aimed.twist && in.fore == aimed.fore && in.jump && in.feet == aimed.feet, "expert: everything goes through untouched");
+    }
+    {   // Beginner: whichever stick they push first.
+        const Ground g = Course(CourseId::BunnyHill).sample(10, 0);
+        State s;
+        s.up = g.normal; s.heading = onPlane({1, 0, 0}, g.normal); s.vel = s.heading * 6;
+        Helper one, other;
+        one.level = other.level = Helper::Beginner;
+        const Input twists{0, 0, 0, 0.6}, leans{0.6}, a = one.help(twists, twists, s, g, Tuning{}, DT), b = other.help(leans, leans, s, g, Tuning{}, DT);
+        CHECK(a.twist == b.twist && a.lean == b.lean && a.twist > 0.1, "beginner: either stick steers");
+    }
+    {   // Medium: forward and back are the player's as well, of the body and of the feet.
+        const Course c(CourseId::LongCarve);
+        const auto rider = [&](double fore, double feet, double twist, double& pitch) {
+            BoardSim b;
+            const Ground at = c.sample(20, c.trackCentre(20));
+            b.reset(at.point, onPlane({1, 0, 0}, at.normal), 7);
+            Helper h;
+            h.level = Helper::Medium;
+            b.tune.assist = Helper::assistOf(h.level);
+            double t = 0;
+            for (; t < 4 && b.s.fall == Fall::None; t += DT) {
+                Input raw;
+                raw.fore = fore; raw.feet = feet; raw.twist = t > 0.6 ? twist : 0; raw.lean = b.s.balancedLean * b.s.travel / b.tune.maxLean;
+                const Ground g = c.sample(b.s.pos.x, b.s.pos.y);
+                b.step(h.help(raw, raw, b.s, g, b.tune, DT), g, c, DT);
+                pitch = b.s.pitch;
+                if (twist != 0 ? std::fabs(b.s.heading.y) > 0.8 : t > 1.5) break;
+            }
+            return b.s.fall == Fall::None ? t - 0.6 : 99;
+        };
+        double on = 0, off = 0, none = 0;
+        rider(0.7, 0, 0, on); rider(-0.7, 0, 0, off);
+        CHECK(on > 0.05 && off < -0.05, "medium: the body leans forward to %.2f and back to %.2f", on, off);
+        const double front = rider(0, 1, 1, none), even = rider(0, 0, 1, none), back = rider(0, -1, 1, none);
+        CHECK(front < 0.8 * even && back > even && back < 4, "medium: the board comes across in %.2f s over the front foot, %.2f s evenly, %.2f s over the back foot", front, even, back);
     }
     {   // What is kept from one start of the game to the next.
         ui::GameUi old, again, fresh;
-        old.load("goofy=1\nswap=0\ntime.bunny-hill=30\n");
-        CHECK(old.settings.swapSticks && old.settings.goofy && old.settings.level == Helper::Expert, "a save from before twists with the left stick too, and stays expert");
-        old.settings.swapSticks = false; old.settings.level = Helper::Medium;
+        old.load("goofy=1\nswap=1\nsticks=1\ntime.bunny-hill=30\n");
+        CHECK(!old.settings.swapSticks && old.settings.goofy && old.settings.level == Helper::Expert, "a save from before leans with the left stick too, and stays expert");
+        old.settings.swapSticks = true; old.settings.level = Helper::Medium;
         again.load(old.save());
-        CHECK(!again.settings.swapSticks && again.settings.level == Helper::Medium, "and a choice made since is kept");
-        CHECK(fresh.settings.swapSticks, "the left stick twists for somebody new");
+        CHECK(again.settings.swapSticks && again.settings.level == Helper::Medium, "and a choice made since is kept");
+        CHECK(!fresh.settings.swapSticks, "the left stick leans for somebody new");
         again.startRide(1, 0);
         CHECK(again.control() == Helper::Expert, "a lesson is ridden with full control");
         again.startRide(1);
