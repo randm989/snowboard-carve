@@ -204,7 +204,7 @@ public:
         view_.cover = cover_;
         for (size_t i = 0; i < ids_.size(); ++i) if (const Riders::Person* p = riders.person(ids_[i])) {  // names stay up afterwards too
             if (view_.people.size() <= i) continue;
-            view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Ride ? 1.9 : 1.3);
+            view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9);
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
         }
         if (plays()) arrive(s, riders, course, dt);
