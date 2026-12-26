@@ -8,6 +8,7 @@
 #include "LightLevel.h"
 #include "LoadTime.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
@@ -18,9 +19,9 @@ namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
 	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Strip = 40.0;
-	// From about here on the hill is drawn with a corner every 4 m down it and every 2 m across, not every metre. For a few
+	// From about ATestCourse::RoughFrom on the hill is drawn with a corner every 4 m down it and every 2 m across, not every metre. For a few
 	// strips both are drawn, with the rough one a little lower, so that no gap opens between them.
-	constexpr double FineTo = 260.0, RoughFrom = 250.0, RoughSunk = 0.06;
+	constexpr double RoughSunk = 0.06;
 	constexpr int32 RoughAlong = 4, RoughAcross = 2;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
@@ -169,6 +170,7 @@ void ATestCourse::SetLightLevel(int32 Number)
 
 void ATestCourse::Follow(const FVector& Eye)
 {
+	const FTimedWork Timed(EWork::Camera);
 	if (Stream)
 	{
 		Stream->Follow(Eye);
@@ -261,11 +263,13 @@ void ATestCourse::BuildHill()
 	for (int32 Number = 0; Number < Strips; ++Number)
 	{
 		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
+		Mesh->ComponentTags.Add(TEXT("ground"));
 		Fine[Number].Commit(Mesh, Snow->GetBroadMaterial());
 		if (bRough)
 		{
 			Mesh->SetCullDistance(FineTo * 100.0);
 			UProceduralMeshComponent* Far = AddSurface(false);
+			Far->ComponentTags.Add(TEXT("rough"));
 			Far->MinDrawDistance = RoughFrom * 100.0;
 			Rough[Number].Commit(Far, Snow->GetBroadMaterial()); // which also hands the distance on to the renderer
 		}
@@ -316,6 +320,7 @@ void ATestCourse::BuildPaths()
 		// The far sides cast the shadows, as the snow would shade itself.
 		UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous();
 		UProceduralMeshComponent* Mesh = AddSurface(!bSnow);
+		Mesh->ComponentTags.Add(TEXT("ground"));
 		Sheet.Commit(Mesh, bSnow || !Grey ? Snow->GetBroadMaterial() : Grey);
 		if (From.gate)
 		{

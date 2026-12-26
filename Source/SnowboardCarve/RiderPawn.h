@@ -16,6 +16,7 @@
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RideFilm.h"
+#include "RideMeasure.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
@@ -167,6 +168,7 @@ private:
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	double RideTime = 0.0;

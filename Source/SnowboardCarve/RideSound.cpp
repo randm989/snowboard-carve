@@ -9,6 +9,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LoadTime.h"
 #include "Misc/PackageName.h"
+#include "RideMeasure.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundSubmix.h"
@@ -285,6 +286,7 @@ void URideSoundPlayer::Step(const board::State& State, const board::Surface& Und
 
 void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMenu, bool bWait, double DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Sound);
 	PlayAround(State, bInMenu, DeltaSeconds);
 	PlayMusic(State, Music, bInMenu, bWait, DeltaSeconds);
 	const float Volume = bInMenu ? 0.0f : GetVolume();

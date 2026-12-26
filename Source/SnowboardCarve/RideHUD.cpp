@@ -11,6 +11,7 @@
 #include "Misc/Paths.h"
 #include "OpeningFilm.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "RiderPawn.h"
 #include "TextureResource.h"
 
@@ -78,6 +79,7 @@ const FTexture* ARideHUD::GetPainting(const FString& Name)
 
 void ARideHUD::DrawHUD()
 {
+	const FTimedWork Timed(EWork::Menus);
 	Super::DrawHUD();
 	ARiderPawn* Rider = Cast<ARiderPawn>(GetOwningPawn());
 	if (!Rider || !Canvas || Canvas->SizeX < 1 || Canvas->SizeY < 1)

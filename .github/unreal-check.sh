@@ -29,6 +29,8 @@ ours='(Source/SnowboardCarve|Source/HeelsideWindow|BoardSim)/[^ ]*'
 if ! "$engine/Engine/Build/BatchFiles/Linux/Build.sh" SnowboardCarveEditor Linux Development \
 	"-Project=$root/SnowboardCarve.uproject" -NoUBA >"$work/build.log" 2>&1; then
 	{ grep -E "$ours.*[Ee]rror" "$work/build.log" || true; } | sed "s|$root/||g" | sort -u | head -40 | tee "$work/errors"
+	# An error in the engine's or a generated file still says which of our lines led there.
+	[ -s "$work/errors" ] || { grep -oE "$ours.*(requested here|note: in )" "$work/build.log" || true; grep -oE 'Intermediate/[^ ]*gen\.cpp' "$work/build.log" || true; } | sort -u | head -20
 	[ -s "$work/errors" ] || echo "It failed outside our own files; the last kind of message was: $(grep -oE 'Result: .*' "$work/build.log" | tail -1 || true)"
 	echo "::error::Does not compile in Unreal: $(head -1 "$work/errors")"
 	exit 1
