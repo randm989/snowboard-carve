@@ -102,6 +102,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	Pieces.Reset();
 	Gates.Reset();
 	Charged.Reset();
+	Loose.Reset();
 	Marks = nullptr;
 	if (Stream)
 	{
@@ -150,10 +151,34 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
+	if (!Course->fold.empty()) // before their bounds are widened
+	{
+		for (USceneComponent* Piece : Pieces)
+		{
+			if (UPrimitiveComponent* Drawn = Cast<UPrimitiveComponent>(Piece))
+			{
+				const FBoxSphereBounds Lies = Drawn->CalcBounds(Drawn->GetComponentTransform());
+				Loose.Add({Drawn, (Lies.Origin.X - Lies.BoxExtent.X) / 100.0, (Lies.Origin.X + Lies.BoxExtent.X) / 100.0, true});
+			}
+		}
+	}
 	// Folded land is drawn far from where it lies, and a tree that folds beside where it stands, so nothing may be left out for lying out of sight.
 	for (AActor* Actor : {static_cast<AActor*>(this), static_cast<AActor*>(Scenery.Get()), static_cast<AActor*>(Life.Get()), static_cast<AActor*>(Riders.Get())})
 	{
 		Actor->ForEachComponent<UPrimitiveComponent>(false, [this](UPrimitiveComponent* Piece) { Piece->SetBoundsScale(!Course->fold.empty() ? 30.0f : Course->snaps().empty() ? 1.0f : 6.0f); });
+	}
+}
+
+void ATestCourse::KeepInSight()
+{
+	for (FLoose& Piece : Loose)
+	{
+		const bool bBent = Course->fold.bent(Piece.From, Piece.To);
+		if (bBent != Piece.bBent && Piece.Mesh.IsValid())
+		{
+			Piece.bBent = bBent;
+			Piece.Mesh->SetBoundsScale(bBent ? 30.0f : 1.05f);
+		}
 	}
 }
 
@@ -250,8 +275,8 @@ void ATestCourse::BuildHill()
 			}
 		}
 	};
-	// Folded land can be seen from much nearer than it lies, so there all of it is fine.
-	const bool bRough = Course->fold.empty();
+	// Folded land may be seen from much nearer than it lies, and then all of it is fine.
+	const bool bRough = Course->fold.keepsAway();
 	BuildCharges();
 	TArray<FSheet> Fine, Rough;
 	Fine.SetNum(Strips);

@@ -110,6 +110,28 @@ static void trees() {
 
 int main() {
     trees();
+    {   // What is seen where it lies may be left out when it is out of sight, and nothing else may.
+        const Course hill(CourseId::Restless), folds(CourseId::Folding);
+        CHECK(hill.fold.keepsAway() && !folds.fold.keepsAway(), "only a roll keeps far land far");
+        int resting = 0;
+        for (double x = 0; x < hill.length; x += 25) {
+            const double y0 = hill.trackCentre(x);
+            hill.fold.rows(x, y0);
+            for (double u = 0; u < hill.length; u += 40) {
+                double off = 0;
+                for (double v = u; v <= u + 40; v += 8) for (double y : {-60.0, 0.0, 60.0}) { const Vec3 p{v, y, hill.bare(v, y)}; off = std::max(off, length(hill.fold.seen(p) - p)); }
+                if (hill.fold.bent(u, u + 40)) continue;
+                ++resting;
+                CHECK(off < 0.2, "from %.0f m the snow at %.0f is seen %.2f m from where it lies", x, u, off);
+            }
+            if (x < 100) CHECK(!hill.fold.bent(900, 940), "land that never moves counts as bent");
+            for (double u = x + 60; u < x + 700; u += 80) for (double y : {-300.0, -40.0, 40.0, 300.0}) {
+                const Vec3 p{u, y, hill.bare(u, 0)}, me{x, y0, hill.bare(x, y0)};
+                CHECK(std::fabs(length(hill.fold.seen(p) - me) / length(p - me) - 1) < 0.12, "from %.0f m a tree at %.0f, %.0f is drawn %.0f m off and lies %.0f m off", x, u, y, length(hill.fold.seen(p) - me), length(p - me));
+            }
+        }
+        CHECK(resting > 800, "only %d pieces lie still", resting);
+    }
     const Layout l = levels_::restless();
     const Course c(CourseId::Restless);
     moves(c, l.heaves);
