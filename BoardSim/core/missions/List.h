@@ -73,7 +73,7 @@ inline Mission oldLine() {
     m.course = CourseId::Mountain;
     m.from = {30, 0, "Old Growth"};
     m.speed = 4;
-    m.cast = {{"Juno", Cast::Leads, {44, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
+    m.cast = {{"Juno", Cast::Leads, {64, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
     m.to = {640, 0, "Old Growth"};
     m.tie = {0, 45, 4, 8};
     return m;

@@ -319,6 +319,7 @@ public:
     static constexpr double groomedWash = 0.35;
 
     std::vector<Trail> trails;
+    std::vector<Trail> former;   // lines nobody rides any more. No track and no gap in the trees, but the places beside them are still there
     Wear wear;
     std::vector<Place> places;   // the lines come last
     std::vector<Quiet> quiet;
@@ -533,7 +534,7 @@ public:
         if (trunkAt(x, y)) return surfaces::rock;
         Surface loose = surfaces::powder;
         if (const double d = depthAt(x, y); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
-        return mix(mix(loose, surfaces::groomed, packed(x, y)), surfaces::ice(), iceAt(x, y));
+        return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
     Ground sample(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) {
@@ -582,6 +583,19 @@ public:
         else while (e.lip > n / 2 && on(e.lip)) --e.lip;
         return e;
     }
+    // The lips of the small jumps along a line: on its longer straights, where it is carved and not too steep to land.
+    std::vector<int> hopsOf(const Trail& t, const std::vector<double>& share, int lip) const {
+        std::vector<int> hops;
+        int straight = 0, last = 0;
+        for (int i = 30; i < lip - 45; ++i) {
+            straight = share[size_t(i)] > 0.9 && std::fabs(bend(t, i, 5)) < 0.028 ? straight + 1 : 0;
+            if (straight < 13 || i - last < 40) continue;
+            const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i)];
+            if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.07 || grade > 0.2) continue;
+            hops.push_back(last = i - 5);
+        }
+        return hops;
+    }
     // How far each spot of a line runs as a carved tree run, 0 to 1: among trees and off the groomed runs.
     double carvedAt(double x, double y) const { return carved_.at(x, y).packed; }
     // Snow the first riders wore in where a run has been carved since is no longer there.
@@ -599,11 +613,12 @@ public:
         }
     }
     TreeRunShape runShape;
-    double runSpeed = 10;  // that the banks are built for on an ordinary slope, m/s
+    double runSpeed = 8;  // that the banks are built for on an ordinary slope, m/s
 
     // Finds the trails, from the shape of the ground. Slow; the result is saved with the wear.
     void plan();
-    void planBeyond();  // only those in the country beyond the ridges, for a mountain that has the others
+    void planBeyond();
+    void trim();  // only those in the country beyond the ridges, for a mountain that has the others
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
     template <class Area> void planArea(const Area& area);  // and then the lines of one area there
@@ -632,11 +647,13 @@ public:
 
     std::vector<uint8_t> save() const {
         std::vector<uint8_t> out = {'M', 'T', 'N', '1'};
-        Wear::put32(out, uint32_t(trails.size()));
-        for (const Trail& t : trails) {
+        Wear::put32(out, uint32_t(trails.size() + former.size()));
+        for (size_t i = 0; i < trails.size() + former.size(); ++i) {
+            const bool gone = i >= trails.size();
+            const Trail& t = gone ? former[i - trails.size()] : trails[i];
             Wear::put32(out, uint32_t(t.name.size()));
             for (char c : t.name) out.push_back(uint8_t(c));
-            Wear::put32(out, uint32_t(t.groomed));
+            Wear::put32(out, uint32_t(t.groomed) + (gone ? 2 : 0));
             Wear::put32(out, uint32_t(t.riders));
             Wear::put32(out, uint32_t(t.points.size()));
             for (const Trail::Point& p : t.points) {
@@ -658,6 +675,7 @@ public:
         uint32_t count = 0;
         Wear::get32(at, end, count);
         trails.clear();
+        former.clear();
         for (uint32_t i = 0; i < count; ++i) {
             Trail t;
             uint32_t n = 0, flag = 0, riders = 0;
@@ -665,7 +683,7 @@ public:
             t.name.assign(at, at + n);
             at += n;
             if (!Wear::get32(at, end, flag) || !Wear::get32(at, end, riders) || !Wear::get32(at, end, n) || size_t(end - at) / 8 < n) return false;
-            t.groomed = flag != 0;
+            t.groomed = flag & 1;
             t.riders = int(riders);
             for (uint32_t k = 0; k < n; ++k) {
                 uint32_t x = 0, y = 0;
@@ -673,7 +691,7 @@ public:
                 Wear::get32(at, end, y);
                 t.points.push_back({int32_t(x) / 1000.0, int32_t(y) / 1000.0});
             }
-            trails.push_back(std::move(t));
+            (flag & 2 ? former : trails).push_back(std::move(t));
         }
         if (!wear.load(at, end)) return false;
         settle();
@@ -694,10 +712,12 @@ private:
     Wear carved_;  // and again: the runs carved between the trees, worked out from the trails on loading
     using Cells = std::unordered_map<int64_t, std::array<float, Wear::side * Wear::side>>;  // a number for each cell, by tile
     Cells held_;  // how far a run decides the ground in a cell
-    double held(double x, double y) const {
+    Cells chopped_;  // and how cut up its snow is, which keeps the steeper ones slow; see surfaces::chopped
+    double held(double x, double y) const { return cellOf(held_, x, y); }
+    static double cellOf(const Cells& of, double x, double y) {
         const int cx = int(std::floor(x / Wear::cell)), cy = int(std::floor(y / Wear::cell));
-        const auto f = held_.find(Wear::key(cx >> 4, cy >> 4));
-        return f == held_.end() ? 0 : double(f->second[Wear::slot(cx, cy)]);
+        const auto f = of.find(Wear::key(cx >> 4, cy >> 4));
+        return f == of.end() ? 0 : double(f->second[Wear::slot(cx, cy)]);
     }
     bool onRun(double x, double y) const {
         for (const Trail& t : trails) {
@@ -1116,9 +1136,9 @@ private:
                 const Trail::Point &a = t.points[size_t(p - 1)], &b = t.points[size_t(p + 1)], &c = t.points[size_t(p)];
                 const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l, in = k > 0 ? 1 : -1;
                 const uint32_t luck = grow::hash(p, int(n), 61);
-                const double off = 3.3 - 0.5 * carvedAt(c.x, c.y) + 0.8 * grow::chance(p, int(n), 62);
+                const double run = carvedAt(c.x, c.y), off = 3.3 - 0.9 * run + (0.8 - 0.4 * run) * grow::chance(p, int(n), 62);
                 const double x = c.x + rx * in * off, y = c.y + ry * in * off;
-                if (clearOf(x, y, 2.6) && forest(x, y) > 0.05) put(x, y, luck);
+                if (clearOf(x, y, 2.6 - 0.5 * run) && forest(x, y) > 0.05) put(x, y, luck);
             }
         }
         const double step = 4.6;
@@ -1132,14 +1152,16 @@ private:
                 double f = forest(x, y);
                 if (f <= 0 || groomed(x, y) > 0.02) continue;
                 const Near n = nearest(x, y, 9);
+                double thick = 0;  // close on both sides of a carved run
                 if (n.trail >= 0) {
                     const double run = carvedAt(trails[size_t(n.trail)].points[size_t(n.point)].x, trails[size_t(n.trail)].points[size_t(n.point)].y);
-                    if (n.away < 3.4 - 0.6 * run) continue;  // just past the banks of a carved run
+                    if (n.away < 3.4 - 1.2 * run) continue;  // just past the banks of a carved run
+                    thick = 0.22 * run * (1 - grow::ease((n.away - 5) / 3));
                     double close = 0.75 + 0.2 * run;
                     if (x > shelf) { close = 0; areasAt(x, y, [&](const auto& area, double share) { close += share * area.beside(x, y); }); }
                     f = std::max(f, close * grow::ease((x - 100) / 200));  // a line is a gap in thick forest, or nobody would need it
                 }
-                if (grow::chance(i, j, 33) < 0.68 * f * (1 - 0.35 * giant(x, y))) { seeds[size_t(row)].push_back({x, y}); lucks[size_t(row)].push_back(grow::hash(i, j, 34)); }
+                if (grow::chance(i, j, 33) < (0.68 + thick) * f * (1 - 0.35 * giant(x, y))) { seeds[size_t(row)].push_back({x, y}); lucks[size_t(row)].push_back(grow::hash(i, j, 34)); }
             }
         });
         for (size_t row = 0; row < seeds.size(); ++row) for (size_t n = 0; n < seeds[row].size(); ++n) put(seeds[row][n][0], seeds[row][n][1], lucks[row][n]);
@@ -1367,24 +1389,22 @@ private:
     std::vector<Trail::Point> weave(const std::vector<Trail::Point>& spine, const Wish& w) const {
         std::vector<Trail::Point> path;
         const uint32_t seed = grow::hash(int(w.x0), int(w.via), 71);
-        double wood = 0;  // among trees a run is narrow and winds more
+        double wood = 0;  // among trees a run is narrow, and dodges from one to the next
         for (const Trail::Point& p : spine) wood += Mountain::forest(p.x, p.y) / double(spine.size());
         const double tight = grow::ease((wood - 0.15) / 0.2);
-        double phase = 0;
         const int n = int(spine.size()), lip = m_.endsOf(spine).lip;
+        const auto grade = [&](int i) {
+            const Trail::Point &a = spine[size_t(std::max(0, i - 6))], &b = spine[size_t(std::min(n - 1, i + 6))];
+            return (m_.bare(a.x, a.y) - m_.bare(b.x, b.y)) / std::max(1.0, std::hypot(b.x - a.x, b.y - a.y));
+        };
+        // Steeper ground carries more speed, so its turns are drawn out.
+        const auto every = [&](int i) { return (1 - 0.42 * tight) * w.wave / 2 * (1 + 0.15 * grow::noise(i / 90.0, 1.5, seed)) * (0.8 + 0.2 * std::max(0.4, std::min(1.8, grade(i) / 0.15))); };
+        const auto sharp = [&](int i) { return std::min((1 + 1.3 * tight) * w.bend, (0.0090 + 0.0065 * tight) / std::max(0.05, grade(i))); };  // on a headwall only wide turns hold
+        const Winding winds = Winding::of(n, 6, lip - 18, every, sharp, tight > 0.5 ? 60 : 0, seed);  // straight at the kicker
         for (int i = 0; i < n; ++i) {
             const Trail::Point &a = spine[size_t(std::max(0, i - 4))], &b = spine[size_t(std::min(n - 1, i + 4))];
-            const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l;
-            // Steeper ground carries more speed, so its turns are drawn out.
-            const double grade = (m_.bare(a.x, a.y) - m_.bare(b.x, b.y)) / l;
-            const double wave = (1 - 0.2 * tight) * w.wave * (1 + 0.22 * grow::noise(i / 90.0, 1.5, seed)) * (0.8 + 0.2 * std::max(0.4, std::min(1.8, grade / 0.15)));
-            const double k = 6.2831853 / wave;
-            phase += k;
-            const double sharp = std::min((1 + 0.35 * tight) * w.bend, 0.0090 / std::max(0.05, grade));  // on a headwall only wide turns hold
-            const double size = std::min(8.0, sharp / (k * k)) * (1 + 0.25 * grow::noise(i / 70.0, 8.5, seed));
-            const double ends = grow::ease(i / 40.0) * grow::ease((lip - i - 16) / 24.0);  // straight at the kicker
-            const double off = size * ends * std::sin(phase);
-            path.push_back({spine[size_t(i)].x + rx * off, spine[size_t(i)].y + ry * off});
+            const double l = std::hypot(b.x - a.x, b.y - a.y), off = winds.off[size_t(i)];
+            path.push_back({spine[size_t(i)].x - (b.y - a.y) / l * off, spine[size_t(i)].y + (b.x - a.x) / l * off});
         }
         // Back to a metre apart.
         std::vector<Trail::Point> out = {path.front()};
@@ -1401,9 +1421,10 @@ private:
 
 // Carves the lines that run between trees, as many riders and a few with shovels leave them.
 inline void Mountain::carveRuns() {
-    struct Cell { int64_t key; double off, height, hold, packed; };
+    struct Cell { int64_t key; double off, height, hold, packed, chop; };
     carved_ = Wear{};
     held_.clear();
+    chopped_.clear();
     std::vector<std::vector<Cell>> made(trails.size());
     const TreeRunShape& shape = runShape;
     grow::spread()(int(trails.size()), [&](int which) {
@@ -1422,13 +1443,13 @@ inline void Mountain::carveRuns() {
             plain[size_t(i)] = grown(p.x, p.y);
             wood[size_t(i)] = forest(p.x, p.y);
             share[size_t(i)] = onRun(p.x, p.y) ? 0 : 1;
-            turn[size_t(i)] = bend(t, i, 5);
+            turn[size_t(i)] = bend(t, i, 3);
         }
         level = plain;
         smooth(level, 7);
         smooth(level, 4);
         smooth(wood, 20);
-        smooth(turn, 2);
+        smooth(turn, 1);
         for (int i = 0; i < n; ++i) {
             const double left = ends.lip - i, kick = TreeRunShape::ease((shape.ramp + shape.into + 6 - left) / 6);
             double& c = share[size_t(i)];
@@ -1439,6 +1460,7 @@ inline void Mountain::carveRuns() {
             smooth(soft, 5);
             for (int i = 0; i < ends.lip - 12; ++i) share[size_t(i)] = std::min(share[size_t(i)], soft[size_t(i)]);
         }
+        const std::vector<int> hops = hopsOf(t, share, ends.lip);
         std::vector<Cell>& out = made[size_t(which)];
         for (int i = 1; i < std::min(n - 1, ends.lip + 1); ++i) {
             if (share[size_t(i)] <= 0) continue;
@@ -1453,14 +1475,15 @@ inline void Mountain::carveRuns() {
                     const int q = along < 0 ? i - 1 : i;
                     const double u = along < 0 ? 1 + along : along;
                     const auto at = [&](const std::vector<double>& v) { return v[size_t(q)] * (1 - u) + v[size_t(q + 1)] * u; };
-                    const double k = at(turn), left = ends.lip - i - along, kick = TreeRunShape::ease((shape.ramp + shape.into - left) / 6);
+                    const double k = at(turn), left = ends.lip - i - along, kick = shape.kick(left);
                     const double grade = (level[size_t(std::max(0, i - 12))] - level[size_t(std::min(n - 1, i + 12))]) / 24;
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
-                    const double slope = shape.side + (shape.bank(k, speed) - shape.side) * (1 - kick);
-                    const double high = shape.floorAt(left) + shape.roll * (1 - 2 * std::min(1.0, std::fabs(k) / 0.05)) * (1 - kick);
+                    const double slope = shape.bank(k, speed) * (1 - kick);
+                    double high = shape.floorAt(left);
+                    for (int lip : hops) if (std::abs(lip - i) < 16) high += shape.hopAt(lip - i - along, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
                     const double hold = shape.hold(side) * share[size_t(i)], outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) + shape.across(outward, slope, high) - natural), hold, shape.packed(outward, slope) * std::min(1.0, 1.5 * share[size_t(i)])});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) + shape.across(outward, slope, high) - natural), hold, shape.packed(outward, slope) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.
@@ -1471,7 +1494,7 @@ inline void Mountain::carveRuns() {
     Cells weight;
     int64_t in = 0;  // the tile of the cell before; they come in rows, so looking it up each time is most of the work
     Wear::Tile* tile = nullptr;
-    float *holds = nullptr, *weights = nullptr;
+    float *holds = nullptr, *weights = nullptr, *chops = nullptr;
     for (const std::vector<Cell>& run : made)
         for (const Cell& c : run) {
             const int cx = int(c.key >> 32), cy = int(int32_t(c.key & 0xffffffff));
@@ -1481,6 +1504,7 @@ inline void Mountain::carveRuns() {
                 tile = &carved_.tile(here);
                 holds = held_[here].data();
                 weights = weight[here].data();
+                chops = chopped_[here].data();
             }
             Wear::Tile& t = *tile;
             const size_t k = Wear::slot(cx, cy);
@@ -1488,11 +1512,54 @@ inline void Mountain::carveRuns() {
             t.height[k] += float((c.height - double(t.height[k])) * near / all);
             t.packed[k] = std::max(t.packed[k], float(c.packed));
             holds[k] = std::max(holds[k], float(c.hold));
+            chops[k] = std::max(chops[k], float(c.chop));
         }
+}
+
+// The lines that stay, out of all that were ever found: the best of each part of the mountain, long and short, and such
+// that no place is left far from all of them. With the five groomed runs and the levels, the game has fifty runs.
+namespace kept {
+inline constexpr const char* lines[] = {
+    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler", "Side Door",  // the valley
+    "Cathedral", "Slipstream", "The Long Quiet",                                                             // the giants
+    "Big Empty", "Skyline", "The Narrows",                                                                   // the bowl
+    "Cinder Way", "Long Ember", "Backburn",                                                                  // the Burn
+    "Paperbark", "The Cradle", "Hopscotch",                                                                  // the Birches
+    "Meltwater", "Rim Walk",                                                                                 // the Gorge
+    "Old Church Road", "The Far Acre", "Headland", "Lamplighter",                                            // the Terraces
+};
+inline bool has(const std::string& name) {
+    for (const char* n : lines) if (name == n) return true;
+    return false;
+}
+}  // namespace kept
+// Lets every other line grow over, its tracks too.
+inline void Mountain::trim() {
+    std::vector<Trail> stay;
+    for (Trail& t : trails) (t.groomed || kept::has(t.name) ? stay : former).push_back(std::move(t));
+    trails = std::move(stay);
+    deep_.clear();
+    settle();
+    Wear left;
+    left.tune = wear.tune;
+    for (int64_t key : wear.keys()) {
+        const Wear::Tile& was = *std::as_const(wear).tile(key);
+        const int tx = int(key >> 32), ty = int(int32_t(key & 0xffffffff));
+        for (int i = 0; i < Wear::side; ++i) for (int j = 0; j < Wear::side; ++j) {
+            const int cx = tx * Wear::side + i, cy = ty * Wear::side + j;
+            const size_t k = Wear::slot(cx, cy);
+            if ((was.height[k] == 0 && was.packed[k] == 0) || nearest((cx + 0.5) * Wear::cell, (cy + 0.5) * Wear::cell, 5).trail < 0) continue;
+            Wear::Tile& t = left.tile(key);
+            t.height[k] = was.height[k];
+            t.packed[k] = was.packed[k];
+        }
+    }
+    wear = left;
 }
 
 inline void Mountain::plan() {
     trails.clear();
+    former.clear();
     wear = Wear{};
     cut_ = Wear{};
     carved_ = Wear{};

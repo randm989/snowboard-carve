@@ -480,6 +480,21 @@ The instructor takes everybody down a long green run and tells the two riders to
 - Sixteen trees on the last slope made the scripted riders take the whole three kilometres for a forest, where they don't brake. They shot past every meeting point until that was found.
 - In the last scene the two lay flat on their backs, and a look between them couldn't be read. They now sit up while the camera is on the people teasing them.
 - The picture stays black behind the result. The first time it also hid the result.
+## Tree runs like real ones
+
+The designer rode the tree runs and said real ones only have banks at the turns, not walls all the way down. They have quick turns at low speed, and longer ones have small jumps, almost like a little boardercross. The camera also had to come down: it used to pull back among trees for a better view, and that killed the tension.
+
+- Measuring the old runs showed why. Nearly every straight stretch was walled in, and the bends were 26 to 33 metres apart. Now there is a turn about every 15 metres, with a bank on its outside and open snow between.
+- Tighter turns at the old speed threw every scripted rider into the trees. Real tree runs are slow because the snow is chopped up, so these got chopped snow, and the turns could be ridden again.
+- The camera now sits low and close behind the rider while there are trees on both sides. Its first version also dropped down on open runs with trees along one edge, which felt wrong at speed.
+
+## Fifty runs and no more
+
+The mountain had 83 lines through the trees, most of them grown by the same recipe, and nobody could tell them apart. The designer asked for at most fifty runs in the whole game. Every level stayed, because each teaches something else. On the mountain 58 lines were closed, and 25 lines and the five groomed runs stayed.
+
+- Every line was ridden six times by a scripted rider before choosing. The ones that stay differ in length, steepness and the kind of forest around them.
+- Things to find on the mountain are placed beside lines, so deleting a line would have deleted them too. The closed lines are still in the file. Trees grow over them, their tracks are gone, and what stood beside them is still there for whoever wanders off.
+- The file with the mountain's tracks went from 4.8 to 2.8 MB, and the painted trail map finally has some calm in it.
 
 ## Being worked on
 

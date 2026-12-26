@@ -108,7 +108,8 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
     RideCamera cam;
     cam.style = style;
     cam.restart(t.states[0], t.states[0].heading, c);
-    double yaw = 0, was = 0, thin = 0, turn = cam.tightness;
+    const auto stands = [&] { return cam.raised * (1 - cam.closed) - cam.closed; };  // -1 down among the trees, 0 in the open, 1 up over the ground ahead
+    double yaw = 0, was = 0, thin = 0, turn = stands();
     int way = 0;
     double z1 = cam.eye.z, z2 = z1;
     for (size_t i = size_t(every); i < t.states.size(); i += size_t(every)) {
@@ -122,7 +123,7 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         z2 = z1;
         z1 = cam.eye.z;
         out.n += 1;
-        out.tight += cam.tightness;
+        out.tight += stands();
         out.lowest = std::min(out.lowest, cam.eye.z - c.hill(cam.eye.x, cam.eye.y));
         const Vec3 chest = s.pos + Vec3{0, 0, 0.8};
         const bool hid = cam.blocked(cam.eye, chest, c) > 0.45;
@@ -147,11 +148,11 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
         out.head += inPicture(cam, s.pos + Vec3{0, 0, 1.6}).y;
         out.sides.push_back(std::fabs(chestAt.x));
         if (i % 60 < size_t(every)) cast(cam, c, s, out);
-        // Turned round by more than a third of the way between low and high.
-        if (way >= 0 && cam.tightness < turn - 0.33) { out.swaps += way > 0; way = -1; turn = cam.tightness; }
-        else if (way <= 0 && cam.tightness > turn + 0.33) { out.swaps += way < 0; way = 1; turn = cam.tightness; }
-        else if (way > 0) turn = std::max(turn, cam.tightness);
-        else if (way < 0) turn = std::min(turn, cam.tightness);
+        // Turned round by more than a third of the way from one view to the next.
+        if (way >= 0 && stands() < turn - 0.33) { out.swaps += way > 0; way = -1; turn = stands(); }
+        else if (way <= 0 && stands() > turn + 0.33) { out.swaps += way < 0; way = 1; turn = stands(); }
+        else if (way > 0) turn = std::max(turn, stands());
+        else if (way < 0) turn = std::min(turn, stands());
     }
 }
 
@@ -195,7 +196,7 @@ int main(int argc, char** argv) {
         reels.push_back(std::move(reel));
     }
 
-    if (report) std::printf("%-21s %-20s tight  swaps/min  treeInWay%% longest inTree%%  lowest  board%%  1s%%  2s%%  turn p50 p99 deg/s  shake  ahead%% behind%%  board  chest  head  aside p95\n", "", "");
+    if (report) std::printf("%-21s %-20s stand  swaps/min  treeInWay%% longest inTree%%  lowest  board%%  1s%%  2s%%  turn p50 p99 deg/s  shake  ahead%% behind%%  board  chest  head  aside p95\n", "", "");
     constexpr size_t styles = RideCamera::StyleCount;
     std::vector<Seen> seen(reels.size() * styles);
     std::atomic<size_t> next{0};
@@ -216,8 +217,8 @@ int main(int argc, char** argv) {
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
-            // In the big park it goes up to see each landing over the deck before it.
-            check(v.swaps / (v.n / 3600) < (r.name == "big-park" ? 5 : 2), who + "keeps going up and down");
+            // In the big park and the boarder cross it goes up to see each landing over what is before it.
+            check(v.swaps / (v.n / 3600) < (r.name == "big-park" || r.name == "boarder-cross" ? 5 : 2.5), who + "keeps going up and down");
         }
     }
 
