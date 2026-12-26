@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "DayClock.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
@@ -12,6 +13,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "ImageUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "LightLevel.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -19,7 +21,9 @@
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
 #include "Scarves.h"
@@ -39,6 +43,57 @@ namespace
 	FTransform ToTransform(const board::Placement& Place)
 	{
 		return FTransform(FRotator(FMath::RadiansToDegrees(Place.tilt), FMath::RadiansToDegrees(Place.yaw), 0.0), ToWorld(Place.x, Place.y, Place.z), FVector(Place.scale));
+	}
+
+	/** A picture with its smaller sizes, so that fine lines on it do not shimmer. The numbers in it are used as they are. */
+	UTexture2D* ReadPicture(const FString& File)
+	{
+		FImage Read;
+		if (!FPaths::FileExists(File) || !FImageUtils::LoadImage(*File, Read))
+		{
+			return nullptr;
+		}
+		Read.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		int32 Wide = Read.SizeX, High = Read.SizeY;
+		UTexture2D* Made = UTexture2D::CreateTransient(Wide, High, PF_B8G8R8A8);
+		Made->SRGB = false;
+		Made->Filter = TF_Trilinear;
+		Made->AddressX = Made->AddressY = TA_Wrap;
+		Made->NeverStream = true;
+		TArray<uint8> Level(Read.RawData.GetData(), Wide * High * 4);
+		FTexturePlatformData* Data = Made->GetPlatformData();
+		const auto Fill = [&Level](FTexture2DMipMap& Mip)
+		{
+			Mip.BulkData.Lock(LOCK_READ_WRITE);
+			FMemory::Memcpy(Mip.BulkData.Realloc(Level.Num()), Level.GetData(), Level.Num());
+			Mip.BulkData.Unlock();
+		};
+		Fill(Data->Mips[0]);
+		while (Wide > 1 || High > 1)
+		{
+			const int32 W = FMath::Max(1, Wide / 2), H = FMath::Max(1, High / 2);
+			TArray<uint8> Half;
+			Half.SetNumUninitialized(W * H * 4);
+			for (int32 J = 0; J < H; ++J)
+			{
+				for (int32 I = 0; I < W; ++I)
+				{
+					const int32 I0 = FMath::Min(I * 2, Wide - 1), I1 = FMath::Min(I * 2 + 1, Wide - 1), J0 = FMath::Min(J * 2, High - 1) * Wide, J1 = FMath::Min(J * 2 + 1, High - 1) * Wide;
+					for (int32 Channel = 0; Channel < 4; ++Channel)
+					{
+						Half[(J * W + I) * 4 + Channel] = static_cast<uint8>((Level[(J0 + I0) * 4 + Channel] + Level[(J0 + I1) * 4 + Channel] + Level[(J1 + I0) * 4 + Channel] + Level[(J1 + I1) * 4 + Channel] + 2) / 4);
+					}
+				}
+			}
+			Level = MoveTemp(Half);
+			Wide = W;
+			High = H;
+			FTexture2DMipMap* Mip = new FTexture2DMipMap(Wide, High, 1);
+			Data->Mips.Add(Mip);
+			Fill(*Mip);
+		}
+		Made->UpdateResource();
+		return Made;
 	}
 
 	/** Changes one of the engine's own settings. An empty value puts back what it was before the first change, and does nothing if there was none. */
@@ -160,6 +215,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 		AddTrees(Course);
 	}
 	HangLights(Course);
+	AddCabin(Course);
 	Snow->SetSteps(board::lightLevels[LightLevel].snowSteps);
 	int32 Number = board::lightFor(Course.id);
 	const bool bAsked = FParse::Value(FCommandLine::Get(), TEXT("light="), Number); // 0 to 3, to look at one everywhere
@@ -230,7 +286,7 @@ void AScenery::Shine(const board::Daylight& To)
 	{
 		Falling->SetScalarParameterValue(TEXT("Snowfall"), static_cast<float>(Day.snowfall));
 	}
-	Flakes->SetVisibility(Falling && Day.snowfall > 0.0);
+	Flakes->SetVisibility(Falling && Day.snowfall > 0.0 && !bIndoors);
 }
 
 void AScenery::SetLevel(int32 Number)
@@ -324,6 +380,175 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf
 		const float* Dye = scarf::of(Scarf).worn;
 		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
 		Coat->SetScalarParameterValue(TEXT("Dyed"), Scarf > 0 ? 1.0f : 0.0f); // the first is as it is painted
+	}
+}
+
+void AScenery::AddCabin(const board::Course& Course)
+{
+	CabinParts.Reset();
+	Stand = nullptr;
+	bIndoors = false;
+	if (!Course.cabin.there)
+	{
+		return;
+	}
+	const URideLook* Look = GetDefault<URideLook>();
+	UMaterialInterface* Prop = Look->Prop.LoadSynchronous();
+	if (UMaterialInterface* Base = GemPaint ? nullptr : Look->Gem.LoadSynchronous())
+	{
+		GemPaint = UMaterialInstanceDynamic::Create(Base, this);
+	}
+	if (CabinShapes.IsEmpty())
+	{
+		UMaterialInterface* Stone = GemPaint ? GemPaint.Get() : Prop;
+		CabinShapes.Add(MakeShapeMesh(this, board::cabinRoom(), Prop));
+		CabinShapes.Add(MakeShapeMesh(this, board::cabinOutside(), Prop));
+		CabinShapes.Add(MakeShapeMesh(this, board::boardsWaiting(), Prop));
+		CabinShapes.Add(MakeShapeMesh(this, board::gemMesh(), Stone));
+	}
+	const FTransform Place(FRotator(0.0, FMath::RadiansToDegrees(Course.cabin.yaw), 0.0), ToWorld(Course.cabin.at.x, Course.cabin.at.y, Course.cabin.at.z));
+	for (int32 Index = 0; Index < CabinShapes.Num(); ++Index)
+	{
+		UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
+		Part->SetStaticMesh(CabinShapes[Index]);
+		Part->SetupAttachment(RootComponent);
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(Index == 1 || Index == 2);
+		Part->ComponentTags.Add(TEXT("props"));
+		Part->SetWorldTransform(Place);
+		Part->SetVisibility(Index == 1);
+		if (Index == 3)
+		{
+			Part->SetRenderCustomDepth(true); // this is how M_Ink knows it, and the stand by a 2
+			Part->SetCustomDepthStencilValue(1);
+		}
+		Part->RegisterComponent();
+		Pieces.Add(Part);
+		CabinParts.Add(Part);
+	}
+	AddStand(FTransform(Place.GetRotation(), ToWorld(Course.cabin.top().x, Course.cabin.top().y, Course.cabin.at.z)));
+}
+
+/** Its files are made by BoardSim/tools/pack_stand.py and kept out of the repository. Without them the stone hangs in the air. */
+void AScenery::AddStand(const FTransform& Place)
+{
+	const FString From = FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/private"));
+	UMaterialInterface* Base = GetDefault<URideLook>()->Stand.LoadSynchronous();
+	TArray<uint8> Data;
+	if (!Base || !FFileHelper::LoadFileToArray(Data, *(From / TEXT("stand.shape")), FILEREAD_Silent))
+	{
+		return;
+	}
+	uint32 Head[3] = {};
+	if (Data.Num() >= static_cast<int32>(sizeof(Head)))
+	{
+		FMemory::Memcpy(Head, Data.GetData(), sizeof(Head));
+	}
+	if (FMemory::Memcmp(Head, "SHP2", 4) != 0 || Head[1] > 200000 || Head[2] > 1200000 || static_cast<uint64>(Data.Num()) != sizeof(Head) + Head[1] * 32ull + Head[2] * 4ull)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Could not use stand.shape."));
+		return;
+	}
+	if (!StandPaint)
+	{
+		StandPaint = UMaterialInstanceDynamic::Create(Base, this);
+		const TCHAR* const Names[][2] = {{TEXT("Color"), TEXT("stand-color.jpg")}, {TEXT("Bumps"), TEXT("stand-normal.jpg")}, {TEXT("Rough"), TEXT("stand-rough.jpg")}};
+		for (const auto& Name : Names)
+		{
+			UTexture2D* Picture = ReadPicture(From / Name[1]);
+			StandPictures.Add(Picture); // which keeps it
+			if (Picture)
+			{
+				StandPaint->SetTextureParameterValue(Name[0], Picture);
+			}
+			else
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Could not read %s."), Name[1]);
+			}
+		}
+	}
+	const float* Number = reinterpret_cast<const float*>(Data.GetData() + sizeof(Head));
+	TArray<FVector> Points, Normals;
+	TArray<FVector2D> Spots;
+	for (uint32 Index = 0; Index < Head[1]; ++Index, Number += 8)
+	{
+		Points.Add(FVector(Number[0], Number[1], Number[2]) * 100.0);
+		Normals.Add(FVector(Number[3], Number[4], Number[5]));
+		Spots.Add(FVector2D(Number[6], Number[7]));
+	}
+	TArray<int32> Triangles;
+	Triangles.SetNumUninitialized(static_cast<int32>(Head[2]));
+	FMemory::Memcpy(Triangles.GetData(), Number, Head[2] * 4ull);
+	for (const int32 Index : Triangles)
+	{
+		if (!Points.IsValidIndex(Index))
+		{
+			return;
+		}
+	}
+	Stand = NewObject<UProceduralMeshComponent>(this);
+	Stand->SetupAttachment(RootComponent);
+	Stand->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Stand->SetCastShadow(false);
+	Stand->SetRenderCustomDepth(true);
+	Stand->SetCustomDepthStencilValue(2);
+	Stand->SetVisibility(false);
+	Stand->RegisterComponent();
+	Stand->CreateMeshSection(0, Points, Triangles, Normals, Spots, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+	Stand->SetMaterial(0, StandPaint);
+	Stand->SetWorldTransform(Place);
+	Pieces.Add(Stand);
+}
+
+void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, const std::vector<board::Vec4>& Near)
+{
+	const board::Cabin& Cabin = Course.cabin;
+	const board::Gem& Gem = Course.gem;
+	const auto Four = [](const board::Vec3& Place, double Last) { return FLinearColor(static_cast<float>(Place.x), static_cast<float>(Place.y), static_cast<float>(Place.z), static_cast<float>(Last)); };
+	const bool bInside = Cabin.there && Cabin.inside, bGem = Cabin.there && Gem.shown;
+	if (bInside != bIndoors)
+	{
+		bIndoors = bInside;
+		Flakes->SetVisibility(Falling && Day.snowfall > 0.0 && !bIndoors);
+	}
+	if (CabinParts.Num() == 4)
+	{
+		const bool Seen[] = {bInside, !bInside, Cabin.boards && !bInside, bGem};
+		for (int32 Index = 0; Index < 4; ++Index)
+		{
+			CabinParts[Index]->SetVisibility(Seen[Index]);
+		}
+		CabinParts[3]->SetWorldLocationAndRotation(ToWorld(At.x, At.y, At.z), FRotator(0.0, FMath::RadiansToDegrees(Gem.turned), 0.0));
+	}
+	if (Stand)
+	{
+		Stand->SetVisibility(bInside);
+	}
+	const FLinearColor Stone = Four(At, Cabin.there ? Gem.glow : 0.0), Middle = Four(Cabin.top(), bInside ? Cabin.real : 0.0);
+	for (UMaterialInstanceDynamic* Paint : {GemPaint.Get(), StandPaint.Get(), Ink.Get()})
+	{
+		if (Paint && (Cabin.there || Paint == Ink))
+		{
+			Paint->SetVectorParameterValue(TEXT("Stone"), Stone);
+			Paint->SetVectorParameterValue(TEXT("Stand"), Middle);
+		}
+	}
+	const float Real = bGem && Gem.real > 0.0 ? 1.0f : 0.0f;
+	if (GemPaint)
+	{
+		GemPaint->SetScalarParameterValue(TEXT("Real"), Real);
+		GemPaint->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Gem.turned));
+	}
+	if (Ink)
+	{
+		Ink->SetVectorParameterValue(TEXT("Room"), FLinearColor(bInside ? 0.42f : 0.0f, static_cast<float>(FMath::Cos(Cabin.yaw)), static_cast<float>(FMath::Sin(Cabin.yaw)), Real));
+		static const FName Names[] = {TEXT("Near0"), TEXT("Near1"), TEXT("Near2"), TEXT("Near3"), TEXT("Near4"), TEXT("Near5")};
+		for (int32 Index = 0; Stone.A > 0.0f && Index < 6; ++Index)
+		{
+			const board::Vec4 Who = Index < static_cast<int32>(Near.size()) ? Near[static_cast<size_t>(Index)] : board::Vec4{};
+			Ink->SetVectorParameterValue(Names[Index], Four({Who.x, Who.y, Who.z}, Who.w));
+		}
 	}
 }
 
@@ -707,6 +932,10 @@ void AScenery::Tick(float DeltaSeconds)
 	{
 		EyeSpeed = FMath::Lerp(EyeSpeed, Speed, 1.0 - FMath::Exp(-DeltaSeconds / 0.1));
 	}
+	const double Pace = Snow ? Snow->GetSnow().still.pace({Eye.X, Eye.Y, Eye.Z}) : 1.0;
+	SnowClock += DeltaSeconds * Pace;
+	Falling->SetScalarParameterValue(TEXT("Clock"), static_cast<float>(SnowClock));
+	Falling->SetScalarParameterValue(TEXT("Pace"), static_cast<float>(Pace));
 	Flakes->SetWorldLocation(Eye * 100.0);
 	Falling->SetVectorParameterValue(TEXT("Eye"), FLinearColor(Eye));
 	Falling->SetVectorParameterValue(TEXT("EyeSpeed"), FLinearColor(EyeSpeed));

@@ -1133,7 +1133,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		board::State Told = Sim.s;
 		Told.vel = Told.vel * Slow; // how fast the others see them go
 		Session.ride(Told, Input, Ui.settings.goofy, Now - Accumulator);
-		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, OwnSeconds);
+		Course->GetSnow()->GetSnow().still.of[board::Stillness::Place] = Missions->hush();
+		board::State Pressing = Sim.s;
+		Pressing.airborne = Pressing.airborne || Missions->afoot(); // no board to press a hollow
+		Course->GetSnow()->Step(Pressing, Sim.tune, Ground, Hill, OwnSeconds);
 		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Slow > 0.9 && Sim.s.fall == board::Fall::None)
 		{
 			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
@@ -1300,6 +1303,8 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Sound->Blow(FMath::Min(1.0, board::length(Animator.wind) / 9.0), Life ? Life->rattled : 0.0);
 	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
 	{
+		Animator.afoot = Missions->afoot();
+		Animator.manner = Missions->manner();
 		Animator.glances = Missions->glances(Animator.glance);
 		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
 	}
@@ -1337,6 +1342,11 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		Course->GetSnow()->Tumble(Animator, State, *Course->GetCourse(), DeltaSeconds);
 		Course->GetSnow()->Cake(Figure, Caked, Animator, State, *Course->GetCourse(), DeltaSeconds);
+	}
+	if (const board::Riders* People = Course->GetRiders()->GetPeople())
+	{
+		const board::Course& Hill = *Course->GetCourse();
+		Course->GetScenery()->ShowCabin(Hill, board::carried(Hill.gem, Animator, State, Course->GetSnow()->GetSink()), board::shadowsBy(Hill.gem, State.pos, *People));
 	}
 	const board::Vec3 Lay = State.pos;
 	Animator.holdBack(Sim.s, DeltaSeconds); // moves the rider for the next pose, so it comes last

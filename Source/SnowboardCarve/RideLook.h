@@ -36,6 +36,9 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Flakes;
 	/** Rocks, fences and the lift. Takes its tone from the vertex colour. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Prop;
+	/** The stone in the cabin and what it stands on, the one place that is not ink. See Look/real.hlsl. */
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Gem;
+	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Stand;
 	/** Christmas lights: a dab a bulb, turned to the eye by the material. */
 	UPROPERTY(Config, EditAnywhere, Category = "World") TSoftObjectPtr<UMaterialInterface> Bulbs;
 	/** The tree between the camera and the rider, in broken brush strokes. */
