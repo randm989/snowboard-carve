@@ -648,6 +648,23 @@ void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>
 	}
 }
 
+void AScenery::FoldTrees(const std::array<board::Snaps::Bent, board::Snaps::most>& Trees)
+{
+	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
+	if (!Shared)
+	{
+		return;
+	}
+	static const FName Names[] = {TEXT("Bent0"), TEXT("Bent1"), TEXT("Bent2"), TEXT("Bent3"), TEXT("Bent4"), TEXT("Bent5"), TEXT("Bent6"), TEXT("Bent7")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::Snaps::most);
+	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+	for (int32 Index = 0; Index < board::Snaps::most; ++Index)
+	{
+		const board::Snaps::Bent& Tree = Trees[Index];
+		Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), static_cast<float>(Tree.angle), static_cast<float>(Tree.high)));
+	}
+}
+
 void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 {
 	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();

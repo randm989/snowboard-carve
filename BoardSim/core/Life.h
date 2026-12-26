@@ -40,7 +40,7 @@ public:
     Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
 
     // How loud each was since the last hush(), 0 to 1.
-    enum Sound { Flutter, Flump, Call, Bang, SoundCount };
+    enum Sound { Flutter, Flump, Call, Bang, Crack, SoundCount };
     double heard[SoundCount] = {};
     void hush() { for (double& h : heard) h = 0; }
 
@@ -120,6 +120,7 @@ public:
         banged_ = 0;
         if (blasts) std::swap(banged_, blasts->bang);
         heard[Bang] = std::max(heard[Bang], banged_);
+        if (blasts) { heard[Crack] = std::max(heard[Crack], blasts->snaps.crack); blasts->snaps.crack = 0; }
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
         shed(snow, dt);
         startRoller(dt);

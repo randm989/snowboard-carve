@@ -113,6 +113,11 @@ inline TrunkLook lookOfTrunk(int i) {
     return {0.85 + 0.35 * sameChance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * sameChance(i, 953))};
 }
 
+// One that folds is always a full-grown fir.
+inline TrunkLook lookOfTrunk(int i, const Feature& f) { return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3}; }
+// What lies across the way of it: how long, and how wide at the thick end, m.
+struct Crown { double tall, wide; };
+
 class Course {
 public:
     CourseId id;
@@ -162,6 +167,15 @@ public:
         }), features.end());
         for (const Charge& c : l_.charges)
             features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && c.covers((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        for (size_t i = 0; i < l_.snaps.size(); ++i) {
+            const Snap& t = l_.snaps[i];
+            const double end = t.y + (t.side > 0 ? 1 : -1) * 0.92 * crown(i).tall;
+            const Feature lies{Feature::Fallen, t.x - 0.55, t.x + 0.55, std::min(t.y, end), std::max(t.y, end), t.high + 0.9, surfaces::rock, 0, int(i)};
+            features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && f.x1 > lies.x0 - 1.5 && f.x0 < lies.x1 + 1.5 && f.y1 > lies.y0 - 1.5 && f.y0 < lies.y1 + 1; }), features.end());
+            features.push_back({Feature::Trunk, t.x - 0.3, t.x + 0.3, t.y - 0.3, t.y + 0.3, 6, surfaces::rock, 0, int(i)});
+            features.push_back(lies);
+        }
+        down_.assign(l_.snaps.size(), 0);
         rearm();
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
@@ -237,6 +251,21 @@ public:
     void blow(size_t i) { blown_[i] = 1; }
     int blows() const { return int(std::count(blown_.begin(), blown_.end(), char(1))); }
     void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); }
+
+    // Trees that fold, and which of them lie. Only Snaps.h lays them down.
+    const std::vector<Snap>& snaps() const { return l_.snaps; }
+    bool down(size_t i) const { return down_[i] != 0; }
+    void lay(size_t i, bool down) const { down_[i] = down; }
+    Crown crown(size_t i) const {
+        static constexpr Crown all[] = {{9.0, 1.7}, {8.4, 1.3}, {7.4, 2.0}};  // the firs of Scenery.h
+        return {all[i % 3].tall - l_.snaps[i].high, all[i % 3].wide};
+    }
+    // Whether a spot lies where its crown comes down, or within `room` m of that.
+    bool under(size_t i, double x, double y, double room) const {
+        const Snap& t = l_.snaps[i];
+        const double out = (y - t.y) * (t.side > 0 ? 1 : -1);
+        return std::fabs(x - t.x) < 0.55 + room && out > -room && out < crown(i).tall + room;
+    }
 
     // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.
     // Where there is dynamite it leaves a gap, for `chargePiece`.
@@ -358,7 +387,7 @@ public:
         if (x < 0 || bin(x) >= bins_.size()) return found;
         for (int i : bins_[bin(x)]) {
             const Feature& f = features[size_t(i)];
-            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue;
+            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1 || (f.kind == Feature::Fallen && !down_[size_t(f.snap)])) continue;
             if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = i;
         }
         return found;
@@ -541,7 +570,7 @@ private:
     }
 
     Layout l_;
-    mutable std::vector<char> blown_;
+    mutable std::vector<char> blown_, down_;
     double steepness_;
     SnowShapes shapes_;
     std::vector<Lift> lift_;
@@ -658,7 +687,7 @@ private:
             const double v = (y - f.y0) / (f.y1 - f.y0);
             return f.height * (1 - 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)));
         }
-        case Feature::Trunk: return f.height;
+        case Feature::Trunk: case Feature::Fallen: return f.height;
         case Feature::Boulder: {
             const double v = (y - f.y0) / (f.y1 - f.y0);
             return (u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5) < 0.25 ? f.height : 0;

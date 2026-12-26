@@ -183,6 +183,17 @@ if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one i
     shared.set_editor_property("vector_parameters", known)
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
+# Bent0 to Bent7: the trees that fold. Where they stand in cm, how far over they are, and from how many metres up, as in BoardSim/core/Snaps.h.
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Bent0" for one in known):
+    for k in range(8):
+        bends = unreal.CollectionVectorParameter()
+        bends.set_editor_property("parameter_name", f"Bent{k}")
+        bends.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        known.append(bends)
+    shared.set_editor_property("vector_parameters", known)
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
 # Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level where any land moves, with how far heaves reach
 # next to it, then come its rows, five each. A material reads them
 # straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
@@ -456,6 +467,15 @@ def swayed(owner, pulled, reach, foot):
                   Pulled=pulled, Reach=reach, Foot=foot, **{f"S{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=f"Shaken{k}") for k in range(8)})
 
 
+SNAP = "struct FSnap\n{\n" + text("snap.hlsl") + "\n};\nFSnap Trunk;\n"
+
+
+def bent(owner, foot):
+    """How far over the tree at Foot is, in x, and from how many metres up it folds, in y. 0 for one that stands."""
+    return shader(owner, "float2 Fold = float2(0.0, 0.0);\n" + "".join(f"if (B{k}.w > 0.0 && distance(Foot.xy, B{k}.xy) < 30.0) {{ Fold = B{k}.zw; }}\n" for k in range(8)) + "return Fold;", F2,
+                  Foot=foot, **{f"B{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=f"Bent{k}") for k in range(8)})
+
+
 GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
 
 
@@ -480,6 +500,7 @@ def tree(name, thin):
     pulled = node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
     colour, facing, eye = node(wood, "VertexColor"), node(wood, "VertexNormalWS"), node(wood, "CameraPositionWS")
     tone = shader(wood, "return float2(Ink, Bare);", F2, Ink=(colour, "R"), Bare=(colour, "B"))
+    over = bent(wood, foot)
     upward = minus(wood, placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 100, 0))), foot)  # as long as the tree is large
     if grown:
         to, size, turned, painted = (node(wood, "TextureCoordinate", coordinate_index=k) for k in (1, 2, 3, 4))
@@ -491,11 +512,14 @@ def tree(name, thin):
         there = minus(wood, placed(shader(wood, GROW + "return K.Unfolded(Turned) * 100.0;", F3, Turned=turned)), foot)
         pulled = shader(wood, "return Way * In;", F3, Way=way, In=drawing)
         smooth_facing, smooth_tone = node(wood, "VertexInterpolator"), node(wood, "VertexInterpolator")
-        edit.connect_material_expressions(shader(wood, "return normalize(lerp(Out, normalize(There), In));", F3, Out=facing, There=there, In=drawing), "", smooth_facing, "")
+        edit.connect_material_expressions(shader(wood, SNAP + "return Trunk.SnapTurned(normalize(lerp(Out, normalize(There), In)), Trunk.SnapTurn(Reach / 100.0, Fold.x, max(Fold.y, 0.01)));", F3,
+                                                 Out=facing, There=there, In=drawing, Reach=reach, Fold=over), "", smooth_facing, "")
         edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
         edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
         tone = smooth_tone
-    pulled = swayed(wood, pulled, reach, foot)
+    pulled = shader(wood, SNAP + """
+if (Fold.y <= 0.0) { return Pulled; }
+return Trunk.SnapPlaced((Reach + Pulled) / 100.0, Reach / 100.0, Fold.x, Fold.y) * 100.0 - Reach;""", F3, Pulled=swayed(wood, pulled, reach, foot), Reach=reach, Fold=over)
     if thin:
         limb = node(wood, "VertexInterpolator")
         edit.connect_material_expressions(shader(wood, "return Reach / length(Up);", F3, Reach=reach, Up=upward), "", limb, "")

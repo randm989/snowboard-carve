@@ -1112,6 +1112,7 @@ EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowbal
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+EXPORT(bent) const double* bent() { return &blasts.snaps.bent[0].x; }  // x, y, angle and height of the hinge for each of 8 trees
 EXPORT(shaken) const double* shaken() { return &life->gusts.shaken[0].x; }  // x, y and lean for each of 8 trees
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }

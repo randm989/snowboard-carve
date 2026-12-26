@@ -32,17 +32,26 @@ inline Layout restless() {
     burst(825, 0, 5.5, 0.6, 0.8);
     burst(885, 0, 5.5, 0.6, 0.9);
 
+    // Trees that fold across the way: one alone with a long warning, then from both sides, quicker.
+    const auto tree = [&](double x, double off, double shake, double folds) { l.snaps.push_back({x, l.line(x) + off, off > 0 ? -1.0 : 1.0, shake, folds}); };
+    tree(452, 8.5, 1.3, 0.4);
+    tree(1408, -9.5, 0.9, 0.30);
+    tree(1440, 9.5, 0.8, 0.28);
+    tree(1472, -9.5, 0.7, 0.25);
+
     l.corkscrew(1030, 1330);
 
     for (double x : {170.0, 290.0, 480.0, 1030.0, 1330.0}) l.gate(x);
     l.sections = {{0, "Restless ground", "Something's off up here. Keep your eyes ahead."},
                   {150, "It leans", "One side's coming up. Hold the uphill edge."},
                   {285, "And back", "Other edge now."},
-                  {440, "Waves", "Soak them up, or let one throw you."},
+                  {425, "Watch that tree", "It shakes first. Then keep clear of the side it falls to."},
+                  {470, "Waves", "Soak them up, or let one throw you."},
                   {600, "It bursts", "Ride straight through the snow. It isn't going anywhere."},
                   {790, "Off the crest", "Flat base, up the wave and over the hole."},
                   {960, "Right over", "The snow's got you. Ride it like any other slope."},
-                  {1380, "Quiet again", "Let it run."}};
+                  {1375, "The trees too", "A shake is your only warning."},
+                  {1485, "Quiet again", "Let it run."}};
     return l;
 }
 

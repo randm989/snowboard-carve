@@ -138,7 +138,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	for (const board::Feature& Feature : Course->features)
 	{
-		if (Feature.kind != board::Feature::Trunk && Feature.kind != board::Feature::Boulder) // the scenery draws those
+		if (Feature.kind != board::Feature::Trunk && Feature.kind != board::Feature::Boulder && Feature.kind != board::Feature::Fallen) // the scenery draws those
 		{
 			BuildFeature(Feature);
 		}
@@ -150,10 +150,10 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
-	// Folded land is drawn far from where it lies, so nothing may be left out for lying out of sight.
+	// Folded land is drawn far from where it lies, and a tree that folds beside where it stands, so nothing may be left out for lying out of sight.
 	for (AActor* Actor : {static_cast<AActor*>(this), static_cast<AActor*>(Scenery.Get()), static_cast<AActor*>(Life.Get()), static_cast<AActor*>(Riders.Get())})
 	{
-		Actor->ForEachComponent<UPrimitiveComponent>(false, [this](UPrimitiveComponent* Piece) { Piece->SetBoundsScale(Course->fold.empty() ? 1.0f : 30.0f); });
+		Actor->ForEachComponent<UPrimitiveComponent>(false, [this](UPrimitiveComponent* Piece) { Piece->SetBoundsScale(!Course->fold.empty() ? 30.0f : Course->snaps().empty() ? 1.0f : 6.0f); });
 	}
 }
 

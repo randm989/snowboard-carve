@@ -58,7 +58,58 @@ static void moves(const Course& c, const std::vector<Heave>& heaves) {
     CHECK(heaves.empty() || most > 0.3, "nothing ever moves");
 }
 
+// Trees that fold: they shake first, are down in good time, and only then is anything in the way.
+static void trees() {
+    Course c(CourseId::Restless);
+    Blasts blasts;
+    blasts.reset(c);
+    Snow snow;
+    snow.reset(c.start().point);
+    CHECK(c.snaps().size() == 4, "%d trees fold", int(c.snaps().size()));
+    const double speed = 14, dt = 1 / 120.0;
+    std::vector<double> shook(c.snaps().size(), -1), fell(c.snaps().size(), -1);
+    double was = 0, jump = 0;
+    State s;
+    s.vel = {speed, 0, 0};
+    const auto inCrown = [&](size_t i) { const Snap& t = c.snaps()[i]; return c.featureAt(t.x, t.y + (t.side > 0 ? 3 : -3)) >= 0; };
+    for (double x = 380; x < c.length; x += speed * dt) {
+        s.pos = {x, c.trackCentre(x), 0};
+        blasts.step(c, s, snow, dt);
+        for (size_t i = 0; i < c.snaps().size(); ++i) {
+            for (const Snaps::Bent& b : blasts.snaps.bent) if (b.high > 0 && b.x == c.snaps()[i].x) {
+                if (shook[i] < 0 && std::fabs(b.angle) > 0.01) shook[i] = x;
+                if (i == 0) { jump = std::max(jump, std::fabs(b.angle - was)); was = b.angle; }
+            }
+            CHECK(c.down(i) == inCrown(i), "the crown of tree %d is there when it isn't", int(i));
+            if (fell[i] < 0 && c.down(i)) fell[i] = x;
+        }
+    }
+    for (size_t i = 0; i < c.snaps().size(); ++i) {
+        const Snap& t = c.snaps()[i];
+        CHECK(shook[i] > 0 && fell[i] - shook[i] > t.shake * speed * 0.8, "tree %d gives %.1f s of warning", int(i), (fell[i] - shook[i]) / speed);
+        CHECK(t.x - fell[i] > 1.5 * speed, "tree %d is down %.1f s before the rider", int(i), (t.x - fell[i]) / speed);
+        double z = 0;  // it lies along the snow
+        for (const Snaps::Bent& b : blasts.snaps.bent) if (b.x == t.x) z = b.angle;
+        CHECK(std::fabs(std::fabs(z) - 1.57) < 0.25 && z * t.side > 0, "tree %d ends at %.2f rad", int(i), z);
+    }
+    CHECK(jump < 0.2, "it jumps by %.2f rad", jump);
+    // Nobody is ever caught under one that comes down, and with friends all of them lie from the start.
+    const Snap& t = c.snaps()[0];
+    blasts.reset(c);
+    CHECK(!inCrown(0), "a tree that stands again is still in the way");
+    s.pos = {t.x - 0.2, t.y + 3 * t.side, 0};
+    s.vel = {};
+    for (int k = 0; k < 600; ++k) blasts.step(c, s, snow, dt);
+    CHECK(!c.down(0), "a crown lands on the rider");
+    s.pos.x += 8;
+    blasts.step(c, s, snow, dt);
+    CHECK(c.down(0), "it is not in the way once they have left");
+    blasts.reset(c, true);
+    for (size_t i = 0; i < c.snaps().size(); ++i) CHECK(inCrown(i), "with friends tree %d stands", int(i));
+}
+
 int main() {
+    trees();
     const Layout l = levels_::restless();
     const Course c(CourseId::Restless);
     moves(c, l.heaves);

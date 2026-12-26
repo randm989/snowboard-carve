@@ -53,6 +53,7 @@ struct Grain {
     uint32_t id = 0;    // steady for its whole flight, to pick a shape by
     Vec3 thrown;        // how it set off, m/s
     bool hung = false;  // it has hung still in the air, see Stillness.h
+    bool blown = false; // thrown up by the hill itself, see Stillness::Spot::own
     // Along which it is painted. Fine snow stops at once, and keeps the way it was thrown.
     const Vec3& stroke() const { return mist() ? thrown : vel; }
     bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
@@ -371,18 +372,20 @@ public:
     }
 
     // Snow falling from somewhere else, fine enough to hang in the air.
-    void sift(const Vec3& pos, const Vec3& vel, double volume) {
+    void sift(const Vec3& pos, const Vec3& vel, double volume, bool blown = false) {
         if (grains.size() >= size_t(maxGrains) - spare) return;
         addedVolume += volume;
         throwGrain(pos, vel, volume);
         grains.back().id = nextId_ += 5 - nextId_ % 5;  // a mist() one
+        grains.back().blown = blown;
     }
     // A small lump dropping off something, never one of the broad splashes.
-    void crumb(const Vec3& pos, const Vec3& vel, double volume) {
+    void crumb(const Vec3& pos, const Vec3& vel, double volume, bool blown = false) {
         if (grains.size() >= size_t(maxGrains) - spare) return;
         addedVolume += volume;
         throwGrain(pos, vel, volume);
         if (nextId_ % 5 == 0) grains.back().id = ++nextId_;
+        grains.back().blown = blown;
     }
     // A puff of breath: a drop of frost that spreads and hangs like the fine snow.
     void breath(const Vec3& pos, const Vec3& vel) {
@@ -788,7 +791,7 @@ private:
             Grain& g = grains[i];
             double dt = real;
             if (slows) {
-                const double pace = still.pace(g.pos);
+                const double pace = still.pace(g.pos, g.blown);
                 dt *= pace;
                 if (pace < 0.02) { g.hung = true; ++i; continue; }
                 if (const double by = g.hung ? still.stirred(g.pos) : 0; by > 0) {  // knocked aside

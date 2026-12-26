@@ -11,11 +11,12 @@ namespace board {
 
 // A shape standing on the hill, over the rectangle x0..x1, y0..y1.
 struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder } kind;  // Scenery.h draws trunks and boulders
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder, Fallen } kind;  // Scenery.h draws trunks and boulders. Fallen is the crown of a tree that folds
     double x0, x1, y0, y1;
     double height;  // at its highest, above the hill
     Surface surface;
     double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
+    int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -87,6 +88,14 @@ struct Rollers { double x0; int count; double spacing, height; };
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound { double x, y, length, width, height; };
+// A tree that shakes as the rider comes, then folds at the trunk and lies across the way (Snaps.h). The crown is about 7 m long.
+struct Snap {
+    double x, y;
+    double side = 1;       // the way it falls: 1 to the right as the hill is ridden, -1 to the left
+    double shake = 0.9;    // s that it shakes before
+    double folds = 0.30;   // s that it takes to go down
+    double high = 2.2;     // m from the snow to where the trunk gives way
+};
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
 struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
@@ -246,6 +255,7 @@ struct Layout {
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
     std::vector<Heave> heaves;
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
+    std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
@@ -322,6 +332,7 @@ struct Layout {
         for (Table& t : tables) t.y = moved(t.lip, t.y);
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
         for (Charge& c : charges) c.y = moved(c.x, c.y);
+        for (Snap& t : snaps) t.y = moved(t.x, t.y);
         for (Pole& p : poles) p.y = moved(p.x, p.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));

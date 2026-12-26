@@ -8,6 +8,7 @@ import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
+import snapSource from '../../Look/snap.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
 import { answer, hear, around, letter, music, speak, volume } from './sound.js';
@@ -63,6 +64,8 @@ let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or
 const thinned = { value: new THREE.Vector3() };
 // Trees that sway in a gust: where they stand, and how far they lean. See core/Gusts.h.
 const shaken = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
+// Trees that fold: where they stand, how far over they are, and from how high up. See core/Snaps.h and Look/snap.hlsl.
+const bent = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
 const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned, shaken },
   vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec4 shaken[8]; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
@@ -105,7 +108,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6, fallen: 7 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -139,15 +142,26 @@ const rimed = { value: 0 };
 // shapes further off, which have no dark undersides, take a greyer one.
 // `grows`: the shape draws in to the next simpler one with distance, by Look/grow.hlsl.
 const treeMaterial = (frost, grows) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8]; varying float vThin; varying vec3 vLimb;' + (grows ? `
-attribute vec4 growTo, growLook;
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken; s.uniforms.snapped = bent;
+  s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+uniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8], snapped[8]; varying float vThin; varying vec3 vLimb;
 #undef saturate
-${HLSL} ${growSource}` : ''))
+${HLSL} ${snapSource}
+vec4 bentOf(vec3 foot) { for (int i = 0; i < 8; i++) if (snapped[i].w > 0.0 && distance(foot.xz, snapped[i].xy) < 0.3) return snapped[i]; return vec4(0.0); }
+vec3 downhill(vec3 p) { return vec3(-p.z, p.x, p.y); }
+vec3 onPage(vec3 p) { return vec3(p.y, p.z, -p.x); }` + (grows ? `
+attribute vec4 growTo, growLook;
+${growSource}` : ''))
     .replace('#include <beginnormal_vertex>', grows ? `vec3 middle_ = instanceMatrix[3].xyz + instanceMatrix[1].xyz * abs(growTo.w) * 0.85;
 float in_ = DrawnIn(growTo.w * length(instanceMatrix[1].xyz), distance(middle_, cameraPosition), max(projectionMatrix[0][0], projectionMatrix[1][1]));
 vec3 unfolded = Unfolded(growLook.xy), objectNormal = normalize(mix(normal, vec3(unfolded.y, unfolded.z, -unfolded.x), in_));
 vColor.rgb = mix(vColor.rgb, vec3(0.04 + 0.5 * (1.0 - growLook.z) + 0.25 * growLook.w), in_);` : '#include <beginnormal_vertex>')
+    .replace('#include <defaultnormal_vertex>', `
+#ifdef USE_INSTANCING
+vec4 bent_ = bentOf(instanceMatrix[3].xyz);
+if (bent_.w > 0.0) { mat3 stands = mat3(instanceMatrix); objectNormal = inverse(stands) * onPage(SnapTurned(downhill(stands * objectNormal), SnapTurn(downhill(stands * position), bent_.z, bent_.w))); }
+#endif
+#include <defaultnormal_vertex>`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 ${grows ? 'transformed += growTo.xyz * in_;' : ''}
 vLimb = position;
@@ -157,6 +171,10 @@ vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
 for (int i = 0; i < 8; i++) if (distance(foot.xz, shaken[i].xy) < 0.3) { // a gust has it: the top goes furthest
   mat3 stands = mat3(instanceMatrix); float high = (stands * position).y;
   transformed += inverse(stands) * vec3(shaken[i].z, 0.0, shaken[i].w) * high * high;
+}
+if (bent_.w > 0.0) {
+  mat3 stands = mat3(instanceMatrix);
+  transformed = inverse(stands) * onPage(SnapPlaced(downhill(stands * transformed), downhill(stands * position), bent_.z, bent_.w));
 }
 if (rimed > 0.0) {
   float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
@@ -366,7 +384,7 @@ function buildCourse() {
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk || kind === KIND.boulder) continue; // core/Scenery.h draws those
+    if (kind === KIND.trunk || kind === KIND.boulder || kind === KIND.fallen) continue; // core/Scenery.h draws those
     if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
@@ -576,7 +594,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } { const t = doubles(sim.bent(), 32); bent.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 2], t[i * 4 + 3])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
@@ -612,7 +630,7 @@ function tick(dt, input) {
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
-  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 4));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 5));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }

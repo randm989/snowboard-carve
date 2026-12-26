@@ -13,8 +13,10 @@
 //     blasts.step(course, state, snow, dt);    before each step of the ride
 //     course.blown(i)                          says which of the two pieces from Course::chargePiece to show
 //     eye = eye + blasts.shake();              once a picture, and the same for the spot it looks at
+// Trees that fold (Snaps.h) are stepped along with it, blasts or none, and a host draws them from blasts.snaps.bent.
 // Life.h draws the charges and what flies about, and says when to play the bang.
 #pragma once
+#include "Snaps.h"
 #include "Snow.h"
 
 namespace board {
@@ -51,6 +53,7 @@ public:
     // What lies about round each charge once it has gone off, only to be looked at: snow blocks on the rim, black lumps in the middle.
     struct Lump { Vec3 pos; double radius = 0; bool black = false; int look = 1; };
     const std::vector<Lump>& litter(size_t i) const { static const std::vector<Lump> none; return i < litter_.size() ? litter_[i] : none; }
+    Snaps snaps;          // trees that fold, stepped along with the rest
     double bang = 0;      // loudness of one that is heard now, 0 to 1, until somebody takes it
     double thump = 0;     // the push of it through the ground, 0 to 1, dying away: for a controller's rumble
     double burning(size_t i) const { return i < fuse_.size() ? fuse_[i] : 0; }  // 0 unlit, up to 1 as it goes off
@@ -58,6 +61,7 @@ public:
     // `spent`: everything has gone off already. Friends get it so, because then they all ride the same ground.
     void reset(Course& course, bool spent = false) {
         course.rearm();
+        snaps.reset(course, spent);
         fuse_.assign(course.charges().size(), 0);
         going_.clear();
         hung_.clear();
@@ -70,8 +74,11 @@ public:
     }
 
     void step(Course& course, const State& s, Snow& snow, double dt) {
+        snaps.step(course, s, snow, dt);
+        thump = std::max(thump, snaps.thump);
+        snaps.thump = 0;
         const auto& all = course.charges();
-        if (all.empty()) return;
+        if (all.empty()) { thump *= std::exp(-dt / 0.22); clock_ += dt; return; }
         fuse_.resize(all.size(), 0);
         clock_ += dt;
         thump *= std::exp(-dt / 0.22);
@@ -106,7 +113,7 @@ public:
         }
         for (size_t i = 0; i < puffs.size();) {
             Puff& p = puffs[i];
-            const double t = dt * snow.still.pace(p.pos);
+            const double t = dt * snow.still.pace(p.pos, true);
             p.age += t + (p.hangs ? dt * snow.still.stirred(p.pos) : 0);  // ridden through, it is blown away
             p.vel = p.vel * std::exp(-3.2 * t) + Vec3{0, 0, 0.8 * t};
             p.pos = p.pos + p.vel * t;
@@ -116,7 +123,7 @@ public:
         }
         for (size_t i = 0; i < blocks.size();) {
             Block& b = blocks[i];
-            const double pace = snow.still.pace(b.pos), t = dt * pace;
+            const double pace = snow.still.pace(b.pos, true), t = dt * pace;
             b.hung |= pace < 0.02;
             if (const double by = b.hung ? snow.still.stirred(b.pos) : 0; by > 0) {
                 const Vec3 out = b.pos - snow.still.mover;
@@ -171,7 +178,7 @@ private:
             const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
             const double strength = ease((h.age - tune.fliesFor) / tune.stopsIn) * (1 - ease((h.by - tune.hangsOn) / tune.letsGo));
             if (h.by > tune.hangsOn + tune.letsGo) { hung_[i] = hung_.back(); hung_.pop_back(); continue; }
-            spots.push_back({h.at + Vec3{0, 0, 2}, 10 * h.size, 15 * h.size, strength});
+            spots.push_back({h.at + Vec3{0, 0, 2}, 10 * h.size, 15 * h.size, strength, true});
             ++i;
         }
     }
@@ -286,8 +293,8 @@ private:
             for (int k = due(430 * g.size); k > 0; --k) {
                 const double share = 0.12 + 0.98 * std::sqrt(random());
                 const Vec3 from = g.at + Vec3{random(-1, 1), random(-1, 1), 0.2} * g.size, v = inJet(g, int(random(0, jets)), share, 0.09);
-                if (k % 4) snow.crumb(from, v, g.size * (random() < 0.3 ? random(2e-3, 9e-3) : random(1e-4, 2e-3)));
-                else snow.sift(from, v * 2.6, g.size * random(2e-3, 10e-3));  // the air stops it sooner
+                if (k % 4) snow.crumb(from, v, g.size * (random() < 0.3 ? random(2e-3, 9e-3) : random(1e-4, 2e-3)), true);
+                else snow.sift(from, v * 2.6, g.size * random(2e-3, 10e-3), true);  // the air stops it sooner
             }
             return;
         }
