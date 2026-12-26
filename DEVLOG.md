@@ -480,6 +480,14 @@ The designer rode the tree runs and said real ones only have banks at the turns,
 - Tighter turns at the old speed threw every scripted rider into the trees. Real tree runs are slow because the snow is chopped up, so these got chopped snow, and the turns could be ridden again.
 - The camera now sits low and close behind the rider while there are trees on both sides. Its first version also dropped down on open runs with trees along one edge, which felt wrong at speed.
 
+## Fifty runs and no more
+
+The mountain had 83 lines through the trees, most of them grown by the same recipe, and nobody could tell them apart. The designer asked for at most fifty runs in the whole game. Every level stayed, because each teaches something else. On the mountain 58 lines were closed, and 25 lines and the five groomed runs stayed.
+
+- Every line was ridden six times by a scripted rider before choosing. The ones that stay differ in length, steepness and the kind of forest around them.
+- Things to find on the mountain are placed beside lines, so deleting a line would have deleted them too. The closed lines are still in the file. Trees grow over them, their tracks are gone, and what stood beside them is still there for whoever wanders off.
+- The file with the mountain's tracks went from 4.8 to 2.8 MB, and the painted trail map finally has some calm in it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

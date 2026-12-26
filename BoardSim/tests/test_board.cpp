@@ -413,7 +413,7 @@ int main() {
 
     std::printf("\nLevels\n");
     // The big park has sharp edges on purpose, along the top of its pipe, and run-ups that climb.
-    // The wall to be blown open and the cliff behind it are walls on purpose too.
+    // The wall to be blown open and the cliff behind it are walls on purpose too.  The snow on the left of Sidewinder.s face is rough.
     for (const Level& level : levels) {
         const Course c(level.id);
         double kink = 0, step = 0; bool in = true;
@@ -433,7 +433,7 @@ int main() {
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
         const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::Blasting || level.id == CourseId::GoatPath || level.id == CourseId::Knuckles || level.id == CourseId::Keyhole;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps || level.id == CourseId::LongWay ? 40 : 2) && step < (level.id == CourseId::Keyhole ? 1.7 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        CHECK(kink < (jumps || level.id == CourseId::LongWay ? 40 : level.id == CourseId::Sidewinder ? 8 : 2) && step < (level.id == CourseId::Keyhole ? 1.7 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;

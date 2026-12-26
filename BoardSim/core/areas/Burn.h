@@ -93,7 +93,7 @@ struct Burn : Plain {
     // ---------- the places ----------
     // Beside a line, at a distance down the mountain and not a share of the line.
     template <class Maker> static auto at(const Maker& m, const char* line, double x, double right) {
-        for (const auto& t : m.m_.trails) {
+        for (const auto& t : m.all) {
             if (t.name != line) continue;
             size_t i = 0;
             while (i + 1 < t.points.size() && t.points[i].x < x) ++i;

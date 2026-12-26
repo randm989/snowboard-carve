@@ -1044,7 +1044,7 @@ private:
             return true;
         };
         // Where families go. The snowman looks up the hill, at whoever is coming.
-        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay) {
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay || course.id == CourseId::Sidewinder) {
             for (int i = 0; i < 12; ++i) {
                 const double x = course.length * (0.14 + 0.3 * luck(20 + i));
                 if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;

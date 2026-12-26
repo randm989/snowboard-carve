@@ -136,11 +136,34 @@ inline Mission welcome() {
     return m;
 }
 
+// The second day. A long run to look around on, and something at the bottom that nobody else sees.
+inline Mission sidewinderDay() {
+    Mission m;
+    m.key = "sidewinder"; m.title = "The Long Way Home"; m.kind = "Ride with the group"; m.rating = Rating::Green;
+    m.who = "Walt, instructor";
+    m.before = "Today we're going long. Follow me, take your time, and poke around if something looks good. We'll wait.";
+    m.goal = "Follow Walt down at your own pace. The group waits for you.";
+    m.after = "You two okay? You went down like somebody pulled the rug out.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::Sidewinder;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = true;
+    m.stops = {112, 640, 1338, 2088, 2262};
+    m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 4.6}, 0.85, 16, 2, 6, false, Manner::Learner, 1, 7},
+              {"Bram", Cast::Joins, {8.5, 6.6}, 0.85, 16, 3, 4, false, Manner::Worrier, 0, 11},
+              {"Rook", Cast::Joins, {14.5, -4.4}, 0.97, 18, 4, 1, false, Manner::Keen, 0, 21},
+              {"Isa", Cast::Joins, {11.5, -5.6}, 0.95, 17, 4, 3, false, Manner::Showy, 1, 14}};
+    return m;
+}
+
 }  // namespace missions_
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay()};
     return all;
 }
 

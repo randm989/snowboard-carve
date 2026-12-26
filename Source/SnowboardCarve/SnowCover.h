@@ -63,14 +63,19 @@ public:
 private:
 	void SendTrack();
 	void LayPatch(const board::Course& Course);
+	void LiftPatch(const board::Course& Course);
+	void DrawSwell(const board::Course& Course);
 	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above);
 	void FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const;
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
 	int32 Steps = 0; // as in the material
+	TArray<FVector> Laid; // the patch as it lies when nothing heaves
+	bool bHeaved = false;
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Swell;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spray;
 	UPROPERTY() TObjectPtr<UTexture2D> Track;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Broad;
