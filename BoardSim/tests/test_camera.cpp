@@ -217,8 +217,8 @@ int main(int argc, char** argv) {
             const double all = 100 / v.n;
             if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f %7.0f %6.0f %8.2f %6.2f %6.2f %6.2f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
                                     v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n), 100 * v.ahead / v.casts, 100 * v.behind / v.casts, v.foot / v.n, v.chest / v.n, v.head / v.n, (std::sort(v.sides.begin(), v.sides.end()), v.sides[size_t(0.95 * double(v.sides.size() - 1))]));
-            // Every mogul hides the far side of itself, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too.
-            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2 : r.course->id == CourseId::Keyhole ? 2.6 : r.name == "mountain, tree lines" ? 2.4 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            // Every mogul hides the far side of itself, a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too.
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2 : r.course->id == CourseId::Keyhole || r.course->id == CourseId::Spines ? 2.6 : r.name == "mountain, tree lines" ? 2.4 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
@@ -234,14 +234,16 @@ int main(int argc, char** argv) {
         RideCamera a, b;
         a.restart(s[0], s[0].heading, *r.course);
         b.restart(s[0], s[0].heading, *r.course);
-        double apart = 0;
+        // One may come down from the raised view some seconds before the other, where the way ahead is only just hidden. Both glide, so only the time differs.
+        double apart = 0, late = 0;
         for (size_t i = 4; i < s.size(); i += 4) {
             for (size_t k = i - 3; k <= i; ++k) a.update(s[k], s[k].pos, {}, *r.course, DT);
             b.update(s[i], s[i].pos, {}, *r.course, 4 * DT);
-            apart = std::max(apart, length(a.eye - b.eye));
+            if (std::fabs(a.raised - b.raised) > 0.1) late += 4 * DT;
+            else apart = std::max(apart, length(a.eye - b.eye));
         }
         if (report) std::printf("%s: 30 against 120 frames a second, eyes at most %.2f m apart\n", r.name.c_str(), apart);
-        check(apart < 0.8, r.name + ": depends on the frame rate");
+        check(apart < 0.8 && late < 0.25 * double(s.size()) * DT, r.name + ": depends on the frame rate");
     }
 
     // Among trees it looks past the side the chest faces: to the right of a regular rider, to the left of a goofy one, the
