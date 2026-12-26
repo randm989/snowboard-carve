@@ -1,4 +1,4 @@
-// The shape of a jump that lands downhill, for runs that are ridden for their flow (Josh, 2026-12-26). It is one long bump: a
+// The shape of a jump that lands downhill, for runs that are ridden for their flow. It is one long bump: a
 // run up that ends straight, a crest rounded about as a slow rider would fly, and a far side that goes on down at one slope until it
 // eases out into the hill. Whoever is faster than that leaves the snow at the crest and comes down along the far side. With a
 // `gap` the snow between is scooped out, so that there are two bumps and the back of the second is the landing.

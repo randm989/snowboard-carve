@@ -13,7 +13,7 @@ inline Layout longWay() {
     l.side = 65;
     // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
     l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
-               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1440, 9}, {1540, 7.5}, {1615, 10.5}, {1628, 10.5}, {1629.2, 5.5}, {1630.2, 5.5}, {1633, 18}, {1661, 18}, {1705, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
+               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1440, 9}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
                {2220, 6.5}, {2330, 9}, {2440, 7}, {2540, 10}, {2650, 8}, {2760, 10}, {2870, 7}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 8.5}, {3290, 7}, {3400, 5}};
     // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
     const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
@@ -75,8 +75,8 @@ inline Layout longWay() {
         for (auto [px, py, w] : {std::array{1096.0, 19.0, 2.3}, {1096, 28, 1.3}, {1388, 19.5, 1.3}, {1388, 28.5, 2}})
             l.poles.push_back({px, py + s * w});
     }
-    // The road crosses the whole hill. A kicker stands at its near edge, and what falls away on its far side is the landing.
-    l.flowJump(1627, -21, 7, {9.7, 0.85, 2.0, 0.09, 2.9});
+    // The road crosses the whole hill. A long rise ends at its near edge, and what falls away on its far side is the landing.
+    l.flowJump(1627, -21, 7, {22, 0.95, 2.5, 0.8, 0.8});
     l.pipes.push_back({1870, 2275, 40, 3, 5.5, 0.92, 40, 45, 3});
     // Old trees with room between them, and what is left of a stair.
     for (int i = 0; i < 72; ++i) {
