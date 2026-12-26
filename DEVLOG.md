@@ -480,6 +480,7 @@ The instructor takes everybody down a long green run and tells the two riders to
 - Sixteen trees on the last slope made the scripted riders take the whole three kilometres for a forest, where they don't brake. They shot past every meeting point until that was found.
 - In the last scene the two lay flat on their backs, and a look between them couldn't be read. They now sit up while the camera is on the people teasing them.
 - The picture stays black behind the result. The first time it also hid the result.
+
 ## Tree runs like real ones
 
 The designer rode the tree runs and said real ones only have banks at the turns, not walls all the way down. They have quick turns at low speed, and longer ones have small jumps, almost like a little boardercross. The camera also had to come down: it used to pull back among trees for a better view, and that killed the tension.
