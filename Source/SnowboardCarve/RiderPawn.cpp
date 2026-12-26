@@ -212,6 +212,17 @@ void ARiderPawn::ReadScenes()
 	{
 		Read(File, false);
 	}
+	// What has been recorded of it, on a computer that has the recordings. The rest is only written.
+	FString Spoken;
+	if (FFileHelper::LoadFileToString(Spoken, *FPaths::Combine(FPaths::ProjectDir(), TEXT("BoardSim/data/private/spoken.txt")), FFileHelper::EHashOptions::None, FILEREAD_Silent))
+	{
+		Book.readSpoken(TCHAR_TO_UTF8(*Spoken));
+		for (auto Line = Book.recorded.begin(); Line != Book.recorded.end();)
+		{
+			Line = URideSoundPlayer::HasRecording(Line->first) ? std::next(Line) : Book.recorded.erase(Line);
+		}
+		Sound->LoadScenes();
+	}
 }
 
 void ARiderPawn::ChooseMission(int32 Index)
@@ -1036,6 +1047,11 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	if (const double Pitch = Ui.blip(); Pitch > 0.0)
 	{
 		Sound->PlayLetter(Pitch);
+	}
+	Sound->Tell(Ui.voiceSerial(), Ui.voiceClip(), Ui.paused() && !Ui.telling());
+	if (Ui.aloud() && Course && Course->GetRiders())
+	{
+		Course->GetRiders()->GiveWay();
 	}
 	if (bFilmAhead && !Ui.filming()) // skipped here
 	{

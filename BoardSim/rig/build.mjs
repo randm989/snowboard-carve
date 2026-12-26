@@ -8,6 +8,8 @@ import { build } from 'esbuild';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const [wasm, models, out, film] = process.argv.slice(2), here = p => fileURLToPath(new URL(p, import.meta.url));
+// Of the lines in scenes, those that this page can play.
+const spoken = () => { const f = here('../data/private/spoken.txt'), kept = process.env.VOICES && existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => ['.wav', '.mp3'].some(e => existsSync(`${process.env.VOICES}/${l.split(' ')[0]}${e}`))) : []; return kept.length ? [['spoken', kept.join('\n')]] : []; };
 const made = { wasm: () => `export default "${readFileSync(wasm).toString('base64')}"`, models: () => `export default ${readFileSync(models, 'utf8')}`,
   film: () => `export default "${film ? `data:video/${film.split('.').pop()};base64,` + readFileSync(film).toString('base64') : ''}"`,
   kept: () => { // the models that are not in this repository, in the order of Models::files
@@ -18,7 +20,7 @@ const made = { wasm: () => `export default "${readFileSync(wasm).toString('base6
   paintings: () => { // for the menus, by name; the ones that are not in this repository come last and win
     const files = ['../data/menu/', '../data/private/menu/'].filter(d => existsSync(here(d))).flatMap(d => readdirSync(here(d)).filter(f => f.endsWith('.png')).map(f => [f.slice(0, -4), 'data:image/png;base64,' + readFileSync(here(d + f)).toString('base64')]));
     return `export default ${JSON.stringify(Object.fromEntries(files))}`; },
-  scenes: () => { const at = here('../data/scenes/'); return `export default ${JSON.stringify(readdirSync(at).filter(f => /\.(txt|scene)$/.test(f)).sort((a, b) => (b === 'cast.txt') - (a === 'cast.txt')).map(f => [f.replace(/\.\w+$/, ''), readFileSync(at + f, 'utf8')]))}`; }, // the cast first
+  scenes: () => { const at = here('../data/scenes/'); return `export default ${JSON.stringify(readdirSync(at).filter(f => /\.(txt|scene)$/.test(f)).sort((a, b) => (b === 'cast.txt') - (a === 'cast.txt')).map(f => [f.replace(/\.\w+$/, ''), readFileSync(at + f, 'utf8')]).concat(spoken()))}`; }, // the cast first
   stand: () => { // what the stone in core/Gem.h stands on: a shape and its pictures, none of them in this repository
     const f = n => here('../data/private/stand' + n), read = (n, kind) => existsSync(f(n)) ? kind + readFileSync(f(n)).toString('base64') : '';
     return `export default ${JSON.stringify({ shape: read('.shape', ''), ...Object.fromEntries(['color', 'normal', 'rough'].map(n => [n, read(`-${n}.jpg`, 'data:image/jpeg;base64,')])) })}`; },

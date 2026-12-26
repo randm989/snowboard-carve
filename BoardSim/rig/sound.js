@@ -199,6 +199,22 @@ export function letter(pitch, share = 1) {
   const s = new AudioBufferSourceNode(ctx, { buffer: spoken, playbackRate: pitch }); s.connect(new GainNode(ctx, { gain: 0.7 * share })).connect(master); s.start();
 }
 
+// Somebody's words in a scene: `nameOf` gives the recording to be heard once `serial` has changed, or nothing.
+const told = { serial: 0 };
+export function tell(serial, nameOf, share = 1) {
+  const t = ctx?.currentTime;
+  if (serial !== told.serial) {
+    told.serial = serial;
+    if (told.out) { told.out.gain.setTargetAtTime(0, t, 0.03); told.source?.stop(t + 0.15); told.out = null; }
+    const file = ready && recorded[nameOf()];
+    if (file) {
+      const out = told.out = new GainNode(ctx, { gain: share }); out.connect(master); told.source = null;
+      decode(',' + file).then(buffer => { if (told.out !== out) return; told.source = new AudioBufferSourceNode(ctx, { buffer }); told.source.connect(out); told.source.start(); });
+    }
+  }
+  told.out?.gain.setTargetAtTime(share, t, 0.05);
+}
+
 // `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with
 // every line, which recording, loudness, side, speed and cut. `nameOf` gives the name of a recording.
 export function speak(v, nameOf, share = 1) {
