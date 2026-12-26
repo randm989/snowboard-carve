@@ -3,6 +3,7 @@
 // else, small jumps on the straights of a longer one, and at the end a dip and a kicker. Also how such a run winds. Used by
 // the open mountain and by every level with `carved` in its Layout. Standard C++17, no engine dependency. All lengths in metres.
 #pragma once
+#include "Rise.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -19,11 +20,12 @@ struct TreeRunShape {
     double lift = 0.55;       // how far the tightest banks rise above the snow around
     double straight = 0.022, bent = 0.080;  // 1/m: no bank below the first, all of it from the second on
     double dip = 0.38;        // how far the last dip lies below the floor
-    double lip = 0.36;        // how far the kicker stands above the snow around
-    double ramp = 9, into = 13;  // length of the kicker, and of the way down into the dip before it
-    double behind = 1.2;      // and of its back
-    double hop = 0.42;        // how high a small jump stands on the floor
-    double hopRamp = 4.5, hopInto = 4, hopBack = 2.6;  // its run up, the hollow before that, and its back
+    double lip = 0.62;        // how far the kicker stands above the snow around
+    double ramp = 10, into = 13;  // length of the kicker, and of the way down into the dip before it
+    // The kicker from the bottom of the dip, and the landing behind it from the snow around. Both have the same slope at the lip.
+    Rise kicker{ramp, lip + dig + dip, 1.5, 0.11, 1.8}, beyond{ramp * lip / (lip + dig + dip), lip, 1.5, 0.11, 1.8};
+    Rise hop{3.4, 0.60, 2.0, 0.18, 1.4};  // a small jump on the floor: long enough that its far side is the landing
+    double hopInto = 3;       // the hollow before that
     double reach = 4.6;       // nothing changes further out than this
 
     // How much of a bend it is, 0 to 1.
@@ -33,7 +35,8 @@ struct TreeRunShape {
     double risen(double slope) const { return lift * ease(slope / steepest); }
 
     // Height against the snow around, `out` metres from the middle toward the outside of the bend. `floor` is that of the tread.
-    double across(double out, double slope, double floor) const {
+    // What stands above the snow is `wide` metres wider to each side, for a landing.
+    double across(double out, double slope, double floor, double wide = 0) const {
         const bool outer = out > 0;
         const double r = std::max(0.0, std::fabs(out) - tread);
         const double plain = std::max(side, -0.9 * floor);  // a deep dip has sides, or the snow would fall into it
@@ -43,39 +46,37 @@ struct TreeRunShape {
         const double soft = std::max(1e-4, std::min(0.16, top - floor)), t = std::max(0.0, std::min(1.0, 0.5 + 0.5 * (top - wall) / soft));
         const double high = top + (wall - top) * t - soft * t * (1 - t);  // the wall runs smoothly into its top, and both sides begin at the floor
         const double crest = tread + (top - floor) / steep + bend / 2;  // where the wall meets its top
-        return high * (1 - ease((std::fabs(out) - crest - 0.3) / 1.5));
+        return high * (1 - ease((std::fabs(out) - crest - 0.3 - wide) / 1.5));
     }
     // How much of the ground the run decides at `out`, 0 to 1. Further out the hill's own shape comes back.
     double hold(double out) const { return 1 - ease((std::fabs(out) - 2.4) / (reach - 2.4)); }
     // How firmly it is packed there.
-    double packed(double out, double slope) const { return 1 - ease((std::fabs(out) - tread - (out > 0 ? 0.6 + 1.0 * ease(slope / 0.6) : 0.6)) / 0.7); }
+    double packed(double out, double slope, double wide = 0) const { return 1 - ease((std::fabs(out) - tread - wide - (out > 0 ? 0.6 + 1.0 * ease(slope / 0.6) : 0.6)) / 0.7); }
     // How much of the soft snow that lies beside the run is trodden down there, 0 to 1. What is under it goes on level, so a
     // rider who strays off the line sinks in and doesn't climb a wall. The last kicker stands clear of it.
-    double trodden(double out, double slope, double left) const { return packed(out, slope) * (1 - kick(left)); }
+    double trodden(double out, double slope, double left, double wide = 0) const { return packed(out, slope, wide) * (1 - kick(left)); }
 
     // The floor `left` metres before the lip of the kicker at the end, against the snow around. Behind the lip it falls away.
     double floorAt(double left) const {
-        if (left < 0) return lip * (1 - ease(-left / behind));
+        if (left < 0) return beyond.at(-left);
         if (left > ramp) return -dig - dip * ease((ramp + into - left) / into);
-        const double t = 1 - left / ramp;
-        return -dig - dip + (lip + dig + dip) * t * t;
+        return -dig - dip + kicker.at(-left);
     }
+    double behind() const { return beyond.back(); }
+    // How much wider the landing is than the kicker, and how much of the rest of the run is still there.
+    double widens(double left) const { return left < 0 ? 0.9 * ease(-left / 2) : 0; }
+    double fades(double left) const { return left < 0 ? 1 - ease(-left / behind()) : 1; }
     // How much of the way there the kicker is all that counts, 0 to 1.
     double kick(double left) const { return ease((ramp + into - left) / 6); }
     // What a small jump adds to the floor, `left` metres before its lip, on a run that drops `grade` a metre. Steeper ones
     // are ridden faster and get lower ones, so everybody lands before the next bend.
     double hopAt(double left, double grade) const {
-        if (left < -hopBack || left > hopRamp + hopInto) return 0;
-        return hopShape(left) * std::max(0.5, std::min(1.0, 0.08 / std::max(0.01, grade)));
+        const double hollow = 0.10, from = hop.run + hopInto;
+        if (left < -hop.back() || left > from) return 0;
+        const double z = left > hop.run ? -hollow * ease((from - left) / hopInto) : hop.at(-left) - hollow * ease(left / hop.run);
+        return z * std::max(0.5, std::min(1.0, 0.08 / std::max(0.01, grade)));
     }
-    double hopShape(double left) const {
-        const double hollow = 0.10;
-        if (left < -hopBack || left > hopRamp + hopInto) return 0;
-        if (left < 0) return hop * (1 - ease(-left / hopBack));
-        if (left > hopRamp) return -hollow * ease((hopRamp + hopInto - left) / hopInto);
-        const double t = 1 - left / hopRamp;
-        return -hollow + (hop + hollow) * t * t;
-    }
+    double hopWidens(double left) const { return left < 2 && left > -hop.back() ? 0.7 * ease((2 - left) / 3) * ease((left + hop.back()) / 2) : 0; }
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));
         return t * t * (3 - 2 * t);

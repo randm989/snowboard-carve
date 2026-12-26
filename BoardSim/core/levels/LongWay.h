@@ -12,9 +12,9 @@ inline Layout longWay() {
     l.length = 3400;
     l.side = 65;
     // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
-    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 8}, {1181, 8}, {1190, 14}, {1203, 14}, {1222, 7},
-               {1268, 7}, {1293, 7.5}, {1307, 16}, {1318, 16}, {1340, 7}, {1440, 9}, {1540, 7.5}, {1627, 9}, {1633, 3}, {1636, 3}, {1645, 18}, {1676, 18}, {1705, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
-               {2220, 6.5}, {2330, 9}, {2440, 7}, {2540, 10}, {2650, 8}, {2760, 10}, {2870, 7}, {2985, 7.5}, {3000, 7.5}, {3022, 19}, {3043, 19}, {3070, 7}, {3180, 8.5}, {3290, 7}, {3400, 5}};
+    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 8}, {1175, 8}, {1183, 17}, {1186, 17}, {1204, 7},
+               {1268, 7}, {1290, 7.5}, {1298, 17}, {1304, 17}, {1322, 7}, {1440, 9}, {1540, 7.5}, {1627, 9}, {1628.5, 3}, {1630.5, 3}, {1635, 18}, {1666, 18}, {1705, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
+               {2220, 6.5}, {2330, 9}, {2440, 7}, {2540, 10}, {2650, 8}, {2760, 10}, {2870, 7}, {2985, 7.5}, {3000, 7.5}, {3009, 20}, {3034, 20}, {3058, 7}, {3180, 8.5}, {3290, 7}, {3400, 5}};
     // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
     const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
     std::vector<Curve::Key> turns{{0, 0}};
@@ -41,7 +41,7 @@ inline Layout longWay() {
          {{195, 8}, {268, 38}, {360, 38}, {415, 30}}, 6, surfaces::groomed, false, 0, false},
         {"smoke", "Cold Smoke", "Deep snow. Sit back a little and float.", 300, 990,
          {{300, 8}, {390, 1}, {535, -28}, {640, -31}, {720, -27}, {820, -31}, {910, -28}, {990, -14}}, 15, mix(surfaces::medium, surfaces::deep, 0.15)},
-        {"yard", "The Side Yard", "Box or rail, then two tabletops. Line it up early.", 1000, 1480,
+        {"yard", "The Side Yard", "Box or rail, then two jumps. Line it up early.", 1000, 1480,
          {{1000, 0}, {1070, 24}, {1425, 24}, {1480, 0}}, 12},
         {"gap", "Road Gap", "Carry speed and clear the road. Slow? Roll over it.", 1440, 1760,
          {{1440, -26}, {1550, -21}, {1690, -21}, {1760, 2}}, {{1690, 7}, {1735, 12}}},
@@ -60,23 +60,23 @@ inline Layout longWay() {
     // Wooded ridges keep the ways out of each other's sight.
     l.mounds = {{280, -13, 90, 8, 2.5}, {620, 1, 110, 13, 4}, {800, 1, 120, 13, 4.5}, {1190, 1, 110, 9, 3}, {1350, 1, 90, 9, 3}, {1980, -23, 130, 9, 3}, {2060, 17, 160, 10, 3.5}, {2610, 5, 150, 11, 3.5}};
     // Cold Smoke: drops into the deep snow, with a way past each, and pillows below them.
-    l.jump(560, -30, 6, 0.4, 8, surfaces::medium);
-    l.jump(652, -36, 7, 0.7, 8, surfaces::medium);
-    l.jump(782, -26, 7, 0.9, 9, surfaces::medium);
+    l.flowJump(560, -30, 8, {4.5, 0.65, 1.4, 0.18, 1.6}, false);
+    l.flowJump(652, -36, 8, {5.5, 0.95, 1.4, 0.20, 2}, false);
+    l.flowJump(782, -26, 9, {6.3, 1.2, 1.4, 0.22, 2.2});
     for (auto [px, py] : {std::pair{602.0, -24.0}, {622, -36}, {700, -22}, {716, -35}, {742, -28}, {838, -38}, {852, -24}, {880, -33}}) l.mounds.push_back({px, py, 13, 8, 0.8});
     // The side yard.
     l.box(1096, 19, 9, 3, 0.2);
     l.rail(1096, 28, 10, 0.35, 0.6);
-    l.tabletop(1165, 1175, 5, 16, 24, 9, 1.3);
-    l.tabletop(1278, 1290, 9, 14, 24, 10, 2.1);
+    l.flowJump(1175, 24, 9, {9.2, 1.2, 1.0, 0.12, 2});
+    l.flowJump(1290, 24, 10, {11, 1.25, 1.1, 0.13, 2.3});
     l.rail(1388, 19.5, 12, 0.4, 0.6);
     l.box(1388, 28.5, 12, 2.4, 0.3);
     for (double s : {-1.0, 1.0}) {
-        for (auto [px, py, w] : {std::array{1096.0, 19.0, 2.3}, {1096, 28, 1.3}, {1175, 24, 5}, {1180, 24, 5}, {1290, 24, 5.5}, {1299, 24, 5.5}, {1388, 19.5, 1.3}, {1388, 28.5, 2}, {1627, -21, 4}, {3000, -30, 6}, {3012, -30, 6}, {782, -26, 5}})
+        for (auto [px, py, w] : {std::array{1096.0, 19.0, 2.3}, {1096, 28, 1.3}, {1388, 19.5, 1.3}, {1388, 28.5, 2}})
             l.poles.push_back({px, py + s * w});
     }
-    // The road crosses the whole hill. A kicker stands at its near edge.
-    l.jump(1627, -21, 10, 1.4, 7);
+    // The road crosses the whole hill. A kicker stands at its near edge, and the bank on the far side of it is the landing.
+    l.flowJump(1627, -21, 7, {7.5, 1.1, 1.8, 0.10, 3, 3.5, 0.4});
     l.pipes.push_back({1870, 2275, 40, 3, 5.5, 0.92, 40, 45, 3});
     // Old trees with room between them, and what is left of a stair.
     for (int i = 0; i < 72; ++i) {
@@ -84,7 +84,7 @@ inline Layout longWay() {
         if (!(tx > 2585 && tx < 2672 && ty < -33)) l.tree(tx, ty);
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
-    l.tabletop(2984, 3000, 12, 30, -30, 11, 3.0);
+    l.flowJump(3000, -30, 11, {10.6, 1.5, 2.0, 0.14, 2.4});
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
     l.rollers = {{2480, 5, 24, 0.2}};

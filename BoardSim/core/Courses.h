@@ -297,6 +297,7 @@ public:
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
+        for (const Jump& j : l_.jumps) z += stands(j, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
@@ -332,6 +333,7 @@ public:
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
+    const std::vector<Jump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
     const std::vector<double>& hops() const { return l_.hops; }  // the lips of the small jumps along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
@@ -553,7 +555,7 @@ private:
     }
     Dug dugAt(const Run& r, double x, double y) const {
         Dug d;
-        const double share = r.kicker <= 0 || x > r.kicker + dig_.behind ? 0 : r.carved(x);
+        const double share = r.kicker <= 0 || x > r.kicker + dig_.behind() ? 0 : r.carved(x);
         if (share <= 0) return d;
         const double e = 2, b = r.line(x);
         if (std::fabs(y - b) > 2 * dig_.reach) return d;
@@ -561,11 +563,12 @@ private:
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (r.kicker - x) / flat;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left);
-        for (double lip : r.hops) if (std::fabs(lip - x) < 12) floor += dig_.hopAt((lip - x) / flat, fallAt(lip));
-        d.height = dig_.across(out, slope, floor);
+        double wide = dig_.widens(left);
+        for (double lip : r.hops) if (std::fabs(lip - x) < 14) { floor += dig_.hopAt((lip - x) / flat, fallAt(lip)); wide += dig_.hopWidens((lip - x) / flat); }
+        d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
-        d.packed = share * dig_.packed(out, slope);
-        d.trodden = share * dig_.trodden(out, slope, left);
+        d.packed = share * dig_.packed(out, slope, wide);
+        d.trodden = share * dig_.trodden(out, slope, left, wide);
         d.snow = r.snow;
         return d;
     }
@@ -586,6 +589,12 @@ private:
         if (x <= t.x0 || x >= t.foot) return 0;
         const double u = (x - t.x0) / (t.lip - t.x0), along = u < 1 ? u * u : 1 - ease((x - t.knuckle) / (t.foot - t.knuckle));
         return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / t.side));
+    }
+    static double stands(const Jump& j, double x, double y) {
+        const double past = x - j.lip;
+        if (past <= -j.shape.run || past >= j.shape.back()) return 0;
+        const double wide = j.half + (past > 0 ? 1.5 * ease(past / 3) : 0);
+        return j.shape.at(past) * (1 - ease((std::fabs(y - j.y) - wide) / j.side));
     }
     static double stands(const Moguls& m, double x, double y) {
         const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});

@@ -1482,7 +1482,7 @@ inline void Mountain::carveRuns() {
         for (int i = 0; i < n; ++i) {
             const double left = ends.lip - i, kick = TreeRunShape::ease((shape.ramp + shape.into + 6 - left) / 6);
             double& c = share[size_t(i)];
-            c = left < 0 ? 0 : std::max(kick, TreeRunShape::ease((wood[size_t(i)] - 0.12) / 0.2)) * (i < ends.in ? 0 : TreeRunShape::ease((i - ends.in) / 14.0)) * c;
+            c = left < -shape.behind() ? 0 : left <= 0 ? 1 : std::max(kick, TreeRunShape::ease((wood[size_t(i)] - 0.12) / 0.2)) * (i < ends.in ? 0 : TreeRunShape::ease((i - ends.in) / 14.0)) * c;
         }
         {   // a line that crosses a groomed run leaves it flat
             std::vector<double> soft = share;
@@ -1491,7 +1491,7 @@ inline void Mountain::carveRuns() {
         }
         const std::vector<int> hops = hopsOf(t, share, ends.lip);
         std::vector<Cell>& out = made[size_t(which)];
-        for (int i = 1; i < std::min(n - 1, ends.lip + 1); ++i) {
+        for (int i = 1; i < std::min(n - 1, ends.lip + 1 + int(shape.behind())); ++i) {
             if (share[size_t(i)] <= 0) continue;
             const Trail::Point &a = t.points[size_t(i - 1)], &p = t.points[size_t(i)], &b = t.points[size_t(i + 1)];
             const double l = std::hypot(b.x - a.x, b.y - a.y), fx = (b.x - a.x) / l, fy = (b.y - a.y) / l;
@@ -1500,7 +1500,7 @@ inline void Mountain::carveRuns() {
                 for (int cy = int(std::floor((p.y - reach) / Wear::cell)); cy <= int(std::floor((p.y + reach) / Wear::cell)); ++cy) {
                     const double x = (cx + 0.5) * Wear::cell - p.x, y = (cy + 0.5) * Wear::cell - p.y;
                     const double along = x * fx + y * fy, side = y * fx - x * fy;
-                    if (std::fabs(along) > 0.85 || std::fabs(side) > shape.reach || i + along > ends.lip) continue;
+                    if (std::fabs(along) > 0.85 || std::fabs(side) > shape.reach) continue;
                     const int q = along < 0 ? i - 1 : i;
                     const double u = along < 0 ? 1 + along : along;
                     const auto at = [&](const std::vector<double>& v) { return v[size_t(q)] * (1 - u) + v[size_t(q + 1)] * u; };
@@ -1509,10 +1509,14 @@ inline void Mountain::carveRuns() {
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
                     const double slope = shape.bank(k, speed) * (1 - kick);
                     double high = shape.floorAt(left);
-                    for (int lip : hops) if (std::abs(lip - i) < 16) high += shape.hopAt(lip - i - along, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
-                    const double hold = shape.hold(side) * share[size_t(i)], outward = k > 0 ? -side : side;
+                    double wide = shape.widens(left);
+                    for (int lip : hops) if (std::abs(lip - i) < 16) {
+                        high += shape.hopAt(lip - i - along, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
+                        wide += shape.hopWidens(lip - i - along);
+                    }
+                    const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
-                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) + shape.across(outward, slope, high) - natural) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left), hold, shape.packed(outward, slope) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
+                    out.push_back({Wear::key(cx, cy), std::fabs(side), hold * (at(level) - natural) + stands * shape.across(outward, slope, high, wide) - share[size_t(i)] * surfaces::untouched.depth * shape.trodden(outward, slope, left, wide), hold, shape.packed(outward, slope, wide) * std::min(1.0, 1.5 * share[size_t(i)]), share[size_t(i)] * TreeRunShape::ease((grade - 0.085) / 0.05)});
                 }
         }
         // Of the points that reach a cell, the nearest decides it.

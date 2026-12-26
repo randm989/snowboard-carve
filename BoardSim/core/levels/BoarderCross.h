@@ -12,7 +12,7 @@ inline Layout boarderCross() {
     Layout l;
     l.length = 960;
     // Steep out of the gate and over the rollers, so that nobody gets stuck between two, easier up to each lip, steeper where the jumps land.
-    l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {336, 8.5}, {352, 13}, {372, 9}, {540, 9}, {556, 11}, {588, 11}, {604, 8.5}, {622, 14}, {645, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {900, 8.5}, {920, 14}, {942, 8}};
+    l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {336, 8.5}, {344, 8.5}, {352, 18}, {355, 18}, {372, 9}, {540, 9}, {556, 11}, {588, 11}, {604, 8.5}, {614, 8.5}, {622, 18}, {626, 18}, {645, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {900, 8.5}, {911, 8.5}, {919, 21}, {922, 21}, {942, 8}};
     // Level where the lift lets people off, then the first rollers lean across the hill and tip over whoever only stands there.
     l.tilt = {{14, 0}, {32, 0.15}, {60, 0.15}, {90, 0}};
     // Level keys side by side are the straights; the keys between them are the middles of the turns.
@@ -41,16 +41,16 @@ inline Layout boarderCross() {
                  {862, 1, 15, 0.65}, {879, 1, 11, 0.4}};
     for (const Rollers& r : l.rollers) for (int i = 0; i < r.count; ++i) for (double s : {-1.0, 1.0})  // poles at each crest, which is hard to see from above
         l.poles.push_back({r.x0 + (i + 0.5) * r.spacing, l.line(r.x0) + s * 5});
-    struct Jump { double from, lip, deck, landing, y, high; };
-    for (const Jump& j : {Jump{334, 344, 5, 16, -14, 1.1}, {604, 614, 7, 18, 0, 1.4}, {900, 911, 8, 20, 0, 1.6}}) {
-        l.tabletop(j.from, j.lip, j.deck, j.landing, j.y, 12, j.high);
-        for (double x : {j.lip, j.lip + j.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, j.y + s * 6.5});
-    }
+    // Racers take these at speed, so every one of them lands on a long slope: two are one long bump, and at the one between
+    // them the landing is the back of a second bump behind a gap.
+    l.flowJump(344, -14, 12, {9.5, 1.05, 1.6, 0.09, 2.5});
+    l.flowJump(614, 0, 12, {9, 1.2, 1.0, 0.10, 3.5, 3, 0.3});
+    l.flowJump(911, 0, 12, {9.8, 1.35, 2.0, 0.09, 1.5});
     l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
                   {92, "The big banks", "Ride up the wall on edge. Change edges between the banks.", "Ride up the wall. Start turning back between the banks."},
-                  {282, "Rollers and a jump", "Stay quiet over the lip. Clear the second poles."},
+                  {282, "Rollers and a jump", "Stay quiet over the lip. The far side catches you."},
                   {372, "Two more walls", "Start each turn early, before the bank does it for you."},
-                  {545, "The middle straight", "More rollers, then a longer jump."},
+                  {545, "The middle straight", "More rollers, then a double. Land on the back of the second bump."},
                   {648, "Three in a row", "Left, right, left. Carry your speed."},
                   {850, "Last jump", "Land it straight. The finish line is right there."}};
     return l;

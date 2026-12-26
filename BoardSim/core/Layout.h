@@ -104,6 +104,8 @@ struct Ledge {
 // A tabletop jump built into the hill: a curved run up from x0 to the lip, a flat deck, then a
 // landing that falls away from the knuckle to the foot, where it is the hill again.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
+// A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
+struct Jump { double lip, y, half; Rise shape; double side = 3; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
@@ -225,6 +227,7 @@ struct Layout {
     std::vector<Moguls> moguls;
     std::vector<Ledge> ledges;
     std::vector<Table> tables;
+    std::vector<Jump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
     std::vector<Feature> features;
     std::vector<Section> sections;
@@ -282,6 +285,7 @@ struct Layout {
         for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
         for (Mound& m : mounds) m.y = moved(m.x, m.y);
         for (Table& t : tables) t.y = moved(t.lip, t.y);
+        for (Jump& j : jumps) j.y = moved(j.lip, j.y);
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
         for (Charge& c : charges) c.y = moved(c.x, c.y);
         for (Pole& p : poles) p.y = moved(p.x, p.y);
@@ -364,6 +368,12 @@ struct Layout {
                 for (const Ledge& e : ledges) open = open && !(std::fabs(at - e.x) < 3 && y > e.y0 && y < e.y1);
                 if (open && !(row && u > 0.5)) tree(at, y);
             }
+    }
+
+    // A jump that lands downhill, with poles at its lip and where the landing begins.
+    void flowJump(double lip, double y, double width, const Rise& shape, bool poled = true) {
+        jumps.push_back({lip, y, width / 2, shape});
+        if (poled) for (double x : {lip, lip + std::max(shape.gap, 0.35 * shape.back())}) for (double s : {-1.0, 1.0}) poles.push_back({x, y + s * (width / 2 + 0.7)});
     }
 
     // Park pieces. x is the lip of a jump or the near end of a box.

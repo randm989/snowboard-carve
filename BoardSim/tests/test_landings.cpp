@@ -1,0 +1,68 @@
+// Jumps on runs that are ridden for their flow land downhill (Josh, 2026-12-26): on the far side of a long bump, or on the back of
+// a second one behind a gap. Flat landings are for parks, the bunny hill and kickers that lead onto a box or a rail.
+// To see how every jump lands when it is ridden as part of its run, use playtest/landings.cpp.
+#include "../core/Courses.h"
+#include <cstdio>
+using namespace board;
+
+static int failed = 0;
+#define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
+
+struct Landing { double air = 0, drop = 0, steeper = 0; bool up = true; };  // drop: onto level snow, that would be as hard, m. steeper: than the 30 m around, degrees
+
+// Straight over it without touching the controls, and no further than a moment past the landing.
+static Landing over(const Course& c, double from, double lip, double y, double along, double speed) {
+    BoardSim b;
+    const double k = std::sqrt(1 + along * along), x0 = lip - from / k;
+    const Ground at = c.sample(x0, y - along * from / k);
+    b.reset(at.point, onPlane({1, along, 0}, at.normal), speed);
+    Landing l;
+    Vec3 falling;
+    double landed = 0;
+    for (int i = 0; i < 120 * 6 && landed < 0.4 && b.s.fall == Fall::None && b.s.pos.x < lip + 30; ++i) {
+        b.step({}, c.sample(b.s.pos.x, b.s.pos.y), c, 1.0 / 120);
+        const State& s = b.s;
+        if (s.airborne) { if (landed == 0) l.air += 1.0 / 120; falling = s.vel; continue; }
+        if (l.air < 0.1) { l.air = 0; continue; }
+        if (landed == 0) {
+            const auto slope = [&](double half) { return (c.sample(s.pos.x - half, s.pos.y - half * along).point.z - c.sample(s.pos.x + half, s.pos.y + half * along).point.z) / (2 * half * k); };
+            const double m = slope(0.6), into = -(falling.z + m * std::hypot(falling.x, falling.y)) / std::sqrt(1 + m * m);
+            l.drop = into * into / (2 * 9.81 * ridePace * ridePace);
+            l.steeper = (std::atan(m) - std::atan(slope(15))) * 57.3;
+        }
+        landed += 1.0 / 120;
+    }
+    l.up = b.s.fall == Fall::None;
+    return l;
+}
+
+int main() {
+    int count = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain || level.id == CourseId::Impossible || level.id == CourseId::Folding || level.id == CourseId::BunnyHill || level.id == CourseId::Park || level.id == CourseId::BigPark) continue;
+        const Course c(level.id);
+        int flat = 0;
+        for (const Feature& f : c.features) if (f.kind == Feature::Ramp)
+            flat += std::none_of(c.features.begin(), c.features.end(), [&](const Feature& o) { return (o.kind == Feature::Box || o.kind == Feature::Rail) && o.x0 >= f.x1 && o.x0 < f.x1 + 6 && o.y0 < f.y1 && o.y1 > f.y0; });
+        CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
+        const auto look = [&](const char* kind, double from, double lip, double y, double along, std::initializer_list<double> speeds) {
+            double drop = 0, air = 0, steeper = 0;
+            bool up = true;
+            for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
+            ++count;
+            const bool stays = up || from < 5;  // the smallest lie across the hill now and then, where nobody stays up without hands
+            CHECK(stays && air > 0.12 && drop < 0.45 && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
+        };
+        for (const Jump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
+        const auto carved = [&](const Curve& line, const std::vector<double>& hops, double kicker) {
+            const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
+            for (double lip : hops) look("small jump", 4, lip, line(lip), along(lip), {7.5, 8.5, 9.5});
+            if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), {9.0, 10.5, 12.0});
+        };
+        carved(level.layout().line, c.hops(), c.kicker());
+        for (const Way& w : c.ways()) if (w.carved) carved(w.line, w.hops, w.kicker);
+    }
+    CHECK(count > 20, "%d jumps looked at", count);
+    std::printf("\n%d failed\n", failed);
+    return failed != 0;
+}

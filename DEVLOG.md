@@ -524,6 +524,18 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 
 **What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
 
+## Jumps that land downhill
+
+**What.** The designer said flat landings only belong on the bunny hill and on kickers that lead to a box or a rail. In real trees the bumps are long enough that their far side is the landing, or a second bump behind a gap catches you. Ours mostly dropped the rider off a lip onto the hill as it was.
+
+**How.** A scripted rider now lists every jump on every run: how long the air was, and how far you would have to drop onto level snow to land as hard. That gave a number to bring down for each jump while keeping the air. The jumps on these runs then got one new shape, a long bump with a landing slope, and two of them a gap with a second bump.
+
+**What went wrong.**
+
+- The first shapes followed a rider's flight so well that nobody left the ground. The legs soak up a rounded crest, so the lip has to break off sharply and the slope begins just behind it.
+- Making the landing steeper made it harder. Riders flew further and came down past it, where the hill flattens. A gentler slope that goes on for longer is what lands softly.
+- One kicker for all tree lines was right for most and three times too hard on the fastest ones. It got lower and its landing longer.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
