@@ -2,6 +2,7 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include "River.h"
 #include "TreeRun.h"
 #include <algorithm>
 #include <cmath>
@@ -251,6 +252,7 @@ struct Layout {
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
+    std::vector<std::vector<RiverNode>> rivers;  // frozen, and sunk into the hill: see River.h. `wander` leaves them where they are
     std::vector<Feature> features;
     std::vector<Section> sections;
     std::vector<Path> paths;

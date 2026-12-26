@@ -561,6 +561,14 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 - One kicker for all tree lines was right for most and three times too hard on the fastest ones. It got lower and its landing longer.
 - The landings were soft and a rider who stopped on the way up to one was stuck there. A lip can only climb as much as the hill under it falls, less what the snow holds back, so the hill now gets steeper before a jump and the lips got lower. A test looks along every jump for a spot where somebody at rest would stay.
 
+## A river to cross
+
+A run with a frozen river winding across it, sunk below the snow. Some crossings go down a ramp and over the ice, some fly over it from a kicker with a ramp beside it, and for a while the run is the river. It replaced the old ice run, because the number of runs is capped and each should be unlike the others.
+
+- The first version was unrideable. Its line turned right where it met the ice, and nobody can turn on ice: the best scripted rider finished 1 time in 24. Now every crossing is straight and square to the river, and the turns lie between.
+- The river ran dead level under the kickers, so whoever dropped in stayed there. It now crosses at a slant, with the ramp at its lower end, and a sled let go anywhere on the ice slides out by itself.
+- Making a landing steeper helped up to 28 degrees. At 31 the best rider went from finishing 94 times in 100 to 52, from the extra speed alone.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
