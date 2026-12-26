@@ -42,6 +42,10 @@ static Told ride(const Pace& way, int at, bool talk) {
         pilot = std::make_unique<Pilot>(c, skills::intermediate, way.seed, o);
     };
     put();
+    for (int i = 0; i < 240; ++i) m.update(me.s, riders, c, DT);
+    const double waited = m.view().time;
+    put();  // a restart, soon after the start
+    CHECK(waited > 1 && m.view().time == 0, "a restart after %.1f s starts the clock over, and with it what they tell", waited);
     bool last = false;
     double stood = 0, after = 0, say = 0;
     for (double t = 0; t < 900 && after < 6; t += DT) {

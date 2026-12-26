@@ -690,7 +690,7 @@ private:
     void gather(double ran) {
         school.again();
         over_ = false;
-        view_.time = stage_ == Hill && !top_ ? ran : stage_ >= Foot ? ran : 0;
+        view_.time = (stage_ == Hill && !top_ && mission_.school) || stage_ >= Foot ? ran : 0;  // laps of a lesson count on, but an outing from the top starts over
         view_.chair = stage_ == Chair;
         view_.welcome = mission_.school && stage_ == Hill && top_;
         view_.moves = mission_.school ? school.count() : 0;
