@@ -468,6 +468,7 @@ The designer wants a story about two snowboarders learning the mysteries of the 
 - While he explains something, time slows to a fifth for that player only. The part he's talking about, such as the edge under the toes, still moves at its real speed, and the camera comes down to it. Everybody else rides on as usual and sees one rider in slow motion.
 - Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
 - All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
+- The first version asked for a turn the moment the last one was done, always to the same side. A real player could be standing still, turned as far right as possible, and still be told to turn right. The scripted pupils never found it, because they all rode well. Now a move waits for some speed and goes to the other side from where you're heading, and there are scripted pupils who wander off and stop.
 
 ## Real black diamonds
 
@@ -531,6 +532,12 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 **How.** The helper is moved to just outside the picture and rides the last metres for real. Both figures are drawn toward the same two points in the air, halfway between their shoulders, so the hands meet on any slope.
 
 **What went wrong.** On gentle slopes the helper stood too far away and grabbed at air with one hand, because people stand sideways on a board. Now the shoulders come round until both arms are the same length. Chest to chest at the end, the elbows had nowhere to go and flipped, so the hands now sink between the two and the elbows point outward.
+
+## Winding up with the free thumb
+
+**What.** Spins were wound up on the right stick while the jump button was held. The designer pointed out that the same thumb does both, so on a controller it could not be done. The left stick now winds up while the button is down, and the lean freezes where it was.
+
+**What went wrong.** The scripted tests had passed for days, because a script has no thumbs. And simply reading the left stick was not enough: a rider jumping out of a carve would have spun every time, and a stick still held over after takeoff would have thrown them sideways on landing. So the lean that was already there is left out, and the stick has to come back before it leans again.
 
 ## Being worked on
 

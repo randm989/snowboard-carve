@@ -876,7 +876,7 @@ EXPORT(rideMission) void rideMission() {
     if (errands.chosen() && errands.mission().school) {
         auto pupil = std::make_shared<Pupil>(Pupil{menu.control(), menu.settings.goofy, std::mt19937(1), 0.02});
         scripted = [pupil] {  // through the same help as a player
-            const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key());
+            const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key(), errands.school.way());
             return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120);
         };
         return;

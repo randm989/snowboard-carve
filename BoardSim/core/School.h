@@ -6,11 +6,13 @@
 // speed. Then the same thing is done at full speed until it holds. How much there is to learn depends on how much of the riding
 // the player does (Helper.h). What the teacher says about each move is in the mission's scene file, under `lesson=` and its key.
 //
+// Nothing is asked of somebody who can't do it from where they are: a move waits until they have some speed, and a turn goes to
+// the other side from where they are heading. Whoever runs out of speed halfway is told how to get going, and the move waits again.
+//
 // Missions.h runs it. It sees the ride and words its advice the way Lessons.h does.
 #pragma once
 #include "Helper.h"
 #include "Lessons.h"
-#include <cstring>
 
 namespace board {
 
@@ -27,9 +29,9 @@ public:
     static constexpr double longest = 9;    // s that this lasts for somebody who doesn't do it. They ride on at full speed then, and can still do it there
 
     // From the first move again.
-    void begin() { at_ = 0; planned_ = level; again(); }
+    void begin() { at_ = 0; side_ = Toe; planned_ = level; again(); }
     // A new run down: whatever was half done starts over.
-    void again() { done_ = off_ = 0; rest_ = 1.6; on_ = view_.good = false; standing_ = false; from_ = {}; travel_ = 1; slow_ = 1; close_ = 0; brief_.clear(); fixText_.clear(); fix_ = nullptr; twistWay_ = sideOf(Heel); backWay_ = -twistWay_; }
+    void again() { done_ = off_ = wait_ = stall_ = 0; rest_ = 1.6; on_ = view_.good = false; standing_ = false; from_ = {}; travel_ = 1; slow_ = 1; close_ = 0; brief_.clear(); fixText_.clear(); fix_ = nullptr; chained_ = false; twistWay_ = sideOf(Heel); backWay_ = -twistWay_; }
 
     int count() const { return int(moves().size()); }
     int learned() const { return std::min(at_, count()); }
@@ -45,6 +47,7 @@ public:
     Look look() const { return look_; }
     double side() const { return lookSide_; }      // of the board, 1 is the right
     const char* key() const { return on_ ? moves()[size_t(at_)].key : ""; }  // of the move that is on, for its scene
+    double way() const { return sideOf(side_); }   // which side of the board belongs uphill in it, 1 is the right
     const std::string& brief() const { return brief_; }  // what to do, with its button
     const std::string& fix() const { return fixText_; }  // what is missing, or empty
     bool good() const { return view_.good; }
@@ -67,15 +70,18 @@ public:
     void update(const State& s, bool room, double dt) {
         if (planned_ != level) begin();
         const bool up = s.fall == Fall::None;
-        if (!up) { done_ = off_ = 0; on_ = false; rest_ = 1.2; standing_ = true; brief_.clear(); fixText_.clear(); fix_ = nullptr; }
+        if (!up) { done_ = off_ = 0; on_ = chained_ = false; wait_ = 0; rest_ = 1.2; standing_ = true; brief_.clear(); fixText_.clear(); fix_ = nullptr; }
         const Move* m = finished() ? nullptr : &moves()[size_t(at_)];
         if (up && m && !on_) {
-            // A move is only shown to somebody who is under way.
-            if ((rest_ -= dt) <= 0 && !speaking && (room || !m->shown) && (!m->shown || length(s.vel) > 2.5)) {
-                on_ = true;
-                done_ = off_ = since_ = 0;
-                seen_ = false;
-                if (m->shown) { look_ = m->look; lookSide_ = sideOf(m->side); }
+            if ((rest_ -= dt) <= 0 && !speaking && (room || !m->shown)) {
+                wait_ += dt;
+                if (chained_ || ready(*m, seen(s, 1))) {
+                    side_ = pick(*m, seen(s, 1));
+                    on_ = true;
+                    done_ = off_ = since_ = wait_ = stall_ = 0;
+                    seen_ = false;
+                    if (m->shown) { look_ = m->look; lookSide_ = sideOf(side_); }
+                }
             }
         }
         if (on_ && since_ > longest + (done_ > 0 ? 5 : 0)) seen_ = true;  // a little more for somebody who is getting it
@@ -85,10 +91,11 @@ public:
         if (!showing && close_ <= 0) look_ = Everything;
         if (!up) return;
 
-        const double side = m ? sideOf(m->side) : sideOf(Heel);
-        const Seen v = see(s, side);
+        if (on_ && m && m->goes == Stops) side_ = pick(*m, seen(s, 1));  // either way will do, so it goes with them
+        const double side = sideOf(side_);
+        const Seen v = seen(s, side);
         travel_ = s.travel;
-        twistWay_ = v.twistWay;
+        if (!v.uphill || v.across < 1.3) twistWay_ = v.twistWay;  // or it would say the other way once they are all the way across
         if (v.across > 0.3) hillSide_ = v.uphill ? side : -side;
         if (v.across > 0.2) backWay_ = v.backWay;
         if (v.speed > 1.5) standing_ = false;
@@ -103,9 +110,13 @@ public:
             if (done_ >= m->need && !speaking && since_ > (m->shown ? 2.6 : 0.6)) {
                 const bool more = ++at_ < count() && moves()[size_t(at_)].shown && m->shown;
                 on_ = false;
+                chained_ = more;
                 rest_ = more ? 0 : m->shown ? 0.15 : 1.3;
                 done_ = off_ = 0;
             }
+            // Out of speed, so nothing that is asked now would work.
+            stall_ = worth <= 0 && v.speed < (stall_ > 0 ? 2.0 : 1.5) && slow_ > 0.95 && m->goes != Stops ? stall_ + dt : 0;
+            if (on_ && stall_ > 0.6) { on_ = chained_ = false; rest_ = done_ = off_ = 0; wait_ = 1; }
         }
         if ((told_ -= dt) > 0) return;
         told_ = 0.1;
@@ -147,11 +158,14 @@ public:
     }
 
 private:
+    // Which side a move is for: its own, the other one from where they are heading, the one they are on already, or either.
+    enum Goes { Fixed, Away, Along, Stops };
     struct Move {
         const char* key;             // of its words in the scene file
         bool shown;                  // in slow motion, close up. Otherwise ridden at full speed
         Look look;
-        Side side;
+        Side side;                   // for somebody who rides straight down, unless it is an edge's own
+        Goes goes;
         const char* brief;
         double need;                 // s that it has to go well
         double (*worth)(const Seen&);
@@ -191,44 +205,69 @@ private:
             return !v.uphill || v.across < 0.9 ? (v.edge < 0.06 ? "Lightly press your {edge} first." : "Bring it across: {turn}.") : v.edge < 0.3 ? "Now more weight on your {edge}." : v.lean < v.balanced - 0.1 ? "Lean against the pull: {lean}." : nullptr; };
 
         static const std::vector<Move> beginner = {
-            {"steer", true, Board, Heel, "{Turn}.", 1.0, turns, turnedFix},
-            {"turn", false, Everything, Heel, "Make a turn. {Turn}, and hold it.", 0.5, turned, turnedFix},
-            {"turn-back", false, Everything, Toe, "Now the other way: {turn}.", 0.5, turned, turnedFix},
-            {"brake", true, Board, Heel, "{Turn}, all the way.", 0.8, across, acrossFix},
-            {"stop", false, Everything, Heel, "Come to a stop: {turn}, all the way, and hold it.", 0.4, stopped, stoppedFix}};
+            {"steer", true, Board, Heel, Away, "{Turn}.", 1.0, turns, turnedFix},
+            {"turn", false, Everything, Heel, Away, "Make a turn. {Turn}, and hold it.", 0.5, turned, turnedFix},
+            {"turn-back", false, Everything, Toe, Away, "Now the other way: {turn}.", 0.5, turned, turnedFix},
+            {"brake", true, Board, Heel, Away, "{Turn}, all the way.", 0.8, across, acrossFix},
+            {"stop", false, Everything, Heel, Stops, "Come to a stop: {turn}, all the way, and hold it.", 0.4, stopped, stoppedFix}};
         static const std::vector<Move> medium = {
-            {"steer", true, Board, Heel, "{Turn}.", 1.0, turns, turnedFix},
-            {"lean", true, Body, Heel, "{Lean}.", 1.0, leans, leansFix},
-            {"turn", false, Everything, Heel, "Put them together. {Turn} and {lean}.", 0.8, together, togetherFix},
-            {"turn-back", false, Everything, Toe, "Now the other way. {Turn} and {lean}.", 0.8, together, togetherFix},
-            {"brake", true, Board, Heel, "{Turn}, all the way.", 0.8, across, acrossFix},
-            {"stop", false, Everything, Heel, "Come to a stop. {Turn}, hold it, and {lean} into the hill.", 0.4, stopped, leanedFix}};
+            {"steer", true, Board, Heel, Away, "{Turn}.", 1.0, turns, turnedFix},
+            {"lean", true, Body, Heel, Along, "{Lean}.", 1.0, leans, leansFix},
+            {"turn", false, Everything, Heel, Away, "Put them together. {Turn} and {lean}.", 0.8, together, togetherFix},
+            {"turn-back", false, Everything, Toe, Away, "Now the other way. {Turn} and {lean}.", 0.8, together, togetherFix},
+            {"brake", true, Board, Heel, Away, "{Turn}, all the way.", 0.8, across, acrossFix},
+            {"stop", false, Everything, Heel, Stops, "Come to a stop. {Turn}, hold it, and {lean} into the hill.", 0.4, stopped, leanedFix}};
         static const std::vector<Move> expert = {
-            {"toes", true, Toes, Toe, "Press your {edge}.", 1.0, presses, pressesFix},
-            {"lean", true, Body, Toe, "Hold your {edge} and {lean}.", 1.0, both, bothFix},
-            {"toe-turn", false, Everything, Toe, "Hold a turn on your {edge}. {Lean} to match.", 1.0, held, heldFix},
-            {"heels", true, Heels, Heel, "Press your {edge}.", 1.0, presses, pressesFix},
-            {"heel-turn", false, Everything, Heel, "Hold a turn on your {edge}. {Lean} to match.", 1.0, held, heldFix},
-            {"twist", true, Board, Heel, "Lightly press your {edge}, then {turn}.", 0.8, swings, swingsFix},
-            {"stop", false, Everything, Heel, "Stop. Light {edge}, {turn} until you're across, then press harder.", 0.4, halted, haltedFix}};
+            {"toes", true, Toes, Toe, Fixed, "Press your {edge}.", 1.0, presses, pressesFix},
+            {"lean", true, Body, Toe, Fixed, "Hold your {edge} and {lean}.", 1.0, both, bothFix},
+            {"toe-turn", false, Everything, Toe, Fixed, "Hold a turn on your {edge}. {Lean} to match.", 1.0, held, heldFix},
+            {"heels", true, Heels, Heel, Fixed, "Press your {edge}.", 1.0, presses, pressesFix},
+            {"heel-turn", false, Everything, Heel, Fixed, "Hold a turn on your {edge}. {Lean} to match.", 1.0, held, heldFix},
+            {"twist", true, Board, Heel, Away, "Lightly press your {edge}, then {turn}.", 0.8, swings, swingsFix},
+            {"stop", false, Everything, Heel, Stops, "Stop. Light {edge}, {turn} until you're across, then press harder.", 0.4, halted, haltedFix}};
         return planned_ == Helper::Beginner ? beginner : planned_ == Helper::Medium ? medium : expert;
+    }
+
+    // Round past sideways is still turned all the way.
+    Seen seen(const State& s, double side) const { Seen v = see(s, side); if (v.over) v.across = std::max(v.across, 1.5); return v; }
+    // How far they are turned toward the right of the hill, a moment from now. `v` is seen for the right.
+    static double headed(const Seen& v) { return (v.uphill ? v.across : -v.across) + 0.25 * clampTo(v.turning, -2, 2); }
+    // Whether somebody could do it from where they are. They need less speed for it the longer it takes them.
+    bool ready(const Move& m, const Seen& v) const {
+        if (m.goes == Stops && v.across > 0.6 && !standing_) return true;  // as good as stopping already
+        if (v.speed < std::max(2.6, 4.2 - 0.3 * wait_)) return false;
+        if (m.goes != Fixed) return planned_ != Helper::Expert || v.across < 0.35;  // their own edges have to change over first
+        return v.across < 0.35 || (v.across < 0.9 && v.uphill == (sideOf(m.side) > 0));  // an edge that is downhill would catch
+    }
+    Side pick(const Move& m, const Seen& v) const {
+        if (m.goes == Fixed) return m.side;
+        const double now = headed(v), enough = m.goes == Stops ? 0.5 : 0.15;
+        const Side right = sideOf(Heel) > 0 ? Heel : Toe, left = right == Heel ? Toe : Heel;
+        if (std::fabs(now) < enough) return m.goes == Away ? (side_ == Heel ? Toe : Heel) : side_;
+        return (now > 0) == (m.goes == Away) ? left : right;
     }
 
     void tellMove(const Seen& v) {
         // Somebody who has stopped, or just got up, has to get going before anything else can work.
-        const bool stop = !finished() && on_ && !std::strcmp(moves()[size_t(at_)].key, "stop");
+        const bool stop = !finished() && on_ && moves()[size_t(at_)].goes == Stops;
         still_ = v.speed < 1 && !stop && slow_ > 0.95 ? still_ + 0.1 : 0;
-        if (still_ > 1.2 || (standing_ && v.speed < 1)) {
+        const bool waits = !finished() && !on_ && wait_ > 0.5, slow = v.speed < 2.6;
+        if (still_ > 1.2 || (standing_ && v.speed < 1) || (waits && slow && v.across > 0.35)) {
             brief_ = fill(planned_ == Helper::Expert ? "To get moving, lightly press your {hill}, then point it downhill: {back}." : "To get moving, point it downhill: {back}.", Heel);
+            fixText_.clear();
+            return;
+        }
+        if (waits) {  // under way, but not yet fit for what comes next
+            brief_ = v.across > 0.35 && !slow ? fill("Straighten out first: {back}.", Heel) : "Let it run till you pick up a little speed.";
             fixText_.clear();
             return;
         }
         if (finished() || !on_) { brief_.clear(); fixText_.clear(); fix_ = nullptr; return; }
         const Move& m = moves()[size_t(at_)];
-        brief_ = fill(m.brief, m.side);
+        brief_ = fill(m.brief, side_);
         const char* want = off_ > 2.2 && since_ > 4 ? m.fix(v) : nullptr;
         if (view_.good || since_ < 4) { fix_ = nullptr; fixText_.clear(); }
-        else if (want && (fixFor_ += 0.1) > 1.1) { fix_ = want; fixText_ = fill(want, m.side); fixFor_ = 0; }
+        else if (want && (fixFor_ += 0.1) > 1.1) { fix_ = want; fixText_ = fill(want, side_); fixFor_ = 0; }
     }
 
     static double clampTo(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -236,6 +275,9 @@ private:
 
     int at_ = 0, planned_ = Helper::Expert;
     bool on_ = false;                      // the move at_ is being done now
+    bool chained_ = false;                 // and follows the last one in the same slow moment
+    Side side_ = Toe;                      // it is for, or the last one was
+    double wait_ = 0, stall_ = 0;          // s that it has been waiting for them to be ready, and that they have had no speed in it
     bool seen_ = false;                    // and has been shown for long enough
     double slow_ = 1, close_ = 0, rest_ = 0, since_ = 0, told_ = 0;
     Look look_ = Everything;

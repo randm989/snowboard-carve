@@ -39,7 +39,7 @@ public:
         const double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
         in.left = in.right = 0;  // nothing of theirs to press an edge with
         if (!leans()) in.lean = in.fore = in.feet = 0;
-        in.twist = !leans() && raw.jump ? 0 : turn;  // no winding up: a spin that comes up short needs a body to save it
+        if (!leans()) in.twist = raw.jump ? 0 : turn;  // no winding up: a spin that comes up short needs a body to save it
         if (s.fall != Fall::None) { reset(); return in; }
 
         // Everything is seen the way the rider is going, whichever end of the board leads, and in the ride's own time.
