@@ -398,6 +398,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The numbers showed a beginner's mistake nobody had noticed in our rider: on toe turns it bent at the waist and left the hips over the board. The legs leaned 11 degrees where the real rider's leaned about 50. Now it is around 30, because our rider also bends the knees more and the boots only let the shins go so far.
 - The taller stance broke a test for saving a fall over the toes. Standing that tall, the boots kept the hips from shooting back, so now they drop as well.
 
+**Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
