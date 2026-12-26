@@ -232,7 +232,7 @@ private:
     }
     double roll(double x, double rider, bool heavy = false) const {
         double bank = 0;
-        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) bank += k * f.bank(x);
+        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) bank += f.comes > 0 ? f.bank(x - (1 - k) * f.comes) : k * f.bank(x);
         return -bank * deg;
     }
     // How much of what heaves will make of the snow at x is still to come.
