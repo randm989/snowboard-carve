@@ -537,8 +537,11 @@ private:
 
     int place() const { for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) return i; return 0; }
     const board::Level& level() const { return board::levels[place()]; }
-    // Best times are kept apart by how much help there was.
-    std::string timed(const std::string& name, int help) const { return help == board::Helper::Expert ? name : name + "@" + board::Helper::nameOf(help); }
+    // Best times are kept apart by how much help there was, and start over when a level was remade.
+    std::string timed(const board::Level& l, int help) const {
+        const std::string name = l.remade ? std::string(l.key) + "#" + std::to_string(l.remade) : l.key;
+        return help == board::Helper::Expert ? name : name + "@" + board::Helper::nameOf(help);
+    }
     double record(const char* kind, const std::string& name) const { const auto r = records_.find(kind + name); return r == records_.end() ? 0 : r->second; }
 
     bool onMountain() const { return lesson_ < 0 && mission_ < 0 && course_ == int(board::CourseId::Mountain) + 1 && !board::theMountain().trails.empty(); }
@@ -936,7 +939,7 @@ private:
                 if (m->stars > best) { best = m->stars; out.settingsChanged = true; }
             }
             if (!l && !m) {
-                double& best = records_["time." + timed(level().key, easiest_)];
+                double& best = records_["time." + timed(level(), easiest_)];
                 newBest_ = ride.returns == 0 && (best <= 0 || ride.finish < best);
                 if (newBest_) { best = ride.finish; out.settingsChanged = true; }
             }
@@ -1341,7 +1344,7 @@ private:
         card(head, !plain.empty() ? plain : ride.advice.empty() ? words : ride.advice, (leads(to) ? key("triangle", "Enter") + " learn: " + nameOf(to) + "    " : "") + retry(ride), fallen_ - 0.7);
     }
     void drawFinish(const RideView& ride) {
-        const double best = record("time.", timed(level().key, easiest_));
+        const double best = record("time.", timed(level(), easiest_));
         char t[96];
         if (newBest_) std::snprintf(t, sizeof t, "%.1f s, new personal best", ride.finish);
         else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
@@ -1850,7 +1853,7 @@ private:
             if (c_.painting(l.key, 36, y - 8, 226, 84, rise(moved_, 0, 0.35))) y += 90;
             teaches = l.teaches;
             note = l.note;
-            best = record("time.", timed(l.key, settings.level));
+            best = record("time.", timed(l, settings.level));
             if (!map_ || map_->id != l.id) map_ = std::make_unique<board::Course>(l.id);
             far = std::to_string(int(map_->length + 0.5)) + " m";
             if (!map_->ways().empty()) {

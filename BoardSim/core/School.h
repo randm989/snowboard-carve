@@ -31,7 +31,7 @@ public:
     // From the first move again.
     void begin() { at_ = 0; side_ = Toe; planned_ = level; again(); }
     // A new run down: whatever was half done starts over.
-    void again() { done_ = off_ = wait_ = stall_ = 0; rest_ = 1.6; on_ = view_.good = false; standing_ = false; from_ = {}; travel_ = 1; slow_ = 1; close_ = 0; brief_.clear(); fixText_.clear(); fix_ = nullptr; chained_ = false; twistWay_ = sideOf(Heel); backWay_ = -twistWay_; }
+    void again() { done_ = off_ = wait_ = stall_ = 0; rest_ = 1.6; on_ = view_.good = false; standing_ = false; from_ = {}; travel_ = 1; slow_ = 1; close_ = 0; tip_ = None; brief_.clear(); fixText_.clear(); fix_ = nullptr; chained_ = false; twistWay_ = sideOf(Heel); backWay_ = -twistWay_; }
 
     int count() const { return int(moves().size()); }
     int learned() const { return std::min(at_, count()); }
@@ -70,7 +70,7 @@ public:
     void update(const State& s, bool room, double dt) {
         if (planned_ != level) begin();
         const bool up = s.fall == Fall::None;
-        if (!up) { done_ = off_ = 0; on_ = chained_ = false; wait_ = 0; rest_ = 1.2; standing_ = true; brief_.clear(); fixText_.clear(); fix_ = nullptr; }
+        if (!up) { done_ = off_ = 0; on_ = chained_ = false; wait_ = 0; rest_ = 1.2; standing_ = true; tip_ = None; brief_.clear(); fixText_.clear(); fix_ = nullptr; }
         const Move* m = finished() ? nullptr : &moves()[size_t(at_)];
         if (up && m && !on_) {
             if ((rest_ -= dt) <= 0 && !speaking && (room || !m->shown)) {
@@ -95,7 +95,8 @@ public:
         const double side = sideOf(side_);
         const Seen v = seen(s, side);
         travel_ = s.travel;
-        if (!v.uphill || v.across < 1.3) twistWay_ = v.twistWay;  // or it would say the other way once they are all the way across
+        if (!on_ || since_ == 0 || turning_ != side_) twistWay_ = v.twistWay;  // the same way for the whole move, also past sideways and in a skid
+        turning_ = side_;
         if (v.across > 0.3) hillSide_ = v.uphill ? side : -side;
         if (v.across > 0.2) backWay_ = v.backWay;
         if (v.speed > 1.5) standing_ = false;
@@ -252,19 +253,22 @@ private:
         const bool stop = !finished() && on_ && moves()[size_t(at_)].goes == Stops;
         still_ = v.speed < 1 && !stop && slow_ > 0.95 ? still_ + 0.1 : 0;
         const bool waits = !finished() && !on_ && wait_ > 0.5, slow = v.speed < 2.6;
-        if (still_ > 1.2 || (standing_ && v.speed < 1) || (waits && slow && v.across > 0.35)) {
-            brief_ = fill(planned_ == Helper::Expert ? "To get moving, lightly press your {hill}, then point it downhill: {back}." : "To get moving, point it downhill: {back}.", Heel);
-            fixText_.clear();
-            return;
+        // One thing at a time: the way downhill is the same advice at any speed, so its words stay until it is taken, and nothing
+        // changes over a moment's skid.
+        const bool turned = v.across > (tip_ == Go || tip_ == Straighten ? 0.3 : 0.4);
+        const Tip fits = still_ > 1.2 || (standing_ && v.speed < 1) ? Go : !waits ? None : !turned ? Run : tip_ == Go || tip_ == Straighten ? tip_ : slow ? Go : Straighten;
+        const std::string text = fits == None ? "" : fits == Run ? "Let it run till you pick up a little speed." : fill(fits == Straighten ? "Straighten out first: {back}."
+                               : planned_ == Helper::Expert ? "To get moving, lightly press your {hill}, then point it downhill: {back}." : "To get moving, point it downhill: {back}.", Heel);
+        tipFor_ += 0.1;
+        tipSoon_ = text == brief_ ? 0 : tipSoon_ + 0.1;
+        if (tip_ == None || fits == None || (tipSoon_ > 0.5 && tipFor_ > 0.8)) {
+            if (fits != None && (tip_ == None || text != brief_)) { brief_ = text; tipFor_ = tipSoon_ = 0; }
+            tip_ = fits;
         }
-        if (waits) {  // under way, but not yet fit for what comes next
-            brief_ = v.across > 0.35 && !slow ? fill("Straighten out first: {back}.", Heel) : "Let it run till you pick up a little speed.";
-            fixText_.clear();
-            return;
-        }
+        if (tip_ != None) { fixText_.clear(); return; }
         if (finished() || !on_) { brief_.clear(); fixText_.clear(); fix_ = nullptr; return; }
         const Move& m = moves()[size_t(at_)];
-        brief_ = fill(m.brief, side_);
+        brief_ = m.goes == Stops && done_ >= m.need ? "That's it. You've stopped." : fill(m.brief, side_);  // Walt may still be talking
         const char* want = off_ > 2.2 && since_ > 4 ? m.fix(v) : nullptr;
         if (view_.good || since_ < 4) { fix_ = nullptr; fixText_.clear(); }
         else if (want && (fixFor_ += 0.1) > 1.1) { fix_ = want; fixText_ = fill(want, side_); fixFor_ = 0; }
@@ -277,7 +281,10 @@ private:
     bool on_ = false;                      // the move at_ is being done now
     bool chained_ = false;                 // and follows the last one in the same slow moment
     Side side_ = Toe;                      // it is for, or the last one was
+    Side turning_ = Toe;                   // and the one that twistWay_ was found for
     double wait_ = 0, stall_ = 0;          // s that it has been waiting for them to be ready, and that they have had no speed in it
+    enum Tip { None, Go, Straighten, Run } tip_ = None;  // what to do before anything else can start
+    double tipFor_ = 0, tipSoon_ = 0;      // s that it has been shown, and that another would fit better
     bool seen_ = false;                    // and has been shown for long enough
     double slow_ = 1, close_ = 0, rest_ = 0, since_ = 0, told_ = 0;
     Look look_ = Everything;

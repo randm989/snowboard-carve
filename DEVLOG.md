@@ -234,6 +234,13 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - The first landing was too short once a jump button existed, because a hop at the lip flew past it.
 - The walls first sank back into the snow just before the finish. Their edge got low there but stayed sharp, and fast riders were thrown out sideways. Now they run on past the line (`42584d6`).
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
+
+**Bigger air.** After riding both parks the designer said the big one felt like a small park and the small one like a bunny hill, and gave a measure in time: under 0.75 s in the air is a small jump, up to 1.5 s medium, 1.5 to 2 s grand. Measured that way, the small park gave 0.4 to 0.5 s and the big one 0.5 to 0.85 s. Part of the reason is the ride that was sped up by 25%: everything also falls 1.56 times as fast as in real life, so a jump with real measurements feels half its size. Now the small park goes from 0.55 to 1.1 s, and the big one from 1.1 to 1.8 s, or 2.2 s with a hop at the lip.
+
+- Bigger lips alone folded the legs. The biggest landing had to be 30 degrees steep and 58 m long.
+- A higher lip on the biggest jump was worse for whoever hopped off it. A lower one gave a little less time but can be landed with the hop.
+- After that landing riders reached the halfpipe too fast and fell in its entrance, so there is now a long, nearly level stretch between them.
+- The scripted riders kept braking by turning across the hill just before a jump and missed it. They had to learn to let it run.
 - Then the designer rode it: the legs buckled under loads a rider should take, and the jump button was good for staying off the flat on top. Two changes came of it. The legs now hold 35% more, 8.8 g. That sounds small, but it doubles the drop they survive on packed flat snow, from 1.6 m to 3.2 m.
 - Measuring small halfpipe jumps showed the jump was less useful than it felt. The push went square to the wall, so it threw the rider too far down into the pipe, with the board still pointing up the wall. Of 288 scripted jumps 232 landed on the wall, but only 8 with the board pointing where it was going, and 89 rode away. Now the legs push only as far out as the wall needs, and the board turns over to point down it: all 288 land on the wall, 280 of them straight, and 272 ride away.
 
@@ -398,6 +405,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The numbers showed a beginner's mistake nobody had noticed in our rider: on toe turns it bent at the waist and left the hips over the board. The legs leaned 11 degrees where the real rider's leaned about 50. Now it is around 30, because our rider also bends the knees more and the boots only let the shins go so far.
 - The taller stance broke a test for saving a fall over the toes. Standing that tall, the boots kept the hips from shooting back, so now they drop as well.
 
+**Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
@@ -524,6 +533,14 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 **How.** The hand is a small push back against leaning too far, so it only helps where a real one would. The other hand does nothing. The body has to fold a good way down before an arm reaches the snow, so the stoop adjusts itself until the fingers touch.
 
 **What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
+
+## A hand up
+
+**What.** Fall near somebody friendly and ask to get up, and they ride in, stop below you and pull you to your feet by both hands. It takes about 3 seconds in place of 5.
+
+**How.** The helper is moved to just outside the picture and rides the last metres for real. Both figures are drawn toward the same two points in the air, halfway between their shoulders, so the hands meet on any slope.
+
+**What went wrong.** On gentle slopes the helper stood too far away and grabbed at air with one hand, because people stand sideways on a board. Now the shoulders come round until both arms are the same length. Chest to chest at the end, the elbows had nowhere to go and flipped, so the hands now sink between the two and the elbows point outward.
 
 ## Winding up with the free thumb
 

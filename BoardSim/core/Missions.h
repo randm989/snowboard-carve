@@ -211,6 +211,7 @@ public:
             p.waits = c.does == Cast::Waits;
             p.eager = mission_.finds;  // the trees have room for one after the other, so they go first
             p.trail = lineOf(c.from.line);
+            p.helps = c.does != Cast::Rides && c.does != Cast::Waits && !(staged() && stage_ == Foot) && !chased();  // with that behind them they only shout
             if (c.does == Cast::Follows) p.behind = &track_;
             Vec3 way;
             Vec3 at = place(c.from, course.id, way);

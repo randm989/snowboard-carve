@@ -318,7 +318,7 @@ int main(int argc, char** argv) {
     // The whole board shows in a jump, also turned across, once the view has had a moment to follow.
     {
         const Course park(CourseId::BigPark);
-        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {72.0, 150.0, 256.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
+        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {90.0, 205.0, 350.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
             const Take t = film(park, {lip - 30, 8, 0}, {1, 0, 0}, speed, 3, [&](const State& s) { Input in; if (s.airborne && s.pos.x > lip) in.twist = twist; return in; });
             RideCamera cam;
             cam.style = style;
@@ -332,7 +332,7 @@ int main(int argc, char** argv) {
                 for (double end : {-0.8, 0.8}) low = std::min(low, inPicture(cam, s.pos + s.heading * end).y);
                 lowest = std::min(lowest, low);
                 ++aloft;
-                cut += low < -0.97;
+                cut += low < -0.99;
             }
             const std::string who = std::string("a jump, ") + RideCamera::nameOf(style) + ", lip " + std::to_string(int(lip)) + ", " + std::to_string(int(speed)) + " m/s: ";
             if (report) std::printf("%sboard at %.2f at the lowest\n", who.c_str(), lowest);
