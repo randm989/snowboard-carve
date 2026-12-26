@@ -420,6 +420,9 @@ int main() {
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
             if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
             if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && std::fabs(x - w.kicker) < 0.05; })) continue;
+            const auto near = [x](double lip) { return std::fabs(x - lip) < 0.05; };
+            if (std::any_of(c.hops().begin(), c.hops().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.hops.begin(), w.hops.end(), near); })) continue;
+            if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 0.6; })) continue;  // the well round a trunk has a point in the middle
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
@@ -434,7 +437,7 @@ int main() {
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
         CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
         int stuck = 0;  // where a rider at rest on the line could never start again
-        for (double x = 1; x < c.length; x += 1) if (c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) for (double across = -0.8; across < 0.9; across += 0.2) {
+        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.hops().begin(), c.hops().end(), [x](double lip) { return x > lip - 5 && x < lip + 1; })) for (double across = -0.8; across < 0.9; across += 0.2) {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;

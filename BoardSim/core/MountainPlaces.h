@@ -86,6 +86,7 @@ public:
     }
     void block(const Spot& s, double halfLong, double halfWide, double top, double slope = 0, const Surface& surface = surfaces::rock) {
         m_.solids.push_back({s.x, s.y, s.fx, s.fy, halfLong, halfWide, top, slope, surface});
+        m_.openings_.push_back({s.x, s.y, std::hypot(halfLong, halfWide)});  // no tree through it
     }
     void boulder(const Spot& s, double turn, double scale) {
         put(Thing::RockTall, s, turn, scale, 0.15 * scale);

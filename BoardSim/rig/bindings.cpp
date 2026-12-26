@@ -210,7 +210,7 @@ EXPORT(cameraAt) const double* cameraAt(double dt) {
     lift.look(camera, sim.s.pos, *course, dt);
     const ScenePlayer::View seen = menu.through({camera.eye, camera.target, camera.overhead, camera.fov, camera.roll}, rideView());  // a scene has its own
     const Vec3 shake = blasts.shake(), eye = seen.eye + shake, target = seen.target + shake * 1.6;
-    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, seen.fov, seen.roll, camera.tightness, camera.crowd, camera.hidden, camera.thinX, camera.thinY, menu.telling() ? 0 : camera.thin, seen.overhead.x, seen.overhead.y, seen.overhead.z};
+    const double v[] = {eye.x, eye.y, eye.z, target.x, target.y, target.z, seen.fov, seen.roll, camera.closed, camera.crowd, camera.hidden, camera.thinX, camera.thinY, menu.telling() ? 0 : camera.thin, seen.overhead.x, seen.overhead.y, seen.overhead.z};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }

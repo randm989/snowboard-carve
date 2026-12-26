@@ -120,8 +120,8 @@ public:
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
         halfWidth = l_.side;
-        run_.push_back({l_.line, l_.carved, l_.kicker});
-        for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker}); }
+        run_.push_back({l_.line, l_.carved, l_.kicker, l_.hops, surfaces::groomed});
+        for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker, w.hops, w.snow}); }
         blown_.assign(l_.charges.size(), 1);  // paths are laid from the ground as it will be
         startY = l_.startY;
         features = l_.features;
@@ -296,6 +296,7 @@ public:
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
+    const std::vector<double>& hops() const { return l_.hops; }  // the lips of the small jumps along it
     // Steepness along the line without banks and bumps, degrees.
     double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
 
@@ -366,7 +367,7 @@ public:
             const double out = std::max(std::fabs(y - w.line(x)) - w.half(x), l_.half(x) - std::fabs(y - l_.line(x)));  // the line keeps its own snow
             if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
         }
-        if (const double k = dugAt(x, y).packed; k > 0) s = mix(s, surfaces::groomed, k);
+        if (const Dug d = dugAt(x, y); d.packed > 0) s = mix(s, d.snow, d.packed);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
         return s;
     }
@@ -489,8 +490,8 @@ private:
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
     // The tree run dug along the line: its height against the snow around, how far it decides the ground, and how packed it is.
-    struct Dug { double height = 0, hold = 0, packed = 0; };
-    struct Run { Curve line, carved; double kicker; };
+    struct Dug { double height = 0, hold = 0, packed = 0; Surface snow = surfaces::groomed; };
+    struct Run { Curve line, carved; double kicker; std::vector<double> hops; Surface snow; };
     Dug dugAt(double x, double y) const {
         for (const Run& r : run_) if (const Dug d = dugAt(r, x, y); d.hold > 0) return d;
         return {};
@@ -503,22 +504,16 @@ private:
         if (std::fabs(y - b) > 2 * dig_.reach) return d;
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = (r.kicker - x) / flat;  // sharp is positive for a bend to the right
-        const double kick = ease((dig_.ramp + dig_.into - left) / 6), slope = dig_.side + (dig_.bank(sharp, 9.5) - dig_.side) * (1 - kick);
-        const double out = sharp > 0 ? -off : off, floor = dig_.floorAt(left) + dig_.roll * (1 - 2 * std::min(1.0, sharp * sharp / 0.0025)) * (1 - kick);
+        const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
+        double floor = dig_.floorAt(left);
+        for (double lip : r.hops) if (std::fabs(lip - x) < 12) floor += dig_.hopAt((lip - x) / flat, fallAt(lip));
         d.height = dig_.across(out, slope, floor);
         d.hold = share * dig_.hold(out);
         d.packed = share * dig_.packed(out, slope);
+        d.snow = r.snow;
         return d;
     }
-    static TreeRunShape easier() {  // the level is there to learn on, so its walls are softer than the mountain's
-        TreeRunShape r;
-        r.tread = 0.50;
-        r.dig = 0.32;
-        r.bend = 1.5;
-        r.side = 0.36;
-        return r;
-    }
-    TreeRunShape dig_ = easier();
+    TreeRunShape dig_;
     std::vector<Run> run_;  // the line, and every way that is carved
 
     static double ease(double t) {
