@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, letter, music, speak, volume } from './sound.js';
+import { answer, hear, around, letter, music, speak, tell, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -654,6 +654,7 @@ function advance(dt) {
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
+  tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }

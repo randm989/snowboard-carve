@@ -236,7 +236,14 @@ public:
     bool talking() const { return radio_.on(); }
     std::string scene() const { const board::ScenePlayer& p = screen_ == Telling ? tale_ : radio_; return p.saying() ? p.saying()->who + ": " + p.saying()->words.substr(0, p.letters()) : ""; }
     // The pitch of a letter's sound to play now, or 0.
-    double blip() const { return screen_ == Telling ? tale_.blip() : screen_ == Ride ? radio_.blip() : 0; }
+    double blip() const { return saidBy() ? saidBy()->blip() : 0; }
+    // The recording of a scene's words to be heard now, or nothing, and a number that changes whenever what plays has to stop and
+    // this one starts. Behind the pause menu both stay as they were: hold the voice there.
+    std::string voiceClip() const { const board::ScenePlayer* p = saidBy(); return p ? p->clip() : ""; }
+    int voiceSerial() const { return tale_.spoken() + radio_.spoken(); }
+    // Somebody in a scene is being heard, so nobody else on the hill should start.
+    bool aloud() const { return saidBy() && saidBy()->aloud(); }
+    const board::ScenePlayer* saidBy() const { return screen_ == Telling ? &tale_ : screen_ == Ride ? &radio_ : nullptr; }
     // Where a free ride on the mountain starts, as picked on the map. The host puts the rider there on every restart.
     const board::Mountain::Drop* drop() const { return onMountain() && drop_.trail >= 0 && size_t(drop_.trail) < board::theMountain().trails.size() ? &drop_ : nullptr; }
     void dropAt(int trail, int point) { drop_ = {trail >= 0 ? board::theMountain().trails[size_t(trail)].name : "", trail, point}; }
