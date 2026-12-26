@@ -150,6 +150,11 @@ public:
 	void Speak(const board::Voices& Voices, bool bInMenu);
 	/** One letter of somebody's words in a scene, at this pitch. */
 	void PlayLetter(double Pitch);
+	/** Somebody's words in a scene, once a frame. Whenever Serial changes, the last ones stop and Clip starts, if there is one. It waits while bHold is set. */
+	void Tell(int32 Serial, const std::string& Clip, bool bHold);
+	/** Whether a line in a scene has been imported. Those that have are loaded in the background. */
+	static bool HasRecording(const std::string& Clip);
+	void LoadScenes();
 	/** How hard the ground shakes while the land changes its shape, 0 to 1. */
 	double GetShaking() const { return Around ? Around->shaking : 0.0; }
 	/** How loud everything is now, settings and mute included. */
@@ -190,4 +195,7 @@ private:
 	TWeakObjectPtr<UAudioComponent> Speaking[board::Voices::slotCount];
 	int32 Spoken[board::Voices::slotCount] = {}; // serial of the line in each
 	int32 Stopped = 0;
+	TSharedPtr<FStreamableHandle> SceneRecordings;
+	TWeakObjectPtr<UAudioComponent> Telling; // the line of a scene
+	int32 Told = 0;							 // its serial
 };
