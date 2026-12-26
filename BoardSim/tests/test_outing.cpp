@@ -95,6 +95,44 @@ static Told ride(const Pace& way, int at, bool talk) {
     return told;
 }
 
+// Leaves the mission in the middle of its last scene and rides the same hill: nothing of the scene may come along.
+static void after(int at) {
+    for (const bool up : {true, false}) {  // while the snow is up, and once it's all over
+        Missions m;
+        m.choose(at);
+        m.stand(Scene::After);
+        const Course c(m.mission().course);
+        Riders riders(c);
+        BoardSim me;
+        Snow snow;
+        const auto step = [&](const Input& in) {
+            m.prepare(me.tune, me.s);
+            const Ground g = c.beneath(me.s.pos);
+            me.step(in, g, c, DT);
+            riders.step(me.s, me.tune, g, snow, DT);
+            m.update(me.s, riders, c, DT);
+        };
+        const LessonStart from = m.start();
+        const Ground g = c.sample(from.x, from.y);
+        me.reset(g.point, onPlane(from.heading, g.normal), from.speed);
+        riders.reset(me.s, !m.crowd());
+        m.begin(riders, c, me.s);
+        double t = 0;
+        for (; t < 15 && !(up ? c.swell.high > 0.5 : m.view().cue == 2); t += DT) step(m.play(me.s, c, DT));
+        CHECK(t < 15, "the last scene gets to where the %s", up ? "snow is up" : "two sit in it");
+        m.leave();
+        const Ground top = c.sample(6, c.trackCentre(6));
+        me.reset(top.point, onPlane({1, 0, 0}, top.normal), 2);
+        riders.reset(me.s, true);
+        Pilot pilot(c, skills::intermediate, 5);
+        Vec3 look;
+        bool fell = false;
+        for (double ridden = 0; ridden < 10; ridden += DT) { step(m.plays() ? m.play(me.s, c, DT) : pilot(me.s, DT)); fell = fell || me.s.fall != Fall::None; }
+        CHECK(!fell && me.s.pos.x > 40, "the ride after it goes like any other (%.0f m in 10 s)", me.s.pos.x);
+        CHECK(c.swell.high == 0 && !m.plays() && !m.glances(look), "and the snow lies flat");
+    }
+}
+
 int main(int argc, char**) {
     int at = -1;
     for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing) at = i;
@@ -118,6 +156,7 @@ int main(int argc, char**) {
         CHECK(t.stood == 5, "%s: the other five are on their feet (%d)", n, t.stood);
     }
     CHECK(all[3].waited > 0, "they wait for somebody who stops (%d)", all[3].waited);
+    after(at);
     std::printf("%s\n", failed ? "FAILED" : "All good");
     return failed != 0;
 }
