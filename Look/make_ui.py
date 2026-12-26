@@ -10,7 +10,7 @@
 #
 # Fonts, both under the SIL Open Font License 1.1 (see ui-fonts.txt):
 #   Title  Zhi Mang Xing, The ZhiMangXing Project Authors
-#   Body   Zen Old Mincho SemiBold, The Zen Old Mincho Project Authors
+#   Body   East Sea Dokdo, YoonDesign Inc.
 import io
 import math
 import os
@@ -24,9 +24,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE, PAD, SS = 2048, 8, 3  # SS: marks are drawn this many times too big, then shrunk
-FONTS = {  # face: npm package, version, weight, baked size, extra space between letters (ems)
-    "Title": ("zhi-mang-xing", "5.3.1", 400, 112, 0.014),
-    "Body": ("zen-old-mincho", "5.3.2", 600, 56, 0.004),
+FONTS = {  # face: npm package, version, weight, baked size, extra space between letters (ems), how much bigger it is drawn
+    "Title": ("zhi-mang-xing", "5.3.1", 400, 112, 0.014, 1),
+    "Body": ("east-sea-dokdo", "6.0.0", 400, 56, 0.004, 1.48),  # its letters are small for their size
 }
 
 
@@ -166,6 +166,35 @@ def stroke_full(rng):
     dry = lambda s: 0.10 * smooth(0.3, 0.7, s) + 0.56 * smooth(0.74, 1, s) + 0.16 * (1 - smooth(0, 0.035, s))
     a = brush(rng, h, w, curve([(26, 33), (240, 31), (560, 32.5), (870, 30)]), wide, dry, 0.07, 1.3, 0.75)
     return shrink(a)
+
+
+def dab(rng, path, thick, second):
+    """A short pull of a loaded brush, for a name: solid where the letters go, bristles at the end, a few drops."""
+    h, w = 96, 300
+    wide = lambda s: thick * (0.72 + 0.28 * smooth(0, 0.12, s)) * (1 - 0.45 * smooth(0.72, 1, s))
+    dry = lambda s: 0.22 * (1 - smooth(0, 0.06, s)) + 0.60 * smooth(0.70, 1, s)
+    a = brush(rng, h, w, curve(path), wide, dry, 0.09, 2.4, 0.5)
+    # A second, drier pull along one side.
+    a = join(a, brush(rng, h, w, curve(second), 13, lambda s: 0.35 + 0.4 * smooth(0.5, 1, s), 0.12, 2.0, 0.4))
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    for _ in range(9):
+        x, y = rng.uniform(20, w - 14), rng.choice([rng.uniform(5, 14), rng.uniform(h - 14, h - 5)])
+        r = rng.uniform(0.8, 2.6)
+        d.ellipse([(x - r * 1.3) * SS, (y - r) * SS, (x + r * 1.3) * SS, (y + r) * SS], fill=255)
+    return shrink(np.asarray(im) / 255.0)
+
+
+def dab_a(rng):
+    return dab(rng, [(26, 54), (110, 46), (200, 45), (282, 36)], 58, [(60, 76), (150, 74), (262, 62)])
+
+
+def dab_b(rng):
+    return dab(rng, [(24, 42), (100, 50), (190, 51), (280, 58)], 56, [(44, 18), (140, 24), (250, 34)])
+
+
+def dab_c(rng):
+    return dab(rng, [(28, 50), (90, 43), (190, 47), (284, 45)], 60, [(90, 77), (190, 78), (290, 68)])
 
 
 def stroke_dry(rng):
@@ -385,7 +414,7 @@ def pad_triangle(rng):
 
 
 def letters(h, w, words, size, x, y):
-    f = ImageFont.truetype(font_path("Body"), size * SS)
+    f = ImageFont.truetype(font_path("Body"), round(size * FONTS["Body"][5] * SS))
     im = Image.new("L", (w * SS, h * SS))
     ImageDraw.Draw(im).text((x * SS, y * SS), words, 255, f, anchor="ms", stroke_width=SS // 2, stroke_fill=255)
     return np.asarray(im) / 255.0
@@ -486,7 +515,7 @@ def rider(rng):
 # name, maker, which edges run off the screen (their ink carries on into the gap round them)
 SPRITES = [
     ("Solid", solid, "inset"), ("StrokeFull", stroke_full, ""), ("StrokeDry", stroke_dry, ""), ("StrokeThin", stroke_thin, ""),
-    ("StrokeBody", stroke_body, ""), ("Panel", panel, ""), ("Strip", strip, ""), ("Blot", blot, ""), ("Dot", dot, ""), ("Seal", seal, ""),
+    ("StrokeBody", stroke_body, ""), ("DabA", dab_a, ""), ("DabB", dab_b, ""), ("DabC", dab_c, ""), ("Panel", panel, ""), ("Strip", strip, ""), ("Blot", blot, ""), ("Dot", dot, ""), ("Seal", seal, ""),
     ("Ring", ring, ""), ("Bleed", bleed, "l"), ("Shade", shade, "tlr"), ("KeyCap", key_cap, ""), ("KeyWide", key_wide, ""),
     ("PadCross", pad_cross, ""), ("PadCircle", pad_circle, ""), ("PadSquare", pad_square, ""), ("PadTriangle", pad_triangle, ""),
     ("PadL2", pad_l2, ""), ("PadR2", pad_r2, ""), ("PadStickL", pad_stick_l, ""), ("PadStickR", pad_stick_r, ""), ("PadDpad", pad_dpad, ""),
@@ -518,22 +547,25 @@ def font_path(face):
 
 def glyphs(face):
     """Each letter as (picture, left, top, advance), cropped to its ink."""
-    size, space = FONTS[face][3:]
+    size, space, bigger = FONTS[face][3:]
     k = 4
-    font = ImageFont.truetype(font_path(face), size * k)
+    font = ImageFont.truetype(font_path(face), round(size * bigger * k))
+    # East Sea Dokdo's small w is nearly as tall as its big one, so "down" would read as "doWn".
+    small = font.font_variant(size=round(size * bigger * k * 0.76)) if face == "Body" else font
     rng = np.random.default_rng(11)
     out = []
     for c in range(32, 127):
-        advance = font.getlength(chr(c)) / k + space * size
+        pen = small if chr(c) == "w" else font
+        advance = pen.getlength(chr(c)) / k + space * size
         m = 6  # room round the letter, in final pixels
-        l, t, r, b = font.getbbox(chr(c), anchor="ls")
+        l, t, r, b = pen.getbbox(chr(c), anchor="ls")
         if r <= l or b <= t:
             out.append((None, 0, 0, advance))
             continue
         x0, y0 = math.floor(l / k) - m, math.floor(t / k) - m
         w, h = math.ceil(r / k) + m - x0, math.ceil(b / k) + m - y0
         im = Image.new("L", (w * k, h * k))
-        ImageDraw.Draw(im).text((-x0 * k, -y0 * k), chr(c), 255, font, anchor="ls")
+        ImageDraw.Draw(im).text((-x0 * k, -y0 * k), chr(c), 255, pen, anchor="ls")
         a = np.asarray(im) / 255.0
         if face == "Title":  # the ink stops a little unevenly in the paper
             n = 0.55 * noise(rng, h * k, w * k, 2.2 * k, 2.2 * k) + 0.45 * noise(rng, h * k, w * k, 7 * k, 7 * k)

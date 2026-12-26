@@ -4,8 +4,8 @@ make_ui.py fetches them from npm.
 Zhi Mang Xing Regular (titles), npm @fontsource/zhi-mang-xing 5.3.1
 Copyright 2018 The ZhiMangXing Project Authors (https://github.com/googlefonts/zhimangxing)
 
-Zen Old Mincho SemiBold (body), npm @fontsource/zen-old-mincho 5.3.2
-Copyright 2021 The Zen Old Mincho Project Authors (https://github.com/googlefonts/zen-oldmincho)
+East Sea Dokdo Regular (body), npm @fontsource/east-sea-dokdo 6.0.0
+Copyright (c) YoonDesign Inc. All Rights Reserved.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

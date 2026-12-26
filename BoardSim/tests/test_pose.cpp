@@ -468,7 +468,47 @@ int main() {
             rider.update(sim.s, {}, sim.tune, dt, false, &course);
             hands = std::min({hands, rider.pose[HandL].pos.z, rider.pose[HandR].pos.z});
         }
-        check(rider.ragdoll().touched && hands < 0.12, "a hand does not meet the snow before the body: " + std::to_string(hands));
+        check(hands < 0.12, "a hand does not meet the snow before the body: " + std::to_string(hands));  // and caught on them, the body may not touch it at all
+    }
+    // At walking pace a fall is caught: hands and knees forward, seat and hands back, with the head off the snow.
+    // At speed it is a tumble with both hands behind the head and the elbows in front.
+    for (bool goofy : {false, true}) for (int side : {-1, 1}) for (double pace : {1.0, 15.0}) {
+        const board::Course course(board::CourseId::BunnyHill);
+        const board::Ground start = course.sample(70, course.trackCentre(70));
+        const bool slow = pace < 5, toes = side * (goofy ? -1 : 1) > 0;
+        const std::string where = std::string(slow ? "slow" : "fast") + " fall over the " + (toes ? "toes" : "heels") + (goofy ? ", goofy" : "");
+        board::BoardSim ride;
+        ride.reset(start.point, board::onPlane({0.95, 0.3, 0}, start.normal), pace);
+        Animator rider(goofy);
+        board::Input push;
+        push.lean = 0.9 * side;
+        double falling = 0, headLow = 9, handLow = 9, shielded = 0, together = 0;
+        for (int i = 0; i < 60 * 10 && falling < 2.5; ++i) {
+            for (int k = 0; k < 2; ++k) ride.step(push, course.sample(ride.s.pos.x, ride.s.pos.y), course, dt / 2);
+            rider.update(ride.s, push, ride.tune, dt, false, &course);
+            if (ride.s.fall != board::Fall::None) {
+                falling += dt;
+                const Vec3 right = cross(ride.s.up, ride.s.heading);
+                const auto above = [&](Bone b) {
+                    const Vec3 p = rider.pose[b].pos, at = ride.s.pos + ride.s.heading * p.x + right * p.y + ride.s.up * p.z;
+                    const board::Ground under = course.sample(at.x, at.y);
+                    return dot(at - under.point, under.normal);
+                };
+                headLow = std::min(headLow, above(Head));
+                handLow = std::min({handLow, above(HandL), above(HandR)});
+                if (falling > 0.35 && falling < 0.9) {
+                    const Quat chest = rider.pose[Spine3].turn;
+                    const auto from = [&](Bone b) { return chest.inverse() * (rider.pose[b].pos - rider.pose[Head].pos); };
+                    together += 1;
+                    shielded += from(HandL).y < 0 && from(HandR).y < 0 && length(from(HandL)) < 0.32 && length(from(HandR)) < 0.32 && from(LowerArmL).y > 0 && from(LowerArmR).y > 0;
+                }
+            }
+            rider.holdBack(ride.s, dt);
+        }
+        check(falling > 2, where + ": never fell");
+        if (slow) check(headLow > 0.25 && handLow < 0.12, where + ": the head came down to " + std::to_string(headLow) + " m and the hands to " + std::to_string(handLow));
+        else check(shielded > 0.6 * together, where + ": the head was covered for only " + std::to_string(shielded / together));
+        std::printf("  %s: head %.2f m, hands %.2f m, covered %.2f\n", where.c_str(), headLow, handLow, shielded / std::max(1.0, together));
     }
     // Beside a tree the body ends up next to the trunk, not in it, the ride stays with it, and then it lies still.
     {
