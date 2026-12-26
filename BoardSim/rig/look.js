@@ -47,7 +47,7 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, high: { value: 0 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
     this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 20), 5, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 };
     this.snow = this.snowMaterial(false);
@@ -143,7 +143,7 @@ export class Look {
       s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define BARE(u) textureLod(noise, u, 0.0)
@@ -161,7 +161,7 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board);
+          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
           float tone = InShade(value, open) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);

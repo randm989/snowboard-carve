@@ -370,7 +370,7 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.high.value = sim.courseHigh(); look.shared.hole.value.x = 1e9; chairs = null;
   lightAsked = false; light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   hangLights();
   if (open) { props(true); return; }

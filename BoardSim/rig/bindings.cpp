@@ -591,6 +591,7 @@ EXPORT(sheetHidden) int sheetHidden(int i) {
     if (const int k = chargeSheet(i); k >= 0) return course->blown(size_t(k / 2)) != (k % 2 == 1);
     return course->paths.passing(sheets[size_t(i)]->gate, sim.s);
 }
+EXPORT(courseHigh) int courseHigh() { return course->high() ? 1 : 0; }
 EXPORT(pathCount) int pathCount() { return int(course->paths.count()); }
 EXPORT(blastsDone) int blastsDone() { return course->blows(); }  // for tests
 EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }

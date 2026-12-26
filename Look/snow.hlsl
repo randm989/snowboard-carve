@@ -72,9 +72,10 @@ float Dragged(TEX, float2 xy, float2 across, float cover, float2 dx, float2 dy)
 // seconds: for snow blowing low across the hill. xy: metres, x down the hill. up: the ground's own upward normal. centre: middle of the grid,
 // metres. ice: how icy it is, 0 to 1. toSun: at the sun, of length 1.
 // oldTracks: 1 to draw other riders' faint lines, 0 on the open mountain, where every line is a real one.
+// high: 1 above the trees, where the ribs of the mountain are drawn by their dark and their bright side.
 // board: which way the board points, as long as it is near the snow: 1 on it, 0 well clear of it.
 // Returns how light the snow is: 0.8 is bare paper, 1 is white paint, less is ink.
-float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks, float2 board)
+float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSun, float seconds, float oldTracks, float high, float2 board)
 {
 	const float cell = 0.04, reach = 1024.0 * 0.04;
 	float2 dx = ddx(xy), dy = ddy(xy);
@@ -128,6 +129,12 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	float dry = 0.5 * (WASH(float2(xy.y * 0.043, xy.x * 0.006)).g - 0.5); // drags down the hill
 	float form = max(smoothstep(0.02, 0.18, dot(float3(0.17, 0.0, 0.985) - up, toSun) + 0.08 * dry), 0.9 * smoothstep(0.028, 0.075, 1.0 - up.z + 0.03 * dry));
 	value -= (1.0 - oldTracks) * form * (0.13 + 0.36 * smoothstep(40.0, 260.0, away)) * (0.75 + 0.25 * blot);
+
+	// Above the trees nothing else throws a shadow, so there a rib's side toward the sun stays paper, and its far side takes a
+	// broad wash with a dry edge along the crest. The hill's own steepness is left out, or both sides would be grey.
+	float across = -up.y * (toSun.y < 0.0 ? -1.0 : 1.0); // above 0 it is turned from the sun
+	value += high * (0.17 * steep * wash - 0.24 * shaded);
+	value -= high * smoothstep(0.03, 0.26, across + 0.16 * dry) * (0.28 + 0.08 * blot) * (0.85 + 0.30 * grain * smoothstep(60.0, 15.0, away));
 
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);

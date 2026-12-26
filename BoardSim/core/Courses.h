@@ -30,6 +30,7 @@
 #include "levels/Runout.h"
 #include "levels/Sidewinder.h"
 #include "Slide.h"
+#include "levels/Spines.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
 #include "levels/Wall.h"
@@ -37,7 +38,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, Spines = 27 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -75,6 +76,7 @@ inline constexpr Level levels[] = {
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A steep face, a chute barely wider than your board is long, and one cliff you can't go around.", levels_::keyhole, Rating::DoubleBlack},
+    {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from one side to the other.", levels_::spines, Rating::DoubleBlack},
     {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of mellow turns, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
@@ -156,7 +158,7 @@ public:
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
         plant();
-        if (l_.paths.empty() && !l_.remote && !mountain)  // no trees in the way of the lift
+        if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - 8 * (x - length - 46) / (length + 58))) < 5;
@@ -208,11 +210,12 @@ public:
         const auto snow = [this](double x, double y) { return bare(x, y); };
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
         if (mountain) return;
-        if (l_.remote) return;
+        if (remote()) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
     }
-    bool remote() const { return l_.remote; }
+    bool remote() const { return l_.remote || l_.high; }
+    bool high() const { return l_.high; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.
@@ -343,6 +346,7 @@ public:
             if (away < 1) z += m.height * (1 - away) * (1 - away);
         }
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
+        for (const Spines& r : l_.spines) z += r.at(x, y - l_.route(x)).height;
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
@@ -474,6 +478,7 @@ public:
             if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
         }
         if (run) s = mix(s, run->snow, run->packed);
+        for (const Spines& r : l_.spines) if (const Spines::Spot at = r.at(x, y - l_.route(x)); at.share > 0) s = mix(s, mix(r.gully, r.crest, at.up), at.share);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         return s;
     }
@@ -507,6 +512,8 @@ public:
 
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
+    const std::vector<Spines>& spines() const { return l_.spines; }
+    double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
         const double v = y - l_.route(x);

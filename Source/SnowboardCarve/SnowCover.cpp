@@ -125,6 +125,17 @@ void ASnowCover::ShowOldTracks(bool bShow)
 	}
 }
 
+void ASnowCover::SetHigh(bool bHigh)
+{
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	{
+		if (Material)
+		{
+			Material->SetScalarParameterValue(TEXT("High"), bHigh ? 1.0f : 0.0f);
+		}
+	}
+}
+
 void ASnowCover::SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale)
 {
 	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})

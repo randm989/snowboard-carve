@@ -492,7 +492,7 @@ private:
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
-        case CourseId::Keyhole: return 0.95;
+        case CourseId::Keyhole: case CourseId::Spines: return 0.95;
         case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
@@ -504,7 +504,7 @@ private:
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove

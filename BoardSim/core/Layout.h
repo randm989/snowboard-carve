@@ -99,6 +99,34 @@ struct Snap {
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
 struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
+// Spines: ribs of deep snow side by side down a steep face, with gullies between them where loose snow slides and leaves the
+// ground firmer. They go the way of Layout::route, never quite straight nor quite alike, and rise and sink a little on their way.
+struct Spines {
+    double x0, x1;                       // where they start and where they have gone again, m
+    double apart = 12, height = 2;       // from one crest to the next, and from gully to crest
+    double in = 35, out = 60;            // how long they take to grow, and to run out into the slope below
+    Surface crest = surfaces::deep, gully = surfaces::medium;
+    double luck = 0;                     // another number makes other ones
+    static constexpr double sharp = 0.30, hollow = 0.45;  // shares of a side that are rounded over the crest and into the gully. Between them it is even
+    struct Spot { double height = 0, up = 0, share = 0; };  // m over the gullies, 0 in a gully to 1 on a crest, and how far spines have grown here
+    // `y` is from the route.
+    Spot at(double x, double y) const {
+        if (x <= x0 || x >= x1) return {};
+        const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+        const double grown = ease((x - x0) / in) * ease((x1 - x) / out);
+        const double k = (y + 2.6 * std::sin(x / 47 + luck) + 1.1 * std::sin(x / 21 + 0.05 * y + 2 * luck)) / apart, v = k + 0.10 * std::sin(1.7 * k + luck), i = std::floor(v);
+        const double d = 2 * std::fabs(v - i - 0.5);  // 0 on the crest, 1 in the gully
+        const double fell = (d < sharp ? d * d / (2 * sharp) : d < 1 - hollow ? d - sharp / 2 : 1 - (sharp + hollow) / 2 - (1 - d) * (1 - d) / (2 * hollow)) / (1 - (sharp + hollow) / 2);
+        const double tall = 0.80 + 0.20 * std::sin(x / 33 + 2.4 * i + luck) + 0.09 * std::sin(x / 3.1 + 1.9 * i);
+        return {grown * height * tall * (1 - fell), 1 - d, grown};
+    }
+    // The middle of the gully nearest to a spot, from the route.
+    double hollowBy(double x, double y) const {
+        double best = y, least = 9;
+        for (double at = y - 0.6 * apart; at <= y + 0.6 * apart; at += 0.1) if (const double up = this->at(x, at).up; up < least) { least = up; best = at; }
+        return best;
+    }
+};
 // A band of rock across part of a run: over `run` metres the snow comes out level, then drops off a face `height` high.
 // It gets lower toward both ends, where a rider can go round it.
 struct Ledge {
@@ -247,6 +275,7 @@ struct Layout {
     std::vector<Patch> patches;
     std::vector<Mound> mounds;
     std::vector<Moguls> moguls;
+    std::vector<Spines> spines;
     std::vector<Ledge> ledges;
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
@@ -265,6 +294,8 @@ struct Layout {
     struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
 
     bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
+
+    bool high = false;            // above the tree line: the same, but nothing grows there
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

@@ -42,6 +42,9 @@ public:
 	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
 	void ShowOldTracks(bool bShow);
 
+	/** Above the trees, where the ribs of the mountain are drawn by their dark and their bright side. */
+	void SetHigh(bool bHigh);
+
 	/** How far the snowcats have got, and their lamps. Null where there are none. Once a frame, after ARiders::Draw. */
 	void SetGroomer(const board::Groomer* Groomer, const FVector& Eye);
 
