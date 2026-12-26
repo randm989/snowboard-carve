@@ -113,6 +113,10 @@ int main() {
     ui::Commands c = tap(title, ui::Cross);
     CHECK(c.course == number && title.drop() && title.drop()->name == m.drops()[runs].name, "a start picked there begins a ride on the mountain, at %s", title.drop() ? title.drop()->name.c_str() : "none");
 
+    ui::GameUi old;
+    old.load("met=1\ncourse=25\n");  // no level has that number
+    CHECK(old.course() == int(CourseId::BunnyHill) + 1, "a save from a level that is gone opens on the Bunny Hill");
+
     // With the mouse, on the painting itself.
     ui::GameUi clicked;
     clicked.load("met=1\n");
