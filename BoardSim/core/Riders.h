@@ -256,6 +256,7 @@ public:
         p->sim.s.pos = at;
         p->sim.s.heading = standing(faces, p->animator.goofy);
         settle(*p, false);
+        p->animator.reset();  // or their scarf would come flying after them
         p->look = 0;
     }
     // Which way the board, or the feet, point for a chest that faces `way`.

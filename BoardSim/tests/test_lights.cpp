@@ -40,7 +40,8 @@ int main() {
         check(seen.size() == lit.size(), levelOf(CourseId(id)).name, "a tree is lit twice");
         check(standing, levelOf(CourseId(id)).name, "lights hang where no tree stands");
         check(bulbs < 200000, levelOf(CourseId(id)).name, "there are too many to draw");
-        if (around.trees.size() > 200) check(near >= 5, levelOf(CourseId(id)).name, "the start is dark");
+        if (course.remote()) check(lit.empty(), levelOf(CourseId(id)).name, "somebody hung lights deep in the woods");
+        else if (around.trees.size() > 200) check(near >= 5, levelOf(CourseId(id)).name, "the start is dark");
     }
     std::printf(failures ? "%d failed\n" : "Good\n", failures);
     return failures != 0;

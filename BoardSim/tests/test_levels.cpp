@@ -39,7 +39,8 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     Run out;
     const State& s = b.s;
     double before = 0;
-    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
+    const double finish = c.id == CourseId::LostLine ? c.cabin.at.x - 20 : c.length;  // there everybody stops, on flat snow. test_found rides on from it
+    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < finish && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
         b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
@@ -51,7 +52,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
         if (c.iceAt(s.pos.x, s.pos.y) > 0.3) out.ice += DT;
     }
     out.fall = s.fall;
-    out.done = s.fall == Fall::None && s.pos.x >= c.length;
+    out.done = s.fall == Fall::None && s.pos.x >= finish;
     out.x = s.pos.x;
     out.y = s.pos.y;
     out.fallSpeed = before;

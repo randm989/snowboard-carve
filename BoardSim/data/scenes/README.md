@@ -21,6 +21,7 @@ People talking in text boxes, with their faces beside them, while a camera shows
 | `scene during at=300` | the same, 300 m from the start |
 | `scene during waiting=2` | the second time the group has pulled over to wait for the player, on a run they take together |
 | `scene during fell=3` | at the player's third fall |
+| `scene amid` | in the middle of the ride, where the mission stops for it, as `clearing.scene` does. The mission goes on after it |
 | `scene after` | when the mission is passed, before the result |
 | `scene lost` | when it isn't, once a fall has come to rest |
 
@@ -30,11 +31,12 @@ In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` i
 
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 
-`live=yes`, behind `scene before` or `scene after`, lets the hill go on moving under the scene. The mission has the ride then, and the two talk to each other. `wait <word>` holds until the mission has got that far, 12 s at the most, and `act <word>` tells it to do something. Lines can still be hurried, but not the waits. Which words a mission knows is in its `cues` and `acts` in `core/missions/List.h`:
+`live=yes`, behind `scene before`, `scene amid` or `scene after`, lets the hill go on moving under the scene. The mission has the ride then, and the two talk to each other. `wait <word>` holds until the mission has got that far, 12 s at the most, and `act <word>` tells it to do something. Lines can still be hurried, but not the waits. Which words a mission knows is in its `cues` and `acts` in `core/missions/List.h`:
 
 | Mission | `wait` | `act` |
 | --- | --- | --- |
 | `sidewinder`, after | `heave`: the snow moves. `down`: both have fallen and it lies still again | |
+| `clearing`, amid | `dark`: the light has gone out. `falls`: the snow falls as ever again | `in`: everybody is in the room. `lift`: the player takes what is there. `out`: outside again. `thaw`: the snow starts to move |
 | `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
 | `good-riddance`, after | `in`: the two have stopped with the others. `lit`: the light is on | `glow`: it comes on in player 1's jacket |
 

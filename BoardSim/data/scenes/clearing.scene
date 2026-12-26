@@ -80,15 +80,15 @@ fade in over=0.9
 shot on=rider around=8 up=9 away=6.5 fov=52 side=-0.4 aim=1.5 y=-0.05
 move over=6 away=5.2
 wait 3
-shot on=Isa around=168 up=2 away=3.2 y=0.05
+shot on=Isa around=168 up=1 away=3.1 aim=1.45 y=0.05
 Isa: Okay. Tell me you're all seeing this.
-shot on=Rook around=190 up=2 away=3.2 y=0.05
+shot on=Rook around=190 up=1 away=3.1 aim=1.45 y=0.05
 Rook (grin): The snow stopped. It's just hanging there.
-shot on=Bram around=170 up=2 away=3.2 y=0.05
+shot on=Bram around=170 up=1 away=3.1 aim=1.45 y=0.05
 Bram (worried): I poked one. It stayed poked.
-shot on=Pip around=188 up=2 away=3.2 y=0.05
+shot on=Pip around=188 up=1 away=3.1 aim=1.45 y=0.05
 Pip (worried): You guys? There's a light on in there.
-shot on=spot around=-24 up=6 away=9.5 fov=44 aim=0.6 y=0.1
+shot on=spot around=-20 up=5 away=10.5 fov=42 aim=0.6 y=0.1
 Isa: Out here? There's no road. There's no anything.
 Rook (grin): So nobody's going to mind if we look.
 Bram (worried): I vote we wait for Walt.
@@ -97,51 +97,51 @@ fade out over=0.5
 wait 0.6
 act in
 fade in over=0.9
-shot on=spot around=-12 up=11 away=3.6 fov=62 aim=0.1 y=0
-move over=6 away=2.9 around=-4
+shot on=spot around=-34 up=16 away=3.5 fov=62 aim=0 y=0.02
+move over=6 away=2.7 around=-40
 wait 4.5
 shot on=spot around=24 up=9 away=0.85 fov=34 aim=0 y=0.12
 move over=9 around=52 away=0.7
 wait 2.5
 Pip: Whoa.
 Isa: Why does it look like that? Nothing looks like that.
-shot on=Rook around=140 up=3 away=1.7 fov=44 y=0.05
+shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 Rook: Blue. My buddy said it was blue.
-shot on=Bram around=172 up=3 away=1.9 fov=44 y=0.05
+shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.45 y=0.08
 Bram (worried): Don't touch it. Nobody touch it.
-shot on=Rook around=140 up=3 away=1.7 fov=44 y=0.05
+shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 Rook (grin): You two found it. Go ahead.
 # Nobody says a word.
-shot on=spot around=-58 up=8 away=1.7 fov=46 aim=0.08 y=0.08
+shot on=spot around=158 up=7 away=1.5 fov=52 aim=0.12 y=-0.02
 wait 0.7
 act lift
 wait dark
 wait 0.8
-shot on=Pip around=165 up=3 away=1.9 fov=44 y=0.05
+shot on=Pip around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
 Pip (worried): Who got the lights?
-shot on=Isa around=215 up=3 away=1.7 fov=44 y=0.05
+shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 Isa: Did you feel that? It's like my boots got lighter.
-shot on=Bram around=172 up=3 away=1.9 fov=44 y=0.05
+shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.45 y=0.08
 Bram (worried): Look at my hand. Look how it moves. Has it always moved like that?
 fade out over=0.5
 wait 0.6
 act out
 fade in over=0.9
-shot on=rider around=205 up=7 away=6.4 fov=48 y=-0.05
-move over=6 around=192 away=5.4
+shot on=rider around=202 up=5 away=4.1 fov=56 aim=1.3 y=0
+move over=6 around=190 away=3.4
 wait 1.6
 Rook (grin): That is coming home with us.
-shot on=Bram around=165 up=2 away=3 y=0.05
+shot on=Bram around=-6 up=1 away=2.1 aim=1.45 y=0.05
 Bram: Somebody put it on a stand, Rook.
-shot on=Rook around=195 up=2 away=3 y=0.05
+shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
 Rook: Yeah, so people like us would find it. You know what that's worth?
-shot on=Isa around=175 up=2 away=3 y=0.05
+shot on=Isa around=-100 up=1 away=1.9 aim=1.45 y=0.05
 Isa (happy): No, and I want to. Somebody at the resort has to know.
 act thaw
-shot on=rider around=196 up=-4 away=5.4 fov=54 aim=1.9 y=-0.1
+shot on=rider around=196 up=-4 away=4.2 fov=60 aim=1.9 y=-0.1
 move over=6 up=-9
 wait falls
-shot on=Pip around=188 up=2 away=3 y=0.05
+shot on=Pip around=30 up=1 away=2.6 aim=1.45 y=0.05
 Pip (happy): Look! It's snowing again!
 Isa: Then let's go, before it changes its mind.
 fade out over=0.6
@@ -165,23 +165,23 @@ Bram (worried): I'm really bad at nothing.
 # The end of a trail like any other. Walt has been here a while, and he still moves the way everybody used to.
 scene after
 fade in over=0.8
-shot on=Walt around=14 up=6 away=7 fov=46 y=0
-move over=4 away=5
+shot on=Walt around=10 up=6 away=7.5 fov=46 y=0
+move over=4 away=6.5
 wait 2
 shot on=Walt around=18 up=2 away=3.4 y=0.05
 Walt: There you are.
 Walt: I counted you twice just now. Don't do that to me again.
-shot on=Pip around=-15 up=2 away=3.4 y=0.05
+shot on=Pip around=200 up=1 away=2.8 aim=1.45 y=0.05
 Pip: Sorry, Walt. We were looking at this cab...
-shot on=Rook around=12 up=2 away=3.4 y=0.05
+shot on=Rook around=140 up=1 away=2.8 aim=1.45 y=0.05
 Rook (annoyed): View. We were looking at the view.
 shot on=Walt around=18 up=2 away=3.4 y=0.05
 Walt (wry): Must have been some view.
 Walt: Well, this trail stops here, and the parking lot's on the other side. We ride the lift up and take the front way home.
-shot on=Isa around=-12 up=2 away=3.4 y=0.05
+shot on=Isa around=150 up=1 away=2.8 aim=1.45 y=0.05
 Isa (happy): Great. Back to the resort. Can't wait.
-shot on=Bram around=12 up=2 away=3.4 y=0.05
+shot on=Bram around=195 up=1 away=2.8 aim=1.45 y=0.05
 Bram (worried): Me too. No reason.
-shot around=-28 up=6 away=2.8 fov=38 y=0
-move over=5 away=2.3
+shot around=172 side=-0.8 up=4 away=4 fov=42 aim=1.1 y=0
+move over=5 away=3.2
 wait 3.6

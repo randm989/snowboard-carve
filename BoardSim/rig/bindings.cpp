@@ -356,7 +356,9 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         advice = coach.advise(*course, sim.tune).line;
     }
     snow.still.of[Stillness::Place] = errands.hush();
-    snow.step(sim.s, sim.tune, g, *course, mine);
+    State pressing = sim.s;
+    pressing.airborne = pressing.airborne || errands.afoot();  // no board to press a hollow
+    snow.step(pressing, sim.tune, g, *course, mine);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
     sim.s.leanRate += riders->nudge;  // brushed by somebody
     riders->nudge = 0;
@@ -875,6 +877,7 @@ EXPORT(uiMission) void uiMission(int i) { if (i >= 0 && i < Missions::count()) {
 EXPORT(sceneFile) const char* sceneFile(int nameLength) {
     static std::string said;
     const std::string name = words.substr(0, size_t(nameLength)), text = words.substr(size_t(nameLength));
+    if (name == "spoken") { scenes().readSpoken(text); return ""; }
     said = name == "cast" ? scenes().readCast(text) : scenes().read(name, text);
     if (!said.empty()) said = name + ", " + said;
     return said.c_str();
@@ -883,6 +886,9 @@ EXPORT(uiScene) void uiScene(int when) { errands.stand(Scene::When(when)); if (e
 EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
 EXPORT(pace) double pace() { return menu.pace(); }        // how fast the ride's time goes, below 1 as a scene hands over
 EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
+// The recording of a scene's words to be heard now, or nothing. When the number changes, whatever plays stops and this one starts.
+EXPORT(sceneVoice) int sceneVoice() { return menu.voiceSerial(); }
+EXPORT(sceneClip) const char* sceneClip() { static std::string name; name = menu.voiceClip(); return name.c_str(); }
 // For films and tests: who is speaking in a scene and what of it is written, or nothing.
 EXPORT(sceneWords) const char* sceneWords() { static std::string said; said = menu.scene(); return said.c_str(); }
 // For films and tests: how it goes: number, passed, failed, stars, time; then what is said about it. And its own time of day, or below 0.
@@ -1103,6 +1109,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         riders->drawGuest(besideMe, lift.theirClothes(), s, 0, snow, {x, y, z});
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
+    if (menu.aloud()) voices.giveWay();
     voices.update(*riders, sim.s, dt);
     riders->events.clear();
 }

@@ -232,6 +232,38 @@ int main(int argc, char** argv) {
     CHECK(!menu.telling() && !menu.paused(), "one press skips it");
     step(200);
     CHECK(!menu.telling(), "and it does not come again");
+
+    // With recordings: the words keep up with the voice, the letters are quiet, and the next line waits for its end.
+    {
+        CHECK(scenes().find("loser-buys", Scene::During)->beats.at(0).clip() == "say_isa_7af17534", "a recording is found by the name make_voices.py gives it (%s)", scenes().find("loser-buys", Scene::During)->beats.at(0).clip().c_str());
+        CHECK(scenes().read("loser-buys", "scene during after=2\nRook (x): No.").size() > 0, "a mood nobody has is still a mistake");
+        Scene two;
+        two.when = Scene::During;
+        Scene::Beat first, second;
+        first.who = "Rook"; first.words = "Well, look at that. A long line, said slowly.";
+        second.who = "Isa"; second.words = "Yes.";
+        two.beats = {first, second};
+        scenes().readSpoken(first.clip() + " 6.00 " + std::string(36, '1') + std::string(36, '0') + "\nnonsense\n");
+        CHECK(scenes().recorded.size() == 1, "what can't be read of the recordings is left out");
+        ScenePlayer p;
+        p.start(two);
+        const int serial = p.spoken();
+        CHECK(p.clip() == first.clip() && p.aloud(), "the first line is heard");
+        double written = 0, next = 0, blips = 0, open = 0, shut = 0;
+        for (int i = 1; i < 1200 && p.on(); ++i) {
+            p.update(1.0 / 60);
+            const double t = i / 60.0;
+            if (p.saying() && p.saying()->who == "Rook") { blips += p.blip() > 0; (t < 2.9 ? open : shut) += p.mouthOpen() && (t < 2.9 || t > 3.1); if (p.written() && written == 0) written = t; }
+            else if (next == 0) { next = t; CHECK(p.clip().empty() && p.spoken() != serial && !p.aloud(), "a line without a recording stops the last one"); }
+        }
+        CHECK(written > 4.9 && written < 6.1, "the words are written as they are said, by %.1f s of 6", written);
+        CHECK(next > 6.1 && next < 6.6, "the next line comes when it has been said, at %.1f s", next);
+        CHECK(blips == 0 && open > 100 && shut == 0, "the mouth follows the voice");
+        p.start(two);
+        const int before = p.spoken();
+        p.stop();
+        CHECK(p.clip().empty() && p.spoken() != before, "a scene that is left falls silent");
+    }
     scenes() = kept;
 
     std::printf(failed ? "%d failed\n" : "All good\n", failed);

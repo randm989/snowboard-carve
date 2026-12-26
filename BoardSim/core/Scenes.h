@@ -7,6 +7,8 @@
 #include "Scarves.h"
 #include "missions/List.h"
 #include <cctype>
+#include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <vector>
@@ -46,6 +48,16 @@ struct Scene {
         std::string who, mood, words;
         double seconds = 0;
         double to = 0;  // for Fade: how much paper lies over the picture
+        // The name of the recording of these words, made by Sound/make_voices.py. Other words or another mood have another one.
+        std::string clip() const {
+            uint32_t h = 2166136261u;
+            for (const char c : who + "|" + mood + "|" + words) h = (h ^ uint8_t(c)) * 16777619u;
+            char hex[9];
+            std::snprintf(hex, sizeof hex, "%08x", unsigned(h));
+            std::string name = "say_";
+            for (const char c : who) name += char(std::tolower(static_cast<unsigned char>(c)));
+            return name + "_" + hex;
+        }
         bool black = false;  // or black, which stays when the scene is over
         int cue = 0;    // for Wait: until the mission has got this far, `seconds` at the most (MissionView::cue)
         Camera camera;
@@ -71,7 +83,21 @@ public:
     std::vector<Speaker> cast;
     std::vector<Scene> all;
 
-    void clear() { cast.clear(); all.clear(); }
+    // A line that somebody has recorded: how long it is, and for each twelfth of a second whether the mouth is open.
+    struct Recording { double seconds = 0; std::string mouth; };
+    std::map<std::string, Recording> recorded;  // by Beat::clip(). A line that isn't here is only written, with a small sound for its letters
+
+    void clear() { cast.clear(); all.clear(); recorded.clear(); }
+    // data/private/spoken.txt, which Sound/make_voices.py writes: a name, its seconds and its mouth on each line. The host takes out what it can't play.
+    void readSpoken(const std::string& text) {
+        for (size_t from = 0; from < text.size();) {
+            const size_t to = std::min(text.find('\n', from), text.size());
+            char name[96] = "", mouth[512] = "";
+            double seconds = 0;
+            if (std::sscanf(text.substr(from, to - from).c_str(), "%95s %lf %511s", name, &seconds, mouth) == 3 && seconds > 0) recorded[name] = {seconds, mouth};
+            from = to + 1;
+        }
+    }
     const Speaker* speaker(const std::string& name) const { for (const Speaker& s : cast) if (s.name == name) return &s; return nullptr; }
     const Scene* find(const std::string& mission, Scene::When when) const { for (const Scene& s : all) if (s.when == when && s.mission == mission) return &s; return nullptr; }
 
@@ -310,7 +336,7 @@ public:
         leaving_ = 0;
         go();
     }
-    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; gone_ = 0; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; black_ = false; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; }
+    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; gone_ = 0; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; black_ = false; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; hush(); }
     // The picture is the game's at once: the ride it was going back to is gone.
     void forget() { leaving_ = 0; rides_ = false; seen_ = false; }
     bool on() const { return scene_ != nullptr; }
@@ -341,15 +367,15 @@ public:
             rest_ -= dt;
             if (rest_ > 0) return;
             const size_t before = size_t(letters_);
-            letters_ = std::min(double(b.words.size()), letters_ + letterRate * dt);
+            letters_ = std::min(double(b.words.size()), letters_ + rate_ * dt);
             for (size_t i = before; i < size_t(letters_); ++i) {
                 const char c = b.words[i];
-                if (std::isalnum(static_cast<unsigned char>(c)) && ++sounded_ % 3 == 1) blip_ = pitch_ * (0.94 + 0.02 * (std::tolower(static_cast<unsigned char>(c)) % 7));
+                if (!voice_ && std::isalnum(static_cast<unsigned char>(c)) && ++sounded_ % 3 == 1) blip_ = pitch_ * (0.94 + 0.02 * (std::tolower(static_cast<unsigned char>(c)) % 7));
                 const bool ends = i + 1 < b.words.size() && b.words[i + 1] == ' ';
-                if (ends && (c == ',' || c == '.' || c == '!' || c == '?')) { rest_ = c == ',' ? gaps : 3 * gaps; letters_ = double(i + 1); break; }
+                if (ends && (c == ',' || c == '.' || c == '!' || c == '?')) { rest_ = gap_ * (c == ',' ? 1 : 3); letters_ = double(i + 1); break; }
             }
             if (written()) done_ = clock_;
-        } else if (!held_ && clock_ - done_ > 1.1 + 0.028 * double(b.words.size())) next();
+        } else if (!held_ && (voice_ ? clock_ > voice_->seconds + (last() ? 1.2 : 0.25) : clock_ - done_ > 1.1 + 0.028 * double(b.words.size()))) next();
     }
 
     // ---------- what is on the screen ----------
@@ -357,7 +383,7 @@ public:
     size_t letters() const { return size_t(letters_); }
     bool written() const { return !on() || size_t(letters_) >= now().words.size(); }
     bool last() const { return on() && nextOf(at_ + 1) >= scene_->beats.size(); }
-    bool mouthOpen() const { return saying() && !written() && rest_ <= 0 && std::fmod(clock_, 0.24) < 0.13; }
+    bool mouthOpen() const { if (voice_) { const size_t i = size_t(clock_ * 12); return i < voice_->mouth.size() && voice_->mouth[i] == '1'; } return saying() && !written() && rest_ <= 0 && std::fmod(clock_, 0.24) < 0.13; }
     double since() const { return clock_; }              // s that this line has been up
     double here() const { return ever_ - cameAt_; }      // s that this person has been the one who speaks
     bool onRight() const { return saying() && side_.count(now().who) && side_.at(now().who); }
@@ -366,6 +392,11 @@ public:
     double cover() const { return cover_; }
     bool black() const { return black_; }                // and whether that is black, not paper
     double blip() const { return blip_; }                // the pitch of a letter's sound to play in this frame, or 0
+
+    // The recording to be heard now, or nothing. When `spoken` changes, whatever plays has to stop and this one starts.
+    const std::string& clip() const { return clip_; }
+    int spoken() const { return spoken_; }
+    bool aloud() const { return voice_ && clock_ < voice_->seconds; }
 
     // The picture is still on its way back to the game's own camera, so nothing placed by that one lines up yet.
     bool settling() const { return !on() && seen_ && leaving_ > 0; }
@@ -406,7 +437,10 @@ private:
     double turned_ = 0, over_ = 0;  // how far round it goes, and how much it rises on the way
     size_t at_ = 0;
     double clock_ = 0, ever_ = 0, letters_ = 0, rest_ = 0, done_ = 0, cameAt_ = 0, blip_ = 0, pitch_ = 1, leaving_ = 0;
-    int sounded_ = 0;
+    int sounded_ = 0, spoken_ = 0;
+    std::string clip_;
+    const SceneBook::Recording* voice_ = nullptr;
+    double rate_ = 44, gap_ = 0.13;  // letterRate and gaps, or what keeps the words with the voice
     bool black_ = false;
     std::string title_, who_, act_;
     double titleAge_ = 0, titleFor_ = 0, cover_ = 0, coverTo_ = 0, coverOver_ = 1;
@@ -420,6 +454,20 @@ private:
     const Scene::Beat& now() const { return scene_->beats[at_]; }
     size_t nextOf(size_t i) const { while (i < scene_->beats.size() && !takesTime(scene_->beats[i])) ++i; return i; }
     void next() { ++at_; go(); }
+    void hush() { if (!clip_.empty()) ++spoken_; clip_.clear(); voice_ = nullptr; }
+    void talk(const Scene::Beat& b) {
+        rate_ = letterRate; gap_ = gaps;
+        const auto found = scenes().recorded.find(b.clip());
+        if (found == scenes().recorded.end()) return;
+        voice_ = &found->second;
+        clip_ = found->first;
+        ++spoken_;
+        double stops = 0;
+        for (size_t i = 0; i + 1 < b.words.size(); ++i) if (b.words[i + 1] == ' ') stops += b.words[i] == ',' ? 1 : b.words[i] == '.' || b.words[i] == '!' || b.words[i] == '?' ? 3 : 0;
+        const double time = 0.92 * voice_->seconds;
+        if (stops > 0) gap_ = std::min(gaps, 0.35 * time / stops);
+        rate_ = double(b.words.size()) / std::max(0.2, time - gap_ * stops);
+    }
     // Does what takes no time, up to the next that does.
     void go() {
         for (; at_ < scene_->beats.size() && !takesTime(now()); ++at_) {
@@ -432,6 +480,7 @@ private:
         if (at_ >= scene_->beats.size()) { stop(); return; }
         clock_ = letters_ = rest_ = done_ = 0;
         sounded_ = 0;
+        hush();
         if (now().what != Scene::Beat::Say) return;
         const std::string& name = now().who;
         if (name != who_) {
@@ -442,6 +491,7 @@ private:
         }
         const Speaker* s = scenes().speaker(name);
         pitch_ = s ? s->pitch : 1;
+        talk(now());
     }
     static Round round(const Vec3& d) { return {std::atan2(d.y, d.x), std::hypot(d.x, d.y), d.z}; }
     static double wrapped(double a) { return std::remainder(a, 6.283185307179586); }

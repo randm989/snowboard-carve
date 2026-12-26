@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, letter, music, speak, volume } from './sound.js';
+import { answer, hear, around, letter, music, speak, tell, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -588,7 +588,7 @@ function draw(s, dt) {
   thinned.value.set(v[12], -v[11], v[13]);
   const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
   if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
-  others.update(dt, camera); cabin.update(camera); look.passSnow(sim, camera, dt);
+  others.update(dt, camera); cabin.update(camera); look.indoors = cabin.room.visible && cabin.whole.visible; look.passSnow(sim, camera, dt);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 
@@ -656,6 +656,7 @@ function advance(dt) {
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
+  tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }

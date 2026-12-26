@@ -2,6 +2,7 @@
 // stops at the cabin, the stone is picked up there, and it goes on without the teacher until the end. Run from the repository root.
 //   test_found          all of it
 //   test_found talk     and where everybody is, every 5 s
+#include "../core/GameUi.h"
 #include "../core/Missions.h"
 #include "../core/Pilot.h"
 #include <cstdio>
@@ -113,6 +114,30 @@ int main(int argc, char**) {
     CHECK(at >= 0, "there is a mission that finds something");
     if (at < 0) return 1;
     CHECK(Course(missions()[size_t(at)].course).cabin.there, "and its course has the cabin");
+    // The option is a surprise that this mission lets out.
+    // Whether the fourth row of Settings, Graphics turns ones on, as a player would find it. Without it that press lands on the first row.
+    const auto offers = [](const char* saved) {
+        const Course hill(CourseId::BunnyHill);
+        State state;
+        Tuning tune;
+        ui::RideView view;
+        view.state = &state; view.tune = &tune; view.course = &hill;
+        ui::GameUi menu;
+        menu.load(saved);
+        menu.startRide(1);
+        for (const char* key : {"Escape", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Enter", "Down", "Down", "Down", "Right"}) {
+            ui::MenuInput in;
+            in.keys = {key};
+            menu.update(in, view, 1.0 / 60);
+            menu.draw(view, 16.0 / 9);
+        }
+        return menu.ones(MissionView{});
+    };
+    CHECK(!offers("met=1\ntold=1\nmission.sidewinder=3\n"), "before it is passed no option speaks of ones");
+    CHECK(offers("met=1\ntold=1\nmission.clearing=1\n"), "after it the option is there");
+    ui::GameUi early;
+    early.load("drawn=0\n");
+    CHECK(!early.ones(MissionView{}), "and an old choice to move smoothly doesn't give it away");
     const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
     std::vector<Told> all(ways.size());
     std::vector<std::thread> riding;

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Beckon.h"
+#include "Cabin.h"
 #include "GameFramework/Actor.h"
 #include "Gusts.h"
 #include "Scenery.h"
@@ -16,6 +17,7 @@ class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USkyLightComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture2D;
 
 /**
@@ -58,6 +60,8 @@ public:
 	void AskHours(double InHours) { AskedHours = InHours; }
 	/** For filming: this time of day and no other, on a course whose light never changes too. */
 	void HoldHours(double InHours);
+	/** The cabin of the course, its stone at At with whoever stands in its light, and whether the picture is in the room. Call once a frame. */
+	void ShowCabin(const board::Course& Course, const board::Vec3& At, const std::vector<board::Vec4>& Near);
 	/** For RideMeasure.h: the picture without live shadows, or without ink. */
 	void ShowForMeasure(bool bShadows, bool bInk);
 	const board::Scenery& GetAround() const { return *Around; }
@@ -78,6 +82,8 @@ private:
 	void Shine(const board::Daylight& To);
 	void PassTime(float DeltaSeconds);
 	UInstancedStaticMeshComponent* AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places);
+	void AddCabin(const board::Course& Course);
+	void AddStand(const FTransform& Place);
 	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
 
 	TUniquePtr<board::Scenery> Around;
@@ -92,6 +98,8 @@ private:
 	bool bShadeOld = false; // the shade map was made for another level
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;
+	bool bIndoors = false;
+	double SnowClock = 0.0; // of the falling snow, which stands still where time does
 	double LiftSeconds = 0.0, LiftClock = 0.0;
 	bool bLiftRide = false;
 
@@ -109,6 +117,12 @@ private:
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
 	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> FarTrees; // by TreePlace::kind
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CabinShapes; // the room, the outside, the boards beside the door and the stone, made when first needed
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CabinParts; // of this course, in the same order, or none
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stand;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> StandPictures;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GemPaint;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StandPaint;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;

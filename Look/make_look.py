@@ -118,7 +118,8 @@ struct FInk
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
 	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
-""" + text("sky.hlsl") + text("ink.hlsl") + """
+	bool Marked(float2 u, float Mark) { return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
+""" + text("sky.hlsl") + text("ink.hlsl") + text("real.hlsl") + """
 };
 FInk K;
 K.gain = Gain;
@@ -128,7 +129,19 @@ if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
 dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon);
+float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon);
+// The stone in the cabin, and what it stands on: not ink while they are what they are (BoardSim/core/Gem.h). Nowhere else.
+[branch] if (Stone.w > 0.0 || Room.x > 0.0 || Stand.w > 0.0)
+{
+	float3 ahead = mul(float4(0.0, 0.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz, across = mul(float4(1.0, 0.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz, down = -mul(float4(0.0, 1.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz;
+	float3 view = ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * down, eye = Eye / 100.0;
+	float real = 0.0;
+	if (K.Marked(at, 1.0)) { real = Room.w; }
+	else if (K.Marked(at, 2.0)) { real = K.Reality(Noise, NoiseSampler, view * K.Depth(at) + eye - Stand.xyz, Stand.w); }
+	drawn = K.Shine(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, drawn, K.Scene(at), real, normalize(view), ahead, across, down, float4(Stone.xyz - eye, Stone.w), Room.x, Room.yz, Seconds,
+		float4(Near0.xyz - eye, Near0.w), float4(Near1.xyz - eye, Near1.w), float4(Near2.xyz - eye, Near2.w), float4(Near3.xyz - eye, Near3.w), float4(Near4.xyz - eye, Near4.w), float4(Near5.xyz - eye, Near5.w));
+}
+return drawn;
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -147,7 +160,13 @@ out = shader(ink, INK, F3,
              Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
              Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
-             # Wired only so that the material is given these two pictures to read.
+             # The stone and how strongly it shines, where its stand is not ink and how far round, and who stands in the light, all in
+             # metres. Room: how dark it is in there, the way the front of the cabin looks, and 1 where the stone is not ink. AScenery sets them.
+             Eye=node(ink, "CameraPositionWS"),
+             **{name: (node(ink, "VectorParameter", parameter_name=name, default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA") for name in ["Stone", "Stand", "Room"] + [f"Near{k}" for k in range(6)]},
+             Marks=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL), "Color"),
+             MarksFar=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_DEPTH), "Color"),
+             # Wired only so that the material is given these pictures to read.
              Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
@@ -322,13 +341,14 @@ struct FFlakes
 };
 FFlakes K;
 float id = round(Number.x);
-float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed);
+float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed, Pace);
 float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from));
 """
 where = node(flakes, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 corner, number = node(flakes, "TextureCoordinate", coordinate_index=0), node(flakes, "TextureCoordinate", coordinate_index=1)
 flake = dict(Number=number, Eye=node(flakes, "VectorParameter", parameter_name="Eye"), EyeSpeed=node(flakes, "VectorParameter", parameter_name="EyeSpeed"),
-             Seconds=node(flakes, "Time"), Snowfall=node(flakes, "ScalarParameter", parameter_name="Snowfall", default_value=0.0))
+             # A clock of its own, which stands still where time does: BoardSim/core/Stillness.h.
+             Seconds=node(flakes, "ScalarParameter", parameter_name="Clock", default_value=0.0), Pace=node(flakes, "ScalarParameter", parameter_name="Pace", default_value=1.0), Snowfall=node(flakes, "ScalarParameter", parameter_name="Snowfall", default_value=0.0))
 moved = shader(flakes, FLAKES + """
 float3 toward = normalize(from);
 float3 along = normalize(drift - toward * dot(drift, toward) + float3(0.0, 0.0, 0.0001));
@@ -339,6 +359,52 @@ edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
 edit.connect_material_property(shader(flakes, FLAKES + "return look.z;", F1, **flake), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(shader(flakes, FLAKES + "return look.w * smoothstep(1.0, 0.6, length(Corner));", F1, Corner=corner, **flake), "", P.MP_OPACITY)
 finish(flakes)
+
+# ---------- the stone in the cabin and what it stands on, which are not ink: Look/real.hlsl. They give the light that comes from
+# them as it is, and M_Ink leaves it so. Metres on the simulation's axes, as everywhere there.
+REAL = """
+#undef TEX
+#undef TEXARGS
+#undef NOISE
+#undef DEPTH
+#define TEX Texture2D noiseT, SamplerState noiseS
+#define TEXARGS noiseT, noiseS
+#define NOISE(u) noiseT.SampleLevel(noiseS, u, 0)
+#define DEPTH(u) 1.0
+struct FReal
+{
+""" + text("real.hlsl") + """
+	float3 Turn(float a, float3 v) { return float3(v.x * cos(a) - v.y * sin(a), v.x * sin(a) + v.y * cos(a), v.z); }
+};
+FReal K;
+float3 p = Where / 100.0, d = normalize(Where - Eye), n = normalize(Up);
+"""
+
+
+def real(owner, code, **inputs):
+    out = shader(owner, REAL + code, F3, Where=node(owner, "WorldPosition"), Eye=node(owner, "CameraPositionWS"), Up=node(owner, "VertexNormalWS"), Seconds=node(owner, "Time"),
+                 Noise=node(owner, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
+                 **{name: (node(owner, "VectorParameter", parameter_name=name, default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA") for name in ("Stone", "Stand")}, **inputs)
+    edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
+    finish(owner)
+
+
+gem = material("M_Gem", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+real(gem, """
+if (Real < 0.5) { return K.GemInk(n); }
+return K.GemColour(K.Turn(-Turned, p - Stone.xyz), K.Turn(-Turned, n), K.Turn(-Turned, d), Stone.w, Seconds);""",
+     Real=node(gem, "ScalarParameter", parameter_name="Real", default_value=0.0), Turned=node(gem, "ScalarParameter", parameter_name="Turned", default_value=0.0))
+stone = material("M_Stand", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+real(stone, """
+float3 paint = pow(Color, 2.2), bump = Bumps * 2.0 - 1.0;
+bump.y = -bump.y;
+float3 bent = K.Bumped(n, bump, ddx(p), ddy(p), ddx(Spot), ddy(Spot));
+float k = K.Reality(Noise, NoiseSampler, p - Stand.xyz, Stand.w);
+float3 inked = K.StoneInk(normalize(lerp(n, bent, 0.6)), paint);
+if (k <= 0.0) { return inked; }
+return lerp(inked, K.StoneColour(Noise, NoiseSampler, p - Stone.xyz, bent, d, paint, Rough, Stone.w, Seconds), k);""",
+     Spot=node(stone, "TextureCoordinate", coordinate_index=0),
+     **{name: (node(stone, "TextureSampleParameter2D", parameter_name=name, texture=noise, sampler_type=LINEAR), pin) for name, pin in (("Color", "RGB"), ("Bumps", "RGB"), ("Rough", "G"))})
 
 
 def matte(owner, source, out, bends=True):
