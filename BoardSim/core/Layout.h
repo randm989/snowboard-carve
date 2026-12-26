@@ -11,7 +11,7 @@ namespace board {
 
 // A shape standing on the hill, over the rectangle x0..x1, y0..y1.
 struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail } kind;
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder } kind;  // Scenery.h draws trunks and boulders
     double x0, x1, y0, y1;
     double height;  // at its highest, above the hill
     Surface surface;
@@ -87,6 +87,20 @@ struct Rollers { double x0; int count; double spacing, height; };
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound { double x, y, length, width, height; };
+// A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
+// `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
+struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
+// A band of rock across part of a run: over `run` metres the snow comes out level, then drops off a face `height` high.
+// It gets lower toward both ends, where a rider can go round it.
+struct Ledge {
+    double x, y0, y1, height, run = 14;
+    double face() const { return 0.35 + 0.22 * height; }  // how far the face reaches down the hill
+    double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x); }
+    double tall(double y) const {  // the face at y
+        const double in = std::min(y - y0, y1 - y) / 3.5, t = std::max(0.0, std::min(1.0, in));
+        return height * t * t * (3 - 2 * t);
+    }
+};
 // A tabletop jump built into the hill: a curved run up from x0 to the lip, a flat deck, then a
 // landing that falls away from the knuckle to the foot, where it is the hill again.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
@@ -202,6 +216,8 @@ struct Layout {
     std::vector<Rollers> rollers;
     std::vector<Patch> patches;
     std::vector<Mound> mounds;
+    std::vector<Moguls> moguls;
+    std::vector<Ledge> ledges;
     std::vector<Table> tables;
     std::vector<Pipe> pipes;
     std::vector<Feature> features;
@@ -219,6 +235,29 @@ struct Layout {
     }
     // One solid tree, for places where the woods must have one.
     void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }
+
+    // One solid rock that stands out of the snow, `size` from its middle to its side.
+    void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }
+
+    // A cliff with a rock standing at each end, so that a rider sees from above where it begins and where the way round is.
+    void cliff(double x, double y0, double y1, double height, double run = 13) {
+        ledges.push_back({x, y0, y1, height, run});
+        boulder(ledges.back().lip(y0) - 0.5, y0 - 0.2, 0.55 + 0.2 * height);
+        boulder(ledges.back().lip(y1) - 0.5, y1 + 0.2, 0.55 + 0.2 * height);
+    }
+    // Trees close along both sides of the line, two deep, where a run has only just been cut or never was.
+    void hem(double x0, double x1, double apart = 3.6) {
+        int i = 0;
+        for (double x = x0; x < x1; x += apart, ++i)
+            for (int out : {-1, 1}) for (int row : {0, 1}) {
+                const double u = std::sin(12.9 * i + 5.3 * out + 7.7 * row), at = x + 1.3 * u, y = line(at) + out * (half(at) + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + out + 3 * row));
+                bool open = std::fabs(y) < side - 3;
+                for (const Way& w : ways) open = open && !(at > w.x0 - 2 && at < w.x1 + 4 && std::fabs(y - w.line(at)) < w.half(at) + 0.8);
+                for (const Feature& f : features) open = open && !(at > f.x0 - 0.9 && at < f.x1 + 0.9 && y > f.y0 - 0.9 && y < f.y1 + 0.9);
+                for (const Ledge& e : ledges) open = open && !(std::fabs(at - e.x) < 3 && y > e.y0 && y < e.y1);
+                if (open && !(row && u > 0.5)) tree(at, y);
+            }
+    }
 
     // Park pieces. x is the lip of a jump or the near end of a box.
     void box(double x, double y, double len, double width, double h) {

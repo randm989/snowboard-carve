@@ -410,9 +410,10 @@ private:
 
     void teach(const State& s, Riders& riders, double dt) {
         if (stage_ == Chair) {
-            // Up out of the chair and away from it, and then to where everybody stands.
-            off_ = s.chair >= 0 ? 0 : off_ + dt;
-            if (off_ > 1.5) go(Hill);
+            // Up out of the chair, and to where everybody stands. The lift slides them off for 1.4 s, and the paper is down by
+            // then, so the player is never given the ride for a moment only to lose it again.
+            off_ = s.seated ? 0 : off_ + dt;
+            if (off_ > 0.8) go(Hill);
         } else {
             const double left = levelOf(mission_.course).layout().length - s.pos.x;
             if (left < 0) over_ = true;

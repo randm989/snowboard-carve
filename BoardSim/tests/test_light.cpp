@@ -123,7 +123,8 @@ int main() {
     double longest = 0;
     int widest = 0;
     bool same = true;
-    for (int id = 0; id < levelCount; ++id) {
+    for (const Level& level : levels) {
+        const int id = int(level.id);
         const Course course{CourseId(id)};
         if (course.mountain) continue;
         const Scenery s(course);

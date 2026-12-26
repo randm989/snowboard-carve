@@ -13,8 +13,11 @@
 #include "levels/FallingLeaf.h"
 #include "levels/Folding.h"
 #include "levels/Frost.h"
+#include "levels/GoatPath.h"
 #include "levels/Gully.h"
 #include "levels/Impossible.h"
+#include "levels/Keyhole.h"
+#include "levels/Knuckles.h"
 #include "levels/LongCarve.h"
 #include "levels/LongWay.h"
 #include "levels/OpenMountain.h"
@@ -29,7 +32,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -58,13 +61,16 @@ inline constexpr Level levels[] = {
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
     {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park},
-    {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::DoubleBlack},
+    {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::Blue},
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Black},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
+    {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black},
+    {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black},
+    {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A steep face, a chute barely wider than your board is long, and one cliff you can't go around.", levels_::keyhole, Rating::DoubleBlack},
     {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of mellow turns, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
-    {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Black},
+    {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up, flips over and rolls into a tube. You ride all of it.", levels_::folding, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
@@ -286,6 +292,8 @@ public:
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
             if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
+        for (const Moguls& m : l_.moguls) z += stands(m, x, y);
+        for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
@@ -317,6 +325,7 @@ public:
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
+    const std::vector<Ledge>& ledges() const { return l_.ledges; }
     // Steepness along the line without banks and bumps, degrees.
     double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
 
@@ -389,6 +398,7 @@ public:
         }
         if (const double k = dugAt(x, y).packed; k > 0) s = mix(s, surfaces::groomed, k);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
+        for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
         return s;
     }
 
@@ -420,7 +430,15 @@ public:
     }
 
     // How strongly to draw snow that others have packed, 0..1.
-    double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : dugAt(x, y).packed; }
+    double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
+    // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
+    double troughAt(double x, double y) const {
+        for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, y); up > 0) {
+            const double in = ease(std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5}));
+            return in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
+        }
+        return 0;
+    }
     // How icy the hill is, 0..1, for drawing.
     double iceAt(double x, double y) const {
         if (mountain) return mountain->iceAt(x, y);
@@ -557,6 +575,18 @@ private:
         const double u = (x - t.x0) / (t.lip - t.x0), along = u < 1 ? u * u : 1 - ease((x - t.knuckle) / (t.foot - t.knuckle));
         return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / t.side));
     }
+    static double stands(const Moguls& m, double x, double y) {
+        const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});
+        if (in <= 0) return 0;
+        // Skiers cut them one turn at a time, so no row is quite straight.
+        const double u = (x + 0.9 * std::sin(0.37 * y + 0.05 * x)) / m.along, v = (y + 0.6 * std::sin(0.21 * x)) / m.across;
+        return m.height * ease(in) * (0.5 + 0.5 * std::cos(pi * (u + v)) * std::cos(pi * (u - v)));
+    }
+    static double stands(const Ledge& e, double x, double y) {
+        if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - 2 || x > e.x + e.face() + 2) return 0;
+        const double past = x - e.lip(y);
+        return e.tall(y) * (past < 0 ? ease(1 + past / e.run) : 1 - ease(past / e.face()));
+    }
     static double stands(const Pipe& p, double x, double y) {
         if (x <= p.x0 || x >= p.x1) return 0;
         const double steep = p.steep * ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
@@ -605,6 +635,10 @@ private:
             return f.height * (1 - 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)));
         }
         case Feature::Trunk: return f.height;
+        case Feature::Boulder: {
+            const double v = (y - f.y0) / (f.y1 - f.y0);
+            return (u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5) < 0.25 ? f.height : 0;
+        }
         case Feature::Rail: {
             const double off = std::max(0.0, std::fabs(y - (f.y0 + f.y1) / 2) - f.bar / 2);
             return f.height - 0.5 * off * off;
@@ -626,6 +660,7 @@ private:
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
+                if (kind > 1 - trees && std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; })) continue;
                 if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
                 else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
             }

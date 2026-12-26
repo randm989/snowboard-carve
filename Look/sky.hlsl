@@ -3,28 +3,8 @@
 // Shared like ink.hlsl, which includes this text above itself. Every lookup goes a whole number of
 // times round the horizon, so there is no seam.
 
-// One range of hills. at: once round the horizon in 0..1, and the slope of the view (up is positive).
-// base and tall: the crest's lowest slope and how far it rises above that. Returns ink, and how much
-// of the pixel the range covers.
-float2 Ridge(TEX, float2 at, float turns, float row, float base, float tall, float dark, float foot, float fringe)
-{
-	float big = NOISE(float2(at.x * turns, row)).r;
-	float4 rough = NOISE(float2(at.x * turns * 5.0, row + 0.37));
-	float crest = base + tall * (big * big * lerp(big, 1.0, 0.3) * 1.1 + 0.30 * (0.5 - abs(rough.r - 0.5)));
-	// A fringe of firs: spikes of uneven height, thinning out in places.
-	float spike = abs(frac(at.x * 620.0 + rough.b * 0.6) - 0.5) * 2.0;
-	crest += fringe * (1.0 - spike) * saturate(rough.b * 2.2 - 0.5) * saturate(big * 3.0 - 0.6);
-
-	float under = crest - at.y;
-	// Dry strokes run down off the crest, leaning one way and then the other.
-	float stroke = NOISE(float2(at.x * 11.0 + 4.0 * (big - 0.5) * at.y, at.y * 1.3 + row)).g;
-	float body = exp(-max(under, 0.0) / foot);
-	float ink = dark * body * (0.22 + 0.75 * smoothstep(0.55, 0.95, stroke) * smoothstep(0.35, 0.75, rough.g) * smoothstep(0.25, 0.7, big) + 0.30 * smoothstep(0.55, 0.9, rough.r));
-	ink += dark * 0.6 * smoothstep(0.0045, 0.0, under) * smoothstep(0.30, 0.65, rough.r); // the brush line, broken
-	return float2(saturate(ink), smoothstep(-0.0012, 0.0012, under));
-}
-
-// Great mountains with a lit and a shaded face. at, base and tall: as for Ridge. count: how many stand round the horizon.
+// Great mountains with a lit and a shaded face. at, base and tall: at is once round the horizon in 0..1, and the slope of the view (up is positive);
+// base and tall are the crest's lowest slope and how far it rises above that. count: how many stand round the horizon.
 // sun: where it stands, once round the horizon in 0..1. fade: how far below the crest they are lost in mist.
 float2 Peaks(TEX, float2 at, float count, float row, float base, float tall, float sun, float dark, float fade)
 {
@@ -54,6 +34,69 @@ float2 Peaks(TEX, float2 at, float count, float row, float base, float tall, flo
 	ink *= exp(-max(under, 0.0) / fade);
 	ink += 0.55 * smoothstep(0.0045, 0.0, under) * smoothstep(0.25, 0.55, fine.r);
 	return float2(saturate(ink * dark), smoothstep(-0.0012, 0.0012, under));
+}
+
+// The valley far below: forest with clearings, a lake, and mist where the mountains rise. at: the bearing, once round in 0..1, and
+// the slope of the view. way: the bearing as a direction. Returns ink, and how much of the pixel the floor covers.
+float2 Valley(TEX, float2 at, float2 way, float fall, float turned, float clear)
+{
+	float edge = 0.012 + 0.018 * (NOISE(float2(at.x * 3.0, turned + 0.31)).r - 0.5);
+	float under = edge - at.y;
+	if (under <= 0.0) { return float2(0.0, 0.0); }
+	// Where the look meets the floor, in heights of the eye above it.
+	float away = 1.0 / (under + 0.018);
+	float2 spot = way * away;
+	spot += 0.9 * (NOISE(float2(at.x * 60.0, turned)).r - 0.5) * way; // tips along the far edge of every wood
+	float woods = NOISE(spot * 0.021 + turned).r + 0.35 * (NOISE(spot * 0.09 + turned).r - 0.5);
+	float forest = smoothstep(0.40, 0.50, woods);
+	// The trees' tips: a fine upright grain that grows toward the eye.
+	float grain = NOISE(float2(at.x * 40.0, turned + at.y * 9.0)).r;
+	float ink = forest * (0.42 + 0.30 * smoothstep(0.35, 0.7, grain)) + 0.05;
+	// A lake, long and dark, with bare ice along its shore and light lying across it.
+	float2 lake = float2(frac(at.x - (turned > 0.5 ? 0.022 : -0.022) + 0.5) - 0.5, at.y + 0.40 * fall) / float2(0.050, 0.12 * fall + 0.004);
+	float shore = 1.0 - length(lake) + 0.55 * (NOISE(float2(at.x * 9.0, turned + at.y * 3.0)).r - 0.5);
+	float water = 0.26 + 0.14 * lake.y + 0.16 * smoothstep(0.55, 0.62, NOISE(float2(at.x * 4.0, at.y * 30.0)).r);
+	ink = lerp(ink, 0.0, smoothstep(-0.30, -0.22, shore));
+	ink = lerp(ink, water, smoothstep(0.0, 0.05, shore)) + 0.45 * smoothstep(0.06, 0.0, abs(shore - 0.03));
+	ink *= clear * smoothstep(0.0, 0.055, under) * 0.85; // mist lies along the far side
+	return float2(saturate(ink), smoothstep(0.0, 0.010, under));
+}
+
+// The mountain the run comes down. Uphill it fills the view up to its top, across the run it is level, and downhill it falls away
+// below the valley. Returns ink, and how much of the pixel it covers.
+float2 Mountainside(TEX, float2 at, float down, float fall, float turned, float clear)
+{
+	float up = smoothstep(0.05, -0.80, down);
+	float top = frac(at.x + 0.05 * sin(turned * 40.0)) - 0.5; // one summit, a little to one side
+	float big = NOISE(float2(at.x * 3.0, turned + 0.17)).r;
+	float4 rough = NOISE(float2(at.x * 17.0, turned + 0.57));
+	float crest = -down * fall * 1.05 - 0.02 + up * (0.10 + 0.20 * exp(-top * top * 60.0) + 0.05 * (big - 0.5)) + 0.006 * (rough.r - 0.5);
+	float under = crest - at.y;
+	if (under < -0.0012) { return float2(0.0, 0.0); }
+	// Firs stand on it in woods with open snow between, thick low down and none near the top. Each is a dab in a cell of its
+	// own, in three layers of different sizes laid over each other, so that no rows show.
+	float high = smoothstep(0.11, 0.01, under) * up;
+	float wood = NOISE(float2(at.x * 11.0, turned + under * 1.6)).r, edge = NOISE(float2(at.x * 47.0, turned + under * 7.0)).r;
+	float thick = saturate(7.0 * (wood + 0.45 * (edge - 0.5) - 0.42)) * (1.0 - high);
+	float dab = 0.0;
+	for (int k = 0; k < 3; ++k)
+	{
+		float across = 430.0 + 170.0 * float(k);
+		float2 cell = float2(at.x * across, under * (50.0 + 19.0 * float(k)));
+		float column = floor(cell.x), turn = column - across * floor(column / across);
+		cell.y += 7.0 * frac(sin(turn * 12.99 + float(k) * 5.1) * 437.585);
+		float row = floor(cell.y);
+		float3 luck = frac(sin(float3(turn * 12.99 + row * 78.23, turn * 39.35 + row * 11.14, turn * 73.16 + row * 52.24) + turned * 7.0 + float(k) * 3.7) * 437.585);
+		float2 f = float2(cell.x - column, cell.y - row);
+		float tall = 0.45 + 0.45 * luck.y, from = (1.0 - tall) * luck.z, wide = 0.34 * tall * saturate((f.y - from) / tall);
+		float one = smoothstep(wide, wide - 0.14, abs(f.x - 0.32 - 0.36 * luck.z)) * step(from, f.y) * step(f.y, from + tall);
+		dab = max(dab, one * step(luck.x, thick * 0.85) * (0.65 + 0.35 * luck.y));
+	}
+	// Rock shows near the top, in strokes that run down the slope.
+	float rock = NOISE(float2(at.x * 24.0 + under * 0.7, turned + under * 1.3)).r;
+	float ink = max(0.66 * dab, 0.13 * thick) + 0.20 * high * smoothstep(0.55, 0.66, rock) + 0.07 * smoothstep(0.35, 0.65, big);
+	ink += 0.50 * smoothstep(0.0045, 0.0, under) * smoothstep(0.25, 0.55, rough.g);
+	return float2(saturate(ink * lerp(0.25, 1.0, clear)), smoothstep(-0.0012, 0.0012, under));
 }
 
 // The sun's size in the sky, far larger than life. It grows as it sinks.
@@ -91,8 +134,9 @@ float4 SunPaint(TEX, float3 dir, float3 toSun, float mist, float night, float op
 // dir: the way the pixel looks. toSun: at the sun as it is painted. Both of length 1, x down the hill, y right, z up.
 // mist hides the ranges from the far one forward, wash is how much ink the sky takes, both 0 to 1.
 // turned: how far round the ranges are turned, 0 to 1, so that each run looks out on another part of them.
+// fall: how steeply the run goes down, as height over length. All that is painted below eye level hangs on it.
 // Returns ink from 0 to 1, and how much open sky is left here in front of the ranges.
-float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float seconds, float turned)
+float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float seconds, float turned, float fall)
 {
 	float level = max(length(dir.xy), 0.05);
 	float2 at = float2(atan2(dir.y, dir.x) / 6.2831853, dir.z / level);
@@ -117,23 +161,25 @@ float2 SkyInk(TEX, float3 dir, float3 toSun, float mist, float wash, float secon
 	// Ranges from far to near. Mist takes the far ones first.
 	float clear = 1.0 - mist;
 	float glare = 1.0 - 0.55 * halo;
-	// The great range stands high to the sides and low ahead, where the valley opens and the sun hangs.
-	float beside = smoothstep(0.80, 0.10, dir.x / level), sun = atan2(toSun.y, toSun.x) / 6.2831853 + turned;
+	// Downhill the land opens: the valley floor lies far below, and the ranges stand up from its far side. They are lower
+	// round the sun, which hangs over a pass. Uphill there is only the mountain this run comes down, so they end at its flanks.
+	float down = dir.x / level, about = at.x, sun = atan2(toSun.y, toSun.x) / 6.2831853;
+	float2 r;
 	at.x += turned;
-	float2 r = Peaks(TEXARGS, at, 10.0, 0.13, -0.05, lerp(0.160, 0.560, beside), sun, 0.50 * clear * glare, 0.30);
-	ink = lerp(ink, r.x, r.y * saturate(clear * 2.0));
-	open *= 1.0 - r.y * saturate(clear * 2.0);
-	r = Peaks(TEXARGS, at, 16.0, 0.43, -0.08, lerp(0.120, 0.330, beside), sun, 0.80 * clear * glare, 0.17);
-	ink = lerp(ink, r.x, r.y * saturate(clear * 3.0));
-	open *= 1.0 - r.y * saturate(clear * 3.0);
-	r = Ridge(TEXARGS, at, 2.0, 0.71, -0.110, 0.060, 0.62 * lerp(clear, 1.0, 0.15) * glare, 0.018, 0.004);
-	ink = lerp(ink, r.x, r.y);
-	open *= 1.0 - r.y;
-
-	// The valley floor: bare, with a river wandering across it and mist lying in it.
-	float river = -0.150 + 0.022 * sin(at.x * 6.2831853 * 5.0) + 0.05 * (NOISE(float2(at.x * 3.0, 0.9)).r - 0.5);
-	float bank = abs(at.y - river);
-	ink = max(ink, 0.26 * clear * smoothstep(0.0035, 0.0015, bank) * smoothstep(0.35, 0.6, wet));
-	r = Ridge(TEXARGS, at, 3.0, 0.23, -0.170, 0.050, 0.75 * lerp(clear, 1.0, 0.25), 0.028, 0.008);
+	if (down > -0.4)
+	{
+		float pass = frac(about - sun + 0.5) - 0.5, there = smoothstep(-0.40, 0.10, down);
+		float high = there * lerp(0.62, 0.36, smoothstep(0.05, 0.90, down)) * (1.0 - 0.60 * exp(-pass * pass * 200.0));
+		r = Peaks(TEXARGS, at, 10.0, 0.13, -0.03, high, sun + turned, 0.50 * clear * glare, 0.30);
+		ink = lerp(ink, r.x, r.y * saturate(clear * 2.0));
+		open *= 1.0 - r.y * saturate(clear * 2.0);
+		r = Peaks(TEXARGS, at, 16.0, 0.43, -0.05, 0.62 * high, sun + turned, 0.80 * clear * glare, 0.17);
+		ink = lerp(ink, r.x, r.y * saturate(clear * 3.0));
+		open *= 1.0 - r.y * saturate(clear * 3.0);
+		r = Valley(TEXARGS, float2(about, at.y), dir.xy / level, fall, turned, clear);
+		ink = lerp(ink, r.x, r.y);
+		open *= 1.0 - r.y;
+	}
+	r = Mountainside(TEXARGS, float2(about, at.y), down, fall, turned, clear);
 	return float2(lerp(ink, r.x, r.y), open * (1.0 - r.y));
 }

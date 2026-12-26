@@ -452,7 +452,7 @@ EXPORT(lightFor) int suits(int id) { return lightFor(CourseId(id)); }
 EXPORT(daylightCount) int lightCount() { return daylightCount; }
 static double* tell(const Daylight& d) {  // toward the sun, then sun share, facing, sky, mist, wash, snowfall, night, toward the painted sun
     const Vec3 to = d.toSun(), painted = d.paintedSun();
-    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), course ? course->fold.mist(d.mist) : d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z, scenery ? scenery->turned() : 0};
+    const double v[] = {to.x, to.y, to.z, d.sun, d.facing(), d.sky(), course ? course->fold.mist(d.mist) : d.mist, d.wash, d.snowfall, d.night, painted.x, painted.y, painted.z, scenery ? scenery->turned() : 0, scenery ? scenery->fall() : 0.15};
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
