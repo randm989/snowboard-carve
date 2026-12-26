@@ -4,6 +4,8 @@
 // or with "lower 2" only the runs there and the lines of the second area in Areas.h.
 // To change only the country beyond the ridges, give it a file with just the valley's twelve trails, as
 // 03cd51f had, and "beyond": the valley's snow then stays exactly as it is.
+// Whatever it makes, only the lines named in kept::lines stay open. After a change to that list, "trim" closes the ones that
+// left it. One that comes back has to be found again.
 #include "../core/TrailRider.h"
 #include <chrono>
 #include <cstdio>
@@ -50,7 +52,18 @@ int main(int argc, char** argv) {
     const char* falls[] = {"stood", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     Mountain m;
     size_t first = 0;
-    if (argc > 2 && std::string(argv[2]) == "beyond") {
+    if (argc > 2 && std::string(argv[2]) == "trim") {
+        std::vector<uint8_t> data(1 << 26);
+        FILE* f = std::fopen(argv[1], "rb");
+        data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
+        if (f) std::fclose(f);
+        if (!m.load(data.data(), data.size())) { std::printf("no mountain in %s\n", argv[1]); return 1; }
+        m.trim();
+        const std::vector<uint8_t> out = m.save();
+        if (FILE* to = std::fopen(argv[1], "wb")) { std::fwrite(out.data(), 1, out.size(), to); std::fclose(to); }
+        std::printf("%zu trails stay, %zu grown over, %.1f MB\n", m.trails.size(), m.former.size(), double(out.size()) / 1e6);
+        return 0;
+    } else if (argc > 2 && std::string(argv[2]) == "beyond") {
         std::vector<uint8_t> data(1 << 25);
         FILE* f = std::fopen(argv[1], "rb");
         data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
@@ -65,6 +78,8 @@ int main(int argc, char** argv) {
         data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
         if (f) std::fclose(f);
         if (!m.load(data.data(), data.size())) { std::printf("no mountain in %s\n", argv[1]); return 1; }
+        m.trails.insert(m.trails.end(), m.former.begin(), m.former.end());  // to be planned around, though the upper ones have lost their tracks
+        m.former.clear();
         m.forgetLower();
         first = m.trails.size();
         lower(m, argc > 3 ? std::atoi(argv[3]) : 0);
@@ -104,6 +119,7 @@ int main(int argc, char** argv) {
     slump(3);
     m.clearCarved();
     for (const Trail& t : fresh) if (t.riders) { std::printf("%-14s", t.name.c_str()); show("final", t, ride(m, t, 0, 1, false)); }
+    m.trim();
     const std::vector<uint8_t> out = m.save();
     if (argc > 1) if (FILE* f = std::fopen(argv[1], "wb")) { std::fwrite(out.data(), 1, out.size(), f); std::fclose(f); }
     std::printf("%zu worn tiles, %.1f MB, %.1f s in all\n", m.wear.tileCount(), double(out.size()) / 1e6, clock());

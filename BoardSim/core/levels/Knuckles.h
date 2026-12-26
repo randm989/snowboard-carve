@@ -1,0 +1,34 @@
+// Riding moguls: a field of them to learn on, trees standing among smaller ones, then a steeper field with bigger bumps.
+// They are 3.5 to 4 m apart on 22 to 26 degrees, as on real runs.
+#pragma once
+#include "../Layout.h"
+
+namespace board::levels_ {
+
+inline Layout knuckles() {
+    Layout l;
+    l.length = 640;
+    l.pitch = {{0, 9}, {50, 14}, {80, 21}, {215, 22}, {250, 11}, {290, 13}, {320, 18}, {390, 18}, {420, 10}, {450, 14}, {475, 26}, {575, 26}, {608, 10}, {640, 8}};
+    l.line = {{0, 0}, {60, 0}, {130, 5}, {200, -4}, {260, 0}, {294, 4}, {326, -4}, {358, 4}, {390, -3}, {420, 0}, {480, -4}, {540, 4}, {600, 0}};
+    l.half = {{0, 14}, {60, 13}, {215, 13}, {260, 11}, {390, 11}, {430, 12}, {580, 12}, {620, 18}};
+    l.woods = {{0, 0.5}, {60, 0.9}, {590, 0.9}, {625, 0.3}};
+    l.snow = mix(surfaces::groomed, surfaces::medium, 0.35);
+    l.besides = 1;
+    l.beside = surfaces::medium;
+    l.moguls = {{66, 226, -13, 15, 7.0, 4.0, 0.6}, {282, 400, -14, 14, 7.5, 4.2, 0.45}, {462, 586, -15, 15, 7.0, 4.0, 0.8}};
+    for (auto [x, y] : {std::pair{288.0, -2.0}, {296, 13}, {304, -8.5}, {318, 3}, {328, -11.5}, {336, 9}, {349, -1.5}, {358, 12.5}, {366, -7}, {379, 4.5}, {388, -11}, {396, 7}}) l.tree(x, y);
+    l.boulder(176, 13.5, 1.2); l.boulder(240, -9, 1.1); l.boulder(508, -13, 1.3); l.boulder(552, 11.5, 1.1);
+    // One rock pokes out of each field.
+    l.boulder(128, -4.5, 0.8); l.boulder(530, 5.5, 0.9);
+    l.hem(64, 600, 4.2);
+    l.sections = {{0, "Bumps ahead", "Moguls. Go slow and turn on every one."},
+                  {60, "First field", "Turn on the tops, slide down the backs. Knees loose."},
+                  {240, "Breather", "Catch your breath. Trees next."},
+                  {276, "Bumps and trees", "Same thing, just don't hit a tree."},
+                  {430, "Look down there", "Steeper, and the bumps are bigger. Speed's the enemy.", "Steeper, and the bumps are bigger. Turn a lot."},
+                  {590, "Runout", "Shake your legs out."}};
+    l.wander({{0, 0}, {80, 0}, {270, -26}, {450, 12}, {640, -25}}, 0.9, 0);
+    return l;
+}
+
+}  // namespace board::levels_

@@ -56,6 +56,13 @@ public:
 	static UMaterialInterface* Material(ELook Look, UObject* Outer);
 	static void Paint(UMeshComponent* Mesh, ELook Look);
 
+	/**
+	 * Finishes every shader of the materials before anything is drawn with them. Played from the project files, Unreal
+	 * makes one only when a picture first needs it, and then builds again every mesh with that material: on a long
+	 * hill two pictures of 50 to 80 ms in the middle of a ride. A packaged game has them all already.
+	 */
+	static void Prepare();
+
 	/** One of the engine's basic shapes, each 100 cm across at scale 1. */
 	static UStaticMesh* Shape(const TCHAR* Name);
 };

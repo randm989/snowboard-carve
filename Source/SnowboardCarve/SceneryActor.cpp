@@ -182,6 +182,15 @@ void AScenery::PassTime(float DeltaSeconds)
 	}
 }
 
+void AScenery::HoldHours(double InHours)
+{
+	AskedHours = InHours;
+	bDayGoesBy = true;
+	LightWait = 0.0f;
+	PassTime(0.0f);
+	bShadeOld = true;
+}
+
 void AScenery::SetDaylight(int32 Number)
 {
 	bDayGoesBy = false;
@@ -207,6 +216,8 @@ void AScenery::Shine(const board::Daylight& To)
 		Ink->SetVectorParameterValue(TEXT("ToSun"), FLinearColor(FVector(Seen.x, Seen.y, Seen.z)));
 		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Around ? Around->mist(Day.mist) : Day.mist));
+		Ink->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Around ? Around->turned() : 0.0));
+		Ink->SetScalarParameterValue(TEXT("Fall"), static_cast<float>(Around ? Around->fall() : 0.15));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
 	}
 	if (Bulbs)
@@ -392,14 +403,22 @@ void AScenery::AddShapes(bool bLive)
 		}
 		if (!Places.IsEmpty())
 		{
-			AddCopies(Shapes[Kind], Places)->SetCastShadow(bLive);
+			UInstancedStaticMeshComponent* Copies = AddCopies(Shapes[Kind], Places);
+			Copies->SetCastShadow(bLive);
+			if (Kind == board::Scenery::WhiteTree)
+			{
+				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
+			}
 		}
+	}
+	if (!Around->cable.vertices.empty())
+	{
+		AddSurface(Around->cable, Material);
 	}
 	if (Around->chairCount() == 0) // no lift
 	{
 		return;
 	}
-	AddSurface(Around->cable, Material);
 
 	if (!FarChair)
 	{
@@ -618,7 +637,7 @@ void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 	}
 	if (Ink)
 	{
-		const board::Turned Lies = Fold.felt(X, Y).lies;
+		const board::Turned Lies = Fold.empty() ? board::Turned{} : Fold.felt(X, Y).lies;
 		Ink->SetVectorParameterValue(TEXT("Lies"), bBent ? FLinearColor(static_cast<float>(Lies.v.x), static_cast<float>(Lies.v.y), static_cast<float>(Lies.v.z), static_cast<float>(Lies.w)) : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 }

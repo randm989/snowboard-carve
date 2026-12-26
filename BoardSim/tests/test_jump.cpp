@@ -87,6 +87,32 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
     return a;
 }
 
+// Off the last jump of the big park, doing something from the lip on. How far the board is off the landing's own tilt as it
+// comes down, nose up positive, and how the ride goes on for a second.
+struct Kick { double air = 0, off = 0, turned = 0, back = 0, strain = 0; Fall fall = Fall::None; };
+template <class F> static Kick kick(double speed, bool moves, F what) {
+    static const Course park(CourseId::BigPark);
+    constexpr double lip = 256;
+    BoardSim b;
+    Trials trials; trials.on[Trials::Air] = moves; trials.ride(b.tune);
+    const Ground g = park.sample(lip - 6, 8);
+    b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+    Kick k;
+    int down = 0;
+    for (int i = 0; i < 1200 && b.s.fall == Fall::None && down < 120; ++i) {
+        Input in;
+        const bool flies = b.s.airborne && b.s.airTime > 0.05;
+        if (!down && b.s.pos.x > lip) in = what(b.s);
+        const Vec3 was = b.s.heading;
+        b.step(in, park.beneath(b.s.pos), park, DT);
+        if (flies && b.s.airborne) k.turned = std::max(k.turned, std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * degrees), k.back = std::fabs(std::atan2(b.s.heading.y, b.s.heading.x)) * degrees;
+        if (flies && !b.s.airborne) k.air = b.s.airTime, k.off = std::asin(dot(park.beneath(b.s.pos).normal, was)) * degrees;
+        if (k.air > 0) ++down, k.strain = std::max(k.strain, b.s.foreStrain);
+    }
+    k.fall = b.s.fall;
+    return k;
+}
+
 int main() {
     Try plain;
     const Jump full = jump(plain);
@@ -155,5 +181,36 @@ int main() {
     CHECK(step(ui::Cross, ui::Cross).restart && !menu.jumping(), "but a press after it does");
 
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
+    {   // Moving in the air.
+        const auto leans = [](double fore) { return [fore](const State&) { Input in; in.fore = fore; return in; }; };
+        const Kick old = kick(15, false, leans(0.4)), still = kick(15, true, leans(0)), slight = kick(15, true, leans(0.4)), back = kick(15, true, leans(-1));
+        CHECK(slight.fall == Fall::None && std::fabs(slight.off) < 12 && std::fabs(slight.off) < 0.6 * old.off, "a slight lean forward off a kicker lands within %.0f degrees of the landing's tilt; %.0f with hands off, %.0f before", slight.off, still.off, old.off);
+        CHECK(back.off > still.off + 10, "and leaning back lands on the tail, %.0f degrees off", back.off);
+        const auto twists = [](double much, double until) { return [=](const State& s) { Input in; in.twist = s.airTime < until ? much : 0; return in; }; };
+        const Kick full = kick(18, true, twists(1, 0.45)), half = kick(18, true, twists(0.5, 0.45)), none = kick(18, false, twists(1, 0.45));
+        CHECK(full.turned > 55 && full.turned < 75 && half.turned > 0.4 * full.turned && half.turned < 0.6 * full.turned && none.turned < 2, "in the air a full twist turns the board %.0f degrees, half of one %.0f, and before it was %.0f", full.turned, half.turned, none.turned);
+        CHECK(full.back < 3 && full.fall == Fall::None, "let go, it comes back to %.0f degrees, so nothing keeps turning", full.back);
+    }
+    {   // The board has a top speed there, and gets to it and out of it gradually, however the stick is thrown about.
+        BoardSim b; b.reset({}, {1, 0, 0}, 8); b.s.airborne = true; b.s.pos.z = 40;
+        double fastest = 0, jolt = 0, was = 0, going = 0, before = 0, late = 0;
+        for (int i = 0; i < 240; ++i) {
+            Input in; in.twist = i < 90 ? 1 : -1;
+            b.step(in, Ground{}, DT);
+            const double goes = (b.s.shifty - was) / DT;
+            was = b.s.shifty;
+            fastest = std::max(fastest, std::fabs(goes)); jolt = std::max(jolt, std::fabs(goes - going) / DT);
+            going = goes;
+            if (i == 89) before = b.s.shifty;
+            if (late == 0 && i >= 90 && b.s.shifty < -0.9 * b.tune.airTwist) late = (i - 89) * DT;
+        }
+        CHECK(before > 0.98 * b.tune.airTwist && fastest < 1.01 * b.tune.airTwistSpeed && jolt < 1.1 * b.tune.airTwistSpeed / b.tune.getsGoing, "the board turns under them at %.0f degrees a second at most and takes a moment to turn round", fastest * degrees);
+        CHECK(late > 0.4 && late < 1 && std::fabs(b.s.shifty + b.tune.airTwist) < 0.01, "from one side to the other in %.2f s, and it stops there", late);
+    }
+    {   // The twist that wound up a spin may be held on to without undoing it.
+        const auto spin = [](bool held) { BoardSim b; b.reset({}, {1, 0, 0}, 8); for (int i = 0; i < 500 && !(i > 130 && !b.s.airborne); ++i) { Input in; in.jump = i < 72; in.twist = i < 72 || held ? 1 : 0; b.step(in, Ground{}, DT); } return b.s.spun * degrees; };
+        const double let = spin(false), held = spin(true);
+        CHECK(std::fabs(let) > 100 && std::fabs(held - let) < 5, "a wound-up spin turns %.0f degrees, and %.0f with the stick still held", let, held);
+    }
     return failed != 0;
 }

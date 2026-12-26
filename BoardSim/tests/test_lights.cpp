@@ -17,7 +17,8 @@ int main() {
     std::ifstream file("BoardSim/data/mountain.bin", std::ios::binary);
     const std::vector<char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     check(theMountain().load(reinterpret_cast<const uint8_t*>(data.data()), data.size()), "mountain", "it does not load");
-    for (int id = 0; id < levelCount; ++id) {
+    for (const Level& level : levels) {
+        const int id = int(level.id);
         const Course course{CourseId(id)};
         const Scenery around(course);
         const std::vector<TreePlace> lit = TreeLights::hang(course, around), again = TreeLights::hang(course, around);

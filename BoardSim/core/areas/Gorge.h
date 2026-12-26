@@ -136,7 +136,7 @@ struct Gorge : Plain {
 
     // Beside a line where it passes x.
     template <class Maker> static typename Maker::Spot by(const Maker& m, const char* line, double x, double right) {
-        for (const auto& t : m.m_.trails) if (t.name == line) {
+        for (const auto& t : m.all) if (t.name == line) {
             size_t i = 0;
             while (i + 1 < t.points.size() && t.points[i].x < x) ++i;
             return m.beside(line, double(i) / double(t.points.size()), right);
@@ -256,7 +256,7 @@ struct Gorge : Plain {
     // The floor of the ravine as a pipe, long enough to go from wall to wall eight times.
     template <class Maker> void swing(Maker& m) const {
         decltype(m.path("", 0, 0, 0)) p;
-        for (const auto& t : m.m_.trails) if (t.name == "Meltwater") {
+        for (const auto& t : m.all) if (t.name == "Meltwater") {
             double n0 = 0, n1 = 0;
             for (const auto& q : t.points) { if (q.x < 5045) n0 += 1; if (q.x < 5235) n1 += 1; }
             p = m.path("Meltwater", n0 / double(t.points.size()), n1 / double(t.points.size()), 0);

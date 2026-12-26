@@ -12,7 +12,7 @@
 #include <thread>
 using namespace board;
 
-static const double DT = 1.0 / 120, LIMIT = 240;
+static const double DT = 1.0 / 120;
 static const char* falls[] = {"none", "wash", "over", "catch", "crump", "hit", "nose"};
 
 struct Rider { const char* name; Skill skill; bool handsOff = false; std::function<double(double)> lane = {}; bool counts = true; };
@@ -39,7 +39,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     Run out;
     const State& s = b.s;
     double before = 0;
-    for (; out.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
+    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
         b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
@@ -115,12 +115,152 @@ static void detail(const Course& c, const std::vector<Rider>& riders, const std:
     }
 }
 
+// A rail, held dead straight `off` its middle: how much of it is ridden, and whether the rider is still up after it.
+struct OnRail { double share = 0; Fall fall = Fall::None; };
+static OnRail rail(const Course& c, const Feature& f, double off, bool edge, bool sideways) {
+    BoardSim b;
+    const Ground at = c.sample(f.x0 - 9, (f.y0 + f.y1) / 2 + off);
+    b.reset(at.point, onPlane({1, 0, 0}, at.normal), 7 * ridePace);
+    OnRail out;
+    for (double t = 0; t < 6 && b.s.fall == Fall::None && b.s.pos.x < f.x1 + 4; t += DT) {
+        Input in;
+        in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+        if (edge && b.s.pos.x > f.x0 + 1) { in.right = 0.6; in.lean = 0.4; }
+        if (sideways && b.s.pos.x > f.x0 - 1.2 && b.s.pos.x < f.x1 - 1) in.twist = 1;
+        b.step(in, c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+        const int on = c.featureAt(b.s.pos.x, b.s.pos.y);
+        if (on >= 0 && c.features[size_t(on)].kind == Feature::Rail && !b.s.airborne) out.share += length(b.s.vel) * DT / (f.x1 - f.x0);
+    }
+    out.fall = b.s.fall;
+    return out;
+}
+static int rails() {
+    int bad = 0;
+    for (CourseId id : {CourseId::Park, CourseId::BigPark}) {
+        const Course c(id);
+        int count = 0;
+        for (const Feature& f : c.features) {
+            if (f.kind != Feature::Rail) continue;
+            ++count;
+            const OnRail flat = rail(c, f, 0, false, false), side = rail(c, f, 0, false, true), edged = rail(c, f, 0, true, false), wide = rail(c, f, (f.y1 - f.y0) / 2 - 0.02, false, false);
+            const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.5 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
+            std::printf("%s  the rail at %.0f m: straight %.0f%%, sideways %.0f%%, on an edge a fall (%s), off centre %.0f%%\n", ok ? "pass" : "FAIL", f.x0, 100 * flat.share, 100 * side.share, falls[int(edged.fall)], 100 * wide.share);
+            bad += !ok;
+        }
+        if (count < 2) { ++bad; std::printf("FAIL  %d rails\n", count); }
+    }
+    return bad;
+}
+
+// The ways beside a long run: an expert who takes one gets back to the line, and the level knows which way it was. One
+// without a sign may lie inside another, and is then come to from there.
+static int ways(const char* only) {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
+        const Course c(level.id);
+        for (size_t i = 0; i < c.ways().size(); ++i) {
+            const Way& w = c.ways()[i];
+            const Way *before = nullptr, *after = nullptr;
+            for (const Way& o : c.ways()) if (&o != &w) {
+                if (o.x0 + 40 < w.x0 && o.x1 > w.x0 && std::fabs(o.line(w.x0) - w.line(w.x0)) < o.half(w.x0) && std::fabs(o.line(w.x0) - c.trackCentre(w.x0)) > c.trackHalf(w.x0)) before = &o;
+                if (o.x0 < w.x1 && o.x1 > w.x1 + 40 && std::fabs(o.line(w.x1) - w.line(w.x1)) < o.half(w.x1) + 8 && std::fabs(w.line(w.x1) - c.trackCentre(w.x1)) > c.trackHalf(w.x1) + 4) after = &o;
+            }
+            const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
+            const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
+            constexpr int rides = 12;
+            std::atomic<int> back{0}, known{0};
+            std::vector<std::thread> crew;
+            for (int n = 0; n < 4; ++n) crew.emplace_back([&, n] {
+                for (int seed = n; seed < rides; seed += 4) {
+                    PilotOptions o;
+                    o.lane = o.middle = lane;
+                    o.wide = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
+                    const double from = std::max(0.0, w.x0 - (level.rating == Rating::Black ? 8 : 40));  // on a black this rider would not get as far as the way
+                    const Ground at = c.sample(from, lane(from));
+                    BoardSim b;
+                    b.reset(at.point, onPlane({1, (lane(from + 3) - lane(from)) / 3, 0}, at.normal), level.rating == Rating::Black ? 5 : 8);
+                    Pilot pilot(c, skills::expert, unsigned(seed + 1), o);
+                    bool seen = false;
+                    for (double t = 0; t < 200 && b.s.fall == Fall::None && b.s.pos.x < w.x1 + 30; t += DT) {
+                        b.step(pilot(b.s, DT), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
+                        seen |= c.wayAt(b.s.pos.x, b.s.pos.y) == int(i);
+                    }
+                    if (b.s.fall != Fall::None && level.rating == Rating::Black) std::printf("      %s: %s at %.0f, %.1f from its middle, %.0f m/s\n", w.name, falls[int(b.s.fall)], b.s.pos.x, b.s.pos.y - lane(b.s.pos.x), length(b.s.vel));
+                    back += b.s.fall == Fall::None && b.s.pos.x >= w.x1 + 30;
+                    known += seen;
+                }
+            });
+            for (std::thread& t : crew) t.join();
+            const bool ok = back >= 0.7 * rides && known == rides;
+            std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known));
+            bad += !ok;
+        }
+    }
+    return bad;
+}
+
+// Real runs are rarely straight shots. No straight line that stays on the run may take a rider down most of it. The first
+// hills, the parks and the few whose point is something else are left as they are.
+static int straights(const char* only) {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
+        if (level.id == CourseId::BunnyHill || level.id == CourseId::FallingLeaf || level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::Impossible || level.id == CourseId::Folding) continue;
+        const Course c(level.id);
+        double best = 0, at = 0;
+        for (double x0 = 0; x0 < c.length; x0 += 10) for (double side : {-0.9, -0.45, 0.0, 0.45, 0.9}) {
+            const double y = c.trackCentre(x0) + side * c.trackHalf(x0);
+            double least = -9, most = 9, x = x0 + 2;  // the slopes of the lines from here that are still on the run
+            for (; x < c.length; x += 2) {
+                least = std::max(least, (c.trackCentre(x) - c.trackHalf(x) - y) / (x - x0));
+                most = std::min(most, (c.trackCentre(x) + c.trackHalf(x) - y) / (x - x0));
+                if (least > most) break;
+            }
+            if (x - x0 > best) { best = x - x0; at = x0; }
+        }
+        const bool ok = best < 0.85 * c.length;
+        std::printf("%s  %s: the longest straight line on it is %.0f of %.0f m, from %.0f m\n", ok ? "pass" : "FAIL", level.name, best, c.length, at);
+        bad += !ok;
+    }
+    return bad;
+}
+
+// Below an open edge: whoever ends up there, at speed or standing about, gets back to the run by letting the hill take them.
+static int brinks() {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain) continue;
+        const Course c(level.id);
+        for (const Brink& b : c.brinks()) for (double part : {0.1, 0.5, 0.9}) {
+            const double x = b.full + (b.last - b.full) * part;
+            const auto shelf = [&](double at) { return at < b.x1 - 40 ? b.side * std::min(c.halfWidth - 9, std::fabs(c.trackCentre(at) + b.side * (c.trackHalf(at) + b.off + 16))) : c.trackCentre(at); };
+            int back = 0;
+            for (int seed = 1; seed <= 6; ++seed) {
+                PilotOptions o;
+                o.lane = o.middle = shelf;
+                o.wide = [&](double at) { return at < b.x1 - 40 ? 7.0 : c.trackHalf(at); };
+                const Ground at = c.sample(x, shelf(x));
+                BoardSim s;
+                s.reset(at.point, onPlane({1, 0, 0}, at.normal), 1);
+                Pilot pilot(c, skills::intermediate, unsigned(seed), o);
+                for (double t = 0; t < 180 && s.s.fall == Fall::None && s.s.pos.x < b.x1 + 40; t += DT) s.step(pilot(s.s, DT), c.sample(s.s.pos.x, s.s.pos.y), c, DT);
+                back += s.s.pos.x >= b.x1 + 40 && std::fabs(s.s.pos.y - c.trackCentre(s.s.pos.x)) < c.trackHalf(s.s.pos.x) + 2;
+            }
+            const bool ok = back >= 4;
+            std::printf("%s  %s: from under the edge at %.0f m, %d of 6 are back on the run at %.0f m\n", ok ? "pass" : "FAIL", level.name, x, back, b.x1 + 40);
+            bad += !ok;
+        }
+    }
+    return bad;
+}
+
 int main(int argc, char** argv) {
     const int seeds = argc > 2 ? std::atoi(argv[2]) : 20;  // more rides, steadier numbers
     struct Job { const Level* level; Course course; std::vector<Rider> riders; std::vector<std::vector<Run>> runs; };
     std::vector<Job> jobs;
     for (const Level& l : levels) {
-        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
+        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting || (argc > 1 && std::strcmp(argv[1], l.key))) continue;  // the mountain has no one line, and its own test
         Job j{&l, Course(l.id), {{"beginner", skills::beginner}, {"intermediate", skills::intermediate}, {"expert", skills::expert}}, {}};
         if (l.id == CourseId::Park) {
             j.riders.push_back({"on the boxes", skills::expert, false, {}, false});
@@ -163,6 +303,10 @@ int main(int argc, char** argv) {
                 round += a.done && !std::strcmp(j.riders[r].name, "round it all");
             }
         }
+        // This rider brakes by swinging wide, which a narrow run, moguls and chutes have no room for. test_sideslip rides those.
+        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::Keyhole;
+        if (idle > 0 && rough) { ++failed; std::printf("FAIL  hands off finishes %s\n", j.level->name); }
+        if (rough) continue;
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }
         if (expert < 0.8 * seeds) { ++failed; std::printf("FAIL  the expert finishes only %d of %d\n", expert, seeds); }
         if (idle > std::max(1, seeds / 20) && j.level->id != CourseId::BunnyHill) { ++failed; std::printf("FAIL  a rider who does nothing finishes %d of %d\n", idle, seeds); }
@@ -186,6 +330,10 @@ int main(int argc, char** argv) {
         }
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
+    failed += rails();
+    failed += ways(argc > 1 ? argv[1] : nullptr);
+    failed += straights(argc > 1 ? argv[1] : nullptr);
+    if (argc == 1 || !std::strcmp(argv[1], "sidewinder")) failed += brinks();
     std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

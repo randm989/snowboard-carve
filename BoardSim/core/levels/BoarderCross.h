@@ -47,7 +47,7 @@ inline Layout boarderCross() {
         for (double x : {j.lip, j.lip + j.deck}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, j.y + s * 6.5});
     }
     l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
-                  {92, "The big banks", "Ride up the wall on edge. Change edges between the banks."},
+                  {92, "The big banks", "Ride up the wall on edge. Change edges between the banks.", "Ride up the wall. Start turning back between the banks."},
                   {282, "Rollers and a jump", "Stay quiet over the lip. Clear the second poles."},
                   {372, "Two more walls", "Start each turn early, before the bank does it for you."},
                   {545, "The middle straight", "More rollers, then a longer jump."},

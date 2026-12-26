@@ -5,6 +5,7 @@
 //
 // Everything here should be missable: rare, small, and off to the side of where the rider looks.
 #pragma once
+#include "Blasts.h"
 #include "Gusts.h"
 #include "RiderPose.h"
 #include "Scenery.h"
@@ -33,12 +34,13 @@ public:
     Shape mesh;
     LifeTuning tune;
     Gusts gusts;
+    Blasts* blasts = nullptr;  // the host's, on a hill with dynamite: drawn and heard from here
     double rattled = 0;  // how loud the trees near the rider are in one, 0 to 1
     // What the gusts blow at the rider, m/s. For the scarf and the sound: nothing pushes the ride.
     Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
 
     // How loud each was since the last hush(), 0 to 1.
-    enum Sound { Flutter, Flump, Call, SoundCount };
+    enum Sound { Flutter, Flump, Call, Bang, SoundCount };
     double heard[SoundCount] = {};
     void hush() { for (double& h : heard) h = 0; }
 
@@ -115,6 +117,9 @@ public:
         skid_ = s.airborne ? 0 : s.skid;
         const Vec3 flat{s.vel.x, s.vel.y, 0};
         way_ = length(flat) > 1.5 ? flat * (1 / length(flat)) : Vec3{1, 0, 0};
+        banged_ = 0;
+        if (blasts) std::swap(banged_, blasts->bang);
+        heard[Bang] = std::max(heard[Bang], banged_);
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
         shed(snow, dt);
         startRoller(dt);
@@ -152,6 +157,7 @@ public:
         for (const Bear& b : bears_) if (away(b.pos.x, b.pos.y, rider_) < 130) {
             drawBear(b, snow);
         }
+        if (blasts) drawBlasts();
         drawPassengers(liftSeconds);
         drawSmoke();
     }
@@ -265,7 +271,7 @@ private:
     Fir lastBrushed_;
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
-    double sun_ = 0, speed_ = 0, clock_ = 0;
+    double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
     double shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
@@ -363,7 +369,7 @@ private:
             const double side = random() < 0.5 ? -1 : 1, off = side * random(5, 11);
             const double on = random(38, 50);
             const Vec3 spot = rider_ + Vec3{on * way_.x, on * way_.y * 0.4 + off, 0};  // a turn seldom keeps going where it points
-            if (!f.crow && spot.x < course.length && std::fabs(spot.y) < Course::halfWidth && clear(spot.x, spot.y)) settle(f, {spot.x, spot.y, ground(spot.x, spot.y), 1, 1, 0, true});
+            if (!f.crow && spot.x < course.length && std::fabs(spot.y) < course.halfWidth && clear(spot.x, spot.y)) settle(f, {spot.x, spot.y, ground(spot.x, spot.y), 1, 1, 0, true});
             return;
         }
         const double off = away(f.home.x, f.home.y, rider_);
@@ -377,7 +383,7 @@ private:
         }
         if (!busy && !f.leaving) {
             f.calm -= dt;
-            const bool scared = speed_ > 1.5 && off < (f.home.open ? 11 : f.crow ? 9 : 6) + (f.home.open ? 1.5 : 0.8) * speed_;
+            const bool scared = (banged_ > 0.2 && off < 90) || (speed_ > 1.5 && off < (f.home.open ? 11 : f.crow ? 9 : 6) + (f.home.open ? 1.5 : 0.8) * speed_);
             if (scared || (f.calm <= 0 && off < 70)) take(f, scared, snow);
         }
         for (Bird& b : f.birds) moveBird(b, f.crow, f.home.open, snow, dt);
@@ -1038,7 +1044,7 @@ private:
             return true;
         };
         // Where families go. The snowman looks up the hill, at whoever is coming.
-        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom) {
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay || course.id == CourseId::Sidewinder) {
             for (int i = 0; i < 12; ++i) {
                 const double x = course.length * (0.14 + 0.3 * luck(20 + i));
                 if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;
@@ -1484,6 +1490,44 @@ private:
 
     // Somebody on every third chair or so going up, with a board on. They ride in at the bottom, are taken by their chair,
     // and ride away at the top.
+    // Canes crossed over each charge that is still to go off, its cord burning down, and what one that went off threw up.
+    void drawBlasts() {
+        for (size_t i = 0; i < course.charges().size(); ++i) {
+            const Charge& c = course.charges()[i];
+            if (away(c.x, c.y, rider_) > 150) continue;
+            if (course.blown(i)) {
+                for (const Blasts::Lump& l : blasts->litter(i)) {
+                    const double turn = l.look * 0.7;
+                    blob(l.pos, {std::cos(turn), std::sin(turn), 0}, {0, 0, 1}, {l.radius, l.radius * 0.8, l.radius * 0.65}, l.black ? 0.12 : 0.93, l.black ? 0.05 : 0.80, l.look);
+                }
+                continue;
+            }
+            const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
+            const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
+            for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);
+            const Vec3 sticks = foot + up * 0.30;
+            for (int n = 0; n < 3; ++n) {
+                const Vec3 off{-0.25 + (n == 1 ? -0.07 : 0), (n - 1) * 0.085, 0};
+                limb(sticks + off - up * 0.32, sticks + off + up * 0.30, 0.060, 0.22);
+            }
+            limb(sticks + Vec3{-0.27, -0.16, 0.06}, sticks + Vec3{-0.27, 0.16, 0.06}, 0.085, 0.85);  // the tape
+            const double lit = blasts->burning(i);
+            const Vec3 tip = blasts->tipOf(course, i), root = sticks + Vec3{-0.25, 0, 0.30};
+            limb(root, (root + tip) * 0.5 + up * 0.06, 0.014, 0.06);
+            limb((root + tip) * 0.5 + up * 0.06, tip, 0.014, 0.06);
+            if (lit > 0) {
+                const double r = 0.05 + 0.05 * std::fabs(std::sin(61 * clock_)) + 0.04 * std::fabs(std::sin(97 * clock_));
+                blob(tip, {1, 0, 0}, up, {r, r, r}, 1, 1, 7);
+                blob(tip + up * (0.25 + 0.05 * std::sin(9 * clock_)), {1, 0, 0}, up, {0.09, 0.09, 0.16}, 0.45, 0.4, 11);  // its smoke
+            }
+        }
+        for (const Blasts::Puff& p : blasts->puffs) if (const double r = p.size(); r > 0.03) blob(p.pos, {1, 0, 0}, {0, 0, 1}, {r, r, r * 0.92}, 0.95, 0.70, p.look, 2);
+        for (const Blasts::Block& b : blasts->blocks) {
+            const Vec3 f{std::cos(b.turn), 0.3 * std::sin(b.turn), std::sin(b.turn)}, along = f * (1 / length(f)), u = cross(Vec3{0, 1, 0}, along);
+            blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, 2);
+        }
+    }
+
     void drawPassengers(double seconds) {
         const auto snow = [this](double x, double y) { return course.snowTop(x, y); };
         int first = 0;

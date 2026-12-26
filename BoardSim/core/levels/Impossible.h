@@ -54,7 +54,7 @@ inline Layout impossible() {
 
     l.sections = {{0, "Into the air", "Nothing here makes sense. See what holds."},
                   {318, "Under the hill", "Stay low and let it carry you up and out."},
-                  {446, "Over yourself", "Point it straight, let it run, and stay off your edges."},
+                  {446, "Over yourself", "Point it straight, let it run, and stay off your edges.", "Point it straight and let it run."},
                   {602, "The pipe", "Ride up the wall. There's no top."}};
     return l;
 }

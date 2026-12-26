@@ -68,6 +68,7 @@ private:
 	TUniquePtr<board::Riders> Riders;
 	TUniquePtr<rider::Animator> Beside; // null while nobody shares the chair
 	board::State BesideState;
+	rider::Outfit BesideWears;
 	int32 BesideSeed = 0;
 	board::Voices Voices;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
@@ -78,9 +79,14 @@ private:
 	TArray<FVector> Points, Normals; // kept only to save making them again
 	TArray<FColor> Colors;
 
-	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, int32& Room);
+	/** How many pieces a mesh has, and how many of them are seen. */
+	struct FPieces
+	{
+		int32 Made = 0, Shown = 0;
+	};
+	void Show(UProceduralMeshComponent* Mesh, const board::Shape& Shape, FPieces& Pieces);
 
-	int32 PeopleRoom = 0, TrackRoom = 0, CastRoom = 0; // corners each mesh has room for
+	FPieces PeoplePieces, TrackPieces, CastPieces;
 	UPROPERTY() TObjectPtr<const AScenery> Land;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> People;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Tracks;

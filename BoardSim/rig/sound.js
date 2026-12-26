@@ -10,10 +10,11 @@ import dragging from '../../Sound/dragging.wav'; import sinking from '../../Soun
 import rush from '../../Sound/rush.wav';
 import crossed from '../../Sound/crossed.wav'; import patted from '../../Sound/patted.wav'; import knelt from '../../Sound/knelt.wav'; import setdown from '../../Sound/setdown.wav';
 import breeze from '../../Sound/breeze.wav'; import pines from '../../Sound/pines.wav'; import lift from '../../Sound/lift.wav';
-import rumble from '../../Sound/rumble.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
-import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav'; import pluck from '../../Sound/pluck.wav';
+import rumble from '../../Sound/rumble.wav'; import blast from '../../Sound/blast.wav'; import creak from '../../Sound/creak.wav'; import peck from '../../Sound/peck.wav';
+import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wav';
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav'; import engine from '../../Sound/engine.wav'; import treads from '../../Sound/treads.wav';
-import recorded from 'voices';
+import recorded from 'voices'; import tunes from 'tunes';
+import blip from '../../Sound/blip.wav';
 import quake from '../../Sound/quake.wav'; import boom from '../../Sound/boom.wav';
 import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
@@ -25,10 +26,10 @@ const LOOPS = [
   { name: 'Wind', url: wind, gain: 0.42, air: true }, { name: 'Deep snow', url: powder, gain: 1, board: true },
   { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
-const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call];
-const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, pluck, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
+const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast];
+const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
-let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, loudness = 0.8;
+let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, spoken, loudness = 0.8;
 
 const decode = async url => ctx.decodeAudioData(Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0)).buffer);
 
@@ -91,7 +92,7 @@ function start() {
     Object.assign(limiter.threshold, { value: -6 }); Object.assign(limiter.ratio, { value: 12 });
     master.connect(limiter).connect(ctx.destination);
     surround();
-    hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode));
+    hits = await Promise.all(HITS.map(decode)); small = await Promise.all(LIFE.map(decode)); voices = await Promise.all(VOICES.map(decode)); spoken = await decode(blip);
     await Promise.all(LOOPS.map(async l => { l.made = await decode(l.url); l.out = ctx.createGain(); l.out.gain.value = 0; l.out.connect(master); l.send = new GainNode(ctx, { gain: 0 }); l.out.connect(l.send).connect(space); play(l, l.made, 1); }));
     dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000, Q: 0 }); dull.connect(master);  // snow all round takes the top off
     const others = new GainNode(ctx, { gain: OTHERS }); others.connect(space);
@@ -171,8 +172,31 @@ export function around(v, share = 1) {
   });
   for (let i = 0; i < v[first]; i++) {
     const [which, loud, side, speed] = v.subarray(first + 1 + i * 4, first + 5 + i * 4), s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner();
-    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); if (which !== 5) p.connect(new GainNode(ctx, { gain: OTHERS })).connect(space); s.start(); // the music is not on the mountain
+    s.buffer = voices[which]; s.playbackRate.value = speed; g.gain.value = loud * share; p.pan.value = side; s.connect(g).connect(p).connect(dull); p.connect(new GainNode(ctx, { gain: OTHERS })).connect(space); s.start();
   }
+}
+
+// `v` is what the page read from core/Music.h: which tune, a number that goes up with each one, and how loud. `nameOf` gives its file.
+let tune = { serial: 0 };
+export function music(v, nameOf, share = 1) {
+  if (!ready) return;
+  const [which, serial, loud] = v, t = ctx.currentTime;
+  if (which < 0 || serial !== tune.serial) { tune.out?.gain.setTargetAtTime(0, t, 0.05); tune.source?.stop(t + 0.3); tune.source = tune.out = null; }
+  if (which >= 0 && serial !== tune.serial) {
+    tune.serial = serial;
+    const file = tunes[nameOf(which)];
+    if (file) {
+      const out = tune.out = new GainNode(ctx, { gain: 0 }); out.connect(master);
+      decode(',' + file).then(buffer => { if (tune.out !== out) return; tune.source = new AudioBufferSourceNode(ctx, { buffer, loop: true }); tune.source.connect(out); tune.source.start(); });
+    }
+  }
+  tune.out?.gain.setTargetAtTime(loud * share, t, 0.05);
+}
+
+// One letter of somebody's words in a scene.
+export function letter(pitch, share = 1) {
+  if (!spoken) return;
+  const s = new AudioBufferSourceNode(ctx, { buffer: spoken, playbackRate: pitch }); s.connect(new GainNode(ctx, { gain: 0.7 * share })).connect(master); s.start();
 }
 
 // `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with

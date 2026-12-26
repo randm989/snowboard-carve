@@ -224,8 +224,9 @@ int main() {
         const auto snow = [&](int i) { return all[size_t(i)]->tracks.save(all[size_t(i)]->m); };
         const auto exact = [&](int i) {  // every cell to the last bit
             uint64_t h = 7;
+            static const Wear::Tile untouched{};  // what a tile that was never made is worth
             const Wear& a = all[0]->m.wear; const Wear& b = all[size_t(i)]->m.wear;
-            for (int64_t key : a.keys()) { const Wear::Tile* t = b.tile(key); if (!t || std::memcmp(t, a.tile(key), sizeof *t)) ++h; }
+            for (int64_t key : a.keys()) { const Wear::Tile* t = b.tile(key); if (std::memcmp(t ? t : &untouched, a.tile(key), sizeof *t)) ++h; }
             return h == 7;
         };
         long bytes = 0;

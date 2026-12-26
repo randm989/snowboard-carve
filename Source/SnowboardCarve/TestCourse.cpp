@@ -1,10 +1,13 @@
 #include "TestCourse.h"
 
+#include "Async/ParallelFor.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FeaturePaint.h"
 #include "LifeActor.h"
 #include "LightLevel.h"
+#include "LoadTime.h"
+#include "RideLook.h"
 #include "RidersActor.h"
 #include "MountainStream.h"
 #include "ProceduralMeshComponent.h"
@@ -14,7 +17,11 @@
 namespace
 {
 	// Metres, like the courses. ToWorld converts to centimetres.
-	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Side = board::Scenery::hillSide, Strip = 6.0;
+	constexpr double Behind = board::Scenery::hillBehind, Beyond = board::Scenery::hillBeyond, Strip = 40.0;
+	// From about here on the hill is drawn with a corner every 4 m down it and every 2 m across, not every metre. For a few
+	// strips both are drawn, with the rough one a little lower, so that no gap opens between them.
+	constexpr double FineTo = 260.0, RoughFrom = 250.0, RoughSunk = 0.06;
+	constexpr int32 RoughAlong = 4, RoughAcross = 2;
 
 	FVector ToWorld(double X, double Y, double Z) { return FVector(X, Y, Z) * 100.0; }
 
@@ -73,7 +80,12 @@ ATestCourse::ATestCourse()
 void ATestCourse::BeginPlay()
 {
 	Super::BeginPlay();
+	{
+		const FLoadTime Time(TEXT("finishing shaders"));
+		URideLook::Prepare(); // before there is a hill to build again
+	}
 	PrepareMountain();
+	const FLoadTime Time(TEXT("snow, scenery, animals and riders"));
 	Snow = GetWorld()->SpawnActor<ASnowCover>();
 	Scenery = GetWorld()->SpawnActor<AScenery>();
 	Life = GetWorld()->SpawnActor<ALife>();
@@ -88,6 +100,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Pieces.Reset();
 	Gates.Reset();
+	Charged.Reset();
 	Marks = nullptr;
 	if (Stream)
 	{
@@ -99,7 +112,10 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	}
 	Life->Clear(); // these read the course
 	Riders->Clear();
-	Course = MakeUnique<board::Course>(Id, Steepness);
+	{
+		const FLoadTime Time(TEXT("a hill's shape"));
+		Course = MakeUnique<board::Course>(Id, Steepness);
+	}
 	Snow->ShowOldTracks(!Course->mountain && Course->paths.empty()); // they are drawn from above, and smear on steep snow
 	if (Course->mountain)
 	{
@@ -111,21 +127,27 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Stream->Show(*Course->mountain, Snow->GetBroadMaterial());
 		BuildPoles();
 		Scenery->Build(*Course, Snow); // only the light
-		Life->Build(*Course, *Scenery);
+		Life->Build(*Course, *Scenery, Blasts);
 		Riders->Build(*Course, *Scenery);
 		return;
 	}
-	BuildHill();
+	{
+		const FLoadTime Time(TEXT("a hill's ground"));
+		BuildHill();
+	}
 	for (const board::Feature& Feature : Course->features)
 	{
-		if (Feature.kind != board::Feature::Trunk)
+		if (Feature.kind != board::Feature::Trunk && Feature.kind != board::Feature::Boulder) // the scenery draws those
 		{
 			BuildFeature(Feature);
 		}
 	}
 	BuildPoles();
-	Scenery->Build(*Course, Snow);
-	Life->Build(*Course, *Scenery);
+	{
+		const FLoadTime Time(TEXT("a hill's scenery and light"));
+		Scenery->Build(*Course, Snow);
+	}
+	Life->Build(*Course, *Scenery, Blasts);
 	Riders->Build(*Course, *Scenery);
 	// Folded land is drawn far from where it lies, so nothing may be left out for lying out of sight.
 	for (AActor* Actor : {static_cast<AActor*>(this), static_cast<AActor*>(Scenery.Get()), static_cast<AActor*>(Life.Get()), static_cast<AActor*>(Riders.Get())})
@@ -201,18 +223,19 @@ void ATestCourse::BuildHill()
 		BuildPaths();
 		return;
 	}
-	constexpr int32 Across = static_cast<int32>(2 * Side), Along = static_cast<int32>(Strip);
+	const double Side = Course->halfWidth + 17.0; // as board::Scenery::hillSide
 
-	for (double Start = -Behind; Start < Course->length + Beyond; Start += Strip)
+	// Worked out on every core, as a long level has over half a million corners.
+	const int32 Strips = FMath::CeilToInt32((Course->length + Beyond + Behind) / Strip);
+	const auto Lay = [&](FSheet& Sheet, double From, double To, int32 StepAlong, int32 StepAcross, double Sunk)
 	{
-		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
-		FSheet Sheet;
+		const int32 Along = FMath::RoundToInt32((To - From) / StepAlong), Across = FMath::CeilToInt32(2 * Side / StepAcross);
 		for (int32 I = 0; I <= Along; ++I)
 		{
 			for (int32 J = 0; J <= Across; ++J)
 			{
-				const double X = Start + I, Y = J - Side;
-				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y)), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y))));
+				const double X = From + I * StepAlong, Y = FMath::Min(J * StepAcross - Side, Side);
+				Sheet.Add(ToWorld(X, Y, Course->hill(X, Y) - Sunk), Slope(X, Y), FColor(static_cast<uint8>(255.0 * Course->iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course->wornAt(X, Y))));
 				if (I < Along && J < Across)
 				{
 					const int32 A = I * (Across + 1) + J;
@@ -220,7 +243,32 @@ void ATestCourse::BuildHill()
 				}
 			}
 		}
-		Sheet.Commit(Mesh, Snow->GetBroadMaterial());
+	};
+	// Folded land can be seen from much nearer than it lies, so there all of it is fine.
+	const bool bRough = Course->fold.empty();
+	TArray<FSheet> Fine, Rough;
+	Fine.SetNum(Strips);
+	Rough.SetNum(bRough ? Strips : 0);
+	ParallelFor(Strips, [&](int32 Number)
+	{
+		const double Start = -Behind + Number * Strip;
+		Lay(Fine[Number], Start, Start + Strip, 1, 1, 0.0);
+		if (bRough)
+		{
+			Lay(Rough[Number], Start - RoughAlong, Start + Strip + RoughAlong, RoughAlong, RoughAcross, RoughSunk); // on under its neighbours
+		}
+	});
+	for (int32 Number = 0; Number < Strips; ++Number)
+	{
+		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
+		Fine[Number].Commit(Mesh, Snow->GetBroadMaterial());
+		if (bRough)
+		{
+			Mesh->SetCullDistance(FineTo * 100.0);
+			UProceduralMeshComponent* Far = AddSurface(false);
+			Far->MinDrawDistance = RoughFrom * 100.0;
+			Rough[Number].Commit(Far, Snow->GetBroadMaterial()); // which also hands the distance on to the renderer
+		}
 	}
 }
 
@@ -233,16 +281,28 @@ void ATestCourse::OpenGates(const board::State& State)
 			Mesh->SetVisibility(!Course->paths.passing(Gate.Key, State));
 		}
 	}
+	for (int32 Index = 0; Index < Charged.Num(); ++Index)
+	{
+		const bool bBlown = Course->blown(static_cast<size_t>(Index));
+		if (UProceduralMeshComponent* Whole = Charged[Index].Key.Get())
+		{
+			Whole->SetVisibility(!bBlown);
+		}
+		if (UProceduralMeshComponent* Broken = Charged[Index].Value.Get())
+		{
+			Broken->SetVisibility(bBlown);
+		}
+	}
 }
 
 /** Snow that need not be a hill, and the hill as it is left between it. */
 void ATestCourse::BuildPaths()
 {
-	const auto Lay = [this](const board::Paths::Sheet& From, bool bSnow)
+	const auto Lay = [this](const board::Paths::Sheet& From, bool bSnow) -> UProceduralMeshComponent*
 	{
 		if (From.indices.empty())
 		{
-			return;
+			return nullptr;
 		}
 		FSheet Sheet;
 		for (const board::Paths::Corner& Corner : From.corners)
@@ -262,11 +322,21 @@ void ATestCourse::BuildPaths()
 			Mesh->SetCastHiddenShadow(!bSnow); // it opens for the eye, not for the sun
 			Gates.Emplace(From.gate, Mesh);
 		}
+		return Mesh;
 	};
 	constexpr double Piece = 40.0;
+	const double Side = Course->halfWidth + 17.0;
 	for (double Start = -Behind; Start < Course->length + Beyond; Start += Piece)
 	{
 		Lay(Course->hillPiece(Start, Start + Piece, -Side, Side, 1.0), true);
+	}
+	// Both are made now, as a blast must not stop the game for a moment.
+	for (size_t Index = 0; Index < Course->charges().size(); ++Index)
+	{
+		UProceduralMeshComponent* Whole = Lay(Course->chargePiece(Index, false, -Behind, -Side, 1.0), true);
+		UProceduralMeshComponent* Broken = Lay(Course->chargePiece(Index, true, -Behind, -Side, 1.0), true);
+		Broken->SetVisibility(false);
+		Charged.Emplace(Whole, Broken);
 	}
 	for (const board::Paths::Sheet& Sheet : Course->paths.snow)
 	{
@@ -281,6 +351,18 @@ void ATestCourse::BuildPaths()
 /** The top of a feature, with a rim that drops to the snow to make its sides. */
 void ATestCourse::BuildFeature(const board::Feature& Feature)
 {
+	if (Feature.kind == board::Feature::Rail)
+	{
+		const std::vector<board::Vec3> Corners = board::railShape(Feature, [this](double X, double Y) { return Course->hill(X, Y); });
+		FSheet Metal;
+		for (size_t Index = 0; Index + 2 < Corners.size(); Index += 3)
+		{
+			const auto At = [&](size_t Which) { const board::Vec3& Corner = Corners[Index + Which]; return ToWorld(Corner.x, Corner.y, Corner.z); };
+			Metal.FlatTriangle(At(0), At(1), At(2));
+		}
+		Metal.Commit(AddSurface(true), URideLook::Material(ELook::Metal, this));
+		return;
+	}
 	const bool bRock = Feature.kind == board::Feature::Rock;
 	const double Step = bRock ? 0.1 : 0.4, In = 0.001;
 	const double X0 = Feature.x0 + In, X1 = Feature.x1 - In, Y0 = Feature.y0 + In, Y1 = Feature.y1 - In;

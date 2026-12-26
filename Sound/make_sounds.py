@@ -121,6 +121,22 @@ def life():
     save('call', far, 0.05)
 
 
+def blast():
+    """Dynamite under snow (core/Blasts.h): a dull blow more than a crack, then clods coming down and the hills answering."""
+    x = np.arange(int(3.6 * RATE)) / RATE
+    blow = np.sin(2 * np.pi * np.cumsum(38 + 75 * np.exp(-x / 0.045)) / RATE) * np.exp(-x / 0.28) * np.minimum(1, x / 0.002)
+    body = shaped(len(x), band(45, 420, 1)) * np.exp(-x / 0.20) * np.minimum(1, x / 0.003)
+    crack = shaped(len(x), band(600, 3800, 1)) * np.exp(-x / 0.022)
+    first = 1.5 * blow + 0.8 * body + 0.35 * crack
+    hills = np.zeros(len(x))
+    for wait, k, dull in [(0.34, 0.30, 500), (0.61, 0.24, 380), (0.95, 0.20, 300), (1.45, 0.13, 220)]:
+        n = int(wait * RATE)
+        hills[n:] += k * np.std(first) * through(first, band(30, dull, 1))[:len(x) - n]
+    roll = 0.10 * shaped(len(x), band(35, 170, 1)) * np.exp(-x / 0.9) * np.minimum(1, x / 0.25)
+    clods = 0.10 * grains(len(x), 90, 0.02, 160, 1500, ring=0.3) * np.clip((x - 0.45) / 0.5, 0, 1) * np.exp(-np.maximum(0, x - 1.0) / 0.55)
+    save('blast', (first + hills + roll + clods) * np.minimum(1, (x[-1] - x) / 0.3), 0.13)
+
+
 def mountain():
     """The mountain around the ride (core/Ambience.h). All of it lies under the board's sounds."""
     def t(s): return np.arange(int(s * RATE)) / RATE
@@ -170,20 +186,7 @@ def mountain():
         clack += (x >= at) * rng.uniform(0.6, 1) * np.exp(-y / 0.03) * (np.sin(2 * np.pi * 430 * y) + 0.5 * np.sin(2 * np.pi * 1170 * y) + 0.4 * shaped(len(x), band(500, 2500)))
     save('clack', far(clack, [(0.12, 0.15, 1200)]), 0.06)
 
-    # One plucked string, for the music. Ambience.h plays it faster or slower for the other notes.
-    x = t(5.0)
-    period = RATE / 293.66
-    whole = int(period - 0.5)  # the averaging below adds half a sample
-    late = period - 0.5 - whole
-    line = np.convolve(rng.uniform(-1, 1, whole + 2), np.ones(5) / 5, 'same')
-    string = np.zeros(len(x))
-    string[:len(line)] = line
-    for i in range(len(line), len(x)):
-        a = (1 - late) * string[i - whole] + late * string[i - whole - 1]
-        b = (1 - late) * string[i - whole - 1] + late * string[i - whole - 2]
-        string[i] = 0.9975 * 0.5 * (a + b)
-    string = through(string - string.mean(), band(120, 2600, 1)) * np.minimum(1, x / 0.004) * np.clip((5 - x) / 0.8, 0, 1)
-    save('pluck', far(string, [(0.09, 0.16, 1600), (0.21, 0.13, 1300), (0.37, 0.10, 1000), (0.61, 0.07, 800), (0.95, 0.04, 600)]), 0.07)
+    rng.uniform(-1, 1, 151)  # a sound that is gone took these; without them every sound below would change
 
     # Landings on deep snow and on something hard. Packed snow is 'landed'.
     x = t(0.7)
@@ -276,6 +279,14 @@ def cats():
     save('treads', shaped(n, band(250, 1500, 1.5)) * bars + 0.7 * through(grains(n, 400, 0.02, 300, 2000, 0.5, 0), band(300, 2600)) * bars + 0.7 * shaped(n, band(500, 2600, 1.5)) * drift(n, 30, 0.3), 0.13)
 
 
+def letters():
+    """One letter of somebody speaking in a scene: a soft brush handle on paper, short enough to come fifteen times a second."""
+    n = int(RATE * 0.07)
+    y = np.arange(n) / RATE
+    x = np.exp(-y / 0.014) * (np.sin(2 * np.pi * 340 * y) + 0.45 * np.sin(2 * np.pi * 690 * y) * np.exp(-y / 0.006)) + 0.25 * np.exp(-y / 0.004) * shaped(n, band(700, 3000))
+    save('blip', x * np.minimum(1, y / 0.001) * np.minimum(1, (y[-1] - y) / 0.01), 0.09)
+
+
 def quakes():
     """A mountain on the move: the blow as it lets go, and the ground shaking under it. Most of it is lower than small
     speakers reach, so both carry some grit an octave or two up, where those still hear it."""
@@ -312,3 +323,7 @@ rng = np.random.default_rng(31)
 cats()
 rng = np.random.default_rng(37)
 quakes()
+rng = np.random.default_rng(37)
+blast()
+rng = np.random.default_rng(41)
+letters()

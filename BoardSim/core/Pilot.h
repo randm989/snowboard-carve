@@ -60,6 +60,7 @@ public:
         phase_ = random() * 6.28;
         for (const Feature& f : c.features) things_.push_back(&f);
         for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
+        if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood
         std::sort(things_.begin(), things_.end(), [](const Feature* a, const Feature* b) { return a->x0 < b->x0; });
         for (const Feature* f : things_) longest_ = std::max(longest_, f->x1 - f->x0);
     }
@@ -145,8 +146,8 @@ private:
         quiet_ = metal_ = s.airborne;
         for (double t : {0.0, 0.15, 0.3}) {
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
-            if (f >= 0 && c_.features[size_t(f)].kind <= Feature::Box) quiet_ = true;
-            if (f >= 0 && c_.features[size_t(f)].kind == Feature::Box) metal_ = true;
+            if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
+            if (f >= 0 && c_.features[size_t(f)].surface.hold <= 0 && c_.features[size_t(f)].ridden()) metal_ = true;
         }
     }
 
@@ -181,9 +182,10 @@ private:
             for (size_t i = from; i < things_.size() && things_[i]->x0 < p.x + 2; ++i) {
                 const Feature& f = *things_[i];
                 if (f.x1 < p.x - 2 || f.y0 > p.y + 2 || f.y1 < p.y - 2) continue;
-                if (f.kind <= Feature::Box) {  // taken on purpose if the lane runs up the middle of it
+                if (f.ridden()) {  // taken on purpose if the lane runs up the middle of it
                     const double at = laneNear(f.x0);
-                    if (at > f.y0 + 0.2 && at < f.y1 - 0.2) continue;
+                    const double in = std::min(0.2, (f.y1 - f.y0) / 4);
+                    if (at > f.y0 + in && at < f.y1 - in) continue;
                 }
                 const double dx = std::max({f.x0 - p.x, p.x - f.x1, 0.0}), dy = std::max({f.y0 - p.y, p.y - f.y1, 0.0}), gap = std::hypot(dx, dy);
                 p.near = std::min(p.near, gap + 0.03 * d);  // further off there is time to do better
@@ -255,7 +257,7 @@ private:
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;
-            else if (t.kind <= Feature::Box) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
+            else if (t.ridden()) taking_ |= t.x0 < x_ + v_ * 3 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1;
         }
         wantSpeed *= clamp(1.2 - 0.1 * trees, 0.729, 1);
         // Land that climbs ahead takes the speed by itself, and it takes speed to get up it.
@@ -325,7 +327,7 @@ private:
         if (braking_) {
             // The side that also bends the way it wants to go. Change sides only for a real reason: at speed, one that
             // is still there further ahead. Following every swing of its own path, it would never get the board across.
-            if (bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
+            if (!(halt && v_ < 9) && bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
             const double k = clamp(across_ * side_ / 0.6, 0, 1);
             if (across_ * side_ > -0.1) {
                 edge = side_ * (0.177 + (tilt - 0.177) * k);

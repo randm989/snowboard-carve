@@ -109,6 +109,7 @@ int main(int argc, char** argv) {
     const int rides = argc > 2 ? std::atoi(argv[2]) : 12;
     static const Player players[] = {{"careful", 0.5, 6}, {"middling", 0.7, 9}, {"good", 1, 12}, {"idle", 1, 12, true}};
     for (const Mission& m : missions()) {
+        if (m.school || m.outing) continue;  // learned and not won: test_school. Ridden together: test_outing
         if (!only.empty() && only != m.key) continue;
         std::vector<Outcome> all(size_t(rides) * 4);
         std::atomic<int> next{0};
@@ -146,14 +147,14 @@ int main(int argc, char** argv) {
         m.cast = {{"A", Cast::Rides, {2, 3}, 0.7, 6, 0, 1}, {"B", Cast::Leads, {16}, 0.8, 6, 1, 2}};
         m.tie = {0, 60, 0, 6};
         int won = 0;
-        for (unsigned i = 1; i <= 6; ++i) { const Outcome r = ride(m, {"good", 1, 12}, i); won += r.passed; }
-        CHECK(won >= 4, "a mission made up of several others works: %d of 6", won);
+        for (unsigned i = 1; i <= 24; ++i) { const Outcome r = ride(m, {"good", 1, 12}, i); won += r.passed; }
+        CHECK(won >= 14, "a mission made up of several others works: %d of 24", won);
         // And the same ones elsewhere.
         const auto elsewhere = [&](Mission n, CourseId where, const char* what) {
             n.course = where;
             int over = 0, good = 0;
-            for (unsigned i = 1; i <= 6; ++i) { const Outcome r = ride(n, {"middling", 0.8, 10}, i); over += r.over; good += r.passed; }
-            CHECK(over == 6 && good > 0, "%s works on %s: won %d of 6", what, levelOf(where).name, good);
+            for (unsigned i = 1; i <= 10; ++i) { const Outcome r = ride(n, {"middling", 0.8, 10}, i); over += r.over; good += r.passed; }
+            CHECK(over == 10 && good > 0, "%s works on %s: won %d of 10", what, levelOf(where).name, good);
         };
         Mission chase = missions_::wrongBoard();
         chase.to = {};

@@ -5,14 +5,17 @@
 #include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
+#include "Rumble.h"
 #include "GameFramework/Pawn.h"
 #include "GameUi.h"
+#include "Helper.h"
 #include "KeyAxis.h"
 #include "Lessons.h"
 #include "Missions.h"
 #include "LiftRide.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
+#include "RideFilm.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
@@ -56,7 +59,7 @@ public:
 	double GetMaxLean() const { return Sim.tune.maxLean; }
 	int32 GetCourseNumber() const { return CourseNumber; }
 	double GetRideTime() const { return RideTime; }
-	bool HasDualSense() const { return DualSense.IsConnected(); }
+	bool HasDualSense() const { return DualSense.IsPlayStation(); }
 	double GetFinishTime() const { return FinishTime; }
 	const board::LessonView& GetLesson() const { return Lessons.view(); }
 	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
@@ -64,8 +67,10 @@ public:
 
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
+	void ReadScenes();
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
+	void ShareMission();
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();
@@ -95,6 +100,15 @@ private:
 	void MeetFriends();
 	void DoWithFriends(const ui::Commands& Wanted);
 	bool IsTogether() const;
+	/** 0 with the whole screen, else which half of a split one this is. */
+	int32 GetHalf() const { return Together ? Together->Split.GetHalf() : 0; }
+	/** The hill is shared with the other half of the screen from here on. */
+	void ShareHill();
+	/** Hands this half the controller it is to have. */
+	void TendControls();
+	/** What an Xbox controller sends through Unreal. Nothing in a split screen, where DualSense has the one that is this half's. */
+	double ReadOtherPad(const FKey& Key) const;
+	double GetMusic() const { return GetHalf() == 2 ? 0.0 : Ui.settings.music; } // it plays in the other half
 	/** Friends ride on while this player looks at a menu. */
 	void WatchFriends(double DeltaSeconds);
 	void Raise(board::CourseId Id, double Steepness);
@@ -120,6 +134,12 @@ private:
 	/** Everybody who rides together sees the same chairs. */
 	void AgreeOnLift(double Now);
 	void Pose(double DeltaSeconds, double Blend);
+	/** From here on every step is kept, for filming. What was kept before is written away. */
+	void KeepNewRide(bool bAlone);
+	void NoteStep(const board::Input& Input);
+	/** The ride that is to be filmed, in place of the player's. False if it can't be. */
+	bool StartFilm();
+	void TickFilm();
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
 	void SendFeel(double DeltaSeconds);
 
@@ -127,6 +147,7 @@ private:
 	rider::Animator Animator;
 	rider::Caked Caked; // the snow stuck to the clothes
 	board::TriggerFeel Feel;
+	board::Rumble Motors;
 	board::Lessons Lessons;
 	TUniquePtr<board::Missions> Missions = MakeUnique<board::Missions>();
 	board::Coach Coach;
@@ -137,12 +158,16 @@ private:
 	TArray<FQuat> Rest; // how each bone is turned in the model
 	FRideInput RideInput;
 	board::StickLean LeanAim;	// turns the stick into a lean for the rider
+	board::Helper Helper;		// does the part of the riding that the player has left to it
 	board::Input Hands;			// what the rider was last asked for
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys, PressKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
+	TUniquePtr<board::RideLog> Kept; // this ride, step by step
+	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	double RideTime = 0.0;
 	std::string FoundTrail; // what to say about the worn line last found
@@ -153,6 +178,7 @@ private:
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
+	bool bFilmAhead = false;	// the picture shown while loading is still playing the opening film over this window
 	int32 FramesDrawn = 0;		// counts to 300 at most, until the picture shown while loading is told to go
 	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
 	double CoveredFor = 0.0;

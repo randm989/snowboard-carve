@@ -83,6 +83,7 @@ public:
     int best[Count] = {};      // most stars so far; 0 not passed yet. The host may keep these
 
     static const char* titleOf(int i) { return plan(i).title; }
+    static CourseId courseOf(int i) { return plan(i).course; }
     static const char* teaches(int i) { return plan(i).teaches; }
     static Rating ratingOf(int i) {
         switch (i) {
@@ -125,7 +126,7 @@ public:
         at.course = p.course;
         at.steepness = p.steepness;
         at.x = p.x;
-        at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
+        at.y = levelOf(p.course).layout().route(p.x) + p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
         at.speed = ridePace * p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -154,7 +155,7 @@ public:
         remember(s, dt);
         if (id_ == Hop) followJump(s, dt);
         time_ += dt;
-        if (!placed_) { from_ = s.pos; placed_ = true; }
+        if (!placed_) { from_ = s.pos; lane_ = levelOf(p.course).layout().route(p.x); placed_ = true; }
 
         if (s.fall != Fall::None) {
             if (id_ == GetUp) { lying(s, dt); return; }
@@ -165,7 +166,7 @@ public:
         }
         const double down = s.pos.x - from_.x;
         if (v.speed > p.tooFast) { fail(Fault::TooFast); return; }
-        if (down > p.room || std::fabs(s.pos.y) > Course::halfWidth - 5) { fail(Fault::RanOut); return; }
+        if (down > p.room || std::fabs(s.pos.y - lane_) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
         if (id_ == StopBox && down > boxFrom + boxLength) { fail(Fault::RanOut); return; }
 
         // How this moment counts.
@@ -199,7 +200,7 @@ public:
         speak(*step);
     }
 
-private:
+protected:  // School.h teaches with the same eyes and words
     // How long advice waits and stays, in seconds. Longer is easier to read but comes too late to
     // help; these were picked by comparing how many simulated beginners get through each lesson.
     static constexpr double settling = 0.8;   // the opening words stand alone at first
@@ -696,7 +697,7 @@ private:
     }
 
     void speak(const Step& step) {
-        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (hillSide_ > 0 ? 4 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen) : 0);
+        const int key = (view_.step + 1) * 100000 + int(device) * 1000 + (goofy ? 100 : 0) + (travel_ > 0 ? 10 : 0) + (twistWay_ > 0 ? 1 : 0) + (backWay_ > 0 ? 2 : 0) + (hillSide_ > 0 ? 4 : 0) + (stick ? 1000000 * (1 + stick->quarter() + 4 * stick->onScreen + 8 * stick->swapped) : 0);
         if (key != filled_) { filled_ = key; sayText_ = fill(step.say, step.side); briefText_ = fill(step.brief, step.side); if (fix_) fixText_ = fill(fix_, step.side); }
         view_.say = sayText_.c_str();
         view_.brief = briefText_.c_str();
@@ -728,7 +729,7 @@ private:
     // A fall takes a while to finish, so go back to the last moment the rider could still hold it.
     Fault blame(const State& s) {
         faultSide_ = 0;
-        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 2)) return Fault::HalfSpin;
+        if (id_ == Hop && hop_.by && hop_.spun > 0.5 && (hop_.up || hop_.landed < 3)) return Fault::HalfSpin;
         if (s.fall == Fall::Crumpled) return Fault::HardLanding;
         if (s.fall == Fall::Collided) return Fault::HitSomething;
         if (s.fall == Fall::OverNose) return Fault::NoseUnder;
@@ -826,7 +827,7 @@ private:
             out += said;
             if (!*c) break;
         }
-        return out;
+        return hand.worded(out);
     }
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
@@ -837,6 +838,7 @@ private:
     double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0, stepFor_ = 0;
     bool placed_ = false, urgent_ = false, fell_ = false, standing_ = false;
     Vec3 from_;
+    double lane_ = 0;        // the middle of the hill where it is done, y
     const char* fix_ = nullptr;
     std::string sayText_, briefText_, fixText_, resultText_, tipText_;
 };

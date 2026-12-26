@@ -24,7 +24,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** For a new course, once its scenery stands. Call Clear before either is replaced. */
-	void Build(const board::Course& Course, AScenery& InScenery);
+	void Build(const board::Course& Course, AScenery& InScenery, board::Blasts& Blasts);
 	void Clear();
 	void Restart(const board::State& State);
 	/** The snow was put back as it was at a saved spot. */
@@ -34,6 +34,9 @@ public:
 	void SetEmptyChair(int32 Chair) { EmptyChair = Chair; }
 	/** Once a frame, after posing the rider and before drawing the snow. It is drawn once the lift has moved. */
 	void Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume);
+
+	/** No gusts of wind until the next Build. For films. */
+	void Calm();
 
 	/** The gusts of wind on the hill, or none before Build. */
 	const board::Life* GetLife() const { return Life.Get(); }

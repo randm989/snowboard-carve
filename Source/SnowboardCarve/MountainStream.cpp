@@ -12,6 +12,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "RideFilm.h"
 #include "RideLook.h"
 #include "ShapeMesh.h"
 #include "UObject/UObjectGlobals.h"
@@ -274,7 +275,13 @@ static FString TracksFile()
 	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("MountainTracks.bin"));
 }
 
+static FString FoundFile()
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TrailsFound.txt"));
+}
+
 static TFuture<bool> MountainRead;
+static TArray<FString> FoundSoFar; // the names in that file, read along with the mountain
 
 void PrepareMountain()
 {
@@ -290,6 +297,11 @@ void PrepareMountain()
 		const double Began = FPlatformTime::Seconds();
 		TArray<uint8> Bytes;
 		const bool bRead = FFileHelper::LoadFileToArray(Bytes, *File) && board::unreadyMountain().load(Bytes.GetData(), static_cast<size_t>(Bytes.Num()));
+		FFileHelper::LoadFileToStringArray(FoundSoFar, *FoundFile());
+		for (const FString& Name : FoundSoFar) // before anybody sees the mountain, because the title's trail map shows them too
+		{
+			board::unreadyMountain().remember(TCHAR_TO_UTF8(*Name));
+		}
 		UE_LOG(LogTemp, Display, TEXT("Made the mountain in %.0f ms, away from the game"), (FPlatformTime::Seconds() - Began) * 1000.0);
 		return bRead;
 	});
@@ -355,24 +367,12 @@ void AMountainStream::NoteRide(const board::State& State)
 const std::string& AMountainStream::LookForTrail(const board::State& State)
 {
 	static std::string Latest;
-	static TArray<FString> Found;
-	static bool bRead = false;
-	const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("TrailsFound.txt"));
 	board::Mountain& Mountain = board::theMountain();
-	if (!bRead)
-	{
-		bRead = true;
-		FFileHelper::LoadFileToStringArray(Found, *File);
-		for (const FString& Name : Found)
-		{
-			Mountain.remember(TCHAR_TO_UTF8(*Name));
-		}
-	}
 	const int32 Place = Mountain.visit(State.pos.x, State.pos.y);
 	if (Place >= 0)
 	{
-		Found.Add(UTF8_TO_TCHAR(Mountain.places[Place].name.c_str()));
-		FFileHelper::SaveStringArrayToFile(Found, *File);
+		FoundSoFar.Add(UTF8_TO_TCHAR(Mountain.places[Place].name.c_str()));
+		FFileHelper::SaveStringArrayToFile(FoundSoFar, *FoundFile());
 		Latest = Mountain.tell(Place);
 	}
 	return Latest;
@@ -594,7 +594,7 @@ void AMountainStream::Follow(const FVector& Eye)
 	}
 	Did = FWork();
 	const double Began = FPlatformTime::Seconds();
-	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump)
+	if (!bPlaced || FVector2D::Distance(Here, LastEye) > Jump || FRideFilm::IsOn()) // a film has time to wait for every piece
 	{
 		// Asks for all of it, then puts it up.
 		FStreamBudget Everything;

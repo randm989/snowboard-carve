@@ -21,6 +21,8 @@ namespace board {
 class Voice {
 public:
     static constexpr int every = 8;  // steps between packets: 15 a second, about 1 KB a second
+    static constexpr int often = 2;  // and for somebody on the same computer, where it costs nothing
+    explicit Voice(int steps = every) : picker_{steps} {}
     // After each step. An empty answer means there is nothing to send yet. `now` is a clock in seconds that
     // also runs while the ride does not, behind a menu or in a long frame; without it the steps are the clock.
     std::vector<uint8_t> step(const State& s, const Input& in, bool goofy, double now = -1) {
@@ -42,7 +44,7 @@ public:
     void placed() { placed_ = true; }  // the player was put somewhere
 
 private:
-    MomentPicker picker_{every};
+    MomentPicker picker_;
     Moment::Bytes last_{};
     double tick_ = 0;
     bool spoke_ = false, placed_ = true;
@@ -50,6 +52,8 @@ private:
 
 struct FriendTuning {
     double least = 0.09, most = 0.4;  // s behind the newest moment that a friend is drawn
+    int every = Voice::every;         // steps between their packets
+    void beside() { every = Voice::often; least = 0.02; }  // for somebody on the same computer
     double guess = 0.35;              // s to carry on a ride that has gone quiet, before it eases to a halt
     double mend = 0.15;               // s to close most of the gap when a guess was wrong
     double lost = 4;                  // s of silence before a friend fades from the hill
@@ -198,7 +202,7 @@ private:
         base_ = late.front();
         const double usual = late[size_t(double(late.size() - 1) * 0.95)] - base_;
         // Two packets apart, since a lost one is made good by the next.
-        const double want = std::max(tune.least, std::min(tune.most, usual + 1.6 * Voice::every / Moment::perSecond));
+        const double want = std::max(tune.least, std::min(tune.most, usual + 1.6 * tune.every / Moment::perSecond));
         delay_ += (want - delay_) * (want > delay_ ? 0.3 : 0.04);
     }
     // How fast what is drawn moves at play_, m/s. That is not quite the speed it carries, least of all in a guess that eases off.

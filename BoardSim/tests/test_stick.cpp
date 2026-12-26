@@ -1,4 +1,5 @@
 // The lean stick, which leans the rider toward where it points on the screen. Run from anywhere.
+#include "Lessons.h"
 #include "Pilot.h"
 #include "RideCamera.h"
 #include "StickLean.h"
@@ -26,6 +27,20 @@ int main() {
       CHECK(side.twist > 0.95 && side.press < 0.25, "and to the side: twists %.2f, presses %.2f", side.twist, side.press);
       CHECK(corner.press > 0.95 && corner.twist > 0.95 && rest.press == 0 && rest.twist == 0, "a corner is all of both, and at rest it is neither"); }
 
+    {   // hands swapped: only the words change here, the host reads the other stick
+        StickLean stick;
+        const std::string said = "Lean right [left stick], then twist left [right stick]. Left stick, sticky, [right stick] up.";
+        CHECK(stick.worded(said) == said, "the usual sticks are named as they are");
+        stick.swapped = true;
+        CHECK(stick.worded(said) == "Lean right [right stick], then twist left [left stick]. Right stick, sticky, [left stick] up." && stick.worded(stick.worded(said)) == said, "swapped: %s", stick.worded(said).c_str());
+        Lessons lessons; lessons.stick = &stick; lessons.device = Device::PlayStation; lessons.choose(Lessons::Deep);
+        const Course hill(CourseId::BunnyHill); BoardSim b; const Ground g = hill.sample(60, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 5);
+        lessons.update(b.s, DT);
+        const std::string swapped = lessons.view().say;
+        stick.swapped = false; lessons.update(b.s, DT);
+        const std::string usual = lessons.view().say;
+        CHECK(swapped != usual && swapped == StickLean::swap(usual), "a lesson follows at once: \"%s\", then \"%s\"", swapped.c_str(), usual.c_str());
+    }
     std::printf("Where the stick points\n");
     for (int travel : {1, -1}) for (double turned : {-90.0, 90.0}) {
         BoardSim b = across(turned / DEG); b.s.travel = travel;

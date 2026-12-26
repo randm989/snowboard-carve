@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, moments, falls, missions, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -92,6 +92,17 @@ if (asked('map')) {
   await down(page, 2); await step(page, 30); await shot(page, 'map-second');
   now = await press(page, 'Enter', 5); check(!now.paused && Math.hypot(now.pos.x, now.pos.z) > 300, 'and a ride starts where it was picked'); await shot(page, 'map-dropped-in');
   await page.close();
+  // From the main menu: the level ridden last, another of its kind, another kind, and a run clicked on the painting.
+  const title = await open();
+  await step(title, 40); await down(title, 3); await press(title, 'Enter', 60); await shot(title, 'title-map');
+  await down(title, 2); await step(title, 40); await shot(title, 'title-map-carve');
+  for (const kind of ['medium', 'hard', 'parks', 'free']) { await press(title, 'ArrowRight', 40); await shot(title, 'title-map-' + kind); }
+  await down(title, 2); now = await press(title, 'Enter', 60); check(!now.paused && now.course === 12 && Math.hypot(now.pos.x, now.pos.z) > 300, 'the main menu leads to the map, and from there to a ride');
+  await title.close();
+  const mouse = await open();
+  await step(mouse, 40); await down(mouse, 3); await press(mouse, 'Enter', 60); await shot(mouse, 'map-clicked'); // drawn, so there is something to point at
+  await mouse.mouse.click(280 + 923, 480); await step(mouse, 40); await shot(mouse, 'map-clicked');
+  await mouse.mouse.click(280 + 923, 480); now = await step(mouse, 60); check(!now.paused && now.course === 4, 'a run can be clicked on the painting, and clicked again to ride it: ' + now.course); await mouse.close();
 }
 
 if (asked('film')) {
@@ -149,14 +160,14 @@ if (asked('menus')) {
   const page = await open();
   let s = await step(page, 40);
   check(s.paused, 'the title comes first'); check(await page.title() === 'Heelside', 'the page has the name of the game'); await shot(page, 'title');
-  await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons');
+  await down(page, 2); await press(page, 'Enter', 40); await shot(page, 'lessons');
   await press(page, 'ArrowRight'); await down(page, 2); await step(page, 40); await shot(page, 'lessons-harder'); await press(page, 'ArrowRight', 40); await shot(page, 'lessons-hard');
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels');
   await press(page, 'ArrowRight'); await down(page, 2); await step(page, 60); await shot(page, 'levels-gully');
   await press(page, 'ArrowRight', 60); await shot(page, 'levels-hard'); await press(page, 'ArrowRight', 60); await shot(page, 'levels-park');
   await press(page, 'ArrowRight', 60); await shot(page, 'levels-free');
   await press(page, 'Escape'); await down(page, 2); await press(page, 'Enter', 30); await shot(page, 'settings');
-  await press(page, 'Enter', 30); await down(page, 1); await step(page, 20); await shot(page, 'settings-lean'); await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await down(page, 1);
+  await press(page, 'Enter', 30); await shot(page, 'settings-riding'); await down(page, 2); await step(page, 20); await shot(page, 'settings-lean'); await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 30); await down(page, 1);
   await down(page, 1); await press(page, 'Enter', 20); await press(page, 'Enter', 20); await shot(page, 'settings-light');
   check((await saved(page)).includes('light=2') && await page.evaluate(() => rig.look.shared.steps.value === 10 && rig.sim.lightLevel() === 1), 'the light setting reaches the snow');
   await press(page, 'ArrowLeft'); await press(page, 'ArrowLeft'); check((await saved(page)).includes('light=0') && await page.evaluate(() => rig.look.shared.steps.value === 0), 'and Automatic is the first level here');
@@ -169,7 +180,7 @@ if (asked('menus')) {
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape');
 
-  for (let i = 0; i < 4; i++) await press(page, 'ArrowUp', 2);
+  for (let i = 0; i < 5; i++) await press(page, 'ArrowUp', 2);
   s = await press(page, 'Enter', 90); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
   await shot(page, 'ride-start');
   const before = s = await press(page, 'Escape', 1);
@@ -186,25 +197,24 @@ if (asked('menus')) {
   await unplug(page);
   await press(page, 'c', 5); check((await saved(page)).includes('shot=1'), 'C changes the camera'); await shot(page, 'camera-changed');
   await tap(page, 14); await unplug(page); check((await saved(page)).includes('shot=0'), 'and the d-pad changes it back');
-  await press(page, 'v', 5); check((await saved(page)).includes('aim=0'), 'V leans across the board instead'); await shot(page, 'lean-changed');
-  await tap(page, 3); await unplug(page); check((await saved(page)).includes('aim=1'), 'and Triangle leans by the screen again');
+  { const kept = await saved(page); for (const key of 'vm1234567890') await press(page, key, 2); await tap(page, 3); await unplug(page); check(await saved(page) === kept && await page.evaluate(() => [...Array(10).keys()].every(i => rig.sim.uiTrial(i))), 'no other button changes a setting while riding'); }
 
   // Settings, from the pause menu.
-  await press(page, 'Escape'); await down(page, 5); await press(page, 'Enter'); await down(page, 3); await press(page, 'Enter'); // Settings remembers its row, and goes round
-  await press(page, 'ArrowRight'); await press(page, 'Escape'); await press(page, 'ArrowUp'); await press(page, 'Enter'); await press(page, 'ArrowRight');
+  await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter'); await down(page, 4); await press(page, 'Enter'); // Settings remembers its row, and goes round
+  await press(page, 'ArrowRight'); await press(page, 'Escape'); await press(page, 'ArrowUp'); await press(page, 'Enter'); await down(page, 1); await press(page, 'ArrowRight');
   const kept = await saved(page); check(kept.includes('view=1') && kept.includes('goofy=1'), 'Right changes a setting');
   await press(page, 'Escape'); await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'Escape goes back to the ride');
   await shot(page, 'ride-learning-goofy');
 
   // The switches for changes that are not settled yet.
   const trials = () => page.evaluate(() => [0, 1, 2, 3].map(i => rig.sim.uiTrial(i)).join(''));
-  await press(page, '1', 10); check(await trials() === '0111', '1 switches a new change off while riding'); await shot(page, 'switched-off');
-  await press(page, 'Escape'); await down(page, 7); await press(page, 'Enter', 40); await shot(page, 'new-changes');
-  await press(page, 'Enter', 5); check(await trials() === '1111', 'and the pause menu switches it on again');
+  await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter'); await down(page, 4); await step(page, 30); await shot(page, 'settings-new'); await press(page, 'Enter', 40);
+  await press(page, 'Enter', 5); check(await trials() === '0111', 'Settings switches a new change off, from the pause menu'); await shot(page, 'new-changes');
+  await press(page, 'Enter', 5); check(await trials() === '1111', 'and on again'); await press(page, 'Escape');
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
   // Another level from the pause menu, which the title then offers first.
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); for (let i = 0; i < 3; i++) await press(page, 'ArrowRight'); s = await press(page, 'Enter', 60);
-  check(!s.paused && s.course === 2, 'Levels goes to the park'); await shot(page, 'ride-park');
+  await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); for (let i = 0; i < 3; i++) await press(page, 'ArrowRight'); s = await press(page, 'Enter', 60);
+  check(!s.paused && s.course === 2, 'the trail map goes to the park'); await shot(page, 'ride-park');
   await page.reload(); await page.waitForFunction('window.rig'); await read(page);
   check((await saved(page)).includes('view=1') && (await saved(page)).includes('goofy=1'), 'the changes are still there after a reload'); await shot(page, 'title-park');
   s = await press(page, 'Enter', 30); check(!s.paused && s.course === 2, 'Ride goes to the last level again');
@@ -217,7 +227,9 @@ if (asked('newcomer')) for (const pad of [false, true]) {
   const name = pad ? 'new-pad' : 'new', page = await open({ saved: '' }), go = frames => pad ? tap(page, 0, frames) : press(page, 'Enter', frames), on = frames => pad ? tap(page, 3, frames) : press(page, 'Enter', frames);
   if (pad) await tap(page, 13, 5), await tap(page, 12, 5);
   await step(page, 40); await shot(page, name + '-title');
-  let s = await go(40); check(s.paused, 'the first choice asks for a stance'); await shot(page, name + '-stance');
+  let s = await go(40); check(s.paused, 'the first choice asks how much to do'); await shot(page, name + '-difficulty');
+  if (pad) await tap(page, 12, 5); else await press(page, 'ArrowUp', 5);
+  await step(page, 30); await shot(page, name + '-difficulty-expert'); s = await go(40); check(s.paused, 'then asks for a stance'); await shot(page, name + '-stance');
   if (pad) { await tap(page, 13, 40); await shot(page, name + '-stance-goofy'); }
   s = await go(120); check(s.paused, 'then shows how to ride'); await shot(page, name + '-how');
   check((await saved(page)).includes('goofy=' + (pad ? 1 : 0)), 'the stance is kept');
@@ -229,7 +241,7 @@ if (asked('newcomer')) for (const pad of [false, true]) {
   s = await pass('(s, t) => ({})', 'gliding passes'); check(s.lesson.id === 5, 'a heel turn is next');
   s = await pass(both(heel), 'a heel turn passes'); check(s.lesson.id === 6, 'then a toe turn');
   s = await pass(both(-heel), 'a toe turn passes'); check(s.lesson.id === 1, 'then the brake');
-  for (let i = 0; i < 3; i++) { s = await ride(page, '(s, t) => ({ stickY: -1 })', '(s, t) => s.lesson.failed', 20); if (!pad) await unplug(page); await step(page, 70); if (i < 2) await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); }
+  for (let i = 0; i < 3; i++) { s = await ride(page, '(s, t) => ({ fore: 1 })', '(s, t) => s.lesson.failed', 20); if (!pad) await unplug(page); await step(page, 70); if (i < 2) await (pad ? tap(page, 0, 2) : press(page, 'Space', 2)); }
   await shot(page, name + '-stuck');
   s = await on(5); check(s.lesson.id < 0 && s.course === 1 && !s.paused, 'a lesson that will not come can be left for the bunny hill');
   for (let i = 0; i < 4; i++) { s = await ride(page, '(s, t) => ({ lean: Math.sin(t * 1.6) })', '(s, t) => s.fall', 20); if (!pad) await unplug(page); await step(page, 70); await shot(page, `${name}-fall-${i}`); if (i < 3) { await (pad ? tap(page, 12, 2) : press(page, 'Backspace', 2)); await step(page, 20); if (!i) await shot(page, name + '-again'); } }
@@ -237,13 +249,39 @@ if (asked('newcomer')) for (const pad of [false, true]) {
   await page.close();
 }
 
+// The two easier difficulties, from a first visit and from Settings.
+if (asked('difficulty')) {
+  for (const pad of [false, true]) {
+    const name = pad ? 'easy-pad' : 'easy', page = await open({ saved: '' }), go = frames => pad ? tap(page, 0, frames) : press(page, 'Enter', frames);
+    if (pad) await tap(page, 13, 5), await tap(page, 12, 5);
+    await step(page, 40); await go(40); await shot(page, name + '-difficulty'); await go(40); await shot(page, name + '-stance'); await go(120); await shot(page, name + '-how');
+    let s = await go(30); check(!s.paused && s.lesson.id < 0 && s.course === 1, 'a beginner goes straight to the bunny hill'); check((await saved(page)).includes('level=0'), 'and the difficulty is kept');
+    await step(page, 250); await shot(page, name + '-hint');
+    if (pad) s = await ride(page, '(s, t) => ({ twist: Math.sin(t * 1.6) })', '(s, t) => s.fall || s.finished', 180);
+    else { for (let i = 0; i < 60 && !s.fall && !s.finished; i++) { const key = i % 2 ? 'a' : 'd'; await page.keyboard.down(key); await step(page, 60); await page.keyboard.up(key); s = await step(page, 60); } }
+    check(!s.fall, 'and steering back and forth never tips them over'); await step(page, 60); await shot(page, name + '-end');
+    await page.close();
+  }
+  { // Setting out without the lesson asks the same, once.
+    let page = await open({ saved: '' }); await step(page, 40); await down(page, 1); let s = await press(page, 'Enter', 40); check(s.paused, 'riding straight away asks for the difficulty first'); await shot(page, 'new-ride-difficulty');
+    s = await press(page, 'Enter', 40); check(!s.paused && s.course === 1 && (await saved(page)).includes('level=0'), 'and then rides'); await page.close();
+    page = await open({ saved: '' }); await step(page, 40); await down(page, 3); await press(page, 'Enter', 40); await down(page, 1); s = await press(page, 'Enter', 60); await shot(page, 'new-map');
+    check(s.paused && (await saved(page)).includes('level=1'), 'and the trail map opens after it too'); await press(page, 'Escape', 5); await press(page, 'Enter', 60); s = await press(page, 'Enter', 60); check(!s.paused, 'without asking again'); await page.close();
+  }
+  const page = await open({ saved: 'level=1\n' }); await step(page, 40); await down(page, 5); await press(page, 'Enter', 30); await press(page, 'Enter', 30); await shot(page, 'medium-settings');
+  await press(page, 'Escape'); await press(page, 'Escape'); await down(page, 2); await press(page, 'Enter', 90);
+  await press(page, 'Escape'); await down(page, 7); await press(page, 'Enter', 120); await shot(page, 'medium-how'); await press(page, 'Escape'); await press(page, 'Escape');
+  let s = await ride(page, '(s, t) => ({ lean: 1 })', '(s, t) => s.fall', 20); check(s.fall > 0, 'leaning too far still tips a medium rider over'); await step(page, 90); await shot(page, 'medium-fall');
+  await page.close();
+}
+
 // Handing the game over: the friend starts from nothing, and the owner gets everything back.
 if (asked('friend')) {
   const page = await open({ saved: 'course=3\nlesson=-1\ngoofy=1\ntime.bunny-hill=30\nstar.Let it run=2\n' });
-  await step(page, 40); await down(page, 5); await shot(page, 'friend-title');
+  await step(page, 40); await down(page, 6); await shot(page, 'friend-title');
   const mine = t => t.includes('time.bunny-hill=30') && t.includes('star.Let it run=2') && t.includes('goofy=1') && t.includes('course=3'), before = await saved(page);
   await press(page, 'Enter', 40); await press(page, 'Escape', 5); check(await saved(page) === before, 'going back changes nothing');
-  await press(page, 'Enter', 40); await press(page, 'ArrowUp', 5); await press(page, 'Enter', 40);
+  await press(page, 'Enter', 40); await press(page, 'ArrowUp', 5); await press(page, 'Enter', 40); await press(page, 'ArrowUp', 5); await press(page, 'Enter', 40);
   let s = await press(page, 'Enter', 5); check(s.lesson.id === 0 && !s.paused, 'a friend starts with the first lesson');
   s = await ride(page, '(s, t) => ({})', '(s, t) => s.lesson.passed', 30); await unplug(page); await step(page, 40);
   s = await press(page, 'Enter', 5); check(s.lesson.id === 5, 'and goes on as a newcomer does'); check(mine(await saved(page)), 'while what is kept stays the owner\'s');
@@ -258,7 +296,7 @@ if (asked('ghost')) {
   await again(900); check((await ghost()).strength === 0, 'nobody goes ahead on the first ride');
   let s = await again(400), g = await ghost();
   check(g.kept === 1 && g.strength === 1 && g.x > -s.pos.z + 3, 'the best ride goes ahead of the next one'); await shot(page, 'ghost');
-  await press(page, 'Escape'); await down(page, 5); await press(page, 'Enter'); await press(page, 'Enter'); await down(page, 2); await press(page, 'ArrowRight'); await shot(page, 'ghost-setting');
+  await press(page, 'Escape'); await down(page, 6); await press(page, 'Enter'); await press(page, 'Enter'); await down(page, 3); await press(page, 'ArrowRight'); await shot(page, 'ghost-setting');
   check((await saved(page)).includes('ghost=0'), 'Settings turns it off');
   await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape'); await step(page, 120); check((await ghost()).strength === 0, 'and it fades away');
   await page.waitForTimeout(500); await page.reload(); await page.waitForFunction('window.rig'); await page.waitForTimeout(500);
@@ -276,7 +314,7 @@ if (asked('friends')) {
   s = await hold(page, 'r', 30); check(s.paused, 'the reset asks where to'); await shot(page, 'friends-where');
   s = await press(page, 'Escape', 1); check(!s.paused, 'and can be left'); await hold(page, 'r', 2); s = await press(page, 'Enter', 2);
   check(!s.paused && Math.hypot(s.pos.x - there.pos.x, s.pos.z - there.pos.z) < 60, 'and leads next to a friend');
-  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 5); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
+  await press(page, 'Escape'); await down(page, 3); await press(page, 'Enter'); await down(page, 6); await press(page, 'Enter', 40); await shot(page, 'friends-alone');
   check(await page.evaluate(() => rig.sim.friendAt(0)) === 0, 'and lets you ride alone again');
   await press(page, 'Escape', 2); await press(page, 'Escape', 2); s = await hold(page, 'r', 1); check(!s.paused, 'alone the reset asks nothing');
   await page.close();
@@ -303,23 +341,35 @@ if (asked('falls')) for (const [name, how, pad] of [['keys', '', false], ['pad',
 // One mission from the title to its end and past it, then each of the others as far as its first seconds.
 if (asked('missions')) {
   const page = await open();
-  await step(page, 40); await down(page, 3); await press(page, 'Enter', 40); await shot(page, 'missions'); await down(page, 4);
-  let s = await press(page, 'Enter', 90); check(s.paused && s.mission.id === 4 && s.mission.time === 0 && s.course === 4, 'a mission is told before it starts'); await shot(page, 'mission-brief');
-  s = await press(page, 'Enter', 2); check(!s.paused, 'and then starts');
+  await step(page, 40); await down(page, 4); await press(page, 'Enter', 40); await shot(page, 'missions'); await down(page, 4);
+  let s = await press(page, 'Enter', 90); check(s.paused && s.mission.id === 4 && s.mission.time === 0 && s.course === 4, 'a mission is told before it starts'); await shot(page, 'mission-scene');
+  const words = () => page.evaluate(() => rig.ui.text(rig.sim.sceneWords())), telling = () => page.evaluate(() => rig.sim.telling());
+  const first = await words(); await press(page, 'Enter', 40); await press(page, 'Enter', 40); check(await telling() && await words() !== first, 'its scene goes on line by line');
+  s = await press(page, 'Escape', 2); check(!s.paused && !await telling(), 'and can be skipped');
   await page.evaluate(() => rig.sim.rideItself(0)); await step(page, 120); await shot(page, 'mission-start');
-  s = await page.evaluate(() => { let s; for (let i = 0; i < 4000 && !(s = rig.step()).mission.passed && !s.mission.failed; i++); return s; });
-  check(s.mission.passed && s.mission.stars > 0, 'a good rider wins the race'); await step(page, 60); await shot(page, 'mission-done');
+  s = await page.evaluate(() => { let s; for (let i = 0; i < 6000 && !(s = rig.step()).mission.passed && !s.mission.failed; i++); return s; });
+  check(s.mission.passed && s.mission.stars > 0, 'a good rider wins the race'); await step(page, 60); check(await telling(), 'the end has its scene'); await shot(page, 'mission-end-scene'); await press(page, 'Escape', 60); check(!await telling(), 'which gives way to the result'); await shot(page, 'mission-done');
   check((await saved(page)).includes('mission.loser-buys=' + s.mission.stars), 'its stars are kept');
   s = await press(page, 'Space', 2); check(!s.paused && s.mission.id === 4 && s.mission.time < 0.1, 'Space rides it again, without the words');
   s = await ride(page, ...LEAN_OVER); await unplug(page); await step(page, 60); check(s.fall > 0 && !s.mission.failed, 'a fall does not end this one'); await shot(page, 'mission-fall');
   s = await press(page, 'Backspace', 2); check(s.mission.time < 0.1 && !s.fall, 'Backspace starts it again');
   // Down the list, one after the other.
   for (const i of [5, 6, 0, 1, 2, 3]) {
-    await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter', 5); await down(page, 1); await press(page, 'Enter', 90); await press(page, 'Enter', 2);
+    await press(page, 'Escape'); await down(page, 5); await press(page, 'Enter', 5); await down(page, 1); await press(page, 'Enter', 90); await press(page, await telling() ? 'Escape' : 'Enter', 2);
     await page.evaluate(() => rig.sim.rideItself(0)); s = await step(page, 240); check(!s.paused && s.mission.id === i && s.mission.time > 3 && !s.mission.failed, `mission ${i + 1} runs`); await shot(page, 'mission-' + (i + 1));
   }
   await press(page, 'Escape'); await press(page, 'ArrowUp', 2); s = await press(page, 'Enter', 60); check(s.paused && s.mission.id < 0 && s.course === 1, 'the title brings the level back'); await shot(page, 'mission-left');
   await page.close();
+}
+
+// The campaign: straight in for somebody new to it, and after that a choice of what's done, with nothing said about the rest.
+if (asked('campaign')) {
+  const start = async (saved, name) => { const page = await open({ saved }); await step(page, 40); await down(page, 1); const s = await press(page, 'Enter', 40); await shot(page, name); return [page, s]; };
+  let [page, s] = await start('met=1\n', 'campaign-new'); check(s.mission.id === 7, 'the first part starts at once'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-one'); check(s.paused && s.mission.id < 0, 'then there is a choice');
+  await down(page, 1, 20); await shot(page, 'campaign-one-done'); s = await press(page, 'Enter', 40); check(s.mission.id === 7, 'a part that is done can be ridden again'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-on'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'and the story goes on'); await page.close();
+  [page, s] = await start('met=1\nmission.welcome=3\nmission.sidewinder=2\n', 'campaign-all'); await down(page, 1, 20); await shot(page, 'campaign-all-second'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'all of it can be picked from'); await page.close();
 }
 
 // Words that must not come up at the wrong moment.
@@ -344,7 +394,7 @@ if (asked('moments')) {
 
 // Falls in the middle of a lesson and goes on from there, then the lesson about just that, all on a gamepad or all on keys.
 if (asked('getup')) for (const pad of [false, true]) {
-  const name = pad ? 'pad' : 'keys', over = '(s, t) => ({ stickY: -1 })';
+  const name = pad ? 'pad' : 'keys', over = '(s, t) => ({ fore: 1 })';
   const rise = async page => { let s = await (pad ? tap(page, 1, 2) : press(page, 'r', 2)); for (let i = 0; i < 900 && s.fall; i += 10) s = await step(page, 10); return s; };
   const lies = async page => { const s = await ride(page, over, '(s, t) => s.fall', 25); if (pad) await page.evaluate(() => rig.pad({})); else await unplug(page); await step(page, 100); return s; };
   let page = await open({ hash: '&lesson=2' });
@@ -401,7 +451,7 @@ if (asked('lessons')) for (const [name, how, pad] of [['calm', '', false], ['lea
 if (asked('sizes')) for (const [width, height] of [[1024, 768], [2560, 1080]]) {
   const page = await open({ width, height, saved: 'view=1\n' }), size = `-${width}x${height}`;
   await step(page, 40); await shot(page, 'title' + size);
-  await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'lessons' + size);
+  await down(page, 2); await press(page, 'Enter', 40); await shot(page, 'lessons' + size);
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 60); await shot(page, 'levels' + size);
   await press(page, 'Escape'); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
   await page.close();
@@ -409,6 +459,22 @@ if (asked('sizes')) for (const [width, height] of [[1024, 768], [2560, 1080]]) {
   await ride(next, ...LEAN_OVER); await step(next, 100); await tap(next, 2); await shot(next, 'fall' + size);
   await tap(next, 12, 1); await step(next, 100); await shot(next, 'ride' + size);
   await next.close();
+}
+
+// Half a screen each, side by side and one above the other.
+if (asked('halves')) for (const [width, height] of [[800, 900], [1600, 450]]) for (const half of [1, 2]) {
+  const size = `-half${half}-${width}x${height}`, page = await open({ width, height, hash: `&course=3&friends=1&half=${half}` });
+  if (half === 2) {
+    await step(page, 40); await shot(page, 'skill' + size); await press(page, 'Enter', 40); await shot(page, 'stance' + size); await press(page, 'Enter', 40);
+  }
+  await step(page, 200); await shot(page, 'ride' + size);
+  await press(page, 'Escape', 40); await shot(page, 'pause' + size);
+  const rows = half === 1 ? 3 : 2;
+  await down(page, rows); await press(page, 'Enter', 40); await shot(page, 'friends' + size);
+  await press(page, 'Escape', 20); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
+  await press(page, 'Escape', 20); await press(page, 'Escape', 20);
+  if (half === 1) { await press(page, 'Escape', 30); await down(page, 2); await press(page, 'Enter', 60); await shot(page, 'map' + size); }
+  await page.close();
 }
 
 for (const [name, r] of Object.entries(RIDES)) {

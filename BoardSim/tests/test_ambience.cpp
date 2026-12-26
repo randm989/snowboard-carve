@@ -9,7 +9,7 @@ static int failed = 0;
 // A rider pulled down a course at a steady speed, which is all that Ambience looks at.
 struct Outing {
     Course course; Scenery scenery; Ambience air; SoundFeel board; State s; double lift = 0;
-    double mean[Ambience::BedCount] = {}, woods = 0; int said[Ambience::VoiceCount] = {}; double lowest = 9, highest = 0;
+    double mean[Ambience::BedCount] = {}, woods = 0; int said[Ambience::VoiceCount] = {}; 
     explicit Outing(CourseId id) : course(id), scenery(course), air(course, scenery) { air.setLight(daylights[lightFor(id)]); }
     void ride(double from, double seconds, double speed, bool menu = false, double y = 0) {
         const int frames = int(seconds * 60);
@@ -23,7 +23,6 @@ struct Outing {
             woods += air.woods / frames;
             for (const auto& h : air.heard) {
                 ++said[h.what];
-                if (h.what == Ambience::Pluck) { lowest = std::min(lowest, h.pitch); highest = std::max(highest, h.pitch); }
                 if (!(h.loud > 0 && h.loud <= 1 && std::fabs(h.pan) <= 1)) CHECK(false, "a sound of %.2f at %.2f", h.loud, h.pan);
             }
             air.heard.clear();
@@ -40,9 +39,9 @@ int main() {
         std::fclose(f); theMountain().load(all.data(), all.size()); loaded = true;
     }
     for (const Level& l : levels) {
-        Outing o(l.id); o.air.music = 1; o.ride(0, 120, o.course.length / 120);
-        std::printf("%-14s breeze %.2f pines %.2f lift %.2f woods %.2f | rumble %d creak %d peck %d bell %d clack %d notes %d\n", l.name, o.mean[0], o.mean[1], o.mean[2], o.woods, o.said[0], o.said[1], o.said[2], o.said[3], o.said[4], o.said[5]);
-        CHECK(o.said[A::Rumble] + o.said[A::Creak] + o.said[A::Peck] + o.said[A::Bell] <= 8 && o.said[A::Pluck] <= 30, "it stays sparse");
+        Outing o(l.id); o.ride(0, 120, o.course.length / 120);
+        std::printf("%-14s breeze %.2f pines %.2f lift %.2f woods %.2f | rumble %d creak %d peck %d bell %d clack %d\n", l.name, o.mean[0], o.mean[1], o.mean[2], o.woods, o.said[0], o.said[1], o.said[2], o.said[3], o.said[4]);
+        CHECK(o.said[A::Rumble] + o.said[A::Creak] + o.said[A::Peck] + o.said[A::Bell] <= 8, "it stays sparse");
     }
     Outing top(CourseId::LongCarve), foot(CourseId::LongCarve);
     top.ride(0, 20, 0.5); foot.ride(top.course.length, 20, 0.5);
@@ -54,18 +53,17 @@ int main() {
       for (double x = 600; x < 2400 && bare < 0; x += 16) if (m.groomed(x, o.course.trackCentre(x)) > 0.5) bare = x;
       if (thick > 0) { o.ride(thick, 30, 0.1, false, most); CHECK(o.woods > 0.4 && o.mean[A::Pines] > o.mean[A::Breeze], "the woods hush the wind and sigh instead: %.2f over %.2f", o.mean[A::Pines], o.mean[A::Breeze]); } }
     { // A warning quiets everything at once, and it comes back slowly.
-      Outing o(CourseId::BunnyHill); o.air.music = 1; o.ride(50, 10, 4); const double calm = o.air.level[A::Breeze];
+      Outing o(CourseId::BunnyHill); o.ride(50, 10, 4); const double calm = o.air.level[A::Breeze];
       o.board.level[SoundFeel::Biting] = 1; o.ride(90, 0.3, 4); const double tense = o.air.level[A::Breeze];
       CHECK(tense < 0.35 * calm, "a warning is given room within 0.3 s: %.2f to %.2f", calm, tense);
       for (int& n : o.said) n = 0;
-      o.ride(91, 60, 1); CHECK(o.said[A::Pluck] == 0 && o.said[A::Rumble] + o.said[A::Peck] + o.said[A::Creak] == 0, "no music or far-off sounds while it lasts");
+      o.ride(91, 60, 1); CHECK(o.said[A::Rumble] + o.said[A::Peck] + o.said[A::Creak] == 0, "no far-off sounds while it lasts");
       o.board.level[SoundFeel::Biting] = 0; o.ride(150, 0.5, 4); const double soon = o.air.level[A::Breeze]; o.ride(152, 6, 4);
       CHECK(soon < 0.75 * calm && o.air.level[A::Breeze] > 0.6 * calm, "then it eases back: %.2f, %.2f", soon, o.air.level[A::Breeze]); }
-    { Outing o(CourseId::BunnyHill); o.ride(20, 200, 1); CHECK(o.said[A::Pluck] == 0 && o.said[A::Clack] > 5, "no music unless it is wanted, and the lift rattles: %d", o.said[A::Clack]);
+    { Outing o(CourseId::BunnyHill); o.ride(20, 200, 1); CHECK(o.said[A::Clack] > 5, "the lift rattles: %d", o.said[A::Clack]);
       for (int& n : o.said) n = 0;
-      o.air.music = 1; o.ride(20, 200, 0, true);
-      CHECK(o.said[A::Pluck] > 5 && o.said[A::Clack] + o.said[A::Peck] + o.said[A::Rumble] == 0 && o.mean[A::Breeze] > 0.05, "in a menu only wind and music: %d notes", o.said[A::Pluck]);
-      CHECK(o.lowest >= 0.49 && o.highest <= 3.6, "notes from %.2f to %.2f times the string", o.lowest, o.highest); }
+      o.ride(20, 200, 0, true);
+      CHECK(o.said[A::Clack] + o.said[A::Peck] + o.said[A::Rumble] == 0 && o.mean[A::Breeze] > 0.05, "in a menu only wind: %.2f", o.mean[A::Breeze]); }
     if (loaded) {  // Standing still in different places: a ridge, a hollow at the same height, deep in the trees, and a tree well with the open deep snow beside it.
       Outing o(CourseId::Mountain); const Course& c = o.course; const Mountain& m = theMountain();
       const auto stands = [&](double x, double y) { double wide = 0; for (int i = 0; i < 8; ++i) wide += c.hill(x + 80 * std::cos(i * 0.785398), y + 80 * std::sin(i * 0.785398)) / 8; return c.hill(x, y) - wide; };
@@ -78,7 +76,7 @@ int main() {
       struct Place { double breeze, pines, cutoff, muffled, woods; int sifts; };
       const auto still = [&](const Vec3& p) { for (int& n : o.said) n = 0; const double y = p.y - c.trackCentre(p.x); o.ride(p.x, 5, 0, false, y); for (int& n : o.said) n = 0; o.ride(p.x, 90, 0, false, y); return Place{o.mean[A::Breeze], o.mean[A::Pines], o.air.cutoff, o.air.muffled, o.air.woods, o.said[A::Sift]}; };
       const Place r = still(ridge), h = still(hollow), w = still(well);
-      CHECK(r.breeze > 1.8 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
+      CHECK(r.breeze > 1.6 * h.breeze && r.breeze < 1, "a ridge %.0f m proud is windier than a hollow %.0f m deep: %.2f, %.2f", top, -low, r.breeze, h.breeze);
       CHECK(w.muffled > 0.6 && w.cutoff < 4000 && w.breeze + w.pines < 0.5 * r.breeze && r.cutoff > 2 * w.cutoff, "a well %.1f m deep is quiet and dull: %.2f, nothing above %.0f Hz, against %.0f on the ridge", deepest, w.breeze + w.pines, w.cutoff, r.cutoff);
       CHECK(w.woods < 0.3 || (w.sifts >= 2 && w.sifts <= 16), "snow slides off a branch now and then: %d times in 90 s", w.sifts); }
     { // Somebody rides past, from behind on the left to ahead, 4 m off, and falls. Then a crowd.

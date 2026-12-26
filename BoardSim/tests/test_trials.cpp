@@ -44,7 +44,7 @@ static Trials mixed(int bits) { Trials t; for (int i = 0; i < Trials::Count; ++i
 
 int main() {
     // ---------- the feet ----------
-    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance | 1 << Trials::Speed);
+    Trials all = mixed(0), slow = mixed(1 << Trials::Weight | 1 << Trials::Stance | 1 << Trials::Speed | 1 << Trials::Follow | 1 << Trials::Calm | 1 << Trials::Slopes);
     Tuning now, before;
     all.ride(now);
     slow.ride(before);
@@ -73,6 +73,10 @@ int main() {
     for (int bits = 0; bits < 1 << Trials::Count; ++bits) {
         if (bits >> Trials::Triggers & 1) continue;  // only felt in the hand, so the ride is the same
         if (bits >> Trials::Legs & 1 && bits != 1 << Trials::Legs) continue;  // only for hard landings and steep walls, and there are none here
+        if (bits >> Trials::Air & 1 && bits != 1 << Trials::Air) continue;  // and nobody here jumps
+        if (bits >> Trials::Slopes & 1 && bits != 1 << Trials::Slopes) continue;  // for hills that bend, tested in test_helper
+        if (bits >> Trials::Follow & 1 && bits != 1 << Trials::Follow) continue;  // only how the hands get there
+        if (bits >> Trials::Calm & 1 && bits != 1 << Trials::Calm) continue;  // the same ride with less to spare
         const Trials t = mixed(bits);
         int up = 0, tries = 0;
         bool sound = true;
@@ -116,14 +120,15 @@ int main() {
     menu.startRide(1);
     for (int i = 0; i < 60; ++i) step(0);
     CHECK(menu.trials().off() == out, "they start as the game is meant to be");
-    step(0, "One");
-    CHECK(!menu.trials().on[Trials::Weight] && !menu.paused(), "1 switches the first while riding");
-    step(0, "One");
-    CHECK(menu.trials().off() == out, "and back");
+    const std::string kept = menu.save();
+    for (const char* key : {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Zero", "V", "M"}) step(0, key);
+    step(ui::Triangle);
+    CHECK(menu.trials().off() == out && menu.save() == kept && !menu.paused(), "no key or button changes a setting while riding");
     step(ui::Options);
-    step(ui::Up); step(ui::Up); step(ui::Cross);  // round to the last row, and "New changes" above it
+    step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, and Settings above them
+    step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
     step(ui::Down); step(ui::Cross);
-    CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "and the pause menu switches the second");
+    CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "Settings switches the second, from the pause menu");
     menu.draw(view, 16.0 / 9);
     friends.stage = ui::FriendsView::Hosting;
     step(0);

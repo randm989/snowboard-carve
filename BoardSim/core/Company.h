@@ -25,6 +25,7 @@ public:
 
     double liftClock = 0;  // the time of the chairs, from the host. Theirs are the same to within a few tenths of a second
 
+    bool alike = false;  // with only one other, who then looks as they do on their own screen, but for the scarf
     void clear() { all_.clear(); }
     void leave(int who) { all_.erase(who); }
     // The colour somebody goes by, from Scarves.h. It can be told before they turn up.
@@ -82,11 +83,12 @@ public:
         return at;
     }
 
-    // A packet from somebody. `who` is a small number that stays theirs.
-    void receive(int who, const uint8_t* data, size_t size, double now) {
+    // A packet from somebody. `who` is a small number that stays theirs. `beside`: they ride on this same computer.
+    void receive(int who, const uint8_t* data, size_t size, double now, bool beside = false) {
         const auto f = all_.find(who);
         Member& m = f != all_.end() ? f->second : all_[who];
         if (f == all_.end()) { m.outfit = clothes(who); const auto d = dyes_.find(who); m.outfit.scarf = d != dyes_.end() ? d->second : -1; }
+        if (beside) m.ride.tune.beside();
         m.ride.receive(data, size, now);
     }
 
@@ -126,11 +128,11 @@ public:
             rider::tumble(m.body, s, course, snow, dt, m.sink, m.limbs);
             const rider::BonePose& skull = m.body.pose[rider::Head];
             const Vec3 top = skull.pos + skull.turn * Vec3{0, 0, 0.3};
-            m.head = s.pos + (s.heading * top.x + cross(s.up, s.heading) * top.y + s.up * top.z) * m.outfit.tall;
+            m.head = s.pos + (s.heading * top.x + cross(s.up, s.heading) * top.y + s.up * top.z) * worn(m).tall;
             // Somebody lying down has a back or a board higher than the head, and a name should cover neither.
             if (s.fall != Fall::None)
                 for (int b = rider::Board; b < rider::ScarfA1; ++b) { const Vec3& p = m.body.pose[size_t(b)].pos; m.head.z = std::max(m.head.z, s.pos.z + s.heading.z * p.x + cross(s.up, s.heading).z * p.y + s.up.z * p.z + 0.3); }
-            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, m.outfit, s, m.sink, snow, eye, m.ride.strength());
+            if (away < riders.tune.ahead && dot(s.pos - eye, way) > -4) riders.drawGuest(m.body, worn(m), s, m.sink, snow, eye, m.ride.strength());
         }
     }
 
@@ -159,6 +161,14 @@ private:
     std::map<int, int> dyes_;
     Tuning tuning_;
 
+    // What the player wears, as near as an outfit comes to it.
+    rider::Outfit worn(const Member& m) const {
+        using O = rider::Outfit;
+        if (!alike) return m.outfit;
+        O o{1.00, 1.00, 0.08, 0.12, 0.42, 0.50, O::Pompom, O::Puffy, 0, false};
+        o.scarf = m.outfit.scarf;
+        return o;
+    }
     // Told apart by shape and by light and dark too, not only by the scarf.
     static rider::Outfit clothes(int who) {
         using O = rider::Outfit;

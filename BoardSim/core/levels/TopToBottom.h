@@ -21,13 +21,15 @@ inline Layout topToBottom() {
     // Loose trees either side of the way through the glade.
     for (auto [x, y] : {std::pair{834.0, 5.0}, {850, -13}, {863, 5}, {876, -14}, {888, 13}, {901, -5}, {916, 11}, {932, -14}}) l.tree(x, y);
     for (double x : {65.0, 135.0, 205.0, 268.0, 276.0, 395.0, 430.0, 615.0, 815.0, 985.0, 1062.0, 1130.0, 1165.0, 1240.0, 1290.0}) l.gate(x);
-    l.sections = {{0, "The summit", "Long, leaning turns. Let each bank finish it for you."},
-                  {235, "The drop", "Board across the hill, uphill edge, then side-slip it."},
-                  {390, "The old cat track", "Quiet feet now. Small edges, early."},
+    l.sections = {{0, "The summit", "Long, leaning turns. Let each bank finish it for you.", "Long, easy turns. Let each bank finish it for you."},
+                  {235, "The drop", "Board across the hill, uphill edge, then side-slip it.", "Turn across the hill and slide it."},
+                  {390, "The old cat track", "Quiet feet now. Small edges, early.", "Small turns, early."},
                   {590, "The gully", "Ride up one wall, turn, ride up the other."},
                   {785, "Through the trees", "Spot the gaps and turn before you reach them."},
-                  {1015, "Gray ice", "Set your edge before the ice, then hold it still."},
+                  {1015, "Gray ice", "Set your edge before the ice, then hold it still.", "Finish your turn before the ice, then ride it out."},
                   {1110, "Home stretch", "Nothing left to prove. Long, mellow turns to the lodge."}};
+    l.wander({{0, 0}, {60, 0}, {225, 55}, {290, 55}, {400, 10}, {570, -60}, {770, 35}, {920, 35}, {1060, -45}, {1200, 32}, {1300, 52}});
+    l.crossing("lodge", "Lodge Road", "Crosses the gully. Look uphill before you go.", 470, 1010, {{570, -12}, {668, -10}, {770, -18}, {900, -18}});
     return l;
 }
 

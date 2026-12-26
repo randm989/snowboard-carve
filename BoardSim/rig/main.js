@@ -10,7 +10,7 @@ import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, speak, volume } from './sound.js';
+import { answer, hear, around, letter, music, speak, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
@@ -87,9 +87,9 @@ function shadows() { // of the land and the trees, which never move
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
 function shine(at) {
-  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 13);
+  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 15), fall = painted.pop(), turned = painted.pop();
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night });
+  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned, fall });
 }
 function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of the times of day in core/Daylight.h
 // On the open mountain the day goes by, as in core/DayClock.h. #hours=17.5 holds it at one time.
@@ -105,7 +105,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -193,6 +193,12 @@ const mountain = new MountainView(sim, mountainBin, scene, look.snow, treeShapes
 const MOUNTAIN = mountain.id;
 
 // A grid over a rectangle of the course, following `heightAt`.
+function rail(i) {
+  const at = sim.railShape(i), all = doubles(at, 1 + doubles(at, 1)[0]), pos = [];
+  for (let k = 1; k < all.length; k += 3) pos.push(...conv(all[k], all[k + 1], all[k + 2]).toArray());
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, metalMat); m.castShadow = true; world.add(m);
+}
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
   const pos = [], ice = [], worn = [], idx = [], rim = skirt ? 1 : 0;
@@ -217,6 +223,25 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
     geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   }
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; if (skirt && material === snowMat) mesh.customDepthMaterial = look.jumpShade; world.add(mesh);
+}
+
+// Snow that heaves up in a scene, a sheet over what lies there. Its rim is under the snow.
+let heave = null;
+function drawSwell() {
+  const [x, y, high, long, wide] = doubles(sim.swell(), 5);
+  look.heaving = high > 0;
+  if (heave) heave.visible = high > 0;
+  if (!(high > 0)) return;
+  const step = 0.25, nx = Math.ceil(2 * long / step), ny = Math.ceil(2 * wide / step);
+  if (!heave) {
+    const idx = [], n = (nx + 1) * (ny + 1), geo = new THREE.BufferGeometry();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j; idx.push(a, a + 1, a + ny + 1, a + 1, a + ny + 2, a + ny + 1); }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setIndex(idx); heave = new THREE.Mesh(geo, snowMat); heave.frustumCulled = false; heave.receiveShadow = true; scene.add(heave);
+  }
+  const p = heave.geometry.attributes.position;
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const px = x + (2 * i / nx - 1) * long, py = y + (2 * j / ny - 1) * wide; p.setXYZ(i * (ny + 1) + j, py, sim.hill(px, py) + Math.min(0.012, sim.swellAt(px, py) - 0.03), -px); }
+  p.needsUpdate = true; heave.geometry.computeVertexNormals();
 }
 
 function pole(x, y, color) {
@@ -337,11 +362,12 @@ function buildCourse() {
     const m = new THREE.Mesh(cut(sim.sheetCorners(i), sim.sheetCornerCount(i), sim.sheetIndices(i), sim.sheetIndexCount(i), i < snowy, true), i < snowy ? snowMat : propInk);
     m.castShadow = i >= snowy; m.receiveShadow = i < snowy; world.add(m); if (sim.sheetGate(i)) gates.push([i, m]);
   }
-  if (!snowy) sheet(-25, length + 120, -62, 62, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
+  if (!snowy) sheet(-25, length + 120, -sim.courseSide() - 17, sim.courseSide() + 17, 0.8, (x, y) => sim.hill(x, y), snowMat, false);
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
+    if (kind === KIND.trunk || kind === KIND.boulder) continue; // core/Scenery.h draws those
+    if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
     if (kind === KIND.box) { const [a, b, c, d, tone] = doubles(sim.boxDeck(i), 5); sheet(a, b, c, d, 0.4, (x, y) => sim.height(x, y) + 0.02, rockMat, false, () => tone); }
@@ -422,7 +448,7 @@ addEventListener('keydown', e => {
   if (!name || e.target.tagName === 'INPUT' || e.metaKey || (e.ctrlKey && !/^Control/.test(e.code))) return; // the browser's own shortcuts
   e.preventDefault(); keys.add(name);
   if (e.repeat) return;
-  usingPad = false; ui.key(name); if (name === 'M') { muted = !muted; applySettings(); }
+  usingPad = false; ui.key(name);
   if (!paused) press(name);
 });
 addEventListener('keyup', e => keys.delete(keyName(e.code)));
@@ -515,7 +541,7 @@ vault('readonly', s => s.get('ghosts')).then(kept => {
   if (!kept) return;
   const at = sim.room(kept.length); new Uint8Array(sim.memory.buffer).set(kept, at); sim.ghostsLoad(at, kept.length);
 }).catch(() => {});
-let lastFall = 0, paused = true, muted = false;
+let lastFall = 0, paused = true;
 const up = new THREE.Vector3(0, 1, 0);
 function settle() { // the rider has just been put somewhere
   keepGhosts();
@@ -526,7 +552,7 @@ function settle() { // the rider has just been put somewhere
 }
 function applySettings() {
   const s = ui.settings;
-  volume(muted ? 0 : 0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
+  volume(0.8 * s.volume); // the loops are mixed for 0.8, here and in Unreal
   look.shared.steps.value = sim.snowSteps(); if (shadedAt >= 0 && shadedAt !== sim.lightLevel()) shadows();
   [keyLean.neg, keyLean.pos, keyFeet.neg, keyFeet.pos, keyTwist.neg, keyTwist.pos, , keyFore.pos, keyFore.neg, , keyPress.pos, keyPress.neg] = s.keys;
 }
@@ -549,7 +575,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
@@ -557,17 +583,20 @@ function draw(s, dt) {
   camera.position.copy(conv(v[0], v[1], v[2]));
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);
-  if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
+  const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
+  if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
   others.update(dt, camera);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 
 
-// #mission=4 goes straight to that one, once the mountain is here. #trail=2 starts on that trail, and &at=100 that many metres along it.
+// #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
+if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
@@ -578,15 +607,11 @@ function lookAround(s) {
 const HEARD = 27; // what sim.sounds() gives: 12 loops, two pitches and 13 hits
 const DT = 1 / 120; let acc = 0, last = performance.now();
 function tick(dt, input) {
-  acc += dt;
+  acc += dt * sim.pace();
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
-  const now = performance.now();
-  if (!s.fall && now > rumbleAt && (s.strain > 0.6 || s.nose > 0.1)) { rumble(s.catching ? 0.9 : 0.7 * s.nose, Math.min(1, Math.max(0, s.strain - 0.6) * 1.2), 90); rumbleAt = now + 80; }
-  const jolt = sim.snowJolt();
-  if (!s.fall && now > rumbleAt && jolt > 0.15) { rumble(0.5 * jolt, 0.6 * jolt, 60); rumbleAt = now + 50; }
-  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 3));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 4));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -602,7 +627,7 @@ if (filmed) {
 function runFilm() {
   if ($('film').hidden) return 1;
   const picture = sim.uiFilmPicture(), sound = sim.uiFilmSound();
-  $('film').style.opacity = picture; film.volume = muted ? 0 : 0.8 * ui.settings.volume * sound;
+  $('film').style.opacity = picture; film.volume = 0.8 * ui.settings.volume * sound;
   if (!picture && !sound) { film.pause(); film.removeAttribute('src'); film.load(); $('film').hidden = true; }
   return 1 - sound; // what is left for the mountain's own
 }
@@ -619,13 +644,15 @@ function advance(dt) {
   if (now.settingsChanged) applySettings();
   if (now.placed) settle(); else if (now.marked) drawMarks();
   if (now.quit) close(); // a browser only allows this for a window that a page opened
-  if (paused) { hear(QUIET); draw(read(), 0); } else tick(dt, readInput(dt));
+  if (paused) { hear(QUIET); draw(read(), sim.telling() ? dt : 0); } else tick(dt, readInput(dt));
   feelPad(!paused, dt);
-  const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91), clock = performance.now();
+  if (!paused && performance.now() > rumbleAt) { const [heavy, light] = doubles(sim.motors(), 2); if (heavy + light > 0.02) { rumble(heavy, light, 60); rumbleAt = performance.now() + 50; } }
+  const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91);
   around(air, own); // the wind goes on behind a menu
-  if (!paused && clock > rumbleAt && air[3] > 0.1) { rumble(0.3 * air[3], 0.1 * air[3], 120); rumbleAt = clock + 100; } // land on the move
+  music(doubles(sim.music(paused ? 1 : 0, own < 1 ? 1 : 0, dt), 3), tune => words(sim.musicFile(tune)), own);
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
+  { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
@@ -636,7 +663,10 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 const setPad = p => {
   const b = Array.from({ length: 17 }, (_, i) => ({ pressed: !!p?.press?.includes(i), value: 0 }));
   if (p) { b[6].value = p.left ?? 0; b[7].value = p.right ?? 0; }
-  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes: [p.lean ?? 0, p.stickY ?? -(p.fore ?? 0), p.twist ?? 0, -(p.feet ?? 0)], buttons: b };
+  const body = [p?.lean ?? 0, -(p?.fore ?? 0)], feet = [p?.twist ?? 0, -(p?.feet ?? 0)];  // on whichever sticks the settings put them
+  const axes = ui.settings.swapSticks ? [...feet, ...body] : [...body, ...feet];
+  if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
+  fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
 if (location.hash.includes('manual')) window.rig = { bulbs,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,

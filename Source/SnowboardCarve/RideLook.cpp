@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Misc/App.h"
 
 UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)
 {
@@ -44,6 +45,44 @@ UMaterialInterface* URideLook::Material(ELook Look, UObject* Outer)
 void URideLook::Paint(UMeshComponent* Mesh, ELook Look)
 {
 	Mesh->SetMaterial(0, Material(Look, Mesh));
+}
+
+void URideLook::Prepare()
+{
+#if WITH_EDITOR
+	if (!FApp::CanEverRender())
+	{
+		return;
+	}
+	const URideLook* Set = GetDefault<URideLook>();
+	TSet<UMaterialInterface*> All;
+	for (const TSoftObjectPtr<UMaterialInterface>& Named : {Set->PostProcess, Set->Snow, Set->Spray, Set->Flakes, Set->Prop, Set->Bulbs, Set->ThinTree, Set->Flat, Set->Metal, Set->Rock, Set->Pole})
+	{
+		All.Add(Named.LoadSynchronous());
+	}
+	for (const TSoftObjectPtr<UStaticMesh>& Tree : Set->Trees)
+	{
+		if (const UStaticMesh* Mesh = Tree.LoadSynchronous())
+		{
+			for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+			{
+				All.Add(Slot.MaterialInterface);
+			}
+		}
+	}
+	const double Began = FPlatformTime::Seconds();
+	int32 Unfinished = 0;
+	for (UMaterialInterface* Material : All)
+	{
+		if (Material && !Material->IsComplete())
+		{
+			++Unfinished;
+			Material->EnsureIsComplete();
+			UE_LOG(LogTemp, Display, TEXT("%s had shaders to finish. All there now: %s."), *Material->GetName(), Material->IsComplete() ? TEXT("yes") : TEXT("no"));
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("Finished the shaders of %d materials in %.0f ms."), Unfinished, (FPlatformTime::Seconds() - Began) * 1000.0);
+#endif
 }
 
 UStaticMesh* URideLook::Shape(const TCHAR* Name)

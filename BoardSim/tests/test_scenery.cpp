@@ -10,7 +10,8 @@ static void check(bool ok, int course, const char* what) {
 }
 
 int main() {
-    for (int id = 0; id < levelCount; ++id) {
+    for (const Level& level : levels) {
+        const int id = int(level.id);
         const Course course{CourseId(id)};
         const Scenery s(course), again(course);
         if (course.mountain) {  // light and lifts only: it brings its own ground and forest
@@ -21,22 +22,28 @@ int main() {
             check(map.at(1000, 0) == 1 && map.at(0, 0) == 1 && map.light.size() == size_t(map.columns) * size_t(map.rows), id, "the open mountain is not in full sun");
             continue;
         }
-        size_t props = 0;
+        size_t props = 0, own = 0;
         bool outside = true, onLand = true, same = s.trees.size() == again.trees.size();
         for (int k = 0; k < Scenery::KindCount; ++k) {
             props += s.placements[k].size();
             same = same && s.placements[k].size() == again.placements[k].size() &&
                    !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
             for (const Placement& p : s.placements[k]) {
+                if (k == Scenery::Signpost) {  // between the run and the way that it points out
+                    outside = outside && course.wayAt(p.x, p.y) < 0 && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
+                    continue;
+                }
+                // The rock of its boulders and cliffs, which leans out of the snow.
+                if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
                 const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on
-                outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? 32 : 41.5 : Course::halfWidth + (k == Scenery::Marker ? 0 : 0.8));
+                outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? course.halfWidth - 13 : course.halfWidth - 3.5 : course.halfWidth + (k == Scenery::Marker ? 0 : 0.8));
                 const double off = p.z - s.drawnLand(p.x, p.y);
                 onLand = onLand && off > -0.35 && off < (k == Scenery::Tower ? 8 : k == Scenery::Station ? 1.4 : 0.35);  // towers have deep feet
             }
             for (unsigned i : s.shapes[k].indices) check(i < s.shapes[k].vertices.size(), id, "a shape points past its vertices");
         }
         for (const TreePlace& t : s.trees) {
-            outside = outside && (std::fabs(t.y) > Course::halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
+            outside = outside && (std::fabs(t.y) > course.halfWidth + 2 || course.featureAt(t.x, t.y) >= 0);  // or stands where a trunk does
             onLand = onLand && std::fabs(t.z - s.drawnLand(t.x, t.y)) < 0.35;
         }
         check(outside, id, "something stands on the run");
@@ -45,7 +52,7 @@ int main() {
         // The land is the hill where the hill is drawn, and carries straight on from its edge.
         bool joined = true;
         for (double x = -25; x < course.length + 120; x += 1.7)
-            for (double y : {-62.0, 62.0, -30.0, 5.0}) {
+            for (double y : {-course.halfWidth, course.halfWidth, -30.0, 5.0}) {
                 joined = joined && std::fabs(s.land(x, y) - course.hill(x, y)) < 1e-9;
                 joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < 0.05;
             }
@@ -61,10 +68,19 @@ int main() {
                 hung = hung && p.z - 3.05 > s.land(p.x, p.y) + 0.3 && moved > 0.018 && moved < 0.052;
             }
         check(hung, id, "a chair drags on the snow or jumps");
-        const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size();
+        const size_t rocks = s.placements[0].size() + s.placements[1].size() + s.placements[2].size() - own;
+        if (course.fold.empty()) {
+            bool differ = true;
+            for (double x = 0; x < course.length; x += 40) {
+                const auto left = s.beside(x, 0), right = s.beside(x, 1);
+                if (!course.brinks().empty() && (left.now == Scenery::Valley || right.now == Scenery::Valley || right.next == Scenery::Valley)) continue;  // past an edge it stays open for as long as the edge goes on
+                differ = differ && left.now != right.next && left.now != left.next;
+            }
+            check(differ, id, "the two sides are the same country, or one goes on without a change");
+        }
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
-        check(beside > 150 && beside <= 750 && rocks <= 160 && s.landMesh.vertices.size() < 7000, id, "over budget");
+        check(beside > 150 && beside <= 750 * std::max(1.0, course.length / 2500) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < 11000, id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

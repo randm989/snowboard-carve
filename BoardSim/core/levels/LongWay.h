@@ -1,0 +1,103 @@
+// The long cruise: a wide, mellow run that swings from one side of a broad valley to the other, for as long as it takes
+// to find a rhythm. Nothing on it has to be hit or jumped. What is harder lies beside it and always comes back: carved
+// tree runs, deep snow, a small park, a road to jump, a creek bed, old trees with no track through them. Two of the
+// ways have no sign.
+#pragma once
+#include "../Layout.h"
+
+namespace board::levels_ {
+
+inline Layout longWay() {
+    Layout l;
+    l.length = 3400;
+    l.side = 65;
+    // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
+    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 8}, {1181, 8}, {1190, 14}, {1203, 14}, {1222, 7},
+               {1268, 7}, {1293, 7.5}, {1307, 16}, {1318, 16}, {1340, 7}, {1440, 9}, {1540, 7.5}, {1627, 9}, {1633, 3}, {1636, 3}, {1645, 18}, {1676, 18}, {1705, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
+               {2220, 6.5}, {2330, 9}, {2440, 7}, {2540, 10}, {2650, 8}, {2760, 10}, {2870, 7}, {2985, 7.5}, {3000, 7.5}, {3022, 19}, {3043, 19}, {3070, 7}, {3180, 8.5}, {3290, 7}, {3400, 5}};
+    // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
+    const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
+    std::vector<Curve::Key> turns{{0, 0}};
+    double x = 45;
+    for (int i = 0; x < l.length - 60; ++i) {
+        const double swing = 7.5 + 1.5 * std::sin(i * 1.3);
+        turns.push_back({x, valley(x) + (i % 2 ? swing : -swing)});
+        x += 66 + 9 * std::sin(i * 0.9);
+    }
+    turns.push_back({l.length, 0});
+    l.line = turns;
+    l.half = {{0, 18}, {80, 15}, {460, 13}, {900, 13}, {1000, 16}, {1100, 13}, {1450, 13}, {1560, 16}, {1720, 16}, {1820, 13}, {2280, 13}, {2380, 15}, {2480, 12}, {2820, 12}, {2920, 15}, {3080, 15}, {3180, 24}, {3340, 24}, {3400, 14}};
+    l.flat = 4;
+    // No bank on the side where a way with jumps runs, or they would lean, nor where one has to be climbed to leave.
+    l.bankLeft = {{0, 0.05}, {60, 0.14}, {290, 0.14}, {350, 0}, {530, 0}, {600, 0.14}, {1450, 0.14}, {1530, 0}, {1720, 0}, {1780, 0.14}, {2100, 0.14}, {2170, 0}, {2280, 0}, {2350, 0.14}, {2840, 0.14}, {2920, 0}, {3110, 0}, {3200, 0.08}, {3400, 0.08}};
+    l.bankRight = {{0, 0.05}, {60, 0.14}, {980, 0.14}, {1060, 0}, {1430, 0}, {1500, 0.14}, {3100, 0.14}, {3200, 0.08}, {3400, 0.08}};
+    l.woods = {{0, 0.35}, {110, 0.82}, {3100, 0.82}, {3250, 0.4}, {3400, 0.25}};
+    l.besides = 1;
+
+    // ---------- the ways beside it ----------
+    l.ways = {
+        {"glass", "Black Glass", "Ice. Flat base, stay loose, let it run.", 195, 415,
+         {{195, 8}, {268, 38}, {360, 38}, {415, 30}}, 6, surfaces::groomed, false, 0, false},
+        {"smoke", "Cold Smoke", "Deep snow. Sit back a little and float.", 300, 990,
+         {{300, 8}, {390, 1}, {535, -28}, {640, -31}, {720, -27}, {820, -31}, {910, -28}, {990, -14}}, 15, mix(surfaces::medium, surfaces::deep, 0.15)},
+        {"yard", "The Side Yard", "Box or rail, then two tabletops. Line it up early.", 1000, 1480,
+         {{1000, 0}, {1070, 24}, {1425, 24}, {1480, 0}}, 12},
+        {"gap", "Road Gap", "Carry speed and clear the road. Slow? Roll over it.", 1440, 1760,
+         {{1440, -26}, {1550, -21}, {1690, -21}, {1760, 2}}, {{1690, 7}, {1735, 12}}},
+        {"creek", "The Creek Bed", "Up one side, turn, up the other.", 1810, 2330,
+         {{1810, 10}, {1880, 38}, {1960, 40}, {2250, 40}, {2330, 24}}, 9},
+        {"old", "The Old Growth", "No track in here. Pick your own gaps.", 2380, 2880,
+         {{2380, 12}, {2460, -20}, {2560, -26}, {2700, -26}, {2800, -20}, {2880, 6}}, 21, surfaces::powder},
+        {"rail", "The Lost Handrail", "Flat base, dead straight.", 2550, 2690, {{2550, -28}, {2602, -38}, {2645, -38}, {2690, -30}}, 3, surfaces::powder, false, 0, false},
+        {"step", "The Step Off", "Big air. Clear the second poles, land on the slope.", 2845, 3130,
+         {{2845, 16}, {2945, -30}, {3060, -30}, {3130, -14}}, 9},
+    };
+
+    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 436, {14.0, 0.10, 60, 2.4, 9});
+    l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190, {13.5, 0.11, 55, 2.3, 8});
+
+    // Wooded ridges keep the ways out of each other's sight.
+    l.mounds = {{280, -13, 90, 8, 2.5}, {620, 1, 110, 13, 4}, {800, 1, 120, 13, 4.5}, {1190, 1, 110, 9, 3}, {1350, 1, 90, 9, 3}, {1980, -23, 130, 9, 3}, {2060, 17, 160, 10, 3.5}, {2610, 5, 150, 11, 3.5}};
+    // Cold Smoke: drops into the deep snow, with a way past each, and pillows below them.
+    l.jump(560, -30, 6, 0.4, 8, surfaces::medium);
+    l.jump(652, -36, 7, 0.7, 8, surfaces::medium);
+    l.jump(782, -26, 7, 0.9, 9, surfaces::medium);
+    for (auto [px, py] : {std::pair{602.0, -24.0}, {622, -36}, {700, -22}, {716, -35}, {742, -28}, {838, -38}, {852, -24}, {880, -33}}) l.mounds.push_back({px, py, 13, 8, 0.8});
+    // The side yard.
+    l.box(1096, 19, 9, 3, 0.2);
+    l.rail(1096, 28, 10, 0.35, 0.6);
+    l.tabletop(1165, 1175, 5, 16, 24, 9, 1.3);
+    l.tabletop(1278, 1290, 9, 14, 24, 10, 2.1);
+    l.rail(1388, 19.5, 12, 0.4, 0.6);
+    l.box(1388, 28.5, 12, 2.4, 0.3);
+    for (double s : {-1.0, 1.0}) {
+        for (auto [px, py, w] : {std::array{1096.0, 19.0, 2.3}, {1096, 28, 1.3}, {1175, 24, 5}, {1180, 24, 5}, {1290, 24, 5.5}, {1299, 24, 5.5}, {1388, 19.5, 1.3}, {1388, 28.5, 2}, {1627, -21, 4}, {3000, -30, 6}, {3012, -30, 6}, {782, -26, 5}})
+            l.poles.push_back({px, py + s * w});
+    }
+    // The road crosses the whole hill. A kicker stands at its near edge.
+    l.jump(1627, -21, 10, 1.4, 7);
+    l.pipes.push_back({1870, 2275, 40, 3, 5.5, 0.92, 40, 45, 3});
+    // Old trees with room between them, and what is left of a stair.
+    for (int i = 0; i < 72; ++i) {
+        const double tx = 2466 + 4.9 * i, ty = -25 + 17 * std::sin(i * 2.4) + 2 * std::sin(i * 5.1);
+        if (!(tx > 2585 && tx < 2672 && ty < -33)) l.tree(tx, ty);
+    }
+    l.rail(2618, -38, 14, 0.4, 0.6);
+    l.tabletop(2984, 3000, 12, 30, -30, 11, 3.0);
+    l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}};
+    // Rollers on the run itself, to pump over.
+    l.rollers = {{2480, 5, 24, 0.2}};
+
+    l.sections = {{0, "First turns", "Long run, no rush. Find a rhythm and stay in it."},
+                  {460, "The bench", "Let each turn finish before you start the next."},
+                  {1000, "Across the valley", "Same turns, other side. Park's on your right."},
+                  {1540, "The old road", "Road ahead. Stay low and soak it up."},
+                  {1760, "Three ways down", "Trees left, creek right, or keep cruising."},
+                  {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
+                  {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
+                  {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
+    l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
+    return l;
+}
+
+}  // namespace board::levels_

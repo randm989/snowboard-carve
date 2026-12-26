@@ -44,10 +44,19 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     CHECK(ben.with.company.members().size() == 2 && host.with.company.members().size() == 2, "everybody sees the other two");
     run(20);
 
+    // The campaign for two: the host picks a mission, and each tells the other how far they are.
+    host.with.choose(bunny, *host.course, 7);
+    ben.with.share({9});  // too early, so it belongs to the last hill
+    run(4);
+    CHECK(ben.with.errand() == 7 && ben.with.course() == bunny && host.with.heard().empty(), "a guest hears of the host's mission, and nothing from the hill before is taken for it");
+    for (uint8_t i = 1; i <= 5; ++i) { host.with.share({0, i}); ben.with.share({1, i}); run(0.2); }
+    run(6);
+    CHECK(ben.with.heard() == Bytes({0, 5}) && host.with.heard() == Bytes({1, 5}), "and both know the last that the other said");
+
     host.go(mountain);
     host.with.choose(mountain, *host.course);
     run(40);
-    CHECK(ben.number == mountain && cleo.number == mountain, "when the host picks the mountain, all go there");
+    CHECK(ben.with.errand() == -1 && ben.with.heard().empty() && ben.number == mountain && cleo.number == mountain, "when the host picks the mountain, all go there");
     dov.with.join(*links[3], 1, names[3], now);
     run(30);
     CHECK(dov.with.together() && dov.with.nameOf(dov.with.me()) == "Dov x" && host.with.people().size() == 4, "one more joins half way");

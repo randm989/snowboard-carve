@@ -74,13 +74,16 @@ This is the best single story in the project. Each version was ridden within min
 
 **Why.** It began with a short, calm film made with Kling, an AI video generator, inspired by the ink trailers of Street Fighter IV. The first plan was to limit the film to what a game could draw. The designer turned that around: make the film as beautiful as possible, and let the game chase it. The style also leans on light and shape instead of detailed textures.
 
-**What went wrong with the film.** It took six drafts.
+**What went wrong with the film.** It took eight drafts.
 
 - The first was a set of pretty closeups with no journey. One shot had a board and no rider.
 - The rider went right to left, except in one shot. A hand went into the snow twice, once on each side of a cut.
 - A dramatic flip to a black screen made no sense in a calm film and was dropped.
 - A stitched film loses speed at the joins. After getting up, the rider lost about 40% of their speed across a cut. The joins were retimed, and one soundtrack was laid under the whole film.
 - The final version has 7 long shots where an earlier draft had 15. The rider falls early, improves, and lands at the end the same stop that threw them at the start.
+- Two of the last shots of draft 6, above all a fast carve on the tail of the board, had lost the watercolor and ink look, and the designer noticed. The cause was in the pictures those clips started from: they were smooth, as if airbrushed, and Kling drifted from the style. The lesson was to check the first picture for brush texture before making a clip from it.
+- Draft 7 mended that without making new clips. A script repainted three shots (the one at ground level, the carve on the tail and the ending) with dry brush, ragged edges, deeper black, hard blots and the rust-red scarf. The cut and the sound stayed as they were. The designer found it closer in style to the rest of the film, and it became the game's opening.
+- Then the designer wanted every shot in that repainted style. Draft 8, the final one, repaints them all, each as strongly as it needs, again with the same cut and sound. The designer approved it, and it replaced draft 7 as the opening.
 
 **What went wrong in the game.**
 
@@ -181,6 +184,7 @@ What went wrong with them:
 
 There are places to find on the mountain. **Please don't show or list them in a video:** finding them is the point, and the designer hasn't been told what they are.
 - **The map became a trail map.** It used to be a plan of lines on paper, and the designer called it awful next to any real resort's. Four real ones showed what they share: the mountain seen from the front like a painting, taller than it is, every tree drawn, white runs cut through dark forest, straight red lifts, names written along the runs and green, blue and black signs. Ours is painted by a script from the game's own ground and trees, so it matches the mountain. The first try looked like a flat wall of forest until each tree was lit by the slope it stands on. The peaks along the top are taller than in the game, as mapmakers do. Lines and places still appear only once they are found.
+- **Then it became the menu.** The designer could not find the new map from the main menu, because it only opened during a ride on the mountain. Their plan replaced the level list too: difficulty across the top, runs down the left, and the rest of the screen for the map, with the chosen run lit up. Every level, though a separate hill, now has a run cut into the same painted forest, so a menu of levels turned into one resort. The two levels that could not be on any mountain hang in the sky.
 
 **The boarder cross wasn't one.** It was a 400 m wiggle with small bumps, tuned until it taught an edge, and nobody had compared it with a real course. Race courses are about 1,000 m long, fall 8 to 12 degrees, take about a minute and hold some twenty features. The new one is 960 m: a straight start over rollers of mixed size, eight turns against walls of snow, and three jumps, the last one square to the finish. Two mistakes on the way. The walls first stood beside the riding line, so good riders carved round on the flat and never touched them; now the line climbs them. And the rollers were steeper than the hill, so anyone who stopped between two was stuck there; the hill is steeper under them now.
 
@@ -193,6 +197,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 **What went wrong.** The first try on the laptop failed because Windows had already reserved the network port that was chosen. It now tries several. When two riders did meet, they started inside each other (`3077330`).
 
 Riding together then got a scarf color for each person, a name over each head, and a choice of whom to restart next to. The first build had two faults that no automatic test caught, only pictures of the running game. The guest's scarf stayed red on their own screen, because the dye went on the first of the rider's eight material slots, which is the board (`0db0efd`). And letting that material show color turned the rocks bright green, because green had been a hidden marker in the rocks' own mesh all along (`575f91a`).
+
+Split screen came from the same code. Showing two views in one game would have meant taking apart everything that exists once per game: the snow near the board, the mountain being built, the materials, the menus. So the second half of the screen is a second copy of the game, joined to the first like a friend online, but through shared memory. That way each player has their own pace and menus, and two people on one computer can ride with others elsewhere. The price is loading and keeping everything twice. The first player must have a controller, since one keyboard has too few keys for two.
 
 ## 13. Snow with depth
 
@@ -230,6 +236,8 @@ The first park's jumps landed on the flat, and the rider rightly folded. The big
 - Nobody wrote a rule for the pipe. A rider who stands flat on the wall is swept off it, one who holds the uphill edge reaches the top, and a jump just below the top pushes away from the wall and so drops them back into the pipe.
 - Then the designer rode it: the legs buckled under loads a rider should take, and the jump button was good for staying off the flat on top. Two changes came of it. The legs now hold 35% more, 8.8 g. That sounds small, but it doubles the drop they survive on packed flat snow, from 1.6 m to 3.2 m.
 - Measuring small halfpipe jumps showed the jump was less useful than it felt. The push went square to the wall, so it threw the rider too far down into the pipe, with the board still pointing up the wall. Of 288 scripted jumps 232 landed on the wall, but only 8 with the board pointing where it was going, and 89 rode away. Now the legs push only as far out as the wall needs, and the board turns over to point down it: all 288 land on the wall, 280 of them straight, and 272 ride away.
+
+- Both parks later got rails. A rail is the same metal as a box, only narrow, with one more thing taken from how a board sits: it stays up while any of its base is over the bar, and tips off past that. Nobody wrote "boardslide" anywhere, but sideways with a flat base slides the whole rail, and any edge washes out.
 
 ## 17. A jump button
 
@@ -329,15 +337,178 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - What went wrong: "the other edge" came back as "the other foot", which is a different movement. Some lines were smoother and no longer true.
 - Surprise: one lesson suddenly got harder for the scripted beginners, who do what the words say. The words were fine. The beginners heard "more weight on your back foot" and pressed an edge.
 
+## 27. Fire in the hole
+
+**What.** A level where dynamite goes off ahead of you. Seven charges leave craters you can ride through or around. The last one blows open a nine metre wall of snow, and behind it a tunnel dives under the hill, turns twice and throws you back into daylight for a bit over a second.
+
+**Why.** The designer asked what the game could do with ground that changes, and named a crater and a tunnel that ends in a jump.
+
+**No crater rule.** The ride does not know what a crater is. A blast changes the shape of the hill, always well ahead of the board, and from then on it is ordinary snow. With friends every charge has gone off before anybody starts, because everybody has to stand on the same ground.
+
+**What went wrong.**
+
+- The first craters were a metre deep and nine metres wide. Not one scripted expert crossed them. Twice as gentle a slope, wider and shallower, and nearly all of them do.
+- The tunnel had a roof for the rider but none in the picture. Only a look in Unreal showed the strip of sky. The camera also took the trees on the hill above for trees beside the rider, and stood back for them underground.
+- The first jump out of the tunnel started nearly six metres above the landing. Every scripted rider crumpled on it. Changing how steep the landing was did not save them. A lower lip did.
+- In the first pictures the wall already had its hole before the charge went off. A row of squares sat exactly on the edge of the piece that gets swapped, so the unbroken wall was made of nothing. Every scripted ride had passed, because the ride never looks at the drawing. A test now checks that the pieces cover the hill once.
+
+## 28. What a body can do with nothing to push on
+
+**What.** In the air the right stick turns the board under you, and a lean slowly tips you that way. Lean forward a little off a kicker and you come down flat on the landing instead of on your tail.
+
+**Why.** The designer twisted the stick in mid air, and only the knees moved. The guess was that a board should turn there but gather no momentum, and that is what physics says too.
+
+**A detail worth showing.** Nothing turns for free up there. While the board goes one way the shoulders go the other, and when you let go both come back. A forward lean by itself would lift the nose. What tips a rider forward is arms circling the other way, so the rider's arms circle.
+
+**What went wrong.** At first the shoulders turned along with the board. It looked fine until the pictures were laid side by side: a rider turning with no reason to turn.
+
+## 29. Filming a ride after it happened
+
+**What.** The game quietly keeps every ride, step by step. A short text file then says where the camera goes, when time slows down and when it stops, and the game rides it again and paints each picture for as long as it needs. A landing at an eighth of full speed shows the board bending, because board, body and snow are worked out again for every picture and no frame is repeated (`a8b16e1` to `f588ea7`).
+
+**Why.** Trailers need footage that looks its best, and nobody can ride well and hold a camera. There is no menu for it: it is made for the AI that helps build the game, which writes the text file, and a check without the game says whether the rider stays in the picture.
+
+**What went wrong.** Slow motion shows what a hundredth of a second hides. The rider dropped into the snow in a single picture. The snow closed over the board just behind its nose, so the tip looked snapped off and floating, and had done so on hard landings all along without anyone seeing it. Vertical pictures were zoomed in three times too far, because two conversions of the same camera angle only cancel out in a wide one.
+
+**A detail worth showing.** The wide and the vertical clip of the same jump: one ride, two cameras.
+
+## 30. A long run with other ways down
+
+**What.** A level 3.4 km long: one wide, easy run that swings from side to side of a valley, with ten other ways down beside it, among them tree runs, deep snow, a small park and a road to jump over. Scripted riders take between 4 and 6.5 minutes down the main run. Most of the other ways have a signpost, a few you have to notice yourself.
+
+**Why.** The designer's split: short runs teach one thing, long runs are for finding a flow. The hard parts are therefore never on the main run.
+
+**What went wrong.**
+
+- The deep snow took a scripted expert almost three minutes. The snow was only part of it. Getting there meant riding across the hill and up the bank of the main run, at less than walking pace. Now the main run bends away and the other way simply goes straight on.
+- Ten of twelve experts fell after the road jump, while beginners were fine. The bank of the run next to it tilted the kicker by three degrees, and only fast riders flew far enough for that to matter.
+
+## 31. Carving like the riders on film
+
+**What.** The rider now holds the body the way good riders do: hips in over the snow on a toe turn, chest upright on a heel turn, tall for a moment between the two, and arms that swing with quick turns. Slow turns are relaxed and nearly straight-legged.
+
+**Why.** The designer asked whether an AI tool could make better animations. The body is worked out live from the physics, so a ready-made clip would come loose from the stick. What helped was an AI that reads poses from video. It followed a rider in 78 of 80 moments of a short clip, and its angles could be laid beside our own rider's in the same turns.
+
+**What went wrong.**
+
+- The numbers showed a beginner's mistake nobody had noticed in our rider: on toe turns it bent at the waist and left the hips over the board. The legs leaned 11 degrees where the real rider's leaned about 50. Now it is around 30, because our rider also bends the knees more and the boots only let the shins go so far.
+- The taller stance broke a test for saving a fall over the toes. Standing that tall, the boots kept the hips from shooting back, so now they drop as well.
+
+No motion from the films is in the game, only what they taught us.
+
+## 32. People who talk
+
+**What.** Scenes before, during and after a mission: text boxes with ink portraits, a mouth that moves while the letters appear, and a camera that cuts between the people on the hill. Two missions have one, with placeholder words.
+
+**Why.** The designer wants to tell a story later, the way Mega Man X did it, and it isn't written yet. So the system came first, and a scene is a plain text file: who speaks, in what mood, where the camera stands. Writing one takes no code and no build.
+
+**What went wrong.** The first close-ups cut the tops off heads, because the camera had been set without the text box and the bar at the top in mind. The words on the result card repeated the last line of the scene. Neither broke a test; both were plain in the first pictures. And a painted face can't be asked to only open its mouth: each came back a few pixels off, so a script lines them up by hair and shoulders, or the head would shake with every word.
+
+**Letting go of the camera.** The first version slid the camera straight back when a scene ended, sometimes through somebody's jacket. The designer wanted one smooth move: the camera swings round behind the rider, who is already rolling when the player takes over. The missions start at speed, so letting time run at once looked like a shove. For those two seconds the hill's time starts slow and catches up.
+
+**Sources.** The portraits were generated with Kling and cut out by our own script. The letter sound is made by our own code.
+
+## 33. A body that weighs something
+
+**What.** The stick now says where the rider's body should be, and the body goes there. It has a top speed and needs a moment to get to it and to slow down again. That goes for leaning, for twisting on the snow and for turning the board in the air, which takes 0.36 s instead of 0.17.
+
+**Why.** Two days earlier the body had been made quicker, because real riders are quick between trees. After playing it the designer found it had gone a little too far: throw the stick from side to side and the rider snapped over, exactly as fast as the thumb.
+
+**What went wrong.** The first try gave each move 0.15 s to get going. The scripted riders fell more in the big park and could no longer flick the tail twice a second. It was not the lower top speed that did it but the time to turn round. With 0.10 s both came back, and the jolt was still gone.
+
+**The warning that came with every turn.** Watching a scripted rider carve calmly down the bunny hill, the designer saw the warning for a fall come up again and again. The obvious fix was to forgive more. The measurements said something else: the ride was calm except for one short spike in each change of edge, when the new edge met a board that was still drifting and gripped at once. Now an edge has to dig in before it can trip you. After that a bit more forgiveness (18%) was enough: from about 40 warnings a minute to one. Without looking at the spikes it would have taken far more, and leaning much too far would have gone unpunished.
+
+## 34. The film goes first
+
+**What.** The opening film now starts about a second and a half after the click, and the game loads behind it. A level is built when it is picked, behind its painting, and the menu stands in front of the smallest hill.
+
+**Why.** The designer had just waited 67 seconds and asked for loading to be spread out: something to watch first, then the menu, then a level.
+
+**What we found.** Our own loading before the menu is only about one second. Nearly all the rest is Unreal's editor starting, which a finished game does not have: an older packaged copy showed the film after about two and a half seconds. So the little program that showed the loading picture now plays the film itself.
+
+**What went wrong.** The game's window takes the keyboard seconds before the game can listen, so a key pressed to skip the film was lost. The little program now listens for it.
+
 ## Say this carefully
 
 - **Riding together** has only been tried with two copies on one laptop. It has not been tried between two real computers or over the internet.
 - **Scripted riders are not people.** Their skill levels are guesses. Use their numbers to compare two versions, never as "so many percent of players".
 - **No real beginner** has tried the lessons yet.
-- **The newest parts are hardly ridden.** The big park, the jump, the narrow tree runs and the loop were checked by scripted riders and in pictures. The designer has not given a verdict on them yet, or on the new speed on steep runs.
+- **The newest parts are hardly ridden.** The big park, the jump, the narrow tree runs, the loop and the dynamite were checked by scripted riders and in pictures. The designer has not given a verdict on them yet, or on the new speed on steep runs.
 - **The physics numbers were chosen for feel**, not measured on a mountain.
 - **Not everything is made from scratch.** The rider, the living trees and the boulders come from our own scripts. The bear, the hare, the lift chairs, the burnt trunks, the signposts and some of the things to find on the mountain are models made with Tripo (`db134ad`). The opening film and the brush marks for snow were made with Kling, and the picked board sounds with ElevenLabs. All three are AI tools. The Tripo models, the brush marks and those sounds are not in this repository, so a copy built from it shows and plays simpler ones made in code. Until the evening of 23 December only the signpost was from Tripo, so older footage shows our own versions. Label the film as generated and not as gameplay.
 - **Speeds in frames per second** are from one laptop at 1280x720 and change from version to version.
+
+## Three difficulties
+
+The full controls ask for three things at once: twist, lean and edge. The designer wanted friends to enjoy the mountain without that, so a level of difficulty is now how much of the rider is yours. Beginners only twist the board. Medium riders also balance the body. Experts do everything, as before.
+
+- The physics did not change. A helper moves the same stick and triggers a player would, so trees, big drops and bad landings still count.
+- The first idea for Medium was an edge that follows the lean. That would have made it impossible to fall, since the edge would forgive every lean. It follows the turn instead, so leaning the wrong way still throws you.
+- Turning the board quickly threw the automatic rider at first. A person's body goes into the turn before the board comes round, and the helper had to learn that too.
+- The first day of riding showed what the scripted riders had missed: on Beginner and Medium any change of slope wiped people out. The tests had steered sensibly down smooth runs. A new bench rides over drop-offs, runouts, kickers and bumps at up to 20 m/s while turning or braking. The snow tilted under the rider faster than the body followed, and the automatic edge then kept pushing the body the way it was already falling.
+- Now the edge looks ahead of the falling body, and after a change of slope or a hard landing there is a moment of grace: wider balance at every difficulty, and on the easier two a pull toward a balanced lean, like aim assist, fading over about two seconds. The body also follows half of any change of slope by itself, as people do without thinking about it. Leaning the wrong way in Medium still throws you.
+- The first version of that grace never faded on a rolling run: every small change of slope topped it up, for up to a minute at a time. Now the slope is held against the one from a moment before instead of being added up, and as many scripted riders stay up as before.
+
+## Music
+
+The first music was a few plucked notes and then a long rest. The designer preferred the laid-back synthwave in a trailer cut for the game and asked for music like it. That track was measured, not copied: its tempo, its chords, how long it waits before the drums, how dark it is. Then five new tunes were written as code, notes and instruments both (`Sound/Music`). Claude can't hear them. It could only check the notes against the chords and the balance of low and high against the trailer's track. The designer liked them, two most of all, and "couldn't tell you why". Those two now play about 60% of the time.
+
+- A tune plays on through falls and restarts. In a game where you fall this often, music that began again each time would wear thin.
+- It drops by two thirds when you are about to lose an edge, so the board can be heard.
+
+## The campaign's first mission
+
+The designer wants a story about two snowboarders learning the mysteries of the mountain. They have no names and never talk. It starts with both of them on a chairlift, and an old instructor waiting at the top to teach the controls.
+
+- While he explains something, time slows to a fifth for that player only. The part he's talking about, such as the edge under the toes, still moves at its real speed, and the camera comes down to it. Everybody else rides on as usual and sees one rider in slow motion.
+- Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
+- All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
+
+## Real black diamonds
+
+The designer, who rides, pointed out that nearly every run signed black was a blue square in real life: steep, but smooth and groomed. So the groomed ones got blue signs, and three new runs were built to earn a black one: a narrow path that winds between rocks and thick trees, a mogul run, and a double black with a chute and one cliff that has no way around.
+
+- The scripted riders that test every level failed all three. The obvious reading was that the runs were too hard. The real reason was how they brake: they swing wide across the hill, and here there is no room. A second scripted rider, who side-slips carefully on the uphill edge as a cautious person would, got down in most tries.
+- That one kept hitting the same few rocks, in the same places. Moving those was better than making the runs easier.
+- The first version rode like a black but looked like a blue: thin trees and moguls you could hardly see. Trees now stand close along the edges, the troughs between moguls are scraped darker, and every cliff has a rock at each end, because from above a cliff is invisible.
+
+## The campaign's second mission
+
+The instructor takes everybody down a long green run and tells the two riders to go at their own pace. The others chat on the way, about odd things on the mountain and a blue glow that nobody else has seen. At the very end the snow rises under the two of them, throws them both, and lies down again before anybody turns round.
+
+- A group that follows you sounds simple and wasn't. The first version kept to the pace of the slower of the two riders, as asked. But one of the two is played by the computer, and each time that one fell, everybody waited while the player rode off alone and listened to voices from nowhere. Now they only wait for somebody who is well behind, and quietly ride a little faster than physics allows when they should be in front.
+- Sixteen trees on the last slope made the scripted riders take the whole three kilometres for a forest, where they don't brake. They shot past every meeting point until that was found.
+- In the last scene the two lay flat on their backs, and a look between them couldn't be read. They now sit up while the camera is on the people teasing them.
+- The picture stays black behind the result. The first time it also hid the result.
+
+## Tree runs like real ones
+
+The designer rode the tree runs and said real ones only have banks at the turns, not walls all the way down. They have quick turns at low speed, and longer ones have small jumps, almost like a little boardercross. The camera also had to come down: it used to pull back among trees for a better view, and that killed the tension.
+
+- Measuring the old runs showed why. Nearly every straight stretch was walled in, and the bends were 26 to 33 metres apart. Now there is a turn about every 15 metres, with a bank on its outside and open snow between.
+- Tighter turns at the old speed threw every scripted rider into the trees. Real tree runs are slow because the snow is chopped up, so these got chopped snow, and the turns could be ridden again.
+- The camera now sits low and close behind the rider while there are trees on both sides. Its first version also dropped down on open runs with trees along one edge, which felt wrong at speed.
+
+## Fifty runs and no more
+
+The mountain had 83 lines through the trees, most of them grown by the same recipe, and nobody could tell them apart. The designer asked for at most fifty runs in the whole game. Every level stayed, because each teaches something else. On the mountain 58 lines were closed, and 25 lines and the five groomed runs stayed.
+
+- Every line was ridden six times by a scripted rider before choosing. The ones that stay differ in length, steepness and the kind of forest around them.
+- Things to find on the mountain are placed beside lines, so deleting a line would have deleted them too. The closed lines are still in the file. Trees grow over them, their tracks are gone, and what stood beside them is still there for whoever wanders off.
+- The file with the mountain's tracks went from 4.8 to 2.8 MB, and the painted trail map finally has some calm in it.
+
+## Runs that wind
+
+**What.** The designer said most runs were straight shots downhill, while real ones wind, cross the hillside and cross each other. Measured, 12 of 20 levels had a straight line from top to bottom that never left the run, and one groomed run on the mountain pointed within 15 degrees of straight down for 92% of its way.
+
+**How.** The trail maps of three real resorts gave the gist and nothing was copied: easy runs go back and forth in long diagonals, steep ones stay near the fall line, and one cuts across another. One curve now bends a whole level, with everything on it. Four levels got a second trail that crosses the run, and the mountain's five groomed runs were laid out again and all its lines worn in anew.
+
+**What went wrong.**
+
+- A run across a hillside leans sideways, so it has to be levelled, as a snowcat does. Bends also make a run longer and so less steep. The first try ignored that, and the steepest level could no longer be ridden: the scripted expert got down 3 times out of 20.
+- The narrow black runs could take only gentle bends. With wide ones, careful riders slid into the trees on the outside. One of them keeps its many small turns and gets just two long bends near the end.
+- Bending one level's finish away from the lift left nobody able to reach the lift without walking. Runs now finish on its side.
+- Two missions broke without a word of their text changing: one looked for a lost rider beside a trail that had moved.
 
 ## Being worked on
 

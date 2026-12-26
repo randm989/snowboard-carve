@@ -73,7 +73,7 @@ inline Mission oldLine() {
     m.course = CourseId::Mountain;
     m.from = {30, 0, "Old Growth"};
     m.speed = 4;
-    m.cast = {{"Juno", Cast::Leads, {44, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
+    m.cast = {{"Juno", Cast::Leads, {64, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
     m.to = {640, 0, "Old Growth"};
     m.tie = {0, 45, 4, 8};
     return m;
@@ -104,13 +104,58 @@ inline Mission lastSweep() {
     m.after = "You found me! I ducked into the trees and then couldn't find my way out.";
     m.lost = "It's too dark to see the tracks. Patrol's taking over with headlamps.";
     m.course = CourseId::Mountain;
-    m.from = {330, 0, "Last Light"};
-    m.speed = 4;
-    m.cast = {{"Sam", Cast::Waits, {330, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
-    m.tracks = {{0, "Last Light", 338, 640}, {0, "Lamplighter", 8, 326}};
+    m.from = {1182, 0, "Last Light"};
+    m.speed = 2;
+    m.cast = {{"Sam", Cast::Waits, {230, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
+    m.tracks = {{0, "Last Light", 1190, 1492}, {0, "Lamplighter", 8, 226}};
     m.meet = 0; m.within = 9;
     m.seconds = 95; m.fine = 70;
     m.hours = 17.1; m.hoursLate = 18.7;
+    return m;
+}
+
+// The campaign begins here. Its scene file has what everybody says. The player and the partner are the two it is about:
+// no names, and never a word from either.
+inline Mission welcome() {
+    Mission m;
+    m.key = "welcome"; m.title = "Welcome to Heelside"; m.kind = "The campaign begins"; m.rating = Rating::Green;
+    m.who = "Walt, instructor";
+    m.before = "First time up here? Good. Grab your partner and come find me at the top. We'll start from the beginning.";
+    m.goal = "Learn the basics with Walt and ride down with the group.";
+    m.after = "That's all of it. The rest is just more mountain.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::BunnyHill;
+    m.from = {6};
+    m.speed = 2;
+    m.school = m.story = true;
+    m.lift = 60;
+    m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.95, 9, 1, 3, false, Manner::Mellow, 0},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.75, 8.5, 1.5, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 4.6}, 0.55, 4.6, 2, 6, false, Manner::Learner, 1},
+              {"Bram", Cast::Joins, {8.5, 6.4}, 0.6, 5.2, 3, 4, false, Manner::Worrier, 0}};
+    return m;
+}
+
+// The second day. A long run to look around on, and something at the bottom that nobody else sees.
+inline Mission sidewinderDay() {
+    Mission m;
+    m.key = "sidewinder"; m.title = "The Long Way Home"; m.kind = "Ride with the group"; m.rating = Rating::Green;
+    m.who = "Walt, instructor";
+    m.before = "Today we're going long. Follow me, take your time, and poke around if something looks good. We'll wait.";
+    m.goal = "Follow Walt down at your own pace. The group waits for you.";
+    m.after = "You two okay? You went down like somebody pulled the rug out.";
+    m.lost = "No rush. We'll go again.";
+    m.course = CourseId::Sidewinder;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = true;
+    m.stops = {112, 640, 1338, 2088, 2262};
+    m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
+              {"Pip", Cast::Joins, {10.5, 4.6}, 0.85, 16, 2, 6, false, Manner::Learner, 1, 7},
+              {"Bram", Cast::Joins, {8.5, 6.6}, 0.85, 16, 3, 4, false, Manner::Worrier, 0, 11},
+              {"Rook", Cast::Joins, {14.5, -4.4}, 0.97, 18, 4, 1, false, Manner::Keen, 0, 21},
+              {"Isa", Cast::Joins, {11.5, -5.6}, 0.95, 17, 4, 3, false, Manner::Showy, 1, 14}};
     return m;
 }
 
@@ -118,7 +163,7 @@ inline Mission lastSweep() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay()};
     return all;
 }
 

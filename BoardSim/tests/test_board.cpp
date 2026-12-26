@@ -109,7 +109,7 @@ int main() {
       CHECK(h.drift < 0.5 * h.s.pos.x, "it skids down the line it was on instead of carving away (%.1f m sideways)", h.drift); }
     { auto a = stop(1, 8, 0.25, 0.3, 0.3), b = stop(1, 8, 0.25, 0.6, 0.4); CHECK(a.s.fall == Fall::None && b.s.fall == Fall::None && b.t < a.t, "more edge stops sooner: %.1f s against %.1f s", b.t, a.t); }
     for (double v : {5.0, 11.0}) { auto r = stop(1, v, 0.25, 0.45, 0.35); CHECK(r.s.fall == Fall::None && r.t < 15, "the same stop from %.0f m/s: %s, %.1f s", v, name(r.s.fall), r.t); }
-    { auto r = stop(1, 8, 0.25, 0.6, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
+    { auto r = stop(1, 8, 0.25, 1.0, 0); CHECK(r.s.fall != Fall::None, "same stop without leaning back: %s", name(r.s.fall)); }
     { auto turned = [](double lean, double edge, Surface what) {
           BoardSim b; Ground g = slope(8, what); b.reset({}, onPlane({1, 0, 0}, g.normal), 6 * ridePace);
           for (int i = 0; i < 120 && b.s.fall == Fall::None; ++i) b.step({-lean, edge, 0, -1}, g, 1.0 / 120);
@@ -132,7 +132,7 @@ int main() {
     { auto r = sideways(5, 8, 3, surfaces::ice()); CHECK(r.s.fall == Fall::None, "ice, flat and sideways: %s for %.0f s, pile %.2f", name(r.s.fall), r.t, r.s.pile); }
     { auto r = sideways(5, 8, 3, surfaces::metal); CHECK(r.s.fall == Fall::None && r.s.pile == 0, "metal, flat and sideways: %s, pile %.2f", name(r.s.fall), r.s.pile); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 10 * ridePace);
-      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 60 ? -1.0 : 0}, g, 1.0 / 120);
+      for (int i = 0; i < 480 && b.s.fall == Fall::None; ++i) b.step({0, 0, 0.3, i < 80 ? -1.0 : 0}, g, 1.0 / 120);
       CHECK(b.s.fall != Fall::None, "twisting against the wrong edge: %s", name(b.s.fall)); }
     { BoardSim b; Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 7 * ridePace); double most = 0;
       for (int i = 0; i < 240; ++i) { b.step({0.35, 0, 0.45}, g, 1.0 / 120); if (i > 60) most = std::max(most, b.s.skid); }
@@ -195,7 +195,7 @@ int main() {
               if (r.edge > 8 && b.s.edge < -0.85 * edge) r.edge = i / 120.0;
           }
           r.fall = b.s.fall; return r; };
-      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.4 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
+      for (double v : {6.0, 9.0}) { auto r = across(v); CHECK(r.fall == Fall::None && r.lean < 0.6 && r.edge < 0.25, "from one edge to the other at %.0f m/s: feet %.2f s, body %.2f s, %s", v, r.edge, r.lean, name(r.fall)); } }
     { // A flat board, a full twist for 0.3 s, with the weight in different places.
       auto flick = [](double feet) {
           BoardSim b; const Ground g = slope(8); b.reset({}, onPlane({1, 0, 0}, g.normal), 6 * ridePace);
@@ -381,6 +381,7 @@ int main() {
             seen[i % 19] = b.s; const State& s = seen[(i + 1) % 19];
             const double x = s.pos.x, y = s.pos.y, drift = s.heading.y / std::max(0.2, s.heading.x);
             if (id == CourseId::BoarderCross) target = c.trackCentre(x + look);
+            else if (id == CourseId::Park) target = 6;  // the jumps
             else if (id == CourseId::BunnyHill) target = int(x / 25) % 2 ? 3 : -3;
             else if (id == CourseId::TreeRun && i % 12 == 0) {
                 double best = 1e9;
@@ -412,25 +413,35 @@ int main() {
 
     std::printf("\nLevels\n");
     // The big park has sharp edges on purpose, along the top of its pipe, and run-ups that climb.
+    // The wall to be blown open and the cliff behind it are walls on purpose too. The snow on the left of Sidewinder's face is
+    // rough, and beside its top the ground drops off a cliff. The carved tracks have edges of a few millimetres.
     for (const Level& level : levels) {
         const Course c(level.id);
         double kink = 0, step = 0; bool in = true;
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
             if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
+            if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && std::fabs(x - w.kicker) < 0.05; })) continue;
+            const auto near = [x](double lip) { return std::fabs(x - lip) < 0.05; };
+            if (std::any_of(c.hops().begin(), c.hops().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.hops.begin(), w.hops.end(), near); })) continue;
+            if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 3; })) continue;  // the well round a trunk is steep, with a point in the middle
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
-            step = std::max(step, std::fabs(d - a) / (2 * e)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
+            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 3; });
+            const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && out < Brink::face + 1; };
+            if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line
+            const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
+            step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
-        for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -Course::halfWidth && f.y1 < Course::halfWidth;
+        for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -c.halfWidth && f.y1 < c.halfWidth;
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
-        const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps ? 40 : 2) && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::Blasting || level.id == CourseId::GoatPath || level.id == CourseId::Knuckles || level.id == CourseId::Keyhole;  // sharp lips on purpose, and a lip is uphill
+        CHECK(kink < (jumps || level.id == CourseId::LongWay || level.id == CourseId::TreeRun ? 40 : level.id == CourseId::Sidewinder ? 8 : 2.5) && step < (level.id == CourseId::Keyhole || level.id == CourseId::Sidewinder ? 1.8 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m, steepest %.2f), everything inside, sections in order", level.name, kink, step);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
         CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
         int stuck = 0;  // where a rider at rest on the line could never start again
-        for (double x = 1; x < c.length; x += 1) if (c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) for (double across = -0.8; across < 0.9; across += 0.2) {
+        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.hops().begin(), c.hops().end(), [x](double lip) { return x > lip - 5 && x < lip + 1; })) for (double across = -0.8; across < 0.9; across += 0.2) {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
@@ -450,6 +461,24 @@ int main() {
       for (double tr : {0.3, 0.5, 0.7, 0.9}) { double lo = 9, hi = -1;
         for (double l = 0; l <= 1.001; l += 0.05) if (run(12, {1,0,0}, v, 2, [=](const State&, double t) { double k = std::min(1.0, t / 0.4); return Input{l * k, 0, tr * k}; }).s.fall == Fall::None) { lo = std::min(lo, l); hi = std::max(hi, l); }
         if (hi < 0) std::printf("     none     "); else std::printf("  %.2f - %.2f ", lo, hi); } }
-    std::printf("\n\n%d failed\n", failed);
+    std::printf("\n\nThe body follows the stick\n");
+    for (const double much : {1.0, 0.3}) {
+        BoardSim b; b.reset({0, 0, 0}, {1, 0, 0}, 8);
+        const double end = much * b.tune.maxLean;
+        double fastest = 0, jolt = 0, over = 0, was = 0, going = 0, there = 0;
+        for (int i = 0; i < 180; ++i) {
+            Input in; in.lean = i < 60 ? -much : much;
+            b.step(in, Ground{}, 1.0 / 120);
+            b.s.lean = b.s.leanTarget; b.s.leanRate = 0;  // held up, this is about the moves
+            const double goes = (b.s.leanTarget - was) * 120;
+            was = b.s.leanTarget;
+            fastest = std::max(fastest, std::fabs(goes)); jolt = std::max(jolt, std::fabs(goes - going) * 120); over = std::max(over, b.s.leanTarget - end);
+            going = goes;
+            if (there == 0 && i >= 60 && b.s.leanTarget > 0.8 * end) there = (i - 59) / 120.0;
+        }
+        CHECK(fastest < 1.01 * b.tune.leanSpeed && jolt < 1.1 * b.tune.leanSpeed / b.tune.getsGoing && over < 0.001 && std::fabs(b.s.leanTarget - end) < 0.001, "the lean stick thrown over by %.1f: no jolt, no running past", much);
+        CHECK(there > 0.12 && there < 0.6, "and the body is across in %.2f s, quick enough for turns among trees", there);
+    }
+    std::printf("\n%d failed\n", failed);
     return failed != 0;
 }

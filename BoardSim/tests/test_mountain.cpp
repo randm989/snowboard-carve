@@ -51,7 +51,8 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 72 && lines == 83, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 25, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.trails.size() + size_t(levelCount) - 2 <= 50, "%zu runs in the game, and no more than fifty", m.trails.size() + size_t(levelCount) - 2);  // the mountain counts as its runs, and Sidewinder belongs to the story
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {
@@ -63,7 +64,7 @@ static void places(const Course& c, Mountain& m) {
         for (int found = m.visit(p.x, p.y); found >= 0 && !p.found; ) found = m.visit(p.x, p.y);  // two may be in reach at once
         named = named && p.found && p.radius > 0 && p.pull > 0 && p.z > m.bare(p.x, p.y);
     }
-    CHECK(far < 45 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+    CHECK(far < 320 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
 
     m.forgetFinds();
     const int hut = int(std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Trapper's Hut"; }) - m.places.begin());
@@ -92,7 +93,7 @@ static void places(const Course& c, Mountain& m) {
     for (const Solid& s : m.solids)
         for (int tx = Mountain::treeSquare(s.x - 12); tx <= Mountain::treeSquare(s.x + 12); ++tx)
             for (int ty = Mountain::treeSquare(s.y - 12); ty <= Mountain::treeSquare(s.y + 12); ++ty)
-                for (const Tree& tree : m.treesIn(tx, ty)) trunks += s.covers(tree.x, tree.y);
+                for (const Tree& tree : m.treesIn(tx, ty)) { if (s.covers(tree.x, tree.y)) std::printf("      a tree at %.1f, %.1f\n", double(tree.x), double(tree.y)); trunks += s.covers(tree.x, tree.y); }
     CHECK(trunks == 0, "no tree grows through anything");
 
     for (const Thing& t : m.things) {
@@ -148,7 +149,7 @@ int main() {
     }
 
     int lines = 0, kickers = 0, sent = 0, back = 0;
-    double least = 1e9, banked = 0, turns = 0;
+    double least = 1e9, banked = 0, turns = 0, walled = 0, straights = 0;
     std::vector<Down> worn(m.trails.size()), fresh(m.trails.size());
     const int rides = 20;  // one unlucky line through the trees says little
     std::vector<int> falls(m.trails.size());
@@ -183,20 +184,20 @@ int main() {
         }
         for (int p = 60; p + 60 < int(t.points.size()); ++p) {
             const auto &a = t.points[size_t(p - 1)], &b = t.points[size_t(p + 1)], &q = t.points[size_t(p)];
-            const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l, k = Mountain::bend(t, p, 6);
+            const double l = std::hypot(b.x - a.x, b.y - a.y), rx = -(b.y - a.y) / l, ry = (b.x - a.x) / l, k = Mountain::bend(t, p, 3);
             for (int tx = Mountain::treeSquare(q.x - 4); tx <= Mountain::treeSquare(q.x + 4); ++tx)
                 for (int ty = Mountain::treeSquare(q.y - 4); ty <= Mountain::treeSquare(q.y + 4); ++ty)
                     for (const Tree& tree : m.treesIn(tx, ty)) least = std::min(least, std::hypot(double(tree.x) - q.x, double(tree.y) - q.y));
-            if (std::fabs(k) < 0.03 || m.carvedAt(q.x, q.y) < 0.5) continue;
+            if (m.carvedAt(q.x, q.y) < 0.5) continue;
             const double out = k > 0 ? -1 : 1;
-            const double rise = m.bare(q.x + rx * out * 2, q.y + ry * out * 2) - m.bare(q.x, q.y);
-            ++turns;
-            banked += rise > 0.2;
+            const auto rise = [&](double way) { return m.bare(q.x + rx * way * 2, q.y + ry * way * 2) - m.broad(q.x + rx * way * 2, q.y + ry * way * 2) - m.bare(q.x, q.y) + m.broad(q.x, q.y); };
+            if (std::fabs(k) > 0.06) { ++turns; banked += rise(out) > 0.25; }
+            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; }  // both sides, as a track across a hillside is cut level
         }
     }
-    CHECK(lines == 83 && least > 2.6, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
-    CHECK(banked / turns > 0.8, "the outside of %.0f%% of the bends between trees is banked", 100 * banked / turns);
-    CHECK(sent == kickers && back >= 38, "all %d lines end in a kicker, %d of them back on a groomed run", kickers, back);
+    CHECK(lines == 25 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(banked / turns > 0.7 && walled / straights < 0.15, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
+    CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);
     {

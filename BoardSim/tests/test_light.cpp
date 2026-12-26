@@ -95,7 +95,7 @@ int main() {
         menu.startRide(1);
         const auto press = [&](const char* key) { ui::MenuInput in; in.keys = {key}; const ui::Commands c = menu.update(in, view, 1.0 / 60); menu.draw(view, 16.0 / 9); return c; };
         press("Escape");
-        for (int i = 0; i < 5; ++i) press("Down");  // Carry on, Start again, Lessons, Levels, Missions, Settings
+        for (int i = 0; i < 6; ++i) press("Down");  // Carry on, Start again, Campaign, Lessons, Levels, Missions, Settings
         press("Enter");
         press("Down"); press("Enter"); press("Down"); press("Down");  // Picture: On screen, Camera, Light
         CHECK(press("Right").settingsChanged && menu.settings.light == 1 && menu.lightLevel() == 0, "the third row of Picture is the light");
@@ -115,7 +115,7 @@ int main() {
         press("Escape"); press("Down"); press("Down"); press("Enter"); for (int i = 0; i < 3; ++i) press("Down");
         press("Enter");  // Controls, Keyboard keys
         CHECK(menu.paused(), "the other parts open and close");
-        press("Escape"); press("Down"); press("Enter"); press("Down"); press("Enter"); press("Escape");
+        press("Escape"); press("Down"); press("Enter"); press("Down"); press("Down"); press("Enter"); press("Escape");  // past New features
         CHECK(!menu.paused(), "and Back goes back");
     }
 
@@ -123,7 +123,8 @@ int main() {
     double longest = 0;
     int widest = 0;
     bool same = true;
-    for (int id = 0; id < levelCount; ++id) {
+    for (const Level& level : levels) {
+        const int id = int(level.id);
         const Course course{CourseId(id)};
         if (course.mountain) continue;
         const Scenery s(course);

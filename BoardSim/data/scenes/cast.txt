@@ -1,0 +1,16 @@
+# Everybody who can speak in a scene. One line each: the name as it is shown, then
+#   scarf=   red blue yellow green purple turquoise pink lime, which also colours their name. Leave it out for none.
+#   pitch=   of the small sound their letters make, 1 is the middle
+#   moods=   the faces they have besides the plain one, with commas between
+# The faces are pictures, face-<name>-<mood>.png and the same with -open. README.md says how to make them.
+# All of these are placeholders until there is a story.
+
+Rook    scarf=blue    pitch=0.95  moods=grin,annoyed
+Isa     scarf=green   pitch=1.2   moods=happy,annoyed
+Bram    scarf=purple  pitch=0.72  moods=happy,worried
+Patrol                pitch=0.62  moods=happy,worried
+Sam     scarf=lime    pitch=1.1   moods=happy,worried
+
+# The campaign's first mission. The two riders it is about are not here: they have no names and never say a word.
+Walt    scarf=green   pitch=0.6   moods=happy,wry
+Pip     scarf=pink    pitch=1.35  moods=happy,worried

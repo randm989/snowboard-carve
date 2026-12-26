@@ -118,15 +118,15 @@ export class Look {
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
         ${skySource}
         ${inkSource}
-        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, ahead, place, beckon), 1.0); }` });
+        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, fall, ahead, place, beckon), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
   }
@@ -138,7 +138,7 @@ export class Look {
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
       s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y); if (vUp.z < 0.0) vUp = -vUp;
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
       s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
@@ -208,7 +208,7 @@ export class Look {
   // day: { toSun, painted: [x, y, z] on the simulation's axes, mist, wash, snowfall, night }, as in core/Daylight.h.
   setLight(day) {
     this.shared.toSun.value.set(...day.toSun);
-    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.toSun.value.set(...day.painted);
+    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.turned.value = day.turned; this.ink.uniforms.fall.value = day.fall; this.ink.uniforms.toSun.value.set(...day.painted);
     this.flakes.material.uniforms.snowfall.value = day.snowfall; this.flakes.visible = day.snowfall > 0;
   }
 
@@ -242,7 +242,8 @@ export class Look {
     const middle = this.shared.middle.value.set(x + (hx * run - hy * slip) * ahead, y + (hy * run + hx * slip) * ahead);
     const mx = Math.round(middle.x), my = Math.round(middle.y), hole = this.shared.hole.value;
     this.patch.visible = this.patched !== false;
-    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
+    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my); else if (this.heaving || this.heaved) this.lift(mx, my);
+    this.heaved = this.heaving;
     if (this.patch.visible) { hole.set(mx, my); this.course = 'laid'; }
 
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
@@ -250,8 +251,14 @@ export class Look {
     p.needsUpdate = k.needsUpdate = v.needsUpdate = true; geo.setDrawRange(0, n);
   }
 
+  // Only the snow that heaves has moved, so that alone is asked for again.
+  lift(mx, my) {
+    const { sim, side } = this, p = this.patch.geometry.attributes.position;
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) { const k = i * side + j; p.setY(k, this.flat[k] + sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE)); }
+    this.lean();
+  }
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn;
     const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
@@ -262,13 +269,20 @@ export class Look {
     const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
     if (bed) beds.array.set(new Float32Array(sim.memory.buffer, bed, side * side * 4)); else beds.array.fill(0);
     beds.needsUpdate = true;
+    this.flat ??= new Float32Array(side * side);
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) this.flat[i * side + j] = p.getY(i * side + j) - (this.heaving ? sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE) : 0);
+    ice.needsUpdate = worn.needsUpdate = true;
+    this.lean();
+  }
+  lean() {
+    const { side } = this, { position: p, normal: n } = this.patch.geometry.attributes, v = new THREE.Vector3();
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const i0 = Math.max(0, i - 1), i1 = Math.min(last, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(last, j + 1);
       v.set(-slope(i * side + j0, i * side + j1, j1 - j0), 1, slope(i0 * side + j, i1 * side + j, i1 - i0)).normalize();
       n.setXYZ(i * side + j, v.x, v.y, v.z);
     }
-    p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
+    p.needsUpdate = n.needsUpdate = true;
   }
 
   // How far the snowcats have got, how fresh the snow is ahead of them, then three lamps.

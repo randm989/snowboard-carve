@@ -5,7 +5,7 @@
 // off, heights drawn larger than they are, and the shoulders bent down so that the top reads as peaks. What is to the
 // rider's right lies on the left. Standard C++17, no engine dependency.
 #pragma once
-#include "Mountain.h"
+#include "Courses.h"
 
 namespace board {
 
@@ -61,6 +61,42 @@ public:
         return all;
     }
 
+    // Where each level has its run on the picture, from its start down. They are hills of their own, but the map makes one
+    // resort of them. They are drawn longer than they are, or a short one would be a dot, with bends like those of their Layout::route. The
+    // last two belong to no mountain, so they hang in the sky. A new level needs a line here. Empty for The Mountain.
+    static const std::vector<Spot>& site(CourseId id) {
+        static const std::vector<std::pair<CourseId, std::vector<Spot>>> all = [] {
+            std::vector<std::pair<CourseId, std::vector<Spot>>> rough = {
+                {CourseId::BunnyHill, {{424, 560}, {434, 590}, {428, 620}, {438, 652}}},
+                {CourseId::FallingLeaf, {{418, 398}, {450, 418}, {420, 440}, {452, 462}, {422, 484}, {446, 506}}},
+                {CourseId::LongCarve, {{338, 384}, {339, 405}, {330, 425}, {340, 446}, {364, 466}, {354, 486}, {343, 507}, {342, 528}}},
+                {CourseId::Frost, {{292, 176}, {293, 199}, {286, 221}, {281, 244}, {298, 267}, {312, 290}, {298, 313}, {286, 335}}},
+                {CourseId::CatTrack, {{528, 214}, {580, 238}, {634, 252}, {604, 284}, {556, 300}, {592, 330}}},
+                {CourseId::Gully, {{690, 300}, {699, 320}, {701, 342}, {709, 363}, {736, 375}, {753, 391}, {749, 416}, {748, 440}}},
+                {CourseId::BoarderCross, {{905, 470}, {938, 492}, {906, 520}, {942, 548}, {908, 578}, {944, 606}, {912, 634}, {930, 668}}},
+                {CourseId::TreeRun, {{396, 196}, {382, 232}, {402, 266}, {384, 300}, {404, 334}, {390, 372}}},
+                {CourseId::Powder, {{916, 178}, {911, 199}, {907, 221}, {907, 244}, {911, 267}, {906, 289}, {901, 310}, {883, 327}, {866, 345}}},
+                {CourseId::Wall, {{92, 212}, {94, 234}, {82, 255}, {86, 276}, {110, 298}, {115, 320}, {114, 341}, {100, 362}, {92, 384}}},
+                {CourseId::TopToBottom, {{668, 124}, {670, 146}, {669, 169}, {664, 192}, {660, 214}, {661, 237}, {664, 259}, {674, 281}, {679, 303}, {687, 325}, {697, 347}, {703, 369}, {700, 392}, {692, 415}, {685, 438}, {684, 460}, {685, 482}, {687, 505}, {690, 527}, {701, 549}, {713, 571}, {713, 593}, {704, 616}, {698, 639}, {697, 661}, {696, 684}}},
+                {CourseId::LongWay, {{818, 330}, {838, 365}, {812, 402}, {842, 440}, {816, 478}, {840, 520}, {806, 560}, {830, 600}, {796, 640}, {802, 682}}},
+                {CourseId::Sidewinder, {{584, 366}, {596, 396}, {580, 428}, {602, 460}, {582, 492}, {604, 524}, {586, 556}, {598, 590}, {594, 634}}},
+                {CourseId::GoatPath, {{470, 150}, {486, 182}, {462, 208}, {490, 236}, {466, 262}, {492, 290}, {470, 318}, {484, 346}}},
+                {CourseId::Knuckles, {{232, 214}, {231, 235}, {232, 256}, {237, 277}, {241, 298}, {236, 319}, {223, 340}, {216, 361}, {219, 382}, {228, 403}, {232, 424}}},
+                {CourseId::Keyhole, {{746, 158}, {748, 179}, {750, 200}, {751, 221}, {751, 242}, {747, 264}, {747, 285}, {756, 306}, {764, 326}}},
+                {CourseId::Blasting, {{236, 528}, {227, 550}, {218, 573}, {230, 593}, {232, 614}, {233, 636}, {248, 656}}},
+                {CourseId::Park, {{530, 468}, {536, 506}, {527, 545}, {534, 590}}},
+                {CourseId::BigPark, {{166, 292}, {176, 335}, {164, 380}, {172, 430}}},
+                {CourseId::Impossible, {{122, 92}, {168, 84}, {205, 100}, {212, 126}, {188, 134}, {178, 112}, {204, 90}, {250, 84}, {296, 98}, {330, 118}}},
+                {CourseId::Folding, {{690, 104}, {742, 102}, {772, 90}, {770, 70}, {744, 74}, {742, 100}, {776, 116}, {822, 108}}},
+            };
+            for (auto& one : rough) one.second = smoothed(one.second);
+            return rough;
+        }();
+        static const std::vector<Spot> none;
+        for (const auto& one : all) if (one.first == id) return one.second;
+        return none;
+    }
+
     // How hard a way down is, as resorts sign it. The slopes are much alike here, so between the trees it is the turns that
     // count: a groomed run is easy or a little harder, an open line harder, a carved one through the woods hard, and the
     // steep ones of those hardest.
@@ -74,6 +110,17 @@ public:
     }
 
 private:
+    static std::vector<Spot> smoothed(const std::vector<Spot>& p) {  // through every spot given
+        std::vector<Spot> out;
+        for (size_t i = 0; i + 1 < p.size(); ++i) for (int k = 0; k < 6; ++k) {
+            const Spot &a = p[i ? i - 1 : 0], &b = p[i], &c = p[i + 1], &d = p[std::min(p.size() - 1, i + 2)];
+            const double t = k / 6.0;
+            const auto mid = [&](double e, double f, double g, double h) { return 0.5 * (2 * f + (g - e) * t + (2 * e - 5 * f + 4 * g - h) * t * t + (3 * f - e - 3 * g + h) * t * t * t); };
+            out.push_back({mid(a.x, b.x, c.x, d.x), mid(a.y, b.y, c.y, d.y)});
+        }
+        out.push_back(p.back());
+        return out;
+    }
     mutable std::vector<Grade> grades_;
     static Grade gradeOf(const Mountain& m, const Trail& t) {
         const std::vector<Trail::Point>& p = t.points;

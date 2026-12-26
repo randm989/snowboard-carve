@@ -28,10 +28,12 @@ inline Layout longCarve() {
     for (const Curve::Key& b : bends) for (double x : {b.x - 7, b.x, b.x + 7}) l.poles.push_back({x, l.line(x) + (b.value > 0 ? 1 : -1) * l.half(x)});
     // Trees at the inside of the tighter bends close the straight way down.
     for (const Curve::Key& b : bends) if (b.x > 150 && b.x < 450) for (double x : {b.x - 6, b.x, b.x + 6}) l.tree(x, l.line(x) - (b.value > 0 ? 1 : -1) * (l.half(x) + 1.5));
-    l.sections = {{0, "First bend", "Lean first, then let the edge follow."},
-                  {95, "And back", "Stand up through the flat, then lean the other way."},
+    l.sections = {{0, "First bend", "Lean first, then let the edge follow.", "Steer in early and let the bank help."},
+                  {95, "And back", "Stand up through the flat, then lean the other way.", "Straighten out through the flat, then turn the other way."},
                   {220, "Find the rhythm", "Start each turn before the bank, not on it."},
                   {425, "Let it run", "Long, mellow turns to the bottom."}};
+    l.wander({{0, 0}, {50, 0}, {190, 45}, {330, -45}, {470, 32}, {560, 45}});
+    l.crossing("crossover", "The Crossover", "Cuts back across the run. Look uphill before you cross.", 75, 420, {{165, -22}, {262, 0}, {345, 22}});
     return l;
 }
 

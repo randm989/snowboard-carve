@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "LoadTime.h"
 #include "Misc/PackageName.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
@@ -60,6 +61,7 @@ namespace
 void URideSoundPlayer::BeginPlay()
 {
 	Super::BeginPlay();
+	const FLoadTime Time(TEXT("the sounds"));
 	const URideSound* Set = GetDefault<URideSound>();
 	OpenSpace();
 	const TSoftObjectPtr<USoundBase>* Chosen[] = {&Set->Glide, &Set->Hold, &Set->Scrub, &Set->Slipping, &Set->Biting, &Set->Hard, &Set->Wind, &Set->Powder, &Set->Dragging, &Set->Sinking, &Set->Sweeping, &Set->Rush};
@@ -119,10 +121,11 @@ void URideSoundPlayer::BeginPlay()
 		}
 		Passers.Add(Loop);
 	}
-	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Pluck, &Set->Sift, &Set->Tumbled, &Set->Thumped, &Set->Boom})
+	for (const TSoftObjectPtr<USoundBase>* Voice : {&Set->Rumble, &Set->Creak, &Set->Peck, &Set->Bell, &Set->Clack, &Set->Sift, &Set->Tumbled, &Set->Thumped, &Set->Boom})
 	{
 		Voices.Add(Voice->LoadSynchronous());
 	}
+	Letter = Set->Blip.LoadSynchronous();
 	check(Beds.Num() == board::Ambience::BedCount && Voices.Num() == board::Ambience::VoiceCount);
 
 	TArray<FSoftObjectPath> Lines;
@@ -280,9 +283,10 @@ void URideSoundPlayer::Step(const board::State& State, const board::Surface& Und
 	}
 }
 
-void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds)
+void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMenu, bool bWait, double DeltaSeconds)
 {
-	PlayAround(State, Music, bInMenu, DeltaSeconds);
+	PlayAround(State, bInMenu, DeltaSeconds);
+	PlayMusic(State, Music, bInMenu, bWait, DeltaSeconds);
 	const float Volume = bInMenu ? 0.0f : GetVolume();
 	for (int32 Index = 0; Index < Loops.Num(); ++Index)
 	{
@@ -299,10 +303,6 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 			}
 		}
 	}
-	if (bMuted)
-	{
-		EndHits();
-	}
 	Ringing.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& Hit) { return !Hit.IsValid(); });
 	for (int32 Index = 0; Index < Hits.Num(); ++Index)
 	{
@@ -318,6 +318,14 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 	}
 }
 
+void URideSoundPlayer::PlayLetter(double Pitch)
+{
+	if (Letter && GetVolume() > 0.0f)
+	{
+		UGameplayStatics::PlaySound2D(this, Letter, 0.45f * GetVolume(), static_cast<float>(Pitch));
+	}
+}
+
 FVector URideSoundPlayer::Beside(double Pan) const
 {
 	FVector Eye = FVector::ZeroVector;
@@ -330,14 +338,42 @@ FVector URideSoundPlayer::Beside(double Pan) const
 	return Eye + (Axes.GetScaledAxis(EAxis::Y) * Pan + Axes.GetScaledAxis(EAxis::X) * FMath::Sqrt(FMath::Max(0.0, 1.0 - Pan * Pan))) * 1000.0;
 }
 
-void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool bInMenu, double DeltaSeconds)
+void URideSoundPlayer::PlayMusic(const board::State& State, double Wanted, bool bInMenu, bool bWait, double DeltaSeconds)
+{
+	const double Warning = FMath::Max(Feel.level[board::SoundFeel::Slipping], Feel.level[board::SoundFeel::Biting]);
+	Tunes.update(Scenery ? Scenery->GetDaylight() : board::daylights[0], length(State.vel), Warning, Wanted, bInMenu, bWait, DeltaSeconds);
+	if (Tune && (Tunes.tune < 0 || Tunes.serial != TunePlaying))
+	{
+		Tune->Stop();
+		Tune = nullptr;
+	}
+	if (Tunes.tune >= 0 && Tunes.serial != TunePlaying)
+	{
+		TunePlaying = Tunes.serial;
+		FString Name = UTF8_TO_TCHAR(board::Music::piece(Tunes.tune).file);
+		Name[0] = FChar::ToUpper(Name[0]);
+		const FString Package = TEXT("/Game/SoundPicked/") + Name;
+		if (FPackageName::DoesPackageExist(Package)) // there are none in a copy of the public repository
+		{
+			if (USoundBase* Made = LoadLoop(TSoftObjectPtr<USoundBase>(FSoftObjectPath(Package + TEXT(".") + Name))))
+			{
+				Tune = UGameplayStatics::SpawnSound2D(this, Made, 0.0f, 1.0f, 0.0f, nullptr, false, false);
+			}
+		}
+	}
+	if (Tune)
+	{
+		Tune->SetVolumeMultiplier(static_cast<float>(Tunes.level * board::Music::gain) * GetDefault<URideSound>()->Tunes * GetVolume());
+	}
+}
+
+void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, double DeltaSeconds)
 {
 	if (!Around)
 	{
 		return;
 	}
 	const float Volume = GetVolume();
-	Around->music = Music;
 	Around->setLight(Scenery->GetDaylight());
 	Around->update(State, Feel, Scenery->GetLiftSeconds(), bInMenu, DeltaSeconds);
 	if (Answers)
@@ -380,10 +416,7 @@ void URideSoundPlayer::PlayAround(const board::State& State, double Music, bool 
 			{
 				Voice->SetLowPassFilterEnabled(true);
 				Voice->SetLowPassFilterFrequency(static_cast<float>(Around->cutoff));
-				if (Heard.what != board::Ambience::Pluck) // the music is not on the mountain
-				{
-					SendToSpace(Voice, board::Space::sendOther);
-				}
+				SendToSpace(Voice, board::Space::sendOther);
 			}
 		}
 	}

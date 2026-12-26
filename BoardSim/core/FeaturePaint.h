@@ -2,6 +2,7 @@
 #pragma once
 #include "Layout.h"
 #include <array>
+#include <vector>
 
 namespace board {
 
@@ -45,5 +46,36 @@ inline std::array<PaintStrip, 3> lipPaint(const Feature& f) {
 // The worn sheet that a board slides on, between the black edges and ends of a box.
 inline PaintStrip boxDeck(const Feature& f) { return {f.x0 + 0.12, f.x1 - 0.12, f.y0 + 0.16, f.y1 - 0.16}; }
 inline constexpr double deckTone = 0.42;  // pale enough for the ink pass to leave it grey
+
+// A rail as it is drawn: one round tube, or two side by side when it is wide, on posts. Three corners to a triangle, and
+// cross(b - c, a - c) points out of the metal. `hill` gives the height of the snow.
+template <class Hill> std::vector<Vec3> railShape(const Feature& f, Hill hill) {
+    std::vector<Vec3> all;
+    constexpr int sides = 8;
+    const auto tube = [&](const Vec3& a, const Vec3& b, const Vec3& across, const Vec3& over, double r) {
+        const auto at = [&](const Vec3& c, int i) { const double t = 6.28318530718 * i / sides; return c + across * (r * std::cos(t)) + over * (r * std::sin(t)); };
+        const auto add = [&](const Vec3& p, const Vec3& q, const Vec3& s, const Vec3& out) { const bool right = dot(cross(q - s, p - s), out) > 0; all.push_back(p); all.push_back(right ? q : s); all.push_back(right ? s : q); };
+        for (int i = 0; i < sides; ++i) {
+            const Vec3 out = at(a, i) + at(a, i + 1) - a * 2;
+            add(at(a, i), at(b, i), at(a, i + 1), out);
+            add(at(a, i + 1), at(b, i), at(b, i + 1), out);
+            add(a, at(a, i), at(a, i + 1), a - b);
+            add(b, at(b, i), at(b, i + 1), b - a);
+        }
+    };
+    const double middle = (f.y0 + f.y1) / 2, r = f.bar < 0.2 ? f.bar / 2 : 0.045, out = f.bar / 2 - r;
+    const int parts = std::max(1, int(std::ceil(f.x1 - f.x0)));  // it follows the hill, a metre at a time
+    for (int which = 0; which < (out > 0.01 ? 2 : 1); ++which) {
+        const double y = middle + (which ? out : -out);
+        const auto top = [&](int i) { const double x = f.x0 + (f.x1 - f.x0) * i / parts; return Vec3{x, y, hill(x, middle) + f.height - r}; };
+        for (int i = 0; i < parts; ++i) tube(top(i), top(i + 1), {0, 1, 0}, {0, 0, 1}, r);
+        const int posts = std::max(2, int((f.x1 - f.x0) / 2.5 + 0.5) + 1);
+        for (int i = 0; i < posts; ++i) {
+            const double x = f.x0 + 0.3 + (f.x1 - f.x0 - 0.6) * i / (posts - 1);
+            tube({x, y, hill(x, middle) - 0.15}, {x, y, hill(x, middle) + f.height - r}, {0, 1, 0}, {1, 0, 0}, 0.03);
+        }
+    }
+    return all;
+}
 
 }  // namespace board
