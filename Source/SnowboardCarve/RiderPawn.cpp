@@ -1284,7 +1284,12 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
 	TOptional<FTimedWork> Timed(InPlace, EWork::Pose);
 	Animator.goofy = Ui.settings.goofy;
-	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
+	const bool bOnes = Shoot ? !Shoot->Script.twos : Ui.ones(Missions->view()); // a film says so itself
+	Animator.posesPerSecond = bOnes ? 0.0 : 12.0;
+	if (Course->GetRiders()->GetPeople())
+	{
+		Course->GetRiders()->GetPeople()->ones = bOnes;
+	}
 	Animator.sunk = Course->GetSnow()->GetSink();
 	const board::Life* Life = Course->GetLife()->GetLife();
 	Animator.wind = Life ? Life->wind() : board::Vec3{};
@@ -1292,7 +1297,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	if (DeltaSeconds > 0.0) // it stands still in a film that holds a moment
 	{
 		Animator.glances = Missions->glances(Animator.glance);
-		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
+		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->body(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children

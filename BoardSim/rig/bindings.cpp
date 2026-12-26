@@ -592,11 +592,11 @@ EXPORT(restBones) const double* restBones() {
 // Where each bone is now: position, then turn from rest, seven numbers a bone.
 EXPORT(pose) const double* pose(double dt) {
     animator.goofy = menu.settings.goofy;
-    animator.posesPerSecond = menu.settings.onTwos ? 12 : 0;
+    animator.posesPerSecond = (riders->ones = menu.ones(errands.view())) ? 0 : 12;
     animator.sunk = snow.sink;
     animator.wind = life->wind();
     animator.glances = errands.glances(animator.glance);
-    animator.update(sim.s, hands, sim.tune, dt * errands.slow(), false, course.get());
+    animator.update(sim.s, hands, sim.tune, dt * errands.body(), false, course.get());
     sound.touch(rider::touching(animator, sim.s, *course));
     rider::tumble(animator, sim.s, *course, snow, dt);
     caked.update(animator, sim.s, *course, snow, dt);

@@ -63,7 +63,7 @@ public:
     void step(Course& course, const State& s, Snow& snow, double dt) {
         const auto& all = course.charges();
         clock_ += dt;
-        slides_ = course.slide.near(s.pos.x);
+        slides_ = course.slide.felt(s.pos.x);
         if (all.empty()) return;
         fuse_.resize(all.size(), 0);
         thump *= std::exp(-dt / 0.22);

@@ -24,7 +24,7 @@ People talking in text boxes, with their faces beside them, while a camera shows
 | `scene after` | when the mission is passed, before the result |
 | `scene lost` | when it isn't, once a fall has come to rest |
 
-A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry. On a run taken together (`sidewinder.scene`) the `during` ones are told again from the top.
+A mission may have several `during` scenes and one of each other kind. They play once each time the mission is picked, and not again on a retry. On a run taken together (`sidewinder.scene`) and on one with an avalanche the `during` ones are told again from the top.
 
 In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` is said when that move comes up. The names of the moves are in `core/School.h`, and there are three more: `chair` on the way up, `again` when another run starts, and `learned` once the player knows it all. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
@@ -35,6 +35,8 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 | Mission | `wait` | `act` |
 | --- | --- | --- |
 | `sidewinder`, after | `heave`: the snow moves. `down`: both have fallen and it lies still again | |
+| `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
+| `good-riddance`, after | `in`: the two have stopped with the others. `lit`: the light is on | `glow`: it comes on in player 1's jacket |
 
 ## What a scene is made of
 

@@ -1,6 +1,6 @@
 // The run down from the clearing where the campaign gets rid of something, with an avalanche behind (Missions.h, Slide.h).
 // Made to be ridden fast by somebody who can't stop to look: everything on it flows into the next thing and nothing has to
-// be braked for. Above the clearing is the face that breaks loose. Each stretch begins where one can be started over.
+// be braked for. Above the clearing is the face that breaks loose.
 #pragma once
 #include "../Layout.h"
 

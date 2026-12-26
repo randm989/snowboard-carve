@@ -67,6 +67,7 @@ struct Part {
     Vec3 eyes;
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     int scarf = -1;        // from Scarves.h, or none
+    int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
     // In the middle of a lesson (School.h) their time goes slower than everybody else's, but for the move they are learning.
     double pace = 1;
     enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
@@ -94,6 +95,7 @@ public:
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
+    bool ones = false;    // people move on ones, smoothly, and not on twos like a drawn film. The host sets it, from GameUi::ones
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
 
@@ -170,6 +172,7 @@ public:
     void reset(const State& s, bool alone = false) {
         course.swell = {};  // a scene may have been left with the snow up
         course.slide = {};
+        course.gem = {};
         people_.clear();
         leaving_.clear();
         seen_.clear();
@@ -238,6 +241,16 @@ public:
     }
     // Already on the way, at this speed.
     void hurry(int id, double speed) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.heading * (speed * ridePace); }
+    // Comes to a stop within a few steps of the board, and stands there: a little of it, for one step.
+    void drawUp(int id, double dt) {
+        Person* p = find(id);
+        if (!p || !p->part || p->doing != Doing::Ride) return;
+        p->sim.s.vel = p->sim.s.vel * std::exp(-drawnUp * dt);
+        if (length(p->sim.s.vel) < 0.35 && p->sim.s.fall == Fall::None) { p->part->waits = p->part->stands = true; settle(*p, false); }
+    }
+    static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
+    // Throws an arm up, for a scene.
+    void raiseArm(int id) { if (Person* p = find(id)) p->waveTime = 1.8; }
     // Somebody goes down, for a scene.
     void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
     // Whoever has that id, or null once they are gone.
@@ -301,6 +314,7 @@ public:
             const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
+            p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
@@ -388,7 +402,7 @@ private:
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
-        case CourseId::GoatPath: case CourseId::Knuckles: return 0.85;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: return 0.95;
         case CourseId::TreeRun: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
@@ -400,7 +414,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
@@ -731,7 +745,7 @@ private:
                 p.met = true;
             } else p.met = false;
             if (p.nature.show > 0.6 && away < 25 && p.popWait > 1.5) p.popWait = 1.5 * p.random();
-            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
+            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && !(p.part && p.part->gazes) && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
         }
     }
 

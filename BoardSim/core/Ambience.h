@@ -142,7 +142,7 @@ public:
         // An avalanche: the same blow when it breaks loose, then a roar for as long as it runs, louder the closer it is.
         if (!menu && course.slide.on && !slid_) say(Boom, 1, 0);
         slid_ = course.slide.on;
-        if (!menu) shaking = std::max(shaking, course.slide.near(s.pos.x));
+        if (!menu) shaking = std::max(shaking, course.slide.felt(s.pos.x));
         want[Quake] = shaking;
         for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : 0.06)));
 
