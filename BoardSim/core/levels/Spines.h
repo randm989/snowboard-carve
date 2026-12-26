@@ -21,15 +21,18 @@ inline Layout spines() {
     l.chop = {{0, 0}, {340, 0}, {380, 0.05}, {430, 0}, {980, 0}, {1030, 0.07}, {1120, 0.07}, {1150, 0}};
     l.spines = {{48, 365, 17, 1.6, 45, 65, surfaces::deep, surfaces::medium, 0.6}, {455, 1010, 15.2, 2.3, 50, 150, surfaces::deep, surfaces::medium, 2.1}};
     // Rock shows through where the slides have scoured the gullies, but only at the sides. In the middle even a few of them ended half of all rides.
-    const auto rocks = [&](const Spines& r, double from, double to) {
+    const auto rocks = [&](const Spines& r, double from, double to, double across) {
         for (int g = -8; g <= 7; ++g) {
             if (g >= -2 && g <= 1) continue;
             const double every = 95;
-            for (double x = from + every * (0.5 + 0.5 * std::sin(2.4 * g + 1)); x < to; x += every * (1 + 0.15 * std::sin(x + g))) l.boulder(x, r.hollowBy(x, (g + 0.5) * r.apart), 0.9 + 0.35 * std::sin(1.7 * x + g));
+            for (double x = from + every * (0.5 + 0.5 * std::sin(2.4 * g + 1)); x < to; x += every * (1 + 0.15 * std::sin(x + g))) {
+                const double y = r.hollowBy(x, (g + 0.5) * r.apart);
+                if (std::fabs(y + across) < 110) l.boulder(x, y, 0.9 + 0.35 * std::sin(1.7 * x + g));  // past that the land ends
+            }
         }
     };
-    rocks(l.spines[0], 170, 325);
-    rocks(l.spines[1], 545, 890);
+    rocks(l.spines[0], 170, 325, 0);
+    rocks(l.spines[1], 545, 890, -66);
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Up one side, turn on top, drop down the other."},
                   {350, "The ledge", "Breathe, and follow it left. The big ones are next."},
