@@ -69,7 +69,7 @@ public:
 
 private:
 	void AddShapes(bool bLiveShadows);
-	void AddTrees();
+	void AddTrees(const board::Course& Course);
 	/** Christmas lights, in December by this PC's clock. -lights shows them all year and -nolights never. */
 	void HangLights(const board::Course& Course);
 	void MoveChairs();
@@ -108,6 +108,7 @@ private:
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
 	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> FarTrees; // by TreePlace::kind
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;

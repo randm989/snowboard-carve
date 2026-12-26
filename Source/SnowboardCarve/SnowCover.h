@@ -62,7 +62,8 @@ public:
 
 private:
 	void SendTrack();
-	void LayPatch(const board::Course& Course);
+	/** Was is where it lay before. */
+	void LayPatch(const board::Course& Course, const FIntPoint& Was);
 	void LiftPatch(const board::Course& Course);
 	void DrawSwell(const board::Course& Course);
 	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above);
@@ -72,6 +73,9 @@ private:
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
 	int32 Steps = 0; // as in the material
 	TArray<FVector> Laid; // the patch as it lies when nothing heaves
+	TArray<FColor> LaidColors;
+	FGroomedBeds LaidBeds;
+	const board::Course* LaidOn = nullptr; // only to tell whether it is the same one
 	bool bHeaved = false;
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;

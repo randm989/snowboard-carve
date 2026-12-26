@@ -9,7 +9,20 @@ static void check(bool ok, int course, const char* what) {
     if (!ok) { std::printf("FAIL course %d: %s\n", course, what); ++failures; }
 }
 
+// The plain trees that stand far off: few triangles, and as large as the models they take turns with.
+static void farTrees() {
+    const double high[] = {7.13, 6.16, 5.18, 2.33, 5.21}, wide[] = {1.88, 1.27, 1.84, 0.84, 2.14};  // of the models
+    for (int kind = 0; kind < Scenery::treeKinds; ++kind) {
+        const Shape s = Scenery::farTree(kind);
+        double top = 0, reach = 0;
+        for (const auto& v : s.vertices) { top = std::max(top, double(v.z)); reach = std::max(reach, std::hypot(double(v.x), double(v.y))); }
+        check(s.indices.size() <= 60 * 3, -kind, "a far tree has too many triangles");
+        check(std::fabs(top - high[kind]) < 0.1 * high[kind] && std::fabs(reach - wide[kind]) < 0.2 * wide[kind], -kind, "a far tree is not as large as its model");
+    }
+}
+
 int main() {
+    farTrees();
     for (const Level& level : levels) {
         const int id = int(level.id);
         const Course course{CourseId(id)};

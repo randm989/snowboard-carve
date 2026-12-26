@@ -157,7 +157,7 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	if (!Course.mountain) // which brings its own
 	{
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
-		AddTrees();
+		AddTrees(Course);
 	}
 	HangLights(Course);
 	Snow->SetSteps(board::lightLevels[LightLevel].snowSteps);
@@ -484,24 +484,46 @@ void AScenery::MoveChairs()
 	Put(FarChairs, Away);
 }
 
-void AScenery::AddTrees()
+void AScenery::AddTrees(const board::Course& Course)
 {
 	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
-	TArray<TArray<FTransform>> Places;
-	Places.SetNum(Kinds.Num());
+	// Most trees in sight are hundreds of metres off, and even the simplest shape of a model has some 300 triangles. So they stand in
+	// stretches of the hill, each planted twice: with the models, and with plain cones for when it is far from the camera. On land
+	// that folds a tree can come close from any side, so there it is always the model.
+	constexpr double Stretch = 160.0, ModelsTo = 305.0, PlainFrom = 300.0; // metres, the last two to the middle of a stretch
+	const bool bPlain = Course.fold.empty() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
+	TMap<TPair<int32, int32>, TArray<FTransform>> Places; // by the stretch and the kind
 	for (const board::TreePlace& Tree : Around->trees)
 	{
-		if (Places.IsValidIndex(Tree.kind))
+		if (Kinds.IsValidIndex(Tree.kind))
 		{
-			Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+			Places.FindOrAdd(TPair<int32, int32>(bPlain ? FMath::FloorToInt32(Tree.x / Stretch) : 0, Tree.kind)).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
 		}
 	}
-	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
+	if (bPlain && FarTrees.IsEmpty())
 	{
-		UStaticMesh* Mesh = Kinds[Kind].LoadSynchronous();
-		if (Mesh && !Places[Kind].IsEmpty())
+		for (int32 Kind = 0; Kind < board::Scenery::treeKinds; ++Kind)
 		{
-			AddCopies(Mesh, Places[Kind])->ComponentTags.Add(TEXT("trees"));
+			FarTrees.Add(MakeShapeMesh(this, board::Scenery::farTree(Kind), GetDefault<URideLook>()->Prop.LoadSynchronous()));
+		}
+	}
+	for (const auto& Group : Places)
+	{
+		const int32 Kind = Group.Key.Value;
+		UStaticMesh* Mesh = Kinds[Kind].LoadSynchronous();
+		if (!Mesh)
+		{
+			continue;
+		}
+		UInstancedStaticMeshComponent* Models = AddCopies(Mesh, Group.Value);
+		Models->ComponentTags.Add(TEXT("trees"));
+		if (bPlain && FarTrees.IsValidIndex(Kind))
+		{
+			Models->SetCullDistance(ModelsTo * 100.0);
+			UInstancedStaticMeshComponent* Plain = AddCopies(FarTrees[Kind], Group.Value);
+			Plain->ComponentTags.Add(TEXT("trees"));
+			Plain->MinDrawDistance = PlainFrom * 100.0;
+			Plain->MarkRenderStateDirty();
 		}
 	}
 }
