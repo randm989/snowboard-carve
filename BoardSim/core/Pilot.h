@@ -251,9 +251,19 @@ private:
             const double grip = k_.lateral * (1 - 0.65 * c_.iceAt(x, lane(x)));
             wantSpeed = std::min(wantSpeed, std::sqrt(grip * g / std::max(turn, 0.005) + 2 * slow * d));
         }
+        taking_ = false;
+        // Lined up with a big jump it lets the board run: slower, it only comes down on the deck.
+        for (const Table& t : c_.tables())
+            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
+        const Feature* kicker = nullptr;
+        if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {
+            const Feature& t = **f;
+            if (t.kind == Feature::Ramp && t.height > 0.4 && lane(t.x1) > t.y0 && lane(t.x1) < t.y1) kicker = &t;
+            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        }
         // Among trees it slows down with how many stand in the way ahead.
         int trees = 0;
-        taking_ = false;
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;

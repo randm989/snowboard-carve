@@ -459,7 +459,7 @@ private:
         // In the park rock lies between the boxes, which the run follows, and the jumps: 0 is one and 12 the other.
         if (course.id == CourseId::Park) return mix(middle(p, x), 6, clamp(p.offset / 12, 0, 1));
         if (course.id == CourseId::BigPark) {  // there 12 is the boxes, until both ways meet above the pipe
-            const double t = clamp((x - 245) / 115, 0, 1);
+            const double t = clamp((x - 430) / 110, 0, 1);
             return mix(middle(p, x), mix(-10, middle(p, x), t * t * (3 - 2 * t)), clamp(p.offset / 12, 0, 1));
         }
         if (const Way* w = wayOf(p, x)) return w->line(x) + (w->carved ? 0 : clamp(p.offset, -0.4 * w->half(x), 0.4 * w->half(x)));

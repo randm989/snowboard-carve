@@ -128,8 +128,8 @@ int main() {
         }
         std::printf("      %-11s %-13s drawn %3.0f ms late, off their line by %4.1f cm (most %3.0f), worst jolt in a frame %4.1f cm (%3.0f if drawn as it comes), guessed %.1f%%\n",
                     w.name, levels[c == &park ? 8 : 6].key, all.delay * 1000, all.mean * 100, all.most * 100, all.jerk * 100, plain.jerk * 100, all.guessed * 100);
-        const bool bad = w.loss > 0.05;
-        CHECK(all.jerk < (bad ? 0.20 : 0.12) && all.most < (bad ? 1.5 : 0.6), "%s stays smooth", w.name);
+        const bool bad = w.loss > 0.05;  // dropping off the side of a box is 0.18 m at once, for a friend too
+        CHECK(all.jerk < (bad ? 0.20 : 0.17) && all.most < (bad ? 1.5 : 0.6), "%s stays smooth", w.name);
     }
 
     // Silence, then back.
