@@ -1012,7 +1012,7 @@ private:
         if (std::fabs(off) > 0.35 && p.wait < 3) return;
         const Vec3 pos = s.pos, heading = s.heading;
         const int travel = s.travel;
-        p.sim.reset(pos, heading, (p.part ? 3 : 0.9) * travel);  // with a push, for somebody who has a place to be
+        p.sim.reset(pos, heading, (p.part ? 5 : 0.9) * travel);  // with a push, for somebody who has a place to be
         p.sim.s.up = g.normal;
         p.doing = Doing::Ride;
         p.leg = p.since = p.down = 0;

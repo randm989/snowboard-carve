@@ -7,7 +7,7 @@ fade in over=0.8
 shot on=Walt ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title The Long Way Home
-wait 2.4
+wait 4.2
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt (happy): Morning, you two. Legs still work? Good. Today we're going long.
 Walt: This one winds along the cliffs, then coils up like a snake. At the bottom it all opens up.

@@ -341,7 +341,7 @@ private:
         if (s.pos.x > length_) over_ = true;
         double slowest = s.pos.x, theirs = length(s.vel) / ridePace;
         if (duo) { if (theirs_.stage == Hill && theirs_.far > 0 && theirs_.far < slowest) { slowest = theirs_.far; theirs = 7; } }
-        else for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (const Riders::Person* p = riders.person(ids_[i]); p && p->sim.s.pos.x < slowest) { slowest = p->sim.s.pos.x; theirs = length(p->sim.s.vel) / ridePace; }
+        else for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (const Riders::Person* p = riders.person(ids_[i]); p && p->sim.s.pos.x < slowest) slowest = std::max(p->sim.s.pos.x, s.pos.x - 12);  // that one catches up by itself, and the player shouldn't lose the group over it
         while (size_t(stop_) < mission_.stops.size() && slowest > mission_.stops[size_t(stop_)] - 24) ++stop_;
         const double stop = size_t(stop_) < mission_.stops.size() ? mission_.stops[size_t(stop_)] : 1e9;
         int stands = 0, others = 0;
@@ -355,7 +355,9 @@ private:
             // Whoever is far behind, stuck in the trees or picking themselves up, is back on the run by the time anybody looks round.
             if (x < s.pos.x - 75 && x < slowest - 1 + (c.does == Cast::Learns ? 2 : 0) && length(s.vel) > 4 && s.fall == Fall::None) { riders.catchUp(ids_[i], s.pos.x - 48 - 3 * double(i), length(s.vel)); continue; }
             // Behind the player and out of sight, whoever has dropped back gets a little more out of every second.
-            p->pace = x > s.pos.x - 8 ? 1 : 1 + 0.3 * part((s.pos.x - 8 - x) / 40);
+            // Those who should be ahead of a quick one get a little of it in sight too, too little to be seen.
+            const bool leads = c.does != Cast::Learns;
+            p->pace = x > s.pos.x - 8 ? 1 + (leads ? 0.12 * part((s.pos.x + c.lead - x) / 10) : 0) : 1.12 + (leads ? 0.33 : 0.18) * part((s.pos.x - 8 - x) / 25);
             // One line each through the quick turns, and on the wide face they leave the rough half to whoever wants it.
             const double half = course.trackHalf(x), own = half > 26 ? 3.5 + 3.6 * double(i) : half < 12.5 ? 0.55 * c.from.aside : 0;
             const double most = half < 12.5 ? std::min(c.speed, 11.0) : half > 26 && x > s.pos.x ? std::min(c.speed, std::max(5.0, theirs + 1)) : c.speed;  // it takes them long to stop on something steep
@@ -369,7 +371,7 @@ private:
             ++others;
             const double gap = x - slowest, limit = c.lead + (half > 26 ? 14 : 34), here = stop - 2.5 * double(i);
             p->speed = std::max(2.5, std::min(most, theirs + 0.25 * (c.lead - gap) + (gap < c.lead ? 1 : 0)));
-            const bool held = x > here;                              // at the junction, with the slower one still well above it
+            const bool held = x > here && (p->halt || gap > 42);     // at the junction, with the slower one still well above it
             p->halt = held || (p->halt ? gap > c.lead + 10 : gap > limit);
             if (half < 26 && (p->halt || (x > here - 38 && gap > 30))) p->edge = (c.from.aside < 0 ? -1 : 1) * std::max(2.0, half - 2.6 - 0.5 * double(i % 3));  // out of the way
             stands += p->halt && length(who->sim.s.vel) < 0.8;
