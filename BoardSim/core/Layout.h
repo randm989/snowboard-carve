@@ -235,9 +235,9 @@ struct Layout {
     void hem(double x0, double x1, double apart = 3.6) {
         int i = 0;
         for (double x = x0; x < x1; x += apart, ++i)
-            for (int side : {-1, 1}) for (int row : {0, 1}) {
-                const double u = std::sin(12.9 * i + 5.3 * side + 7.7 * row), at = x + 1.3 * u, y = line(at) + side * (half(at) + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + side + 3 * row));
-                bool open = std::fabs(y) < this->side - 3;
+            for (int out : {-1, 1}) for (int row : {0, 1}) {
+                const double u = std::sin(12.9 * i + 5.3 * out + 7.7 * row), at = x + 1.3 * u, y = line(at) + out * (half(at) + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + out + 3 * row));
+                bool open = std::fabs(y) < side - 3;
                 for (const Way& w : ways) open = open && !(at > w.x0 - 2 && at < w.x1 + 4 && std::fabs(y - w.line(at)) < w.half(at) + 0.8);
                 for (const Feature& f : features) open = open && !(at > f.x0 - 0.9 && at < f.x1 + 0.9 && y > f.y0 - 0.9 && y < f.y1 + 0.9);
                 for (const Ledge& e : ledges) open = open && !(std::fabs(at - e.x) < 3 && y > e.y0 && y < e.y1);
