@@ -34,7 +34,7 @@ inline Layout folding() {
     l.sections = {{0, "A quiet mountain", "Nice and mellow up here. Listen for it."},
                   {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
                   {420, "On end", "It rides like any other slope. Just don't look down."},
-                  {700, "Company", "Look up. Those people are riding too."},
+                  {900, "Company", "Look up. Those people are riding too."},
                   {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
                   {1590, "The other side", "That's where you just were, up there."},
                   {1880, "It closes", "Carve up the walls if you want, but don't get greedy."},
