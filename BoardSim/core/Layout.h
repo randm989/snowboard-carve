@@ -295,7 +295,7 @@ struct Layout {
 
     bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
 
-    bool high = false;            // above the tree line: the same, but nothing grows there
+    bool treeless = false;        // above the tree line: the same, but nothing grows there
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

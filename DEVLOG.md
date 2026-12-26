@@ -561,6 +561,16 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 - One kicker for all tree lines was right for most and three times too hard on the fastest ones. It got lower and its landing longer.
 - The landings were soft and a rider who stopped on the way up to one was stuck there. A lip can only climb as much as the hill under it falls, less what the snow holds back, so the hill now gets steeper before a jump and the lips got lower. A test looks along every jump for a spot where somebody at rest would stay.
 
+## Spines above the trees (2026-12-26)
+
+The designer asked for the powder spines that riders look for near mountain tops: ribs of deep snow with a gully between each two, ridden from one side to the other in a bouncy groove. "The Spines" took the place of The Wall, which was steep and little else.
+
+- Spines are one shape in the layout: how far apart, how high, the snow on top and the snow in the gullies. The physics didn't change. A scripted rider going over them is at about half its weight on each top and a bit over full weight in each gully, once every three seconds or so.
+- The first ones ran across the hill at an angle, as many real ones do. Everybody slid off their sides. Now they go straight down.
+- Taller and closer looked better and rode worse. At 13 m apart riders washed out off the sides, at 15 nearly all of them stay on.
+- A few rocks in the middle gullies ended half of all rides. They now stand only at the sides.
+- The spines could hardly be seen. The snow shader made shaded banks paler, so that they don't outweigh the picture, and with that both sides of a rib had the same grey. Above the trees the side away from the sun now takes a broad ink wash, and the sun stands to the side of the run.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

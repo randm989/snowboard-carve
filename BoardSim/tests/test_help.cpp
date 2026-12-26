@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     static const char* const kinds[] = {"none", "washed out", "over-edged", "caught edge", "crumpled", "collided", "over the nose"};
     double alone = 0, helped = 0, gap = 0, twos = 0, slowest = 0;
     int n = 0, came = 0, quicker = 0;
-    for (const CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::Sidewinder, CourseId::Wall}) {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::Sidewinder, CourseId::TopToBottom}) {
         const Course c(id);
         for (int k = 1; k <= 6; ++k) for (const double lean : {0.7, -0.7}) for (const double speed : {1.5, 9.0}) {
             const double turned = lean * k, x = 90 + 23 * k + 5 * speed;

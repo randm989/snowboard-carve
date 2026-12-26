@@ -30,7 +30,7 @@ struct Crest {
     double operator()(double x) const { return at[size_t(std::max(0.0, std::min(double(at.size() - 1), x)))]; }
 };
 
-struct Run { State s; double t = 0, top = 0, air = 0, least = 99, most = 0, bounce = 0; int crossed = 0, up = 0; bool done = false; };
+struct Run { State s; double t = 0, top = 0, air = 0, least = 99, most = 0; int crossed = 0; bool done = false; };
 
 // Links turns as a person does on a steep face: over the crest with a flat board, then across on the edge that is uphill,
 // further across when it is too fast, until it is time to go back.
@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
     for (unsigned n = 0; n < std::max(1u, std::thread::hardware_concurrency()); ++n)
         crew.emplace_back([&] { for (size_t i; (i = next++) < runs.size();) { const Way& w = all[i / rides]; runs[i] = ride(c, crest, w.pace, w.wide, w.noise, unsigned(i % rides), false); } });
     for (std::thread& t : crew) t.join();
+    int failed = 0;
     for (size_t w = 0; w < all.size(); ++w) {
         int done = 0, where[4] = {}, kinds[7] = {};
         double t = 0, top = 0, least = 0, most = 0, air = 0, crossed = 0;
@@ -133,7 +134,10 @@ int main(int argc, char** argv) {
         }
         std::printf("at %2.0f m/s, %3.1f m to each side, hands %.1f: %2d of %d get down in %3.0f s, crests crossed %4.1f, top %4.1f m/s, %.1f to %.1f g, %.1f s of air | falls by quarter %d %d %d %d |", all[w].pace, all[w].wide, all[w].noise, done, rides, t / std::max(1, done), crossed, top, least, most, air, where[0], where[1], where[2], where[3]);
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
-        std::printf("\n");
+        // Nearly everybody gets down, goes over crests all the way, and is light on top of them and heavy in between.
+        const bool ok = done >= 0.75 * rides && crossed > 7 && least < 0.65 && most > 1.15;
+        std::printf("%s\n", ok ? "" : " FAIL");
+        failed += !ok;
     }
-    return 0;
+    return failed ? 1 : 0;
 }

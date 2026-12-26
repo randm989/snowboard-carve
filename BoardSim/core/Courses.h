@@ -33,7 +33,6 @@
 #include "levels/Spines.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
-#include "levels/Wall.h"
 
 namespace board {
 
@@ -70,7 +69,6 @@ inline constexpr Level levels[] = {
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
     {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 1},
-    {CourseId::Wall, "wall", "The Wall", "Scrubbing speed", "Three pitches, each steeper, with tight bends at the bottom. Scrub speed early.", levels_::wall, Rating::Blue},
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 1},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black},
@@ -214,8 +212,8 @@ public:
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
     }
-    bool remote() const { return l_.remote || l_.high; }
-    bool high() const { return l_.high; }
+    bool remote() const { return l_.remote || l_.treeless; }
+    bool treeless() const { return l_.treeless; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
     // The hill without its features. Where a path crosses it, the snow that is nearest to the ride; see `watch`.

@@ -119,7 +119,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 		Course = MakeUnique<board::Course>(Id, Steepness);
 	}
 	Snow->ShowOldTracks(!Course->mountain && Course->paths.empty()); // they are drawn from above, and smear on steep snow
-	Snow->SetHigh(Course->high());
+	Snow->SetHigh(Course->treeless());
 	if (Course->mountain)
 	{
 		if (!Stream)

@@ -12,7 +12,7 @@ inline Layout spines() {
     Layout l;
     l.length = 1180;
     l.side = 50;
-    l.high = true;
+    l.treeless = true;
     l.pitch = {{0, 8}, {25, 12}, {70, 25}, {310, 26}, {365, 15}, {430, 13}, {480, 27}, {880, 27}, {960, 20}, {1070, 16}, {1140, 11}, {1180, 8}};
     l.half = {{0, 12}, {70, 19}, {1180, 19}};
     // Wind has packed the ridge. Below the wall lies all that has slid off it.

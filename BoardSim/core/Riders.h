@@ -490,7 +490,6 @@ private:
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
-        case CourseId::Wall: return 0.75;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
         case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
@@ -512,7 +511,7 @@ private:
         case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
-        case CourseId::Gully: case CourseId::Wall: n = 3; break;
+        case CourseId::Gully: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
         case CourseId::TreeRun: n = 1; break;
         case CourseId::Mountain: {

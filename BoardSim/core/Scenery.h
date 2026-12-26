@@ -41,7 +41,7 @@ inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across };
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
-    case CourseId::LongCarve: case CourseId::Wall: case CourseId::Keyhole: case CourseId::Runout: return Evening;
+    case CourseId::LongCarve: case CourseId::Keyhole: case CourseId::Runout: return Evening;
     case CourseId::Spines: return Across;
     case CourseId::Powder: case CourseId::LostLine: return Snowfall;
     default: return Morning;
@@ -280,7 +280,7 @@ private:
     double shaded_[2];  // how steeply the sun comes in over each side, as rise over distance across the run
     // The six in turn, in an order that is different for each run, and the two sides half a round apart, so that they never match.
     Country countryOf(int i, int side) const {
-        if (course.high()) return i % 2 ? Cliffs : Slide;
+        if (course.treeless()) return i % 2 ? Cliffs : Slide;
         if (course.remote()) return Woods;
         const double from = i * countryLength - (side ? 160 : 60);
         for (const Brink& b : course.brinks()) if ((b.side > 0) == (side > 0) && b.full < from + countryLength && b.last > from) return Valley;  // nothing stands in the view from an edge
@@ -1149,7 +1149,7 @@ public:
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
     void buildTrees() {
-        if (course.high()) return;
+        if (course.treeless()) return;
         const double from = -30, to = course.length + 215, across = 160;
         const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / (2000 * longer())));
         for (int side : {-1, 1})
@@ -1313,7 +1313,7 @@ public:
                 place(Kind(RockLow + int(3 * chance(g, 840 + i))), rx, ry, 2 * pi * chance(g, 850 + i), size, 0.25 * (chance(g, 860 + i) - 0.5), 0.1 * size);
             }
         }
-        const int shrubs = course.high() ? 0 : std::min(int(140 * longer()), int(course.length / 5));
+        const int shrubs = course.treeless() ? 0 : std::min(int(140 * longer()), int(course.length / 5));
         for (int i = 0; i < shrubs; ++i) {
             const double x = (i + chance(i, 900)) * (course.length + 60) / shrubs, y = course.halfWidth + 1 + 26 * chance(i, 901) * chance(i, 902);
             if (!byLift(x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 1)) place(chance(i, 903) < 0.5 ? ShrubBare : ShrubTuft, x, (chance(i, 904) < 0.5 ? -1 : 1) * y, 2 * pi * chance(i, 905), 0.7 + 0.7 * chance(i, 906), 0);

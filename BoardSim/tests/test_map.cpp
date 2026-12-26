@@ -130,13 +130,13 @@ int main() {
     for (int i = 0; i < 60; ++i) tap(clicked, 0);
     for (int i = 0; i < 9 && clicked.choosing() != "Trail map"; ++i) tap(clicked, ui::Down);
     tap(clicked, ui::Cross);
-    const TrailMap::Spot spot = TrailMap::site(CourseId::Wall)[20];
+    const TrailMap::Spot spot = TrailMap::site(CourseId::BoarderCross)[20];
     point(280 + spot.x, spot.y, false);
     CHECK(clicked.choosing() == "Bunny Hill", "pointing at a run of another kind changes nothing yet");
-    CHECK(!point(280 + spot.x, spot.y, true).course && clicked.choosing() == "The Wall", "a click on its run chooses it: %s", clicked.choosing().c_str());
+    CHECK(!point(280 + spot.x, spot.y, true).course && clicked.choosing() == "Boarder Cross", "a click on its run chooses it: %s", clicked.choosing().c_str());
     int ridden = point(280 + spot.x, spot.y, true).course;
     for (int i = 0; i < 9 && !ridden; ++i) ridden = point(280 + spot.x, spot.y, false).course;  // its painting comes first
-    CHECK(ridden == int(CourseId::Wall) + 1, "and a second one rides it");
+    CHECK(ridden == int(CourseId::BoarderCross) + 1, "and a second one rides it");
 
     // In company the host picks the hill, and a guest only where to start on it.
     ui::GameUi guest;
