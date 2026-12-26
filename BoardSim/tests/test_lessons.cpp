@@ -370,6 +370,24 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (only < 0) {
+        std::printf("\nNobody who has stopped across the hill is asked to turn further:\n");
+        for (const bool goofy : {false, true}) for (int id : {int(Lessons::HoldHeel), int(Lessons::HoldToe), int(Lessons::Link), int(Lessons::Deep)}) {
+            Lessons lessons; lessons.goofy = goofy; lessons.choose(id);
+            const LessonStart at = lessons.start(); const Course course(at.course, at.steepness); const Ground g = course.sample(at.x, at.y);
+            BoardSim b; b.reset(g.point, onPlane({0, (goofy ? 1.0 : -1.0) * (id == Lessons::HoldToe ? -1 : 1), 0}, g.normal), 0); b.s.up = g.normal;
+            std::string wrong; bool told = false;
+            for (int i = 0; i < 3 * 120 && lessons.running(); ++i) {
+                b.s.edge = 0.2 * (goofy ? 1 : -1) * (id == Lessons::HoldToe ? -1 : 1);
+                lessons.update(b.s, 1 / 120.0);
+                const std::string fix = lessons.view().fix;
+                told |= fix.find("back downhill") != std::string::npos;
+                if (!fix.empty() && fix.find("downhill") == std::string::npos) wrong = fix;
+            }
+            CHECK(told && wrong.empty(), "%-25s %s %s", Lessons::titleOf(id), goofy ? "goofy" : "regular", wrong.c_str());
+        }
+    }
+
     std::printf("\nEach mistake is named:\n");
     struct Mistake { const char* what; int id; Pilot pilot; Fault expect; };
     const Mistake mistakes[] = {
