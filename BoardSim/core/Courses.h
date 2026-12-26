@@ -24,6 +24,7 @@
 #include "levels/Park.h"
 #include "levels/BigPark.h"
 #include "levels/Powder.h"
+#include "levels/Restless.h"
 #include "levels/Sidewinder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
@@ -32,7 +33,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, Restless = 25 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -73,6 +74,7 @@ inline constexpr Level levels[] = {
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
+    {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
@@ -111,6 +113,11 @@ inline TrunkLook lookOfTrunk(int i) {
     const double luck = sameChance(i, 950);
     return {0.85 + 0.35 * sameChance(i, 952), luck > 0.955 ? 4 : luck > 0.8 ? 3 : int(3 * sameChance(i, 953))};
 }
+
+// One that folds is always a full-grown fir.
+inline TrunkLook lookOfTrunk(int i, const Feature& f) { return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3}; }
+// What lies across the way of it: how long, and how wide at the thick end, m.
+struct Crown { double tall, wide; };
 
 class Course {
 public:
@@ -161,6 +168,15 @@ public:
         }), features.end());
         for (const Charge& c : l_.charges)
             features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && c.covers((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        for (size_t i = 0; i < l_.snaps.size(); ++i) {
+            const Snap& t = l_.snaps[i];
+            const double end = t.y + (t.side > 0 ? 1 : -1) * 0.92 * crown(i).tall;
+            const Feature lies{Feature::Fallen, t.x - 0.55, t.x + 0.55, std::min(t.y, end), std::max(t.y, end), t.high + 0.9, surfaces::rock, 0, int(i)};
+            features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && f.x1 > lies.x0 - 1.5 && f.x0 < lies.x1 + 1.5 && f.y1 > lies.y0 - 1.5 && f.y0 < lies.y1 + 1; }), features.end());
+            features.push_back({Feature::Trunk, t.x - 0.3, t.x + 0.3, t.y - 0.3, t.y + 0.3, 6, surfaces::rock, 0, int(i)});
+            features.push_back(lies);
+        }
+        down_.assign(l_.snaps.size(), 0);
         rearm();
         putPoles();
         for (size_t i = 0; i < features.size(); ++i)
@@ -177,7 +193,7 @@ public:
             }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
+        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
@@ -234,7 +250,23 @@ public:
     const std::vector<Charge>& charges() const { return l_.charges; }
     bool blown(size_t i) const { return blown_[i] != 0; }
     void blow(size_t i) { blown_[i] = 1; }
+    int blows() const { return int(std::count(blown_.begin(), blown_.end(), char(1))); }
     void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); }
+
+    // Trees that fold, and which of them lie. Only Snaps.h lays them down.
+    const std::vector<Snap>& snaps() const { return l_.snaps; }
+    bool down(size_t i) const { return down_[i] != 0; }
+    void lay(size_t i, bool down) const { down_[i] = down; }
+    Crown crown(size_t i) const {
+        static constexpr Crown all[] = {{9.0, 1.7}, {8.4, 1.3}, {7.4, 2.0}};  // the firs of Scenery.h
+        return {all[i % 3].tall - l_.snaps[i].high, all[i % 3].wide};
+    }
+    // Whether a spot lies where its crown comes down, or within `room` m of that.
+    bool under(size_t i, double x, double y, double room) const {
+        const Snap& t = l_.snaps[i];
+        const double out = (y - t.y) * (t.side > 0 ? 1 : -1);
+        return std::fabs(x - t.x) < 0.55 + room && out > -room && out < crown(i).tall + room;
+    }
 
     // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.
     // Where there is dynamite it leaves a gap, for `chargePiece`.
@@ -301,10 +333,15 @@ public:
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
+        if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
+    }
+    double heaved(double x, double y) const {
+        const Folding::Lift h = Folding::lifted(l_.heaves, x);
+        return h.up == 0 && h.lean == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
@@ -352,7 +389,7 @@ public:
         if (x < 0 || bin(x) >= bins_.size()) return found;
         for (int i : bins_[bin(x)]) {
             const Feature& f = features[size_t(i)];
-            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue;
+            if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1 || (f.kind == Feature::Fallen && !down_[size_t(f.snap)])) continue;
             if (above(f, x, y) > 0 && (found < 0 || above(f, x, y) > above(features[size_t(found)], x, y))) found = i;
         }
         return found;
@@ -425,7 +462,7 @@ public:
     double sootAt(double x, double y) const {
         for (size_t i = 0; i < l_.charges.size(); ++i) {
             const Charge& c = l_.charges[i];
-            if (!blown_[i] || !c.covers(x, y)) continue;
+            if (!blown_[i] || c.hangs || !c.covers(x, y)) continue;
             const double turn = std::atan2(y - c.y, x - c.x), d = std::hypot(x - c.x, y - c.y) / (c.through > 0 ? 7 : c.radius);
             const double ray = 0.5 + 0.5 * std::sin(9 * turn + c.x) * std::sin(23 * turn + c.y + 2 * std::sin(4 * turn));
             return std::max(0.95 * (1 - ease((d - 0.15) / 0.55)), ray * ray * 1.3 * (1 - ease((d - 0.5) / 1.1)));
@@ -527,11 +564,15 @@ private:
         // What came out lies round it in a low rim.
         const double t = (d - 1.05) / 0.5;
         if (std::fabs(t) < 1) z += 0.08 * c.depth * (1 - t * t) * (1 - t * t);
+        if (c.ramp > 0) {
+            const double lip = c.x - 0.85 * c.radius + 0.25 * std::sin(1.7 * (y - c.y) + c.x), u = 1 - (lip - x) / Charge::runUp;
+            if (u > 0) z += c.ramp * (u < 1 ? u * u : 1 - ease((x - lip) / 0.7)) * (1 - ease((std::fabs(y - c.y) - 0.55 * c.radius) / 2));
+        }
         return z;
     }
 
     Layout l_;
-    mutable std::vector<char> blown_;
+    mutable std::vector<char> blown_, down_;
     double steepness_;
     SnowShapes shapes_;
     std::vector<Lift> lift_;
@@ -648,7 +689,7 @@ private:
             const double v = (y - f.y0) / (f.y1 - f.y0);
             return f.height * (1 - 4 * ((u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5)));
         }
-        case Feature::Trunk: return f.height;
+        case Feature::Trunk: case Feature::Fallen: return f.height;
         case Feature::Boulder: {
             const double v = (y - f.y0) / (f.y1 - f.y0);
             return (u - 0.5) * (u - 0.5) + (v - 0.5) * (v - 0.5) < 0.25 ? f.height : 0;

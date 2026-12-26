@@ -81,7 +81,7 @@ public:
         trunks_.clear();
         int count = 0;
         if (!course.mountain)
-            for (const Feature& f : course.features) if (f.kind == Feature::Trunk) { const TrunkLook as = lookOfTrunk(++count); trunks_.push_back(drawn((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, as.size, as.kind)); }
+            for (const Feature& f : course.features) if (f.kind == Feature::Trunk) { const TrunkLook as = lookOfTrunk(++count, f); trunks_.push_back(drawn((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, as.size, as.kind)); }
         std::sort(trunks_.begin(), trunks_.end(), [](const Trunk& a, const Trunk& b) { return a.x < b.x; });
         const double flat = std::max(1e-6, std::hypot(facing.x, facing.y));
         yaw_ = look_ = {std::atan2(facing.y, facing.x), 0};
@@ -211,7 +211,7 @@ private:
     static double ground(const Course& c, double x, double y) {
         if (c.mountain) { const double h = c.mountain->hill(x, y); const Solid* s = c.mountain->solidAt(x, y); return s ? std::max(h, s->at(x, y)) : h; }
         const int f = c.featureAt(x, y);
-        return f < 0 || c.features[size_t(f)].kind == Feature::Trunk ? c.hill(x, y) : c.height(x, y);
+        return f < 0 || c.features[size_t(f)].kind == Feature::Trunk || c.features[size_t(f)].kind == Feature::Fallen ? c.hill(x, y) : c.height(x, y);
     }
 
     // ---------- open or tight ----------

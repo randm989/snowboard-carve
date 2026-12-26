@@ -5,6 +5,7 @@
 #include "GameFramework/Actor.h"
 #include "Gusts.h"
 #include "Scenery.h"
+#include "Snaps.h"
 #include "SceneryActor.generated.h"
 
 class ASnowCover;
@@ -46,6 +47,8 @@ public:
 
 	/** Leans the trees that a gust has hit. */
 	void Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees);
+	/** Trees that fold at the trunk: board::Blasts::snaps, once a frame. */
+	void FoldTrees(const std::array<board::Snaps::Bent, board::Snaps::most>& Trees);
 	/** Folds the land round a rider at X, in metres. Call once a frame, also on courses that lie still. See BoardSim/core/Fold.h. */
 	void Bend(const board::Folding& Fold, double X, double Y);
 	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */

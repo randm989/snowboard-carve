@@ -11,11 +11,12 @@ namespace board {
 
 // A shape standing on the hill, over the rectangle x0..x1, y0..y1.
 struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder } kind;  // Scenery.h draws trunks and boulders
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder, Fallen } kind;  // Scenery.h draws trunks and boulders. Fallen is the crown of a tree that folds
     double x0, x1, y0, y1;
     double height;  // at its highest, above the hill
     Surface surface;
     double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
+    int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -87,6 +88,14 @@ struct Rollers { double x0; int count; double spacing, height; };
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound { double x, y, length, width, height; };
+// A tree that shakes as the rider comes, then folds at the trunk and lies across the way (Snaps.h). The crown is about 7 m long.
+struct Snap {
+    double x, y;
+    double side = 1;       // the way it falls: 1 to the right as the hill is ridden, -1 to the left
+    double shake = 0.9;    // s that it shakes before
+    double folds = 0.30;   // s that it takes to go down
+    double high = 2.2;     // m from the snow to where the trunk gives way
+};
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
 struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
@@ -116,7 +125,10 @@ struct Section { double x; const char* name; const char* hint; const char* steer
 // hole in that, twice `radius` wide, whose far end is at x = through. The ground there is what `heaped` left out.
 struct Charge {
     double x, y, radius, depth = 0.9, through = 0;
-    double reach() const { return through > 0 ? 13.013 : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
+    double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
+    static constexpr double runUp = 8;  // m that such a wave takes to rise
+    double reach() const { return through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
 };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -160,6 +172,16 @@ struct Fold {
     // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
     // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
     bool heavy = false;
+};
+
+// Snow that rises ahead of the rider and stays: one side of the run, so that it leans, or a wave to be pumped or flown off. It begins as the
+// rider passes `from` and is still by `to`, before anybody is on it. What is ridden is the hill as it ends up, and until then it is drawn
+// lower than it is (Fold.h), so other riders, tracks and trees need to know nothing. No two may lie at the same place.
+struct Heave {
+    double from, to;
+    Curve up{0.0};                // m, across the whole run
+    Curve lean{0.0};              // degrees, positive falls away to the right. The low side stays where it was and the other comes up
+    static constexpr double side = 14;  // m
 };
 
 // Another way down beside the line: it leaves the line somewhere, runs on its own through the woods and comes back.
@@ -231,9 +253,35 @@ struct Layout {
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
+    std::vector<Heave> heaves;
+    double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
+    std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
+
+    // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
+    // at each end to do so. `ahead` is how far before it the rider sets it off.
+    void leans(double x0, double x1, double degrees, double ahead = 130, double ease_ = 26) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        h.lean = {{x0, 0}, {x0 + ease_, degrees}, {x1 - ease_, degrees}, {x1, 0}};
+        heaves.push_back(h);
+    }
+    // Waves rise across the run, each `long_` m from foot to foot and `high` m tall. Ridden fast, one throws a rider onto the far side of the next.
+    void waves(double x0, int count, double long_, double high, double ahead = 130) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        std::vector<Curve::Key> keys{{x0, 0}};
+        for (int i = 0; i < count; ++i) { keys.push_back({x0 + (i + 0.5) * long_, high}); keys.push_back({x0 + (i + 1) * long_, 0}); }
+        h.up = keys;
+        heaves.push_back(h);
+    }
+    // The world rolls right over about the way the rider goes, `turns` times, and down stays toward the snow all along.
+    // It begins far enough ahead to be seen coming.
+    void corkscrew(double x0, double x1, double turns = 1, double ahead = 330) {
+        Fold f{x0 - ahead, x0 - 0.15 * ahead};
+        f.bank = {{x0, 0}, {x1, 360 * turns}};
+        folds.push_back(f);
+    }
 
     // A pair of poles either side of the line at x.
     void gate(double x) {
@@ -284,6 +332,7 @@ struct Layout {
         for (Table& t : tables) t.y = moved(t.lip, t.y);
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
         for (Charge& c : charges) c.y = moved(c.x, c.y);
+        for (Snap& t : snaps) t.y = moved(t.x, t.y);
         for (Pole& p : poles) p.y = moved(p.x, p.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));
