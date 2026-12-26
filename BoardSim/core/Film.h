@@ -260,7 +260,7 @@ private:
         const auto viewOf = [&](const char* name, int otherwise) { return pick(name, otherwise, {"calm", "learning", "nothing"}); };
         if (word == "friend") {
             Friend f;
-            text("ride", f.rideFile); text("name", f.name);
+            text("ride", f.rideFile); text("name", f.name); std::replace(f.name.begin(), f.name.end(), '_', ' ');  // words here end at a space
             whole("scarf", f.scarf); value("late", f.late);
             if (f.rideFile.empty()) return "friend needs ride=";
             friends.push_back(f);

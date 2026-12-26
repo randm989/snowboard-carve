@@ -57,7 +57,7 @@ static int make(const std::map<std::string, std::string>& with) {
     options.speed = value("speed", 0);
     const std::string control = text("control", "");
     std::unique_ptr<StandIn> player;
-    if (!control.empty() || value("weave", 0) > 0) {
+    if (!control.empty() || value("weave", 0) != 0) {
         StandIn::Way w;
         for (int i = 0; i < Helper::LevelCount; ++i) {
             std::string name = Helper::nameOf(i);

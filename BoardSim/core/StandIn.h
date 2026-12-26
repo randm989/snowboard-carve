@@ -15,7 +15,7 @@ public:
         int level = Helper::Expert;
         unsigned seed = 1;
         double speed = 0;          // m/s it is comfortable with, 0 for the skill's own
-        double weave = 0;          // m to each side of the line that it swings, 0 for the pilot's own swing
+        double weave = 0;          // m to each side of the line that it swings, below 0 the other way first; 0 for the pilot's own swing
         double wave = 60;          // m from one swing to the next
         double line = 0;           // m to the right of the middle
         bool goofy = false;
@@ -25,7 +25,7 @@ public:
     StandIn(const Course& c, const Way& way) : c_(c), way_(way), pupil_{way.level, way.goofy, std::mt19937(way.seed), 0.02} {
         PilotOptions o;
         o.speed = way.speed;
-        if (way.weave > 0 || way.line != 0) o.lane = [this](double x) { return lane(x); };
+        if (way.weave != 0 || way.line != 0) o.lane = [this](double x) { return lane(x); };
         pilot_ = std::make_unique<Pilot>(c, skills::expert, way.seed, o);
         helper_.level = way.level;
     }
