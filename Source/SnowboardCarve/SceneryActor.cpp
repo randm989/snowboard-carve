@@ -487,17 +487,19 @@ void AScenery::MoveChairs()
 void AScenery::AddTrees(const board::Course& Course)
 {
 	const TArray<TSoftObjectPtr<UStaticMesh>>& Kinds = GetDefault<URideLook>()->Trees;
-	// Most trees in sight are hundreds of metres off, and even the simplest shape of a model has some 300 triangles. So they stand in
-	// stretches of the hill, each planted twice: with the models, and with plain cones for when it is far from the camera. On land
-	// that folds a tree can come close from any side, so there it is always the model.
-	constexpr double Stretch = 160.0, ModelsTo = 305.0, PlainFrom = 300.0; // metres, the last two to the middle of a stretch
+	// Most trees in sight are hundreds of metres off, and even the simplest shape of a model has some 300 triangles. So each stands
+	// there twice, as the model and as a few plain cones, and the graphics chip picks one by the tree's own distance. (A draw distance
+	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) On land that folds a tree
+	// can come close from any side, so there it is always the model.
+	constexpr int32 Swap = 30000, Never = 1000000; // cm
 	const bool bPlain = Course.fold.empty() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
-	TMap<TPair<int32, int32>, TArray<FTransform>> Places; // by the stretch and the kind
+	TArray<TArray<FTransform>> Places;
+	Places.SetNum(Kinds.Num());
 	for (const board::TreePlace& Tree : Around->trees)
 	{
-		if (Kinds.IsValidIndex(Tree.kind))
+		if (Places.IsValidIndex(Tree.kind))
 		{
-			Places.FindOrAdd(TPair<int32, int32>(bPlain ? FMath::FloorToInt32(Tree.x / Stretch) : 0, Tree.kind)).Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
+			Places[Tree.kind].Emplace(FRotator(0.0, FMath::RadiansToDegrees(Tree.yaw), 0.0), ToWorld(Tree.x, Tree.y, Tree.z), FVector(Tree.scale));
 		}
 	}
 	if (bPlain && FarTrees.IsEmpty())
@@ -507,22 +509,22 @@ void AScenery::AddTrees(const board::Course& Course)
 			FarTrees.Add(MakeShapeMesh(this, board::Scenery::farTree(Kind), GetDefault<URideLook>()->Prop.LoadSynchronous()));
 		}
 	}
-	for (const auto& Group : Places)
+	for (int32 Kind = 0; Kind < Kinds.Num(); ++Kind)
 	{
-		const int32 Kind = Group.Key.Value;
 		UStaticMesh* Mesh = Kinds[Kind].LoadSynchronous();
-		if (!Mesh)
+		if (!Mesh || Places[Kind].IsEmpty())
 		{
 			continue;
 		}
-		UInstancedStaticMeshComponent* Models = AddCopies(Mesh, Group.Value);
+		UInstancedStaticMeshComponent* Models = AddCopies(Mesh, Places[Kind]);
 		Models->ComponentTags.Add(TEXT("trees"));
 		if (bPlain && FarTrees.IsValidIndex(Kind))
 		{
-			Models->SetCullDistance(ModelsTo * 100.0);
-			UInstancedStaticMeshComponent* Plain = AddCopies(FarTrees[Kind], Group.Value);
+			Models->SetCullDistances(Swap + 200, Swap + 200); // the two have their middles at slightly different heights
+			UInstancedStaticMeshComponent* Plain = AddCopies(FarTrees[Kind], Places[Kind]);
 			Plain->ComponentTags.Add(TEXT("trees"));
-			Plain->MinDrawDistance = PlainFrom * 100.0;
+			Plain->InstanceMinDrawDistance = Swap;
+			Plain->SetCullDistances(Never, Never); // without an end, Unreal passes over the beginning too
 			Plain->MarkRenderStateDirty();
 		}
 	}
