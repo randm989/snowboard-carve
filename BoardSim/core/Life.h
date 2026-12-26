@@ -1502,6 +1502,7 @@ private:
                 }
                 continue;
             }
+            if (c.hangs) continue;  // nobody put it there
             const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
             const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
             for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);

@@ -7,6 +7,7 @@
 // thrown as grains that fall back and lie where they land. No snow is made or lost on the way.
 #pragma once
 #include "Courses.h"
+#include "Stillness.h"
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -51,6 +52,7 @@ struct Grain {
     double age = 0;     // s
     uint32_t id = 0;    // steady for its whole flight, to pick a shape by
     Vec3 thrown;        // how it set off, m/s
+    bool hung = false;  // it has hung still in the air, see Stillness.h
     // Along which it is painted. Fine snow stops at once, and keeps the way it was thrown.
     const Vec3& stroke() const { return mist() ? thrown : vel; }
     bool mist() const { return id % 5 == 0; }  // too fine to fall like the rest; spray.hlsl draws the same ones soft
@@ -77,6 +79,7 @@ public:
     std::vector<Cell> cells = std::vector<Cell>(size_t(size) * size);
     std::vector<Grain> grains;
     double sink = 0;  // how deep the board is, m
+    Stillness still;  // where it hangs in the air
 
     // Where the snow went, in m^3. The heights add up to thrown and lost minus packed.
     double packedVolume = 0, lostVolume = 0;
@@ -90,6 +93,7 @@ public:
     void reset(const Vec3& at) {
         cells.assign(cells.size(), Cell{});
         grains.clear();
+        still.reset();
         before_ = {};
         limbs_.clear();
         hands_.clear();
@@ -183,6 +187,9 @@ public:
         else if (onFeet_ < 1) { onFeet_ = std::min(1.0, onFeet_ + dt / 0.35); sink = lay_ + (sink - lay_) * smooth(onFeet_); }
         sink_ = sink;
         from_ = s.pos;
+        still.mover = s.pos + s.up * 0.8;
+        still.stirs = 1.6;
+        shoves_ = s.vel * 0.35;
         fly(course, dt);
     }
 
@@ -393,6 +400,7 @@ private:
     double loft_ = 0;   // snow thrown but not yet split into grains
     double drive_ = 0;  // m/s
     Vec3 before_;       // last velocity
+    Vec3 shoves_;       // how fast snow that hangs goes once somebody has ridden into it
     Vec3 from_;         // where the board was a step ago, and how deep
     double sink_ = 0;
     double lay_ = 0, onFeet_ = 1;  // how deep somebody lay, and 0 to 1 how far they have got from there
@@ -774,9 +782,20 @@ private:
     }
     uint32_t nextId_ = 0;
 
-    void fly(const Course& course, double dt) {
+    void fly(const Course& course, double real) {
+        const bool slows = still.any();
         for (size_t i = 0; i < grains.size();) {
             Grain& g = grains[i];
+            double dt = real;
+            if (slows) {
+                const double pace = still.pace(g.pos);
+                dt *= pace;
+                if (pace < 0.02) { g.hung = true; ++i; continue; }
+                if (const double by = g.hung ? still.stirred(g.pos) : 0; by > 0) {  // knocked aside
+                    const Vec3 out = g.pos - still.mover;
+                    g.vel = g.vel + (shoves_ + out * (1.5 / std::max(0.2, length(out))) - g.vel) * (by * (1 - std::exp(-real / 0.05)));
+                }
+            }
             g.age += dt;
             const double drag = g.mist() ? tune.mistDrag : tune.airDrag, fall = g.mist() ? tune.mistFall * tune.mistDrag : 9.81;
             g.vel = g.vel * std::exp(-drag * dt) + Vec3{0, 0, -fall * dt};

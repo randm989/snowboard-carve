@@ -178,7 +178,7 @@ public:
             }
         // The lift beside the run. The snow past the finish leads down to it.
         const auto snow = [this](double x, double y) { return bare(x, y); };
-        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
+        fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
         else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
@@ -302,10 +302,15 @@ public:
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
+        if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
+    }
+    double heaved(double x, double y) const {
+        const Folding::Lift h = Folding::lifted(l_.heaves, x);
+        return h.up == 0 && h.lean == 0 ? 0 : h.at(y - l_.line(x), l_.heaveHalf);
     }
     // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
     // its low side and cut away on its high one, as a cat leaves it.
@@ -426,7 +431,7 @@ public:
     double sootAt(double x, double y) const {
         for (size_t i = 0; i < l_.charges.size(); ++i) {
             const Charge& c = l_.charges[i];
-            if (!blown_[i] || !c.covers(x, y)) continue;
+            if (!blown_[i] || c.hangs || !c.covers(x, y)) continue;
             const double turn = std::atan2(y - c.y, x - c.x), d = std::hypot(x - c.x, y - c.y) / (c.through > 0 ? 7 : c.radius);
             const double ray = 0.5 + 0.5 * std::sin(9 * turn + c.x) * std::sin(23 * turn + c.y + 2 * std::sin(4 * turn));
             return std::max(0.95 * (1 - ease((d - 0.15) / 0.55)), ray * ray * 1.3 * (1 - ease((d - 0.5) / 1.1)));
@@ -528,6 +533,10 @@ private:
         // What came out lies round it in a low rim.
         const double t = (d - 1.05) / 0.5;
         if (std::fabs(t) < 1) z += 0.08 * c.depth * (1 - t * t) * (1 - t * t);
+        if (c.ramp > 0) {
+            const double lip = c.x - 0.85 * c.radius + 0.25 * std::sin(1.7 * (y - c.y) + c.x), u = 1 - (lip - x) / Charge::runUp;
+            if (u > 0) z += c.ramp * (u < 1 ? u * u : 1 - ease((x - lip) / 0.7)) * (1 - ease((std::fabs(y - c.y) - 0.55 * c.radius) / 2));
+        }
         return z;
     }
 

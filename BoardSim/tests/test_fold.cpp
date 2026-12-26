@@ -75,7 +75,8 @@ int main() {
     std::printf("highest %.0f m, moves up to %.1f m for each metre ridden\n", highest, fastest);
 
     // The same start gives the same ride, and stopping stops the world.
-    const std::vector<float> once(fold.rows(400, 2), fold.rows(400, 2) + Folding::count * 12), twice(fold.rows(400, 2), fold.rows(400, 2) + Folding::count * 12);
+    const auto sent = [&] { const float* at = fold.rows(400, 2); return std::vector<float>(at, at + Folding::count * Folding::numbers); };
+    const std::vector<float> once = sent(), twice = sent();
     CHECK(once == twice, "the land depends on more than where the rider is");
 
     std::printf("%d failed\n", failed);

@@ -183,13 +183,17 @@ if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one i
     shared.set_editor_property("vector_parameters", known)
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
-# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level that has any, then come its rows, three each. A material reads them
+# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level where any land moves, with how far heaves reach
+# next to it, then come its rows, five each. A material reads them
 # straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
 # ones. That works only while a material uses no other collection.
 ROWS = int(re.search(r"count = (\d+)", text(os.path.join("..", "BoardSim", "core", "Fold.h"))).group(1))
 known = list(shared.get_editor_property("vector_parameters"))
+rows = [one for one in known if re.fullmatch(r"Fold\d+", str(one.get_editor_property("parameter_name")))]
+if len(rows) != ROWS * 5:  # made for rows of another size, and they have to stand together
+    known = [one for one in known if one not in rows]
 names = [str(one.get_editor_property("parameter_name")) for one in known]
-for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 3)]:
+for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 5)]:
     if name not in names:
         one = unreal.CollectionVectorParameter()
         one.set_editor_property("parameter_name", name)
@@ -199,7 +203,7 @@ for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 3)]:
 shared.set_editor_property("vector_parameters", known)
 unreal.EditorAssetLibrary.save_loaded_asset(shared)
 FOLD_FROM = (len(shared.get_editor_property("scalar_parameters")) + 3) // 4 + names.index("Fold0")
-FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 3 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
+FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 5 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
 
 
 def folded(owner, moved=None):
@@ -208,7 +212,7 @@ def folded(owner, moved=None):
     moved = moved or node(owner, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
     edit.connect_material_property(shader(owner, FOLD + """
 #if !SHADOW_DEPTH_SHADER
-if (Folds.x > 0.5) { return K.Folded((Spot + Moved) / 100.0, float3(0.0, 0.0, 0.0), 0.0) * 100.0 - Spot; }
+if (Folds.x > 0.5) { return K.Folded((Spot + Moved) / 100.0, float3(0.0, 0.0, 0.0), 0.0, Folds.y) * 100.0 - Spot; }
 #endif
 return Moved;""", F3, Spot=spot, Moved=moved, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", P.MP_WORLD_POSITION_OFFSET)
 
@@ -217,7 +221,7 @@ def shaded(owner):
     """How light the land is where it has folded, 1 where it has not."""
     spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     across = node(owner, "VertexInterpolator")
-    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.x > 0.5 ? K.FoldShade(K.Folded(Spot / 100.0, float3(0.0, 0.0, 1.0), 1.0).z) : 1.0;", F1,
+    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.x > 0.5 ? K.FoldShade(K.Folded(Spot / 100.0, float3(0.0, 0.0, 1.0), 1.0, Folds.y).z) : 1.0;", F1,
                                              Spot=spot, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", across, "")
     return across
 
