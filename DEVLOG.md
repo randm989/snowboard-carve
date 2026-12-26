@@ -524,6 +524,18 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 
 **What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
 
+## Where a frame's time goes
+
+**What.** The game ran at about 80 frames a second on a laptop, with drops to 36. The designer suspected trees, trails in the snow and the other riders, and asked for measurements before fixing anything by feel. Afterwards two long runs went from 86 and 78 frames a second to 110 and 109, and the slowest hundredth from about 40 to 86.
+
+**How.** `Measure.bat` rides to four spots and stands still there. It takes one thing at a time out of the picture and puts it back, always compared with the whole picture just before and after, because a laptop's graphics chip changes its speed all the time (`MEASURE.md`). Trees did cost the most, nearly all of it far away, where each still had 300 triangles or more: beyond 300 m they are now cones with about 40. Painting the snow came next. The other riders cost almost nothing. The fine snow under the board was worked out afresh for every metre ridden, and now only its new edge is. One setting of the engine stopped it drawing snow and trees twice.
+
+**What went wrong.**
+
+- The first suspect, the many small squares of the ground, turned out to cost next to nothing. That was a guess from reading the code.
+- The far trees first stood in groups that changed over together. Unreal counts a group's distance from its edge, so cones and real trees were drawn on top of each other for hundreds of metres. Now each tree changes by itself.
+- The tool reported 9 frames a second on the big mountain. It had counted its own jumps from spot to spot as riding. The logs of real rides showed nothing of the kind.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
