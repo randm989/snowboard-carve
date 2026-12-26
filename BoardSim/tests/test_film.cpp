@@ -1,5 +1,7 @@
 // A ride kept step by step, and the script that films it. Run from the repository root.
 #include "../core/Film.h"
+#include "../core/FilmFriends.h"
+#include "../core/StandIn.h"
 #include "../core/Pilot.h"
 #include "../core/Snow.h"
 #include <cstdio>
@@ -102,6 +104,45 @@ int main() {
         const double over = snow.heightAt(nose.x, nose.y) + snow.sink;
         if (filmed) CHECK(snow.sink > 0.05 && jump < 0.009 && over < 0.03, "in a film it goes in %.0f mm at a time, and the nose is clear (%.0f mm)", jump * 1000, over * 1000);
         else CHECK(jump > 0.05 && over > 0.03, "in the game all at once, %.0f mm", jump * 1000);
+    }
+
+    {   // A friend rides along in the film a little behind their own ride, which is how a player sees one.
+        FilmFriends crew;
+        crew.add(back, 1, 2);
+        Riders riders(c);
+        Snow snow;
+        snow.reset(back.at(0).s.pos);
+        double worst = 0;
+        for (double t = dt; t < 25; t += dt) {
+            crew.step(t, c);
+            crew.company.step(t, dt, c, riders, snow);
+            Vec3 head;
+            double there = 0;
+            if (t > 5 && crew.company.spot(0, head, there)) worst = std::max(worst, length(crew.company.members().at(0).ride.state().pos - back.at(t - 2).s.pos));
+        }
+        CHECK(crew.count() == 1 && worst > 0 && worst < 1.5, "a friend is drawn within %.2f m of where they were", worst);
+    }
+    {   // The game being played.
+        CHECK(film.read("film clip=a from=10 to=12 fps=30\nplay mission=welcome level=beginner hud=learning\npress at=3 key=cross\nfall at=11\n").empty() && film.planPlay().empty() && film.frames.size() == 61 && film.view(5).game && film.play.level == Helper::Beginner && film.play.view == 1, "a script that plays has a picture for every step");
+        CHECK(!film.read("film from=1 to=2 ride=a\nplay\n").empty() && !film.read("film from=1\nplay\n").empty() && !film.read("film ride=a\npress at=1 key=cross\n").empty() && !film.read("film to=2\nplay level=easy\n").empty(), "and is refused when it says something else as well");
+        for (int level = 0; level < Helper::LevelCount; ++level) {
+            StandIn::Way way;
+            way.level = level; way.weave = 5; way.wave = 70; way.speed = 13;
+            StandIn player(c, way);
+            BoardSim b;
+            b.reset(from.point, onPlane({1, 0, 0}, from.normal), 3);
+            b.tune.assist = Helper::assistOf(level);
+            double left = 0, right = 0, feet = 0, lean = 0;
+            for (double t = 0; t < 30; t += dt) {
+                const Ground g = c.beneath(b.s.pos);
+                b.step(player.ride(b.s, g, b.tune, dt), g, c, dt);
+                const double off = b.s.pos.y - c.trackCentre(b.s.pos.x);
+                left = std::min(left, off); right = std::max(right, off);
+                feet = std::max(feet, player.hands.left + player.hands.right); lean = std::max(lean, std::fabs(player.hands.lean));
+            }
+            CHECK(b.s.fall == Fall::None && left < -2 && right > 2, "%s: it swings from %.1f to %.1f m down the run", Helper::nameOf(level), left, right);
+            CHECK((feet > 0.05) == (level == Helper::Expert) && (lean > 0.05) == (level > Helper::Beginner), "  with nothing on the sticks but what is left to a player");
+        }
     }
 
     std::printf(failed ? "\n%d FAILED\n" : "\nAll good\n", failed);

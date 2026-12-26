@@ -25,6 +25,23 @@ public:
     bool others = true;          // the other people on the hill
     bool gusts = true;           // wind drawn across the snow, with its black curls
     int every = 1;               // keeps one picture in this many, for a quick look
+    int hud = -1;                // what is written over a ride: -1 nothing at all, else a ui::Settings::View
+    int scarf = -1;              // the rider's colour, from Scarves.h; below 0 the one of the day
+
+    // Others who ride with them, as in riding with friends, each from a ride of their own.
+    struct Friend { std::string rideFile, name = "Friend"; int scarf = 1; double late = 0; };  // late: s that they set off after
+    std::vector<Friend> friends;
+    // Instead of a ride: the game itself, played by a scripted player (StandIn.h), with menus, scenes and all. Times are s since it began.
+    struct Play {
+        bool on = false;
+        std::string mission, course;  // keys, of one or the other; neither is the title
+        int level = 2, view = 0;      // a Helper::Level and a ui::Settings::View
+        double seed = 1, speed = 0, weave = 0, wave = 60;
+        bool goofy = false;
+    } play;
+    struct Press { double at = 0, held = 0.08; std::string key; };
+    std::vector<Press> presses;
+    std::vector<double> falls;   // s at which that player catches an edge
 
     struct View {
         Vec3 eye, target, overhead{0, 0, 1};
@@ -54,7 +71,10 @@ public:
             const std::string wrong = take(word, with, number);
             if (!wrong.empty()) return at(number, wrong);
         }
-        if (rideFile.empty()) return "no ride. Start with: film ride=FILE";
+        if (play.on && (!rideFile.empty() || !friends.empty())) return "play is instead of a ride, and has no friends";
+        if (!play.on && (!presses.empty() || !falls.empty())) return "press and fall are for play";
+        if (play.on && ends > 3600) return "play needs to= in the film line";
+        if (rideFile.empty() && !play.on) return "no ride. Start with: film ride=FILE";
         if (shots_.empty()) shots_.push_back(Cut{});
         return "";
     }
@@ -90,6 +110,16 @@ public:
             if (shots_[i].keys[0].when <= shots_[i - 1].keys[0].when) return "line " + std::to_string(shots_[i].keys[0].line) + ": this shot does not start later than the one before it";
             if (shots_[i - 1].keys.back().when > shots_[i].keys[0].when) return "line " + std::to_string(shots_[i - 1].keys.back().line) + ": this key comes after the next shot has started";
         }
+        return "";
+    }
+
+    // The same for play, whose camera is the game's own and whose time always goes at its own pace.
+    std::string planPlay() {
+        if (!speeds_.empty() || !holds_.empty() || shots_.size() > 1 || shots_[0].keys.size() > 1) return "play has no speed, hold, shot or key";
+        if (begins < 0 || begins >= ends) return "from=" + number(begins) + " is not before to=" + number(ends);
+        shots_[0].kind = Cut::Game;
+        frames.clear();
+        for (int i = int(std::lround(begins * fps)); i <= int(std::lround(ends * fps)); ++i) frames.push_back({double(i) / fps, false});
         return "";
     }
 
@@ -218,7 +248,40 @@ private:
             return true;
         };
         const auto whole = [&](const char* name, auto& to) { double v = double(to); if (value(name, v)) to = static_cast<std::decay_t<decltype(to)>>(v); };
-        if (word == "film") {
+        const auto pick = [&](const char* name, int otherwise, std::initializer_list<const char*> names) {
+            std::string said;
+            text(name, said);
+            if (said.empty()) return otherwise;
+            int i = 0;
+            for (const char* n : names) { if (said == n) return i; ++i; }
+            wrong = std::string(name) + " has no " + said;
+            return otherwise;
+        };
+        const auto viewOf = [&](const char* name, int otherwise) { return pick(name, otherwise, {"calm", "learning", "nothing"}); };
+        if (word == "friend") {
+            Friend f;
+            text("ride", f.rideFile); text("name", f.name);
+            whole("scarf", f.scarf); value("late", f.late);
+            if (f.rideFile.empty()) return "friend needs ride=";
+            friends.push_back(f);
+        } else if (word == "play") {
+            play.on = true;
+            text("mission", play.mission); text("course", play.course);
+            play.level = pick("level", play.level, {"beginner", "medium", "expert"});
+            play.view = viewOf("hud", play.view);
+            value("seed", play.seed); value("speed", play.speed); value("weave", play.weave); value("wave", play.wave); whole("goofy", play.goofy);
+            if (!play.mission.empty() && !play.course.empty()) return "play is a mission or a course";
+        } else if (word == "press") {
+            Press p;
+            text("key", p.key);
+            if (!value("at", p.at) || p.key.empty()) return "press needs at= and key=";
+            value("for", p.held);
+            presses.push_back(p);
+        } else if (word == "fall") {
+            double when = 0;
+            if (!value("at", when)) return "fall needs at=";
+            falls.push_back(when);
+        } else if (word == "film") {
             std::string size;
             text("ride", rideFile); text("clip", title); text("size", size);
             if (!size.empty()) {
@@ -228,6 +291,8 @@ private:
                 if (*end || width < 64 || height < 64 || width > 7680 || height > 7680 || width % 2 || height % 2) return "size should be like 1080x1920, both even";
             }
             value("from", begins); value("to", ends); value("hours", hours); value("sharp", sharp);
+            whole("scarf", scarf);
+            hud = viewOf("hud", hud);
             whole("fps", fps); whole("light", light); whole("twos", twos); whole("others", others); whole("gusts", gusts); whole("every", every);
             if (wrong.empty() && (fps < 1 || fps > 240 || every < 1 || sharp < 25 || sharp > 400 || light < 0 || light > 2)) wrong = "fps is 1 to 240, every at least 1, sharp 25 to 400, light 0 to 2";
             for (const char c : title) if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') wrong = "clip may only have letters, digits, - and _";
@@ -264,7 +329,7 @@ private:
             if (wrong.empty() && (k.set.fov < 2 || k.set.fov > 140 || k.set.away < 0.3 || std::fabs(k.set.up) > 85 || k.set.soft < 0 || k.set.soft > 3)) wrong = "fov is 2 to 140, away at least 0.3, up -85 to 85, soft 0 to 3";
             k.line = line;
             shots_.back().keys.push_back(k);
-        } else return "no such word: " + word + ". There are film, speed, hold, shot and key";
+        } else return "no such word: " + word + ". There are film, speed, hold, shot, key, friend, play, press and fall";
         if (!wrong.empty()) return wrong;
         if (!with.empty()) return word + " has no " + with.begin()->first;
         return "";
