@@ -46,6 +46,8 @@ public:
 	void Follow(const FVector& Eye);
 	/** Opens a loop where the rider goes through its own snow. Call once a frame. */
 	void OpenGates(const board::State& State);
+	/** On land that folds, lets the pieces that lie as they are drawn be left out while they are out of sight. Once a frame, after AScenery::Bend. */
+	void KeepInSight();
 
 	/** Puts back what dynamite has done. For friends all of it has gone off already, so that everybody rides the same ground. */
 	void RearmBlasts(bool bSpent) { Blasts.reset(*Course, bSpent); }
@@ -80,6 +82,13 @@ private:
 	double ShadowTile = 32.0; // for the mountain, see board::lightLevels
 
 	UPROPERTY() TArray<TObjectPtr<USceneComponent>> Pieces;
+	struct FLoose
+	{
+		TWeakObjectPtr<UPrimitiveComponent> Mesh;
+		double From, To; // m down the hill
+		bool bBent;
+	};
+	TArray<FLoose> Loose; // the pieces of land that folds
 	TArray<TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>> Gates; // see board::Paths::passing
 	TArray<TPair<TWeakObjectPtr<UProceduralMeshComponent>, TWeakObjectPtr<UProceduralMeshComponent>>> Charged; // the snow round each charge, before and after
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Marks;

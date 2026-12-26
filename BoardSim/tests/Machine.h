@@ -6,6 +6,7 @@
 #include "../core/PretendNet.h"
 #include "../core/Together.h"
 #include "../core/TrailRider.h"
+#include <array>
 #include <chrono>
 #include <deque>
 #include <map>
@@ -81,6 +82,8 @@ struct Machine {
     size_t line = 0;
     double jolt = 0, offset = 0, quiet = 0;
     std::map<int, Vec3> seen, went;
+    std::map<int, std::array<double, 3>> steps;  // how much each of the last steps differed from the one before
+    std::map<int, bool> struck;
     bool resting = false, paused = false;
     double pressing = 0;  // ms, the longest
     double longest = 1e9, ridden = 0;  // s that a ride may take, and what this one has
@@ -168,7 +171,13 @@ struct Machine {
             for (const auto& f : with.company.members()) {
                 const Vec3 at = f.second.ride.state().pos;
                 const Vec3 moved = at - seen[f.first];
-                if (f.second.ride.strength() > 0.05 && !f.second.ride.moved() && length(went[f.first]) > 0) jolt = std::max(jolt, length(moved - went[f.first]));
+                // Hitting a tree really does stop a board dead and push it back off the trunk, just before word of the fall. So a step counts once no hit has followed it.
+                std::array<double, 3>& last = steps[f.first];
+                const bool hit = f.second.ride.state().fall == Fall::Collided, first = hit && !struck[f.first];
+                struck[f.first] = hit;
+                if (first) last = {};
+                jolt = std::max(jolt, last[2]);
+                last = {!first && f.second.ride.strength() > 0.05 && !f.second.ride.moved() && length(went[f.first]) > 0 ? length(moved - went[f.first]) : 0, last[0], last[1]};
                 went[f.first] = f.second.ride.moved() ? Vec3{} : moved;
                 seen[f.first] = at;
             }

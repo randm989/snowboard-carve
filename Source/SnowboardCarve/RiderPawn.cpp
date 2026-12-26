@@ -1301,6 +1301,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	SetActorLocationAndRotation(Position, FRotationMatrix::MakeFromXZ(ToUnreal(State.heading), Up).ToQuat());
 
 	Course->GetScenery()->Bend(Course->GetCourse()->fold, Position.X / ToCentimetres, Position.Y / ToCentimetres);
+	Course->KeepInSight();
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));

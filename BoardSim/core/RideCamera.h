@@ -97,7 +97,7 @@ public:
         swingTo_ = roll_ = down_ = fallTime_ = thin = needless_ = 0;
         speed_ = length(s.vel);
         style_ = style;
-        judge(s, course);
+        judge(s, course, 1e9);
         for (Need* n : {&woods_, &over_way_}) { n->held = n->wanted; n->at = {n->held, 0}; n->since = 0; }
         aloft_ = {};
         chest_ = {faces(s), 0};
@@ -120,7 +120,7 @@ public:
         // A rider who starts to get up is put where the body lies. The body has not moved, so neither does the view.
         if (s.rising) { asideX_.at -= pos.x - from_.x; asideY_.at -= pos.y - from_.y; }
         if (dt > 0) {
-            judge(s, course);
+            judge(s, course, dt);
             const int steps = std::max(1, int(std::ceil(dt * 120 - 1e-6)));  // small steps, so every frame rate sees the same
             const Vec3 start = from_;
             swingTo_ = swingFor(pos + aside_, course, s.fall == Fall::None ? 0.35 : 0);
@@ -215,7 +215,7 @@ private:
     }
 
     // ---------- open or tight ----------
-    void judge(const State& s, const Course& course) {
+    void judge(const State& s, const Course& course, double dt) {
         if (s.fall != Fall::None) return;
         // Under the hill, nothing that stands on it matters.
         under_ = !course.paths.empty() && course.bare(s.pos.x, s.pos.y) > s.pos.z + 2;
@@ -246,7 +246,8 @@ private:
                 lowest[k] = std::max(lowest[k], angle);
             }
         }
-        hidden = std::max(0.0, seen[1] - seen[0]) / all;
+        // It has to stay hidden for a moment. A lip that shows for one frame would lift the view for many seconds.
+        hidden += (std::max(0.0, seen[1] - seen[0]) / all - hidden) * (1 - std::exp(-dt / 0.03));
         over_way_.wanted = over_way_.coming = ease((hidden - 0.12) / 0.4);
         woods_.wanted = ease((crowd - 0.6) / 2.0);
         woods_.coming = std::max(woods_.wanted, ease((2 * std::min(later[0], later[1]) - 0.6) / 2.0));

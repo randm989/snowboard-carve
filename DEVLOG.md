@@ -548,6 +548,19 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 
 **What went wrong.** The scripted tests had passed for days, because a script has no thumbs. And simply reading the left stick was not enough: a rider jumping out of a carve would have spun every time, and a stick still held over after takeoff would have thrown them sideways on landing. So the lean that was already there is left out, and the stick has to come back before it leans again.
 
+## Jumps that land downhill
+
+**What.** The designer said flat landings only belong on the bunny hill and on kickers that lead to a box or a rail. In real trees the bumps are long enough that their far side is the landing, or a second bump behind a gap catches you. Ours mostly dropped the rider off a lip onto the hill as it was.
+
+**How.** A scripted rider now lists every jump on every run: how long the air was, and how far you would have to drop onto level snow to land as hard. That gave a number to bring down for each jump while keeping the air. The jumps on these runs then got one new shape, a long bump with a landing slope, and two of them a gap with a second bump.
+
+**What went wrong.**
+
+- The first shapes followed a rider's flight so well that nobody left the ground. The legs soak up a rounded crest, so the lip has to break off sharply and the slope begins just behind it.
+- Making the landing steeper made it harder. Riders flew further and came down past it, where the hill flattens. A gentler slope that goes on for longer is what lands softly.
+- One kicker for all tree lines was right for most and three times too hard on the fastest ones. It got lower and its landing longer.
+- The landings were soft and a rider who stopped on the way up to one was stuck there. A lip can only climb as much as the hill under it falls, less what the snow holds back, so the hill now gets steeper before a jump and the lips got lower. A test looks along every jump for a spot where somebody at rest would stay.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

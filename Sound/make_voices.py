@@ -47,6 +47,7 @@ CAST = {
     "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
 }
 MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}
+SHOUTED = {("good-riddance", "during"), ("good-riddance", "lost")}  # with an avalanche behind them
 
 
 def lines():
@@ -69,18 +70,20 @@ def clip(who, mood, words):
 
 def talks():
     """Every scene as a list of (file name, voice, words with how they are said)."""
-    made = []
+    made, loud = [], False
     for path in sorted(glob.glob(os.path.join(SCENES, "*.scene"))):
         for row in open(path, encoding="utf-8"):
             if row.startswith("scene "):
                 made.append([])
+                loud = (os.path.basename(path)[:-6], row.split()[1]) in SHOUTED
             said = re.match(r"(\w+)(?: \((\w+)\))?: (.*\S)", row)
             if not said:
                 continue
             who, mood, words = said[1], said[2] or "", said[3]
             if who not in PEOPLE:
                 sys.exit(f"{os.path.basename(path)}: {who} has no voice in PEOPLE yet")
-            made[-1].append((clip(who, mood, words), PEOPLE[who], (f"[{MOODS.get(mood, mood)}] " if mood else "") + words))
+            how = ", ".join(["shouting"] * loud + [MOODS.get(mood, mood)] * bool(mood))
+            made[-1].append((clip(who, mood, words), PEOPLE[who], (f"[{how}] " if how else "") + words))
     return [t for t in made if t]
 
 
@@ -144,6 +147,8 @@ def radio(s):
 def keep(name, s):
     if name.startswith("say_patrol_"):
         s = radio(s)  # who is only ever heard over the radio
+    if name.startswith("say_"):  # a sound starts a little late, and the next line must not cut its end off
+        s = s + array.array("h", bytes(int(0.2 * RATE) * 2))
     # Written under another name first, so that a run cut short leaves no half files.
     path = os.path.join(OUT, name + ".wav")
     with wave.open(path + ".part", "wb") as f:
@@ -161,6 +166,25 @@ def make(job, again):
     return [(name, text, keep(name, tidy(ask(f"text-to-speech/{voice}", {"text": text, "seed": seed, "voice_settings": {"stability": 0.5}}))))]
 
 
+def quiet(raw, start, end):
+    """The middle of the last silence between two times, or the quietest moment, for a cut that takes nothing from the word before it."""
+    s = array.array("h", raw[int(start * RATE) * 2 : int(end * RATE) * 2])
+    if sys.byteorder == "big":
+        s.byteswap()
+    step = RATE // 100
+    loud = [sum(v * v for v in s[i : i + step]) for i in range(0, len(s) - step, step)]
+    if not loud:
+        return end
+    last = len(loud) - 1 - loud[::-1].index(min(loud))
+    still = max(4 * min(loud), 60 * 60 * step)
+    if min(loud) <= still:
+        last = max(i for i, v in enumerate(loud) if v <= still)
+    first = last
+    while first > 0 and loud[first - 1] <= still:
+        first -= 1
+    return start + ((first + last) / 2 + 0.5) / 100
+
+
 def talk(lines, wanted, again):
     """Records a whole scene and keeps the lines that are wanted."""
     body = {"inputs": [{"text": text, "voice_id": voice} for _, voice, text in lines], "seed": random.randrange(1 << 31) if again else 7}
@@ -170,10 +194,19 @@ def talk(lines, wanted, again):
         i = part["dialogue_input_index"]
         first, last = spans.get(i, (1e9, 0))
         spans[i] = (min(first, part["start_time_seconds"]), max(last, part["end_time_seconds"]))
-    made = []
+    made, cuts, letters = [], [0.0], answer["alignment"]["character_start_times_seconds"]
+    for i in range(1, len(lines)):
+        # The times given are often early for the end of a line, and so is the one for the next line's first letter. Its second is right.
+        second = next(p["character_start_index"] for p in answer["voice_segments"] if p["dialogue_input_index"] == i)
+        said = "".join(answer["alignment"]["characters"])
+        while said[second : second + 1] == "[":
+            second = said.index("]", second) + 1
+            second += len(said[second:]) - len(said[second:].lstrip())
+        cuts.append(quiet(raw, spans[i - 1][1] - 0.05, max(spans[i][0] + 0.1, letters[min(second + 1, len(letters) - 1)] - 0.05)))
+    cuts.append(len(raw) / 2 / RATE)
     for i, (name, _, text) in enumerate(lines):
         if name in wanted:
-            made.append((name, text, keep(name, tidy(raw[int(spans[i][0] * RATE) * 2 : int(spans[i][1] * RATE) * 2]))))
+            made.append((name, text, keep(name, tidy(raw[int(cuts[i] * RATE) * 2 : int(cuts[i + 1] * RATE) * 2]))))
     return made
 
 

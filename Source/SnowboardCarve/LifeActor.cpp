@@ -115,8 +115,15 @@ void ALife::Show(int32 Count)
 	{
 		return;
 	}
-	// Room is only ever added, and the corners not in use all sit on the first one.
-	const int32 Room = FMath::Max(Points.Num(), FMath::DivideAndRoundUp(Count, 3072) * 3072);
+	// The corners not in use all sit on the first one. Making the mesh anew costs more than changing it, so room is added in large
+	// steps, and only given back once most of it has been idle for a while, as after a blast.
+	Idle = Count < Points.Num() / 3 ? Idle + 1 : 0;
+	int32 Room = Points.Num();
+	if (Count > Room || (Idle > 120 && Room > 9216))
+	{
+		Room = FMath::DivideAndRoundUp(Count + Count / 2, 3072) * 3072;
+		Idle = 0;
+	}
 	const bool bGrown = Room != Points.Num();
 	Points.SetNumUninitialized(Room);
 	Normals.SetNumUninitialized(Room);

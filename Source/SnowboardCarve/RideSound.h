@@ -199,5 +199,6 @@ private:
 	int32 Stopped = 0;
 	TSharedPtr<FStreamableHandle> SceneRecordings;
 	TWeakObjectPtr<UAudioComponent> Telling; // the line of a scene
+	float MakesRoom = 0.0f; // 0..1, how far the hill, the wind and the music step back for it
 	int32 Told = 0;							 // its serial
 };
