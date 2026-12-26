@@ -18,6 +18,20 @@ def shift(a, dx, dy):
     return np.roll(a, (dy, dx), (0, 1))
 
 
+def vivid(seen):
+    """How much of each pixel is the scarf's coloured ink, and that ink's mean colour, or none where nobody wears one."""
+    top, spread = seen.max(axis=2), np.ptp(seen, axis=2)
+    much = (np.clip((spread / np.maximum(top, 0.02) - 0.25) / 0.12, 0, 1) * np.clip((spread - 0.02) / 0.05, 0, 1))[..., None]
+    return much, (seen * much).sum((0, 1)) / much.sum() if (much > 0.9).mean() > 0.01 else None
+
+
+def one_scarf(seen, scarf):
+    """The scarf in this colour, or it would flicker from cell to cell as the mouth moves, and all the rest in grey ink."""
+    much, tint = vivid(seen)
+    grey = (seen @ np.array([0.3, 0.59, 0.11], np.float32))[..., None]
+    return (seen if tint is None else np.clip(seen * scarf / tint, 0, 1)) * much + grey * (1 - much)
+
+
 def offset(cell, like):
     """How far to move a cell so that hair and shoulders lie on those of the plain face: the talking mouth must not shake the head."""
     small = [1 - np.asarray(Image.fromarray(c).convert("L").resize((208, 208), Image.BOX), np.float32) / 255 for c in (cell, like)]
@@ -39,6 +53,9 @@ def fit(name, path, moods):
     h, w = sheet.shape[0] // 2, sheet.shape[1] // 3
     side = min(h, w)
     cells = [[sheet[r * h:r * h + side, c * w:c * w + side] for c in range(3)] for r in range(2)]
+    # The liveliest of the six shades it was painted in.
+    tints = [t for t in (vivid(cell[::4, ::4] / np.percentile(cell[:12].reshape(-1, 3), 60, axis=0))[1] for row in cells for cell in row) if t is not None]
+    scarf = max(tints, key=np.ptp, default=None)
     for r in range(2):
         for c, mood in enumerate([""] + moods):
             cell, (dx, dy) = cells[r][c], (0, 0) if r == c == 0 else offset(cells[r][c], cells[0][0])
@@ -50,6 +67,7 @@ def fit(name, path, moods):
             if dx < 0: cell[:, dx:] = paper
             rgb = np.asarray(Image.fromarray(cell).resize((SIZE, SIZE), Image.LANCZOS), np.float32) / 255
             seen = np.clip(rgb / (paper.astype(np.float32) / 255), 0, 1)
+            seen = one_scarf(seen, scarf)
             # The least ink that gives this colour on paper, and what colour that ink then has.
             amount = np.clip((1 - seen.min(axis=2) - 0.04) / 0.82, 0, 1)
             ink = np.clip((seen - (1 - amount[..., None])) / np.maximum(amount[..., None], 0.02), 0, 1) * PAPER
