@@ -168,6 +168,7 @@ public:
 
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
+        course.swell = {};  // a scene may have been left with the snow up
         people_.clear();
         leaving_.clear();
         seen_.clear();
