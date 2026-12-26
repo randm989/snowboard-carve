@@ -23,7 +23,7 @@ struct Trials {
             {"tracks", "Tracks you can feel", "Riding over a track bumps the board, and deep ruts guide it.", "Tracks still show up, but you won't feel them."},
             {"stance", "Low stance keeps you steady", "The lower you get at speed, the more your legs can take, so fast is about as hard as slow.", "You still crouch at speed, but it doesn't help."},
             {"speed", "A quarter faster", "Everything's 25 percent faster. Lines, edge hold, and jumps are the same.", "The slower speed from before. Everyone else stays fast."},
-            {"spin", "Wind up your spins", "Twist one way while you hold jump, then let go and you spin the other way.", "You just spin the way you twist."},
+            {"spin", "Wind up your spins", "Hold jump and push the left stick one way, then let go and you spin the other way.", "You just spin the way you twist."},
             {"triggers", "Triggers warn of too much edge", "PS5 triggers stay loose until you press more edge than your lean can hold, then they firm up.", "They push back harder the harder an edge holds, and chatter when you skid."},
             {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down does the reverse. Left stick just leans.", "Left stick moves your body and feet together. Right stick up and down does nothing."},
             {"legs", "Stronger legs", "Your legs soak up a third more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},

@@ -297,7 +297,7 @@ public:
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
-        for (const Jump& j : l_.jumps) z += stands(j, x, y);
+        for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
@@ -333,7 +333,7 @@ public:
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
-    const std::vector<Jump>& jumps() const { return l_.jumps; }  // those that land downhill
+    const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
     const std::vector<double>& hops() const { return l_.hops; }  // the lips of the small jumps along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
@@ -590,7 +590,7 @@ private:
         const double u = (x - t.x0) / (t.lip - t.x0), along = u < 1 ? u * u : 1 - ease((x - t.knuckle) / (t.foot - t.knuckle));
         return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / t.side));
     }
-    static double stands(const Jump& j, double x, double y) {
+    static double stands(const FlowJump& j, double x, double y) {
         const double past = x - j.lip;
         if (past <= -j.shape.run || past >= j.shape.back()) return 0;
         const double wide = j.half + (past > 0 ? 1.5 * ease(past / 3) : 0);

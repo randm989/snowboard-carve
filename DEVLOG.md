@@ -468,6 +468,7 @@ The designer wants a story about two snowboarders learning the mysteries of the 
 - While he explains something, time slows to a fifth for that player only. The part he's talking about, such as the edge under the toes, still moves at its real speed, and the camera comes down to it. Everybody else rides on as usual and sees one rider in slow motion.
 - Easier difficulties have fewer controls, so there is less to learn: seven moves on Expert, five on Beginner. The group rides the bunny hill again until everybody knows it all.
 - All the lines so far are placeholders. The first cameras in the welcome scene filmed everybody's back, because the people waiting face up the hill. No test can see that. Pictures did.
+- The first version asked for a turn the moment the last one was done, always to the same side. A real player could be standing still, turned as far right as possible, and still be told to turn right. The scripted pupils never found it, because they all rode well. Now a move waits for some speed and goes to the other side from where you're heading, and there are scripted pupils who wander off and stop.
 
 ## Real black diamonds
 
@@ -524,6 +525,12 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 
 **What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
 
+## Winding up with the free thumb
+
+**What.** Spins were wound up on the right stick while the jump button was held. The designer pointed out that the same thumb does both, so on a controller it could not be done. The left stick now winds up while the button is down, and the lean freezes where it was.
+
+**What went wrong.** The scripted tests had passed for days, because a script has no thumbs. And simply reading the left stick was not enough: a rider jumping out of a carve would have spun every time, and a stick still held over after takeoff would have thrown them sideways on landing. So the lean that was already there is left out, and the stick has to come back before it leans again.
+
 ## Jumps that land downhill
 
 **What.** The designer said flat landings only belong on the bunny hill and on kickers that lead to a box or a rail. In real trees the bumps are long enough that their far side is the landing, or a second bump behind a gap catches you. Ours mostly dropped the rider off a lip onto the hill as it was.
@@ -535,6 +542,7 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 - The first shapes followed a rider's flight so well that nobody left the ground. The legs soak up a rounded crest, so the lip has to break off sharply and the slope begins just behind it.
 - Making the landing steeper made it harder. Riders flew further and came down past it, where the hill flattens. A gentler slope that goes on for longer is what lands softly.
 - One kicker for all tree lines was right for most and three times too hard on the fastest ones. It got lower and its landing longer.
+- The landings were soft and a rider who stopped on the way up to one was stuck there. A lip can only climb as much as the hill under it falls, less what the snow holds back, so the hill now gets steeper before a jump and the lips got lower. A test looks along every jump for a spot where somebody at rest would stay.
 
 ## Being worked on
 

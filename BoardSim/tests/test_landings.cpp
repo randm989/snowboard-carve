@@ -45,7 +45,7 @@ int main() {
         for (const Feature& f : c.features) if (f.kind == Feature::Ramp)
             flat += std::none_of(c.features.begin(), c.features.end(), [&](const Feature& o) { return (o.kind == Feature::Box || o.kind == Feature::Rail) && o.x0 >= f.x1 && o.x0 < f.x1 + 6 && o.y0 < f.y1 && o.y1 > f.y0; });
         CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
-        for (const Jump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
+        for (const FlowJump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
             double least = 9;
             for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
             CHECK(least > 0, "%s, the jump at %.0f m: nobody gets stuck on it (%.3f to spare)", level.name, j.lip, least);
@@ -58,7 +58,7 @@ int main() {
             const bool stays = up || from < 5;  // the smallest lie across the hill now and then, where nobody stays up without hands
             CHECK(stays && air > 0.12 && drop < 0.45 && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
-        for (const Jump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
+        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
         const auto carved = [&](const Curve& line, const std::vector<double>& hops, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
             for (double lip : hops) look("small jump", 4, lip, line(lip), along(lip), {7.5, 8.5, 9.5});

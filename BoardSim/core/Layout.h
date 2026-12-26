@@ -105,7 +105,7 @@ struct Ledge {
 // landing that falls away from the knuckle to the foot, where it is the hill again.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
 // A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
-struct Jump { double lip, y, half; Rise shape; double side = 3; };
+struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
@@ -227,7 +227,7 @@ struct Layout {
     std::vector<Moguls> moguls;
     std::vector<Ledge> ledges;
     std::vector<Table> tables;
-    std::vector<Jump> jumps;      // for any run that isn't a park. The tables are for parks
+    std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
     std::vector<Feature> features;
     std::vector<Section> sections;
@@ -285,7 +285,7 @@ struct Layout {
         for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
         for (Mound& m : mounds) m.y = moved(m.x, m.y);
         for (Table& t : tables) t.y = moved(t.lip, t.y);
-        for (Jump& j : jumps) j.y = moved(j.lip, j.y);
+        for (FlowJump& j : jumps) j.y = moved(j.lip, j.y);
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
         for (Charge& c : charges) c.y = moved(c.x, c.y);
         for (Pole& p : poles) p.y = moved(p.x, p.y);
