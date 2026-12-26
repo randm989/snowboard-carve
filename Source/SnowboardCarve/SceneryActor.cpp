@@ -492,7 +492,7 @@ void AScenery::AddTrees(const board::Course& Course)
 	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) On land that folds a tree
 	// can come close from any side, so there it is always the model.
 	constexpr int32 Swap = 30000, Never = 1000000; // cm
-	const bool bPlain = Course.fold.empty() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
+	const bool bPlain = Course.fold.still() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
 	TArray<TArray<FTransform>> Places;
 	Places.SetNum(Kinds.Num());
 	for (const board::TreePlace& Tree : Around->trees)
@@ -648,20 +648,37 @@ void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>
 	}
 }
 
-void AScenery::Bend(const board::Folding& Fold, double X, double Y)
+void AScenery::FoldTrees(const std::array<board::Snaps::Bent, board::Snaps::most>& Trees)
 {
 	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
-	if (!Shared || (Fold.empty() && !bBent))
+	if (!Shared)
 	{
 		return;
 	}
-	bBent = !Fold.empty();
+	static const FName Names[] = {TEXT("Bent0"), TEXT("Bent1"), TEXT("Bent2"), TEXT("Bent3"), TEXT("Bent4"), TEXT("Bent5"), TEXT("Bent6"), TEXT("Bent7")};
+	static_assert(UE_ARRAY_COUNT(Names) == board::Snaps::most);
 	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
-	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+	for (int32 Index = 0; Index < board::Snaps::most; ++Index)
+	{
+		const board::Snaps::Bent& Tree = Trees[Index];
+		Values->SetVectorParameterValue(Names[Index], FLinearColor(static_cast<float>(Tree.x * 100.0), static_cast<float>(Tree.y * 100.0), static_cast<float>(Tree.angle), static_cast<float>(Tree.high)));
+	}
+}
+
+void AScenery::Bend(const board::Folding& Fold, double X, double Y)
+{
+	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
+	if (!Shared || (Fold.still() && !bBent))
+	{
+		return;
+	}
+	bBent = !Fold.still();
+	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
+	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, static_cast<float>(Fold.half()), 0.0f, 0.0f));
 	if (bBent)
 	{
 		static TArray<FName> Names;
-		for (int32 Index = Names.Num(); Index < board::Folding::count * 3; ++Index)
+		for (int32 Index = Names.Num(); Index < board::Folding::count * board::Folding::numbers / 4; ++Index)
 		{
 			Names.Add(FName(*FString::Printf(TEXT("Fold%d"), Index)));
 		}

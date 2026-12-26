@@ -16,7 +16,7 @@ import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumble
 import recorded from 'voices'; import tunes from 'tunes';
 import blip from '../../Sound/blip.wav';
 import quake from '../../Sound/quake.wav'; import boom from '../../Sound/boom.wav';
-import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
+import snapped from '../../Sound/snapped.wav'; import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
 const LOOPS = [
@@ -26,7 +26,7 @@ const LOOPS = [
   { name: 'Wind', url: wind, gain: 0.42, air: true }, { name: 'Deep snow', url: powder, gain: 1, board: true },
   { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
-const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast];
+const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast, snapped];
 const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, spoken, loudness = 0.8;
@@ -197,6 +197,22 @@ export function music(v, nameOf, share = 1) {
 export function letter(pitch, share = 1) {
   if (!spoken) return;
   const s = new AudioBufferSourceNode(ctx, { buffer: spoken, playbackRate: pitch }); s.connect(new GainNode(ctx, { gain: 0.7 * share })).connect(master); s.start();
+}
+
+// Somebody's words in a scene: `nameOf` gives the recording to be heard once `serial` has changed, or nothing.
+const told = { serial: 0 };
+export function tell(serial, nameOf, share = 1) {
+  const t = ctx?.currentTime;
+  if (serial !== told.serial) {
+    told.serial = serial;
+    if (told.out) { told.out.gain.setTargetAtTime(0, t, 0.03); told.source?.stop(t + 0.15); told.out = null; }
+    const file = ready && recorded[nameOf()];
+    if (file) {
+      const out = told.out = new GainNode(ctx, { gain: share }); out.connect(master); told.source = null;
+      decode(',' + file).then(buffer => { if (told.out !== out) return; told.source = new AudioBufferSourceNode(ctx, { buffer }); told.source.connect(out); told.source.start(); });
+    }
+  }
+  told.out?.gain.setTargetAtTime(share, t, 0.05);
 }
 
 // `v` is what the page read from core/Voices.h: how often everybody was stopped, then for each voice at once a number that goes up with

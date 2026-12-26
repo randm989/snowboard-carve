@@ -9,7 +9,7 @@ static double apart(const Vec3& a, const Vec3& b) { return length(a - b); }
 
 int main() {
     for (const Level& l : levels) {
-        if (l.id == CourseId::Folding) continue;
+        if (l.id == CourseId::Folding || l.id == CourseId::Restless) continue;
         const Course c(l.id);
         const Ground g = c.start();
         CHECK(c.fold.empty() && g.down.z == -1 && length(g.turns) == 0, "%s lies still", l.name);
@@ -75,7 +75,8 @@ int main() {
     std::printf("highest %.0f m, moves up to %.1f m for each metre ridden\n", highest, fastest);
 
     // The same start gives the same ride, and stopping stops the world.
-    const std::vector<float> once(fold.rows(400, 2), fold.rows(400, 2) + Folding::count * 12), twice(fold.rows(400, 2), fold.rows(400, 2) + Folding::count * 12);
+    const auto sent = [&] { const float* at = fold.rows(400, 2); return std::vector<float>(at, at + Folding::count * Folding::numbers); };
+    const std::vector<float> once = sent(), twice = sent();
     CHECK(once == twice, "the land depends on more than where the rider is");
 
     std::printf("%d failed\n", failed);

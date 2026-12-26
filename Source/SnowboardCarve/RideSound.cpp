@@ -10,6 +10,7 @@
 #include "LoadTime.h"
 #include "Misc/PackageName.h"
 #include "RideMeasure.h"
+#include "Scenes.h"
 #include "SceneryActor.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundSubmix.h"
@@ -51,11 +52,16 @@ namespace
 	}
 
 	/** A line somebody can say, imported by Sound/import_sounds.py. */
-	FSoftObjectPath Recording(int32 Line, int32 Voice)
+	FSoftObjectPath Recording(const std::string& Clip)
 	{
-		FString Name = UTF8_TO_TCHAR(board::Voices::clip(Line, Voice).c_str());
+		FString Name = UTF8_TO_TCHAR(Clip.c_str());
 		Name[0] = FChar::ToUpper(Name[0]);
 		return FSoftObjectPath(TEXT("/Game/SoundPicked/Voices/") + Name + TEXT(".") + Name);
+	}
+
+	FSoftObjectPath Recording(int32 Line, int32 Voice)
+	{
+		return Recording(board::Voices::clip(Line, Voice));
 	}
 }
 
@@ -325,6 +331,50 @@ void URideSoundPlayer::PlayLetter(double Pitch)
 	if (Letter && GetVolume() > 0.0f)
 	{
 		UGameplayStatics::PlaySound2D(this, Letter, 0.45f * GetVolume(), static_cast<float>(Pitch));
+	}
+}
+
+bool URideSoundPlayer::HasRecording(const std::string& Clip)
+{
+	return !Clip.empty() && FPackageName::DoesPackageExist(Recording(Clip).GetLongPackageName());
+}
+
+void URideSoundPlayer::LoadScenes()
+{
+	TArray<FSoftObjectPath> Lines;
+	for (const auto& Line : board::scenes().recorded)
+	{
+		Lines.Add(Recording(Line.first));
+	}
+	if (Lines.Num() > 0)
+	{
+		SceneRecordings = UAssetManager::GetStreamableManager().RequestAsyncLoad(Lines);
+	}
+}
+
+void URideSoundPlayer::Tell(int32 Serial, const std::string& Clip, bool bHold)
+{
+	if (Serial != Told)
+	{
+		Told = Serial;
+		if (Telling.IsValid())
+		{
+			Telling->SetPaused(false);
+			Telling->FadeOut(0.1f, 0.0f);
+			Telling.Reset();
+		}
+		if (!Clip.empty())
+		{
+			if (USoundBase* Line = Cast<USoundBase>(Recording(Clip).TryLoad()))
+			{
+				Telling = UGameplayStatics::SpawnSound2D(this, Line, FMath::Max(GetVolume() * GetDefault<URideSound>()->Talk, 0.001f));
+			}
+		}
+	}
+	if (UAudioComponent* Voice = Telling.Get())
+	{
+		Voice->SetVolumeMultiplier(FMath::Max(GetVolume() * GetDefault<URideSound>()->Talk, 0.001f)); // a sound at nothing at all is ended
+		Voice->SetPaused(bHold);
 	}
 }
 

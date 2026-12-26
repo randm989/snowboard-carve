@@ -62,7 +62,7 @@ inline const VoiceLine voiceLines[] = {
     {Manner::Mellow, Say::Bumped, Feel::Any, "winded, patient", "Oof. It happens."},
     {Manner::Mellow, Say::Bumped, Feel::Any, "groaning, patient", "All right. Eyes downhill, yeah?"},
     {Manner::Mellow, Say::Tumble, Feel::Any, "amused at themselves", "Well. That's what I get."},
-    {Manner::Mellow, Say::Tumble, Feel::Any, "sighing, amused", "Thirty years, and I still do that."},
+    {Manner::Mellow, Say::Tumble, Feel::Any, "sighing, amused", "All these years, and I still do that."},
     {Manner::Mellow, Say::Tumble, Feel::Tired, "tired, amused", "That's the knees telling me it's lunch."},
     {Manner::Mellow, Say::OnLeft, Feel::Any, "calling ahead, relaxed", "On your left!"},
     {Manner::Mellow, Say::OnRight, Feel::Any, "calling ahead, relaxed", "On your right!"},

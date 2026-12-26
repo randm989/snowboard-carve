@@ -33,7 +33,7 @@ void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blast
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
-		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous(), Set->Blast.LoadSynchronous()};
+		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous(), Set->Blast.LoadSynchronous(), Set->Snapped.LoadSynchronous()};
 	}
 }
 
@@ -79,6 +79,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 	Life->breathe(Animator, State);
 	Life->update(State, Snow, DeltaSeconds);
 	Scenery->Sway(Life->gusts.shaken);
+	Scenery->FoldTrees(Life->blasts->snaps.bent);
 	Under = &Snow;
 	for (int32 Index = 0; Index < Sounds.Num(); ++Index)
 	{

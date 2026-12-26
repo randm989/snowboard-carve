@@ -194,7 +194,8 @@ EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy; camera.restart(sim.s, facing, *course); stick.reset(facing); helper.reset(); }
 // Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
 // rider as a quaternion, for the sky. Else 0.
-EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
+EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
+EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
     const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;
@@ -552,7 +553,7 @@ EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own m
     sheets.clear();
     hillSheets.clear();
     chargeSheets.clear();
-    if (course->paths.empty()) return 0;
+    if (course->paths.empty() && course->charges().empty()) return 0;
     for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -course->halfWidth - 17, course->halfWidth + 17, 0.8));
     for (const auto& s : hillSheets) sheets.push_back(&s);
     for (size_t i = 0; i < course->charges().size(); ++i) for (bool after : {false, true}) chargeSheets.push_back(course->chargePiece(i, after, -25, -course->halfWidth - 17, 0.8));
@@ -568,7 +569,8 @@ EXPORT(sheetHidden) int sheetHidden(int i) {
     if (const int k = chargeSheet(i); k >= 0) return course->blown(size_t(k / 2)) != (k % 2 == 1);
     return course->paths.passing(sheets[size_t(i)]->gate, sim.s);
 }
-EXPORT(blastsDone) int blastsDone() { int n = 0; for (size_t i = 0; i < course->charges().size(); ++i) n += course->blown(i); return n; }  // for tests
+EXPORT(pathCount) int pathCount() { return int(course->paths.count()); }
+EXPORT(blastsDone) int blastsDone() { return course->blows(); }  // for tests
 EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }
 EXPORT(sheetCornerCount) int sheetCornerCount(int i) { return int(sheets[size_t(i)]->corners.size()); }
 EXPORT(sheetCorners) const float* sheetCorners(int i) { return &sheets[size_t(i)]->corners[0].x; }
@@ -853,6 +855,7 @@ EXPORT(uiMission) void uiMission(int i) { if (i >= 0 && i < Missions::count()) {
 EXPORT(sceneFile) const char* sceneFile(int nameLength) {
     static std::string said;
     const std::string name = words.substr(0, size_t(nameLength)), text = words.substr(size_t(nameLength));
+    if (name == "spoken") { scenes().readSpoken(text); return ""; }
     said = name == "cast" ? scenes().readCast(text) : scenes().read(name, text);
     if (!said.empty()) said = name + ", " + said;
     return said.c_str();
@@ -861,6 +864,9 @@ EXPORT(uiScene) void uiScene(int when) { errands.stand(Scene::When(when)); if (e
 EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
 EXPORT(pace) double pace() { return menu.pace(); }        // how fast the ride's time goes, below 1 as a scene hands over
 EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
+// The recording of a scene's words to be heard now, or nothing. When the number changes, whatever plays stops and this one starts.
+EXPORT(sceneVoice) int sceneVoice() { return menu.voiceSerial(); }
+EXPORT(sceneClip) const char* sceneClip() { static std::string name; name = menu.voiceClip(); return name.c_str(); }
 // For films and tests: who is speaking in a scene and what of it is written, or nothing.
 EXPORT(sceneWords) const char* sceneWords() { static std::string said; said = menu.scene(); return said.c_str(); }
 // For films and tests: how it goes: number, passed, failed, stars, time; then what is said about it. And its own time of day, or below 0.
@@ -1081,6 +1087,7 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         riders->drawGuest(besideMe, lift.theirClothes(), s, 0, snow, {x, y, z});
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
+    if (menu.aloud()) voices.giveWay();
     voices.update(*riders, sim.s, dt);
     riders->events.clear();
 }
@@ -1116,6 +1123,7 @@ EXPORT(lifeRoll) const double* lifeRoll(int now) {  // for tests: starts snowbal
     std::copy(std::begin(v), std::end(v), out);
     return out;
 }
+EXPORT(bent) const double* bent() { return &blasts.snaps.bent[0].x; }  // x, y, angle and height of the hinge for each of 8 trees
 EXPORT(shaken) const double* shaken() { return &life->gusts.shaken[0].x; }  // x, y and lean for each of 8 trees
 EXPORT(lifeGust) void lifeGust() { life->gustNow(); }
 EXPORT(lifeBearTo) void lifeBearTo(double x, double y) { life->bearTo(x, y); }

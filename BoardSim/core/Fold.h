@@ -12,6 +12,7 @@
 // need nothing more, and each player sees the land folded round themselves.
 #pragma once
 #include "Layout.h"
+#include <array>
 #include <functional>
 
 namespace board {
@@ -33,10 +34,16 @@ public:
     static constexpr double step = 14;              // m between them
     static constexpr double wide = 124;             // of the land that a curl rolls up. Past that it goes straight on
 
-    void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line) {
+    static constexpr int numbers = 20, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
+
+    // `half`: how far to each side of the line the heaves go, see Layout.
+    void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line, std::vector<Heave> heaves = {}, double half = 16) {
         folds_ = std::move(folds);
-        if (empty()) return;
+        heaves_ = std::move(heaves);
+        half_ = half;
+        if (still()) return;
         for (double x = first; x < length + 1300; x += step) line_.push_back(line(x));
+        if (empty()) return;
         const double h = 0.5;
         for (int i = 0; i < int(length) + 400; ++i) {
             const Turned here = lie(i, i), on = lie(i - h, i).back() * lie(i + h, i);
@@ -45,7 +52,23 @@ public:
             felt_.push_back({upright ? Turned{} : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
         }
     }
-    bool empty() const { return folds_.empty(); }
+    bool empty() const { return folds_.empty(); }                       // no land without end that bends,
+    bool still() const { return folds_.empty() && heaves_.empty(); }    // and nothing on the hill ever moves
+    double half() const { return half_; }
+
+    // What heaves make of the snow at one place down the hill: how much higher it is, and how much it leans, rise over run.
+    struct Lift {
+        double up = 0, lean = 0;
+        double at(double off, double half) const {
+            const double y = std::max(-half, std::min(half, off)), out = std::fabs(off) - half;
+            return (up + std::fabs(lean) * half - lean * y) * (1 - smooth(out / Heave::side));
+        }
+    };
+    static Lift lifted(const std::vector<Heave>& heaves, double x) {
+        Lift all;
+        for (const Heave& h : heaves) { all.up += h.up(x); if (const double a = h.lean(x); a != 0) all.lean += std::tan(a * deg); }
+        return all;
+    }
 
     // The air for Look/ink.hlsl: clear enough that land far off is still ink and not mist.
     double mist(double as) const { return empty() ? as : as - 0.8; }
@@ -79,27 +102,30 @@ public:
         return most;
     }
     double view(double x) const { double all = 0; for (const Fold& f : folds_) all += f.view(x); return all; }
-    int begun(double x) const { int n = 0; for (const Fold& f : folds_) n += x >= f.from; return n; }
+    int begun(double x) const { int n = 0; for (const Fold& f : folds_) n += x >= f.from; for (const Heave& h : heaves_) n += x >= h.from; return n; }
     double moving(double x) const {
         double most = 0;
         for (const Fold& f : folds_) most = std::max(most, (done(f, x + 0.5) - done(f, x - 0.5)) * (f.to - f.from) / 1.8);
+        for (const Heave& h : heaves_) most = std::max(most, 0.45 * (done(h, x + 0.5) - done(h, x - 0.5)) * (h.to - h.from) / 1.8);
         return std::min(1.0, most);
     }
 
-    // One row across the land: where its middle lies at rest and where it is seen, how it is turned, and how it curls, 1/m.
-    struct Row { Vec3 rest, seen; Turned turned; double curl = 0; };
+    // One row across the land: where its middle lies at rest and where it is seen, how it is turned, how it curls, 1/m, how it is
+    // rolled about the line before it is turned, rad, and how much lower than at rest it is yet, from the row on in even steps to the
+    // next. The roll has a number of its own because between two rows it may go so far round that the land can't be drawn straight across.
+    struct Row { Vec3 rest, seen; Turned turned; double curl = 0, roll = 0; std::array<Lift, lifts> missing; };
     Row row(int i) const { return rows_[size_t(i)]; }
 
-    // The rows for someone at x and y, who finds the snow under them where the hill at rest has it. Twelve numbers each,
-    // for a texture `count` high and three texels wide: seen and curl, the rotation, rest and nothing. All on the
-    // simulation's axes.
+    // The rows for someone at x and y, who finds the snow under them where the hill at rest has it. `numbers` each,
+    // for a texture `count` high and five texels wide: seen and curl, the rotation, rest and roll, four heights and four slopes. All
+    // on the simulation's axes.
     const float* rows(double x, double y) const {
         rows_.assign(size_t(count), {});
         const Vec3 mid = line(x);
         const double c = curl(x, x), off = y - mid.y;
         const Turned back = (lie(x, x) * Turned::by({c * middle(off), 0, 0})).back();
         const Vec3 held{0, off, 0}, root = mid + held - (Turned::by({c * middle(off), 0, 0}).back())(curled(held, c));
-        rows_[size_t(behind)] = {mid, root, back * lie(x, x), c};
+        rows_[size_t(behind)] = {mid, root, back * tipped(x, x), c, roll(x, x), {}};
         for (int way : {1, -1}) {
             for (int i = behind + way; i >= 0 && i < count; i += way) {
                 Row& to = rows_[size_t(i)];
@@ -116,14 +142,19 @@ public:
                     to.seen = to.seen + (back * lie(end - way * step / parts / 2, x))(next - was);
                     was = next;
                 }
-                to.turned = back * lie(at, x);
+                to.turned = back * tipped(at, x);
+                to.roll = roll(at, x);
                 if (dot(to.turned.v, from.turned.v) + to.turned.w * from.turned.w < 0) to.turned = {to.turned.v * -1.0, -to.turned.w};
                 to.curl = curl(at, x);
             }
         }
+        if (!heaves_.empty()) for (int i = 0; i < count; ++i) for (int k = 0; k < lifts; ++k) rows_[size_t(i)].missing[size_t(k)] = missing(x + (i - behind + double(k) / lifts) * step, x);
         sent_.clear();
-        for (const Row& r : rows_)
-            for (double v : {r.seen.x, r.seen.y, r.seen.z, r.curl, r.turned.v.x, r.turned.v.y, r.turned.v.z, r.turned.w, r.rest.x, r.rest.y, r.rest.z, 0.0}) sent_.push_back(float(v));
+        for (const Row& r : rows_) {
+            for (double v : {r.seen.x, r.seen.y, r.seen.z, r.curl, r.turned.v.x, r.turned.v.y, r.turned.v.z, r.turned.w, r.rest.x, r.rest.y, r.rest.z, r.roll}) sent_.push_back(float(v));
+            for (const Lift& l : r.missing) sent_.push_back(float(l.up));
+            for (const Lift& l : r.missing) sent_.push_back(float(l.lean));
+        }
         return sent_.data();
     }
     // What Look/fold.hlsl does with them: where a spot on the hill at rest is seen. For tests, and for sounds or names over heads.
@@ -131,14 +162,23 @@ public:
         if (rows_.empty()) return p;  // nobody has asked for them yet, or nothing folds
         const double k = (p.x - rows_[0].rest.x) / step;
         const int i = std::max(0, std::min(count - 2, int(std::floor(k))));
-        const auto from = [&](const Row& r) { return r.seen + r.turned(curled(p - r.rest, r.curl)); };
-        const Vec3 a = from(rows_[size_t(i)]), b = from(rows_[size_t(i) + 1]);
-        return a + (b - a) * smooth(k - i);
+        const Row &one = rows_[size_t(i)], &two = rows_[size_t(i) + 1];
+        const double t = k - i, in = std::max(0.0, std::min(1.0, t)), at = in * lifts;
+        const int part = std::min(lifts - 1, int(at));
+        const Lift &l = one.missing[size_t(part)], &m = part + 1 < lifts ? one.missing[size_t(part) + 1] : two.missing[0];
+        const Lift low{l.up + (m.up - l.up) * (at - part), l.lean + (m.lean - l.lean) * (at - part)};
+        const Vec3 mid = one.rest + (two.rest - one.rest) * t, off = p - mid - Vec3{0, 0, low.at(p.y - mid.y, half_)};
+        const Turned over = Turned::by({one.roll + (two.roll - one.roll) * in, 0, 0});
+        const auto from = [&](const Row& r) { return r.seen + r.turned(mid - r.rest + over(curled(off, r.curl))); };
+        const Vec3 a = from(one), b = from(two);
+        return a + (b - a) * smooth(t);
     }
 
 private:
     static constexpr double deg = 1 / 57.29578, first = -900;
     std::vector<Fold> folds_;
+    std::vector<Heave> heaves_;
+    double half_ = 16;
     std::vector<Vec3> line_;    // the middle of the hill, every `step`
     std::vector<Felt> felt_;    // for the middle of the hill, every metre
     mutable std::vector<Row> rows_;  // the last ones asked for
@@ -158,15 +198,30 @@ private:
     }
     // How much of a move is done, 0 to 1. Something that heavy starts slowly, and it takes longest to settle, so that
     // what the rider is about to reach has all but stopped.
-    static double done(const Fold& f, double rider) {
+    template <class Move> static double done(const Move& f, double rider) {
         const double t = std::max(0.0, std::min(1.0, (rider - f.from) / (f.to - f.from))), u = 1 - std::pow(1 - t, 1.3);
         return u * u * (3 - 2 * u);
     }
     // How the land lies at x for someone at `rider`: rolled, then raised, then turned to where it goes.
     Turned lie(double x, double rider, bool heavy = false) const {
-        double turn = 0, rise = 0, bank = 0;
-        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) { turn += k * f.turn(x); rise += k * f.rise(x); bank += k * f.bank(x); }
-        return Turned::by({0, 0, turn * deg}) * Turned::by({0, -rise * deg, 0}) * Turned::by({-bank * deg, 0, 0});
+        return tipped(x, rider, heavy) * Turned::by({roll(x, rider, heavy), 0, 0});
+    }
+    // The same without the roll, and the roll.
+    Turned tipped(double x, double rider, bool heavy = false) const {
+        double turn = 0, rise = 0;
+        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) { turn += k * f.turn(x); rise += k * f.rise(x); }
+        return Turned::by({0, 0, turn * deg}) * Turned::by({0, -rise * deg, 0});
+    }
+    double roll(double x, double rider, bool heavy = false) const {
+        double bank = 0;
+        for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) bank += k * f.bank(x);
+        return -bank * deg;
+    }
+    // How much of what heaves will make of the snow at x is still to come.
+    Lift missing(double x, double rider) const {
+        Lift all;
+        for (const Heave& h : heaves_) if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
+        return all;
     }
     double curl(double x, double rider) const {
         double all = 0;

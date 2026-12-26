@@ -137,6 +137,21 @@ def blast():
     save('blast', (first + hills + roll + clods) * np.minimum(1, (x[-1] - x) / 0.3), 0.13)
 
 
+def snapped():
+    """A trunk that folds (core/Snaps.h): fibres tearing and one dry crack, the crown rushing over, and a dead stop 0.3 s later with its snow coming down."""
+    x = np.arange(int(1.9 * RATE)) / RATE
+    def crack(at, low, high, fade):
+        t = np.maximum(0, x - at)
+        return (x >= at) * shaped(len(x), band(low, high, 1.5)) * np.exp(-t / fade)
+    split = 1.5 * crack(0.012, 700, 5200, 0.010) + 1.0 * crack(0.030, 260, 1600, 0.035) + 0.6 * crack(0.055, 900, 4200, 0.008) + 0.7 * crack(0.085, 400, 2600, 0.014)
+    groan = np.sin(2 * np.pi * np.cumsum(210 - 380 * np.clip(x, 0, 0.3)) / RATE) * np.sign(np.sin(2 * np.pi * 63 * x)) * np.clip(x / 0.03, 0, 1) * np.clip((0.31 - x) / 0.04, 0, 1)
+    rush = shaped(len(x), band(500, 2600, 1)) * np.clip(x / 0.28, 0, 1) ** 3 * np.exp(-np.maximum(0, x - 0.30) / 0.03)
+    stop = np.maximum(0, x - 0.30)
+    blow = (x >= 0.30) * (np.sin(2 * np.pi * np.cumsum(46 + 60 * np.exp(-stop / 0.03)) / RATE) * np.exp(-stop / 0.12) * 1.6 + shaped(len(x), band(120, 900, 1)) * np.exp(-stop / 0.05))
+    snow = 0.20 * shaped(len(x), band(900, 5000, 1)) * np.clip((x - 0.34) / 0.12, 0, 1) * np.exp(-np.maximum(0, x - 0.46) / 0.32)
+    save('snapped', (split + 0.35 * groan + 0.5 * rush + blow + snow) * np.minimum(1, (x[-1] - x) / 0.2), 0.12)
+
+
 def mountain():
     """The mountain around the ride (core/Ambience.h). All of it lies under the board's sounds."""
     def t(s): return np.arange(int(s * RATE)) / RATE
@@ -327,3 +342,5 @@ rng = np.random.default_rng(37)
 blast()
 rng = np.random.default_rng(41)
 letters()
+rng = np.random.default_rng(43)
+snapped()

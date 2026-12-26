@@ -40,7 +40,7 @@ public:
     Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
 
     // How loud each was since the last hush(), 0 to 1.
-    enum Sound { Flutter, Flump, Call, Bang, SoundCount };
+    enum Sound { Flutter, Flump, Call, Bang, Crack, SoundCount };
     double heard[SoundCount] = {};
     void hush() { for (double& h : heard) h = 0; }
 
@@ -120,6 +120,7 @@ public:
         banged_ = 0;
         if (blasts) std::swap(banged_, blasts->bang);
         heard[Bang] = std::max(heard[Bang], banged_);
+        if (blasts) { heard[Crack] = std::max(heard[Crack], blasts->snaps.crack); blasts->snaps.crack = 0; }
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
         shed(snow, dt);
         startRoller(dt);
@@ -1502,6 +1503,7 @@ private:
                 }
                 continue;
             }
+            if (c.hangs) continue;  // nobody put it there
             const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
             const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
             for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);

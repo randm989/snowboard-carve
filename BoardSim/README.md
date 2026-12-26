@@ -436,7 +436,7 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 
 ## Scenes
 
-Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. `tests/test_scenes.cpp` checks every file there.
+Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. Lines that `Sound/make_voices.py` has recorded are heard: it leaves their lengths and mouths in `data/private/spoken.txt`, which a host gives to `SceneBook::readSpoken`, and then plays `voiceClip` whenever `voiceSerial` changes. The words keep up with the voice, and nobody else on the hill starts talking meanwhile. A line whose words, mood or speaker changed has no recording until that script is run again, and is only written, with the letter sound. `tests/test_scenes.cpp` checks every file there.
 
 ## Dynamite
 
@@ -450,6 +450,28 @@ Missions can have people talking before, during and after, in text boxes with th
 - After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
+
+## Ground that won't lie still
+
+Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`) has each of them, to try and to copy from. The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
+
+| Call | What it does |
+|---|---|
+| `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty |
+| `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 2.7 m high throws a fast rider and lets a slow one soak it up. It takes a slope of 15 degrees, or a rider who stops in a trough stays there |
+| `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
+| `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |
+| `snaps` | A tree that shakes, then folds at the trunk. The stump stays upright, and the crown lies level across the run |
+| `folds`, `heaves` | What the first three are made of, for other shapes |
+
+- Heaves reach `heaveHalf` to each side of the line and come down to nothing over the next 14 m. Two of them may not overlap. `core/Fold.h` works both out, and `Look/fold.hlsl` draws them.
+- `core/Stillness.h` holds the places where loose snow slows to a stop. Anybody can own a list of them. A spot with `own` stops only the snow that the hill threw up, so that what boards throw doesn't fill the air and use up all the grains.
+- A tree's `shake` and `folds` say how long the warning lasts and how fast it goes. The shake looks the same in every level, so that it can be learned. It is down 1.7 s before a rider who keeps their speed gets there (`core/Snaps.h`), and only then is the crown solid. It never comes down on a rider: until they have moved away it is only a picture.
+- The crown is about 6 m long. Leave a way past its tip that doesn't start inside a turn: right after the corkscrew half the scripted riders hit it.
+- A tree that folds is always a full-grown fir, with no lights on. `Look/snap.hlsl` bends it, and takes off the boughs next to the hinge so that the bare trunk shows. Its shadow stays as it was.
+- With friends, everything has gone off and every tree lies already, as with dynamite.
+
+`tests/test_restless.cpp` checks all of that and rides the run.
 
 ## Saved spots
 

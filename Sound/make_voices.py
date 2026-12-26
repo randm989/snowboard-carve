@@ -1,12 +1,19 @@
-# Records the lines in BoardSim/core/VoiceLines.h with ElevenLabs text to speech. The recordings may be used in
-# the game but not handed out as loose files, so they go to SourceArt/Sound/Voices, which git ignores.
+# Records what people say with ElevenLabs text to speech: the lines in BoardSim/core/VoiceLines.h, called out on the hill,
+# and every line of the scenes in BoardSim/data/scenes. The recordings may be used in the game but not handed out as
+# loose files, so they go to SourceArt/Sound/Voices, which git ignores.
 # Only the lines without a recording are made. Needs nothing but Python, and the key in ELEVENLABS_API_KEY:
-#   python Sound/make_voices.py                   says what is missing and what it would cost, and makes nothing
+#   python Sound/make_voices.py                   says what is missing and what it would cost at most, and makes nothing
 #   python Sound/make_voices.py --make 12         makes the first 12, spread over everybody, to listen to
 #   python Sound/make_voices.py --make            makes all that are missing
-#   python Sound/make_voices.py --make --again keen_a_fell_1 showy_b_up_1      makes these afresh, another take
+#   python Sound/make_voices.py --make --again keen_a_fell_1 say_walt_1f0c22ab      makes these afresh, another take
+# A scene is recorded as one conversation, so that people answer each other, and then cut into its lines. A line's file is
+# named after who says it, the mood and the words (Scene::Beat::clip), so a changed line has no recording until this is run
+# again, and a line that only moved keeps its own. How long each is and when the mouth is open goes to
+# BoardSim/data/private/spoken.txt, which the game reads.
 import array
+import base64
 import concurrent.futures
+import glob
 import json
 import math
 import os
@@ -22,16 +29,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "SourceArt", "Sound", "Voices")
 API = os.environ.get("ELEVENLABS_URL", "https://api.elevenlabs.io")
 RATE = 24000
-# Two people for each manner, a and b. These are ElevenLabs' default voices, which it takes away on 31 December 2026:
-# lines written after that need other voices, and then that person's lines should all be made again.
-CAST = {
-    "keen": [("Liam", "TX3LPaxmHKxFdv7VOQHJ"), ("Jessica", "cgSgspJ2msm6clMCkdW9")],
-    "mellow": [("Bill", "pqHfZKP75CvOlQylNhV4"), ("Matilda", "XrExE9yKIg1WjnnlVkGX")],
-    "worrier": [("Eric", "cjVigY5qzO86Huf0OWal"), ("Lily", "pFZP5JQG7iQjIQuC4Bku")],
-    "learner": [("Will", "bIHbv24MWmeRgasZH58o"), ("Sarah", "EXAVITQu4vr4xnSDxMaL")],
-    "showy": [("Charlie", "IKne3meq5aSn9XLyUdCD"), ("Laura", "FGY2WhTYpPnrIDTdsKH5")],
-    "teacher": [("Chris", "iP95p4xoKVk53GoZ742B"), ("Alice", "Xb7hH8MSUJpSbSDYk0k2")],
+SCENES = os.path.join(HERE, "..", "BoardSim", "data", "scenes")
+SPOKEN = os.path.join(HERE, "..", "BoardSim", "data", "private", "spoken.txt")
+MOUTHS = 12  # times a second, as in Scenes.h
+# From the Voice Library, all with two years' notice before one may go. Who talks in the scenes:
+PEOPLE = {
+    "Walt": "Q4oILuo4P8VeXtE6FMLI", "Rook": "6IwYbsNENZgAB1dtBZDp", "Isa": "54Cze5LrTSyLgbO6Fhlc", "Bram": "mrQhZWGbb2k9qWJb5qeA",
+    "Pip": "n7Wi4g1bhpw4Bs8HK5ph", "Sam": "yM93hbw8Qtvdma2wCnJG", "Patrol": "DMyrgzQFny3JI1Y1paM5",
 }
+# Two people for each manner, a and b. Those with a name call out in their own voice: List.h gives each of them this manner and place.
+CAST = {
+    "keen": [PEOPLE["Rook"], "BZgkqPqms7Kj9ulSkVzn"],
+    "mellow": [PEOPLE["Walt"], "kdnRe2koJdOK4Ovxn2DI"],
+    "worrier": [PEOPLE["Bram"], PEOPLE["Sam"]],
+    "learner": ["4e32WqNVWRquDa1OcRYZ", PEOPLE["Pip"]],
+    "showy": ["rHWSYoq8UlV0YIBKMryp", PEOPLE["Isa"]],
+    "teacher": ["Cz0K1kOv9tD8l0b5Qu53", "MnUw1cSnpiLoLhpd3Hqp"],
+}
+MOODS = {"happy": "cheerful", "grin": "mischievous", "annoyed": "annoyed", "worried": "nervous", "wry": "dry, amused"}
 
 
 def lines():
@@ -40,17 +55,41 @@ def lines():
     for manner, say, how, words in re.findall(r'\{Manner::(\w+), Say::(\w+), Feel::\w+, "([^"]*)", "([^"]*)"\}', text):
         manner, say = manner.lower(), say.lower()
         n = count[manner, say] = count.get((manner, say), 0) + 1
-        for who, (_, voice) in zip("ab", CAST[manner]):
+        for who, voice in zip("ab", CAST[manner]):
             made.append((f"{manner}_{who}_{say}_{n}", voice, f"[{how}] {words}"))
     return made
 
 
-def ask(voice, text, seed):
-    body = json.dumps({"text": text, "model_id": "eleven_v3", "language_code": "en", "seed": seed, "voice_settings": {"stability": 0.5}}).encode()
+def clip(who, mood, words):
+    h = 2166136261
+    for c in f"{who}|{mood}|{words}".encode():
+        h = (h ^ c) * 16777619 & 0xFFFFFFFF
+    return f"say_{who.lower()}_{h:08x}"
+
+
+def talks():
+    """Every scene as a list of (file name, voice, words with how they are said)."""
+    made = []
+    for path in sorted(glob.glob(os.path.join(SCENES, "*.scene"))):
+        for row in open(path, encoding="utf-8"):
+            if row.startswith("scene "):
+                made.append([])
+            said = re.match(r"(\w+)(?: \((\w+)\))?: (.*\S)", row)
+            if not said:
+                continue
+            who, mood, words = said[1], said[2] or "", said[3]
+            if who not in PEOPLE:
+                sys.exit(f"{os.path.basename(path)}: {who} has no voice in PEOPLE yet")
+            made[-1].append((clip(who, mood, words), PEOPLE[who], (f"[{MOODS.get(mood, mood)}] " if mood else "") + words))
+    return [t for t in made if t]
+
+
+def ask(path, body):
+    body = json.dumps(dict(body, model_id="eleven_v4", language_code="en")).encode()
     for wait in (2, 5, 15, 40, None):
-        request = urllib.request.Request(f"{API}/v1/text-to-speech/{voice}?output_format=pcm_{RATE}", body, {"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
+        request = urllib.request.Request(f"{API}/v1/{path}?output_format=pcm_{RATE}", body, {"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(request, timeout=120) as answer:
+            with urllib.request.urlopen(request, timeout=240) as answer:
                 return answer.read()
         except urllib.error.HTTPError as e:
             if wait is None or e.code not in (429, 500, 502, 503):
@@ -83,11 +122,30 @@ def tidy(raw):
     return out
 
 
-def make(job, again):
-    name, voice, text = job
+def radio(s):
+    """The same words out of a small loudspeaker: neither lows nor highs, a little torn, as loud as before."""
+    def loud(x):
+        return math.sqrt(sum(v * v for v in x) / len(x)) or 1.0
+
+    was = loud(s)
+    x = [v / was for v in s]
+    for hertz, high in ((450, True), (450, True), (2600, False), (2600, False)):
+        k, low, out = 1 - math.exp(-2 * math.pi * hertz / RATE), 0.0, []
+        for v in x:
+            low += k * (v - low)
+            out.append(v - low if high else low)
+        x = out
+    size = loud(x)
+    x = [math.tanh(1.2 * v / size) for v in x]
+    size = was / loud(x)
+    return array.array("h", (max(-29000, min(29000, int(v * size))) for v in x))
+
+
+def keep(name, s):
+    if name.startswith("say_patrol_"):
+        s = radio(s)  # who is only ever heard over the radio
     # Written under another name first, so that a run cut short leaves no half files.
     path = os.path.join(OUT, name + ".wav")
-    s = tidy(ask(voice, text, random.randrange(1 << 31) if again else 7))
     with wave.open(path + ".part", "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)
@@ -97,32 +155,78 @@ def make(job, again):
     return len(s) / RATE
 
 
+def make(job, again):
+    name, voice, text = job
+    seed = random.randrange(1 << 31) if again else 7
+    return [(name, text, keep(name, tidy(ask(f"text-to-speech/{voice}", {"text": text, "seed": seed, "voice_settings": {"stability": 0.5}}))))]
+
+
+def talk(lines, wanted, again):
+    """Records a whole scene and keeps the lines that are wanted."""
+    body = {"inputs": [{"text": text, "voice_id": voice} for _, voice, text in lines], "seed": random.randrange(1 << 31) if again else 7}
+    answer = json.loads(ask("text-to-dialogue/with-timestamps", body))
+    raw, spans = base64.b64decode(answer["audio_base64"]), {}
+    for part in answer["voice_segments"]:
+        i = part["dialogue_input_index"]
+        first, last = spans.get(i, (1e9, 0))
+        spans[i] = (min(first, part["start_time_seconds"]), max(last, part["end_time_seconds"]))
+    made = []
+    for i, (name, _, text) in enumerate(lines):
+        if name in wanted:
+            made.append((name, text, keep(name, tidy(raw[int(spans[i][0] * RATE) * 2 : int(spans[i][1] * RATE) * 2]))))
+    return made
+
+
+def mouths(path):
+    """How long a recording is, and for each twelfth of a second whether the mouth is open."""
+    with wave.open(path) as f:
+        s = array.array("h", f.readframes(f.getnframes()))
+    if sys.byteorder == "big":
+        s.byteswap()
+    step = RATE // MOUTHS
+    loud = [math.sqrt(sum(v * v for v in s[i : i + step]) / len(s[i : i + step])) for i in range(0, len(s), step)]
+    top, shape = max(loud), ""
+    for i, v in enumerate(loud):
+        near = loud[max(0, i - 2) : i + 3]
+        shape += "1" if v > 0.15 * top and v > 0.95 * sum(near) / len(near) else "0"
+    return len(s) / RATE, shape
+
+
 def main():
     args = sys.argv[1:]
     again = args[args.index("--again") + 1 :] if "--again" in args else []
-    every = lines()
-    unknown = set(again) - {j[0] for j in every}
-    if unknown:
-        sys.exit("no such line: " + ", ".join(sorted(unknown)))
-    jobs = [j for j in every if (j[0] in again if again else not os.path.exists(os.path.join(OUT, j[0] + ".wav")))]
+    every, scenes = lines(), talks()
+    known = {j[0] for j in every} | {j[0] for t in scenes for j in t}
+    if set(again) - known:
+        sys.exit("no such line: " + ", ".join(sorted(set(again) - known)))
+    missing = set(again) or {n for n in known if not os.path.exists(os.path.join(OUT, n + ".wav"))}
+    jobs = [j for j in every if j[0] in missing]
+    told = [t for t in scenes if any(j[0] in missing for j in t)]
     limit = next((int(a) for a in args if a.isdigit()), 0)
     if limit:
-        jobs = jobs[:: max(1, len(jobs) // limit - 1) | 1][:limit]
-    print(f"{len(every)} recordings in all, {len(jobs)} to make, about {sum(len(j[2]) for j in jobs)} credits")
-    if "--make" not in args or not jobs:
+        jobs, told = jobs[:: max(1, len(jobs) // limit - 1) | 1][:limit], []
+    print(f"{len(known)} recordings in all, {len(missing)} missing, about {sum(len(j[2]) for j in jobs) + sum(len(j[2]) for t in told for j in t)} credits at most, more for a voice that costs double")
+    if "--make" not in args:
         return
     if not os.environ.get("ELEVENLABS_API_KEY"):
         sys.exit("ELEVENLABS_API_KEY is not set")
     os.makedirs(OUT, exist_ok=True)
     failed = 0
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        for job, done in [(j, pool.submit(make, j, bool(again))) for j in jobs]:
+        work = [(t[0][0], pool.submit(talk, t, missing, bool(again))) for t in told] + [(j[0], pool.submit(make, j, bool(again))) for j in jobs]
+        for name, done in work:
             try:
-                seconds = done.result()
-                print(f"{job[0]:22} {seconds:4.1f} s  {'LONG, listen to it  ' if seconds > 1.5 + 0.11 * len(job[2].split('] ')[1]) else ''}{job[2]}", flush=True)
+                for name, text, seconds in done.result():
+                    print(f"{name:22} {seconds:4.1f} s  {'LONG, listen to it  ' if seconds > 1.5 + 0.11 * len(text.split('] ')[-1]) else ''}{text}", flush=True)
             except Exception as e:
                 failed += 1
-                print(f"{job[0]:22} FAILED {e}", flush=True)
+                print(f"{name:22} FAILED {e}", flush=True)
+    os.makedirs(os.path.dirname(SPOKEN), exist_ok=True)
+    with open(SPOKEN, "w", newline="\n") as f:
+        for name in sorted({j[0] for t in scenes for j in t}):
+            if os.path.exists(os.path.join(OUT, name + ".wav")):
+                seconds, shape = mouths(os.path.join(OUT, name + ".wav"))
+                f.write(f"{name} {seconds:.2f} {shape}\n")
     sys.exit(f"{failed} failed. Run it again for those." if failed else 0)
 
 

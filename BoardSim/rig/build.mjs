@@ -8,6 +8,8 @@ import { build } from 'esbuild';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const [wasm, models, out, film] = process.argv.slice(2), here = p => fileURLToPath(new URL(p, import.meta.url));
+// Of the lines in scenes, those that this page can play.
+const spoken = () => { const f = here('../data/private/spoken.txt'), kept = process.env.VOICES && existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(l => ['.wav', '.mp3'].some(e => existsSync(`${process.env.VOICES}/${l.split(' ')[0]}${e}`))) : []; return kept.length ? [['spoken', kept.join('\n')]] : []; };
 const made = { wasm: () => `export default "${readFileSync(wasm).toString('base64')}"`, models: () => `export default ${readFileSync(models, 'utf8')}`,
   film: () => `export default "${film ? `data:video/${film.split('.').pop()};base64,` + readFileSync(film).toString('base64') : ''}"`,
   kept: () => { // the models that are not in this repository, in the order of Models::files
@@ -18,7 +20,7 @@ const made = { wasm: () => `export default "${readFileSync(wasm).toString('base6
   paintings: () => { // for the menus, by name; the ones that are not in this repository come last and win
     const files = ['../data/menu/', '../data/private/menu/'].filter(d => existsSync(here(d))).flatMap(d => readdirSync(here(d)).filter(f => f.endsWith('.png')).map(f => [f.slice(0, -4), 'data:image/png;base64,' + readFileSync(here(d + f)).toString('base64')]));
     return `export default ${JSON.stringify(Object.fromEntries(files))}`; },
-  scenes: () => { const at = here('../data/scenes/'); return `export default ${JSON.stringify(readdirSync(at).filter(f => /\.(txt|scene)$/.test(f)).sort((a, b) => (b === 'cast.txt') - (a === 'cast.txt')).map(f => [f.replace(/\.\w+$/, ''), readFileSync(at + f, 'utf8')]))}`; }, // the cast first
+  scenes: () => { const at = here('../data/scenes/'); return `export default ${JSON.stringify(readdirSync(at).filter(f => /\.(txt|scene)$/.test(f)).sort((a, b) => (b === 'cast.txt') - (a === 'cast.txt')).map(f => [f.replace(/\.\w+$/, ''), readFileSync(at + f, 'utf8')]).concat(spoken()))}`; }, // the cast first
   mountain: () => `export default "${readFileSync(process.env.MOUNTAIN ?? here('../data/mountain.bin')).toString('base64')}"` };
 const r = await build({ entryPoints: [here('main.js')], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, loader: { '.png': 'dataurl', '.wav': 'dataurl', '.hlsl': 'text' }, nodePaths: (process.env.NODE_PATH ?? '').split(':').filter(Boolean),
   plugins: [{ name: 'painted', setup(b) { b.onResolve({ filter: /Look\/(splats|bristles)\.png$/ }, a => { const f = here('../data/private/' + a.path.split('/').pop()); return existsSync(f) ? { path: f } : null; }); } }, { name: 'picked', setup(b) { b.onResolve({ filter: /Sound\/\w+\.wav$/ }, a => { const f = `${process.env.SOUNDS ?? ''}/${a.path.split('/').pop()}`; return process.env.SOUNDS && existsSync(f) ? { path: f } : null; }); } }, { name: 'made', setup(b) { b.onResolve({ filter: /^(wasm|models|mountain|film|kept|voices|tunes|paintings|scenes)$/ }, a => ({ path: a.path, namespace: 'made' })); b.onLoad({ filter: /.*/, namespace: 'made' }, a => ({ contents: made[a.path]() })); } }] });

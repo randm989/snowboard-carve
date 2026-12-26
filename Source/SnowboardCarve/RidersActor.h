@@ -57,6 +57,8 @@ public:
 	std::vector<board::Other> GetNearby(const board::Company* Friends) const { return board::nearby(Riders.Get(), Friends); }
 	/** What the other people are saying, for the ears. */
 	const board::Voices& GetVoices() const { return Voices; }
+	/** Once a frame while somebody in a scene talks aloud, so that nobody else starts. */
+	void GiveWay() { Voices.giveWay(); }
 	/** For a mission, which brings people of its own. Null before the first course. */
 	board::Riders* GetPeople() { return Riders.Get(); }
 

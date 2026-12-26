@@ -1113,7 +1113,7 @@ public:
         for (const Feature& f : course.features) {
             if (f.kind != Feature::Trunk) continue;
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-            const TrunkLook look = lookOfTrunk(++i);
+            const TrunkLook look = lookOfTrunk(++i, f);
             trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), look.size, look.kind});
         }
     }
