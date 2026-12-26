@@ -17,7 +17,7 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok_ = (c); if (!ok_) ++failed; std::printf("%s  ", ok_ ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120;
 
-struct Outcome { bool passed = false, slowed = false, mateSlowed = false, seen = false, apart = false; int runs = 0, falls = 0, stars = 0, mate = 0; double time = 0, fastest = 0, longest = 0; std::string left; };
+struct Outcome { bool passed = false, slowed = false, mateSlowed = false, seen = false, apart = false; int runs = 0, falls = 0, stars = 0, mate = 0, stray = 0; double time = 0, fastest = 0, longest = 0; std::string left; };
 
 // `asleep`: how many runs they only glide down before they try anything. `two`: somebody else plays the partner, and learns as slowly as that.
 static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool trace = false, int asleep = 0, int two = -1) {
@@ -70,6 +70,7 @@ static Outcome ride(int level, bool goofy, unsigned seed, double shaky, bool tra
     for (; i < 600 * 120 && !m.view().passed; ++i) {
         if (m.moves()) { place(); if (m.view().passed) break; }
         r.time += DT;
+        r.stray += m.view().chair && !lift.on();
         if (lift.on()) {
             lift.step(me.s, {}, goofy, me.tune, c, DT);
             riders.step(me.s, me.tune, c.sample(me.s.pos.x, me.s.pos.y), snow, DT);
@@ -155,6 +156,7 @@ int main(int argc, char** argv) {
     // Nobody is kept in slow time for not doing what they are asked.
     for (int level = 0; level < Helper::LevelCount; ++level) {
         const Outcome r = ride(level, false, 3, 0.02, false, 1);
+        CHECK(r.stray == 0, "%s: the player never has the ride between the lift and the welcome", Helper::nameOf(level));
         CHECK(r.passed && r.longest < 13, "%s: time goes on by itself for somebody who doesn't do the move, after %.1f s", Helper::nameOf(level), r.longest);
     }
     // Whoever needs another run gets one, with what they know already behind them.
