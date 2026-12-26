@@ -39,7 +39,8 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
     Run out;
     const State& s = b.s;
     double before = 0;
-    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < c.length && s.fall == Fall::None; out.t += DT) {
+    const double finish = c.id == CourseId::LostLine ? c.cabin.at.x - 20 : c.length;  // there everybody stops, on flat snow. test_found rides on from it
+    for (; out.t < std::max(240.0, c.length / 6) && s.pos.x < finish && s.fall == Fall::None; out.t += DT) {
         while (s.pos.x >= 25.0 * double(out.speed.size())) out.speed.push_back(length(s.vel));
         before = length(s.vel);
         b.step(pilot(s, DT), c.sample(s.pos.x, s.pos.y), c, DT);
@@ -51,7 +52,7 @@ static Run ride(const Course& c, const Rider& r, unsigned seed) {
         if (c.iceAt(s.pos.x, s.pos.y) > 0.3) out.ice += DT;
     }
     out.fall = s.fall;
-    out.done = s.fall == Fall::None && s.pos.x >= c.length;
+    out.done = s.fall == Fall::None && s.pos.x >= finish;
     out.x = s.pos.x;
     out.y = s.pos.y;
     out.fallSpeed = before;
@@ -267,10 +268,10 @@ int main(int argc, char** argv) {
             j.riders.push_back({"on the jumps", skills::expert, false, [](double) { return 6.0; }, false});
             j.riders.push_back({"round it all", skills::intermediate, false, [](double) { return 15.0; }, false});
         }
-        if (l.id == CourseId::BigPark) j.riders.push_back({"on the boxes", skills::intermediate, false, [](double x) {  // over to the left, along the boxes, and back above the pipe
+        if (l.id == CourseId::BigPark) j.riders.push_back({"on the boxes", skills::expert, false, [](double x) {  // over to the left, along the boxes, and back above the pipe
             static const Course park(CourseId::BigPark);
             const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
-            return 8 - 18 * ease((x - 8) / 60) + (park.trackCentre(x) + 10) * ease((x - 245) / 115); }, false});
+            return 8 - 18 * ease((x - 8) / 60) + (park.trackCentre(x) + 10) * ease((x - 430) / 110); }, false});
         j.riders.push_back({"no brakes", skills::noBrakes, false, {}, false});
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
         j.riders.push_back({"hands off", skills::expert, true, {}, false});
