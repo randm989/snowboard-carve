@@ -5,6 +5,10 @@
 // ride is going, so that direction stands for the screen. Unlike the camera itself it does not lag
 // behind a turn, so a stick held to the side through a clean carve stays a lean to the side.
 //
+// While the jump button is held on the snow, the same stick winds up the shoulders instead: the right thumb is on the
+// button, so only the left one is free. The lean stays where it was when the button went down, and what the stick was
+// already leaning is not taken for a wind-up.
+//
 //     stick.reset(downhill);                     when a ride starts
 //     Input in = stick.aim(asked, sim.s, dead, dt);   each step; asked.lean and asked.fore are the stick, right and up
 #pragma once
@@ -56,11 +60,14 @@ public:
         way_ = k > 1e-6 ? Vec3{facing.x / k, facing.y / k, 0} : Vec3{1, 0, 0};
         quarter_ = 0;
         turned_ = true;
+        letGo();
+        leant_ = {};
     }
 
     // `dead` is how much weight toward the nose or tail is ignored, so that leaning to the side does not shift it by accident.
     Input aim(Input asked, const State& s, double dead, double dt) {
         follow(s, dt);
+        windUp(asked, s, dt);
         if (onScreen) {
             const Vec3 ahead = unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
             const Vec3 lead = s.heading * double(s.travel);
@@ -95,6 +102,43 @@ private:
     Vec3 way_{1, 0, 0};
     int quarter_ = 0;      // of a turn to the right that the nose lies from the top of the screen
     bool turned_ = true;   // the quarter is to be found afresh
+
+    // The jump. Everything here is the stick itself, before it is turned to the board.
+    struct Push { double lean = 0, fore = 0; };
+    Push leant_;           // the lean a moment ago, so that a stick pushed just before the button still winds up
+    Push held_;            // the lean that is kept while the button is down
+    Push used_;            // what the stick was pushed for winding up. It is no lean until it comes back
+    double before_ = 0;    // how far the stick was over already when the button went down
+    double off_ = 0;       // s since the board last touched the snow
+    bool pressed_ = false;
+    static constexpr double moment = 0.15, bump = 0.25, handsBack = 0.4;  // s
+
+    void letGo() { held_ = used_ = {}; before_ = off_ = 0; pressed_ = false; }
+    static double less(double v, double most) { return std::copysign(std::min(std::fabs(v), std::fabs(most)), v); }
+    static double unused(double used, double now) { return used * now <= 0 ? 0 : less(used, now); }
+
+    void windUp(Input& in, const State& s, double dt) {
+        if (s.fall != Fall::None) { letGo(); leant_ = {}; return; }
+        off_ = s.airborne ? off_ + dt : 0;
+        if (off_ > bump) pressed_ = false;  // a jump held through the air for the next one starts afresh where it lands
+        if (in.jump && !s.airborne) {
+            if (!pressed_) { held_ = leant_; before_ = feet(held_.lean, held_.fore).twist; }
+            pressed_ = true;
+            const double now = feet(in.lean, in.fore).twist;
+            before_ = unused(before_, now);
+            in.twist = clamp(in.twist + (now - before_) / std::max(1 - std::fabs(before_), 0.05));
+            used_ = {in.lean - held_.lean, in.fore - held_.fore};
+            in.lean = held_.lean; in.fore = held_.fore;
+            return;
+        }
+        if (!in.jump) pressed_ = false;
+        // The thumb is still over from winding up, which must not throw the rider that way. Back on the snow it soon counts again.
+        const double fades = s.airborne || s.coil > 0 ? 1 : std::exp(-dt / handsBack);
+        used_ = {unused(used_.lean, in.lean) * fades, unused(used_.fore, in.fore) * fades};
+        in.lean -= used_.lean; in.fore -= used_.fore;
+        const double k = 1 - std::exp(-dt / moment);
+        leant_.lean += (in.lean - leant_.lean) * k; leant_.fore += (in.fore - leant_.fore) * k;
+    }
 
     static double clamp(double v) { return std::max(-1.0, std::min(1.0, v)); }
     static double past(double v, double dead) { const double much = std::fabs(v); return much > dead ? std::copysign((much - dead) / (1 - dead), v) : 0; }

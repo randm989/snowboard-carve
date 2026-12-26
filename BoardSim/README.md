@@ -39,7 +39,11 @@ The slip angle is the angle between where the board points and where it goes. Be
 
 On the way up something steep (from `wallFrom`, all of it from `wallAll`) the legs aim the push (`aimAlongWall`). Square to a halfpipe wall it would throw the rider far down into the pipe. Instead it is only as much away from the wall as leaves `wallClear` of drift, `wallRise` of what is left goes up, and the board turns in the air so that it points along the way it comes down, nose or tail first, whichever it has time for. Wound up shoulders spin it their own way instead. Without a jump, a rider who comes over the edge still lands on the flat on top.
 
-A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
+A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, landing slide included, and the same turning goes on for longer off a kicker. Winding up right spins left; `Tuning::windBack` turns that round.
+
+**The left stick winds up**, because the right thumb holds the button. While jump is held on the snow, `StickLean` passes the stick's sideways push on as `Input::twist` and keeps the lean and the forward weight where they were at the press. A lean that was already there does not wind anything up; only pushing further, or letting go and pushing again, does. After the jump, a stick still held over does not count as a lean until it comes back, or until the board has been on the snow for a moment. The twist stick, A and D, and Q and E all wind up too. In Beginner nobody winds up.
+
+In all this the physics only sees `Input::twist`. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
 
 ## Hands
 
