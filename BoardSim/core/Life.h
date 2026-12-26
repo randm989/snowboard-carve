@@ -1563,7 +1563,7 @@ private:
             const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
             const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
             const size_t first = mesh.vertices.size();
-            const double low = clamp(off / 7, 0.5, 1), r = b.radius * low;  // not a wall in front of the rider's face
+            const double low = clamp(off / 5, 0.6, 1), r = b.radius * low;  // not a wall in front of the rider's face
             blob({b.x, y, ground(b.x, y) + b.high * low}, {std::cos(turn), std::sin(turn), 0}, up, {r, r * 1.05, r * 0.85}, 1, 0.9, 0, off < 32 && b.radius > 0.7 ? 2 : 1);  // round, like the billows of a painted cloud, and not broken like a lump
             for (size_t i = first; i < mesh.vertices.size(); ++i) {  // white on top whichever way the sun is, or it would be lost against the paper
                 Shape::Vertex& v = mesh.vertices[i];
