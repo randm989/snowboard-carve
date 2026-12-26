@@ -1004,9 +1004,9 @@ private:
         if (settings.view != Settings::Nothing && !tale_.settling() && !night_ && !(m && m->close > 0.2)) drawNames(ride);
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
-        if (settings.view != Settings::Nothing && !carried) drawBleed(ride, learning);
+        if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
-        if (learning && !carried) drawGauge(ride, l, carded && !high_);
+        if (learning && !carried && !night_) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m);
