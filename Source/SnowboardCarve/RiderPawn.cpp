@@ -30,7 +30,6 @@
 #include "OpeningFilm.h"
 #include "RHI.h"
 #include "RideLook.h"
-#include "RideMeasure.h"
 #include "RideSound.h"
 #include "RidersActor.h"
 #include "SceneryActor.h"
@@ -96,8 +95,6 @@ ARiderPawn::ARiderPawn()
 	Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
 	Camera->PostProcessSettings.AutoExposureBias = 0.0f;
 }
-
-ARiderPawn::~ARiderPawn() = default;
 
 void ARiderPawn::BeginPlay()
 {

@@ -16,13 +16,13 @@
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RideFilm.h"
+#include "RideMeasure.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
-class FRideMeasure;
 class SWidget;
 class UCameraComponent;
 class UOpeningFilm;
@@ -51,7 +51,6 @@ class ARiderPawn : public APawn
 
 public:
 	ARiderPawn();
-	virtual ~ARiderPawn() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;

@@ -156,9 +156,9 @@ void FRideMeasure::AddHidden(const TCHAR* Name, const TArray<FName>& Tags)
 			Player->HiddenPrimitiveComponents.Reset();
 			for (const FName& Tag : Tags)
 			{
-				if (bOut)
+				for (UPrimitiveComponent* Piece : bOut ? Find(Tag) : TArray<UPrimitiveComponent*>())
 				{
-					Player->HiddenPrimitiveComponents.Append(Find(Tag));
+					Player->HiddenPrimitiveComponents.Add(Piece);
 				}
 			}
 		}
