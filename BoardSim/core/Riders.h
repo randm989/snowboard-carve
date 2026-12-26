@@ -172,6 +172,7 @@ public:
     void reset(const State& s, bool alone = false) {
         course.swell = {};  // a scene may have been left with the snow up
         course.gem = {};
+        course.cabin.inside = false; course.cabin.real = 0;
         people_.clear();
         leaving_.clear();
         seen_.clear();
@@ -393,7 +394,7 @@ private:
         case CourseId::Wall: return 0.75;
         case CourseId::GoatPath: case CourseId::Knuckles: return 0.85;
         case CourseId::Keyhole: return 0.95;
-        case CourseId::TreeRun: return 0.85;
+        case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -403,7 +404,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::LostLine: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove

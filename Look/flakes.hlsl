@@ -14,8 +14,9 @@ float3 FlakeFrom(float id, float3 eye, float seconds)
 	return (frac(seed + (fall * seconds + sway - eye) / box) - 0.5) * box;
 }
 
-// How it moves past the eye, for its streak: metres a second.
-float3 FlakeDrift(float id, float3 eyeSpeed) { return float3(-0.5, 0.9, -1.1 - 0.5 * FlakeSeed(id).x) - eyeSpeed; }
+// How it moves past the eye, for its streak: metres a second. pace: how fast time runs for it, 0 to 1. `seconds` above is
+// what that has added up to, so a flake that hangs still is where it stopped.
+float3 FlakeDrift(float id, float3 eyeSpeed, float pace) { return float3(-0.5, 0.9, -1.1 - 0.5 * FlakeSeed(id).x) * pace - eyeSpeed; }
 
 // share: this flake's number over how many there are. Returns width in metres, how much longer than
 // wide, paint (as in ink.hlsl), and opacity.

@@ -2,6 +2,7 @@
 #include "../core/Ambience.h"
 #include "../core/Nearby.h"
 #include "../core/Beckon.h"
+#include "../core/Cabin.h"
 #include "../core/TreeLights.h"
 #include "../core/BoardSim.h"
 #include "../core/Coach.h"
@@ -472,6 +473,23 @@ EXPORT(height) double height(double x, double y) { return course->height(x, y); 
 EXPORT(snowTop) double snowTop(double x, double y) { return course->snowTop(x, y); }
 // Snow that heaves up in a scene: where, how high, and how far it reaches down the hill and across. And how much of that is at a spot.
 EXPORT(swell) const double* swellNow() { const auto& w = course->swell; const double v[] = {w.x, w.y, w.high, w.length, w.width}; std::copy(std::begin(v), std::end(v), out); return out; }
+EXPORT(cabinShape) const double* cabinShape(int i) {
+    const Shape& s = i == 0 ? cabinRoom() : i == 1 ? cabinOutside() : gemMesh();
+    out[0] = double(s.vertices.size()); out[1] = double(s.indices.size()); out[2] = double(size_t(s.vertices.data())); out[3] = double(size_t(s.indices.data()));
+    return out;
+}
+// Where the cabin and the stone are and how they are: see rig/cabin.js. Then who stands near it, six times feet and height.
+EXPORT(cabin) const double* cabinNow() {
+    const Cabin& c = course->cabin; const Gem& g = course->gem; const Vec3 top = c.top();
+    const double v[] = {double(c.there), c.at.x, c.at.y, c.at.z, c.yaw, double(c.inside), c.real, top.x, top.y, top.z, g.at.x, g.at.y, g.at.z, double(g.shown), g.glow, g.real, g.turned};
+    std::fill(out, out + 41, 0.0);
+    std::copy(std::begin(v), std::end(v), out);
+    const std::vector<Vec4> near = shadowsBy(g, sim.s.pos, *riders);
+    for (size_t i = 0; i < near.size(); ++i) { double* to = out + 17 + 4 * i; to[0] = near[i].x; to[1] = near[i].y; to[2] = near[i].z; to[3] = near[i].w; }
+    return out;
+}
+EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.real = real; g.turned = 0.3; }  // for pictures
+EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.pace({x, y, z}); }  // how fast the snow's time goes there
 EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }

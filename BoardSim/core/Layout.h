@@ -249,6 +249,9 @@ struct Layout {
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
+    struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
+
+    bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

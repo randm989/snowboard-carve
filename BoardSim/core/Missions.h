@@ -161,6 +161,7 @@ public:
         if (staged()) gather(ran); else falls_ = 0;
         course.swell = {};
         course.gem = {};
+        course.cabin.inside = false; course.cabin.real = 0;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
         for (const Cast& c : mission_.cast) {
             if (c.does == Cast::Learns && (duo || stage_ == Chair)) { ids_.push_back(-1); continue; }  // played by somebody, or sits in it, and the host draws them

@@ -27,6 +27,7 @@ public:
     // The trees with lights on, where they stand. Always the same ones.
     static std::vector<TreePlace> hang(const Course& course, const Scenery& around) {
         std::vector<TreePlace> lit;
+        if (course.remote()) return lit;
         if (course.mountain) { onMountain(*course.mountain, lit); return single(lit); }
         for (const TreePlace& t : around.trees) if (chosen(t.x, t.y)) lit.push_back(t);
         const auto pick = [&](double middle, double span, int most, const auto& out) {
