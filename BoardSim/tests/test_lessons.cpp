@@ -236,7 +236,7 @@ struct Beginner {
             if (!down) down = left < sees && left > usualGap + 1; else if (left < usualGap || left > sees + 5) down = false;
         } else if (!down) { if (rest <= 0 && s.coil <= 0) down = true, held = 0; }
         else if ((held += dt) > usualHold + (spin && has(fixing, "Wind up more") ? 0.3 : 0)) down = false, rest = 1.5;
-        in.jump = down; in.twist = down && spin ? key(saying, "[Q]", "[E]") * 0.95 : 0;
+        in.jump = down; if (spin) in.lean = down ? key(saying, "[A]", "[D]") * 0.95 : 0;
     }
     void learn(Fault f) {
         if (f == Fault::HalfSpin) usualHold += 0.3;

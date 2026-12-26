@@ -801,6 +801,8 @@ protected:  // School.h teaches with the same eyes and words
             const StickLean::Way to = hand.across(way, travel_);
             return std::string("lean ") + StickLean::word(to) + " [" + (device == Device::Keyboard ? StickLean::key(to) : "left stick") + "]"; };
         const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 1 : 0] + "]"; };
+        // Always on the left stick, as the right thumb holds the jump. Said the other way round where all of it is swapped below.
+        const auto wind = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + (device == Device::Keyboard ? way > 0 ? "D" : "A" : hand.swapped ? "right stick" : "left stick") + "]"; };
         const auto fore = [&](bool back) { 
             const StickLean::Way to = hand.along(back, travel_);
             return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
@@ -822,7 +824,7 @@ protected:  // School.h teaches with the same eyes and words
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
                              : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "rear" ? feet(true) : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
-                             : word == "wind" ? twist(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
+                             : word == "wind" ? wind(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;

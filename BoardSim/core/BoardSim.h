@@ -36,7 +36,7 @@ struct Input {
     // Regular riders have heels on the left and toes on the right; goofy is the reverse.
     double left = 0;   // left trigger
     double right = 0;  // right trigger
-    double twist = 0;  // right stick, -1..1: hips and shoulders turning the board under the rider
+    double twist = 0;  // right stick, -1..1: hips and shoulders turning the board under the rider. The left one while jump is held, see StickLean.h
     double fore = 0;   // left stick up and down, -1..1: 1 leans over the end that leads, -1 sits back from it
     bool jump = false; // held, the rider gets down for a jump and a twist winds up the body; let go, both come undone
     double feet = 0;   // right stick up and down, -1..1: 1 presses the foot at the leading end down and lifts the other, -1 the reverse

@@ -412,7 +412,7 @@ if (asked('getup')) for (const pad of [false, true]) {
 // The lesson on jumping: a hop, one over a painted line, and half a turn.
 if (asked('hop')) for (const pad of [false, true]) {
   const name = pad ? 'pad' : 'keys', page = await open({ hash: '&lesson=22' });
-  const set = async (on, twist) => { if (pad) await page.evaluate(([on, twist]) => rig.pad({ press: on ? [0] : [], twist: on ? twist : 0 }), [on, twist]); else for (const key of twist ? ['Space', 'q'] : ['Space']) await page.keyboard[on ? 'down' : 'up'](key); };
+  const set = async (on, twist) => { if (pad) await page.evaluate(([on, twist]) => rig.pad({ press: on ? [0] : [], lean: on ? twist : 0 }), [on, twist]); else for (const key of twist ? ['Space', 'a'] : ['Space']) await page.keyboard[on ? 'down' : 'up'](key); };
   const hop = async (frames, twist = 0, picture) => { await set(true, twist); await step(page, frames); if (picture) await shot(page, `${picture}-${name}`); await set(false, twist); return step(page, 1); };
   let s = await step(page, 30); await shot(page, `hop-1-${name}`);
   await hop(30); s = await step(page, 12); check(s.airborne, `${name}: letting go hops`); s = await step(page, 45); check(s.lesson.step === 1, `${name}: which is the first step`);
