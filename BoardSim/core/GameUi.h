@@ -176,6 +176,8 @@ public:
     bool paused() const { return (screen_ != Ride && !live()) || coming_ > 0; }
     // A scene is on that the ride goes on under. The mission has the player's hands then.
     bool live() const { return screen_ == Telling && tale_.on() && tale_.scene()->live; }
+    // For Missions::act: empty without a live scene, "on" until the first `act` in one, then the word of the last.
+    std::string act() const { return !live() ? "" : tale_.act().empty() ? "on" : tale_.act(); }
     // The rider is getting ready for a jump, for Input::jump. A press that chose something in a menu does not count.
     bool jumping() const { return screen_ == Ride && jump_; }
     // How much of what the player does the rider gets, 0 to 1: nothing while a scene hands over to the ride. Hosts multiply by it.
@@ -233,7 +235,7 @@ public:
         if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
         if (const board::MissionView* m = mission(ride)) {
             for (const auto& p : m->people) s.figures.push_back({p.name, p.pos, p.vel});
-            if (m->mission && m->mission->outing) s.figures.push_back({"spot", m->spot, {}});
+            if (m->mission && !m->mission->cues.empty()) s.figures.push_back({"spot", m->spot, {}});
         }
         return s;
     }
@@ -509,7 +511,9 @@ private:
         return {(lesson_ + 1) % int(board::Lessons::Count)};
     }
     Way afterLevel() const {
-        const board::Level& next = board::levels[(place() + 1) % board::levelCount];
+        int after = place();
+        do after = (after + 1) % board::levelCount; while (board::levels[after].story);
+        const board::Level& next = board::levels[after];
         const int course = int(next.id) + 1;
         // Nobody can guess how to slide sideways, and the second level is all about it.
         if (alone() && settings.level == board::Helper::Expert && next.id == board::CourseId::FallingLeaf && stars(board::Lessons::HeelSlide) == 0 && record("time.", next.key) <= 0) return {board::Lessons::HeelSlide, 0, course};
@@ -548,7 +552,7 @@ private:
         const board::Mountain& m = board::theMountain();
         const auto drops = m.drops();
         const bool host = alone() || !friends_.guest();  // in company the host picks the hill
-        const auto levels = [&](bool open) { for (int i = 0; i < board::levelCount; ++i) if (host && board::levels[i].id != board::CourseId::Mountain && (board::levels[i].rating == board::Rating::Open) == open) all.push_back({i, board::levels[i].name, board::levels[i].rating}); };
+        const auto levels = [&](bool open) { for (int i = 0; i < board::levelCount; ++i) if (host && board::levels[i].id != board::CourseId::Mountain && !board::levels[i].story && (board::levels[i].rating == board::Rating::Open) == open) all.push_back({i, board::levels[i].name, board::levels[i].rating}); };
         levels(false);
         for (size_t i = 0; i < drops.size(); ++i) {
             const int t = drops[i].trail;

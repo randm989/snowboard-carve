@@ -1105,6 +1105,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Missions->school.stick = &LeanAim;
 		Missions->school.level = Ui.control();
 		Missions->school.speaking = Ui.talking();
+		Missions->act = Ui.act();
 		// A player in the middle of a lesson has slower time than everybody else.
 		const double Slow = Missions->slow(), OwnSeconds = Slow * StepSeconds;
 		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it

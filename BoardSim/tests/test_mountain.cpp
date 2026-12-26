@@ -52,7 +52,9 @@ static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
     CHECK(m.places.size() - lines == 72 && lines == 25, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
-    CHECK(m.trails.size() + size_t(levelCount) - 2 <= 50, "%zu runs in the game, and no more than fifty", m.trails.size() + size_t(levelCount) - 2);  // the mountain counts as its runs, and Sidewinder belongs to the story
+    size_t inGame = m.trails.size() - 2;  // the mountain counts as its runs, and Sidewinder belongs to the story
+    for (const Level& l : levels) inGame += !l.story;
+    CHECK(inGame <= 50, "%zu runs in the game, and no more than fifty", inGame);
     double far = 0;
     bool named = true;
     for (size_t i = 0; i < m.places.size(); ++i) {

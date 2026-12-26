@@ -75,6 +75,9 @@ struct Mission {
     // to where the others stand, which the mission rides itself: the snow heaves up under them, both go down, and only they
     // have seen it (see Missions::play). Its scene after should be live.
     bool outing = false;
+    // What its live scenes can ask of it, with a line `act <word>`, and what they can wait for, with `wait <word>`: the first of
+    // `cues` is MissionView::cue at 1, and so on. Whatever carries them out is in Missions.h.
+    std::vector<const char*> acts, cues;
     std::vector<double> stops;    // m down the run, where trails part or there is something to see
 
     // What it takes. Whatever is set has to be done, or not to happen.

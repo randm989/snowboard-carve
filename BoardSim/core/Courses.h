@@ -47,6 +47,7 @@ struct Level {
     const char* note;     // one sentence for a menu
     Layout (*layout)();
     Rating rating;
+    bool story = false;   // only ridden in its mission: no menu names it, so that nothing is given away
 };
 
 // In the order a new rider should meet them.

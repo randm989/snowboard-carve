@@ -149,6 +149,7 @@ inline Mission sidewinderDay() {
     m.from = {6};
     m.speed = 2;
     m.outing = m.story = true;
+    m.cues = {"heave", "down"};
     m.stops = {112, 640, 1338, 2088, 2262};
     m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
