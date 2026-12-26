@@ -136,15 +136,15 @@ public:
 #define ONE(name) use(#name, s.name);
         ONE(airborne) ONE(airTime) ONE(load) ONE(yawRate) ONE(edge) ONE(lean) ONE(leanRate) ONE(leanTarget) ONE(pitch) ONE(pitchRate) ONE(pitchTarget)
         ONE(feet) ONE(press) ONE(upright) ONE(noseSink) ONE(tailSink) ONE(braced) ONE(low) ONE(sideUsual) ONE(coil) ONE(spring) ONE(wind) ONE(spin)
-        ONE(spent) ONE(shifty) ONE(leanGoes) ONE(pitchGoes) ONE(feetGoes) ONE(twistGoes) ONE(shiftyGoes) ONE(twist) ONE(tuck) ONE(armsFore) ONE(armsSide) ONE(overFore) ONE(overSide) ONE(hopped) ONE(spun) ONE(travel)
+        ONE(spent) ONE(shifty) ONE(leanGoes) ONE(pitchGoes) ONE(feetGoes) ONE(twistGoes) ONE(shiftyGoes) ONE(twist) ONE(tuck) ONE(armsFore) ONE(armsSide) ONE(handLeft) ONE(handRight) ONE(handDown) ONE(overFore) ONE(overSide) ONE(hopped) ONE(spun) ONE(travel)
         { int fall = int(s.fall); use("fall", fall); s.fall = Fall(fall); }
         ONE(rising) ONE(grace) ONE(steady) ONE(rut) ONE(sideForce) ONE(balancedLean) ONE(strain) ONE(slip) ONE(dug) ONE(slipAngle) ONE(pile) ONE(skid) ONE(catching)
         ONE(push) ONE(catchImpulse) ONE(sink) ONE(plunge) ONE(lift) ONE(trim) ONE(buried) ONE(nosePush) ONE(foreStrain) ONE(seated) ONE(chair) ONE(seatSide)
 #undef ONE
-        use("in.lean", in.lean); use("in.left", in.left); use("in.right", in.right); use("in.twist", in.twist); use("in.fore", in.fore); use("in.jump", in.jump); use("in.feet", in.feet);
+        use("in.lean", in.lean); use("in.left", in.left); use("in.right", in.right); use("in.twist", in.twist); use("in.fore", in.fore); use("in.jump", in.jump); use("in.feet", in.feet); use("in.handLeft", in.handLeft); use("in.handRight", in.handRight);
         use("ground", ground);
     }
-    static constexpr size_t numbers = 91;  // of them
+    static constexpr size_t numbers = 96;  // of them
 
 private:
     using Row = std::array<float, numbers>;

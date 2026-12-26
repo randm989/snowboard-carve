@@ -233,6 +233,14 @@ public:
     // On hands and knees, and how far each hand, left or right, is off the snow on its way back to the feet, m.
     bool leaning() const { return up_ == Up::Crawling && !doll_.awake; }
     double handUp(int which) const { return upTime_ > fours + 0.88 ? 1 : 0.13 * std::sin(pi * plant_[size_t(which)].swing); }
+    // The tips of the fingers, left or right, and how much of that hand trails in the snow, 0 to 1.
+    Vec3 fingers(int which) const {
+        const Bone hand = which ? HandR : HandL;
+        return pose[size_t(hand)].pos + pose[size_t(hand)].turn * (unit(bones[hand].rest - bones[hand - 1].rest) * 0.09);
+    }
+    double trailing(int which) const { return trail_[size_t(which)] * smooth((0.20 - pose[which ? HandR : HandL].pos.z) / 0.06); }
+    // How much of each hand has hold of the board, 0 to 1.
+    double grabbing(int which) const { return grab_[size_t(which)]; }
     const BoardFlex& boardFlex() const { return flex_; }
     // holdBack has just moved the ride to where the rider gets up, so until the next update `pose` is not where the ride is.
     bool movedOn() const { return up_ == Up::Crawling && upTime_ == 0; }
@@ -247,6 +255,9 @@ private:
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
     double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1, gentle_ = 0, caught_ = 0, elbowsIn_ = 0;
     double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
+    std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
+    double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
+    double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
     double sit_ = 0;  // how far into a chairlift, 0 to 1
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
@@ -474,6 +485,7 @@ private:
             h.z += 0.008 * std::sin(clock_ * 1.7);
             (i ? f.right : f.left) = h;
         }
+        reachOut(f, s, face, look, dt);  // before a fall has its say, which takes the arms over
         // In a slow fall the knees and hips fold toward the snow and both arms reach for it, straight down from the shoulders or behind them.
         const double catching = guard * gently;
         if (catching > 0) {
@@ -518,6 +530,68 @@ private:
             for (int i = 0; i < figureSize; ++i) numbers(f)[i] += (numbers(seat)[i] - numbers(f)[i]) * smooth(sit_);
         }
         return f;
+    }
+
+    // A hand held out on purpose. In a carve the one on the low side goes down to the snow, and the body gets as low as
+    // that takes. In the air it takes hold of the board between the feet: the front hand of the heel edge, the back one of the
+    // toe edge, with the body folded up over it. `look` is where the eyes point.
+    void reachOut(Figure& f, const board::State& s, double face, double look, double dt) {
+        const double ahead = s.travel * face, lean = s.lean * face, low = s.lean * s.travel > 0 ? 1 : 0;
+        const bool lies = s.fall != board::Fall::None;
+        leads_ = ahead; leans_ = lean < 0 ? -1 : 1;
+        for (int i = 0; i < 2; ++i) {
+            const double held = lies ? 0 : i ? s.handRight : s.handLeft;
+            const double down = s.airborne || i != low ? 0 : held * smooth((std::fabs(lean) - 0.22) / 0.2);
+            const double hold = s.airborne ? held * smooth((s.airTime - 0.04) / 0.08) : 0;  // a bump is no jump
+            trail_[size_t(i)] += (down - trail_[size_t(i)]) * (1 - std::exp(-dt / 0.07));
+            grab_[size_t(i)] += (hold - grab_[size_t(i)]) * (1 - std::exp(-dt / (hold > grab_[size_t(i)] ? 0.08 : 0.05)));
+            const double free = 1 - guarding();
+            trail_[size_t(i)] = std::min(trail_[size_t(i)], free);
+            grab_[size_t(i)] = std::min(grab_[size_t(i)], free);
+            const double which = i ? -1 : 1, rest = held * (1 - trail_[size_t(i)]) * (1 - grab_[size_t(i)]) * (1 - strain_) * free;
+            Vec3& hand = i ? f.right : f.left;
+            hand = hand + (Vec3{which * 0.46, 0.10, -0.34} - hand) * (0.7 * rest);  // out to the side, ready
+        }
+        const double drags = std::max(trail_[0], trail_[1]);
+        stoop_ = clamp(stoop_ + (drags > 0.5 ? clamp(short_ * 14, -2.5, 5) : -4) * dt, 0, 1);
+        if (stoop_ > 0) {
+            const double which = trail_[1] > trail_[0] ? -1 : 1, much = stoop_ * smooth(drags), hipLean = lean * 1.05;
+            f.hips = f.hips - Vec3{0, std::sin(hipLean), std::cos(hipLean)} * ((lean > 0 ? 0.24 : 0.26) * much);
+            if (lean > 0) {
+                f.hipsForward += 0.50 * much; f.chestForward += 0.75 * much; f.hipsSide += 0.15 * which * much; f.chestSide += 0.40 * which * much;
+            } else {
+                f.hipsForward -= 0.20 * much; f.chestForward -= 0.35 * much; f.hipsSide += 0.20 * which * much; f.chestSide += 0.50 * which * much; f.chestTurn += 0.25 * which * much;
+            }
+            f.headForward = clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5);
+            f.headSide = -0.5 * (f.hipsSide + f.chestSide);
+        }
+        const double both = grab_[0] + grab_[1], folded = std::min(1.0, both);
+        if (folded > 0.001) {
+            Figure g = nothing();
+            for (int i = 0; i < 2; ++i) {
+                const double which = i ? -1 : 1, share = grab_[size_t(i)] / both;
+                const bool front = which * ahead > 0;
+                const Vec3 hips = front ? Vec3{0.10 * which, -0.28, 0.48} : Vec3{0, -0.19, 0.50};
+                g.hips = g.hips + hips * share;
+                g.hipsForward += 1.10 * share;
+                g.chestForward += (front ? 1.0 : 0.9) * share;
+                g.chestSide += (front ? 0.50 : 0.05) * which * share;
+                g.chestTurn -= (front ? 0.55 : 0.40) * which * share;
+                g.knees += (front ? 0.5 : 0.4) * share;
+            }
+            const auto fold = [&](double& at, double to) { at += (to - at) * folded; };
+            f.hips = f.hips + (g.hips - f.hips) * folded;
+            f.hips.z -= 0.07 * folded * (both - folded);  // it takes more to reach with both
+            fold(f.hipsForward, g.hipsForward); fold(f.hipsSide, 0); fold(f.hipsTurn, 0);
+            fold(f.chestForward, g.chestForward); fold(f.chestSide, g.chestSide); fold(f.chestTurn, g.chestTurn);
+            fold(f.knees, g.knees); fold(f.headForward, -0.95); fold(f.headSide, 0);
+            // The free arm goes up and out, for balance and for show.
+            for (int i = 0; i < 2; ++i) {
+                Vec3& hand = i ? f.right : f.left;
+                hand = hand + (Vec3{(i ? -1 : 1) * 0.52, 0.02, 0.22} - hand) * (folded * (1 - grab_[size_t(i)]));
+            }
+        }
+        if (stoop_ > 0 || folded > 0.001) f.headTurn = clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92;
     }
 
     // Sitting in a chair with the board hanging off the feet, turned so that it stays clear of the neighbour's. The
@@ -1864,6 +1938,16 @@ private:
             const Vec3 needed = target - (middle + chest.turn * aim);
             aside = grounded_ && up_ != Up::Crawling ? needed : aside + (needed - aside) * handsShare_;
             target = offThighs(middle + chest.turn * aim + aside);
+            const double drags = trail_[size_t(i)], grabs = grab_[size_t(i)];
+            if (drags > 0.001) {  // onto the snow beside the board, trailing a little
+                const Vec3 snow{from.x + 0.06 * which - 0.10 * leads_, from.y + 0.16 * leans_, 0.10};
+                short_ = length(snow - from) - 0.93 * (upperArm + foreArm);
+                target = target + (snow - target) * smooth(drags);
+            }
+            if (grabs > 0.001) {
+                const Vec3 rim = f.board + boardTurn * Vec3{which * 0.09, which * leads_ > 0 ? -0.14 : 0.14, 0.0};
+                target = target + (rim - target) * smooth(grabs);
+            }
             const Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65 + 0.55 * whip_, -0.45 - 0.35 * whip_ + 0.5 * clamp(aim.z, 0, 0.5)}, which) * (1 - elbowsIn_) + chest.turn * Vec3{which * 0.10, 1, 0.25} * (2 * elbowsIn_);  // below the arms as they whip round, not up behind the back
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));

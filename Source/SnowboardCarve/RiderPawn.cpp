@@ -143,7 +143,7 @@ void ARiderPawn::BeginPlay()
 
 void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
-	if (!FRideFilm::IsOn())
+	if (!FRideFilm::IsOn() && !FRideMeasure::IsOn())
 	{
 		StoreSettings();
 	}
@@ -897,6 +897,12 @@ void ARiderPawn::ReadInput(double DeltaSeconds)
 	{
 		*Value *= Reins;
 	}
+	const auto Hand = [&](ui::Action Key, uint32 Button, const FKey& Shoulder)
+	{
+		return Reins > 0.5 && (Player->IsInputKeyDown(Chosen(Key)) || (DualSense.Get().buttons & Button) != 0 || (!GetHalf() && Player->IsInputKeyDown(Shoulder)));
+	};
+	RideInput.bHandLeft = Hand(ui::Action::HandLeft, dualsense::L1, EKeys::Gamepad_LeftShoulder);
+	RideInput.bHandRight = Hand(ui::Action::HandRight, dualsense::R1, EKeys::Gamepad_RightShoulder);
 }
 
 void ARiderPawn::CoverStart(double DeltaSeconds)
@@ -1051,6 +1057,26 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		WatchFriends(DeltaSeconds);
 		return;
 	}
+	if (FRideMeasure::IsOn())
+	{
+		if (!Measure)
+		{
+			Measure = MakeUnique<FRideMeasure>(*Course);
+			Figure->ComponentTags.Add(TEXT("rider"));
+		}
+		if (board::LessonStart From; Measure->Wants(From))
+		{
+			StartFrom(From);
+		}
+		if (Measure->Next(Sim.s))
+		{
+			if (Measure->IsOver())
+			{
+				FPlatformMisc::RequestExit(false);
+			}
+			return;
+		}
+	}
 	LightPick->feed(FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), DeltaSeconds);
 	ReadInput(DeltaSeconds);
 
@@ -1088,10 +1114,13 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		const board::Input Given = RideInput.ForRide();
 		Helper.level = Ui.control();
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
-		Hands = Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds) : Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, StepSeconds);
+		Hands = Measure ? Measure->Ride(Sim.s, StepSeconds) : Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds) : Helper.help(Given, LeanAim.aim(Given, Sim.s, Ui.onPad() ? 0.185 : 0.0, StepSeconds), Sim.s, Ground, Sim.tune, StepSeconds);
 		const board::Input Input = Spots->ease(Hands, StepSeconds);
 		Missions->prepare(Sim.tune, Sim.s);
-		Sim.step(Input, Ground, Hill, OwnSeconds);
+		{
+			const FTimedWork Timed(EWork::Ride);
+			Sim.step(Input, Ground, Hill, OwnSeconds);
+		}
 		if (!Session.sharesSnow()) // else it goes to everybody
 		{
 			Course->NoteRide(Sim.s);
@@ -1252,6 +1281,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
 	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), Together->Session.color());
+	TOptional<FTimedWork> Timed(InPlace, EWork::Pose);
 	Animator.goofy = Ui.settings.goofy;
 	Animator.posesPerSecond = Ui.settings.onTwos ? 12.0 : 0.0;
 	Animator.sunk = Course->GetSnow()->GetSink();
@@ -1271,6 +1301,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres), EBoneSpaces::ComponentSpace);
 	}
 
+	Timed.Reset();
 	if (State.fall != board::Fall::None)
 	{
 		FallTime += DeltaSeconds;
@@ -1313,6 +1344,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 /** All of it is worked out in BoardSim/core/RideCamera.h, which the browser page shares. */
 void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Camera);
 	const FVector Body = GetActorQuat().RotateVector(ToUnreal(Animator.pose[rider::Pelvis].pos));
 	const FVector At = Position / ToCentimetres;
 	Watch.style = Ui.settings.camera;
@@ -1358,7 +1390,7 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 
 void ARiderPawn::KeepNewRide(bool bAlone)
 {
-	if (FRideFilm::IsOn())
+	if (FRideFilm::IsOn() || FRideMeasure::IsOn())
 	{
 		return;
 	}

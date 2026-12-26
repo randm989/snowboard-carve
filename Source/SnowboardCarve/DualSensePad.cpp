@@ -219,7 +219,8 @@ void FDualSensePad::ReadXbox(double DeltaSeconds)
 	Pad.l2 = Now.LeftTrigger;
 	Pad.r2 = Now.RightTrigger;
 	constexpr uint32 Same[][2] = {{XINPUT_GAMEPAD_A, dualsense::Cross}, {XINPUT_GAMEPAD_B, dualsense::Circle}, {XINPUT_GAMEPAD_X, dualsense::Square}, {XINPUT_GAMEPAD_Y, dualsense::Triangle},
-		{XINPUT_GAMEPAD_DPAD_UP, dualsense::Up}, {XINPUT_GAMEPAD_DPAD_DOWN, dualsense::Down}, {XINPUT_GAMEPAD_DPAD_LEFT, dualsense::Left}, {XINPUT_GAMEPAD_DPAD_RIGHT, dualsense::Right}, {XINPUT_GAMEPAD_START, dualsense::Options}};
+		{XINPUT_GAMEPAD_DPAD_UP, dualsense::Up}, {XINPUT_GAMEPAD_DPAD_DOWN, dualsense::Down}, {XINPUT_GAMEPAD_DPAD_LEFT, dualsense::Left}, {XINPUT_GAMEPAD_DPAD_RIGHT, dualsense::Right}, {XINPUT_GAMEPAD_START, dualsense::Options},
+		{XINPUT_GAMEPAD_LEFT_SHOULDER, dualsense::L1}, {XINPUT_GAMEPAD_RIGHT_SHOULDER, dualsense::R1}};
 	for (const auto& Each : Same)
 	{
 		Pad.buttons |= Now.Buttons & Each[0] ? Each[1] : 0u;

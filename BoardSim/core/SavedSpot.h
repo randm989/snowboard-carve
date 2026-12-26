@@ -112,7 +112,7 @@ public:
         const double left = std::min(1.0, 1.6 * easing_ / tune.handOver), w = left * left * (3 - 2 * left);
         easing_ -= dt;
         const auto mix = [w](double then, double now) { return now + (then - now) * w; };
-        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist), mix(hands_.fore, live.fore), live.jump};
+        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist), mix(hands_.fore, live.fore), live.jump, mix(hands_.feet, live.feet), live.handLeft, live.handRight};
     }
 
     void update(const WholeRide& now, const Input& in, const Ground& ground, const Course& course, double dt) {

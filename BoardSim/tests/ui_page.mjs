@@ -176,7 +176,7 @@ if (asked('menus')) {
   await press(page, 'p'); await shot(page, 'keys-refused');
   await press(page, 'z'); await shot(page, 'keys-changed');
   check((await saved(page)).includes('key.0=Z'), 'Z now leans left');
-  await down(page, 12); await press(page, 'Enter');
+  await down(page, 14); await press(page, 'Enter');
   check((await saved(page)).includes('key.0=A'), 'the keys can be put back');
   await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape');
 

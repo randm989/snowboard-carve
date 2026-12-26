@@ -111,7 +111,7 @@ struct Commands {
     uint64_t who = 0;
 };
 
-enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, LeanForward, LeanBack, Jump, FrontFoot, BackFoot, ActionCount };  // saved by number: add new ones at the end
+enum class Action { LeanLeft, LeanRight, FootLeft, FootRight, TwistLeft, TwistRight, Restart, LeanForward, LeanBack, Jump, FrontFoot, BackFoot, HandLeft, HandRight, ActionCount };  // saved by number: add new ones at the end
 
 struct Settings {
     enum View { Calm, Learning, Nothing, ViewCount };
@@ -126,7 +126,7 @@ struct Settings {
     bool stacked = false;  // a split screen has one half above the other, not side by side
     int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
-    std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S", "SpaceBar", "I", "K"};
+    std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S", "SpaceBar", "I", "K", "V", "N"};
 };
 
 class GameUi {
@@ -590,7 +590,7 @@ private:
         case News: for (int i = 0; i < board::Trials::Count; ++i) all.push_back(board::Trials::about(i).name); all.push_back("Back"); return all;
         case Options_: for (const char* name : optionGroups) all.push_back(name); if (alone()) all.push_back(settings.trials.off() ? "New features, " + std::to_string(settings.trials.off()) + " off" : "New features"); all.push_back("Back"); return all;
         case Group: for (int i : inside()) all.push_back(optionNames[i]); all.push_back("Back"); return all;
-        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Jump", "Press front foot", "Press back foot", "Reset to default", "Back"};
+        case Keys: return {"Lean left", "Lean right", "Left foot", "Right foot", "Twist left", "Twist right", "Get up", "Lean forward", "Lean back", "Jump", "Press front foot", "Press back foot", "Left hand", "Right hand", "Reset to default", "Back"};
         default: return {""};
         }
     }
@@ -1285,6 +1285,7 @@ private:
         if (fall == board::Fall::WashedOut && edgeHad_ < 0.08) return "You leaned with no edge to hold you. Press your " + side + " " + foot + " as you lean, about as hard.";
         return "";
     }
+    std::string handKey(bool right) const { return !pad_ ? settings.keys[int(right ? Action::HandRight : Action::HandLeft)] : xbox_ ? right ? "RB" : "LB" : right ? "R1" : "L1"; }
     std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
     std::string leanKeys() const { return !pad_ ? "[A] [D]" : settings.swapSticks ? "[right stick]" : "[left stick]"; }
 
@@ -1999,6 +2000,7 @@ private:
         const std::string mine = control() == board::Helper::Beginner ? (pad_ ? "Either stick steers    " : "") : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    Front or back foot [I] [K]    " : "Lean forward or back " + leanKeys() + "    Press a foot " + twistKeys() + ", up or down    ")
             : left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + twistKeys() + (!pad_ ? "    Front or back foot [I] [K]" : ", up or down presses a foot") + "    ";
         rich(layout(mine + rest, 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
+        rich(layout("Your hands [" + handKey(false) + "] [" + handKey(true) + "]    Drag the low one in a carve, or grab the board in the air", 19, w), c_.width / 2, 628, 19, ink, Align::Centre);
     }
 
     // The run from the side, and from above with the start on the left.
@@ -2329,8 +2331,8 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 23.5;
-        list(words, 100, 182, pitch, 23, 420);
+        constexpr double pitch = 22;
+        list(words, 100, 182, pitch, 22, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
@@ -2340,16 +2342,16 @@ private:
     }
 
     void drawKeys(const std::vector<std::string>& words) {
-        constexpr double pitch = 37;
-        list(words, 100, 172, pitch, 30, 330);
+        constexpr double pitch = 32.5;
+        list(words, 100, 172, pitch, 27, 330);
         for (int i = 0; i < actions; ++i) {
             const double y = 172 + pitch * i - 4;
             if (waiting_ == i) c_.text(Body, refused_.empty() ? "Press a key" : refused_, 480, y, 22, rust);
             else {
                 const std::string name = shown(settings.keys[i]);
                 const double wide = std::max(38.0, Canvas::textWidth(Body, name, 21) + 24);
-                c_.sprite(wide > 50 ? KeyWide : KeyCap, 480, y - 27, wide, 38, ink);
-                c_.text(Body, name, 480 + wide / 2, y - 1, 21, ink, Align::Centre);
+                c_.sprite(wide > 50 ? KeyWide : KeyCap, 480, y - 24, wide, 34, ink);
+                c_.text(Body, name, 480 + wide / 2, y - 1, 19, ink, Align::Centre);
             }
         }
         const std::string left = settings.goofy ? "Your toes" : "Your heels", right = settings.goofy ? "Your heels" : "Your toes";

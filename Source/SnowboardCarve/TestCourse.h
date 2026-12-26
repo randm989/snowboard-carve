@@ -28,6 +28,9 @@ class ATestCourse : public AActor
 	GENERATED_BODY()
 
 public:
+	/** m from the eye. The fine ground ends at the first, and the rough one begins at the second. */
+	static constexpr double FineTo = 260.0, RoughFrom = 250.0;
+
 	ATestCourse();
 	virtual void BeginPlay() override;
 
