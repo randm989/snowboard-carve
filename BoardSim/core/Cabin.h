@@ -233,7 +233,7 @@ inline std::vector<Vec4> shadowsBy(const Gem& gem, const Vec3& player, const Rid
 // Where the stone is drawn: at its place, or on the way into the player's right hand, once their pose for this picture is there.
 inline Vec3 carried(const Gem& gem, const rider::Animator& body, const State& s, double sink = 0) {
     if (gem.held <= 0) return gem.at;
-    const Vec3 p = body.fingers(1), right = cross(s.up, s.heading), palm = s.pos + s.heading * p.x + right * p.y + s.up * (p.z - sink + 0.07);
+    const Vec3 p = body.offer.share > 0 ? body.palm() : body.fingers(1), right = cross(s.up, s.heading), palm = s.pos + s.heading * p.x + right * p.y + s.up * (p.z - sink + (body.offer.share > 0 ? 0 : 0.07));
     return gem.at + (palm - gem.at) * gem.held;
 }
 

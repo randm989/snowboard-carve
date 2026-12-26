@@ -70,6 +70,7 @@ struct Part {
     Vec3 faces;            // or stands with their chest that way, at once, for a scene
     bool afoot = false;    // out of their bindings, with no board
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
+    rider::Animator::Offer offer;  // takes something out of their jacket
     int scarf = -1;        // from Scarves.h, or none
     int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
     bool helps = false;    // a friend, who comes to help the player up. Not somebody to race or to catch
@@ -1259,7 +1260,7 @@ private:
         p.sim.step({}, g, dt);
         trails.note(p.id, s, p.sim.tune, g, false);
         if (!s.airborne) p.sink += (Snow::lying(g.surface) - p.sink) * dt / 0.25;  // soft snow takes a body in
-        if (p.part) { p.animator.glances = p.part->gazes; p.animator.glance = p.part->eyes; if (p.part->lies) return; }
+        if (p.part) { p.animator.offer = p.part->offer; p.animator.glances = p.part->gazes; p.animator.glance = p.part->eyes; if (p.part->lies) return; }
         if (length(s.vel) > 0.3 && p.down < 9) return;
         if ((p.wait -= dt) > 0 || p.down < 2.2) return;
         // Up to sit or kneel first. The careful and the tired stay there for a while.

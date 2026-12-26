@@ -1322,6 +1322,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		Animator.afoot = Missions->afoot();
 		Animator.manner = Missions->manner();
+		Animator.offer = Missions->offer();
 		Animator.glances = Missions->glances(Animator.glance);
 		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->body(), false, Course->GetCourse());
 	}

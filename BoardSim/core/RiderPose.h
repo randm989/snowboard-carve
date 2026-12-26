@@ -83,6 +83,9 @@ public:
     bool afoot = false;    // out of the bindings, so the board isn't there: its bones go far under the snow, where nobody sees it
     // Hands that have hold of something in the world: how much of each arm has gone there, 0 to 1, and where.
     struct Grip { std::array<Vec3, 2> at; double share = 0; } grip;
+    // The right hand goes into the pocket on the left of the chest and brings something out on a flat palm, before them with a straight
+    // arm. How much of the arm does that, how far it has come from the pocket, how far the palm is turned up, all 0 to 1.
+    struct Offer { double share = 0, out = 0, up = 0; } offer;
     // For whoever is being helped up: the way their toes will point, level enough, and whether the other one is there yet.
     struct Helped { Vec3 toes; bool here = false; } help;
     const Animator* inStep = nullptr;  // drawn on the same frames as this one, so that hands which hold each other stay together
@@ -267,6 +270,8 @@ public:
         const Bone hand = which ? HandR : HandL;
         return pose[size_t(hand)].pos + pose[size_t(hand)].turn * (unit(bones[hand].rest - bones[hand - 1].rest) * 0.09);
     }
+    // Just over the middle of an open right hand, where something lies in it.
+    Vec3 palm() const { return pose[HandR].pos + pose[HandR].turn * (unit(bones[HandR].rest - bones[LowerArmR].rest) * 0.075 + inside * 0.055); }
     double trailing(int which) const { return trail_[size_t(which)] * smooth((0.20 - pose[which ? HandR : HandL].pos.z) / 0.06); }
     // How much of each hand has hold of the board, 0 to 1.
     double grabbing(int which) const { return grab_[size_t(which)]; }
@@ -278,6 +283,7 @@ private:
     static constexpr double pi = 3.14159265358979;
     static constexpr double thigh = 0.408, calf = 0.400, upperArm = 0.287, foreArm = 0.256;
     static constexpr int scarfPoints = 6;
+    static constexpr Vec3 inside{0.7071, 0, -0.7071};  // the way the right palm looks as the hand is modelled
 
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
@@ -2058,7 +2064,18 @@ private:
                 target = target + (rim - target) * smooth(grabs);
             }
             if (grip.share > 0.001) target = target + (holds_[size_t(i)] - target) * grip.share;
+            const double offers = i ? smooth(offer.share) : 0;
+            if (offers > 0.001) {
+                const Vec3 ahead = unit(Vec3{(chest.turn * Vec3{0, 1, 0}).x, (chest.turn * Vec3{0, 1, 0}).y, 0});
+                const Vec3 pocket = middle + chest.turn * Vec3{0.0, 0.125 + 0.012 * std::sin(clock_ * 9), -0.05 + 0.016 * std::sin(clock_ * 7)}, straight = from + unit(ahead + Vec3{0, 0, -0.06}) * (0.99 * (upperArm + foreArm));
+                const double t = smooth(offer.out);
+                target = target + (pocket + (straight - pocket) * t + ahead * (0.10 * std::sin(pi * t)) - target) * offers;
+            }
             Vec3 elbowWay = chest.turn * elbowFor(chest.turn.inverse() * (target - from), {which * 0.55, -0.65 + 0.55 * whip_, -0.45 - 0.35 * whip_ + 0.5 * clamp(aim.z, 0, 0.5)}, which) * (1 - elbowsIn_) + chest.turn * Vec3{which * 0.10, 1, 0.25} * (2 * elbowsIn_);  // below the arms as they whip round, not up behind the back
+            if (offers > 0.001) {  // the forearm lies across the chest with the fingers in the pocket
+                const double in = offers * (1 - smooth(offer.out));
+                elbowWay = unit(elbowWay) * (1 - in) + chest.turn * unit({-1, 0.25, -0.55}) * in;
+            }
             if (grip.share > 0.001) elbowWay = unit(elbowWay) * (1 - grip.share) + chest.turn * unit({which * 1.0, -0.2, -0.5}) * grip.share;  // out to the side, so it never flips while the hand is held
             const Vec3 wrist = bend(upper, lower, hand, from, target, elbowWay, {0, -1, 0}, upperArm, foreArm);
             put(hand, wrist, pose[size_t(lower)].turn * about({1, 0, 0}, 0.12));
@@ -2068,6 +2085,13 @@ private:
                 bend(upper, lower, hand, from, wrist, elbowWay + Vec3{0, 0, 3}, {0, -1, 0}, upperArm, foreArm);
                 pose[size_t(hand)].turn = pose[size_t(lower)].turn * about({1, 0, 0}, 0.12);
                 easeArm(upper, which);
+            }
+            if (offers > 0.001) {  // the palm turns up, two thirds of it in the forearm as in a real arm
+                const Vec3 along = unit(pose[size_t(hand)].turn * (bones[hand].rest - bones[lower].rest)), flat = pose[size_t(hand)].turn * inside;
+                const Vec3 to = unit(Vec3{0, 0, 1} - along * along.z), is = unit(flat - along * dot(flat, along));
+                const double turn = std::atan2(dot(cross(is, to), along), dot(is, to)) * smooth(offer.up) * offers;
+                pose[size_t(lower)].turn = about(along, turn * 0.67) * pose[size_t(lower)].turn;
+                pose[size_t(hand)].turn = about(along, turn) * pose[size_t(hand)].turn;
             }
         }
 

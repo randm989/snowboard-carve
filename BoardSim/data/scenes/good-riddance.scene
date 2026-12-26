@@ -96,10 +96,17 @@ wait lit
 wait 1.4
 shot on=Bram around=8 up=2 away=3.2 y=0.05
 Bram (worried): Um. Your jacket.
+# The hand goes into the pocket, and there it is.
+shot on=rider around=112 up=5 away=2.6 fov=44 aim=1.15 y=0
+act take
+wait 1.4
+move over=2.4 away=2.5 around=98 up=10
+wait out
+wait 1
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 Rook (annoyed): No. No, no. I threw it. You all saw me throw it.
-shot on=rider around=68 up=4 away=3.2 fov=36 aim=1.05 y=0
-move over=8 away=1.8
+shot on=rider around=112 up=20 away=2.3 fov=38 aim=1.2 y=0
+move over=8 away=1.7 around=100
 wait 3.4
 fade black over=2.6
 wait 3.2

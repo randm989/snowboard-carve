@@ -124,14 +124,20 @@ public:
     }
     // On their feet there: the board stays outside, and this is how they hold themselves, for the player's Animator.
     bool afoot() const { return stage_ == Found && view_.active; }
-    rider::Figure manner() const { return afoot() ? cabin_.manner : rider::Animator::nothing(); }
+    rider::Figure manner() const { if (afoot()) return cabin_.manner;
+        rider::Figure f = rider::Animator::nothing();
+        if (seat != 1 && took_ >= 0 && stage_ == Foot) { f.headForward = 0.30 * offer_.share; f.chestForward = 0.08 * offer_.share * (1 - offer_.out); }  // eyes on their own hand
+        return f;
+    }
+    // The player takes something out of their jacket.
+    rider::Animator::Offer offer() const { return seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
     // Where the snow hangs in the air, for Stillness::Place. The host sets it before each step of the snow.
     std::vector<Stillness::Spot> hush() const {
         if (!mission_.finds || !view_.active || hush_ <= 0) return {};
         return {{hut_.at, 13, 46, hush_}};
     }
     // And somebody down in the snow looks across at the other one.
-    bool glances(Vec3& at) const { if (stage_ != Foot || view_.cue < (chased() ? Lit : 2)) return false; at = mate_at_; return true; }
+    bool glances(Vec3& at) const { if (stage_ != Foot || view_.cue < (chased() ? Lit : 2)) return false; at = took_ >= 0 ? view_.spot : mate_at_; return true; }
     // The mission wants everybody in another place, behind bare paper: the host starts the ride again as for a restart.
     bool moves() const { return going_ >= 0 && cover_ >= 1; }
     // The player begins in a chair, once begin() is done: LiftRide::board, with this much still to go.
@@ -198,7 +204,7 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
-        push_ = gap_ = 0; flown_ = lit_ = -1; let_ = false;
+        push_ = gap_ = 0; flown_ = lit_ = took_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
@@ -501,11 +507,12 @@ private:
     // ---------- an avalanche ----------
     // They stand at the top while a scene goes on, and it comes loose there (`act throw`, `act break`, `act run`). When that scene
     // is over, or there is none, it is behind the player and everybody rides. At the bottom they come in and it lies down.
-    enum Cue { Landed = 1, Loose = 2, In = 3, Lit = 4 };  // as in Mission::cues
+    enum Cue { Landed = 1, Loose = 2, In = 3, Lit = 4, Out = 5 };  // as in Mission::cues
     static constexpr double flight = 1.7;  // s that the gem is in the air
     double push_ = 0;                      // m/s they set off with, for one step
     bool let_ = false;                     // they are on their way
-    double flown_ = -1, lit_ = -1;         // s since the throw, and since the light came on, or -1
+    double flown_ = -1, lit_ = -1, took_ = -1;  // s since the throw, since the light came on, and since the hand went for it, or -1
+    rider::Animator::Offer offer_;
     double gap_ = 0;                       // m that it is behind
     int caught_ = 0;                       // how often
     Vec3 hand_;                            // that the gem leaves
@@ -679,7 +686,31 @@ private:
         course.gem.at = chest;
         course.gem.glow = part(lit_ / 2.6) * (1 - 0.15 * (0.5 + 0.5 * std::sin(lit_ * 9)) * part(1 - (lit_ - 2.6) / 3));  // it flutters at first
         for (size_t i = 0; i < ids_.size(); ++i) if (Part* p = riders.partOf(ids_[i]); p && lit_ > 1.6 + 0.4 * double(i)) { p->gazes = true; p->eyes = chest; }  // one after the other they see it
-        if (lit_ > 2.8) view_.cue = Lit;
+        if (lit_ > 2.8 && view_.cue < Lit) view_.cue = Lit;
+        if (took_ < 0 && asks("take")) took_ = 0;
+        if (took_ < 0) return;
+        // Into the front pocket, a moment to find it, and out with it on a flat palm.
+        took_ += dt;
+        const auto ease = [](double t) { t = part(t); return t * t * (3 - 2 * t); };
+        offer_.share = part(took_ / 0.8);
+        offer_.out = part((took_ - 1.5) / 1.5);
+        offer_.up = part((took_ - 1.7) / 1.0);
+        Gem& gem = course.gem;
+        gem.held = ease(took_ / 0.8);  // the light with it
+        gem.shown = took_ > 1.75;  // clear of the jacket
+        gem.turned = 0.35 + 0.25 * took_;
+        const Riders::Person* one = seat == 1 ? mate : nullptr;
+        const State& holder = one ? one->sim.s : s;
+        const bool left = one ? one->animator.goofy : school.goofy;  // which way their chest looks
+        const Vec3 toes = cross(holder.up, holder.heading) * (left ? -1 : 1);
+        if (one) {  // in the other copy's game it is the partner who does it, and the gem follows their hand
+            for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (Part* p = riders.partOf(ids_[i])) p->offer = offer_;
+            gem.at = carried(gem, one->animator, holder);
+            gem.held = 0;
+        }
+        view_.spot = chest + (toes * 0.62 + s.up * 0.12) * ease(offer_.out);
+        for (int id : ids_) if (Part* p = riders.partOf(id); p && p->gazes) p->eyes = view_.spot;
+        if (took_ > 3.2) view_.cue = Out;
     }
 
     int next() const { return view_.passed || going_ < 0 ? (view_.passed ? first() : int(stage_)) : going_; }

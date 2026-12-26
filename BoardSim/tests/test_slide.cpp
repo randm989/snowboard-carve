@@ -48,10 +48,10 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
     const double from = me.s.pos.x;
     bool last = false, tripped = false;
     double lying = 0, after = 0, say = 0, ends = 0;
-    for (double t = 0; t < 420 && after < 9 && ends < 4; t += DT) {
+    for (double t = 0; t < 420 && after < 11 && ends < 4; t += DT) {
         if (m.moves()) { put(); last = true; told.time = m.view().time; m.act = "on"; }
         if (!last) m.act = !way.scene || t > 16 ? "" : t < 2 ? "on" : t < 7 ? "throw" : t < 14 ? "break" : "run";
-        else if (m.view().cue >= 3) { after += DT; if (after > 2) m.act = "glow"; }
+        else if (m.view().cue >= 3) { after += DT; if (after > 2) m.act = after > 6 ? "take" : "glow"; }
         m.prepare(me.tune, me.s);
         const double own = DT * m.slow();
         const Input in = m.plays() ? m.play(me.s, c, DT) : m.slow() < 0.1 ? Input{} : (*pilot)(me.s, DT);
@@ -88,7 +88,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
         }
         if (v.failed) { told.caught = true; told.why = v.setback; ends += DT; told.rolled = told.rolled || c.slide.front > me.s.pos.x + 4; }
         if (last) {
-            told.down = true; told.passed = v.passed; told.stars = v.stars; told.glow = c.gem.glow; told.lit = told.lit || v.cue == 4;
+            told.down = true; told.passed = v.passed; told.stars = v.stars; told.glow = c.gem.glow; told.lit = told.lit || v.cue >= 4;
             told.still = length(me.s.vel) < 0.3 && me.s.fall == Fall::None && c.slide.speed < 1 && c.slide.front < me.s.pos.x - 25;
             told.together = 0;
             for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) told.together += p->sim.s.fall == Fall::None && length(p->sim.s.vel) < 0.3 && std::fabs(p->sim.s.pos.x - me.s.pos.x) < 20;
