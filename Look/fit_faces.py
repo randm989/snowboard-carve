@@ -9,9 +9,11 @@ import sys
 import numpy as np
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BoardSim", "data", "private", "menu")
+OUT = os.environ.get("FACES") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "BoardSim", "data", "private", "menu")
 PAPER = np.array([0.905, 0.862, 0.785], np.float32)  # as in core/Ui.h
 SIZE = 400  # px, enough for a 1440-high screen
+AS_PAINTED = "rook", "isa", "bram", "patrol", "sam"  # known in the colours of their sheets; one_scarf would grey Isa's skin
+MOUTH = 237, 187, 38, 25  # px: its middle, and how far it reaches to the sides and up and down
 
 
 def shift(a, dx, dy):
@@ -48,6 +50,20 @@ def offset(cell, like):
     return max(near)[1:]
 
 
+def mouth_on(shut, talking):
+    """The shut face with only the mouth of the talking one. The eyes were painted anew in every cell, some looking elsewhere, and
+    would dart about as the mouth opens and closes. Laid by the nose and the jaw, which stay where they are."""
+    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+    still = ((x > 222) & (x < 278) & (y > 142) & (y < 166)) | ((x > 190) & (x < 262) & (y > 208) & (y < 232))
+    a, b = shut.mean(axis=2), talking.mean(axis=2)
+    dx, dy = min(((dx, dy) for dx in range(-7, 8) for dy in range(-7, 8)), key=lambda d: np.abs(shift(b, *d) - a)[still].mean() + 0.0005 * (abs(d[0]) + abs(d[1])))
+    talking = shift(talking, dx, dy)
+    # The mouth, from under the nose to over the chin.
+    far = np.hypot((x - MOUTH[0]) / MOUTH[2], (y - MOUTH[1]) / MOUTH[3])
+    part = np.clip((1 - far) / 0.16, 0, 1)[..., None]
+    return shut + (talking - shut) * part * part * (3 - 2 * part), (dx, dy)
+
+
 def fit(name, path, moods):
     sheet = np.asarray(Image.open(path).convert("RGB"))
     h, w = sheet.shape[0] // 2, sheet.shape[1] // 3
@@ -56,28 +72,35 @@ def fit(name, path, moods):
     # The liveliest of the six shades it was painted in.
     tints = [t for t in (vivid(cell[::4, ::4] / np.percentile(cell[:12].reshape(-1, 3), 60, axis=0))[1] for row in cells for cell in row) if t is not None]
     scarf = max(tints, key=np.ptp, default=None)
-    for r in range(2):
-        for c, mood in enumerate([""] + moods):
-            cell, (dx, dy) = cells[r][c], (0, 0) if r == c == 0 else offset(cells[r][c], cells[0][0])
-            paper = np.percentile(cell[:12].reshape(-1, 3), 60, axis=0)
-            cell = np.roll(cell, (dy, dx), (0, 1)).copy()
-            if dy > 0: cell[:dy] = paper
-            if dy < 0: cell[dy:] = paper
-            if dx > 0: cell[:, :dx] = paper
-            if dx < 0: cell[:, dx:] = paper
-            rgb = np.asarray(Image.fromarray(cell).resize((SIZE, SIZE), Image.LANCZOS), np.float32) / 255
-            seen = np.clip(rgb / (paper.astype(np.float32) / 255), 0, 1)
-            seen = one_scarf(seen, scarf)
-            # The least ink that gives this colour on paper, and what colour that ink then has.
-            amount = np.clip((1 - seen.min(axis=2) - 0.04) / 0.82, 0, 1)
-            ink = np.clip((seen - (1 - amount[..., None])) / np.maximum(amount[..., None], 0.02), 0, 1) * PAPER
-            ink = np.where(amount[..., None] > 0.02, ink, 0.1)
-            y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-            amount *= np.clip(np.minimum(np.minimum(x, SIZE - 1 - x), np.minimum(y, SIZE - 1 - y)) / 14, 0, 1)
-            os.makedirs(OUT, exist_ok=True)
-            file = f"face-{name}{'-' + mood if mood else ''}{'-open' if r else ''}.png"
-            Image.fromarray((np.dstack([ink, amount]) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, file))
-            print(file, "moved", dx, dy)
+
+    def seen_in(r, c):
+        cell, (dx, dy) = cells[r][c], (0, 0) if r == c == 0 else offset(cells[r][c], cells[0][0])
+        paper = np.percentile(cell[:12].reshape(-1, 3), 60, axis=0)
+        cell = np.roll(cell, (dy, dx), (0, 1)).copy()
+        if dy > 0: cell[:dy] = paper
+        if dy < 0: cell[dy:] = paper
+        if dx > 0: cell[:, :dx] = paper
+        if dx < 0: cell[:, dx:] = paper
+        rgb = np.asarray(Image.fromarray(cell).resize((SIZE, SIZE), Image.LANCZOS), np.float32) / 255
+        seen = np.clip(rgb / (paper.astype(np.float32) / 255), 0, 1)
+        return seen if name in AS_PAINTED else one_scarf(seen, scarf)
+
+    def save(seen, file):
+        # The least ink that gives this colour on paper, and what colour that ink then has.
+        amount = np.clip((1 - seen.min(axis=2) - 0.04) / 0.82, 0, 1)
+        ink = np.clip((seen - (1 - amount[..., None])) / np.maximum(amount[..., None], 0.02), 0, 1) * PAPER
+        ink = np.where(amount[..., None] > 0.02, ink, 0.1)
+        y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
+        amount *= np.clip(np.minimum(np.minimum(x, SIZE - 1 - x), np.minimum(y, SIZE - 1 - y)) / 14, 0, 1)
+        os.makedirs(OUT, exist_ok=True)
+        Image.fromarray((np.dstack([ink, amount]) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, file))
+
+    for c, mood in enumerate([""] + moods):
+        shut, file = seen_in(0, c), f"face-{name}{'-' + mood if mood else ''}"
+        talking, moved = mouth_on(shut, seen_in(1, c))
+        save(shut, file + ".png")
+        save(talking, file + "-open.png")
+        print(file, "mouth moved", *moved)
 
 
 for wish in sys.argv[1:]:
