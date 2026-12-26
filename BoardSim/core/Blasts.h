@@ -28,6 +28,7 @@ struct BlastTuning {
     double hangsOn = 0.7, letsGo = 1.6;     // s after the rider has gone by that it hangs yet, and then takes to fall as any would
     double hangsMost = 14;        // s in all, for somebody who stops to look
     double fuse = 2.2;            // s that a fuse can be seen burning before that
+    double splashes = 14;         // m/s, about how fast the jets of snow that hangs set off
     double throwUp = 13;          // m/s, the fastest snow goes up
     double quake = 0.11;          // how far the view is thrown about by one 16 m away, m
 };
@@ -190,6 +191,7 @@ private:
         going_.push_back(g);
         if (c.hangs) hung_.push_back({g.at, g.size});
         strew(course, i);
+        if (c.hangs) { splash(g, course); return; }
         for (int k = 0; k < (g.wall ? 30 : 20); ++k) {  // a column, and a skirt that runs out along the snow
             const bool skirt = k % 5 > 2;
             const double turn = random(0, 6.2832), high = skirt ? 0.1 : random(0.2, 1), out = skirt ? random(7, 13) : random(0, 5) * high;
@@ -199,10 +201,9 @@ private:
             p.radius = (skirt ? random(0.4, 0.8) : random(0.7, 1.5)) * g.size;
             p.lasts = random(0.8, g.wall ? 1.9 : 1.45);
             p.look = 1 + int(random(0, 90));
-            p.hangs = c.hangs;
             puffs.push_back(p);
         }
-        for (int k = 0; k < (g.wall ? 26 : c.hangs ? 40 : 14); ++k) {
+        for (int k = 0; k < (g.wall ? 26 : 14); ++k) {
             const double turn = random(0, 6.2832), out = random(1.5, 6.5);
             Block b;
             b.pos = g.at + Vec3{0, 0, random(0.2, g.wall ? 5.0 : 0.8)};
@@ -211,6 +212,41 @@ private:
             b.spin = random(-9, 9);
             b.look = 1 + int(random(0, 90));
             blocks.push_back(b);
+        }
+    }
+
+    // What hangs has to be a shape worth looking at once it has stopped: a crown of snow, torn into jets that lean out all round.
+    static constexpr int jets = 11;
+    Vec3 jet(const Going& g, int k) const {
+        const auto luck = [&](int what) { return sameChance(int(g.at.x * 10) + k, what); };
+        const double turn = 6.2832 * (k + 0.7 * luck(41)) / jets, lean = k == 0 ? 0.08 : 0.42 + 0.5 * luck(42);
+        return Vec3{std::sin(lean) * std::cos(turn), std::sin(lean) * std::sin(turn), std::cos(lean)} * ((0.75 + 0.5 * luck(43)) * tune.splashes * std::sqrt(g.size));
+    }
+    Vec3 inJet(const Going& g, int k, double share, double wide) {
+        const Vec3 v = jet(g, k) * share;
+        return v + Vec3{random(-1, 1), random(-1, 1), random(-1, 1)} * (wide * length(v));
+    }
+    void splash(const Going& g, const Course& course) {
+        for (int k = 0; k < jets * 4; ++k) {
+            Block b;
+            b.pos = g.at + Vec3{random(-1, 1), random(-1, 1), 0.2} * g.size;
+            const double share = 0.25 + 0.85 * std::sqrt(random());
+            b.vel = inJet(g, k % jets, share, 0.10);
+            b.radius = (0.30 - 0.20 * share) * random(0.5, 1.3) * g.size;  // the small ones go furthest
+            b.spin = random(-9, 9);
+            b.look = 1 + int(random(0, 90));
+            blocks.push_back(b);
+        }
+        for (int k = 0; k < 16; ++k) {  // low smoke round its foot
+            const double turn = random(0, 6.2832), x = g.at.x + 1.5 * g.size * std::cos(turn), y = g.at.y + 1.5 * g.size * std::sin(turn);
+            Puff p;
+            p.pos = {x, y, course.bare(x, y) + 0.1};
+            p.vel = {std::cos(turn) * random(4, 9), std::sin(turn) * random(4, 9), random(0.3, 1.5)};
+            p.radius = random(0.2, 0.55) * g.size;
+            p.lasts = random(1.4, 2.4);  // so that it hangs at its fullest
+            p.look = 1 + int(random(0, 90));
+            p.hangs = true;
+            puffs.push_back(p);
         }
     }
 
@@ -246,11 +282,20 @@ private:
         const double wide = g.wall ? 3.6 : 0.5;
         const auto due = [&](double all) { return int(all * std::min(1.0, g.age / lasts)) - int(all * std::min(1.0, before / lasts)); };
         const double t = std::min(1.0, before / lasts), fast = tune.throwUp * std::sqrt(g.size) * (1 - 0.55 * t);
-        for (int k = due((g.hangs ? 260 : 130) * g.size); k > 0; --k) {  // clumps, that fall back
+        if (g.hangs) {
+            for (int k = due(430 * g.size); k > 0; --k) {
+                const double share = 0.12 + 0.98 * std::sqrt(random());
+                const Vec3 from = g.at + Vec3{random(-1, 1), random(-1, 1), 0.2} * g.size, v = inJet(g, int(random(0, jets)), share, 0.09);
+                if (k % 4) snow.crumb(from, v, g.size * (random() < 0.3 ? random(2e-3, 9e-3) : random(1e-4, 2e-3)));
+                else snow.sift(from, v * 2.6, g.size * random(2e-3, 10e-3));  // the air stops it sooner
+            }
+            return;
+        }
+        for (int k = due(130 * g.size); k > 0; --k) {  // clumps, that fall back
             const double turn = random(0, 6.2832), out = random(0.05, 0.25 + 0.5 * t) * fast, up = random(0.5, 1.0) * fast;
             snow.crumb(g.at + Vec3{std::cos(turn) * wide * random(), std::sin(turn) * wide * random(), random(0.1, g.wall ? 4.5 : 0.5)}, Vec3{std::cos(turn) * out - (g.wall ? 2.5 : 0), std::sin(turn) * out, up}, g.size * (random() < 0.2 ? random(2e-3, 9e-3) : random(1e-4, 1.6e-3)));
         }
-        for (int k = due((g.hangs ? 120 : 80) * g.size); k > 0; --k) {  // powder and smoke, that hang
+        for (int k = due(80 * g.size); k > 0; --k) {  // powder and smoke, that hang
             const double turn = random(0, 6.2832), high = random(), out = (0.3 + 0.9 * high) * random(1.5, 7) * (0.6 + t);
             snow.sift(g.at + Vec3{std::cos(turn) * (wide + 1.2 * high) * random(), std::sin(turn) * (wide + 1.2 * high) * random(), 0.3 + high * (g.wall ? 7 : 4.2) * g.size}, Vec3{std::cos(turn) * out, std::sin(turn) * out, random(5, 22)}, g.size * random(2e-3, 14e-3));
         }

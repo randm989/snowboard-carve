@@ -553,7 +553,7 @@ EXPORT(pathSheets) int pathSheets() {  // how many of them take the snow's own m
     sheets.clear();
     hillSheets.clear();
     chargeSheets.clear();
-    if (course->paths.empty()) return 0;
+    if (course->paths.empty() && course->charges().empty()) return 0;
     for (double x = -25; x < course->length + 120; x += 40) hillSheets.push_back(course->hillPiece(x, x + 40, -course->halfWidth - 17, course->halfWidth + 17, 0.8));
     for (const auto& s : hillSheets) sheets.push_back(&s);
     for (size_t i = 0; i < course->charges().size(); ++i) for (bool after : {false, true}) chargeSheets.push_back(course->chargePiece(i, after, -25, -course->halfWidth - 17, 0.8));
@@ -569,7 +569,8 @@ EXPORT(sheetHidden) int sheetHidden(int i) {
     if (const int k = chargeSheet(i); k >= 0) return course->blown(size_t(k / 2)) != (k % 2 == 1);
     return course->paths.passing(sheets[size_t(i)]->gate, sim.s);
 }
-EXPORT(blastsDone) int blastsDone() { int n = 0; for (size_t i = 0; i < course->charges().size(); ++i) n += course->blown(i); return n; }  // for tests
+EXPORT(pathCount) int pathCount() { return int(course->paths.count()); }
+EXPORT(blastsDone) int blastsDone() { return course->blows(); }  // for tests
 EXPORT(sheetCount) int sheetCount() { return int(sheets.size()); }
 EXPORT(sheetCornerCount) int sheetCornerCount(int i) { return int(sheets[size_t(i)]->corners.size()); }
 EXPORT(sheetCorners) const float* sheetCorners(int i) { return &sheets[size_t(i)]->corners[0].x; }

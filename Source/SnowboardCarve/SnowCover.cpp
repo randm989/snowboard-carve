@@ -324,12 +324,13 @@ void ASnowCover::DrawSwell(const board::Course& Course)
 void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 {
 	// It moves by whole metres, so most of its points lie where others lay before, and only the new edge has to be asked for. Asking
-	// for all of them took about 8 ms, once a metre. A blast changes the snow, so there nothing is kept.
+	// for all of them took about 8 ms, once a metre. A blast changes the snow, so after one nothing is kept.
 	constexpr int32 PerMetre = 20;
 	static_assert(PerMetre * PatchCell == 1.0);
-	const bool bKeep = LaidOn == &Course && Laid.Num() == PatchSide * PatchSide && Course.charges().empty() && FMath::Abs(static_cast<int64>(Was.X) - PatchAt.X) < 8 && FMath::Abs(static_cast<int64>(Was.Y) - PatchAt.Y) < 8;
+	const bool bKeep = LaidOn == &Course && Laid.Num() == PatchSide * PatchSide && LaidAfter == Course.blows() && FMath::Abs(static_cast<int64>(Was.X) - PatchAt.X) < 8 && FMath::Abs(static_cast<int64>(Was.Y) - PatchAt.Y) < 8;
 	const FIntPoint Moved = bKeep ? (PatchAt - Was) * PerMetre : FIntPoint::ZeroValue;
 	LaidOn = &Course;
+	LaidAfter = Course.blows();
 	TArray<FVector> Points, Normals;
 	TArray<FColor> Colors;
 	FGroomedBeds Beds;

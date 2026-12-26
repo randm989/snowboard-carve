@@ -24,6 +24,7 @@
 #include "levels/Park.h"
 #include "levels/BigPark.h"
 #include "levels/Powder.h"
+#include "levels/Restless.h"
 #include "levels/Sidewinder.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
@@ -32,7 +33,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, Restless = 25 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -72,6 +73,7 @@ inline constexpr Level levels[] = {
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
+    {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
@@ -233,6 +235,7 @@ public:
     const std::vector<Charge>& charges() const { return l_.charges; }
     bool blown(size_t i) const { return blown_[i] != 0; }
     void blow(size_t i) { blown_[i] = 1; }
+    int blows() const { return int(std::count(blown_.begin(), blown_.end(), char(1))); }
     void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); }
 
     // The hill as it is left between the paths, for a host to draw: squares of `step`, cut finely along the edges of what was dug away.

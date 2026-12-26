@@ -382,6 +382,7 @@ private:
         case CourseId::FallingLeaf: return 0.15;
         case CourseId::CatTrack: case CourseId::Sidewinder: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
+        case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: break;
         case CourseId::TopToBottom: case CourseId::LongWay: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
@@ -399,6 +400,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
+        case CourseId::Restless: n = 4; break;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;

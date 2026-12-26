@@ -355,7 +355,7 @@ function buildCourse() {
   hangLights();
   if (open) { props(true); return; }
   const length = sim.courseLength();
-  const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
+  const snowy = sim.pathSheets(); look.patched = !sim.pathCount(); if (!look.patched) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
   // tracks on snow that hangs or stands on end are only drawn, not cut
   gates = [];
   for (let i = 0; i < sim.sheetCount(); i++) {

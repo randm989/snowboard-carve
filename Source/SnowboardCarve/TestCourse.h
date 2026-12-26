@@ -68,6 +68,8 @@ public:
 private:
 	void BuildHill();
 	void BuildPaths();
+	void BuildCharges();
+	UProceduralMeshComponent* LayPiece(const board::Paths::Sheet& From, bool bSnow);
 	void BuildFeature(const board::Feature& Feature);
 	void BuildPoles();
 	UHierarchicalInstancedStaticMeshComponent* AddInstances(UStaticMesh* Mesh, const TArray<FTransform>& Places);
