@@ -1274,7 +1274,7 @@ private:
         if (fall == board::Fall::WashedOut && edgeHad_ < 0.08) return "You leaned with no edge to hold you. Press your " + side + " " + foot + " as you lean, about as hard.";
         return "";
     }
-    std::string handKey(bool right) const { return !pad_ ? right ? "N" : "V" : xbox_ ? right ? "RB" : "LB" : right ? "R1" : "L1"; }
+    std::string handKey(bool right) const { return !pad_ ? settings.keys[int(right ? Action::HandRight : Action::HandLeft)] : xbox_ ? right ? "RB" : "LB" : right ? "R1" : "L1"; }
     std::string footKey(bool right) const { return !pad_ ? right ? "L" : "J" : xbox_ ? right ? "RT" : "LT" : right ? "R2" : "L2"; }
     std::string leanKeys() const { return !pad_ ? "[A] [D]" : settings.swapSticks ? "[right stick]" : "[left stick]"; }
 

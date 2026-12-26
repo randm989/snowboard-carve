@@ -510,6 +510,14 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 - Bending one level's finish away from the lift left nobody able to reach the lift without walking. Runs now finish on its side.
 - Two missions broke without a word of their text changing: one looked for a lost rider beside a trail that had moved.
 
+## A hand on the snow
+
+**What.** The designer liked the jumps and wanted some flair, on the two shoulder buttons that did nothing yet. On the ground the button for the hand nearer the snow drags it through a carve, which steadies the rider and leaves a thin trail. In the air the same button grabs the board.
+
+**How.** The hand is a small push back against leaning too far, so it only helps where a real one would. The other hand does nothing. The body has to fold a good way down before an arm reaches the snow, so the stoop adjusts itself until the fingers touch.
+
+**What went wrong.** At first the hand only got down at the very deepest lean, so a normal carve showed an arm hanging over the snow. A computer search for a good grab folded the body in half over straight legs, which reached the board and looked like nobody on a snowboard, so the knees got a say. And the first trail threw up as much snow as the board did.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
