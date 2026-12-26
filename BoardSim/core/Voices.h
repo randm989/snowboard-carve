@@ -8,6 +8,7 @@
 //
 // How a host runs it, once a frame:
 //     voices.update(riders, state, dt);      after Riders::draw, before riders.events is cleared
+//     voices.giveWay();                      while somebody in a scene talks aloud
 //     voices.reset();                        after Riders::reset and Riders::restored
 //     for each of voices.slots: a new `serial` means play that clip from its start; loud, pan, pitch and
 //     cutoff hold for the clip while it plays. A clip that has no recording is simply not heard.
@@ -69,6 +70,9 @@ public:
         spoke_.clear();
         fresh_ = true;
     }
+
+    // Once a frame while somebody in a scene is heard: nobody starts now, nor right after.
+    void giveWay() { quiet_ = std::max(quiet_, tune.between); }
 
     void update(Riders& riders, const State& me, double dt) {
         if (dt <= 0) return;
