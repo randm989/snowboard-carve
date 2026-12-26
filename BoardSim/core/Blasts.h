@@ -29,6 +29,7 @@ struct BlastTuning {
     double hangsMost = 14;        // s in all, for somebody who stops to look
     double fuse = 2.2;            // s that a fuse can be seen burning before that
     double throwUp = 13;          // m/s, the fastest snow goes up
+    double rush = 0.022;          // and by an avalanche right behind the rider, m
     double quake = 0.11;          // how far the view is thrown about by one 16 m away, m
 };
 
@@ -62,7 +63,7 @@ public:
         hung_.clear();
         blocks.clear();
         puffs.clear();
-        bang = thump = 0;
+        bang = thump = slides_ = 0;
         seed_ = 5;
         litter_.assign(fuse_.size(), {});
         if (spent) for (size_t i = 0; i < fuse_.size(); ++i) { course.blow(i); strew(course, i); }
@@ -70,9 +71,10 @@ public:
 
     void step(Course& course, const State& s, Snow& snow, double dt) {
         const auto& all = course.charges();
+        clock_ += dt;
+        slides_ = course.slide.felt(s.pos.x);
         if (all.empty()) return;
         fuse_.resize(all.size(), 0);
-        clock_ += dt;
         thump *= std::exp(-dt / 0.22);
         const double speed = std::hypot(s.vel.x, s.vel.y);
         for (size_t i = 0; i < all.size(); ++i) {
@@ -143,7 +145,7 @@ public:
         return {x, c.y, course.bare(x, c.y)};
     }
     Vec3 shake() const {
-        const double k = tune.quake * thump * thump;
+        const double k = tune.quake * thump * thump + tune.rush * slides_ * slides_;
         return {k * std::sin(71 * clock_), k * std::sin(83 * clock_ + 1), 1.3 * k * std::sin(97 * clock_ + 2)};
     }
 
@@ -154,7 +156,7 @@ private:
     std::vector<Hung> hung_;
     std::vector<double> fuse_;
     std::vector<std::vector<Lump>> litter_;
-    double clock_ = 0;
+    double clock_ = 0, slides_ = 0;
     uint32_t seed_ = 5;
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
     double random(double lo, double hi) { return lo + (hi - lo) * random(); }

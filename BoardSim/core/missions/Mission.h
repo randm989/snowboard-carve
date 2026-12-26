@@ -83,6 +83,19 @@ struct Mission {
     std::vector<const char*> acts, cues;
     std::vector<double> stops;    // m down the run, where trails part or there is something to see
 
+    // An avalanche comes down behind the player (Slide.h), and whoever it catches has lost. It is never far off and never quite
+    // there: it goes at its own `pace`, less when it is closer than `close` and more when it is further off. The rest of the
+    // cast ride a little ahead by their own `lead`.
+    struct Avalanche {
+        double head = 0;            // m that it is behind at the start. 0 is no avalanche
+        double pace = 10;           // m/s in the ride's own time, for somebody who has all the controls
+        double close = 32;          // m
+        double soft = 0.62, middling = 0.82;  // of that, on Beginner and on Medium
+        double breaks = 0;          // where the snow comes loose, m down the run, in a scene that shows it
+        int thrower = -1;           // who of the cast throws the gem there, with `act throw`
+        Vec3 into;                  // and where it goes: m down the run from them, to the right, and up
+    } avalanche;
+
     // What it takes. Whatever is set has to be done, or not to happen.
     Spot to;                      // get here; `at` 0 is the end of the level. On a chase it is where they get away
     int meet = -1;                // get to this one of the cast instead

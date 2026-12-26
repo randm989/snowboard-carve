@@ -186,11 +186,37 @@ inline Mission lostWalt() {
     return m;
 }
 
+// Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
+inline Mission goodRiddance() {
+    Mission m;
+    m.key = "good-riddance"; m.title = "Good Riddance"; m.kind = "Outrun it"; m.rating = Rating::Black;
+    m.who = "Rook, at the edge of the trees";
+    m.before = "I'm done with this thing. I throw it, we ride, and nobody ever talks about it again.";
+    m.goal = "Stay ahead of the avalanche.";
+    m.after = "We made it. Everybody's here. Everybody made it.";
+    m.lost = "It got you. Everybody else is still riding, so shake it off and go again.";
+    m.course = CourseId::Runout;
+    m.from = {192};
+    m.speed = 0;
+    m.ones = 1;
+    m.story = true;
+    m.acts = {"throw", "break", "run", "glow"};
+    m.cues = {"landed", "loose", "in", "lit"};
+    m.avalanche.head = 46; m.avalanche.pace = 10.5; m.avalanche.close = 32;
+    m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
+    m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},
+              {"Isa", Cast::Joins, {198.5, -4.8}, 0.96, 17, 0, 3, false, Manner::Showy, 1, 30},
+              {"Bram", Cast::Joins, {195, 7}, 0.88, 17, 0, 4, false, Manner::Worrier, 0, 17},
+              {"Pip", Cast::Joins, {194.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
+    return m;
+}
+
 }  // namespace missions_
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), goodRiddance()};
     return all;
 }
 

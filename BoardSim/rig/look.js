@@ -308,7 +308,7 @@ export class Look {
     if (this.lies) { const [x, y, z, w] = this.lies, q = new THREE.Quaternion(x, y, z, w); for (const v of [u.ahead, u.across, u.upward]) v.value.applyQuaternion(q); } // the sky stays where it is
     if (this.gem) {
       const [x, y, z] = this.gem.at, e = camera.position, rel = (v, x, y, z, w) => v.set(x + e.z, y - e.x, z - e.y, w);
-      rel(u.gem.value, x, y, z, this.gem.glow); u.dim.value = this.gem.dim; u.way.value.set(Math.cos(this.gem.yaw), Math.sin(this.gem.yaw)); u.people.value.forEach((v, i) => rel(v, ...this.gem.people.slice(i * 4, i * 4 + 4)));
+      rel(u.gem.value, x, y, z, this.gem.glow); u.dim.value = this.gem.dim; u.way.value.set(Math.cos(this.gem.yaw), Math.sin(this.gem.yaw)).multiplyScalar(this.gem.walled ? 1 : 0); u.people.value.forEach((v, i) => rel(v, ...this.gem.people.slice(i * 4, i * 4 + 4)));
     } else u.gem.value.w = u.dim.value = 0;
     if (u.beckon.value > 0) { const [x, y, z] = this.calling, p = u.place.value, eye = camera.position; p.set(x + eye.z, y - eye.x, z - eye.y, p.w); }
     this.flakes.visible = !this.indoors && this.flakes.material.uniforms.snowfall.value > 0;

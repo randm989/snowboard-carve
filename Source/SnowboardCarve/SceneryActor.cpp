@@ -525,7 +525,7 @@ void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, con
 	{
 		Stand->SetVisibility(bInside);
 	}
-	const FLinearColor Stone = Four(At, Cabin.there ? Gem.glow : 0.0), Middle = Four(Cabin.top(), bInside ? Cabin.real : 0.0);
+	const FLinearColor Stone = Four(At, Gem.glow), Middle = Four(Cabin.top(), bInside ? Cabin.real : 0.0);
 	for (UMaterialInstanceDynamic* Paint : {GemPaint.Get(), StandPaint.Get(), Ink.Get()})
 	{
 		if (Paint && (Cabin.there || Paint == Ink))
@@ -542,7 +542,7 @@ void AScenery::ShowCabin(const board::Course& Course, const board::Vec3& At, con
 	}
 	if (Ink)
 	{
-		Ink->SetVectorParameterValue(TEXT("Room"), FLinearColor(bInside ? 0.42f : 0.0f, static_cast<float>(FMath::Cos(Cabin.yaw)), static_cast<float>(FMath::Sin(Cabin.yaw)), Real));
+		Ink->SetVectorParameterValue(TEXT("Room"), FLinearColor(bInside ? 0.42f : 0.0f, Cabin.there ? static_cast<float>(FMath::Cos(Cabin.yaw)) : 0.0f, Cabin.there ? static_cast<float>(FMath::Sin(Cabin.yaw)) : 0.0f, Real));
 		static const FName Names[] = {TEXT("Near0"), TEXT("Near1"), TEXT("Near2"), TEXT("Near3"), TEXT("Near4"), TEXT("Near5")};
 		for (int32 Index = 0; Stone.A > 0.0f && Index < 6; ++Index)
 		{

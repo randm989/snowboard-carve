@@ -176,6 +176,7 @@ public:
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
         course.swell = {};  // a scene may have been left with the snow up
+        course.slide = {};
         course.gem = {};
         course.cabin.inside = false; course.cabin.real = 0;
         people_.clear();
@@ -264,6 +265,16 @@ public:
     void dismiss(int id) { people_.erase(std::remove_if(people_.begin(), people_.end(), [id](const auto& p) { return p->id == id; }), people_.end()); }
     // Already on the way, at this speed.
     void hurry(int id, double speed) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.heading * (speed * ridePace); }
+    // Comes to a stop within a few steps of the board, and stands there: a little of it, for one step.
+    void drawUp(int id, double dt) {
+        Person* p = find(id);
+        if (!p || !p->part || p->doing != Doing::Ride) return;
+        p->sim.s.vel = p->sim.s.vel * std::exp(-drawnUp * dt);
+        if (length(p->sim.s.vel) < 0.35 && p->sim.s.fall == Fall::None) { p->part->waits = p->part->stands = true; settle(*p, false); }
+    }
+    static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
+    // Throws an arm up, for a scene.
+    void raiseArm(int id) { if (Person* p = find(id)) p->waveTime = 1.8; }
     // Somebody goes down, for a scene.
     void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
     // Whoever has that id, or null once they are gone.
@@ -479,7 +490,7 @@ private:
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
-        case CourseId::GoatPath: case CourseId::Knuckles: return 0.85;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: return 0.95;
         case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
@@ -491,7 +502,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::LostLine: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
@@ -822,7 +833,7 @@ private:
                 p.met = true;
             } else p.met = false;
             if (p.nature.show > 0.6 && away < 25 && p.popWait > 1.5) p.popWait = 1.5 * p.random();
-            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
+            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && !(p.part && p.part->gazes) && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
         }
     }
 

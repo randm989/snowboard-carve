@@ -181,7 +181,7 @@ float2 Spill(float3 p, float2 way)
 
 // Over the finished ink. picture: what was drawn there, light of any strength where it is real, and k: how much it is that.
 // gem: from the eye, and how strongly it shines. dim: how much darker the room is than the snow outside, 0 to 1, or 0 for a picture from outside.
-// way: which way the cabin's front looks.
+// way: which way the cabin's front looks, or 0 where there is none round it and the light goes everywhere.
 float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k, float3 dir, float3 ahead, float3 across, float3 upward, float4 gem, float dim, float2 way, float seconds,
 	float4 a, float4 b, float4 c, float4 d, float4 e, float4 f)
 {
@@ -201,7 +201,7 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 			n = dot(n, dir) > 0.0 ? -n : n;
 			float open = Blocked(gem.xyz, p, a) * Blocked(gem.xyz, p, b) * Blocked(gem.xyz, p, c) * Blocked(gem.xyz, p, d) * Blocked(gem.xyz, p, e) * Blocked(gem.xyz, p, f);
 			light = GemLight(TEXARGS, p - gem.xyz, n, gem.w, seconds) * open;
-			if (dim <= 0.0)
+			if (dim <= 0.0 && dot(way, way) > 0.5)
 			{
 				float2 spill = Spill(p - gem.xyz, way);
 				light = light * spill.x * 5.0 + float3(0.25, 0.62, 1.6) * spill.y * gem.w * 1.6;

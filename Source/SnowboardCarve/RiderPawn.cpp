@@ -1306,7 +1306,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		Animator.afoot = Missions->afoot();
 		Animator.manner = Missions->manner();
 		Animator.glances = Missions->glances(Animator.glance);
-		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->slow(), false, Course->GetCourse());
+		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->body(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));
 	for (int32 Index = 0; Index < Rest.Num(); ++Index) // parents come before their children

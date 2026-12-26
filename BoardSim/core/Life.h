@@ -130,6 +130,7 @@ public:
         passThings();
         layTrails(snow, dt);
         puff(s, snow, dt);
+        rush(s, snow, dt);
         call(dt);
     }
 
@@ -158,6 +159,7 @@ public:
             drawBear(b, snow);
         }
         if (blasts) drawBlasts();
+        drawSlide();
         drawPassengers(liftSeconds);
         drawSmoke();
     }
@@ -272,7 +274,7 @@ private:
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
-    double shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    double rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -1093,6 +1095,26 @@ private:
         }
     }
 
+    // ---------- the avalanche ----------
+    // Fine snow that an avalanche blows ahead of itself, past the rider and on.
+    void rush(const State& s, Snow& snow, double dt) {
+        const Slide& a = course.slide;
+        // Spray along its edge, wherever somebody may see it.
+        if (a.on && a.power > 0.3) for (sprayWait_ += 85 * a.power * clamp(a.speed / 6, 0, 1) * dt; sprayWait_ >= 1; sprayWait_ -= 1) {
+            const double half = Slide::lane(course.trackHalf(std::max(0.0, a.front))), side = chance(int(a.clock * 977), 1, 71) < 0.5 ? -1 : 1, aside = side * (half + random(1, 12)), tip = a.at(aside, half);
+            const double x = a.watched ? tip + random(-3, 1) : random(std::max(a.front, s.pos.x - 6), std::max(s.pos.x, tip + 1));
+            if (x > tip + 1.5 || x < 0) continue;
+            const double y = course.trackCentre(x) + aside;
+            snow.plume({x, y, ground(x, y) + random(0.5, 2.5)}, {a.speed * 0.8 + random(0, 5), -side * random(0, 3), random(2, 6)}, 0.006);
+        }
+        const double gap = s.pos.x - a.front, much = a.on ? a.power * clamp(1 - (gap - 6) / 40, 0, 1) : 0;
+        if (much <= 0) return;
+        for (rushWait_ += 60 * much * dt; rushWait_ >= 1; rushWait_ -= 1) {
+            const Vec3 at = s.pos + Vec3{random(-9, 3), random(-9, 9), random(0.3, 4)};
+            snow.sift(at, {s.vel.x * 0.9 + random(6, 13), s.vel.y * 0.9 + random(-2, 2), random(-1, 1.5)}, random(1e-5, 6e-5));
+        }
+    }
+
     // ---------- breath ----------
     // Slow at rest, and faster for a while after working hard or falling. Riding leaves it behind: seen
     // from the back it would drift over the hat and scarf. So it stops early, and goes ahead of a rider who sets off.
@@ -1526,6 +1548,39 @@ private:
         for (const Blasts::Block& b : blasts->blocks) {
             const Vec3 f{std::cos(b.turn), 0.3 * std::sin(b.turn), std::sin(b.turn)}, along = f * (1 / length(f)), u = cross(Vec3{0, 1, 0}, along);
             blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, 2);
+        }
+    }
+
+    // The avalanche: a wall of rolling cloud from side to side, with broken trees in it. Behind a rider who looks down the hill
+    // only what may come past them is drawn.
+    void drawSlide() {
+        const Slide& a = course.slide;
+        if (!a.on) return;
+        const double from = a.watched ? -1e9 : rider_.x - 16, wide = course.halfWidth + 16;
+        const Vec3 up{0, 0, 1};
+        a.balls(wide, from, [&](double) { return course.trackHalf(std::max(0.0, a.front)); }, [&](const Slide::Ball& b) {
+            const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
+            const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
+            const size_t first = mesh.vertices.size();
+            const double low = clamp(off / 7, 0.5, 1), r = b.radius * low;  // not a wall in front of the rider's face
+            blob({b.x, y, ground(b.x, y) + b.high * low}, {std::cos(turn), std::sin(turn), 0}, up, {r, r * 1.05, r * 0.85}, 1, 0.9, 0, off < 32 && b.radius > 0.7 ? 2 : 1);  // round, like the billows of a painted cloud, and not broken like a lump
+            for (size_t i = first; i < mesh.vertices.size(); ++i) {  // white on top whichever way the sun is, or it would be lost against the paper
+                Shape::Vertex& v = mesh.vertices[i];
+                const Vec3 n = Vec3{v.nx, v.ny, v.nz} + toSun_ * (1.3 * clamp(0.5 + 1.1 * v.nz, 0, 1)), unit = n * (1 / std::max(1e-6, length(n)));
+                v.nx = float(unit.x); v.ny = float(unit.y); v.nz = float(unit.z);
+            }
+        });
+        for (int i = 0; i < 26; ++i) {  // trunks it has taken along
+            const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
+            const int again = int(std::floor(turn)) & 255;
+            const double aside = wide * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
+            if (std::fabs(aside) < half + 3) continue;
+            const double x = a.edge(aside, half) + 1.5 - 6 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
+            if (x < from || a.power < 0.4) continue;
+            const double spin = 5 * age + 6 * chance(i, again, 63);
+            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 5 * std::sin(pi * age)};
+            const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
+            limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
         }
     }
 
