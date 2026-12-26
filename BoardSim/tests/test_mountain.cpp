@@ -149,7 +149,7 @@ int main() {
     }
 
     int lines = 0, kickers = 0, sent = 0, back = 0;
-    double least = 1e9, banked = 0, turns = 0, walled = 0, straights = 0;
+    double least = 1e9, banked = 0, turns = 0, walled = 0, straights = 0, seen = 0;
     std::vector<Down> worn(m.trails.size()), fresh(m.trails.size());
     const int rides = 20;  // one unlucky line through the trees says little
     std::vector<int> falls(m.trails.size());
@@ -190,13 +190,16 @@ int main() {
                     for (const Tree& tree : m.treesIn(tx, ty)) least = std::min(least, std::hypot(double(tree.x) - q.x, double(tree.y) - q.y));
             if (m.carvedAt(q.x, q.y) < 0.5) continue;
             const double out = k > 0 ? -1 : 1;
-            const auto rise = [&](double way) { return m.bare(q.x + rx * way * 2, q.y + ry * way * 2) - m.broad(q.x + rx * way * 2, q.y + ry * way * 2) - m.bare(q.x, q.y) + m.broad(q.x, q.y); };
+            // Of the firm snow, which carries a board: the powder beside the line stands higher, but a rider sinks into it.
+            const auto firm = [&](double x, double y) { return m.bare(x, y) - m.surfaceAt(x, y).depth - m.broad(x, y); };
+            const auto rise = [&](double way) { return firm(q.x + rx * way * 2, q.y + ry * way * 2) - firm(q.x, q.y); };
             if (std::fabs(k) > 0.06) { ++turns; banked += rise(out) > 0.25; }
-            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; }  // both sides, as a track across a hillside is cut level
+            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 2, q.y + ry * 2) + m.bare(q.x - rx * 2, q.y - ry * 2) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
         }
     }
     CHECK(lines == 25 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.7 && walled / straights < 0.15, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
+    CHECK(seen / straights > 0.8, "on %.0f%% of the straights the untouched powder stands above the line, which is how a rider sees it", 100 * seen / straights);
     CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);
     places(c, m);
