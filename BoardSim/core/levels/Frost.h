@@ -29,6 +29,8 @@ inline Layout frost() {
                   {120, "Flat across", "Ease the board almost flat and just let it glide over.", "Point it straight and just let it glide over."},
                   {215, "Icy corner", "A touch of edge and a light lean. The bank does the rest.", "Steer gently. The bank does the rest."},
                   {320, "Long ice", "Get your turn done on the snow. Then just ride it out."}};
+    l.wander({{0, 0}, {60, 0}, {200, 42}, {340, -40}, {480, 42}});
+    l.crossing("pinch", "Coffee Run", "Crosses the run halfway down. Look uphill first.", 80, 430, {{175, -24}, {270, 0}, {350, 24}});
     return l;
 }
 

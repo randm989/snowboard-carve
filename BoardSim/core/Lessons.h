@@ -126,7 +126,7 @@ public:
         at.course = p.course;
         at.steepness = p.steepness;
         at.x = p.x;
-        at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
+        at.y = levelOf(p.course).layout().route(p.x) + p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
         at.speed = ridePace * p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -155,7 +155,7 @@ public:
         remember(s, dt);
         if (id_ == Hop) followJump(s, dt);
         time_ += dt;
-        if (!placed_) { from_ = s.pos; placed_ = true; }
+        if (!placed_) { from_ = s.pos; lane_ = levelOf(p.course).layout().route(p.x); placed_ = true; }
 
         if (s.fall != Fall::None) {
             if (id_ == GetUp) { lying(s, dt); return; }
@@ -166,7 +166,7 @@ public:
         }
         const double down = s.pos.x - from_.x;
         if (v.speed > p.tooFast) { fail(Fault::TooFast); return; }
-        if (down > p.room || std::fabs(s.pos.y) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
+        if (down > p.room || std::fabs(s.pos.y - lane_) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
         if (id_ == StopBox && down > boxFrom + boxLength) { fail(Fault::RanOut); return; }
 
         // How this moment counts.
@@ -838,6 +838,7 @@ protected:  // School.h teaches with the same eyes and words
     double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0, stepFor_ = 0;
     bool placed_ = false, urgent_ = false, fell_ = false, standing_ = false;
     Vec3 from_;
+    double lane_ = 0;        // the middle of the hill where it is done, y
     const char* fix_ = nullptr;
     std::string sayText_, briefText_, fixText_, resultText_, tipText_;
 };

@@ -497,6 +497,19 @@ The mountain had 83 lines through the trees, most of them grown by the same reci
 - Things to find on the mountain are placed beside lines, so deleting a line would have deleted them too. The closed lines are still in the file. Trees grow over them, their tracks are gone, and what stood beside them is still there for whoever wanders off.
 - The file with the mountain's tracks went from 4.8 to 2.8 MB, and the painted trail map finally has some calm in it.
 
+## Runs that wind
+
+**What.** The designer said most runs were straight shots downhill, while real ones wind, cross the hillside and cross each other. Measured, 12 of 20 levels had a straight line from top to bottom that never left the run, and one groomed run on the mountain pointed within 15 degrees of straight down for 92% of its way.
+
+**How.** The trail maps of three real resorts gave the gist and nothing was copied: easy runs go back and forth in long diagonals, steep ones stay near the fall line, and one cuts across another. One curve now bends a whole level, with everything on it. Four levels got a second trail that crosses the run, and the mountain's five groomed runs were laid out again and all its lines worn in anew.
+
+**What went wrong.**
+
+- A run across a hillside leans sideways, so it has to be levelled, as a snowcat does. Bends also make a run longer and so less steep. The first try ignored that, and the steepest level could no longer be ridden: the scripted expert got down 3 times out of 20.
+- The narrow black runs could take only gentle bends. With wide ones, careful riders slid into the trees on the outside. One of them keeps its many small turns and gets just two long bends near the end.
+- Bending one level's finish away from the lift left nobody able to reach the lift without walking. Runs now finish on its side.
+- Two missions broke without a word of their text changing: one looked for a lost rider beside a trail that had moved.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

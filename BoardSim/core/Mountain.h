@@ -948,7 +948,7 @@ private:
         lifts.clear();
         struct Wish { const char* run; double from, to; int side; };  // x at the bottom and the top, and the side of the run seen from above
         for (const Wish& w : {Wish{"Long Way Home", 2925, 1530, 1}, Wish{"Long Way Home", 1440, 45, 1}, Wish{"Slow Sunday", 2925, 1530, 1}, Wish{"Slow Sunday", 1440, 45, 1},
-                              Wish{"Homeward", 5925, 4530, 1}, Wish{"Homeward", 4440, 3150, 1}, Wish{"Last Light", 5925, 4530, 1}, Wish{"Last Light", 4440, 3150, 1}}) {
+                              Wish{"Homeward", 5925, 4530, 1}, Wish{"Homeward", 4440, 3150, 1}, Wish{"Last Light", 5925, 4530, 1}, Wish{"Last Light", 4440, 3110, 1}}) {
             const Trail* run = nullptr;
             for (const Trail& t : trails) if (t.name == w.run) run = &t;
             if (!run) continue;
@@ -1232,6 +1232,10 @@ public:
         t.name = w.name;
         t.groomed = w.groomed;
         t.riders = w.riders;
+        if (w.groomed) {  // once more, along those bends as far as the ground allows
+            leg = w;
+            spine = descend(leg, y0, y1, winding(spine));
+        }
         t.points = w.groomed ? even(spine) : weave(even(spine), w);
         m_.trails.push_back(std::move(t));
     }
@@ -1292,15 +1296,14 @@ private:
         return true;
     }
 
-    double yOn(int trail, double x) const {
-        const auto& p = m_.trails[size_t(trail)].points;
-        size_t i = 0;
-        while (i + 1 < p.size() && p[i].x < x) ++i;
-        return p[i].y;
+    double yOn(int trail, double x) const { return yAt(m_.trails[size_t(trail)], x); }
+    static double yAt(const Trail& t, double x) {
+        const auto p = std::lower_bound(t.points.begin(), t.points.end(), x, [](const Trail::Point& q, double v) { return q.x < v; });
+        return p == t.points.end() ? t.points.back().y : p->y;
     }
 
-    // The cheapest way down from one place to another, ten metres at a time.
-    std::vector<Trail::Point> descend(const Wish& w, double y0, double y1) const {
+    // The cheapest way down from one place to another, ten metres at a time. It keeps near `wanted`, if there is such a way.
+    std::vector<Trail::Point> descend(const Wish& w, double y0, double y1, const std::vector<Trail::Point>& wanted = {}) const {
         constexpr int mid = int((Mountain::halfWidth - 100) / dy), ny = 2 * mid + 1, ways = 5;
         const int nx = int((w.x1 - w.x0) / dx);
         const auto yOf = [](int j) { return (j - mid) * dy; };
@@ -1311,18 +1314,18 @@ private:
         for (int k = 0; k < ways; ++k) cost[index(j0, k)] = 0;
         const size_t across = size_t(ny);
         std::vector<double> high(across), low(across), crowd(across);
+        std::vector<std::pair<double, double>> passing;  // where the others are at this height, and how far from them to stay
         for (int j = 0; j < ny; ++j) high[size_t(j)] = m_.bare(w.x0, yOf(j));
         for (int i = 1; i <= nx; ++i) {
             const double x = w.x0 + i * dx, along = double(i) / nx;
             const double ends = std::min(1.0, std::min(i, nx - i) * dx / 120);
+            passing.clear();
+            for (const Trail& t : m_.trails) if (t.points.front().x <= x && t.points.back().x >= x) passing.push_back({yAt(t, x), w.groomed || t.groomed ? 70.0 : 45.0});
             for (int j = 0; j < ny; ++j) {
                 low[size_t(j)] = m_.bare(x, yOf(j));
                 double c = 0;
-                for (const Trail& t : m_.trails) {  // keep apart from the others, except where they meet
-                    const double apart = t.points.front().x <= x && t.points.back().x >= x ? std::fabs(t.points[size_t(std::min(double(t.points.size()) - 1, (x - t.points.front().x) / (t.points.back().x - t.points.front().x) * double(t.points.size())))].y - yOf(j)) : 1e9;
-                    const double room = w.groomed || t.groomed ? 70 : 45;
-                    if (apart < room) c += 2.0 * (1 - apart / room);
-                }
+                for (const auto& [at, room] : passing)  // keep apart from the others, except where they meet
+                    if (const double apart = std::fabs(at - yOf(j)); apart < room) c += 2.0 * (1 - apart / room);
                 crowd[size_t(j)] = c * ends;
             }
             next.assign(size_t(ny * ways), 1e18);
@@ -1332,7 +1335,8 @@ private:
                 const double left = m_.bare(x, y - 12), right = m_.bare(x, y + 12);
                 const double hollow = (left + right) / 2 - low[size_t(j)], tilted = (right - left) / 24, down = (low[size_t(j)] - high[size_t(j)]) / dx;
                 const double drawn = std::fabs(y - w.via) / 300 * std::sin(3.14159 * along);
-                const double here = crowd[size_t(j)] - (w.groomed ? 0.05 : 0.25) * std::max(-1.0, std::min(1.5, hollow)) + 0.35 * drawn;
+                const double astray = wanted.empty() ? 0 : (y - wanted[size_t(i)].y) / 18;
+                const double here = crowd[size_t(j)] - (w.groomed ? 0.05 : 0.25) * std::max(-1.0, std::min(1.5, hollow)) + (wanted.empty() ? 0.35 * drawn : 0.8 * astray * astray);
                 for (int k = 0; k < ways; ++k) {
                     const int from = j - (k - 2);
                     if (from < 0 || from >= ny) continue;
@@ -1340,7 +1344,7 @@ private:
                     const double miss = (grade - w.grade) / 0.05;
                     // Nobody holds a line across a hillside for long: it wants to run straight down.
                     const double side = (tilted * dx - down * (k - 2) * dy) / run / 0.10;
-                    const double c = here + 0.6 * miss * miss + 0.7 * side * side + (grade < 0.08 ? 150 * (0.08 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
+                    const double c = here + 0.6 * miss * miss + (wanted.empty() ? 0.7 : 0.15) * side * side + (grade < 0.08 ? 150 * (0.08 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
                     for (int q = 0; q < ways; ++q) {
                         const double total = cost[index(from, q)] + c + (w.groomed ? 1.2 : 0.5) * (k - q) * (k - q);
                         if (total < next[index(j, k)]) { next[index(j, k)] = total; back[size_t(i)][index(j, k)] = int8_t(q); }
@@ -1361,11 +1365,36 @@ private:
             j -= k - 2;
             k = q;
         }
-        for (int n = 0; n < (w.groomed ? 60 : 24); ++n) {
+        for (int n = 0; n < (!wanted.empty() ? 12 : w.groomed ? 60 : 24); ++n) {
             std::vector<Trail::Point> old = path;
             for (size_t i = 1; i + 1 < path.size(); ++i) path[i].y = (old[i - 1].y + 2 * old[i].y + old[i + 1].y) / 4;
         }
         return path;
+    }
+
+    // A groomed run is laid out in long bends that take it back and forth across the hill, as real ones are, instead of
+    // straight down. No two bends are alike. Where the ground already sends it across, less is added.
+    static std::vector<Trail::Point> winding(const std::vector<Trail::Point>& spine) {
+        const uint32_t seed = grow::hash(int(spine.front().y), int(spine.back().y), 93);
+        std::vector<Trail::Point> out = spine;
+        const double from = spine.front().x + 60, to = spine.back().x - 110;
+        std::vector<Trail::Point> turns = {{from, 0}};  // the outermost point of each bend, and how far out it is
+        double side = grow::chance(1, 1, seed) < 0.5 ? -1 : 1;
+        for (int n = 0;; ++n, side = -side) {
+            const double gap = (n ? 140 : 110) + 190 * std::pow(grow::chance(n, 2, seed), 1.5), x = turns.back().x + gap;
+            if (x > to - 110) break;
+            turns.push_back({x, side * (0.2 * gap + 12 + 26 * grow::chance(n, 3, seed))});
+        }
+        turns.push_back({to, 0});
+        for (size_t i = 0, t = 0; i < out.size(); ++i) {
+            const double x = out[i].x;
+            if (x <= from || x >= to) continue;
+            while (x > turns[t + 1].x) ++t;
+            const Trail::Point &a = spine[i < 8 ? 0 : i - 8], &b = spine[std::min(spine.size() - 1, i + 8)];
+            const double lies = std::fabs(b.y - a.y) / (b.x - a.x);
+            out[i].y += (turns[t].y + (turns[t + 1].y - turns[t].y) * grow::ease((x - turns[t].x) / (turns[t + 1].x - turns[t].x))) * (1 - 0.6 * grow::ease(lies / 0.7));
+        }
+        return out;
     }
 
     // Points a metre apart along a smooth curve through the given ones.

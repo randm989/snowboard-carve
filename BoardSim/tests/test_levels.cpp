@@ -200,6 +200,32 @@ static int ways(const char* only) {
     return bad;
 }
 
+// Real runs are rarely straight shots. No straight line that stays on the run may take a rider down most of it. The first
+// hills, the parks and the few whose point is something else are left as they are.
+static int straights(const char* only) {
+    int bad = 0;
+    for (const Level& level : levels) {
+        if (level.id == CourseId::Mountain || (only && std::strcmp(only, level.key))) continue;
+        if (level.id == CourseId::BunnyHill || level.id == CourseId::FallingLeaf || level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::Impossible || level.id == CourseId::Folding) continue;
+        const Course c(level.id);
+        double best = 0, at = 0;
+        for (double x0 = 0; x0 < c.length; x0 += 10) for (double side : {-0.9, -0.45, 0.0, 0.45, 0.9}) {
+            const double y = c.trackCentre(x0) + side * c.trackHalf(x0);
+            double least = -9, most = 9, x = x0 + 2;  // the slopes of the lines from here that are still on the run
+            for (; x < c.length; x += 2) {
+                least = std::max(least, (c.trackCentre(x) - c.trackHalf(x) - y) / (x - x0));
+                most = std::min(most, (c.trackCentre(x) + c.trackHalf(x) - y) / (x - x0));
+                if (least > most) break;
+            }
+            if (x - x0 > best) { best = x - x0; at = x0; }
+        }
+        const bool ok = best < 0.85 * c.length;
+        std::printf("%s  %s: the longest straight line on it is %.0f of %.0f m, from %.0f m\n", ok ? "pass" : "FAIL", level.name, best, c.length, at);
+        bad += !ok;
+    }
+    return bad;
+}
+
 // Below an open edge: whoever ends up there, at speed or standing about, gets back to the run by letting the hill take them.
 static int brinks() {
     int bad = 0;
@@ -305,7 +331,8 @@ int main(int argc, char** argv) {
         if (argc > 1) detail(j.course, j.riders, j.runs);
     }
     failed += rails();
-    if (argc == 1 || !std::strcmp(argv[1], "long-way") || !std::strcmp(argv[1], "sidewinder") || !std::strcmp(argv[1], "goat-path")) failed += ways(argc > 1 ? argv[1] : nullptr);
+    failed += ways(argc > 1 ? argv[1] : nullptr);
+    failed += straights(argc > 1 ? argv[1] : nullptr);
     if (argc == 1 || !std::strcmp(argv[1], "sidewinder")) failed += brinks();
     std::printf("\n%d failed\n", failed);
     return failed != 0;

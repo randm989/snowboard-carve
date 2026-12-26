@@ -32,6 +32,8 @@ inline Layout longCarve() {
                   {95, "And back", "Stand up through the flat, then lean the other way.", "Straighten out through the flat, then turn the other way."},
                   {220, "Find the rhythm", "Start each turn before the bank, not on it."},
                   {425, "Let it run", "Long, mellow turns to the bottom."}};
+    l.wander({{0, 0}, {50, 0}, {190, 45}, {330, -45}, {470, 32}, {560, 45}});
+    l.crossing("crossover", "The Crossover", "Cuts back across the run. Look uphill before you cross.", 75, 420, {{165, -22}, {262, 0}, {345, 22}});
     return l;
 }
 

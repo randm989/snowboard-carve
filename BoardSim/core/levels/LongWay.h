@@ -86,7 +86,7 @@ inline Layout longWay() {
     l.tabletop(2984, 3000, 12, 30, -30, 11, 3.0);
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}};
     // Rollers on the run itself, to pump over.
-    l.rollers = {{2480, 5, 24, 0.5}};
+    l.rollers = {{2480, 5, 24, 0.2}};
 
     l.sections = {{0, "First turns", "Long run, no rush. Find a rhythm and stay in it."},
                   {460, "The bench", "Let each turn finish before you start the next."},
@@ -96,6 +96,7 @@ inline Layout longWay() {
                   {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
                   {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
                   {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
+    l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
     return l;
 }
 

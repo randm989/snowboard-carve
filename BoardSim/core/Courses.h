@@ -179,7 +179,7 @@ public:
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; });
         if (mountain) return;
         if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
-        else { lift_.emplace_back(length + 100, -48, -20, -48, -1, 5, 4, snow); lift_[0].open = false; }
+        else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
     }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
 
@@ -274,7 +274,8 @@ public:
     // The hill alone, whatever crosses it.
     double bare(double x, double y) const {
         if (mountain) return mountain->hill(x, y);
-        double z = -dropTo(x) - l_.tilt(x) * y + rim(y > 0 ? y - terrace(x, y) : y);
+        double z = -dropTo(x) - l_.tilt(x) * (y - l_.route(x)) + rim(y > 0 ? y - terrace(x, y) : y);
+        if (const double dug = l_.cut(x); dug > 0) z += dug * levelled(x, y);
         const double off = y - l_.line(x) - l_.wall(x), bank = off < 0 ? l_.bankLeft(x) : l_.bankRight(x);
         if (bank != 0) {
             const double flat = l_.flat(x), rise = std::fabs(off) - flat, wide = l_.half(x) - flat;
@@ -292,7 +293,7 @@ public:
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, d = u * u + v * v;
             if (d < 1) z += m.height * (1 - d) * (1 - d);
         }
-        for (const Moguls& m : l_.moguls) z += stands(m, x, y);
+        for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
@@ -302,6 +303,12 @@ public:
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
         return z + shapes_.at(x, y) + (swell.high != 0 ? swell.at(x, y) : 0);
+    }
+    // How much higher the snow lies where the run crosses a hillside, for it to be level from edge to edge: filled up on
+    // its low side and cut away on its high one, as a cat leaves it.
+    double levelled(double x, double y) const {
+        const double out = y - l_.line(x), t = (l_.route(x + 1) - l_.route(x - 1)) / 2, in = 1 - ease((std::fabs(out) - l_.half(x)) / 14);
+        return in <= 0 || t == 0 ? 0 : in * (dropTo(x) - dropTo(x + out * t / (1 + t * t)));
     }
     // How far down an open edge a spot is, 0 to 1.
     double drops(const Brink& b, double x, double y) const {
@@ -398,7 +405,7 @@ public:
             if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
         }
         if (const Dug d = dugAt(x, y); d.packed > 0) s = mix(s, d.snow, d.packed);
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) s = mix(s, p.surface, k);
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
         return s;
     }
@@ -434,8 +441,9 @@ public:
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
-        for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, y); up > 0) {
-            const double in = ease(std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5}));
+        const double v = y - l_.route(x);
+        for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, v); up > 0) {
+            const double in = ease(std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (v - m.y0) / 2.5, (m.y1 - v) / 2.5}));
             return in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
         }
         return 0;
@@ -444,7 +452,7 @@ public:
     double iceAt(double x, double y) const {
         if (mountain) return mountain->iceAt(x, y);
         double ice = 0;
-        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
 

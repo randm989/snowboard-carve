@@ -45,15 +45,17 @@ struct Slipper {
         // Where to be: the middle of the open snow a little further down.
         const double x = s.pos.x, down = s.vel.x, along = dot(s.vel, s.heading);
         const double off = c.trackCentre(x + 8) - s.pos.y;
+        const double bends = (c.trackCentre(x + 9) - c.trackCentre(x + 1)) / 8;  // m to the side for each one down
         const bool shelf = c.pitchAt(x + 1) < mellow;
 
         // Aim for a sideways speed, and point an end of the board downhill as far as it takes. Always
         // slower than the slide itself: if the board runs off along its length it is no longer sideslipping.
         const double fall = std::tan(c.pitchAt(x) / DEG);
-        double drift = side * clamp(0.5 * off, -1.35, 1.35), reach = swing;
+        double drift = side * clamp(0.5 * off + 0.6 * bends * down, -1.6, 1.6), reach = swing;
         if (shelf) {  // too flat to slide sideways: let one end run, further round, and never fast
-            const int toOpen = side * off > 0 ? 1 : -1;
-            const int end = std::fabs(off) > 2.5 ? toOpen : s.travel;
+            const double aim = off - 0.8 * (s.vel.y - bends * down);  // it takes a moment to turn round
+            const int toOpen = side * aim > 0 ? 1 : -1;
+            const int end = std::fabs(aim) > 2.5 ? toOpen : s.travel;
             drift = end == s.travel ? 2.0 * end : 1.35 * end;
             reach = 1.1;
         }
@@ -63,7 +65,7 @@ struct Slipper {
 
         // The feet: the edge that holds a steady slide on this slope, more when too fast, and slower
         // still while the open snow is far to the side.
-        const double want = pace * (1 - 0.4 * clamp((std::fabs(off) - 3) / 5, 0, 1));
+        const double want = std::min(pace, 1.4 / std::max(0.1, std::fabs(bends))) * (1 - 0.4 * clamp((std::fabs(off) - 3) / 5, 0, 1));  // and where the run crosses the hill
         const double steady = std::pow(std::max(0.0, fall - 0.11) / 0.77 / 1.05, 1 / 1.3);
         double press = steady + 0.12 * (down - want);
         if (shelf) press = 0.12 + 0.10 * std::max(0.0, length(s.vel) - 3.5);

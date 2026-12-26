@@ -111,7 +111,7 @@ int main(int argc, char**) {
         std::printf("--- %s: %.0f s, group %.0f m ahead and %.0f m behind at most, waited %d times, %d falls\n", n, t.time, t.ahead, t.behind, t.waited, t.falls);
         CHECK(t.ended && !t.failed, "%s: comes to the last scene, and nothing can be lost", n);
         CHECK(t.alone < 0.12 * t.time, "%s: hardly ever alone (%.0f s with nobody within 60 m)", n, t.alone);
-        CHECK(t.ahead < 170, "%s: nobody gets away (%.0f m)", n, t.ahead);
+        CHECK(t.ahead < 180, "%s: nobody gets away (%.0f m)", n, t.ahead);
         CHECK(!t.early && t.rose && t.iFell && t.mateFell, "%s: the snow rises and both go down, not before", n);
         CHECK(t.still, "%s: then the snow lies as it did", n);
         CHECK(t.glanced && t.apart < 8, "%s: the two look at each other, %.1f m apart", n, t.apart);

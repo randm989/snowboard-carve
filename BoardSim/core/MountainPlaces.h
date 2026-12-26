@@ -321,7 +321,7 @@ public:
 
     // Dug into the hill, so snow has drifted level with the back of its roof. Yes, you can.
     void hut() {
-        const Spot s = downhill(beside("The Trapline", 0.36, 19));
+        const Spot s = downhill(beside("The Trapline", 0.365, 19));
         if (!s.good) return;
         const Spot front = shift(s, 2.4, 0);
         const double ground = m_.bare(front.x, front.y) - 0.35, back = ground + 2.42;

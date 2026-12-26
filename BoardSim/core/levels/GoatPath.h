@@ -43,6 +43,7 @@ inline Layout goatPath() {
                   {556, "Tight trees", "Trees on the left, or stay on the path."},
                   {700, "The steep bit", "Steepest part. Big drop on the left, so stay right."},
                   {860, "Runout", "Couple of rolls left. Then you're out."}};
+    l.wander({{0, 0}, {410, 0}, {540, -12}, {700, -12}, {840, 16}, {960, 0}}, 0.9, 0);
     return l;
 }
 

@@ -211,8 +211,8 @@ int main(int argc, char** argv) {
             const double all = 100 / v.n;
             if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f %7.0f %6.0f %8.2f %6.2f %6.2f %6.2f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
                                     v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n), 100 * v.ahead / v.casts, 100 * v.behind / v.casts, v.foot / v.n, v.chest / v.n, v.head / v.n, (std::sort(v.sides.begin(), v.sides.end()), v.sides[size_t(0.95 * double(v.sides.size() - 1))]));
-            // Every mogul hides the far side of itself, so there the snow ahead shows less from any camera.
-            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2.2 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            // Every mogul hides the far side of itself, and so do the bends of a narrow run, so there the snow ahead shows less from any camera.
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2 : r.course->id == CourseId::Keyhole ? 2.6 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");

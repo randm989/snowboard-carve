@@ -28,6 +28,8 @@ inline Layout topToBottom() {
                   {785, "Through the trees", "Spot the gaps and turn before you reach them."},
                   {1015, "Gray ice", "Set your edge before the ice, then hold it still.", "Finish your turn before the ice, then ride it out."},
                   {1110, "Home stretch", "Nothing left to prove. Long, mellow turns to the lodge."}};
+    l.wander({{0, 0}, {60, 0}, {225, 55}, {290, 55}, {400, 10}, {570, -60}, {770, 35}, {920, 35}, {1060, -45}, {1200, 32}, {1300, 52}});
+    l.crossing("lodge", "Lodge Road", "Crosses the gully. Look uphill before you go.", 470, 1010, {{570, -12}, {668, -10}, {770, -18}, {900, -18}});
     return l;
 }
 

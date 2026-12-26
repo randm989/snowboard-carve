@@ -17,6 +17,7 @@ inline Layout gully() {
     l.sections = {{0, "Low walls", "Ride up the wall. Turn at the top. Let it bring you back down."},
                   {130, "Wall to wall", "Switch edges in the middle, while the snow is flat.", "Start the next turn in the middle, while the snow is flat."},
                   {225, "High walls", "Quicker now. Bend your knees and lean in off each wall.", "Quicker now. Turn just before the top of each wall."}};
+    l.wander({{0, 0}, {40, 0}, {170, 40}, {300, -40}, {440, 40}});
     return l;
 }
 

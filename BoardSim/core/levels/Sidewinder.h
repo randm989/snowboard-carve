@@ -61,6 +61,7 @@ inline Layout sidewinder() {
                   {2100, "The rollers", "Loosen up. The face is next."},
                   {2270, "The face", "Groomed on the right, storm snow on the left."},
                   {2740, "Runout", "Let it run."}};
+    l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     return l;
 }
 

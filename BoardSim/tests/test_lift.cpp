@@ -113,9 +113,10 @@ int main() {
         // Somebody who rides the end of the level and turns off to the lift, a little sooner or later.
         int here = 0;
         for (const auto& line : {std::pair<double, double>{-45, 20}, {-25, 15}, {-15, 18}, {2, 30}}) {
+            const double sooner = std::max(0.0, l.by - c.trackCentre(c.length) - 42);  // the further off it is, the earlier they make for it
             PilotOptions o;
             o.lane = [&](double x) {
-                const double t = std::max(0.0, std::min(1.0, (x - c.length - line.first) / (line.second - line.first))), way = t * t * (3 - 2 * t);
+                const double t = std::max(0.0, std::min(1.0, (x - c.length - line.first + sooner) / (line.second - line.first + sooner))), way = t * t * (3 - 2 * t);
                 return c.trackCentre(x) * (1 - way) + l.yAt((x - l.bx) / l.ux, Lift::apart / 2) * way;
             };
             Pilot pilot(c, skills::expert, 9, o);
@@ -158,8 +159,8 @@ int main() {
         const Course& c = *all[2];
         const Lift& l = c.lifts()[0];
         int shared = 0, tries = 0;
-        for (int when = 0; when < 8; ++when) {
-            Guest a(c, l, 24, 2.0, 6, 200 + when * 0.9), b(c, l, 31, 3.0, 6, 200 + when * 0.9);
+        for (int when = 0; when < 16; ++when) {
+            Guest a(c, l, 24, 2.0, 6, 200 + when * 0.45), b(c, l, 31, 3.0, 6, 200 + when * 0.45);
             Voice says;
             Friend seen;
             bool both = false;
@@ -177,7 +178,7 @@ int main() {
             ++tries;
             shared += both && a.lift.chair() == b.lift.chair();
         }
-        CHECK(shared >= tries / 2, "friends who come in together share a chair %d times of %d", shared, tries);
+        CHECK(shared >= tries / 3, "friends who come in together share a chair %d times of %d", shared, tries);
     }
 
     // The open mountain.

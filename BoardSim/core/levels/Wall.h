@@ -26,6 +26,7 @@ inline Layout wall() {
                   {118, "Steeper", "Scrub speed early. Tight turns at the bottom."},
                   {240, "Take a breather", "Pull up here. The last pitch is the steepest."},
                   {284, "The Wall", "Edge set, board across. Don't point it for long.", "Board across. Don't point it for long."}};
+    l.wander({{0, 0}, {45, 0}, {135, 32}, {238, -22}, {300, -22}, {436, 30}}, 0.7, 0.1);
     return l;
 }
 

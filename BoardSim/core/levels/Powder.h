@@ -29,6 +29,7 @@ inline Layout powder() {
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
                   {195, "Knee deep", "Go around the trees, then sit back. Pull the left stick toward you, or hold S.", "Go around the trees, stay back, and keep your speed up."},
                   {380, "Bottomless", "Feel for the nose dipping under. Too far back just scrubs speed."}};
+    l.wander({{0, 0}, {180, 0}, {300, -56}, {450, -56}, {610, 50}});
     return l;
 }
 

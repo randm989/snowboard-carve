@@ -32,6 +32,7 @@ inline Layout blasting() {
                   {150, "Fresh craters", "Go around them, or stay low and soak them up."},
                   {290, "Dead end", "Yep, that's a wall. Keep your speed, it won't be there long."},
                   {cliff, "Daylight", "Flat base, eyes on the landing."}};
+    l.wander({{0, -35}, {40, -35}, {170, 38}, {295, 0}, {500, 0}, {605, -40}});
     return l;
 }
 

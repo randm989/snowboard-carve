@@ -27,6 +27,7 @@ inline Layout knuckles() {
                   {276, "Bumps and trees", "Same thing, just don't hit a tree."},
                   {430, "Look down there", "Steeper, and the bumps are bigger. Speed's the enemy.", "Steeper, and the bumps are bigger. Turn a lot."},
                   {590, "Runout", "Shake your legs out."}};
+    l.wander({{0, 0}, {80, 0}, {270, -26}, {450, 12}, {640, -25}}, 0.9, 0);
     return l;
 }
 

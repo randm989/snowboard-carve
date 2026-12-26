@@ -203,6 +203,8 @@ struct Layout {
     double shoulder = 12;         // short makes a wall with a top, long makes a valley
     Curve heaped{0.0};            // snow heaped on the hill from side to side, m: walls and cliffs, which `pitch` can't make
     Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
+    Curve route{0.0};             // where `wander` has taken everything, across the hill. Set by that alone
+    Curve cut{0.0};               // how far the run is dug into the hillside it crosses, 0..1, so that it doesn't lean downhill
     Curve chop{0.0};              // height of small uneven bumps
     Curve woods{0.0};             // how thick trees stand outside the line, 0..1
     Curve glades{0.0};            // and inside it
@@ -237,6 +239,67 @@ struct Layout {
     }
     // One solid tree, for places where the woods must have one.
     void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }
+
+    // Sends the whole level on a winding way down: `way` is where its middle goes across the hill, on top of what the line
+    // does already. Lay everything out for a straight run first and call this last. All of it moves along: the line and the ways,
+    // jumps, rocks, snow and trees. Jumps, boxes and pipes always point straight down, so keep `way` level wherever they stand.
+    // Patches of snow and moguls bend with it instead of moving (Courses.h).
+    // Where the run crosses the hill it stays as wide as it was, measured across itself, with everything as far from its middle.
+    // `hold` is how much of its steepness it keeps there, measured along itself. A steep run is better with less than all.
+    // `dig` is how far it is cut into the hillside there. What is left leans downhill, so a rider has to hold the uphill edge.
+    void wander(const Curve& way, double dig = 0.7, double hold = 1) {
+        const auto lean = [&](double x) { return (way(x + 1) - way(x - 1)) / 2; };
+        const auto each = [&](const Curve& of, auto change) {
+            std::vector<Curve::Key> keys;
+            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, change(x, of(x))});
+            return Curve::through(keys);
+        };
+        const auto stretch = [&](double x) { const double t = lean(x); return std::sqrt(1 + t * t); };
+        const Curve middle = line;
+        const auto moved = [&](double x, double y) { return way(x) + middle(x) + (y - middle(x)) * stretch(x); };
+        const auto along = [&](double x, double v) { return v * stretch(x); };
+        const auto across = [&](double x, double v) { return v / stretch(x); };
+        line = each(line, moved);
+        half = each(half, along);
+        flat = each(flat, along);
+        wall = each(wall, along);
+        bankLeft = each(bankLeft, across);
+        bankRight = each(bankRight, across);
+        pitch = each(pitch, [&](double x, double v) { return std::atan(std::tan(v / 57.29578) * std::pow(stretch(x), hold)) * 57.29578; });
+        cut = dig;
+        route = way;
+        startY += way(0);
+        const auto shift = [&](double x, double& y0, double& y1) { const double by = moved(x, (y0 + y1) / 2) - (y0 + y1) / 2; y0 += by; y1 += by; };
+        for (Way& w : ways) {
+            std::vector<Curve::Key> keys;
+            for (double x = w.x0 - 60; x <= w.x1 + 60; x += w.carved ? 1 : 4) keys.push_back({x, moved(x, w.line(x))});
+            w.line = Curve::through(keys);
+            if (!w.carved) w.half = each(w.half, along);
+        }
+        for (Feature& f : features) shift((f.x0 + f.x1) / 2, f.y0, f.y1);
+        for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
+        for (Mound& m : mounds) m.y = moved(m.x, m.y);
+        for (Table& t : tables) t.y = moved(t.lip, t.y);
+        for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
+        for (Charge& c : charges) c.y = moved(c.x, c.y);
+        for (Pole& p : poles) p.y = moved(p.x, p.y);
+        double most = 0;
+        for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));
+        side += most;
+    }
+
+    // Another trail that parts from the run, crosses it between two of its bends and joins it again. `through` are the places
+    // it passes, as they lie on the hill, so call this after `wander`. No tree or pole stands on it.
+    Way& crossing(const char* key, const char* name, const char* hint, double x0, double x1, std::vector<Curve::Key> through, double wide = 7) {
+        through.insert(through.begin(), {x0, line(x0)});
+        through.push_back({x1, line(x1)});
+        Way w{key, name, hint, x0, x1, Curve::through(through), wide};
+        const auto on = [&](double x, double y) { return x > x0 && x < x1 && std::fabs(y - w.line(x)) < wide + 1.5; };
+        features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && on((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        poles.erase(std::remove_if(poles.begin(), poles.end(), [&](const Pole& p) { return on(p.x, p.y); }), poles.end());
+        ways.push_back(w);
+        return ways.back();
+    }
 
     // How a tree run winds, see `treeRun` and `treeWay`.
     struct Weave {

@@ -104,10 +104,10 @@ inline Mission lastSweep() {
     m.after = "You found me! I ducked into the trees and then couldn't find my way out.";
     m.lost = "It's too dark to see the tracks. Patrol's taking over with headlamps.";
     m.course = CourseId::Mountain;
-    m.from = {330, 0, "Last Light"};
+    m.from = {1182, 0, "Last Light"};
     m.speed = 2;
-    m.cast = {{"Sam", Cast::Waits, {330, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
-    m.tracks = {{0, "Last Light", 338, 640}, {0, "Lamplighter", 8, 326}};
+    m.cast = {{"Sam", Cast::Waits, {230, 3, "Lamplighter"}, 0.4, 0, 0, 7, true, Manner::Worrier, 1}};
+    m.tracks = {{0, "Last Light", 1190, 1492}, {0, "Lamplighter", 8, 226}};
     m.meet = 0; m.within = 9;
     m.seconds = 95; m.fine = 70;
     m.hours = 17.1; m.hoursLate = 18.7;

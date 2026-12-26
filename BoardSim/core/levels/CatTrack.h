@@ -33,6 +33,8 @@ inline Layout catTrack() {
                   {45, "It leans right", "Hold a light left edge. Don't let the board go flat.", "The hill pulls you right. Keep steering a little left."},
                   {180, "Now left", "Switch to a light right edge and hold it.", "Now steer a little right and hold it."},
                   {320, "The long lean", "Left edge again, a touch firmer, all the way down.", "Left again, a touch more, all the way down."}};
+    l.wander({{0, 0}, {40, 0}, {175, 50}, {315, -50}, {440, 35}});
+    l.crossing("upper", "The Upper Road", "Crosses back over halfway. Look uphill first.", 60, 405, {{150, -20}, {245, 0}, {325, 24}}, 6);
     return l;
 }
 

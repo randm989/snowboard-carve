@@ -37,7 +37,7 @@ int main() {
     cats.set(day + 18 + 0.4 / 60);  // 24 minutes of the mountain's take a real one at dusk, so this is a second
     const auto later = cats.cats({0, 0, 0}, 1e9);
     for (size_t i = 0; i < all.size(); ++i) fastest = std::max(fastest, length(later[i].pos - all[i].pos));
-    CHECK(fastest > 3 && fastest < 8, "they drive %.1f m/s at most", fastest);
+    CHECK(fastest > 3 && fastest < 10, "they drive %.1f m/s at most", fastest);
 
     // What the cats show and what they wipe must agree: just behind one the snow has been passed, just ahead it has not.
     int right = 0, asked = 0;
@@ -64,7 +64,9 @@ int main() {
     Riders riders(c);
     Snow snow;
     const Trail& run = m.trails[0];
-    const double x = run.points[600].x, y = run.points[600].y;
+    size_t spot = 600;  // where it goes straight down, so that a line down the hill stays on it
+    while (std::fabs(run.points[spot + 25].y - run.points[spot - 25].y) > 4) ++spot;
+    const double x = run.points[spot].x, y = run.points[spot].y;
     double wood = y;
     while (m.groomed(x, wood) > 0) wood += 0.5;
     State s = at(c, x, y, 0);

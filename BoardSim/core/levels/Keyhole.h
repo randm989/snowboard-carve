@@ -43,6 +43,7 @@ inline Layout keyhole() {
                   {436, "Your call", "Cliffs right, then left. Drop them or go around."},
                   {575, "Tight trees", "Slow down. The gaps are small."},
                   {715, "Runout", "You made it. Let it run."}};
+    l.wander({{0, 0}, {300, 0}, {560, 26}, {760, -10}}, 0.9, 0);
     return l;
 }
 

@@ -52,7 +52,7 @@ int main() {
         // The land is the hill where the hill is drawn, and carries straight on from its edge.
         bool joined = true;
         for (double x = -25; x < course.length + 120; x += 1.7)
-            for (double y : {-62.0, 62.0, -30.0, 5.0}) {
+            for (double y : {-course.halfWidth, course.halfWidth, -30.0, 5.0}) {
                 joined = joined && std::fabs(s.land(x, y) - course.hill(x, y)) < 1e-9;
                 joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < 0.05;
             }
