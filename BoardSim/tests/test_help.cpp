@@ -79,12 +79,13 @@ static Told once(const Course& c, double x, double aside, Fall kind, double lean
             if (length(was) > 0) t.jump = std::max({t.jump, length(hips - was), length(head - wasHead)});
             was = hips; wasHead = head;
             for (rider::Bone k : {rider::Pelvis, rider::Spine3, rider::Head}) { const Vec3 q = at(body, drawn, k); t.under = std::max(t.under, c.hill(q.x, q.y) - q.z); }
-            for (const auto& k : body.pose) check(std::isfinite(k.pos.x + k.turn.w), "poses are numbers");
+            for (const auto& k : body.pose) check(std::fabs(k.turn.w * k.turn.w + k.turn.x * k.turn.x + k.turn.y * k.turn.y + k.turn.z * k.turn.z - 1) < 1e-4, "turns are square, or Unreal stops");
         }
         if (p->doing == Riders::Doing::Help) {
             const Vec3 h = at(p->animator, before, rider::Pelvis), hh = at(p->animator, before, rider::Head);
             if (doing++ > 3) t.theirs = std::max({t.theirs, length(h - hers) - 0.17, length(hh - hersHead) - 0.17});
             hers = h; hersHead = hh;
+            for (const auto& k : p->animator.pose) check(std::fabs(k.turn.w * k.turn.w + k.turn.x * k.turn.x + k.turn.y * k.turn.y + k.turn.z * k.turn.z - 1) < 1e-4, "the helper's too");
             if (body.grip.share > 0.97 && p->animator.grip.share > 0.97) {
                 t.held = true;
                 for (int k = 0; k < 2; ++k) t.gap = std::max(t.gap, length(at(body, drawn, k ? rider::HandR : rider::HandL) - at(p->animator, p->sim.s, k ? rider::HandL : rider::HandR)));
