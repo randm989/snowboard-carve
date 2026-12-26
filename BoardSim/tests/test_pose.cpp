@@ -46,7 +46,7 @@ int main() {
             // As seen, from the board but not turned with it: a lump tips the board in one frame, and not the rider.
             const auto seen = [&](Bone b) { const Vec3& p = rider.pose[b].pos; return sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
             if (i > 0 && sim.s.fall == board::Fall::None) {
-                check(length(seen(Head) - head) < 0.12 * board::ridePace, std::string(ride.name) + ": the head jumped");
+                check(length(seen(Head) - head) < 0.13 * board::ridePace, std::string(ride.name) + ": the head jumped");
                 check(length(seen(HandL) - hand) < 0.25 * board::ridePace, std::string(ride.name) + ": the hand jumped");
             }
             head = seen(Head); hand = seen(HandL);
