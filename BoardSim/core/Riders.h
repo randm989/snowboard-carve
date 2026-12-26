@@ -344,7 +344,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
-        case CourseId::CatTrack: return 0.3;
+        case CourseId::CatTrack: case CourseId::Sidewinder: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::TopToBottom: case CourseId::LongWay: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
@@ -365,7 +365,7 @@ private:
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it
         case CourseId::TopToBottom: n = 7; break;
-        case CourseId::LongWay: n = 9; break;
+        case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
         case CourseId::Gully: case CourseId::Wall: n = 3; break;

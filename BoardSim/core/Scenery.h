@@ -102,6 +102,7 @@ public:
         buildLand();
         buildLifts();
         buildCrags();
+        buildBrinks();
         buildFences();
         putSigns();
         plantRun();
@@ -241,6 +242,8 @@ private:
     double shaded_[2];  // how steeply the sun comes in over each side, as rise over distance across the run
     // The six in turn, in an order that is different for each run, and the two sides half a round apart, so that they never match.
     Country countryOf(int i, int side) const {
+        const double from = i * countryLength - (side ? 160 : 60);
+        for (const Brink& b : course.brinks()) if ((b.side > 0) == (side > 0) && b.full < from + countryLength && b.last > from) return Valley;  // nothing stands in the view from an edge
         const int turn = i + 600 + (side ? CountryCount / 2 : 0);
         int order[CountryCount];
         for (int k = 0; k < CountryCount; ++k) order[k] = k;
@@ -1134,6 +1137,29 @@ public:
                 }
                 std::swap(last, next);
             }
+        }
+    }
+
+    // The open edges beside a run: a face of rock over the steep snow, which it follows closely enough to ride and fall on.
+    void buildBrinks() {
+        constexpr double wide = 2.2;
+        constexpr int rows = 7;
+        for (const Brink& b : course.brinks()) {
+            const auto at = [&](int i, int k) {
+                const double x = b.x0 + i * wide + 0.9 * (chance(i, k + 1700) - 0.5), t = k / (rows - 1.0);
+                const double out = b.off + 0.3 + (Brink::face + 0.4) * t + (k && k < rows - 1 ? 0.7 * (chance(i, k + 1720) - 0.5) : 0.8 * (noise(x / 6, k + 130.0) - 0.5));
+                const double y = course.trackCentre(x) + b.side * (course.trackHalf(x) + out);
+                const double bare = smooth(std::min((b.share(x) - 0.12) / 0.2, (noise(x / 15, b.side * 3.0 + 140 + 0.35 * k) - 0.2) / 0.15));
+                return Vec3{x, y, course.hill(x, y) - 0.7 + (k == 0 || k == rows - 1 ? 0.25 : 1.0 + 0.9 * noise(x / 4, k * 0.9 + 150)) * bare};
+            };
+            for (int i = 0; b.x0 + (i + 1) * wide < b.x1; ++i)
+                for (int k = 0; k + 1 < rows; ++k) {
+                    const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{0, double(b.side), 0.6};
+                    if (b.share(p.x) < 0.1) continue;
+                    const double tone = 0.05 + 0.20 * noise(p.x / 7, k * 1.7 + 160) + 0.14 * chance(i, k + 1740);
+                    face(cable, p, q, r, out, tone);
+                    face(cable, q, s, r, out, tone * (0.4 + 0.9 * chance(i, k + 1760)));
+                }
         }
     }
 
