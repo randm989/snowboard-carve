@@ -16,9 +16,13 @@ shot on=Rook around=15 up=2 away=3.4 y=0.05
 Rook (annoyed): I tried, remember? Nobody should have this. Come on, you two. Give it here.
 shot on=Bram around=12 up=2 away=3.4 y=0.05
 Bram (worried): I don't think you can just throw it away. It's not a soda can.
-shot on=Rook around=-80 up=7 away=8 fov=46 y=-0.3
+act hold
+shot on=Rook around=35 up=20 away=2.4 fov=42 y=0.1
 Rook: Watch me.
 act throw
+wait 0.3
+shot on=spot around=-150 up=-4 away=1.5 fov=46 aim=0 y=0
+move over=1.4 away=2.6
 wait landed
 wait 1.2
 shot on=Pip around=-12 up=2 away=3.4 y=0.05

@@ -604,17 +604,30 @@ private:
     void watch(const State& s, Riders& riders, const Course& course, double dt) {
         const Mission::Avalanche& a = mission_.avalanche;
         if (act.empty()) { release(s, course); setOff(riders); return; }
+        const Riders::Person* by = a.thrower >= 0 ? riders.person(ids_[size_t(a.thrower)]) : nullptr;
+        if (asks("hold") && by) {  // it lies in their open hand, until that goes back for the throw
+            const double held = flown_ < 0 ? 1 : part(1 - flown_ / 0.2);
+            if (Part* p = riders.partOf(by->id)) { p->offer = {held, 0.8, 1}; if (flown_ < 0) p->gazes = true, p->eyes = course.gem.shown ? course.gem.at : by->sim.s.pos + Vec3{0, 0, 1.3}; }
+            if (flown_ < 0) {
+                course.gem.held = 1;
+                course.gem.at = view_.spot = hand_ = carried(course.gem, by->animator, by->sim.s);
+                course.gem.held = 0;
+                course.gem.shown = true;
+            }
+        }
         if (asks("throw") && flown_ < 0) {
             flown_ = 0;
-            const Riders::Person* by = a.thrower >= 0 ? riders.person(ids_[size_t(a.thrower)]) : nullptr;
-            hand_ = (by ? by->sim.s.pos : s.pos) + Vec3{0.2, 0.3, 1.9};
+            if (!course.gem.shown) hand_ = (by ? by->sim.s.pos : s.pos) + Vec3{0.2, 0.3, 1.9};
             if (by) riders.raiseArm(by->id);
         }
         if (flown_ >= 0) {
             flown_ += dt;
             const double t = part((flown_ - 0.25) / flight);  // the arm goes first
-            course.gem.shown = flown_ > 0.25 && t < 1;
-            course.gem.at = hand_ + (gemTo(course) - hand_) * t + Vec3{0, 0, 4 * 6.5 * t * (1 - t)};
+            course.gem.shown = t < 1;
+            course.gem.at = hand_ + (gemTo(course) - hand_) * t + Vec3{0, 0, 4 * 6.5 * t * (1 - t) + 0.75 * std::sin(3.14159265 * std::min(1.0, flown_ / 0.5))};  // up over the shoulder and away
+            course.gem.turned = 5 * flown_;
+            view_.spot = course.gem.at;
+            if (Part* p = by ? riders.partOf(by->id) : nullptr) p->eyes = course.gem.at;
             if (t >= 1 && view_.cue < Landed) view_.cue = Landed;
         }
         if (asks("break")) {
