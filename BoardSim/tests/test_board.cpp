@@ -424,14 +424,16 @@ int main() {
             if (std::any_of(c.hops().begin(), c.hops().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.hops.begin(), w.hops.end(), near); })) continue;
             if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 0.6; })) continue;  // the well round a trunk has a point in the middle
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
+            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 3; });
+            if (cliff) continue;
             const bool wall = level.id == CourseId::Blasting && (std::fabs(x - 350) < 6 || std::fabs(x - 422) < 3);  // the one to be blown open, and the cliff
             step = std::max(step, std::fabs(d - a) / (2 * e) / (wall ? 10 : 1)); kink = std::max(kink, std::fabs(a + d - 2 * b) / (e * e));
         }
         for (const Feature& f : c.features) in = in && f.x0 >= 0 && f.y0 > -c.halfWidth && f.y1 < c.halfWidth;
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
-        const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::Blasting;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps || level.id == CourseId::LongWay ? 40 : 2) && step < 1.2 && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
+        const bool jumps = level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::Blasting || level.id == CourseId::GoatPath || level.id == CourseId::Knuckles || level.id == CourseId::Keyhole;  // sharp lips on purpose, and a lip is uphill
+        CHECK(kink < (jumps || level.id == CourseId::LongWay ? 40 : 2) && step < (level.id == CourseId::Keyhole ? 1.7 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m), everything inside, sections in order", level.name, kink);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;

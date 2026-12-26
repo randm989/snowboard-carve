@@ -351,6 +351,8 @@ private:
         case CourseId::Powder: return 0.7;
         case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
         case CourseId::Wall: return 0.75;
+        case CourseId::GoatPath: case CourseId::Knuckles: return 0.85;
+        case CourseId::Keyhole: return 0.95;
         case CourseId::TreeRun: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
@@ -361,6 +363,7 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it

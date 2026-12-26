@@ -87,9 +87,9 @@ function shadows() { // of the land and the trees, which never move
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
 function shine(at) {
-  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 14), turned = painted.pop();
+  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 15), fall = painted.pop(), turned = painted.pop();
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned });
+  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned, fall });
 }
 function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of the times of day in core/Daylight.h
 // On the open mountain the day goes by, as in core/DayClock.h. #hours=17.5 holds it at one time.
@@ -105,7 +105,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -347,7 +347,7 @@ function buildCourse() {
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
+    if (kind === KIND.trunk || kind === KIND.boulder) continue; // core/Scenery.h draws those
     if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
