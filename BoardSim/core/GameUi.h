@@ -164,6 +164,7 @@ public:
             out.mission = -1;
             held_ = 0;
         }
+        if (out.restart) radio_.stop();  // nobody finishes a talk from the ride before
         return out;
     }
 
