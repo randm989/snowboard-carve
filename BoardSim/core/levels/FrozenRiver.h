@@ -1,0 +1,66 @@
+// Flat on ice, straight off lips: a frozen river lies sunk into the hill and snakes across the run, over and over. Each
+// time the run meets it at the foot of a pitch, from where it can be seen. Some crossings are ramps worn down to the ice
+// and up again. At others a kicker flies over it, with a ramp beside that for whoever would rather not. In the middle the
+// run is the river itself.
+// It always crosses aslant, so that its bed goes down toward the ramp: nobody who ends up on the ice is stuck there.
+#pragma once
+#include "../Layout.h"
+#include <array>
+
+namespace board::levels_ {
+
+inline Layout frozenRiver() {
+    Layout l;
+    l.length = 1080;
+    l.side = 56;
+    // A pitch down to each crossing, gentler over the ice, and steeper again where the jumps land.
+    l.pitch = {{0, 11}, {25, 13}, {50, 13}, {90, 8}, {115, 9}, {150, 9}, {180, 7.5}, {222, 8}, {240, 15}, {250, 15}, {255, 20}, {260, 28}, {268, 28}, {300, 7.5}, {350, 7.5}, {385, 8}, {430, 6.5}, {550, 6.5}, {575, 9.5}, {600, 8}, {648, 9}, {666, 15}, {682, 15}, {687, 20}, {692, 28}, {700, 28}, {732, 7.5},
+               {790, 7.5}, {815, 9}, {850, 9}, {892, 9}, {908, 15}, {925, 15}, {930, 20}, {935, 28}, {943, 28}, {975, 7.5}, {1080, 7}};
+    // Straight at every crossing, and square to the river where it goes over the ice. The turns lie between.
+    l.line = {{0, 0}, {30, 0}, {75, -10}, {180, 13}, {240, -7}, {286, -7}, {342, 9}, {395, 0}, {425, 0}, {450, 2}, {505, -4}, {560, 1}, {574, 0}, {622, -14}, {676, 8}, {720, 8}, {776, 12}, {880, -11}, {918, 8}, {965, 8}, {1025, -10}, {1080, 4}};
+    l.half = {{0, 14}, {60, 12}, {200, 12}, {240, 14}, {280, 14}, {340, 11}, {430, 9}, {560, 9}, {610, 11}, {675, 14}, {720, 14}, {780, 12}, {870, 12}, {918, 14}, {960, 14}, {1020, 12}, {1080, 14}};
+    l.flat = 6;
+    l.bankLeft = l.bankRight = {{0, 0.08}, {90, 0.12}, {380, 0.12}, {425, 0}, {570, 0}, {610, 0.12}, {1080, 0.08}};
+    l.woods = {{0, 0.35}, {80, 0.55}, {420, 0.7}, {570, 0.7}, {640, 0.5}, {1000, 0.55}, {1080, 0.3}};
+
+    // half, bank, deep. A bank of 2.4 is a wall, one of 11 or more a ramp. Where a kicker flies over it the river is a narrow cut.
+    l.rivers = {{
+        {60, 84, 4, 2.8, 2.4}, {84, 56, 4.2, 2.8, 2.4}, {112, 32, 4.5, 5, 1.5}, {122, 16, 4, 15, 1.0}, {128, 1, 4, 15, 1.0}, {135, -14, 4, 12, 1.0}, {154, -30, 4.5, 2.8, 2.4},
+        {184, -44, 4.5, 2.8, 2.4}, {222, -42, 4, 2.8, 2.4}, {247, -24, 2.6, 2.2, 1.0}, {255.5, -12, 1.8, 1.6, 0.65}, {258, -2, 1.9, 1.7, 0.9}, {264, 8, 3.4, 14, 1.3}, {277, 24, 4, 3, 1.6},
+        {304, 40, 4.5, 2.8, 2.4}, {342, 43, 4.5, 2.8, 2.4}, {370, 31, 4.5, 3, 1.6}, {388, 17, 4.5, 16, 1.0}, {408, 4, 5.5, 20, 1.0},
+        // the run goes down it
+        {432, 0, 6, 12, 1.2}, {452, 3, 6.5, 4, 2.0}, {505, -5, 6.5, 4, 2.0}, {546, 2, 6, 8, 1.4}, {568, 13, 5.5, 14, 1.1}, {586, 28, 4.5, 6, 1.5},
+        {612, 42, 4.5, 2.8, 2.4}, {646, 43, 4.5, 2.8, 2.4}, {679, 26, 2.8, 2.2, 1.0}, {687.5, 13, 1.8, 1.6, 0.65}, {690, 3, 1.9, 1.7, 0.9}, {696, -7, 3.4, 14, 1.3}, {709, -23, 4, 3, 1.6},
+        {736, -42, 4.5, 2.8, 2.4}, {778, -44, 4.5, 2.8, 2.4}, {808, -27, 4.5, 4, 1.5}, {822, -12, 4, 15, 1.0}, {828, 2, 4, 15, 1.0}, {836, 17, 4, 12, 1.0}, {854, 34, 4.5, 2.8, 2.4},
+        {880, 44, 4.5, 2.8, 2.4}, {904, 39, 3.6, 2.4, 1.3}, {922, 26, 2.8, 2.2, 1.0}, {930.5, 13, 1.8, 1.6, 0.65}, {933, 3, 1.9, 1.7, 0.9}, {939, -7, 3.4, 14, 1.3}, {952, -24, 4, 3, 1.6}, {972, -48, 4, 2.8, 2.4}, {984, -84, 4, 2.8, 2.4}}};
+    // Snow has blown across the ice where the run goes down it: somewhere to turn.
+    for (auto [x, y, s] : {std::array{446.0, 1.0, 4.5}, {463, 4, 4.5}, {486, -2, 4.5}, {505, -6, 4.5}, {526, -2, 4.5}, {548, 3, 4.5}}) l.patches.push_back({x - s, x + s, y - s, y + s, surfaces::groomed, 0.8, 4});
+
+    // Trees and rocks stand along its banks, away from the run, and show from far off where it goes.
+    const RiverBed bed(l.rivers[0]);
+    const auto free = [&](double x, double y) { return x > 20 && x < l.length - 10 && std::fabs(y) < l.side - 4 && std::fabs(y - l.line(x)) > l.half(x) + 3 && bed.at(x, y).out > 8; };
+    for (size_t i = 0; i + 1 < bed.way().size(); i += 5) for (int hand : {-1, 1}) {
+        const RiverNode &a = bed.way()[i], &b = bed.way()[i + 1];
+        const double u = std::sin(7.3 * double(i) + 2.1 * hand), off = hand * (a.half + a.bank + 2.2 + 1.3 * u) / std::hypot(b.x - a.x, b.y - a.y), x = a.x - (b.y - a.y) * off, y = a.y + (b.x - a.x) * off;
+        if (!free(x, y)) continue;
+        if (u > 0.72) l.boulder(x, y, 0.7 + 0.5 * std::fabs(std::sin(3.1 * double(i)))); else if (u > -0.55) l.tree(x, y);
+    }
+
+    const Rise over{12, 1.35, 0.5, 0.3, 3};
+    l.flowJump(253, -7, 8, over);
+    l.flowJump(685, 8, 8, over);
+    l.flowJump(928, 8, 8, over);
+    for (auto [x, a, b] : {std::array{113.0, -13.0, 12.0}, {252, 3, 15}, {378, -8, 12}, {684, -14, -3}, {810, -4, 17}, {927, -15, -4}}) for (double y : {a, b}) l.poles.push_back({x, y});
+
+    l.sections = {{0, "Down to the river", "That dark band is ice. The poles mark the ramps."},
+                  {80, "First crossing", "Finish your turn on snow. Then flat base across the ice.", "Finish your turn on snow. Then point it straight across."},
+                  {185, "Kicker or ramp", "Kicker on the left goes over the river. Ramp on the right."},
+                  {335, "Onto the river", "Be done turning before the ice."},
+                  {425, "In the riverbed", "Ride the ice flat. Turn on the snow patches."},
+                  {600, "Kicker or ramp again", "Kicker's on the right this time. Straight off the lip."},
+                  {755, "Back across", "Flat and quiet. You know this one."},
+                  {865, "Last kicker", "Hold it straight off the lip. The far side drops away."}};
+    return l;
+}
+
+}  // namespace board::levels_

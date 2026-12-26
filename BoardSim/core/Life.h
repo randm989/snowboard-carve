@@ -1060,7 +1060,7 @@ private:
                 break;
             }
         }
-        if (course.id == CourseId::LongCarve || course.id == CourseId::TreeRun || course.id == CourseId::Frost || course.id == CourseId::FallingLeaf)
+        if (course.id == CourseId::LongCarve || course.id == CourseId::TreeRun || course.id == CourseId::FallingLeaf)
             for (int i = 0; i < 12; ++i) if (put(Left::Mitten, course.length * (0.3 + 0.4 * luck(60 + i)), 6 + 5 * luck(80 + i), 1)) break;
     }
     // Somebody lay down here and waved their arms and legs. The feet are toward yaw.

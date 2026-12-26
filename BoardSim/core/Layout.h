@@ -2,6 +2,7 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include "River.h"
 #include "TreeRun.h"
 #include <algorithm>
 #include <cmath>
@@ -196,6 +197,9 @@ struct Fold {
     Curve turn{0.0};              // which way it goes, degrees. More than 360 winds it round over itself
     Curve rise{0.0};              // degrees of climb
     Curve bank{0.0};              // positive falls away to the right
+    // How far down the hill the bank comes from, m. At 0 it grows in place, and then all the land beyond it lies tilted while it does,
+    // seen on edge, ending in a straight line against the sky. One that goes whole turns round can come up the hill instead.
+    double comes = 0;
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
     Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
     bool rights = false;          // once this has settled the painted sky stands upright again. Only where land hides all of it
@@ -280,6 +284,7 @@ struct Layout {
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
+    std::vector<std::vector<RiverNode>> rivers;  // frozen, and sunk into the hill: see River.h. `wander` leaves them where they are
     std::vector<Feature> features;
     std::vector<Section> sections;
     std::vector<Path> paths;
@@ -317,6 +322,7 @@ struct Layout {
     void corkscrew(double x0, double x1, double turns = 1, double ahead = 330) {
         Fold f{x0 - ahead, x0 - 0.15 * ahead};
         f.bank = {{x0, 0}, {x1, 360 * turns}};
+        if (turns == std::floor(turns)) f.comes = 1130 - ahead;  // from where land is lost in the distance, just past the last row in Fold.h
         folds.push_back(f);
     }
 
