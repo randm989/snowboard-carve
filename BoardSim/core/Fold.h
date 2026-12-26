@@ -1,5 +1,5 @@
 // Land that changes its shape as it is ridden: slowly, from one lasting shape to the next. Any level can have it, by
-// giving `Layout::folds`. The land is then a strip that hangs in the air, and a move bends, winds or rolls up all of it
+// giving `Layout::folds`. The land then goes on far past the run, with mountains of its own (`Scenery::range`), and a move bends all of it
 // beyond some place at once. By the time the rider gets there it has settled, and they ride what it has become.
 //
 // Underneath, the hill never moves: riding, tracks, trees, shadows and other riders all stay on the plain hill that
@@ -31,7 +31,7 @@ class Folding {
 public:
     static constexpr int count = 128, behind = 48;  // rows, and how many of them lie behind the rider
     static constexpr double step = 14;              // m between them
-    static constexpr double wide = 124;             // of the strip, which a curl of 360 rolls up into a tube
+    static constexpr double wide = 124;             // of the land that a curl rolls up. Past that it goes straight on
 
     void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line) {
         folds_ = std::move(folds);
@@ -40,7 +40,9 @@ public:
         const double h = 0.5;
         for (int i = 0; i < int(length) + 400; ++i) {
             const Turned here = lie(i, i), on = lie(i - h, i).back() * lie(i + h, i);
-            felt_.push_back({here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
+            bool upright = false;
+            for (const Fold& f : folds_) upright = upright || (f.rights && i >= f.to);
+            felt_.push_back({upright ? Turned{} : here, lie(i, i, true), on.v * (2 * (on.w < 0 ? -1 : 1) / (2 * h)), curl(i, i)});
         }
     }
     bool empty() const { return folds_.empty(); }
@@ -58,7 +60,7 @@ public:
         const double t = at - double(i);
         const Felt &a = felt_[i], &b = felt_[i + 1];
         Felt f{mixed(a.lies, b.lies, t), mixed(a.pull, b.pull, t), a.turns + (b.turns - a.turns) * t, a.curls + (b.curls - a.curls) * t};
-        const double up = f.curls * (y - line(x).y);
+        const double up = f.curls * middle(y - line(x).y);
         f.lies = f.lies * Turned::by({up, 0, 0});
         f.pull = f.pull * Turned::by({up, 0, 0});
         f.turns = Turned::by({up, 0, 0}).back()(f.turns);
@@ -70,6 +72,13 @@ public:
 
     // For whoever plays the sound of it: how many moves have begun, and how fast the land is going, from 0 at rest
     // to 1 half way through a move, for someone who keeps riding.
+    // How tightly the land will ever be bent near x at rest, 1/m. What stands on it must stay lower than that circle's middle.
+    double tight(double x) const {
+        double most = 0;
+        for (const Fold& f : folds_) for (double d = -60; d <= 60; d += 20) most = std::max(most, std::fabs(f.rise(x + d + 10) - f.rise(x + d - 10)) * deg / 20);
+        return most;
+    }
+    double view(double x) const { double all = 0; for (const Fold& f : folds_) all += f.view(x); return all; }
     int begun(double x) const { int n = 0; for (const Fold& f : folds_) n += x >= f.from; return n; }
     double moving(double x) const {
         double most = 0;
@@ -88,8 +97,8 @@ public:
         rows_.assign(size_t(count), {});
         const Vec3 mid = line(x);
         const double c = curl(x, x), off = y - mid.y;
-        const Turned back = (lie(x, x) * Turned::by({c * off, 0, 0})).back();
-        const Vec3 held{0, off, 0}, root = mid + held - (Turned::by({c * off, 0, 0}).back())(curled(held, c));
+        const Turned back = (lie(x, x) * Turned::by({c * middle(off), 0, 0})).back();
+        const Vec3 held{0, off, 0}, root = mid + held - (Turned::by({c * middle(off), 0, 0}).back())(curled(held, c));
         rows_[size_t(behind)] = {mid, root, back * lie(x, x), c};
         for (int way : {1, -1}) {
             for (int i = behind + way; i >= 0 && i < count; i += way) {
@@ -119,6 +128,7 @@ public:
     }
     // What Look/fold.hlsl does with them: where a spot on the hill at rest is seen. For tests, and for sounds or names over heads.
     Vec3 seen(const Vec3& p) const {
+        if (rows_.empty()) return p;  // nobody has asked for them yet, or nothing folds
         const double k = (p.x - rows_[0].rest.x) / step;
         const int i = std::max(0, std::min(count - 2, int(std::floor(k))));
         const auto from = [&](const Row& r) { return r.seen + r.turned(curled(p - r.rest, r.curl)); };
@@ -163,10 +173,11 @@ private:
         for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0) all += k * f.curl(x) * deg / wide;
         return all;
     }
+    static double middle(double off) { return std::max(-wide / 2, std::min(wide / 2, off)); }  // as far as a curl reaches
     static Vec3 curled(const Vec3& off, double c) {
-        const double a = off.y * c, s = std::sin(a), h = std::sin(a / 2);
-        const double along = std::fabs(c) < 1e-6 ? off.y : s / c, over = std::fabs(c) < 1e-6 ? 0 : 2 * h * h / c;
-        return {off.x, along - off.z * s, over + off.z * std::cos(a)};
+        const double y = middle(off.y), out = off.y - y, a = y * c, s = std::sin(a), h = std::sin(a / 2);
+        const double along = std::fabs(c) < 1e-6 ? y : s / c, over = std::fabs(c) < 1e-6 ? 0 : 2 * h * h / c;
+        return {off.x, along + out * std::cos(a) - off.z * s, over + out * s + off.z * std::cos(a)};
     }
 };
 

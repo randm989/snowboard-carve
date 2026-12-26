@@ -484,7 +484,7 @@ private:
             eye = eyeAt(middle, shot, swing_.at);
             eye.z += lift_.at;
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
-            fov = shot.fov;
+            fov = shot.fov + course.fold.view(pos.x);
             // Tilted so that the board stands where the shot wants it, however high the eye had to go.
             const Vec3 away = middle + beside(shot, swing_.at) - eye;
             const double lens = std::tan(fov / 2 / 57.29578);

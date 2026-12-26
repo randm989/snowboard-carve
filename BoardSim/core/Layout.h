@@ -155,6 +155,8 @@ struct Fold {
     Curve rise{0.0};              // degrees of climb
     Curve bank{0.0};              // positive falls away to the right
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
+    Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
+    bool rights = false;          // once this has settled the painted sky stands upright again. Only where land hides all of it
     // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
     // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
     bool heavy = false;
@@ -228,7 +230,7 @@ struct Layout {
     std::vector<Section> sections;
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
-    std::vector<Fold> folds;      // with any, the land is a strip that hangs in the air and can be wound up. One after another
+    std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
     std::vector<Way> ways;        // a later one lies on top of an earlier one

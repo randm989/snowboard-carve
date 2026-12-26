@@ -40,6 +40,7 @@ public:
     static constexpr double hillBeyond = 120;  // and this far past the finish. The land takes over there.
     const double reach;                        // the land's outer edge, to each side
     static constexpr double farEnd = 270;      // its last row past the finish
+    static constexpr double endless = 1300, wideOut = 1360;  // how much further land that folds goes on, past both ends and to each side
     static constexpr double towerHeight = Lift::towerHeight, cableApart = Lift::apart;
 
     Shape shapes[KindCount];
@@ -110,6 +111,7 @@ public:
         buildTrees();
         buildRocks();
         buildCountry();
+        if (!c.fold.empty()) clothe();
     }
 
     double mist(double as) const { return course.fold.mist(as); }  // the air over it, for Look/ink.hlsl
@@ -130,13 +132,15 @@ public:
             const double steep = std::min(1.0, std::fabs(slope) * 3);  // a bank is already a shoulder
             double up = rise(here.now, x, out, side);
             if (here.on > 0) up += (rise(here.next, x, out, side) - up) * here.on;
+            if (!course.fold.empty()) up = range(x, y, out, up);
             // On the sun's side nothing stands so high that the whole run would lie in its shadow.
             const double most = (out + 14) * shaded_[side];
-            if (up > 0.6 * most) up = most - 0.4 * most * std::exp(-(up - 0.6 * most) / (0.4 * most));
+            if (course.fold.empty() && up > 0.6 * most) up = most - 0.4 * most * std::exp(-(up - 0.6 * most) / (0.4 * most));
             z += (up > 0 ? 1 - 0.6 * steep : 1) * up + 5.0 * smooth(out / 40) * (noise(x / 24, y / 24) - 0.4);
         }
-        if (x < inX) z += (inX - x) * 0.25;  // up behind the start
         const double past = x - inX;
+        if (!course.fold.empty()) return z - past * 0.19;  // as steep as the run, on and on
+        if (x < inX) z += (inX - x) * 0.25;  // up behind the start
         if (past > 0) {
             // Rolls over the edge into the valley, except where a knoll holds out a little longer.
             const double grade = (course.hill(inX - 1, 0) - course.hill(inX + 1, 0)) / 2;
@@ -273,6 +277,15 @@ private:
             return (side ? 20 : 36) * smooth(out / 125) * (0.35 + 1.1 * broad) * (1 - 0.5 * (1 - smooth(gully * 2.2)));
         }
         }
+    }
+    // On land that folds the far mountains are really there and fold with it. up: how high the shoulder beside the run is.
+    // Where the land bends they stay low, or they would reach through the middle of the bend.
+    double range(double x, double y, double out, double up) const {
+        const double broad = noise(x / 310 + 3, y / 260 + 9), sharp = 1 - 2 * std::fabs(noise(x / 150 + 40, y / 130 + 70) - 0.5), rough = noise(x / 46 + 11, y / 46 + 23);
+        up += smooth(out / 50) * 16 * (0.6 * rough + 0.4 * noise(x / 17 + 60, y / 17 + 31) - 0.5);
+        up += smooth((out - 110) / 420) * (620 * broad * broad * (0.30 + 0.70 * sharp * sharp) + 50 * (rough - 0.5));
+        const double most = 0.62 / std::max(0.0012, course.fold.tight(x));
+        return up > 0 ? most * (1 - std::exp(-up / most)) : up;
     }
     // How many of the usual firs stand `out` metres past the run's edge.
     double wooded(Country c, double x, double out, int side) const {
@@ -939,7 +952,6 @@ public:
     void buildLand() {
         const double x1 = course.length + hillBeyond, step = std::max(7.0, std::min(15.0, (course.length + 170) / 110));
         std::vector<double> xs{-hillBehind - 60, -hillBehind - 30}, sides;
-        const bool strip = !course.fold.empty();  // it ends at the hill's own edge and hangs in the air
         const int n = int(std::ceil((x1 + hillBehind) / step));
         for (int i = 0; i <= n; ++i) xs.push_back(-hillBehind + (x1 + hillBehind) * i / n);
         for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) xs.push_back(x1 + past);
@@ -962,40 +974,21 @@ public:
         for (double& y : left) y = -y;
         left.push_back(-hillSide + 0.5);
         right.insert(right.end(), sides.begin(), sides.end());
-        if (strip) hang(xs, x1);
-        else {
-            grid(xs, left, -1, int(left.size()) - 1);
-            grid(xs, right, -1, 0);
+        if (!course.fold.empty()) {  // it can be seen from above and on end, so it goes on until it is lost in the distance
+            for (double out = 310; out <= wideOut; out += 50) { left.insert(left.begin(), -hillSide - out); right.push_back(hillSide + out); }
+            std::vector<double> back;
+            for (double x = -endless; x < xs.front() - 10; x += 40) back.push_back(x);
+            xs.insert(xs.begin(), back.begin(), back.end());
+            for (double past = farEnd - hillBeyond + 40; past <= endless; past += 40) xs.push_back(x1 + past);
         }
+        grid(xs, left, -1, int(left.size()) - 1);
+        grid(xs, right, -1, 0);
         for (int j = 0; j <= 12; ++j) middle.push_back(-hillSide + j * hillSide / 6);
         std::vector<double> after{x1 - 0.5}, before;
         for (double x : xs) if (x > x1 - 1e-6) after.push_back(x); else if (x < -hillBehind + 1e-6) before.push_back(x);
         before.push_back(-hillBehind + 0.5);
         grid(after, middle, 0, -1);
         grid(before, middle, int(before.size()) - 1, -1);
-    }
-    // The far side of a strip of land: rock, broken off along both edges and hanging down in lumps.
-    void hang(std::vector<double> xs, double x1) {
-        for (double past = 10; past <= farEnd - hillBeyond + 0.1; past += 14) if (x1 + past > xs.back()) xs.push_back(x1 + past);
-        static const double sides[] = {1, 1.012, 0.97, 0.86, 0.66, 0.42, 0.2, 0, -0.2, -0.42, -0.66, -0.86, -0.97, -1.012, -1}, deep[] = {-0.02, 0.1, 0.32, 0.5, 0.72, 0.9, 0.97, 1, 0.97, 0.9, 0.72, 0.5, 0.32, 0.1, -0.02};
-        const auto at = [&](double x, int j) {
-            const double y = sides[j] * hillSide, ends = smooth((x + hillBehind + 62) / 60) * smooth((x1 + farEnd - hillBeyond - x) / 80);
-            const double lumps = 0.45 + 0.8 * noise(x / 46, j * 0.37 + 70) + 0.35 * (noise(x / 13, j * 0.9 + 90) - 0.5);
-            return Vec3{x, y, land(x, std::max(-hillSide, std::min(hillSide, y))) - (deep[j] < 0 ? deep[j] : deep[j] * (1 + 23 * lumps * ends))};
-        };
-        const int across = int(sizeof sides / sizeof *sides);
-        for (size_t i = 0; i + 1 < xs.size(); ++i) for (int j = 0; j + 1 < across; ++j) {
-            const Vec3 a = at(xs[i], j), b = at(xs[i + 1], j), c = at(xs[i], j + 1), d = at(xs[i + 1], j + 1);
-            for (const auto& t : {std::array<Vec3, 3>{a, c, b}, std::array<Vec3, 3>{c, d, b}}) {  // flat faces, like broken rock
-                Vec3 n = cross(t[1] - t[0], t[2] - t[0]);
-                n = n * (1 / std::max(1e-9, length(n)));
-                if (n.z > 0 && j > 1 && j < across - 3) n = n * -1.0;
-                const float tone = float(0.2 + 0.16 * noise((t[0].x + t[1].x) / 9, (t[0].y + t[2].y) / 7 + 50));
-                const unsigned first = unsigned(cable.vertices.size());
-                for (const Vec3& p : t) cable.vertices.push_back({float(p.x), float(p.y), float(p.z), float(n.x), float(n.y), float(n.z), tone});
-                for (unsigned k : {0u, 1u, 2u}) cable.indices.push_back(first + k);
-            }
-        }
     }
     void addLand(double x, double y, double lower) {
         const double e = 1.5;
@@ -1109,7 +1102,7 @@ public:
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.
     void buildTrees() {
-        const double from = -30, to = course.length + 215, across = course.fold.empty() ? 160 : hillSide - course.halfWidth - 4;
+        const double from = -30, to = course.length + 215, across = 160;
         const double cell = std::max(6.5, std::sqrt((to - from) * across * 2 / (2000 * longer())));
         for (int side : {-1, 1})
             for (double x = from; x < to; x += cell)
@@ -1117,13 +1110,50 @@ public:
                     const int a = int((x - from) / cell) + (side + 1) * 700, b = int(out / cell);
                     const double tx = x + cell * chance(a, b + 100), off = course.halfWidth + 3.5 + out + cell * chance(a, b + 200), ty = side * off;
                     if (byLift(tx, ty, 3)) continue;
-                    if (off > (course.fold.empty() ? hillSide + 154 : hillSide - 1)) continue;
+                    if (off > hillSide + 154) continue;
                     const double clump = 0.72 * noise(tx / 38 + 7, ty / 30) + 0.28 * noise(tx / 13, ty / 13 + 60), deep = smooth(out / 70);
                     if (chance(a, b + 300) > wooded(countryAt(tx, ty), tx, off - hillSide, ty > 0) * (0.25 + 0.6 * deep) * smooth((clump - 0.50 + 0.07 * deep + (course.fold.empty() ? 0 : 0.12)) * 7)) continue;
                     const double luck = chance(a, b + 400), young = 0.55 - 0.5 * smooth(out / 25);
                     const int kind = luck > 0.965 ? 4 : luck < young ? 3 : int(3 * chance(a, b + 500));
                     trees.push_back({tx, ty, drawnLand(tx, ty) - 0.1, 2 * pi * chance(a, b + 600), 0.8 + 0.5 * chance(a, b + 700) + 0.25 * deep, kind});
                 }
+    }
+
+    // The far mountains of land that folds: rock where they are steep, and woods on whatever is not. The woods are thousands
+    // of plain dark spikes in one mesh, which costs next to nothing.
+    void clothe() {
+        const double x0 = -endless, x1 = course.length + hillBeyond + endless;
+        for (int side : {-1, 1}) {
+            for (int i = 0; x0 + i * 26 < x1; ++i) for (int j = 0; 230 + j * 26 < wideOut; ++j) {
+                const auto at = [&](int a, int b) { const double x = x0 + a * 26 + 13 * (chance(a, b + side * 3000 + 9000) - 0.5), y = side * (hillSide + 230 + b * 26 + 13 * (chance(a + 7, b + side * 3000 + 9000) - 0.5)); return Vec3{x, y, drawnLand(x, y)}; };
+                const Vec3 a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+                const auto rock = [&](const Vec3& p, const Vec3& q, const Vec3& r) {
+                    Vec3 n = cross(q - p, r - p);
+                    n = n * (1 / std::max(1e-9, length(n)));
+                    if (n.z < 0) n = n * -1.0;
+                    if (n.z > 0.80 - 0.25 * noise(p.x / 60, p.y / 60 + 200)) return;
+                    const Vec3 off = n * 1.6;
+                    face(cable, p + off, q + off, r + off, {0, 0, 1}, 0.10 + 0.22 * noise(p.x / 21, q.y / 17 + 220));
+                };
+                rock(a, b, c);
+                rock(b, d, c);
+            }
+            for (int i = 0; x0 + i * 10 < x1; ++i) for (int j = 0; j < 90; ++j) {
+                const double y0 = 45 + 8.0 * j + 0.075 * j * j, x = x0 + (i + chance(i, j + side * 200 + 8000)) * 10, y = side * (hillSide + y0 + 10 * chance(i, j + side * 200 + 8400));
+                if (y0 > wideOut - 20 || chance(i, j + side * 200 + 8800) > smooth((0.65 * noise(x / 90, y / 70 + 240) + 0.35 * noise(x / 27, y / 27 + 260) - 0.45) * 12)) continue;
+                const Vec3 foot{x, y, drawnLand(x, y) - 0.5};
+                if (std::fabs(drawnLand(x, y + 6) - foot.z) > 6) continue;
+                if (y0 > 420 && chance(i, j + side * 200 + 9900) > 0.55) continue;
+                const double tall = 7.5 + 5.5 * chance(i, j + side * 200 + 9200), wide = (y0 > 420 ? 0.34 : 0.25) * tall, turned = 6.28 * chance(i, j + side * 200 + 9600);
+                const int tiers = y0 < 260 ? 3 : 1;  // those that are ever seen from close by have branches in steps
+                for (int t = 0; t < tiers; ++t) {
+                    const double low = tall * t * 0.27, high = t + 1 == tiers ? tall : low + 0.52 * tall, out = wide * (1 - 0.27 * t);
+                    Vec3 round[3];
+                    for (int k = 0; k < 3; ++k) round[k] = foot + Vec3{out * std::cos(turned + t * 1.05 + 2.094 * k), out * std::sin(turned + t * 1.05 + 2.094 * k), low};
+                    for (int k = 0; k < 3; ++k) face(cable, round[k], round[(k + 1) % 3], foot + Vec3{0, 0, high}, (round[k] + round[(k + 1) % 3]) * 0.5 - foot, 0.09 + 0.07 * k);
+                }
+            }
+        }
     }
 
     // The faces of the cliffs: rock in steps with snow on the ledges, broken by gullies. They hide the steep snow behind them.

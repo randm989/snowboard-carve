@@ -182,13 +182,14 @@ public:
         pace_ = 7;
         look_ = 0;
         me_ = s;
+        if (!course.fold.empty()) { tune.ahead = 1000; tune.behind = 1150; tune.farther = 900; }  // far down the run is right overhead
         if (alone) return;
         const int count = wanted();
         const bool top = s.pos.x < 25;
         if (top && !course.mountain && hardness() < 0.25) lesson(20 + 10 * random());
         for (int i = int(people_.size()); i < count; ++i) {
             if (top && i % 3 == 0) arrive(s.pos.x + random(3, 12), true);
-            else arrive(s.pos.x + 12 + 230 * std::pow((i + random()) / count, 1.7), false);  // closest together near the player
+            else arrive(s.pos.x + 12 + (course.fold.empty() ? 230 : 500) * std::pow((i + random()) / count, course.fold.empty() ? 1.7 : 1.1), false);  // closest together near the player
         }
     }
     // Somebody with a part to play, at x, y. Returns their id. Call it after reset, which sends them away again.
@@ -294,9 +295,9 @@ public:
             Person& p = *each;
             State s = p.sim.s;
             s.pos = p.before + (s.pos - p.before) * blend;
-            const Vec3 off = s.pos - eye;
+            const Vec3 off = course.fold.seen(s.pos) - eye;  // on land that folds they may be overhead
             const double away = length(off);
-            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
+            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
@@ -313,6 +314,12 @@ public:
             else again(p, s, away, snow);
         }
         if (groomer) groomer->draw(mesh, cast, eye, day_.onRider(1));
+        // Those overhead only glide, and small dark figures are easy to miss, so each trails a cloud of snow.
+        if (above_ > 0 && dt > 0) for (auto& p : people_) {
+            const State& s = p->sim.s;
+            if (p->gliding && p->doing == Doing::Ride && hangs(s.pos, 20) && p->random() < 9 * dt)
+                snow.plume(s.pos + s.up * 0.3 - s.vel * 0.05, s.vel * 0.3 + s.up * p->random(1.2, 2.8) + Vec3{0, p->random(-1.5, 1.5), 0}, 0.002);
+        }
         // Whoever was let go in plain sight rides on a little and thins away.
         for (size_t i = 0; i < leaving_.size();) {
             Person& p = *leaving_[i];
@@ -343,7 +350,7 @@ private:
     std::vector<double> nearest_;
     bool alone_ = false;
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
-    int next_ = 1;
+    int next_ = 1, above_ = 0;  // above_: how many are on land that hangs over the player
     std::map<int, double> seen_;  // when each of the regulars was last here, in turns
     double turn_ = 0;
     uint32_t luck_;
@@ -395,7 +402,7 @@ private:
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
-        case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it
+        case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
         case CourseId::TopToBottom: n = 7; break;
         case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
@@ -1070,20 +1077,43 @@ private:
     }
 
     // ---------- coming and going ----------
+    // Somewhere on land that has folded over the player and hangs above the way ahead, or -1. People up there are worth seeing.
+    double overhead() {
+        if (course.fold.empty()) return -1;
+        for (int i = 0; i < 25; ++i) {
+            const double x = me_.pos.x + random(-1150, 1000);
+            if (x < 5 || x > bottom() - 60) continue;
+            if (hangs({x, 0, course.hill(x, 0)}, 150)) return x;
+        }
+        return -1;
+    }
+    bool hangs(const Vec3& spot, double from) const {
+        const Vec3 at = course.fold.seen(spot) - me_.pos;
+        return at.x > from && at.x < 420 && at.z > 12 - 0.2 * at.x && at.z < 90;
+    }
+    // Riding toward each other they pass quickly, so new ones keep coming, on top of those who are on the run anyway.
+    void crowdAbove() {
+        above_ = 0;
+        if (course.fold.empty()) return;
+        for (auto& p : people_) above_ += hangs(p->sim.s.pos, 0);
+        if (above_ >= 24) return;
+        if (const double x = overhead(); x >= 0 && arrive(x, false)) ++above_;
+    }
     void populate(double dt) {
         if ((fill_ -= dt) > 0) return;
-        fill_ = 0.4;
+        fill_ = course.fold.empty() ? 0.4 : 0.2;
+        crowdAbove();
         for (size_t i = 0; i < people_.size();) {
             const Person& p = *people_[i];
             const double ahead = p.sim.s.pos.x - me_.pos.x, away = flat(p.sim.s.pos - me_.pos), v = length(p.sim.s.vel);
-            const bool left = ahead < -tune.behind && (v < pace_ + 0.5 || ahead < -2 * tune.behind);
+            const bool left = ahead < -tune.behind && (v < pace_ + 0.5 || ahead < -2 * std::min(tune.behind, 600.0));
             if (p.part) { ++i; continue; }
-            if (p.gone || away > tune.ahead + 40 || left || (p.home && p.wait < 0 && away > 45)) drop(i); else ++i;
+            if (p.gone || away > std::max(tune.ahead, course.fold.empty() ? 0 : tune.behind) + 40 || left || (p.home && p.wait < 0 && away > 45)) drop(i); else ++i;
         }
-        int want = wanted();
+        int want = wanted() + above_;
         for (auto& p : people_) want += p->part != nullptr;
         if (int(people_.size()) >= want) {
-            if (int(people_.size()) > want + 2) for (size_t i = 0; i < people_.size(); ++i) if (!people_[i]->part && flat(people_[i]->sim.s.pos - me_.pos) > 120) { drop(i); break; }
+            if (int(people_.size()) > want + 2) for (size_t i = 0; i < people_.size(); ++i) if (!people_[i]->part && flat(people_[i]->sim.s.pos - me_.pos) > 120 && (above_ == 0 || !hangs(people_[i]->sim.s.pos, 0))) { drop(i); break; }
             return;
         }
         // Slower ones turn up ahead, to be caught up with. Faster ones come past from behind.

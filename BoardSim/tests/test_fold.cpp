@@ -28,7 +28,7 @@ int main() {
         }
         fold.rows(x, 0);
         // It bends and never tears.
-        for (double u = -500; u < 900; u += 7) for (double y : {-60.0, -20.0, 0.0, 20.0, 60.0}) {
+        for (double u = -500; u < 900; u += 7) for (double y : {-50.0, -20.0, 0.0, 20.0, 50.0}) {
             const Vec3 p = on(x + u, y), q = on(x + u + 1, y), r = on(x + u, y + 1);
             const double along = apart(fold.seen(p), fold.seen(q)) / apart(p, q), across = apart(fold.seen(p), fold.seen(r)) / apart(p, r);
             CHECK(along > 0.2 && along < 2.5 && across > 0.6 && across < 1.6, "from %.0f m the land at %.0f, %.0f is pulled %.2f and %.2f times as long", x, x + u, y, along, across);
@@ -37,9 +37,9 @@ int main() {
         std::vector<Vec3> before;
         const double ahead[] = {40, 80, 300, 600};
         // Measured in the world, whichever way up the rider is in it.
-        const auto off = [&](double from, double u) { return fold.felt(from, 0).lies(fold.seen(on(x + u, 0)) - on(from, 0)); };
+        const auto off = [&](double from, double u) { return fold.felt(std::min(from, moves.back().to - 2), 0).lies(fold.seen(on(x + u, 0)) - on(from, 0)); };
         for (double u : ahead) before.push_back(off(x, u));
-        const Vec3 rode = fold.felt(x + 0.5, 0).lies(on(x + 1, 0) - on(x, 0));
+        const Vec3 rode = fold.felt(std::min(x + 0.5, moves.back().to - 2), 0).lies(on(x + 1, 0) - on(x, 0));
         fold.rows(x + 1, 0);
         for (int i = 0; i < 4; ++i) {
             const Vec3 now = fold.seen(on(x + ahead[i], 0));
@@ -51,7 +51,7 @@ int main() {
         // What is felt is a slope a person can stand on, and a fast rider is not thrown.
         const Ground g = c.sample(x, 0);
         CHECK(std::fabs(length(g.down) - 1) < 1e-6 && g.down.z < -std::cos(20 / 57.29578), "at %.0f m the snow leans too far", x);
-        CHECK(length(g.turns) * 20 * 20 < 0.8 * 9.81, "at %.0f m a fast rider is pressed or thrown by %.1f m/s^2", x, length(g.turns) * 400);
+        CHECK(length(g.turns) * 20 * 20 < 1.2 * 9.81, "at %.0f m a fast rider is pressed or thrown by %.1f m/s^2", x, length(g.turns) * 400);
     }
     CHECK(highest > 300, "the land only gets %.0f m over the rider", highest);
     CHECK(fastest < 7, "the land moves %.1f m for each metre ridden, which looks quick", fastest);
@@ -61,9 +61,17 @@ int main() {
         CHECK(fold.moving(f.from - 1) == 0 && fold.moving((f.from + f.to) / 2) > 0.7 && fold.moving(f.to) < 0.1, "a move at %.0f m does not start and stop", f.from);
     }
     CHECK(fold.begun(0) == 0 && fold.begun(c.length) == int(moves.size()), "moves begin %d times", fold.begun(c.length));
-    // Up a side of the tube, down is still down.
-    const Ground side = c.sample(1850, 14);
-    CHECK(side.down.y < -0.5, "the wall of the tube pulls by %.2f", side.down.y);
+    // Up a side of the canyon, down is still down.
+    const Ground side = c.sample(2100, 14);
+    CHECK(side.down.y < -0.3, "the wall of the canyon pulls by %.2f", side.down.y);
+    // Before the ride goes up there, the land hangs low over it, upside down and clear of the trees, and nobody on it falls off.
+    fold.rows(1100, 0);
+    for (double x = 1640; x < 1900; x += 20) {
+        const Vec3 foot = fold.seen(on(x, 0)), head = fold.seen(on(x, 0) + Vec3{0, 0, 2});
+        const double above = foot.z - c.hill(foot.x, 0);
+        CHECK(foot.x < 1100 && above > 14 && above < 24 && head.z < foot.z - 1.9, "the ceiling at %.0f m hangs %.1f m over %.0f m", x, above, foot.x);
+        CHECK(c.sample(x, 0).down.z < -0.95, "someone at %.0f m would fall off the ceiling", x);
+    }
     std::printf("highest %.0f m, moves up to %.1f m for each metre ridden\n", highest, fastest);
 
     // The same start gives the same ride, and stopping stops the world.

@@ -1,6 +1,6 @@
-// Land that changes its shape. A strip of mountain hangs in the air, plain and straight. Then the way ahead stands up on
-// end, comes over the top and rights itself in a long twist, and at last rolls up into a tube. Each move is slow and for
-// good, and each time it is what gets ridden next.
+// Land that changes its shape. A mountain among other mountains, plain and quiet. Then the way ahead stands up on end with
+// everything on it, comes over the top until it hangs low overhead with people riding on it, and at last its sides close.
+// Each move is slow and for good, and each time it is what gets ridden next.
 #pragma once
 #include "../Layout.h"
 
@@ -8,34 +8,37 @@ namespace board::levels_ {
 
 inline Layout folding() {
     Layout l;
-    l.length = 2180;
-    l.pitch = {{0, 9}, {40, 11}, {2080, 11}, {2180, 7}};
-    l.line = {{0, 0}, {80, 0}, {180, 8}, {290, -7}, {400, 0}, {620, 0}, {720, 8}, {830, -8}, {940, 0}, {1160, 0}, {1270, -8}, {1390, 8}, {1510, -6}, {1620, 0}, {2180, 0}};
-    l.half = {{0, 17}, {120, 15}, {2080, 15}, {2180, 20}};
+    l.length = 2420;
+    l.pitch = {{0, 9}, {40, 11}, {2320, 11}, {2420, 7}};
+    l.line = {{0, 0}, {80, 0}, {180, 8}, {290, -7}, {400, 0}, {620, 0}, {740, 9}, {870, -9}, {1000, 8}, {1120, 0}, {1440, 0}, {1540, -9}, {1660, 9}, {1780, -7}, {1880, 0}, {2420, 0}};
+    l.half = {{0, 17}, {120, 15}, {2320, 15}, {2420, 20}};
     l.flat = 8;
-    l.bankLeft = l.bankRight = {{0, 0.3}, {1610, 0.3}, {1680, 0.05}, {2010, 0.05}, {2070, 0.3}};
-    l.woods = {{0, 0.7}, {60, 0.9}, {1610, 0.8}, {1680, 0.45}, {2010, 0.45}, {2070, 0.8}, {2180, 0.5}};
+    l.bankLeft = l.bankRight = {{0, 0.3}, {1870, 0.3}, {1930, 0.05}, {2210, 0.05}, {2290, 0.3}};
+    l.woods = {{0, 0.7}, {60, 0.9}, {1870, 0.8}, {1940, 0.45}, {2210, 0.45}, {2290, 0.8}, {2420, 0.5}};
 
     // The rest of the mountain stands up on end.
     Fold wall{80, 420};
     wall.rise = Curve::through({{420, 0}, {460, 9}, {500, 27}, {580, 72}, {620, 91}, {670, 100}});
-    // It comes over the top, all the way back above where the ride began, and twists until its trees point up again.
-    Fold over{620, 960};
-    over.rise = Curve::through({{960, 0}, {1000, 8}, {1040, 25}, {1110, 58}, {1150, 73}, {1200, 80}});
-    over.bank = Curve::through({{1180, 0}, {1240, 14}, {1320, 52}, {1440, 128}, {1520, 166}, {1580, 180}});
-    // The sides come up until they meet overhead.
-    Fold tube{1270, 1610};
-    tube.curl = {{1620, 0}, {1760, 350}, {1950, 350}, {2080, 0}};
-    l.folds = {wall, over, tube};
+    // It folds back over the rider, a little further than flat, and levels out low above the way they came. From there on
+    // each side of the fold is the other's ceiling.
+    Fold ceiling{640, 1090};
+    ceiling.rise = Curve::through({{1230, 0}, {1255, 12}, {1380, 180}, {1405, 201}, {1546, 201}, {1590, 180}});
+    ceiling.view = {{760, 0}, {960, 16}, {1200, 16}, {1260, 4}, {1380, 4}, {1480, 16}, {1800, 16}, {1940, 0}};
+    // The sides come up and close.
+    Fold canyon{1540, 1860};
+    canyon.curl = {{1880, 0}, {2010, 190}, {2180, 190}, {2310, 0}};
+    canyon.rights = true;
+    l.folds = {wall, ceiling, canyon};
 
-    for (double x : {80.0, 420.0, 620.0, 960.0, 1270.0, 1620.0}) l.gate(x);
+    for (double x : {80.0, 420.0, 640.0, 1230.0, 1540.0, 1880.0}) l.gate(x);
     l.sections = {{0, "A quiet mountain", "Nice and mellow up here. Listen for it."},
                   {80, "It moves", "Keep riding. It'll be done moving by the time you get there."},
                   {420, "On end", "It rides like any other slope. Just don't look down."},
-                  {960, "Over the top", "You're about to be upside down. Ride it like normal."},
-                  {1180, "The twist", "Watch the snow, not the sky."},
-                  {1620, "The tube", "Carve up the walls if you want, but don't get greedy."},
-                  {2080, "Out again", "Easy now, you're through."}};
+                  {700, "Company", "Look up. Those people are riding too."},
+                  {1230, "Over the top", "Your turn. Ride it like normal and you'll stick."},
+                  {1590, "The other side", "That's where you just were, up there."},
+                  {1880, "It closes", "Carve up the walls if you want, but don't get greedy."},
+                  {2310, "Out again", "Easy now, you're through."}};
     return l;
 }
 
