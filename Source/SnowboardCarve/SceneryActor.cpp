@@ -217,6 +217,7 @@ void AScenery::Shine(const board::Daylight& To)
 		Ink->SetScalarParameterValue(TEXT("Night"), static_cast<float>(Day.night));
 		Ink->SetScalarParameterValue(TEXT("Mist"), static_cast<float>(Around ? Around->mist(Day.mist) : Day.mist));
 		Ink->SetScalarParameterValue(TEXT("Turned"), static_cast<float>(Around ? Around->turned() : 0.0));
+		Ink->SetScalarParameterValue(TEXT("Fall"), static_cast<float>(Around ? Around->fall() : 0.15));
 		Ink->SetScalarParameterValue(TEXT("Wash"), static_cast<float>(Day.wash));
 	}
 	if (Bulbs)
