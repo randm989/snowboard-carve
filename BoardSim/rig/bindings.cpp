@@ -194,7 +194,8 @@ EXPORT(courseId) int courseId() { return int(course->id); }
 EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy; camera.restart(sim.s, facing, *course); stick.reset(facing); helper.reset(); }
 // Where the land folds, the rows of core/Fold.h for a texture three numbers of four wide, and how the land lies under the
 // rider as a quaternion, for the sky. Else 0.
-EXPORT(foldRows) const float* foldRows() { return course->fold.empty() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
+EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
+EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
     const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;

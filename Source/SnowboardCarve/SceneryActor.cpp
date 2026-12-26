@@ -492,7 +492,7 @@ void AScenery::AddTrees(const board::Course& Course)
 	// for a whole group would count from the edge of the group, and both would show for hundreds of metres.) On land that folds a tree
 	// can come close from any side, so there it is always the model.
 	constexpr int32 Swap = 30000, Never = 1000000; // cm
-	const bool bPlain = Course.fold.empty() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
+	const bool bPlain = Course.fold.still() && !FParse::Param(FCommandLine::Get(), TEXT("fulltrees"));
 	TArray<TArray<FTransform>> Places;
 	Places.SetNum(Kinds.Num());
 	for (const board::TreePlace& Tree : Around->trees)
@@ -651,17 +651,17 @@ void AScenery::Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>
 void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 {
 	UMaterialParameterCollection* Shared = GetDefault<URideLook>()->Shared.LoadSynchronous();
-	if (!Shared || (Fold.empty() && !bBent))
+	if (!Shared || (Fold.still() && !bBent))
 	{
 		return;
 	}
-	bBent = !Fold.empty();
+	bBent = !Fold.still();
 	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
-	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f));
+	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, static_cast<float>(Fold.half()), 0.0f, 0.0f));
 	if (bBent)
 	{
 		static TArray<FName> Names;
-		for (int32 Index = Names.Num(); Index < board::Folding::count * 3; ++Index)
+		for (int32 Index = Names.Num(); Index < board::Folding::count * board::Folding::numbers / 4; ++Index)
 		{
 			Names.Add(FName(*FString::Printf(TEXT("Fold%d"), Index)));
 		}
