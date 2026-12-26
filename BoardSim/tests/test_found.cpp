@@ -2,6 +2,7 @@
 // stops at the cabin, the stone is picked up there, and it goes on without the teacher until the end. Run from the repository root.
 //   test_found          all of it
 //   test_found talk     and where everybody is, every 5 s
+#include "../core/GameUi.h"
 #include "../core/Missions.h"
 #include "../core/Pilot.h"
 #include <cstdio>
@@ -113,6 +114,18 @@ int main(int argc, char**) {
     CHECK(at >= 0, "there is a mission that finds something");
     if (at < 0) return 1;
     CHECK(Course(missions()[size_t(at)].course).cabin.there, "and its course has the cabin");
+    // The option is a surprise that this mission lets out.
+    const auto offers = [](const char* saved, bool& smooth) {
+        ui::GameUi menu;
+        menu.load(saved);
+        smooth = menu.ones(MissionView{});
+        const auto open = menu.optionsIn(1);
+        return std::find(open.begin(), open.end(), int(ui::GameUi::Moves)) != open.end();
+    };
+    bool smooth = true;
+    CHECK(!offers("mission.sidewinder=3\ndrawn=0\n", smooth) && !smooth, "before it is passed no option speaks of ones, and nobody moves on them");
+    CHECK(offers("mission.clearing=1\ndrawn=1\n", smooth) && !smooth, "after it the option is there, and still on twos");
+    CHECK(offers("mission.clearing=1\ndrawn=0\n", smooth) && smooth, "and it can be turned to ones");
     const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
     std::vector<Told> all(ways.size());
     std::vector<std::thread> riding;
