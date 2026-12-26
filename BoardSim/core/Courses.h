@@ -670,10 +670,6 @@ private:
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
-                // Far from every way down they stand thinner. A run that winds has a lot of hill there, and drawing it all is slow.
-                double away = out;
-                for (const Way& w : l_.ways) if (tx > w.x0 - 30 && tx < w.x1 + 30) away = std::min(away, std::fabs(ty - w.line(tx)) - w.half(tx));
-                trees *= 1 - 0.85 * ease((away - 28) / 22);
                 for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 if (kind > 1 - trees && std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; })) continue;
