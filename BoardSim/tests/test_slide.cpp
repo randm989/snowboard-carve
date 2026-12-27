@@ -51,7 +51,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
     for (double t = 0; t < 420 && after < 11 && ends < 4; t += DT) {
         if (m.moves()) { put(); last = true; told.time = m.view().time; m.act = "on"; }
         if (!last) m.act = !way.scene || t > 16 ? "" : t < 2 ? "on" : t < 4 ? "hold" : t < 7 ? "throw" : t < 14 ? "break" : "run";
-        else if (m.view().cue >= 3) { after += DT; if (after > 2) m.act = after > 6 ? "take" : "glow"; }
+        else if (m.view().cue >= 3) { after += DT; if (after > 2) m.act = after > 8 ? "show" : after > 6 ? "take" : "glow"; }
         m.prepare(me.tune, me.s);
         const double own = DT * m.slow();
         const Input in = m.plays() ? m.play(me.s, c, DT) : m.slow() < 0.1 ? Input{} : (*pilot)(me.s, DT);

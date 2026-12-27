@@ -9,27 +9,40 @@ move over=7 around=20 away=9
 title Good Riddance
 wait 3.4
 shot on=Rook around=15 up=2 away=3.4 y=0.05
+pose Rook is=hips look=rider
+pose Bram is=clasps look=Rook
 Rook (annoyed): Okay, I'm just gonna say it. I don't want this thing anymore.
 shot on=Isa around=-12 up=2 away=3.4 y=0.05
+pose Isa is=crossed look=Rook
 Isa: You wanted to sell it. That was your whole plan.
 shot on=Rook around=15 up=2 away=3.4 y=0.05
+pose Rook is=offers look=rider
 Rook (annoyed): I tried, remember? Nobody should have this. Come on, you two. Give it here.
 shot on=Bram around=12 up=2 away=3.4 y=0.05
+pose Bram is=holds-back look=Rook
 Bram (worried): I don't think you can just throw it away. It's not a soda can.
 act hold
+pose Rook is=carries look=self
 shot on=Rook around=35 up=20 away=2.4 fov=42 y=0.1
 Rook: Watch me.
+pose Rook is=flings look=self
 act throw
-wait 0.3
+wait 0.5
 shot on=spot around=-150 up=-4 away=1.5 fov=46 aim=0 y=0
 move over=1.4 away=2.6
 wait landed
-wait 1.2
-shot on=Pip around=-12 up=2 away=3.4 y=0.05
+wait 0.5
+shot on=Pip around=20 up=2 away=3.4 y=0.05
+pose Pip is=shades look=self
 Pip: Huh. That's it?
 shot on=Isa around=-12 up=2 away=3.4 y=0.05
+pose Isa is=thumbs look=Pip
+pose Rook is=hips
 Isa (happy): That's it. It's the trees' problem now. Let's ride.
 # Up the hill, over their shoulders.
+pose Bram is=points look=self
+pose Pip is=stands
+pose Isa is=stands
 shot on=rider around=180 up=2 away=9 fov=56 aim=1.4 y=-0.6
 act break
 wait loose
@@ -82,32 +95,45 @@ shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
 wait in
 wait 1
 shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=shades look=self
 Isa: It stopped. Look. It stopped.
-shot on=Bram around=8 up=2 away=3.2 y=0.05
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=counts look=rider
 Bram (worried): Is everybody here? Count off. Pip? Rook? You two?
-shot on=Pip around=-10 up=2 away=3.2 y=0.05
+shot on=Pip around=-10 up=2 away=3.4 y=0.05
+pose Pip is=whoops look=Bram
 Pip (happy): I'm here! I was so fast! Did anybody see how fast I was?
 shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=cheers look=rider
 Rook (grin): We're alive! And it's gone! It's under a whole mountain of snow, and it can stay there.
 shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=laughs look=Pip
 Isa (happy): Okay. I'm never making fun of the bunny hill again.
 # Nobody says a word for a moment.
-shot on=rider around=50 up=5 away=5.5 fov=42 aim=0.9 y=0
-move over=7 away=3 around=68
+pose rider is=stands look=self
+shot on=rider around=112 up=5 away=5 fov=42 aim=1 y=0
+move over=7 away=3 around=104
 wait 1.6
 act glow
 wait lit
 wait 1.4
-shot on=Bram around=8 up=2 away=3.2 y=0.05
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=points look=rider
+pose Pip is=clasps look=rider
+pose Isa is=stands look=rider
+pose Rook is=stands look=rider
 Bram (worried): Um. Your jacket.
-# The hand goes into the pocket, and there it is.
-shot on=rider around=112 up=5 away=2.6 fov=44 aim=1.15 y=0
+# The hand is in the pocket, and in the next picture there it is.
+pose rider is=stands look=self
 act take
-wait 1.4
-move over=2.4 away=2.5 around=98 up=10
+shot on=rider around=112 up=5 away=2.6 fov=44 aim=1.15 y=0
+wait 1.7
+pose rider is=carries look=self
+act show
 wait out
-wait 1
+wait 0.8
 shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=despairs look=rider
 Rook (annoyed): No. No, no. I threw it. You all saw me throw it.
 shot on=rider around=112 up=20 away=2.3 fov=38 aim=1.2 y=0
 move over=8 away=1.7 around=100

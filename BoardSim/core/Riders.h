@@ -276,8 +276,6 @@ public:
         if (length(p->sim.s.vel) < 0.35 && p->sim.s.fall == Fall::None) { p->part->waits = p->part->stands = true; settle(*p, false); }
     }
     static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
-    // Throws an arm up, for a scene.
-    void raiseArm(int id) { if (Person* p = find(id)) p->waveTime = 1.8; }
     // Somebody goes down, for a scene.
     void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
     // Whoever has that id, or null once they are gone.

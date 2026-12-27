@@ -240,7 +240,7 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
-        push_ = gap_ = 0; flown_ = lit_ = took_ = -1; offer_ = {}; let_ = false;
+        push_ = gap_ = 0; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
@@ -547,7 +547,7 @@ private:
     static constexpr double flight = 1.7;  // s that the gem is in the air
     double push_ = 0;                      // m/s they set off with, for one step
     bool let_ = false;                     // they are on their way
-    double flown_ = -1, lit_ = -1, took_ = -1;  // s since the throw, since the light came on, and since the hand went for it, or -1
+    double flown_ = -1, lit_ = -1, took_ = -1, shown_ = -1;  // s since the throw, since the light came on, since the hand went for it and since it is out, or -1
     rider::Animator::Offer offer_;
     double gap_ = 0;                       // m that it is behind
     int caught_ = 0;                       // how often
@@ -574,7 +574,7 @@ private:
         const double x = foot() + row[i][0], up = foot() - 90;
         at = {x, course.trackCentre(x) + row[i][1], 0};
         p.turned = 1; p.gazes = true;  // back up at what is left of it
-        p.stands = c.skill > 0.88;     // the others have sat down where they stopped
+        p.stands = true;
         p.eyes = {up, course.trackCentre(up), course.height(up, course.trackCentre(up)) + 6};
     }
     static double fleeing(const Cast& c, double half) { return std::max(2 - half, std::min(half - 2, c.from.aside * (half > 18 ? 1.3 : half < 11 ? 0.7 : 1))); }
@@ -642,8 +642,7 @@ private:
         if (act.empty()) { release(s, course); setOff(riders); return; }
         const Riders::Person* by = a.thrower >= 0 ? riders.person(ids_[size_t(a.thrower)]) : nullptr;
         if (asks("hold") && by) {  // it lies in their open hand, until that goes back for the throw
-            const double held = flown_ < 0 ? 1 : part(1 - flown_ / 0.2);
-            if (Part* p = riders.partOf(by->id)) { p->offer = {held, 0.8, 1}; if (flown_ < 0) p->gazes = true, p->eyes = course.gem.shown ? course.gem.at : by->sim.s.pos + Vec3{0, 0, 1.3}; }
+            if (Part* p = riders.partOf(by->id)) { p->offer = flown_ < 0 && !asks("throw") ? rider::Animator::Offer{1, 0.8, 1} : rider::Animator::Offer{}; if (flown_ < 0) p->gazes = true, p->eyes = course.gem.shown ? course.gem.at : by->sim.s.pos + Vec3{0, 0, 1.3}; }
             if (flown_ < 0) {
                 course.gem.held = 1;
                 course.gem.at = view_.spot = hand_ = carried(course.gem, by->animator, by->sim.s);
@@ -654,7 +653,6 @@ private:
         if (asks("throw") && flown_ < 0) {
             flown_ = 0;
             if (!course.gem.shown) hand_ = (by ? by->sim.s.pos : s.pos) + Vec3{0.2, 0.3, 1.9};
-            if (by) riders.raiseArm(by->id);
         }
         if (flown_ >= 0) {
             flown_ += dt;
@@ -738,15 +736,14 @@ private:
         if (lit_ > 2.8 && view_.cue < Lit) view_.cue = Lit;
         if (took_ < 0 && asks("take")) took_ = 0;
         if (took_ < 0) return;
-        // Into the front pocket, a moment to find it, and out with it on a flat palm.
+        // One picture with the hand in the front pocket, and one with it out on a flat palm (Poses.h). Only the light moves by itself.
         took_ += dt;
-        const auto ease = [](double t) { t = part(t); return t * t * (3 - 2 * t); };
-        offer_.share = part(took_ / 0.8);
-        offer_.out = part((took_ - 1.5) / 1.5);
-        offer_.up = part((took_ - 1.7) / 1.0);
+        if (shown_ < 0 && asks("show")) shown_ = 0;
+        if (shown_ >= 0) shown_ += dt;
+        const bool out = shown_ >= 0;
+        offer_ = {1, out ? 1.0 : 0.0, out ? 1.0 : 0.0};
         Gem& gem = course.gem;
-        gem.held = ease(took_ / 0.8);  // the light with it
-        gem.shown = took_ > 1.75;  // clear of the jacket
+        gem.held = gem.shown = out;
         gem.turned = 0.35;
         const Riders::Person* one = seat == 1 ? mate : nullptr;
         const State& holder = one ? one->sim.s : s;
@@ -757,9 +754,9 @@ private:
             gem.at = carried(gem, one->animator, holder);
             gem.held = 0;
         }
-        view_.spot = chest + (toes * 0.62 + s.up * 0.12) * ease(offer_.out);
+        view_.spot = chest + (toes * 0.62 + s.up * 0.12) * offer_.out;
         for (int id : ids_) if (Part* p = riders.partOf(id); p && p->gazes) p->eyes = view_.spot;
-        if (took_ > 3.2) view_.cue = Out;
+        if (shown_ > 1) view_.cue = Out;
     }
 
     int next() const { return view_.passed || going_ < 0 ? (view_.passed ? first() : int(stage_)) : going_; }
