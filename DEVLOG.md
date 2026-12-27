@@ -632,6 +632,7 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - We went through four films of real tree runs frame by frame. A hump, dip, drop or log came every two to three seconds, and the snow nearly always rose to a crest a few metres ahead that hid what was behind it.
 - 14 tree runs now lie about 30 m beside a main run, last one to two minutes and have three to five ways back out.
 - The first drops had a steep face and a flat bottom, and every scripted rider dug the nose in and went over. A drop has to land on a slope, however small it is.
+- The ways out worked, and nobody could see them: from behind the rider a fork looked like more of the same track. Now they part where the tree run turns away, with a wide mouth, felled trees and an arrow sign in the wedge.
 - Boulders 1.5 m from the line looked right and stopped nearly everybody. Half a metre further out, riders brush past them.
 
 ## Being worked on

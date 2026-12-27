@@ -35,8 +35,8 @@ public:
     std::vector<Tower> towers;  // without the stations
     int chairs = 0;
 
-    // toRun: 1 if the run lies to the right of somebody going up, else -1. A tower stands about every 45 m, where `stand` allows it.
-    Lift(double bx_, double by_, double tx_, double ty_, int toRun, double fast, double every, const Ground& ground, const std::function<bool(double, double)>& stand = nullptr)
+    // toRun: 1 if the run lies to the right of somebody going up, else -1. A tower stands about every 45 m, where `stand` finds the ground good (1), or else at the best spot near by.
+    Lift(double bx_, double by_, double tx_, double ty_, int toRun, double fast, double every, const Ground& ground, const std::function<double(double, double)>& stand = nullptr)
         : bx(bx_), by(by_), tx(tx_), ty(ty_), fast_(fast) {
         length = std::hypot(tx - bx, ty - by);
         ux = (tx - bx) / length; uy = (ty - by) / length;
@@ -190,7 +190,7 @@ private:
     std::vector<Part> parts_;
     double fast_, period_ = 1;
 
-    void hang(const Ground& ground, const std::function<bool(double, double)>& stand) {
+    void hang(const Ground& ground, const std::function<double(double, double)>& stand) {
         // The highest snow under the chairs, which are wide.
         const auto snow = [&](double up) {
             double z = -1e9;
@@ -211,7 +211,13 @@ private:
         for (int i = 0; i <= spans; ++i) {
             const double want = first + (last - first) * i / spans;
             double up = want;
-            if (stand) for (int k = 0; k <= 18 && !stand(xAt(up, 0), yAt(up, 0)); ++k) up = std::max(first - 4, std::min(last + 4, want + (k % 2 ? 1 : -1) * (k / 2 + 1) * 1.5));  // no nearer to a station, or the cable climbs too steeply
+            if (stand) {
+                double best = stand(xAt(up, 0), yAt(up, 0));
+                for (int k = 0; k <= 34 && best < 1; ++k) {
+                    const double at = std::max(first - 4, std::min(last - 8, want + (k % 2 ? 1 : -1) * (k / 2 + 1) * 1.5));
+                    if (const double good = stand(xAt(at, 0), yAt(at, 0)); good > best) { best = good; up = at; }
+                }
+            }  // no nearer to a station, or the cable climbs too steeply, and out of the way of whoever gets off
             const double x = xAt(up, 0), y = yAt(up, 0), z = ground(x, y);
             towers.push_back({x, y, z, z + towerHeight});
         }

@@ -450,6 +450,7 @@ public:
     double trackHalf(double x) const { return l_.half(x); }    // half its width
     const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
+    const std::vector<Layout::Arrow>& arrows() const { return l_.arrows; }  // at the ways out of a tree run
     const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
     // Steepness along the line without banks and bumps, degrees.
@@ -901,7 +902,8 @@ private:
                     if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < below && b.side * ty > b.side * l_.line(tx)) trees = 0;
                 }
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
-                for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < 2.6) trees = 0;
+                for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < Layout::clears(w, tx)) trees = 0;
+                for (const Layout::Arrow& a : l_.arrows) if (std::hypot(tx - a.x, ty - a.y) < 1.8) trees = 0;
                 bool young = false;
                 if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
                     const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
@@ -923,7 +925,7 @@ private:
         const auto stand = [&](double x, double y, bool young) {
             if (x < 34 || x > length - 80 || std::fabs(y) > halfWidth - 4 || inRiver(x, y, 1.5)) return;
             for (const Way& w : l_.ways) if (x > w.x0 - 25 && x < w.x1 + 25 && std::fabs(y - w.line(x)) < w.half(x) + 3) return;
-            for (const Way& w : l_.cuts) if (x > w.x0 - 2 && x < w.x1 + 10 && std::fabs(y - w.line(x)) < 4) return;
+            for (const Way& w : l_.cuts) if (x > w.x0 - 2 && x < w.x1 + 10 && std::fabs(y - w.line(x)) < Layout::clears(w, x) + 1.4) return;
             for (const Brink& e : l_.brinks) if (e.share(x) > 0 && e.side * (y - l_.line(x)) > 0) return;
             for (const FlowJump& j : l_.jumps) if (x > j.lip - 45 && x < j.lip + j.shape.gap + j.shape.back() + 40 && std::fabs(y - j.y) < j.half + 7) return;
             for (const Feature& f : features) if (x > f.x0 - 1.6 && x < f.x1 + 1.6 && y > f.y0 - 1.6 && y < f.y1 + 1.6) return;

@@ -180,6 +180,16 @@ int main() {
         for (const Trail& c : m.cuts) if (c.name == t.name) { ++ways; walks += m.groomed(c.points.back().x, c.points.back().y) > 0.6; }
         CHECK(worn[i].seconds < 130 && most < 70 && ways >= 3 && walks == ways, "%-13s  %3.0f s, never more than %.0f m from the middle of a groomed run, %.0f ways out to it, %.0f of them get there", t.name.c_str(), worn[i].seconds, most, ways, walks);
     }
+    {   // They can be seen: an arrow stands where each one parts. And no tower of a lift is in the way.
+        double most = 0, least = 1e9;
+        for (const Trail& c : m.cuts) {
+            double near = 1e9;
+            for (const Thing& a : m.things) if (a.kind == Thing::OutLeft || a.kind == Thing::OutRight) near = std::min(near, std::hypot(a.x - c.points[0].x, a.y - c.points[0].y));
+            most = std::max(most, near);
+        }
+        for (const Lift& l : m.lifts) for (const auto& w : l.towers) for (const Trail& t : m.trails) if (!t.groomed) for (const auto& p : t.points) least = std::min(least, std::hypot(p.x - w.x, p.y - w.y));
+        CHECK(most < 28 && least > 2.5, "every way out has an arrow, at most %.0f m on, and no line passes within %.1f m of a lift tower", most, least);
+    }
     {   // and somebody who takes a way out gets to the run
         int out = 0;
         for (const Trail& c : m.cuts) {

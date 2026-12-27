@@ -42,6 +42,11 @@ int main() {
             same = same && s.placements[k].size() == again.placements[k].size() &&
                    !std::memcmp(s.placements[k].data(), again.placements[k].data(), s.placements[k].size() * sizeof(Placement));
             for (const Placement& p : s.placements[k]) {
+                if (k == Scenery::OutLeft || k == Scenery::OutRight) {  // in the wedge between a tree run and a way out of it
+                    for (const Way& w : course.ways()) if (p.x > w.x0 && p.x < w.x1) outside = outside && std::fabs(p.y - w.line(p.x)) > 2.6;
+                    outside = outside && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
+                    continue;
+                }
                 if (k == Scenery::Signpost) {  // between the run and the way that it points out
                     outside = outside && course.wayAt(p.x, p.y) < 0 && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
                     continue;
