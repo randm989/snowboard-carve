@@ -61,6 +61,7 @@ inline Layout frozenRiver() {
                   {600, "Kicker or ramp again", "Kicker's on the right this time. Straight off the lip."},
                   {755, "Back across", "Flat and quiet. You know this one."},
                   {865, "Last kicker", "Hold it straight off the lip. The far side drops away."}};
+    l.sights = {{Sight::Wheel, 340, 25, -2.4, 1.15}};  // on the near bank, where the river comes past the run
     return l;
 }
 
