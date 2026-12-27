@@ -46,6 +46,11 @@ int main() {
                     outside = outside && course.wayAt(p.x, p.y) < 0 && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
                     continue;
                 }
+                if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down
+                    const int over = k - Scenery::Seen;
+                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Balloon || over == Sight::Glider || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
+                    continue;
+                }
                 // The rock of its boulders and cliffs, which leans out of the snow.
                 if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
                 const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on

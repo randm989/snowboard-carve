@@ -160,7 +160,9 @@ public:
         }
         for (const auto& r : l_.rivers) rivers_.emplace_back(r);
         settle();
+        lay();
         plant();
+        show();
         if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
@@ -338,6 +340,7 @@ public:
         const Dug d = dugAt(x, y);
         if (d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
         if (!uneven_.empty()) z += natural(x, y);
+        if (!rolls_.empty()) z += rolled(x, y);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) {
@@ -400,6 +403,8 @@ public:
         return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / Brink::face);
     }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
+    const std::vector<Sight>& sights() const { return l_.sights; }
+    double acrossAt(const Sight& s) const { return l_.line(s.x) + s.off; }
     const std::vector<RiverBed>& rivers() const { return rivers_; }
     bool inRiver(double x, double y, double room = 0) const {  // the banks count, and `room` m beside them
         return std::any_of(rivers_.begin(), rivers_.end(), [&](const RiverBed& r) { const RiverBed::Spot s = r.at(x, y); return s.out < s.half + s.bank + room; });
@@ -636,6 +641,56 @@ private:
     SnowShapes shapes_;
     std::vector<Lift> lift_;
     std::vector<double> drop_;
+    // The benches of Layout::wild. Their crests cross the run at a slant and never in a straight line.
+    double rolled(double x, double y) const {
+        const double s = l_.wild.luck, off = y - l_.line(x);
+        const double at = std::max(0.51, std::min(x + 11 * std::sin(off / 31 + 1.3 * std::sin(x / 120 + s)) * std::sin(x / 210 + 2 * s), double(rolls_.size()) - 1.51)), middle = std::floor(at + 0.5), t = at - middle;
+        const double* h = &rolls_[size_t(middle)];
+        const double before = 0.5 * (0.5 - t) * (0.5 - t), after = 0.5 * (0.5 + t) * (0.5 + t);
+        double more = 1;  // and none below an open edge, which has to lead back up
+        for (const Brink& e : l_.brinks) if (x > e.x0 && x < e.x1 + 30) more *= 1 - ease((x - e.x0) / 20) * ease((e.x1 + 30 - x) / 30) * ease((e.side * off - l_.half(x) + 4) / 8);
+        return more * (before * h[-1] + (1 - before - after) * h[0] + after * h[1]);
+    }
+    std::vector<double> rolls_;  // for `rolled`, how much higher the snow lies, by the metre
+    // Each bench gains height over the hill by being flatter than it, but never so flat that somebody at rest would stay there. The
+    // drop behind its crest gives it all back.
+    void lay() {
+        const double share = l_.wild.rolls;
+        if (mountain || share <= 0) return;
+        const std::vector<std::pair<double, double>> built = works(16);
+        const auto free = [&](double a, double b) { return std::none_of(built.begin(), built.end(), [&](const auto& w) { return a < w.second && b > w.first; }); };
+        rolls_.assign(size_t(length) + 3, 0.0);
+        double x = 40;
+        for (int i = 0; x < length - 60; ++i) {
+            const double bench = 34 + 34 * sameChance(i, 121 + int(10 * l_.wild.luck)), drop = 20 + 9 * sameChance(i, 131 + int(10 * l_.wild.luck));
+            if (x + bench + drop > length - 25) break;
+            if (!free(x, x + bench + drop)) { x += 12; continue; }
+            double high = 0;
+            for (int k = 0; k <= int(bench + drop); ++k) {
+                if (k <= bench) high += share * std::max(0.0, std::min(0.075, fallAt(x + k) - 0.11));
+                rolls_[size_t(x) + size_t(k)] = k <= bench ? high : high * (1 - ease((k - bench) / drop));
+            }
+            x += bench + drop + 6 + 30 * sameChance(i, 141 + int(10 * l_.wild.luck));
+        }
+        for (int twice = 0; twice < 2; ++twice) {
+            const std::vector<double> was = rolls_;
+            for (int i = 0; i < int(was.size()); ++i) { double sum = 0; for (int by = -5; by <= 5; ++by) sum += was[size_t(std::max(0, std::min(int(was.size()) - 1, i + by)))]; rolls_[size_t(i)] = sum / 11; }
+        }
+    }
+    // Where something was built that needs the hill as it is, with `room` m on both sides.
+    std::vector<std::pair<double, double>> works(double room) const {
+        std::vector<std::pair<double, double>> built;
+        for (const FlowJump& j : l_.jumps) built.push_back({j.lip - 34 - room, j.lip + j.shape.gap + j.shape.back() + 26 + room});
+        for (const Table& t : l_.tables) built.push_back({t.x0 - 24 - room, t.foot + 24 + room});
+        for (const Pipe& p : l_.pipes) built.push_back({p.x0 - 20 - room, p.x1 + 20 + room});
+        for (const Charge& c : l_.charges) built.push_back({c.x - c.reach() - 20 - room, std::max(c.x, c.through) + c.reach() + 20 + room});
+        for (const Feature& f : l_.features) if (f.ridden()) built.push_back({f.x0 - 22 - room, f.x1 + 14 + room});
+        for (const auto& r : l_.rivers) for (const RiverNode& at : r) built.push_back({at.x - 22 - room, at.x + 22 + room});
+        for (const Rollers& r : l_.rollers) built.push_back({r.x0 - room, r.x0 + r.count * r.spacing + room});
+        for (const Ledge& e : l_.ledges) built.push_back({e.x - 20 - room, e.x + 20 + room});
+        for (const Way& w : l_.ways) { for (double lip : w.hops) built.push_back({lip - 20 - room, lip + 20 + room}); if (w.kicker > 0) built.push_back({w.kicker - 25 - room, w.kicker + 25 + room}); }
+        return built;
+    }
     struct Uneven { double across, along, felt; };  // `felt` is how much of the ribs the run itself has
     std::vector<Uneven> uneven_;  // for `natural`, by the metre
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
@@ -787,7 +842,7 @@ private:
             for (const auto& [from, to] : built) share = std::min(share, ease(std::max(from - i, i - to) / 28));
             double fall = 1;
             for (int by = -20; by <= 20; by += 4) fall = std::min(fall, std::max(0.0, fallAt(i + by) - 0.07));
-            uneven_.push_back({share * std::min(n.across, 9 * fall), share * std::min(n.along, 3.5 * fall), 0.08 + 0.92 * ease((l_.half(i) - 5) / 9)});  // a narrow run that leaned would only shed its riders
+            uneven_.push_back({share * std::min(n.across, 9 * fall), share * std::min(n.along * (1 - 0.7 * n.rolls), 3.5 * fall), 0.08 + 0.92 * ease((l_.half(i) - 5) / 9)});  // a narrow run that leaned would only shed its riders
         }
         // Rounded off, so that no crease shows where one limit takes over from another.
         std::vector<Uneven> round = uneven_;
@@ -810,7 +865,7 @@ private:
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
-                for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
+                for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.last ? 45.0 : Brink::face + 24 + 30 * std::fabs(l_.line(tx + 1) - l_.line(tx - 1))) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way along below and back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 bool young = false;
                 if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
@@ -850,6 +905,32 @@ private:
             const double y = side * half * (0.8 + 0.12 * sameChance(i, 94));
             const int trees = 2 + int(3 * sameChance(i, 95));
             for (int k = 0; k < trees; ++k) { const double at = x + 3.1 * k + 1.5 * sameChance(i, 96 + k); stand(at, l_.line(at) + y + 3.4 * (sameChance(i, 106 + k) - 0.5), k != trees / 2); }
+        }
+    }
+
+    // Clears the trees round what there is to see, and makes solid what a rider could run into.
+    void show() {
+        for (const Sight& s : l_.sights) {
+            const double y = acrossAt(s), c = std::cos(s.yaw), d = std::sin(s.yaw);
+            const auto clear = [&](double x, double w, double r) {
+                features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - w) < r; }), features.end());
+            };
+            const auto solid = [&](double along, double aside, double r, double high) {
+                const double x = s.x + s.scale * (along * c - aside * d), w = y + s.scale * (along * d + aside * c);
+                clear(x, w, s.scale * r + 1.5);
+                features.push_back({Feature::Boulder, x - s.scale * r, x + s.scale * r, w - s.scale * r, w + s.scale * r, high, surfaces::rock}); features.back().drawn = false;
+            };
+            if (s.room() > 0) clear(s.x, y, s.room());
+            switch (s.kind) {
+            case Sight::Icefall: for (double a : {-5.0, -2.5, 0.0, 2.5, 5.0}) solid(a, 0, 1.9, 6); break;
+            case Sight::Gondola: solid(0, 0, 1.3, 1.6); break;
+            case Sight::Mine: for (double a : {-2.6, 2.6}) for (double b : {-2.2, 2.2}) solid(a, b, 0.6, 5); solid(-6, 0, 2.6, 4); break;
+            case Sight::Trestle: for (double b : {-41.0, -29.0, -17.0, 17.0, 29.0, 41.0}) for (double a : {-1.6, 1.6}) solid(a, b, 0.7, 7); break;
+            case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
+            case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
+            case Sight::Wheel: solid(-3.4, 0, 2.6, 4); solid(0.8, 0, 1.0, 4); break;
+            default: break;
+            }
         }
     }
 
