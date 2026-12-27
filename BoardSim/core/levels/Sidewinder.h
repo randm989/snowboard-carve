@@ -9,7 +9,7 @@ namespace board::levels_ {
 inline Layout sidewinder() {
     Layout l;
     l.length = 2860;
-    l.wild = {14, 0.8, 0.7, 4.3, false};
+    l.wild = {14, 0.8, 0.7, 4.3, false, 0.45};
     l.islands = {{235, -1, 80, 15, 10}, {545, -1, 95, 17, 11}, {985, 1, 110, 18, 11}, {1195, 1, 70, 13, 10}};
     l.side = 62;
     l.pitch = {{0, 5}, {50, 7}, {180, 7.5}, {330, 7}, {470, 8}, {630, 7.5}, {760, 7}, {900, 8}, {1080, 7}, {1220, 8}, {1310, 6.5}, {1360, 5.5}, {1410, 7.5}, {1630, 8.5}, {1880, 8}, {2050, 7.5}, {2110, 6.6}, {2170, 6.6}, {2220, 9},
@@ -28,7 +28,7 @@ inline Layout sidewinder() {
     l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.14}, {1350, 0.1}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
     l.shoulder = 4;  // the coils' banks are walls with a flat top, so the woods beside them ride level
     // The land falls away on the right first and then on the left. Whoever goes over comes down on a shelf that leads back up to the run.
-    l.brinks = {{120, 190, 430, 770, 1, 7, 15}, {690, 760, 960, 1310, -1, 7, 16}};
+    l.brinks = {{120, 190, 430, 770, 1, 7, 15}, {690, 760, 950, 1390, -1, 7, 15}};
     l.woods = {{0, 0.3}, {110, 0.6}, {990, 0.65}, {1400, 0.8}, {2050, 0.85}, {2200, 0.8}, {2290, 0.5}, {2710, 0.4}, {2860, 0.2}};
     l.besides = 1;
 
@@ -63,6 +63,8 @@ inline Layout sidewinder() {
                   {2100, "The rollers", "Loosen up. The face is next."},
                   {2270, "The face", "Groomed on the right, storm snow on the left."},
                   {2740, "Runout", "Let it run."}};
+    // Out over the drop, on both sides of the hill in turn.
+    l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 27}, {Sight::Glider, 440, 85, -0.5, 1.1, 34}, {Sight::Glider, 890, -72, -0.4, 1, 32}};
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     return l;
 }

@@ -50,7 +50,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, KindCount = PlainRock + 3 };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -121,6 +121,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
+        sightShapes();
         Mountain::eachArea([this](const auto& area) { area.template things<Scenery>(shapes + int(Own) - int(Thing::Own)); });  // so that its own numbers fit
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
@@ -134,6 +135,10 @@ public:
         buildBrinks();
         buildFences();
         putSigns();
+        for (const Sight& it : c.sights()) {
+            const double y = c.acrossAt(it);
+            placements[Seen + it.kind].push_back({it.x, y, land(it.x, y) + it.up, it.yaw, it.scale, it.tilt});
+        }
         plantRun();
         layRocks();
         buildTrees();
@@ -750,6 +755,168 @@ public:
         bar(goal, {4.3, 0.35, 0}, {4.3, 0.35, 0.035}, 0.05, 0.05, 0.02, 8);
         placeFarShapes();
     }
+    // What stands or flies beside the runs, see Sight. Looking along x, with its foot at 0.
+    void sightShapes() {
+        const auto of = [this](Sight::Kind k) -> Shape& { return shapes[Seen + k]; };
+        const auto turn = [](double r, double t, double z) { return Vec3{r * std::cos(t), r * std::sin(t), z}; };
+
+        // A hot-air balloon, in broad stripes.
+        Shape& balloon = of(Sight::Balloon);
+        const double rings[][2] = {{1.0, 3.6}, {3.2, 6.0}, {6.0, 9.6}, {7.8, 14.0}, {7.6, 17.6}, {5.6, 20.8}, {2.6, 22.6}, {0.01, 23.1}};
+        for (int i = 0; i < 7; ++i) for (int k = 0; k < 16; ++k) {
+            const double a = k * pi / 8, b = a + pi / 8, r = rings[i][0], z = rings[i][1], R = rings[i + 1][0], Z = rings[i + 1][1];
+            quad(balloon, turn(r, a, z), turn(r, b, z), turn(R, b, Z), turn(R, a, Z), turn(1, (a + b) / 2, i < 2 ? -0.5 : i > 4 ? 0.8 : 0), k % 4 < 2 ? 0.10 : i == 3 ? 0.18 : 0.62);
+        }
+        box(balloon, {-0.7, -0.7, 0}, {0.7, 0.7, 1.2}, 0.14, 0.2);
+        for (double x : {-0.65, 0.65}) for (double y : {-0.65, 0.65}) bar(balloon, {x, y, 1.2}, {1.4 * x, 1.4 * y, 3.7}, 0.03, 0.03, 0.05, 3);
+
+        // Somebody under a paraglider.
+        Shape& glider = of(Sight::Glider);
+        for (int i = 0; i < 10; ++i) {
+            const auto at = [&](int k, double x) { const double t = (k - 5) * 0.21; return Vec3{x * std::cos(0.8 * t), 6.6 * std::sin(t), 7.4 * std::cos(t)}; };
+            slab(glider, at(i, 1.2), at(i + 1, 1.2), at(i + 1, -1.3), at(i, -1.3), i % 3 == 1 ? 0.5 : 0.10, i % 3 == 1 ? 0.34 : 0.06);
+            if (i % 3 == 0) bar(glider, {0, i < 5 ? -0.2 : 0.2, 0.6}, at(i, 0.3), 0.02, 0.02, 0.1, 3);
+        }
+        bar(glider, {-0.3, 0, -0.2}, {-0.1, 0, 0.6}, 0.24, 0.2, 0.05, 6);
+        ball(glider, {-0.05, 0, 0.85}, 0.16, 0.18, 0.12, 6);
+        bar(glider, {-0.3, 0, -0.2}, {0.7, 0, -0.35}, 0.16, 0.09, 0.05, 5);
+
+        // A step of rock with a waterfall frozen onto its front, which looks along y.
+        Shape& fall = of(Sight::Icefall);
+        const auto front = [](int i, int k) { return Vec3{-7.0 + 2.0 * i, 1.6 - 0.35 * k + 0.9 * chance(i, k + 2000), k == 0 ? -1.2 : (0.3 + 1.0 * k) * (1.25 - 0.012 * (i - 3.5) * (i - 3.5) * (i < 4 ? 1.6 : 2.6)) + 0.5 * chance(i, k + 2020)}; };
+        for (int i = 0; i < 7; ++i) {
+            for (int k = 0; k < 5; ++k) quad(fall, front(i, k), front(i + 1, k), front(i + 1, k + 1), front(i, k + 1), {0, 1, 0.2}, 0.05 + 0.16 * chance(i, k + 2040));
+            const Vec3 a = front(i, 5), b = front(i + 1, 5), back{0, -4.5, -0.9};
+            quad(fall, a, b, b + back, a + back, {0, 0, 1}, 0.78);
+            quad(fall, a + back, b + back, Vec3{b.x, -5.5, -1.5}, Vec3{a.x, -5.5, -1.5}, {0, -1, 0.3}, 0.7);
+        }
+        for (double end : {0.0, 1.0}) { const int i = end > 0 ? 7 : 0; for (int k = 0; k < 5; ++k) { const Vec3 a = front(i, k), b = front(i, k + 1); quad(fall, a, b, {b.x, -4, b.z - 0.7}, {a.x, -5, -1.5}, {end > 0 ? 1.0 : -1.0, 0, 0.1}, 0.12); } }
+        for (int i = 0; i < 17; ++i) {
+            const double x = -3.6 + 0.42 * i, top = 5.9 + 0.5 * chance(i, 2060) - 0.05 * (x * x), y = 2.0 + 0.5 * chance(i, 2061), r = 0.20 + 0.20 * chance(i, 2062);
+            const bool whole = chance(i, 2063) < 0.6;
+            bar(fall, {x, y - 0.5, top}, {x + 0.1, y + (whole ? 0.5 : 0.1), whole ? -0.6 : top * (0.35 + 0.3 * chance(i, 2064))}, r, whole ? 1.5 * r : 0.03, 0.66 + 0.2 * chance(i, 2065), 5);
+        }
+
+        // A cabin of a gondola that was taken down, left on its side of the hill with the arm it hung by.
+        Shape& cabin = of(Sight::Gondola);
+        const auto hull = [](int k, double y, double grow) { const double p[][2] = {{-0.75, 0}, {0.75, 0}, {1.12, 0.75}, {0.98, 1.6}, {0.6, 2.05}, {-0.6, 2.05}, {-0.98, 1.6}, {-1.12, 0.75}}; return Vec3{p[k % 8][0] * grow, y, 1 + (p[k % 8][1] - 1) * grow}; };
+        for (int k = 0; k < 8; ++k) {
+            const Vec3 a = hull(k, -0.85, 1), b = hull(k + 1, -0.85, 1), c = hull(k + 1, 0.85, 1), d = hull(k, 0.85, 1), out = (a + c) * 0.5 - Vec3{0, 0, 1};
+            const bool pane = k == 2 || k == 6;
+            quad(cabin, a, b, c, d, out, pane ? 0.03 : k == 4 ? 0.8 : k == 1 || k == 7 ? 0.24 : 0.4);
+            for (double s : {-1.0, 1.0}) face(cabin, {0, 0.86 * s, 1}, hull(k, 0.85 * s, 1), hull(k + 1, 0.85 * s, 1), {0, s, 0}, 0.28);
+        }
+        for (double s : {-1.0, 1.0}) quad(cabin, {-0.8, 0.88 * s, 0.95}, {0.8, 0.88 * s, 0.95}, {0.7, 0.88 * s, 1.65}, {-0.7, 0.88 * s, 1.65}, {0, s, 0}, 0.03);
+        bar(cabin, {0, 0, 2.0}, {0, 0.1, 3.5}, 0.07, 0.06, 0.08, 5);
+        bar(cabin, {0, 0.1, 3.5}, {0.75, 0.1, 3.75}, 0.09, 0.09, 0.08, 5);
+        cap(cabin, -0.6, 0.6, -0.85, 0.85, 2.05, 2.05, 0.22);
+
+        // The head of an old mine: a frame with a wheel over the shaft, a shed behind it, and rails that end in the snow with a cart on them.
+        Shape& mine = of(Sight::Mine);
+        for (double y : {-1.0, 1.0}) {
+            bar(mine, {2.6, 2.2 * y, -1.5}, {0.5, 0.8 * y, 9.4}, 0.20, 0.16, 0.07, 4);
+            bar(mine, {-2.6, 2.2 * y, -1.5}, {-0.5, 0.8 * y, 9.4}, 0.20, 0.16, 0.07, 4);
+            for (double z : {2.4, 5.4}) { const double w = 2.35 - 0.19 * z, d = 2.05 - 0.13 * z; bar(mine, {w, d * y, z}, {-w, d * y, z}, 0.10, 0.10, 0.09, 4); }
+            bar(mine, {2.1, 1.85 * y, 1.2}, {-1.3, 1.35 * y, 5.4}, 0.08, 0.08, 0.09, 4);
+        }
+        for (double x : {-1.0, 1.0}) for (double z : {2.4, 5.4, 9.3}) { const double w = 2.35 - 0.19 * z, d = 2.05 - 0.13 * z; bar(mine, {x * w, -d, z}, {x * w, d, z}, 0.10, 0.10, 0.09, 4); }
+        for (int k = 0; k < 14; ++k) {
+            const auto rim = [&](int i) { const double t = i * pi / 7; return Vec3{1.25 * std::cos(t), 0, 10.2 + 1.25 * std::sin(t)}; };
+            bar(mine, rim(k), rim(k + 1), 0.10, 0.10, 0.04, 4);
+            if (k % 2) bar(mine, {0, 0, 10.2}, rim(k), 0.05, 0.05, 0.04, 3);
+        }
+        bar(mine, {1.25, 0, 10.2}, {0.2, 0, 0}, 0.03, 0.03, 0.05, 3);
+        box(mine, {-8.6, -2.3, -1.4}, {-3.6, 2.3, 2.6}, 0.12, 0.16);
+        for (double y : {-1.0, 1.0}) { quad(mine, {-8.9, 2.7 * y, 2.4}, {-3.3, 2.7 * y, 2.4}, {-3.3, 0, 4.3}, {-8.9, 0, 4.3}, {0, y, 1}, 0.80); for (double x : {-8.6, -3.6}) face(mine, {x, -2.3, 2.6}, {x, 2.3, 2.6}, {x, 0, 4.2}, {x < -5 ? -1.0 : 1.0, 0, 0}, 0.14); }
+        quad(mine, {-3.55, -0.9, -0.6}, {-3.55, 0.9, -0.6}, {-3.55, 0.9, 1.7}, {-3.55, -0.9, 1.7}, {1, 0, 0}, 0.02);
+        for (double y : {-0.45, 0.45}) bar(mine, {-3.5, y, -0.05}, {7.0, y, -1.0}, 0.06, 0.06, 0.05, 4);
+        box(mine, {3.6, -0.6, -0.25}, {5.3, 0.6, 0.75}, 0.08, 0.12);
+        cap(mine, 3.6, 5.3, -0.6, 0.6, 0.75, 0.75, 0.3);
+
+        // A railway trestle straight across the run, high enough to ride under, with a train that the snow has stopped.
+        Shape& bridge = of(Sight::Trestle);
+        const double deck = 9.0;
+        for (double y : {-53.0, -41.0, -29.0, -17.0, 17.0, 29.0, 41.0, 53.0}) {
+            for (double x : {-1.0, 1.0}) { bar(bridge, {2.1 * x, y, -9}, {1.0 * x, y, deck}, 0.22, 0.20, 0.07, 4); bar(bridge, {1.9 * x, y, 0.5}, {-1.25 * x, y, deck - 1.5}, 0.10, 0.10, 0.09, 4); }
+            for (double z : {0.5, 4.3, deck - 0.6}) bar(bridge, {-1.75 + 0.06 * z, y, z}, {1.75 - 0.06 * z, y, z}, 0.12, 0.12, 0.08, 4);
+        }
+        for (double x : {-1.0, 1.0}) {
+            bar(bridge, {x, -80, deck}, {x, 80, deck}, 0.28, 0.28, 0.06, 4);
+            // The long span has a truss below its deck.
+            for (int i = 0; i < 6; ++i) { const double a = -17 + 5.667 * i, b = a + 5.667; bar(bridge, {x, i % 2 ? a : b, deck - 1.7}, {x, i % 2 ? b : a, deck}, 0.12, 0.12, 0.08, 4); }
+            bar(bridge, {x, -17, deck - 1.7}, {x, 17, deck - 1.7}, 0.16, 0.16, 0.06, 4);
+            bar(bridge, {0.7 * x, -80, deck + 0.45}, {0.7 * x, 80, deck + 0.45}, 0.06, 0.06, 0.03, 4);
+        }
+        for (double y = -79; y < 80; y += 2.6) box(bridge, {-1.5, y - 0.14, deck + 0.25}, {1.5, y + 0.14, deck + 0.42}, 0.10, 0.75);
+        const double rail = deck + 0.5;
+        bar(bridge, {0, -13, rail + 1.7}, {0, -5.4, rail + 1.7}, 0.85, 0.85, 0.05, 10);  // the engine
+        bar(bridge, {0, -12.0, rail + 2.4}, {0, -12.0, rail + 3.7}, 0.20, 0.30, 0.04, 8);
+        ball(bridge, {0, -9.4, rail + 2.6}, 0.36, 0.4, 0.06, 8);
+        box(bridge, {-1.15, -5.4, rail + 0.6}, {1.15, -2.8, rail + 3.3}, 0.06, 0.1);
+        cap(bridge, -1.3, 1.3, -5.6, -2.6, rail + 3.3, rail + 3.3, 0.35);
+        for (double x : {-1.0, 1.0}) {
+            quad(bridge, {1.17 * x, -4.9, rail + 1.9}, {1.17 * x, -3.4, rail + 1.9}, {1.17 * x, -3.4, rail + 2.9}, {1.17 * x, -4.9, rail + 2.9}, {x, 0, 0}, 0.55);
+            for (double y : {-12.2, -10.4, -8.6, -6.4, -3.6}) for (int k = 0; k < 8; ++k) { const double t = k * pi / 4, u = t + pi / 4, r = 0.55; face(bridge, {0.95 * x, y, rail + r}, {0.95 * x, y + r * std::cos(t), rail + r + r * std::sin(t)}, {0.95 * x, y + r * std::cos(u), rail + r + r * std::sin(u)}, {x, 0, 0}, 0.03); }
+        }
+        face(bridge, {-1.0, -13, rail + 0.9}, {1.0, -13, rail + 0.9}, {0, -14.3, rail + 0.1}, {0, -1, 0.5}, 0.04);
+        for (double y : {-1.8, 6.4, 14.6}) {
+            box(bridge, {-1.15, y, rail + 0.55}, {1.15, y + 7.2, rail + 2.9}, y > 10 ? 0.2 : 0.11, 0.2);
+            cap(bridge, -1.25, 1.25, y - 0.1, y + 7.3, rail + 2.9, rail + 2.9, 0.4);
+            for (double x : {-1.0, 1.0}) for (int k = 0; k < 4 && y < 10; ++k) quad(bridge, {1.17 * x, y + 0.7 + 1.6 * k, rail + 1.6}, {1.17 * x, y + 1.7 + 1.6 * k, rail + 1.6}, {1.17 * x, y + 1.7 + 1.6 * k, rail + 2.5}, {1.17 * x, y + 0.7 + 1.6 * k, rail + 2.5}, {x, 0, 0}, 0.55);
+        }
+
+        // An arch of rock to ride through.
+        Shape& arch = of(Sight::Arch);
+        const auto ring = [](int i, int k) {  // round the opening, then round the rock itself
+            const double t = i * pi / 9, a = k * pi / 3 + 0.5, thick = (1.9 + 0.7 * std::fabs(std::cos(t))) * (0.85 + 0.35 * chance(i, k % 6 + 2100)), r = 7.0;
+            const Vec3 mid{0.6 * std::sin(2 * t), r * std::cos(t), i == 0 || i == 9 ? -2.0 : 6.6 * std::sin(t)};
+            return mid + Vec3{1.25 * thick * std::sin(a), thick * std::cos(a) * std::cos(t), thick * std::cos(a) * std::max(0.35, std::sin(t))};
+        };
+        for (int i = 0; i < 9; ++i) {
+            const double t = (i + 0.5) * pi / 9;
+            const Vec3 mid{0.6 * std::sin(2 * t), 7.0 * std::cos(t), 6.6 * std::sin(t)};
+            for (int k = 0; k < 6; ++k) {
+                const Vec3 a = ring(i, k), b = ring(i + 1, k), c = ring(i + 1, k + 1), d = ring(i, k + 1), out = (a + b + c + d) * 0.25 - mid;
+                const double tone = out.z > 0.75 * length(out) ? 0.80 : 0.06 + 0.18 * chance(i, k + 2130);
+                face(arch, a, b, c, out, tone);
+                face(arch, a, c, d, out, tone > 0.5 ? tone : tone + 0.06);
+            }
+        }
+
+        // An elk, standing.
+        Shape& elk = of(Sight::Elk);
+        bar(elk, {-0.95, 0, 1.36}, {0.65, 0, 1.40}, 0.36, 0.38, 0.22, 7);
+        bar(elk, {0.55, 0, 1.45}, {1.08, 0, 2.05}, 0.27, 0.15, 0.08, 6);
+        bar(elk, {1.0, 0, 2.08}, {1.55, 0, 1.92}, 0.15, 0.07, 0.10, 6);
+        ball(elk, {-1.02, 0, 1.42}, 0.24, 0.22, 0.55, 6);
+        for (double y : {-1.0, 1.0}) {
+            bar(elk, {0.5, 0.2 * y, 1.2}, {0.52 + 0.08 * y, 0.2 * y, -0.25}, 0.11, 0.05, 0.07, 4);
+            bar(elk, {-0.8, 0.2 * y, 1.2}, {-0.86 + 0.08 * y, 0.2 * y, -0.25}, 0.14, 0.05, 0.07, 4);
+            Vec3 at{1.05, 0.07 * y, 2.2};
+            for (const Vec3& to : {Vec3{0.80, 0.42 * y, 2.62}, Vec3{0.35, 0.60 * y, 2.98}, Vec3{-0.05, 0.42 * y, 3.32}}) { bar(elk, at, to, 0.045, 0.035, 0.30, 4); bar(elk, to, to + Vec3{0.32, 0.05 * y, 0.26}, 0.03, 0.01, 0.30, 3); at = to; }
+            face(elk, {1.02, 0.12 * y, 2.15}, {0.92, 0.12 * y, 2.2}, {0.86, 0.36 * y, 2.26}, {0, 0, 1}, 0.12);
+            face(elk, {1.02, 0.12 * y, 2.15}, {0.92, 0.12 * y, 2.2}, {0.86, 0.36 * y, 2.26}, {0, 0, -1}, 0.12);
+        }
+
+        // A mill whose wheel has frozen fast, looking along x over the river.
+        Shape& mill = of(Sight::Wheel);
+        box(mill, {-6.0, -2.6, -1.8}, {-0.9, 2.6, 3.0}, 0.12, 0.2);
+        for (double x : {-1.0, 1.0}) quad(mill, {-3.45 + 3.0 * x, -3.0, 2.8}, {-3.45 + 3.0 * x, 3.0, 2.8}, {-3.45, 3.0, 5.0}, {-3.45, -3.0, 5.0}, {x, 0, 1}, 0.80);
+        for (double y : {-2.6, 2.6}) face(mill, {-6.0, y, 3.0}, {-0.9, y, 3.0}, {-3.45, y, 4.85}, {0, y, 0}, 0.14);
+        for (double y : {-1.4, 1.4}) quad(mill, {-0.87, y - 0.4, 1.3}, {-0.87, y + 0.4, 1.3}, {-0.87, y + 0.4, 2.2}, {-0.87, y - 0.4, 2.2}, {1, 0, 0}, 0.5);
+        for (double x : {0.15, 1.35}) for (int k = 0; k < 12; ++k) {
+            const auto rim = [&](int i) { const double t = i * pi / 6; return Vec3{x, 2.5 * std::cos(t), 1.4 + 2.5 * std::sin(t)}; };
+            bar(mill, rim(k), rim(k + 1), 0.10, 0.10, 0.06, 4);
+            if (k % 2) bar(mill, {x, 0, 1.4}, rim(k), 0.08, 0.08, 0.06, 4);
+        }
+        bar(mill, {-0.9, 0, 1.4}, {1.6, 0, 1.4}, 0.16, 0.16, 0.05, 6);
+        for (int k = 0; k < 12; ++k) {
+            const double t = k * pi / 6;
+            slab(mill, {0.1, 2.1 * std::cos(t), 1.4 + 2.1 * std::sin(t)}, {1.4, 2.1 * std::cos(t), 1.4 + 2.1 * std::sin(t)}, {1.4, 2.7 * std::cos(t), 1.4 + 2.7 * std::sin(t)}, {0.1, 2.7 * std::cos(t), 1.4 + 2.7 * std::sin(t)}, 0.10, 0.10);
+            const Vec3 hang{0.2 + 1.1 * chance(k, 2200), 2.55 * std::cos(t), 1.4 + 2.55 * std::sin(t)};
+            bar(mill, hang, hang - Vec3{0, 0, 0.6 + 1.1 * chance(k, 2201)}, 0.11, 0.015, 0.76, 4);
+        }
+    }
     static Shape* given() { static Shape all[KindCount]; return all; }
     static Shape& givenBurnt() { static Shape one; return one; }
     // A flat piece seen from both sides.
@@ -1130,7 +1297,7 @@ public:
     void layRocks() {
         int i = 0;
         for (const Feature& f : course.features) {
-            if (f.kind != Feature::Boulder) continue;
+            if (f.kind != Feature::Boulder || !f.drawn) continue;
             const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, size = (f.x1 - f.x0) / 2;
             ++i;
             place(chance(i, 960) < 0.6 ? RockLow : RockSplit, x, y, 2 * pi * chance(i, 961), size * 1.05, 0.2 * (chance(i, 962) - 0.5), 0.1 * size);

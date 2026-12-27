@@ -30,6 +30,7 @@ inline Layout fallingLeaf() {
                   {14, "Side-slip", "Stand on the uphill edge. Ease off to slide, press it to slow.", "Stay sideways. Ease off to slide, hold it to slow."},
                   {64, "Drift right", "Same edge. Point the right end of the board slightly downhill.", "Ease off a little and drift to the right."},
                   {120, "Falling leaf", "Same edge. Point one end slightly downhill, then the other.", "Drift one way, then the other."}};
+    l.sights = {{Sight::Icefall, 88, -27, 0, 1}};  // looks across the hill at whoever drifts toward it
     return l;
 }
 

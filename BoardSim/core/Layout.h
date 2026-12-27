@@ -19,6 +19,7 @@ struct Feature {
     double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
+    bool drawn = true;   // or something else is there to be seen, see Sight
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -256,6 +257,19 @@ struct Brink {
     }
 };
 
+// Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
+struct Sight {
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, KindCount } kind;
+    double x, off;                    // where it stands, and how far to the right of the line, m
+    double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
+    double up = 0;                    // over the snow, for what flies
+    double tilt = 0;
+    double room() const {             // kept free of trees around it, m
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7};
+        return all[kind] * scale;
+    }
+};
+
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
 // runs, measured from the air and from laser scans of the ground; see "Runs like real ones" in the README.
 struct Wild {
@@ -264,6 +278,8 @@ struct Wild {
     double along = 0;    // height of the swells that lie across it, m. Never straight across, nor evenly spaced
     double luck = 0;     // another number makes other ones
     bool clumps = true;  // a few trees together out on the run where it is wide. Not on a run ridden flat out
+    double rolls = 0;    // how far the hill goes down in benches with a short, steeper drop after each, 0 to 1. From the board the snow then
+                         // ends at a crest close ahead, and the rest of the run shows up again far below
 };
 // Trees left standing beside the run, with a way past them on the far side too: `length` m down the hill from x, `width` m at the widest.
 struct Island { double x; int side; double length, width, gap = 9; };
@@ -316,6 +332,7 @@ struct Layout {
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
+    std::vector<Sight> sights;
     Wild wild;
     std::vector<Island> islands;
     std::vector<Way> ways;        // a later one lies on top of an earlier one

@@ -10,7 +10,7 @@ namespace board::levels_ {
 inline Layout longWay() {
     Layout l;
     l.length = 3400;
-    l.wild = {14, 0.8, 0.7, 15.8};
+    l.wild = {14, 0.8, 0.7, 15.8, true, 0.9};
     l.side = 65;
     // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
     l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
@@ -98,6 +98,9 @@ inline Layout longWay() {
                   {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
                   {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
                   {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
+    // The land falls away to the left between the side trails, and further down a railway crosses overhead.
+    l.brinks = {{985, 1035, 1180, 1470, -1, 5, 8.5}};
+    l.sights = {{Sight::Glider, 1200, -66, -0.5, 1, 30}, {Sight::Trestle, 2358, 0, 0}};
     l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
     return l;
 }
