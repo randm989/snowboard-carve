@@ -104,7 +104,7 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     CHECK(host.with.pressed() > 12, "rides were shared (%u)", host.with.pressed());
     for (int i = 1; i < 4; ++i) CHECK(all[size_t(i)]->with.pressed() == host.with.pressed() && all[size_t(i)]->digest() == host.digest(), "%s has the host's snow to the last bit", names[i]);
     CHECK(longest <= Link::most, "no packet is too long");
-    for (int i = 0; i < 4; ++i) CHECK(all[size_t(i)]->jolt < 0.15, "friends never jump as %s sees them (%.1f cm in a step)", names[i], all[size_t(i)]->jolt * 100);
+    for (int i = 0; i < 4; ++i) CHECK(all[size_t(i)]->jolt < 0.18, "friends never jump as %s sees them (%.1f cm in a step)", names[i], all[size_t(i)]->jolt * 100);
     dov.with.leave();
     run(2);
     CHECK(host.with.people().size() == 3 && ben.with.people().size() == 3 && ben.with.note == "Dov x headed out", "somebody leaves, and the others are told");

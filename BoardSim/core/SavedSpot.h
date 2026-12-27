@@ -126,9 +126,9 @@ public:
         const double speed = length(s.vel);
         const bool riding = now.lessons.current() < 0 && s.pos.x < course.length;  // lessons are short, and begin again by themselves
 
-        // At rest where the hill pulls less than the snow holds, no edge or lean gets going again.
+        // At rest where the hill pulls less than the snow holds, or with an end of the board against a trunk, no edge or lean gets going again.
         const Vec3& n = ground.normal;
-        const bool held = riding && !s.airborne && !s.walks() && speed < 0.3 && std::hypot(n.x, n.y) < 1.25 * ground.surface.glide * n.z;
+        const bool held = riding && !s.airborne && !s.walks() && speed < 0.3 && (std::hypot(n.x, n.y) < 1.25 * ground.surface.glide * n.z || BoardSim::against(s, [&](const Vec3& at) { return course.rise(at, n); }));
         rested_ = held ? rested_ + dt : 0;
 
         if (chosen_ || !riding) { pending_ = false; return; }

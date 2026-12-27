@@ -80,6 +80,7 @@ static std::vector<double> events(const Course& c, const Layout& l) {
     for (const auto& r : l.rollers) at.push_back(r.x0);
     for (const Snap& s : l.snaps) at.push_back(s.x);
     for (const Feature& f : l.features) if (f.ridden()) at.push_back(f.x0);
+    for (const Way& w : l.cuts) at.push_back(w.x1);
     for (const Way& w : l.ways) {
         at.push_back(w.x0);
         at.push_back(w.x1);
@@ -129,7 +130,7 @@ static void quiet(CourseId id) {
         const double off = b.y - l.line(b.x), room = l.half(b.x) + std::fabs(off) - b.half;
         if (b.kind == Bit::Rock || b.kind == Bit::Log || b.kind == Bit::Beam || b.kind == Bit::Tunnel) blocked += room < 3;
     }
-    check(twice == 0 && kinds.size() >= std::min<size_t>(4, bits.size() * 2 / 3), "%s: %zu of them, %zu kinds, %d times the same twice in a row", level.name, bits.size(), kinds.size(), twice);
+    check(twice == 0 && kinds.size() >= (l.half(200) < 8 ? 3 : std::min<size_t>(4, bits.size() * 2 / 3)), "%s: %zu of them, %zu kinds, %d times the same twice in a row", level.name, bits.size(), kinds.size(), twice);
     check(blocked == 0, "%s: a way past each rock, log and tunnel (%d without)", level.name, blocked);
 }
 
@@ -167,6 +168,7 @@ int main() {
                 if (std::fabs(a) < 0.6 && std::fabs(off) < 21) { here = true; ++n; }
             }
             for (const Trail& o : m.trails) if (!o.groomed) for (const auto& e : {o.points.front(), o.points.back()}) here = here || std::hypot(e.x - p.x, e.y - p.y) < 25;
+            for (const Trail& o : m.cuts) here = here || std::hypot(o.points.back().x - p.x, o.points.back().y - p.y) < 25;
             for (const Place& e : m.places) here = here || std::hypot(e.x - p.x, e.y - p.y) < 45;
             if (!here) continue;
             if (double(i) - last > longest) { longest = double(i) - last; from = last; }

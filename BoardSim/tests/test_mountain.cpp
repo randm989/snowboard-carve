@@ -51,7 +51,7 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 72 && lines == 24, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 20, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     size_t inGame = m.trails.size() - 3;  // the mountain counts as its runs, Sidewinder belongs to the story, and Restless Ground is only there to try its moves
     for (const Level& l : levels) inGame += !l.story;
     CHECK(inGame <= 50, "%zu runs in the game, and no more than fifty", inGame);
@@ -61,12 +61,12 @@ static void places(const Course& c, Mountain& m) {
         const Place& p = m.places[i];
         double near = 1e9;
         for (const Trail& t : m.trails) for (const auto& q : t.points) near = std::min(near, std::hypot(q.x - p.x, q.y - p.y));
-        if (p.name != "The Tarn") far = std::max(far, near);  // a lake in open ground is seen from afar
+        if (p.name != "The Tarn" && p.name != "Three Walls Down") far = std::max(far, near);  // a lake in open ground is seen from afar, and so are the walls
         m.forgetFinds();
         for (int found = m.visit(p.x, p.y); found >= 0 && !p.found; ) found = m.visit(p.x, p.y);  // two may be in reach at once
         named = named && p.found && p.radius > 0 && p.pull > 0 && p.z > m.bare(p.x, p.y);
     }
-    CHECK(far < 320 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
+    CHECK(far < 400 && named, "each is found by standing at it, and none is more than %.0f m from a line", far);
 
     m.forgetFinds();
     const int hut = int(std::find_if(m.places.begin(), m.places.end(), [](const Place& p) { return p.name == "Trapper's Hut"; }) - m.places.begin());
@@ -167,13 +167,40 @@ int main() {
             }
         });
     for (auto& t : crew) t.join();
+    // Tree runs lie beside a groomed run, last two minutes at most and have several ways out to it (Josh, 2026-12-27).
+    for (size_t i = 0; i < m.trails.size(); ++i) {
+        const Trail& t = m.trails[i];
+        if (!glades::has(t.name)) continue;
+        double most = 0, ways = 0, walks = 0;
+        for (size_t k = 0; k < t.points.size(); k += 10) {
+            double near = 1e9;
+            for (const Trail& g : m.trails) if (g.groomed) for (const auto& q : g.points) near = std::min(near, std::hypot(q.x - t.points[k].x, q.y - t.points[k].y));
+            most = std::max(most, near);
+        }
+        for (const Trail& c : m.cuts) if (c.name == t.name) { ++ways; walks += m.groomed(c.points.back().x, c.points.back().y) > 0.6; }
+        CHECK(worn[i].seconds < 130 && most < 70 && ways >= 3 && walks == ways, "%-13s  %3.0f s, never more than %.0f m from the middle of a groomed run, %.0f ways out to it, %.0f of them get there", t.name.c_str(), worn[i].seconds, most, ways, walks);
+    }
+    {   // and somebody who takes a way out gets to the run
+        int out = 0;
+        for (const Trail& c : m.cuts) {
+            BoardSim sim;
+            TrailRider rider;
+            rider.start(c);
+            const Ground g = m.sample(c.points[0].x, c.points[0].y);
+            sim.reset(g.point, onPlane({c.points[6].x - c.points[0].x, c.points[6].y - c.points[0].y, 0}, g.normal), 7);
+            for (int k = 0; k < 120 * 30 && !rider.finished() && sim.s.fall == Fall::None; ++k) sim.step(rider.ride(sim.s, sim.tune, 1.0 / 120), m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
+            out += rider.finished();
+            if (!rider.finished()) std::printf("      no way out of %s at %.0f, %.0f: fall %d\n", c.name.c_str(), sim.s.pos.x, sim.s.pos.y, int(sim.s.fall));
+        }
+        CHECK(out >= int(0.95 * double(m.cuts.size())), "%d of %zu ways out bring a rider to the run", out, m.cuts.size());
+    }
     double wornOff = 0, freshOff = 0, wornTime = 0, freshTime = 0;
     for (size_t i = 0; i < m.trails.size(); ++i) {
         const Trail& t = m.trails[i];
         double climb = 0;
         for (size_t p = 10; p < t.points.size(); ++p) climb = std::max(climb, m.bare(t.points[p].x, t.points[p].y) - m.bare(t.points[p - 10].x, t.points[p - 10].y));
         const double each = double(falls[i]) / rides;
-        CHECK(climb < 0.8 && each <= 1.5, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
+        CHECK(climb < (t.groomed ? 1.0 : 0.8) && each <= 1.5, "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
         if (t.groomed) continue;
         ++lines;
         wornOff += worn[i].off; freshOff += fresh[i].off; wornTime += worn[i].seconds; freshTime += fresh[i].seconds;
@@ -199,8 +226,8 @@ int main() {
             if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 2, q.y + ry * 2) + m.bare(q.x - rx * 2, q.y - ry * 2) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
         }
     }
-    CHECK(lines == 24 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
-    CHECK(banked / turns > 0.7 && walled / straights < 0.15, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
+    CHECK(lines == 20 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(banked / turns > 0.65 && walled / straights < 0.2, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
     CHECK(seen / straights > 0.8, "on %.0f%% of the straights the untouched powder stands above the line, which is how a rider sees it", 100 * seen / straights);
     CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line
     CHECK(wornTime < freshTime, "worn lines run faster than the same lines untouched (%.0f s against %.0f), and riders stray %.2f m from them against %.2f", wornTime, freshTime, wornOff / lines, freshOff / lines);

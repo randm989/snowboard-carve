@@ -5,7 +5,7 @@
 // To change only the country beyond the ridges, give it a file with just the valley's twelve trails, as
 // 03cd51f had, and "beyond": the valley's snow then stays exactly as it is.
 // Whatever it makes, only the lines named in kept::lines stay open. After a change to that list, "trim" closes the ones that
-// left it. One that comes back has to be found again.
+// left it. "glades" lays the tree runs beside the groomed runs again, which takes some seconds, as they are dug and not worn in. One that comes back has to be found again.
 #include "../core/TrailRider.h"
 #include <chrono>
 #include <cstdio>
@@ -52,12 +52,13 @@ int main(int argc, char** argv) {
     const char* falls[] = {"stood", "washed out", "over-edged", "caught edge", "crumpled", "collided"};
     Mountain m;
     size_t first = 0;
-    if (argc > 2 && std::string(argv[2]) == "trim") {
+    if (argc > 2 && (std::string(argv[2]) == "trim" || std::string(argv[2]) == "glades")) {
         std::vector<uint8_t> data(1 << 26);
         FILE* f = std::fopen(argv[1], "rb");
         data.resize(f ? std::fread(data.data(), 1, data.size(), f) : 0);
         if (f) std::fclose(f);
         if (!m.load(data.data(), data.size())) { std::printf("no mountain in %s\n", argv[1]); return 1; }
+        if (std::string(argv[2]) == "glades") m.planGlades();
         m.trim();
         const std::vector<uint8_t> out = m.save();
         if (FILE* to = std::fopen(argv[1], "wb")) { std::fwrite(out.data(), 1, out.size(), to); std::fclose(to); }
@@ -117,6 +118,7 @@ int main(int argc, char** argv) {
         if (t.riders) show("worn ", t, ride(m, t, 0, 1, false));
     }
     slump(3);
+    m.planGlades();
     m.clearCarved();
     for (const Trail& t : fresh) if (t.riders) { std::printf("%-14s", t.name.c_str()); show("final", t, ride(m, t, 0, 1, false)); }
     m.trim();

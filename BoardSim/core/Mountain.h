@@ -299,6 +299,23 @@ struct Tree {
     uint8_t kind = 0;  // 0 to 2 are common firs, 3 a small one, 4 a rare twisted pine, 5 a burnt trunk, 6 a birch
 };
 
+// The tree runs, the groomed run each lies beside, on which side (1 is right, seen from above), about where it begins and how long it is.
+namespace glades {
+struct Of { const char *name, *run; double side, x, span; };
+inline constexpr Of all[] = {
+    // Where a lift runs along the right of a run, they lie on its left.
+    {"First Tracks", "Long Way Home", -1, 420, 760}, {"The Trapline", "The Long Quiet", -1, 900, 860}, {"Old Growth", "Long Way Home", -1, 1300, 840},
+    {"The Creek", "East Ridge", 1, 700, 800}, {"Needle Thread", "East Ridge", -1, 1700, 720}, {"Cathedral", "Slow Sunday", -1, 1450, 900}, {"Slipstream", "Slow Sunday", -1, 420, 740},
+    {"Paperbark", "Homeward", -1, 3500, 800}, {"Rim Walk", "Homeward", -1, 4700, 860}, {"The Cradle", "Every Last Birch", -1, 3500, 880}, {"Hopscotch", "Every Last Birch", 1, 4700, 780},
+    {"Old Church Road", "The Far Acre", -1, 3500, 860}, {"Headland", "Last Light", -1, 4900, 800}, {"Lamplighter", "Last Light", -1, 3900, 640},
+};
+inline bool has(const std::string& name) {
+    for (const Of& g : all) if (name == g.name) return true;
+    return false;
+}
+inline bool road(const std::string& name) { return name == "The Smuggler" || name == "The Long Quiet" || name == "Every Last Birch" || name == "The Far Acre"; }
+}  // namespace glades
+
 // A way down that riders have found.
 struct Trail {
     struct Point { double x, y; };
@@ -320,6 +337,7 @@ public:
     static constexpr double groomedWash = 0.35;
 
     std::vector<Trail> trails;
+    std::vector<Trail> cuts;     // the ways out of the tree runs, back to the groomed run beside them. Worked out from the trails on loading
     std::vector<Trail> former;   // lines nobody rides any more. No track and no gap in the trees, but the places beside them are still there
     Wear wear;
     std::vector<Place> places;   // the lines come last
@@ -400,14 +418,14 @@ public:
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
             BitChooser choose(unsigned(t) + 40, {1, 0.8, 1.2, 0.7, 1.2, 0.7, 0.6, 0});
-            for (size_t i = 70; i + 50 < p.size(); ) {
+            for (size_t i = 70; i + 32 < p.size(); ) {
                 const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
                 const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
                 Bit b = choose.next(x, y, wide, steep, way);
-                if (steep < 0.07 || (!free(b) && !(choose.nearer(b, x, y, wide, way) && free(b)))) { i += 6; continue; }
+                if (steep < 0.05 || (!free(b) && !(choose.nearer(b, x, y, wide, way) && free(b)))) { i += 6; continue; }
                 bits.add(b);
                 choose.took(b);
-                i += size_t(70 * (0.75 + 0.5 * choose.random()));
+                i += size_t(64 * (0.75 + 0.5 * choose.random()));
             }
         }
     }
@@ -418,6 +436,9 @@ public:
             b.spot(a, off, x, y);
             if (nearest(x, y, 6).trail >= 0 || !clear(x, y, 1.2)) return false;
         }
+        const auto joins = [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 34; };
+        for (const Trail& t : cuts) if (joins(t.points.back())) return false;
+        for (const Trail& t : trails) if (!t.groomed && (joins(t.points.front()) || joins(t.points.back()))) return false;
         for (const Bit& o : bits.all()) if (std::hypot(o.x - b.x, o.y - b.y) < o.before() + b.after() + 12) return false;
         return true;
     }
@@ -506,9 +527,14 @@ public:
     // Where a ride can start: the top, the groomed runs, the way into the bowl, and the lines found so far.
     struct Drop { std::string name; int trail, point; };  // the trail is -1 for the top
     static constexpr double dropSpeed = 5 * ridePace;
+    static bool leadsIn(const std::string& line) {
+        bool is = false;
+        eachArea([&](const auto& area) { is = is || line == area.wayIn; });
+        return is;
+    }
     std::vector<Drop> drops() const {
         std::vector<Drop> all = {{"The top", -1, 0}};
-        for (size_t i = 1; i < trails.size(); ++i) if (trails[i].groomed) all.push_back({trails[i].name, int(i), 0});  // the first run begins at the top
+        for (size_t i = 1; i < trails.size(); ++i) if (trails[i].groomed && !leadsIn(trails[i].name)) all.push_back({trails[i].name, int(i), 0});  // the first run begins at the top
         for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == "Big Empty") all.push_back({"The bowl", int(i), 0});
         eachArea([&](const auto& area) {  // the way into each lower area is its first line
             for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == area.wayIn) all.push_back({area.name, int(i), 0});
@@ -616,19 +642,33 @@ public:
         else while (e.lip > n / 2 && on(e.lip)) --e.lip;
         return e;
     }
-    // The lips of the small jumps along a line: on its longer straights, where it is carved and not too steep to land.
-    std::vector<int> hopsOf(const Trail& t, const std::vector<double>& share, int lip) const {
-        std::vector<int> hops;
-        int straight = 0, last = 0;
+    // What goes up and down along a line: a jump, a drop, a gap or some humps on each of its longer straights, where it is carved and
+    // not too steep to land, and hollows in the bends between.
+    std::vector<Piece> piecesOf(const Trail& t, const std::vector<double>& share, int lip) const {
+        static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Humps, Piece::Kick};
+        std::vector<Piece> pieces;
+        const uint32_t seed = luckOf(t);
+        int straight = 0, last = 14, before = -1;
+        const auto dips = [&](int to) {
+            for (int i = last + 20; i < to - 16; i += 22) if (share[size_t(i)] > 0.9) pieces.push_back({Piece::Dip, double(i), 0.6 + 0.35 * grow::chance(i, 3, seed)});
+        };
         for (int i = 30; i < lip - 45; ++i) {
             straight = share[size_t(i)] > 0.9 && std::fabs(bend(t, i, 5)) < 0.028 ? straight + 1 : 0;
-            if (straight < 13 || i - last < 40) continue;
+            if (straight < 13 || i - last < 26) continue;
             const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i)];
             if (const double grade = (broad(a.x, a.y) - broad(b.x, b.y)) / 12; grade < 0.07 || grade > 0.2) continue;
-            hops.push_back(last = i - 5);
+            int pick = int(4 * grow::chance(i, 1, seed));
+            if (pick == before) pick = (pick + 1) % 4;
+            before = pick;
+            const int at = i - (kinds[pick] == Piece::Humps ? 10 : 6);
+            dips(at);
+            pieces.push_back({kinds[pick], double(at), 0.7 + 0.35 * grow::chance(i, 2, seed)});
+            last = i + 6;
         }
-        return hops;
+        dips(lip - 30);
+        return pieces;
     }
+    static uint32_t luckOf(const Trail& t) { return grow::hash(int(t.points.front().x), int(t.points.size()), 97); }
     // How far each spot of a line runs as a carved tree run, 0 to 1: among trees and off the groomed runs.
     double carvedAt(double x, double y) const { return carved_.at(x, y).packed; }
     // Snow the first riders wore in where a run has been carved since is no longer there.
@@ -652,6 +692,7 @@ public:
     void plan();
     void planBeyond();
     void trim();  // only those in the country beyond the ridges, for a mountain that has the others
+    void planGlades();  // the tree runs beside the groomed ones, and the groomed runs that some of them need
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
     template <class Area> void planArea(const Area& area);  // and then the lines of one area there
@@ -764,6 +805,9 @@ private:
         return false;
     }
     void carveRuns();
+    void findCuts();
+    std::vector<std::vector<Piece>> pieces_;  // of each trail
+    void layRocks();
     std::vector<Opening> openings_;
     std::vector<int> solidsIn_;                       // for each square of trees, the first of its solids in the list below, or -1
     std::vector<std::pair<int, int>> solidList_;      // a solid, and where the next in the same square is
@@ -964,15 +1008,19 @@ private:
                     }
             }
         }
+        findCuts();
         carveRuns();
         solidsIn_.clear();
         layPlaces();
+        layRocks();
         layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
             if (t.groomed || t.points.size() < 120) continue;
             const int lip = endsOf(t.points).lip;
             for (int i = lip + 2; i < std::min(int(t.points.size()), lip + 27); i += 6) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 5.5});
+            if (glades::has(t.name)) for (int i = 0; i < lip; i += 2) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 2.3});  // dug by hand, not worn in, so its trees are cut
         }
+        for (const Trail& t : cuts) for (size_t i = 0; i < t.points.size(); i += 2) openings_.push_back({t.points[i].x, t.points[i].y, 2.6});
         sortSolids();
         plantTrees();
         findQuiet();
@@ -1039,6 +1087,7 @@ private:
         };
         for (const Trail& t : trails)
             for (size_t p = 0; p < t.points.size(); p += 2) keepOff(t.points[p].x, t.points[p].y, t.groomed ? groomedHalf(t.points[p].x) + 5 : 3.5);
+        for (const Trail& t : cuts) for (size_t p = 0; p < t.points.size(); p += 2) keepOff(t.points[p].x, t.points[p].y, 3.5);
         for (const Place& p : places)
             if (p.trail < 0) for (double up : {0.0, 9.0, 18.0, 25.0}) keepOff(p.x - up, p.y, up == 0 ? p.near : 5);
         deep_.assign(base_.size(), 0);
@@ -1308,20 +1357,56 @@ public:
         return made;
     }
 
+    // A tree run beside a groomed one: into the trees, down among them about 25 to 45 m from its edge, and back out over a kicker.
+    // It starts near `x0`, on `side` (1 is right) if there are trees enough, where the wood is thickest. False if there is no room.
+    bool glade(const char* name, const char* beside, double side, double x0, double wish) {
+        const int run = trail(beside);
+        if (run < 0) return false;
+        const uint32_t seed = grow::hash(int(x0), int(wish), 113);
+        const double first = m_.trails[size_t(run)].points.front().x + 90, last = m_.trails[size_t(run)].points.back().x - 130;
+        std::vector<Trail::Point> best;
+        double most = -1, hand = side, from = x0, span = wish;
+        for (double much : {1.0, 0.85, 0.7}) for (double x = std::max(first, x0 - 700); x <= std::min(last - much * wish, x0 + 700); x += 20)
+            for (double way : {side, -side}) for (double off : {31.0, 24.0, 40.0}) {
+                std::vector<Trail::Point> spine;
+                for (double u = 0, all = 10 * std::floor(much * wish / 10); u <= all; u += 10) {
+                    const double at = x + u, out = Mountain::groomedHalf(at) + off + 11 * grow::noise(u / 110, 2.5, seed);
+                    spine.push_back({at, yOn(run, at) + way * out * grow::ease(u / 90) * grow::ease((all - u) / 85)});
+                }
+                if (!roomFor(spine, run, true)) continue;
+                double wood = (way == side ? 0.15 : 0) - 0.0002 * std::fabs(x - x0) - 0.8 * (1 - much);
+                for (const Trail::Point& p : spine) wood += std::min(0.7, Mountain::forest(p.x, p.y)) / double(spine.size());
+                if (wood > most) { most = wood; best = spine; hand = way; from = x; span = spine.back().x - x; }
+            }
+        if (best.empty()) return false;
+        const Wish w{name, false, 20, from, from + span, run, run, 0, 0, hand, 0, 46, 0.052};
+        Trail t;
+        t.name = name;
+        t.riders = w.riders;
+        t.points = weave(even(best), w, 30);
+        m_.trails.push_back(std::move(t));
+        return true;
+    }
+
 private:
     Mountain& m_;
     static constexpr double dx = 10, dy = 5;
 
-    bool roomFor(const std::vector<Trail::Point>& spine, int run) const {
+    bool roomFor(const std::vector<Trail::Point>& spine, int run, bool close = false) const {
         double wood = 0;
         for (size_t i = 0; i < spine.size(); ++i) {
             const Trail::Point& p = spine[i];
-            if (i >= 2 && m_.bare(spine[i - 2].x, spine[i - 2].y) - m_.bare(p.x, p.y) < 0.075 * std::hypot(p.x - spine[i - 2].x, p.y - spine[i - 2].y)) return false;
+            if (const size_t b = close ? 4 : 2; i >= b && m_.bare(spine[i - b].x, spine[i - b].y) - m_.bare(p.x, p.y) < (close ? 0.068 : 0.075) * std::hypot(p.x - spine[i - b].x, p.y - spine[i - b].y)) return false;
+            if (close && i && m_.bare(spine[i - 1].x, spine[i - 1].y) - m_.bare(p.x, p.y) < 0.25) return false;  // nowhere flat, or whoever is slow stops there
             if (i < 4 || i + 4 >= spine.size()) continue;
             wood += Mountain::forest(p.x, p.y) / double(spine.size() - 8);
-            for (const Place& it : m_.places) if (it.trail < 0 && std::hypot(it.x - p.x, it.y - p.y) < it.near + 25) return false;
+            for (const Place& it : m_.places) if (it.trail < 0 && std::hypot(it.x - p.x, it.y - p.y) < (close ? 0.5 * it.near + 8 : it.near + 25)) return false;
         }
         if (wood < 0.3) return false;
+        if (close) for (size_t i = 0; i + 1 < spine.size(); ++i) for (double u = 0; u < 1; u += 0.15) for (double out : {-3.0, 0.0, 3.0}) {  // no wall, pit or ditch that belongs to a place
+            const double x = spine[i].x + (spine[i + 1].x - spine[i].x) * u, y = spine[i].y + (spine[i + 1].y - spine[i].y) * u + out;
+            if (std::fabs(m_.cut_.at(x, y).height) > 0.25 || m_.solidAt(x, y)) return false;
+        }
         for (size_t n = 0; n < m_.trails.size(); ++n) {
             const std::vector<Trail::Point>& q = m_.trails[n].points;
             if (int(n) == run || q.front().x > spine.back().x + 30 || q.back().x < spine.front().x - 30) continue;
@@ -1356,11 +1441,13 @@ private:
             const double ends = std::min(1.0, std::min(i, nx - i) * dx / 120);
             passing.clear();
             for (const Trail& t : m_.trails) if (t.points.front().x <= x && t.points.back().x >= x) passing.push_back({yAt(t, x), w.groomed || t.groomed ? 70.0 : 45.0});
+            if (w.groomed) for (const Place& p : m_.places) if (p.trail < 0 && std::fabs(p.x - x) < 25) passing.push_back({p.y, 60});
             for (int j = 0; j < ny; ++j) {
                 low[size_t(j)] = m_.bare(x, yOf(j));
                 double c = 0;
                 for (const auto& [at, room] : passing)  // keep apart from the others, except where they meet
                     if (const double apart = std::fabs(at - yOf(j)); apart < room) c += 2.0 * (1 - apart / room);
+                if (w.groomed && !m_.places.empty()) for (double out : {-14.0, -7.0, 0.0, 7.0, 14.0}) if (std::fabs(m_.cut_.at(x, yOf(j) + out).height) > 0.25 || m_.solidAt(x, yOf(j) + out)) c += 3;
                 crowd[size_t(j)] = c * ends;
             }
             next.assign(size_t(ny * ways), 1e18);
@@ -1450,7 +1537,7 @@ private:
         return out;
     }
 
-    std::vector<Trail::Point> weave(const std::vector<Trail::Point>& spine, const Wish& w) const {
+    std::vector<Trail::Point> weave(const std::vector<Trail::Point>& spine, const Wish& w, double chaos = 0) const {
         std::vector<Trail::Point> path;
         const uint32_t seed = grow::hash(int(w.x0), int(w.via), 71);
         double wood = 0;  // among trees a run is narrow, and dodges from one to the next
@@ -1464,7 +1551,7 @@ private:
         // Steeper ground carries more speed, so its turns are drawn out.
         const auto every = [&](int i) { return (1 - 0.42 * tight) * w.wave / 2 * (1 + 0.15 * grow::noise(i / 90.0, 1.5, seed)) * (0.8 + 0.2 * std::max(0.4, std::min(1.8, grade(i) / 0.15))); };
         const auto sharp = [&](int i) { return std::min((1 + 1.3 * tight) * w.bend, (0.0090 + 0.0065 * tight) / std::max(0.05, grade(i))); };  // on a headwall only wide turns hold
-        const Winding winds = Winding::of(n, 6, lip - 18, every, sharp, tight > 0.5 ? 60 : 0, seed);  // straight at the kicker
+        const Winding winds = Winding::of(n, 6, lip - 18, every, sharp, chaos > 0 ? chaos : tight > 0.5 ? 60 : 0, seed, chaos > 0 ? 1 : 0);  // straight at the kicker
         for (int i = 0; i < n; ++i) {
             const Trail::Point &a = spine[size_t(std::max(0, i - 4))], &b = spine[size_t(std::min(n - 1, i + 4))];
             const double l = std::hypot(b.x - a.x, b.y - a.y), off = winds.off[size_t(i)];
@@ -1483,19 +1570,88 @@ private:
     }
 };
 
+// The ways out of a tree run, to the groomed run it lies beside: one about every 150 m, where the line points that way anyhow.
+inline void Mountain::findCuts() {
+    cuts.clear();
+    for (const Trail& t : trails) {
+        if (t.groomed || !glades::has(t.name)) continue;
+        const int n = int(t.points.size()), lip = endsOf(t.points).lip;
+        const Trail* run = nullptr;
+        double close = 80;
+        for (const Trail& g : trails) if (g.groomed) for (size_t k = 0; k < g.points.size(); k += 5) if (const double d = std::hypot(g.points[k].x - t.points[size_t(n / 2)].x, g.points[k].y - t.points[size_t(n / 2)].y); d < close) { close = d; run = &g; }
+        if (!run) continue;
+        const auto middle = [&](double x) { const auto p = std::lower_bound(run->points.begin(), run->points.end(), x, [](const Trail::Point& q, double v) { return q.x < v; }); return p == run->points.end() ? run->points.back().y : p->y; };
+        for (int from = 100; from + 60 < lip - 70; from += 150) {
+            int best = -1;
+            double most = -1e9, side = 0;
+            for (int i = from; i < from + 60; ++i) {
+                const Trail::Point &a = t.points[size_t(i - 2)], &p = t.points[size_t(i)], &b = t.points[size_t(i + 2)];
+                const double off = p.y - middle(p.x), way = off > 0 ? 1 : -1, out = std::fabs(off) - groomedHalf(p.x);
+                if (out < 10 || out > 70) continue;
+                const double heads = -way * (b.y - a.y) / std::max(0.5, b.x - a.x);  // how much it points at the run
+                if (heads > most) { most = heads; best = i; side = way; }
+            }
+            if (best < 0) continue;
+            const Trail::Point p = t.points[size_t(best)], &a = t.points[size_t(best - 2)], &b = t.points[size_t(best + 2)];
+            const double out = std::fabs(p.y - middle(p.x)) - groomedHalf(p.x), span = std::max(34.0, 1.35 * out + 14), x1 = p.x + span;
+            const double y1 = middle(x1) + side * (groomedHalf(x1) - 5), s0 = (b.y - a.y) / std::max(0.5, b.x - a.x), s1 = (middle(x1 + 8) - middle(x1 - 8)) / 16 - side * 0.35;
+            Trail c;
+            c.name = t.name;
+            c.points.push_back(p);
+            for (double u = 0; u <= 1; u += 0.002) {
+                const double h1 = u * u * (3 - 2 * u), h2 = u * (1 - u) * (1 - u), h3 = u * u * (u - 1);
+                const Trail::Point q{p.x + span * u, p.y + (y1 - p.y) * h1 + span * (s0 * h2 + s1 * h3)};
+                if (std::hypot(q.x - c.points.back().x, q.y - c.points.back().y) >= 1) c.points.push_back(q);
+            }
+            cuts.push_back(std::move(c));
+        }
+    }
+}
+// Boulders where a line turns and somebody might cut the corner, some of them with a second one across from it.
+inline void Mountain::layRocks() {
+    const auto put = [&](const Trail::Point& p, double fx, double fy, double side, double size, double turn) {
+        const double out = side * (1.95 + 0.75 * size), x = p.x - fy * out, y = p.y + fx * out;
+        if (onRun(x, y) || solidAt(x, y)) return;
+        for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 1.5 + size) return;
+        const double z = bare(x, y);
+        things.push_back({Thing::RockTall, x, y, z - 0.15 * size, turn, size, 0});
+        solids.push_back({x, y, fx, fy, 0.85 * size, 0.75 * size, z + 1.4 * size, 0, surfaces::rock});
+        openings_.push_back({x, y, 1.3 * size + 0.4});
+    };
+    for (size_t n = 0; n < trails.size(); ++n) {
+        const Trail& t = trails[n];
+        if (t.groomed || !glades::has(t.name)) continue;
+        const std::vector<Piece>& pieces = pieces_[n];
+        const uint32_t seed = luckOf(t);
+        const int lip = endsOf(t.points).lip;
+        for (int i = 40, last = 0; i < lip - 30; ++i) {
+            const double k = bend(t, i, 4);
+            if (i - last < 30 || std::fabs(k) < 0.045 || std::fabs(k) < std::fabs(bend(t, i + 1, 4)) || carvedAt(t.points[size_t(i)].x, t.points[size_t(i)].y) < 0.6) continue;
+            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 4 && i < p.at + 14; })) continue;  // nobody can dodge one before they have landed
+            last = i;
+            const Trail::Point &a = t.points[size_t(i - 1)], &b = t.points[size_t(i + 1)];
+            const double l = std::hypot(b.x - a.x, b.y - a.y), side = k > 0 ? 1 : -1, big = 0.8 + 0.8 * grow::chance(i, 5, seed);
+            put(t.points[size_t(i)], (b.x - a.x) / l, (b.y - a.y) / l, side, big, 6.28 * grow::chance(i, 6, seed));
+            if (grow::chance(i, 7, seed) < 0.3) put(t.points[size_t(i)], (b.x - a.x) / l, (b.y - a.y) / l, -side * 1.35, 0.8 + 0.5 * grow::chance(i, 8, seed), 6.28 * grow::chance(i, 9, seed));
+        }
+    }
+}
+
 // Carves the lines that run between trees, as many riders and a few with shovels leave them.
 inline void Mountain::carveRuns() {
     struct Cell { int64_t key; double off, height, hold, packed, chop; };
     carved_ = Wear{};
+    pieces_.assign(trails.size(), {});
     held_.clear();
     chopped_.clear();
-    std::vector<std::vector<Cell>> made(trails.size());
+    std::vector<std::vector<Cell>> made(trails.size() + cuts.size());
     const TreeRunShape& shape = runShape;
-    grow::spread()(int(trails.size()), [&](int which) {
-        const Trail& t = trails[size_t(which)];
+    grow::spread()(int(made.size()), [&](int which) {
+        const bool leaves = size_t(which) >= trails.size();  // a way out: short, plain and without a kicker
+        const Trail& t = leaves ? cuts[size_t(which) - trails.size()] : trails[size_t(which)];
         const int n = int(t.points.size());
-        if (t.groomed || n < 120) return;
-        const Ends ends = endsOf(t.points);
+        if (t.groomed || (n < 120 && !leaves)) return;
+        const Ends ends = leaves ? Ends{0, n + 60} : endsOf(t.points);
         std::vector<double> plain(static_cast<size_t>(n)), level(plain), share(plain), wood(plain), turn(plain);
         const auto smooth = [&](std::vector<double>& v, int r) {  // the mean over r points to each side
             std::vector<double> sum(size_t(n) + 1, 0);
@@ -1517,14 +1673,16 @@ inline void Mountain::carveRuns() {
         for (int i = 0; i < n; ++i) {
             const double left = ends.lip - i, kick = TreeRunShape::ease((shape.ramp + shape.into + 6 - left) / 6);
             double& c = share[size_t(i)];
+            if (leaves) { c *= TreeRunShape::ease(i / 5.0) * TreeRunShape::ease((n - 1 - i) / 8.0); continue; }
             c = left < -shape.behind() ? 0 : left <= 0 ? 1 : std::max(kick, TreeRunShape::ease((wood[size_t(i)] - 0.12) / 0.2)) * (i < ends.in ? 0 : TreeRunShape::ease((i - ends.in) / 14.0)) * c;
         }
         {   // a line that crosses a groomed run leaves it flat
             std::vector<double> soft = share;
             smooth(soft, 5);
-            for (int i = 0; i < ends.lip - 12; ++i) share[size_t(i)] = std::min(share[size_t(i)], soft[size_t(i)]);
+            for (int i = 0; i < std::min(n, ends.lip - 12); ++i) share[size_t(i)] = std::min(share[size_t(i)], soft[size_t(i)]);
         }
-        const std::vector<int> hops = hopsOf(t, share, ends.lip);
+        const std::vector<Piece> pieces = leaves ? std::vector<Piece>{} : piecesOf(t, share, ends.lip);
+        if (!leaves) pieces_[size_t(which)] = pieces;
         std::vector<Cell>& out = made[size_t(which)];
         for (int i = 1; i < std::min(n - 1, ends.lip + 1 + int(shape.behind())); ++i) {
             if (share[size_t(i)] <= 0) continue;
@@ -1545,9 +1703,10 @@ inline void Mountain::carveRuns() {
                     const double slope = shape.bank(k, speed) * (1 - kick);
                     double high = shape.floorAt(left);
                     double wide = shape.widens(left);
-                    for (int lip : hops) if (std::abs(lip - i) < 16) {
-                        high += shape.hopAt(lip - i - along, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
-                        wide += shape.hopWidens(lip - i - along);
+                    for (const Piece& piece : pieces) if (const double to = piece.at - i - along; to < shape.before(piece) + 1 && to > -shape.after(piece) - 1) {
+                        const int lip = int(piece.at);
+                        high += shape.pieceAt(piece, to, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);
+                        wide += shape.widens(piece, to);
                     }
                     const double stands = shape.hold(side) * share[size_t(i)], hold = stands * shape.fades(left), outward = k > 0 ? -side : side;
                     const double natural = grown(p.x + x, p.y + y);
@@ -1588,13 +1747,13 @@ inline void Mountain::carveRuns() {
 // that no place is left far from all of them. With the five groomed runs and the levels, the game has fifty runs.
 namespace kept {
 inline constexpr const char* lines[] = {
-    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler",  // the valley
-    "Cathedral", "Slipstream", "The Long Quiet",                                                             // the giants
-    "Big Empty", "Skyline", "The Narrows",                                                                   // the bowl
-    "Cinder Way", "Long Ember", "Backburn",                                                                  // the Burn
-    "Paperbark", "The Cradle", "Hopscotch",                                                                  // the Birches
-    "Meltwater", "Rim Walk",                                                                                 // the Gorge
-    "Old Church Road", "The Far Acre", "Headland", "Lamplighter",                                            // the Terraces
+    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline",  // the valley
+    "Cathedral", "Slipstream",                                                   // the giants
+    "Big Empty", "Skyline", "The Narrows",                                       // the bowl
+    "Cinder Way", "Backburn",                                                    // the Burn
+    "Paperbark", "The Cradle", "Hopscotch",                                      // the Birches
+    "Meltwater", "Rim Walk",                                                     // the Gorge
+    "Old Church Road", "Headland", "Lamplighter",                                // the Terraces
 };
 inline bool has(const std::string& name) {
     for (const char* n : lines) if (name == n) return true;
@@ -1651,6 +1810,29 @@ inline void Mountain::plan() {
     };
     for (const auto& w : wishes) finder.find(w);
     planBeyond();
+}
+
+// Tree runs lie beside a groomed run and last two minutes at most (Josh, 2026-12-27). The first four here go through country
+// that had none, so they were made groomed ones; they stand first, as others lie beside them.
+inline void Mountain::planGlades() {
+    std::vector<Trail> stay;
+    for (Trail& t : trails) {
+        const bool had = std::any_of(former.begin(), former.end(), [&](const Trail& f) { return f.name == t.name; });
+        if (!glades::has(t.name) && !glades::road(t.name)) stay.push_back(std::move(t));
+        else if (!had) former.push_back(std::move(t));  // where it ran before: places are found from there
+    }
+    trails = std::move(stay);
+    settle();
+    deep_.clear();
+    TrailFinder finder(*this);
+    finder.find({"The Smuggler", true, 0, 300, 2800, 0, -1, 0, -1700, 0, 0.13, 0, 0, {{900, -440}, {1300, -640}, {1600, -800}, {2070, -1190}}});
+    finder.find({"The Long Quiet", true, 0, 420, 2900, finder.trail("Slow Sunday"), -1, 0, 2450, 0, 0.13, 0, 0, {{1400, 2430}, {2200, 2560}}});
+    finder.find({"Every Last Birch", true, 0, shelf - 10, length - 40, -1, -1, -700, -640, 0, 0.14, 0, 0, {{3800, -790}, {4230, -775}, {4900, -690}}});
+    finder.find({"The Far Acre", true, 0, shelf - 10, length - 40, -1, -1, 2640, 2640, 0, 0.13, 0, 0, {{3500, 2720}, {4300, 2670}, {5100, 2690}}});
+    settle();
+    deep_.clear();
+    for (const glades::Of& g : glades::all) if (!finder.glade(g.name, g.run, g.side, g.x, g.span)) if (const auto old = std::find_if(former.begin(), former.end(), [&](const Trail& t) { return t.name == g.name; }); old != former.end()) trails.push_back(*old);
+    finder.done();
 }
 
 inline void Mountain::planBeyond() {

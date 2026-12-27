@@ -570,7 +570,7 @@ private:
         for (size_t i = 0; i < drops.size(); ++i) {
             const int t = drops[i].trail;
             // A way into an area is not told from the area's name, so it doesn't show how hard it is either.
-            const bool known = t >= 0 && (m.trails[size_t(t)].groomed || drops[i].name == m.trails[size_t(t)].name);
+            const bool known = t >= 0 && drops[i].name == m.trails[size_t(t)].name;
             all.push_back({board::levelCount + int(i), i ? drops[i].name : board::levelOf(board::CourseId::Mountain).name, known ? board::Rating(int(ground().grade(m, t))) : board::Rating::Open});
         }
         levels(true);

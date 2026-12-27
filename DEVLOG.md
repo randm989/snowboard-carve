@@ -614,6 +614,7 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 - A test left a rider at every spot on every level that holds a board. Some clipped in and rode straight into a tree within a second, so now they look five metres ahead first. One got wedged against a trunk for good and had to learn to shuffle sideways.
 - The binding was part of the boot in the model, so it walked off with the foot. It has its own bones now.
 - With one leg in the air the code that keeps joints honest found two answers and jumped between them, folding the rider in half for a few frames. It now takes the nearest one and moves there slowly.
+- Tree wells broke it. The side of a well is steep, so the rider strapped in halfway up, slid back down and fell over from a walking-pace bump into the trunk. Steepness alone was the wrong question. Now they strap in only when they are moving and nothing rises in front of them, they can climb a steep side step by step, and a slow bump only stops them. The test is hundreds of riders dropped next to trees, facing the trunk.
 
 ## A run along a ridge (2026-12-27)
 
@@ -636,6 +637,15 @@ A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on 
 - From behind the rider the boulders couldn't be seen at all, only white on white. They got bare patches and a second stone beside them.
 - A tunnel needs two grounds at one spot, its floor and its roof. The hill only knew one, so riding over the knoll dropped you inside.
 - The camera rose to look over every small bump and never came to rest. It now ignores them.
+
+## Tree runs, taken from films
+
+Our tree runs were long quiet rides through the woods, up to five minutes and hundreds of metres from any other run. Real ones are the opposite: a minute or two beside the main run, in and out as you like, with something under the board all the time.
+
+- We went through four films of real tree runs frame by frame. A hump, dip, drop or log came every two to three seconds, and the snow nearly always rose to a crest a few metres ahead that hid what was behind it.
+- 14 tree runs now lie about 30 m beside a main run, last one to two minutes and have three to five ways back out.
+- The first drops had a steep face and a flat bottom, and every scripted rider dug the nose in and went over. A drop has to land on a slope, however small it is.
+- Boulders 1.5 m from the line looked right and stopped nearly everybody. Half a metre further out, riders brush past them.
 
 ## Being worked on
 

@@ -148,8 +148,9 @@ public:
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
         halfWidth = l_.side;
-        run_.push_back({l_.line, l_.carved, l_.kicker, l_.hops, surfaces::groomed});
-        for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker, w.hops, w.snow}); }
+        run_.push_back({l_.line, l_.carved, l_.kicker, l_.pieces, surfaces::groomed});
+        for (const Way& w : l_.ways) if (w.carved) { const double from = parts(w); run_.push_back({w.line, {{from - 4, 0}, {from + 16, 1}}, w.kicker, w.pieces, w.snow}); }
+        for (const Way& w : l_.cuts) run_.push_back({w.line, {{w.x0, 0}, {w.x0 + 5, 1}, {w.x1 - 8, 1}, {w.x1, 0}}, 0, {}, w.snow});
         blown_.assign(l_.charges.size(), 1);  // paths are laid from the ground as it will be
         startY = l_.startY;
         features = l_.features;
@@ -463,7 +464,7 @@ public:
     double trackHalf(double x) const { return l_.half(x); }    // half its width
     const std::vector<FlowJump>& jumps() const { return l_.jumps; }  // those that land downhill
     double kicker() const { return l_.kicker; }                // where a carved run ends in one, or 0
-    const std::vector<double>& hops() const { return l_.hops; }  // the lips of the small jumps along it
+    const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
     // Steepness along the line without banks and bumps, degrees.
     double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
@@ -529,7 +530,7 @@ public:
     }
     double beamAt(double x, double y) const { const Bit* log = bits_.empty() ? nullptr : bits_.beam(x, y); return log ? log->high : 0; }  // a log to ride along
     // What a carved run makes of a spot.
-    struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0; Surface snow = surfaces::groomed; };
+    struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0, near = 0; Surface snow = surfaces::groomed; };
     // The snow itself, whatever stands on it.
     Surface snowAt(double x, double y) const {
         if (mountain) return mountain->surfaceAt(x, y);
@@ -729,10 +730,19 @@ private:
     static size_t bin(double x) { return size_t(std::max(0.0, x) / 4); }
 
     // The tree run dug along the line: its height against the snow around, how far it decides the ground, and how packed it is.
-    struct Run { Curve line, carved; double kicker; std::vector<double> hops; Surface snow; };
+    struct Run { Curve line, carved; double kicker; std::vector<Piece> pieces; Surface snow; };
     Dug dugAt(double x, double y) const {
-        for (const Run& r : run_) if (const Dug d = dugAt(r, x, y); d.hold > 0) return d;
-        return {};
+        Dug all;
+        double sum = 0;
+        for (const Run& r : run_) if (const Dug d = dugAt(r, x, y); d.hold > 0) {  // where two part, the one whose middle is closer counts for more
+            const double near = std::pow(d.near, 4) * d.hold + 1e-9, part = near / (sum += near);
+            all.height += (d.height - all.height) * part;
+            all.trodden += (d.trodden - all.trodden) * part;
+            if (d.packed >= all.packed) all.snow = d.snow;
+            all.packed = std::max(all.packed, d.packed);
+            all.hold = std::max(all.hold, d.hold);
+        }
+        return all;
     }
     Dug dugAt(const Run& r, double x, double y) const {
         Dug d;
@@ -745,9 +755,10 @@ private:
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
         double floor = dig_.floorAt(left);
         double wide = dig_.widens(left);
-        for (double lip : r.hops) if (std::fabs(lip - x) < 14) { floor += dig_.hopAt((lip - x) / flat, fallAt(lip)); wide += dig_.hopWidens((lip - x) / flat); }
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 19) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
         d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
+        d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);
         d.packed = share * dig_.packed(out, slope, wide);
         d.trodden = share * dig_.trodden(out, slope, left, wide);
         d.snow = r.snow;
@@ -894,6 +905,7 @@ private:
                     if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < below && b.side * ty > b.side * l_.line(tx)) trees = 0;
                 }
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
+                for (const Way& w : l_.cuts) if (tx > w.x0 - 1 && tx < w.x1 + 6 && std::fabs(ty - w.line(tx)) < 2.6) trees = 0;
                 bool young = false;
                 if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
                     const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
@@ -915,6 +927,7 @@ private:
         const auto stand = [&](double x, double y, bool young) {
             if (x < 34 || x > length - 80 || std::fabs(y) > halfWidth - 4 || inRiver(x, y, 1.5)) return;
             for (const Way& w : l_.ways) if (x > w.x0 - 25 && x < w.x1 + 25 && std::fabs(y - w.line(x)) < w.half(x) + 3) return;
+            for (const Way& w : l_.cuts) if (x > w.x0 - 2 && x < w.x1 + 10 && std::fabs(y - w.line(x)) < 4) return;
             for (const Brink& e : l_.brinks) if (e.share(x) > 0 && e.side * (y - l_.line(x)) > 0) return;
             for (const FlowJump& j : l_.jumps) if (x > j.lip - 45 && x < j.lip + j.shape.gap + j.shape.back() + 40 && std::fabs(y - j.y) < j.half + 7) return;
             for (const Feature& f : features) if (x > f.x0 - 1.6 && x < f.x1 + 1.6 && y > f.y0 - 1.6 && y < f.y1 + 1.6) return;
