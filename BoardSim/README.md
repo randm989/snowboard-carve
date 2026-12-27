@@ -45,6 +45,16 @@ A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, land
 
 In all this the physics only sees `Input::twist`. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
 
+## Pushing along
+
+Out of speed on the flat, the player pushes the lean stick forward (W on the keyboard). The rider reaches back, opens the back binding, puts that foot down behind the heel edge and pushes like on a scooter. When the hill ahead can carry the board, the foot is stamped back in and the ride goes on. There is no button for it. While `State::walks()` is true, `pushAlong` in `core/BoardSim.h` makes each step in place of the ride: no edges, no balance, no falls, and the stick goes forward and steers as seen from the camera (`Input::toward` and `ahead`, filled in by `StickLean`).
+
+- **It starts** after 0.35 s nearly at rest with the stick forward, on ground that would not start the board by itself. Somebody who stands or side-slips on a real slope is there on purpose, and nothing happens.
+- **It tops out** at about 3.4 m/s, climbs 12 degrees, and stands still on 20. In front of a trunk they stop.
+- **The foot goes back in** when the next 12 m give back what the snow takes, or the slope is too steep to stand on, and the way is free for 5 m. For a moment after that the rider balances alone, as after getting up, and a trunk only stops them. The stick that was held for pushing doesn't count as a lean until it has eased in or been let go.
+- **The body** is `Animator::push` in `core/RiderPose.h`. The empty binding stays on the board, on bones of its own at the end of `RiderBones.h`. A rider model from before them takes its binding along on the boot.
+- Dials: `pushAfter` to `footIn` in `Tuning`. Switch: "Push when you're stuck". `tests/test_push.cpp` puts somebody at every spot of every level that holds a board, and checks that they get going.
+
 ## Hands
 
 `Input::handLeft` and `handRight` are L1 and R1, or V and N. They are the rider's own hands: riders stand turned toward where they go, so the left one is on the left of the way they travel in regular, goofy and switch alike, and the physics needs no stance.

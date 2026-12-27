@@ -603,6 +603,18 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 - With a cliff of 14 m, beginners who steered at random were thrown half the time. At 3.5 m none are, and the view is the same.
 - Riders who went over the new cliffs got stuck below: the shelf that climbs back to the run was climbing as fast as the hill fell, and trees stood in its way. The scripted riders found it. Lower cliffs, longer ways back and fewer trees fixed it.
 
+## Stuck on the flat
+
+**What.** Stop on flat snow and the only way on was a restart. Now the rider does what everyone does on a cat track: opens the back binding, puts that foot down behind the board and pushes, then stamps it back in when the hill takes over. Pushing the stick forward is all it takes.
+
+**Why no button.** The game can see that the board has stopped and that the hill won't start it again. That is a different place from a slope where somebody has stopped on purpose, so it never has to ask.
+
+**What went wrong.**
+
+- A test left a rider at every spot on every level that holds a board. Some clipped in and rode straight into a tree within a second, so now they look five metres ahead first. One got wedged against a trunk for good and had to learn to shuffle sideways.
+- The binding was part of the boot in the model, so it walked off with the foot. It has its own bones now.
+- With one leg in the air the code that keeps joints honest found two answers and jumped between them, folding the rider in half for a few frames. It now takes the nearest one and moves there slowly.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

@@ -44,6 +44,12 @@ inline std::vector<board::Limb> handsOf(const Animator& animator, const board::S
 }
 // Call each frame after Animator::update. While the rider is up, only a hand in the snow does anything.
 inline void tumble(const Animator& animator, const board::State& s, const board::Course& course, board::Snow& snow, double dt) {
+    if (const Bone boot = animator.pushing(); boot != Root && s.fall == board::Fall::None) {
+        // The figure looks along Y, over the board's right side, and a goofy one over its left.
+        const Vec3 right = cross(s.up, s.heading), toes = animator.pose[size_t(boot)].turn * Vec3{0, 1, 0};
+        const Vec3 way = s.heading * toes.x + right * toes.y, p = animator.pose[size_t(boot)].pos, at = s.pos + s.heading * p.x + right * p.y + way * 0.03;
+        snow.print(at.x, at.y, std::atan2(way.y, way.x), 0.15, 0.055, 0.06, course);
+    }
     if (s.fall == board::Fall::None) snow.comb(handsOf(animator, s, snow.sink), course, dt);
     else if (!animator.movedOn()) snow.tumble(limbsOf(animator, s, snow.sink), course, dt);
 }

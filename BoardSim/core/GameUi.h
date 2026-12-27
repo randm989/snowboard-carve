@@ -1295,6 +1295,7 @@ private:
     // The notes know only the key it is by default, and can be a moment behind when the player picks up a controller or puts it down.
     std::string note(const RideView& ride) const {
         std::string words = ride.note;
+        if (const size_t at = words.find("[push]"); at != std::string::npos) return words.replace(at, 6, !pad_ ? "[W]" : settings.swapSticks ? "[right stick] up" : "[left stick] up");
         const size_t from = words.find('['), to = words.find(']');
         return from == std::string::npos || to == std::string::npos ? words : words.replace(from, to + 1 - from, getUpKey());
     }

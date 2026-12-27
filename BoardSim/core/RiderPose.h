@@ -137,6 +137,7 @@ public:
         if (rising) upright.lean = upright.edge = upright.strain = upright.yawRate = 0;
         if (climbing) { upright = stoodUp(s, 1 - smooth((upTime_ - onFeet) / (hops - onFeet))); upright.load = s.load; }  // just as the ride will set off, or the body would jump into it
         const Figure wanted = ride(upright, in, tune, face, dt);
+        if (rising || s.fall != board::Fall::None) step_ = {};
         if (s.fall != board::Fall::None || !started_) { pointed_ = s.heading; stoodOn_ = s.up; }
         if (rising) {
             if (riseTime_ < 0) {
@@ -226,7 +227,8 @@ public:
         if (fell_ && riseTime_ >= 0 && riseTime_ < gather) gatherUp(s, face, riseTime_, dt);
         if (late_ > 0) { late_ -= held; assemble(mix(lying_, shapeOf(face), smooth(1 - late_ / gather)), face, true); }
         if (scarf) hangScarf(s, course, held);
-        if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
+        bindings();
+        if (afoot) for (Bone b : {Board, BoardNose, BoardTail, BindingL, BindingR}) pose[size_t(b)].pos.z -= 6;
     }
 
     // Call after update with the ride itself. It changes nothing before a fall. From then on the ride goes
@@ -292,6 +294,8 @@ public:
     double trailing(int which) const { return trail_[size_t(which)] * smooth((0.20 - pose[which ? HandR : HandL].pos.z) / 0.06); }
     // How much of each hand has hold of the board, 0 to 1.
     double grabbing(int which) const { return grab_[size_t(which)]; }
+    // The boot that is out of its binding and on the snow, or root for none.
+    Bone pushing() const { return step_.out >= 1 && step_.off.z < 0 ? step_.foot ? FootR : FootL : Root; }
     const BoardFlex& boardFlex() const { return flex_; }
     // holdBack has just moved the ride to where the rider gets up, so until the next update `pose` is not where the ride is.
     bool movedOn() const { return up_ == Up::Crawling && upTime_ == 0; }
@@ -333,6 +337,7 @@ private:
         if (!stands) return;
         eased_ = {};
         aside_ = {};
+        step_ = {};
         give_ = {};
         flex_ = {};
         Figure f = base_;
@@ -365,7 +370,8 @@ private:
             hung_ = false;
             for (int i = 0; i < 40; ++i) hangScarf(at, course, 0.05);
         }
-        if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
+        bindings();
+        if (afoot) for (Bone b : {Board, BoardNose, BoardTail, BindingL, BindingR}) pose[size_t(b)].pos.z -= 6;
     }
     struct Kept { int change = 0; bool stands = false, glances = false, afoot = false, goofy = false; Vec3 at; Offer offer; double time = 0; } kept_;
     Still struck_;  // as it was when they jumped into it
@@ -387,6 +393,10 @@ private:
     double leads_ = 1, leans_ = 1;            // 1 when the left foot leads, and when they lean over the toes, else -1
     double stoop_ = 0, short_ = 0;            // how far the body bends down for the snow, 0 to 1, and how much too far off the hand still was, m
     double sit_ = 0;  // how far into a chairlift, 0 to 1
+    // The back foot while it pushes. How far it is out, how much of the body goes with it, and the foot itself: where it is from its place on
+    // the board, turned toward the left foot, and up on its toes. `reach` is how far the hand has gone to the binding.
+    struct Step { double out = 0, stance = 0, reach = 0, toes = 0, heel = 0; Vec3 off; size_t foot = 1; } step_;
+    BonePose empty_;  // the binding it left
     double pace_ = 1, luck_ = 0, still_ = 0, crouched_ = 0, stood_ = 0, spent_ = 0;
     bool started_ = false, grounded_ = false, hung_ = false, fell_ = false;
     Ragdoll doll_;
@@ -645,6 +655,7 @@ private:
                 hand = hand + (h - hand) * catching;
             }
         }
+        push(f, s, face, look, dt);
         const double sway = shaken * std::sin(swing_ * 0.8);
         f.chestForward += 0.10 * sway;
         f.chestSide += 0.08 * shaken * std::cos(swing_ * 0.6);
@@ -729,6 +740,54 @@ private:
             }
         }
         if (stoop_ > 0 || folded > 0.001) f.headTurn = clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92;
+    }
+
+    // Out of speed on the flat (BoardSim::pushAlong). Down to the back binding with that hand to open it, the foot goes over behind
+    // the heel edge, and then it is a scooter: the body turns to the nose over the front leg, and the foot pushes and swings.
+    void push(Figure& f, const board::State& s, double face, double look, double dt) {
+        const bool leaves = s.pushes;
+        step_.foot = face > 0 ? 1 : 0;
+        // Never faster than a leg goes, also when the ride has the foot back in at once.
+        step_.out = started_ ? step_.out + clamp(s.foot - step_.out, -dt / 0.2, dt / 0.2) : s.foot;
+        const double wants = leaves ? smooth(step_.out / 0.2) * (1 - smooth((step_.out - 0.45) / 0.25)) : 0;
+        step_.reach += (wants - step_.reach) * (1 - std::exp(-dt / 0.05));
+        step_.stance += ((leaves ? smooth((step_.out - 0.3) / 0.5) : smooth(step_.out / 0.5)) - step_.stance) * (1 - std::exp(-dt / 0.05));
+        if (step_.out <= 0) step_.off = {}, step_.toes = step_.heel = 0;
+        if (step_.out <= 0 && step_.stance < 0.001 && step_.reach < 0.001) { step_.stance = step_.reach = 0; return; }
+
+        // The foot on the snow stays put as the board goes past it, up on its toes at the end, and is carried forward again low over the snow.
+        constexpr double down = board::BoardSim::strideDown;
+        const double part = s.strides - std::floor(s.strides), planted = clamp(part / down, 0, 1), carried = smooth((part - down) / (1 - down));
+        const double back = part < down ? planted : 1 - carried, lifts = part < down ? 0 : std::sin(pi * (part - down) / (1 - down));
+        const double away = smooth(leaves ? (step_.out - 0.5) / 0.5 : (step_.out - 0.15) / 0.75);  // from the binding to there, or back again
+        const double heel = 0.45 * smooth((back - 0.5) / 0.5) * (leaves ? 1 : smooth((step_.out - 0.6) / 0.4));
+        const double over = leaves ? 0.17 * std::sin(pi * away) : 0.15 * smooth(step_.out / 0.35) * (1 - smooth((step_.out - 0.6) / 0.4));  // up out of it, or held over it and stamped in
+        if (step_.out > 0) {
+            step_.off = Vec3{face * (0.42 - 0.66 * back), -0.27, -0.035 + 0.10 * lifts + 0.13 * std::sin(heel)} * away + Vec3{0, 0, over};
+            step_.toes = face * 1.15 * away;
+            step_.heel = heel * away;
+        }
+        const double much = step_.stance, swings = (0.5 - back) * 2, dips = 0.03 * (1 - lifts);
+        const auto to = [](double& at, double wanted, double share) { at += (wanted - at) * share; };
+        to(f.hips.x, face * (0.13 - 0.03 * swings), much); to(f.hips.y, -0.12, much); to(f.hips.z, 0.80 - dips, much);
+        to(f.hipsForward, 0.26, much); to(f.hipsSide, 0.10 * face, much); to(f.hipsTurn, 0.75 * face, much);
+        to(f.chestForward, 0.20 + 0.04 * swings, much); to(f.chestSide, 0, much); to(f.chestTurn, face * (0.45 - 0.16 * swings), much);
+        to(f.knees, 0.25, much);
+        const double low = step_.reach;
+        to(f.hips.x, -face * 0.06, low); to(f.hips.y, -0.20, low); to(f.hips.z, 0.62, low);
+        to(f.hipsForward, 0.85, low); to(f.hipsSide, -0.10 * face, low); to(f.hipsTurn, 0, low);
+        to(f.chestForward, 0.70, low); to(f.chestSide, -0.22 * face, low); to(f.chestTurn, 0.20 * face, low);
+        // The arms go against the legs, as in walking: the hand on the side of the pushing foot is forward while the foot is back.
+        for (int i = 0; i < 2; ++i) {
+            const double which = i ? -1 : 1, with = size_t(i) == step_.foot ? -swings : swings;
+            Vec3& hand = i ? f.right : f.left;
+            hand = hand + (Vec3{which * 0.33, 0.12 + 0.17 * with, -0.37 + 0.05 * std::fabs(with)} - hand) * much;
+            if (size_t(i) != step_.foot) hand = hand + (Vec3{which * 0.40, 0.20, -0.22} - hand) * low;
+        }
+        const double all = std::max(much, low);
+        to(f.headTurn, clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92 * (1 - 0.7 * low), all);  // eyes down on the strap
+        to(f.headForward, clamp(-(f.hipsForward + f.chestForward) * 0.85, -0.95, 0.5) * (1 - 0.8 * low), all);
+        to(f.headSide, -0.5 * (f.hipsSide + f.chestSide), all);
     }
 
     // Sitting in a chair with the board hanging off the feet, turned so that it stays clear of the neighbour's. The
@@ -2068,8 +2127,12 @@ private:
         }
         // Pressed down, it is the middle that goes to the snow, not the ends that come up.
         f.board = f.board - boardTurn * Vec3{0, 0, clamp(f.flex, 0, boardCamber)};
-        const bool steps = keeps_ && afoot;  // the boots are free, and a held pose has them where it likes
-        const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos + (steps ? struck_.feet[foot == FootR] : Vec3{}); };
+        // Boots that are free stand elsewhere: both in a held pose, or the one that pushes.
+        std::array<Vec3, 2> stepped{};
+        std::array<double, 2> toed{};
+        if (keeps_ && afoot) stepped = struck_.feet, toed = struck_.toes;
+        else if (step_.out > 0) stepped[step_.foot] = step_.off, toed[step_.foot] = step_.toes;
+        const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos + stepped[foot == FootR]; };
         const auto hip = [&](Bone leg) { return f.hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest); };
 
         // Lying on the snow, nothing may sink into it.
@@ -2095,16 +2158,36 @@ private:
         for (size_t i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             knees[i] = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
-            if (steps) knees[i] = about({0, 0, 1}, -struck_.toes[i]) * knees[i];
+            if (toed[i] == 0) continue;
+            const Quat round = about({0, 0, 1}, -toed[i]);  // the hips have turned with a foot that pushes, and not with those of a held pose
+            knees[i] = step_.out > 0 ? round * (boardTurn * Vec3{which * 0.35, 1, 0.25}) + hipsTurn * Vec3{0, 0.6, 0} : round * knees[i];
         }
-        const std::array<BonePose, 2> feet = {{{ankle(FootL), about({0, 0, 1}, steps ? -struck_.toes[0] : 0) * boardTurn * seat(FootL, f.flex, face).turn}, {ankle(FootR), about({0, 0, 1}, steps ? -struck_.toes[1] : 0) * boardTurn * seat(FootR, f.flex, face).turn}}};
+        const auto boot = [&](Bone foot) {
+            const size_t at = foot == FootR;
+            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : Quat{};
+            return BonePose{ankle(foot), about({0, 0, 1}, -toed[at]) * boardTurn * seat(foot, f.flex, face).turn * up};
+        };
+        const std::array<BonePose, 2> feet = {{boot(FootL), boot(FootR)}};
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
         if (grounded_) eased_ = {};
-        f.hips = f.hips + eased_.pos * 0.85;
-        hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn;
+        const bool stepping = step_.out > 0 || step_.stance > 0;  // with a leg in the air there are many ways out, so it looks for the nearest and goes there in its own time
+        if (!stepping) {
+            f.hips = f.hips + eased_.pos * 0.85;
+            hipsTurn = between({}, eased_.turn, 0.85) * hipsTurn;
+        }
         easeLegs(f.hips, hipsTurn, feet, knees);
+        if (stepping) {
+            const double soon = 0.5 * handsShare_;
+            f.hips = asked + eased_.pos + (cap(f.hips - asked, 0.12) - eased_.pos) * soon;
+            hipsTurn = between(eased_.turn, spun(cap(spin(hipsTurn * askedTurn.inverse()), 0.35)), soon) * askedTurn;
+            for (int pass = 0; pass < 6; ++pass) for (size_t i : {step_.foot, 1 - step_.foot}) {
+                const Vec3 gap = feet[i].pos - hip(i ? ThighR : ThighL);
+                const double d = length(gap);
+                f.hips = f.hips + unit(gap) * (d - clamp(d, 0.30, (thigh + calf) * 0.985));
+            }
+        }
         eased_ = {f.hips - asked, hipsTurn * askedTurn.inverse()};
 
         put(Root, {}, {});
@@ -2159,6 +2242,10 @@ private:
                 const Vec3 rim = f.board + boardTurn * Vec3{which * 0.09, which * leads_ > 0 ? -0.14 : 0.14, 0.0};
                 target = target + (rim - target) * smooth(grabs);
             }
+            if (step_.reach > 0.001 && size_t(i) == step_.foot) {
+                const Vec3 strap = f.board + boardTurn * (seat(i ? FootR : FootL, f.flex, face).pos + Vec3{0.05 * which, 0.09, 0.05 + 0.03 * std::sin(20 * step_.out)});
+                target = target + (strap - target) * smooth(step_.reach);
+            }
             if (grip.share > 0.001) target = target + (holds_[size_t(i)] - target) * grip.share;
             const double offers = i ? smooth(offer.share) : 0, takes = i ? smooth(offer.takes) : 0;
             if (offers > 0.001) {
@@ -2208,7 +2295,19 @@ private:
 
         const Quat round = about({0, 0, 1}, f.yaw + (face < 0 ? pi : 0));
         for (int b = Board; b < ScarfA1; ++b) put(Bone(b), round * pose[size_t(b)].pos, round * pose[size_t(b)].turn);
+        if (step_.out > 0) {
+            const BonePose there = seat(step_.foot ? FootR : FootL, f.flex, face);
+            empty_ = {round * (f.board + boardTurn * there.pos), round * boardTurn * there.turn};
+        }
         if (face < 0) turnBoardBack();
+    }
+
+    // The bindings go with the boots, except the one that is empty.
+    void bindings() {
+        for (size_t i = 0; i < 2; ++i) {
+            const BonePose& at = step_.out > 0 && step_.foot == i ? empty_ : pose[i ? FootR : FootL];
+            put(i ? BindingR : BindingL, at.pos, at.turn);
+        }
     }
 
     // After the body is lifted, the legs are bent again to meet the board.
