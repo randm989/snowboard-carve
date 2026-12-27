@@ -27,7 +27,9 @@ public:
     // The trees with lights on, where they stand. Always the same ones.
     static std::vector<TreePlace> hang(const Course& course, const Scenery& around) {
         std::vector<TreePlace> lit;
+        if (course.remote()) return lit;
         if (course.mountain) { onMountain(*course.mountain, lit); return single(lit); }
+        const auto folds = [&](const TreePlace& t) { for (const Snap& one : course.snaps()) if (std::hypot(one.x - t.x, one.y - t.y) < 0.1) return true; return false; };
         for (const TreePlace& t : around.trees) if (chosen(t.x, t.y)) lit.push_back(t);
         const auto pick = [&](double middle, double span, int most, const auto& out) {
             Picked found;
@@ -40,6 +42,7 @@ public:
         }
         for (const Lift& l : course.lifts())
             for (double end : {0.0, course.length}) pick(end, endLong, liftTrees, [&l](const TreePlace& t) { return std::fabs(l.asideOf(t.x, t.y)); });
+        lit.erase(std::remove_if(lit.begin(), lit.end(), folds), lit.end());  // their strings wouldn't bend with them
         return single(lit);
     }
 

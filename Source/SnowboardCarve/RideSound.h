@@ -4,6 +4,7 @@
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "Music.h"
 #include "SoundFeel.h"
 #include "Voices.h"
 #include "RideSound.generated.h"
@@ -76,6 +77,8 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Call;
 	/** Dynamite going off. The only loud one here. */
 	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Blast;
+	/** A trunk that gives way all at once, and its crown stopping dead. */
+	UPROPERTY(Config, EditAnywhere, Category = "Beside the run") TSoftObjectPtr<USoundBase> Snapped;
 
 	/** Wind in the open and in the trees, and the lift. Looped. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Breeze;
@@ -106,8 +109,8 @@ public:
 	/** One letter of somebody's words in a scene. */
 	UPROPERTY(Config, EditAnywhere, Category = "Other people") TSoftObjectPtr<USoundBase> Blip;
 
-	/** One plucked note, the D above middle C at normal speed. */
-	UPROPERTY(Config, EditAnywhere, Category = "Music") TSoftObjectPtr<USoundBase> Pluck;
+	/** Loudness of the music, against everything else. The tunes are in Content/SoundPicked, by the names in board::Music. */
+	UPROPERTY(Config, EditAnywhere, Category = "Sound", meta = (ClampMin = 0, ClampMax = 3)) float Tunes = 1.0f;
 };
 
 /**
@@ -138,8 +141,8 @@ public:
 	void Blow(double Gust, double Rattle);
 	/** The snowcats at work, the same. */
 	void HearEngines(std::vector<board::Engine> Cats);
-	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. */
-	void Play(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
+	/** Once a frame. Behind a menu the board is silent, and the wind and any music go on. No music begins while bWait is set. */
+	void Play(const board::State& State, double Music, bool bInMenu, bool bWait, double DeltaSeconds);
 	/**
 	 * Lets the place answer a sound as well: a tunnel rings, a ravine echoes. Call it once the sound has started.
 	 * It goes by the sound's own volume. Share is how much of it goes in; a voice goes in whole.
@@ -149,6 +152,11 @@ public:
 	void Speak(const board::Voices& Voices, bool bInMenu);
 	/** One letter of somebody's words in a scene, at this pitch. */
 	void PlayLetter(double Pitch);
+	/** Somebody's words in a scene, once a frame. Whenever Serial changes, the last ones stop and Clip starts, if there is one. It waits while bHold is set. */
+	void Tell(int32 Serial, const std::string& Clip, bool bHold);
+	/** Whether a line in a scene has been imported. Those that have are loaded in the background. */
+	static bool HasRecording(const std::string& Clip);
+	void LoadScenes();
 	/** How hard the ground shakes while the land changes its shape, 0 to 1. */
 	double GetShaking() const { return Around ? Around->shaking : 0.0; }
 	/** How loud everything is now, settings and mute included. */
@@ -160,7 +168,8 @@ private:
 	void OpenSpace();
 	/** Cuts short any hit still ringing. */
 	void EndHits();
-	void PlayAround(const board::State& State, double Music, bool bInMenu, double DeltaSeconds);
+	void PlayAround(const board::State& State, bool bInMenu, double DeltaSeconds);
+	void PlayMusic(const board::State& State, double Wanted, bool bInMenu, bool bWait, double DeltaSeconds);
 	/** Close to the ears, -1 left to 1 right. */
 	FVector Beside(double Pan) const;
 
@@ -168,6 +177,8 @@ private:
 	double Loudest[board::SoundFeel::HitCount] = {}; // of each hit since the last frame
 	TUniquePtr<board::Ambience> Around;
 	const AScenery* Scenery = nullptr;
+	board::Music Tunes;
+	int32 TunePlaying = 0; // board::Music::serial of the one in Tune
 
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Hits;	   // in the order of SoundFeel::Hit
@@ -175,6 +186,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Passers; // in the order of Ambience::passing, then the snowcats' engines and tracks
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> Voices;	   // in the order of Ambience::Voice
 	UPROPERTY() TObjectPtr<USoundBase> Letter;
+	UPROPERTY() TObjectPtr<UAudioComponent> Tune;
 	UPROPERTY() TObjectPtr<USoundAttenuation> Sideways;	   // sets the side a sound comes from, never its loudness
 	UPROPERTY() TObjectPtr<USoundSubmix> Space;			   // what is sent here is answered by the place around the ride
 	UPROPERTY() TObjectPtr<USubmixEffectSpacePreset> Answers;
@@ -185,4 +197,8 @@ private:
 	TWeakObjectPtr<UAudioComponent> Speaking[board::Voices::slotCount];
 	int32 Spoken[board::Voices::slotCount] = {}; // serial of the line in each
 	int32 Stopped = 0;
+	TSharedPtr<FStreamableHandle> SceneRecordings;
+	TWeakObjectPtr<UAudioComponent> Telling; // the line of a scene
+	float MakesRoom = 0.0f; // 0..1, how far the hill, the wind and the music step back for it
+	int32 Told = 0;							 // its serial
 };

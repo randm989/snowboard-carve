@@ -8,13 +8,15 @@ import mountainBin from 'mountain';
 import filmUrl from 'film';
 import { Look, HLSL } from './look.js';
 import growSource from '../../Look/grow.hlsl';
+import snapSource from '../../Look/snap.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
-import { answer, hear, around, letter, speak, volume } from './sound.js';
+import { answer, hear, around, letter, music, speak, tell, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
 import { LifeView } from './life.js';
 import { RidersView } from './riders.js';
+import { CabinView } from './cabin.js';
 
 const unpack = (text, Type) => new Type(Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer);
 const bytes = unpack(wasmBase64, Uint8Array);
@@ -63,6 +65,8 @@ let lightId = 0, shadedAt = -1; // the light level the shadows were made for, or
 const thinned = { value: new THREE.Vector3() };
 // Trees that sway in a gust: where they stand, and how far they lean. See core/Gusts.h.
 const shaken = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
+// Trees that fold: where they stand, how far over they are, and from how high up. See core/Snaps.h and Look/snap.hlsl.
+const bent = { value: Array.from({ length: 8 }, () => new THREE.Vector4()) };
 const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   uniforms: { seconds: look.shared.seconds, wash: look.ink.uniforms.wash, night: look.ink.uniforms.night, thinned, shaken },
   vertexShader: `attribute vec3 which; uniform float seconds, wash, night; uniform vec4 shaken[8]; uniform vec3 thinned; varying vec2 corner; varying vec3 paint;
@@ -87,9 +91,9 @@ function shadows() { // of the land and the trees, which never move
   look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
 }
 function shine(at) {
-  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 14), turned = painted.pop();
+  const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 15), fall = painted.pop(), turned = painted.pop();
   toSun.copy(conv(x, y, z)); sun.intensity = facing * Math.PI; sky.intensity = shade * Math.PI; // a Lambert surface gives back a pi-th
-  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned });
+  look.setLight({ toSun: [x, y, z], painted, mist, wash, snowfall, night, turned, fall });
 }
 function light(i) { shine(sim.daylight(i)); lightId = i; shadows(); } // one of the times of day in core/Daylight.h
 // On the open mountain the day goes by, as in core/DayClock.h. #hours=17.5 holds it at one time.
@@ -105,7 +109,7 @@ $('light').onchange = e => { lightAsked = true; light(e.target.selectedIndex); e
 const ui = await Ui.load($('ui'), sim);
 
 // ---------- courses ----------
-const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5 };
+const KIND = { ramp: 0, lead: 1, box: 2, rock: 3, trunk: 4, rail: 5, boulder: 6, fallen: 7 };
 // Plain greys: the ink pass turns the dark ones to ink and leaves the pale ones as paper.
 const grey = v => new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(v, v, v, THREE.LinearSRGBColorSpace), side: THREE.DoubleSide });
 const snowMat = look.snow;
@@ -139,15 +143,26 @@ const rimed = { value: 0 };
 // shapes further off, which have no dark undersides, take a greyer one.
 // `grows`: the shape draws in to the next simpler one with distance, by Look/grow.hlsl.
 const treeMaterial = (frost, grows) => { const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8]; varying float vThin; varying vec3 vLimb;' + (grows ? `
-attribute vec4 growTo, growLook;
+  s.uniforms.thinned = thinned; s.uniforms.rimed = rimed; s.uniforms.shaken = shaken; s.uniforms.snapped = bent;
+  s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+uniform vec3 thinned; uniform float rimed; uniform vec4 shaken[8], snapped[8]; varying float vThin; varying vec3 vLimb;
 #undef saturate
-${HLSL} ${growSource}` : ''))
+${HLSL} ${snapSource}
+vec4 bentOf(vec3 foot) { for (int i = 0; i < 8; i++) if (snapped[i].w > 0.0 && distance(foot.xz, snapped[i].xy) < 0.3) return snapped[i]; return vec4(0.0); }
+vec3 downhill(vec3 p) { return vec3(-p.z, p.x, p.y); }
+vec3 onPage(vec3 p) { return vec3(p.y, p.z, -p.x); }` + (grows ? `
+attribute vec4 growTo, growLook;
+${growSource}` : ''))
     .replace('#include <beginnormal_vertex>', grows ? `vec3 middle_ = instanceMatrix[3].xyz + instanceMatrix[1].xyz * abs(growTo.w) * 0.85;
 float in_ = DrawnIn(growTo.w * length(instanceMatrix[1].xyz), distance(middle_, cameraPosition), max(projectionMatrix[0][0], projectionMatrix[1][1]));
 vec3 unfolded = Unfolded(growLook.xy), objectNormal = normalize(mix(normal, vec3(unfolded.y, unfolded.z, -unfolded.x), in_));
 vColor.rgb = mix(vColor.rgb, vec3(0.04 + 0.5 * (1.0 - growLook.z) + 0.25 * growLook.w), in_);` : '#include <beginnormal_vertex>')
+    .replace('#include <defaultnormal_vertex>', `
+#ifdef USE_INSTANCING
+vec4 bent_ = bentOf(instanceMatrix[3].xyz);
+if (bent_.w > 0.0) { mat3 stands = mat3(instanceMatrix); objectNormal = inverse(stands) * onPage(SnapTurned(downhill(stands * objectNormal), SnapTurn(downhill(stands * position), bent_.z, bent_.w))); }
+#endif
+#include <defaultnormal_vertex>`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
 ${grows ? 'transformed += growTo.xyz * in_;' : ''}
 vLimb = position;
@@ -157,6 +172,10 @@ vThin = distance(foot.xz, thinned.xy) < 0.3 ? thinned.z : 0.0;
 for (int i = 0; i < 8; i++) if (distance(foot.xz, shaken[i].xy) < 0.3) { // a gust has it: the top goes furthest
   mat3 stands = mat3(instanceMatrix); float high = (stands * position).y;
   transformed += inverse(stands) * vec3(shaken[i].z, 0.0, shaken[i].w) * high * high;
+}
+if (bent_.w > 0.0) {
+  mat3 stands = mat3(instanceMatrix);
+  transformed = inverse(stands) * onPage(SnapPlaced(downhill(stands * transformed), downhill(stands * position), bent_.z, bent_.w));
 }
 if (rimed > 0.0) {
   float own = fract(sin(dot(floor(foot.xz * 4.0), vec2(12.9898, 78.233))) * 43758.5453);
@@ -223,6 +242,25 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
     geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
   }
   const mesh = new THREE.Mesh(geo, material); mesh.receiveShadow = true; mesh.castShadow = !!skirt; if (skirt && material === snowMat) mesh.customDepthMaterial = look.jumpShade; world.add(mesh);
+}
+
+// Snow that heaves up in a scene, a sheet over what lies there. Its rim is under the snow.
+let heave = null;
+function drawSwell() {
+  const [x, y, high, long, wide] = doubles(sim.swell(), 5);
+  look.heaving = high > 0;
+  if (heave) heave.visible = high > 0;
+  if (!(high > 0)) return;
+  const step = 0.25, nx = Math.ceil(2 * long / step), ny = Math.ceil(2 * wide / step);
+  if (!heave) {
+    const idx = [], n = (nx + 1) * (ny + 1), geo = new THREE.BufferGeometry();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j; idx.push(a, a + 1, a + ny + 1, a + 1, a + ny + 2, a + ny + 1); }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(n), 1)); geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(n), 1));
+    geo.setIndex(idx); heave = new THREE.Mesh(geo, snowMat); heave.frustumCulled = false; heave.receiveShadow = true; scene.add(heave);
+  }
+  const p = heave.geometry.attributes.position;
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const px = x + (2 * i / nx - 1) * long, py = y + (2 * j / ny - 1) * wide; p.setXYZ(i * (ny + 1) + j, py, sim.hill(px, py) + Math.min(0.012, sim.swellAt(px, py) - 0.03), -px); }
+  p.needsUpdate = true; heave.geometry.computeVertexNormals();
 }
 
 function pole(x, y, color) {
@@ -324,6 +362,7 @@ function hangLights() {
 }
 const life = new LifeView(sim, scene, propInk), others = new RidersView(sim, scene, propInk);
 life.mesh.castShadow = true;
+const cabin = new CabinView(sim, scene, propInk, look, a => { const [n, m, corners, indices] = doubles(a, 4); return cut(corners, n, indices, m); }, conv);
 function runLift(seconds) { if (chairs) stand(chairs, sim.chairs(seconds), chairs.count); }
 
 // Draws the course the simulation has made, unless it is already here.
@@ -331,12 +370,12 @@ function buildCourse() {
   if (built === sim.courseBuilt()) return;
   built = sim.courseBuilt(); look.course = null; // the fine snow under the rider is laid afresh too
   world.traverse(o => { if (o.isInstancedMesh) o.dispose(); if (!treeShapes.includes(o.geometry) && !treeLevels.flat().includes(o.geometry)) o.geometry?.dispose(); }); world.clear();
-  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.hole.value.x = 1e9; chairs = null;
+  const id = sim.courseId(), open = id === MOUNTAIN; mountain.show(open); look.onMountain = open; rimed.value = open ? 1 : 0; look.shared.oldTracks.value = open ? 0 : 1; look.shared.high.value = sim.courseHigh(); look.shared.hole.value.x = 1e9; chairs = null;
   lightAsked = false; light(sim.lightFor(id)); $('light').selectedIndex = lightId;
   hangLights();
   if (open) { props(true); return; }
   const length = sim.courseLength();
-  const snowy = sim.pathSheets(); look.patched = !snowy; if (snowy) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
+  const snowy = sim.pathSheets(); look.patched = !sim.pathCount(); if (!look.patched) look.shared.oldTracks.value = 0; // they are drawn from above, and smear on steep snow
   // tracks on snow that hangs or stands on end are only drawn, not cut
   gates = [];
   for (let i = 0; i < sim.sheetCount(); i++) {
@@ -347,7 +386,7 @@ function buildCourse() {
   const trees = [], count = sim.featureCount();
   for (let i = 0; i < count; i++) {
     const [kind, x0, x1, y0, y1] = doubles(sim.feature(i), 6);
-    if (kind === KIND.trunk) continue; // core/Scenery.h plants a tree there
+    if (kind === KIND.trunk || kind === KIND.boulder || kind === KIND.fallen) continue; // core/Scenery.h draws those
     if (kind === KIND.rail) { rail(i); continue; }
     const e = 0.001;
     sheet(x0 + e, x1 - e, y0 + e, y1 - e, kind === KIND.rock ? 0.1 : 0.4, (x, y) => { const z = sim.height(x, y); return z > sim.hill(x, y) + 1e-6 ? z + (kind === KIND.rock ? sim.rockRise(i, x, y) : 0.005) : z - 0.1; }, kind === KIND.box ? metalMat : kind === KIND.rock ? rockMat : snowMat, true, kind === KIND.rock ? (x, y) => sim.rockTone(i, x, y) : null);
@@ -482,6 +521,7 @@ function readInput(dt) {
     left = Math.max(left, pad.buttons[6]?.value ?? 0); right = Math.max(right, pad.buttons[7]?.value ?? 0);
     if (pad.buttons.some(b => b.pressed || b.value > 0.1) || [0, 1, 2, 3].some(i => Math.abs(pad.axes[i] ?? 0) > 0.3)) usingPad = true;
   }
+  sim.hands(...[12, 13].map((key, i) => +(keys.has(ui.settings.keys[key]) || !!pad?.buttons[4 + i]?.pressed)));
   return { lean, left, right, twist, fore, feet: front };
 }
 // The PS5 controller's triggers and motors, over WebHID (Chrome and Edge, by cable). The browser asks
@@ -556,7 +596,7 @@ function draw(s, dt) {
   pose(dt);
   rider.position.addScaledVector(up, -sim.snowSink());
   for (const [i, m] of gates) m.visible = !sim.sheetHidden(i); // a loop opens where the rider goes through it
-  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
+  passTime(); life.update(dt, sim.liftTime()); { const t = doubles(sim.shaken(), 32); shaken.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 3], -t[i * 4 + 2])); } { const t = doubles(sim.bent(), 32); bent.value.forEach((v, i) => v.set(t[i * 4 + 1], -t[i * 4], t[i * 4 + 2], t[i * 4 + 3])); } drawSwell(); look.update(s, camera); runLift(sim.liftTime()); lookAround(s); look.beckon(doubles(sim.beckon(dt), 5));
 
   sun.position.copy(s.pos).addScaledVector(toSun, 37); sun.target.position.copy(s.pos);
   const v = doubles(sim.cameraAt(dt), 17); // core/RideCamera.h
@@ -564,8 +604,9 @@ function draw(s, dt) {
   camera.position.copy(conv(v[0], v[1], v[2]));
   camera.lookAt(conv(v[3], v[4], v[5])); camera.rotateZ(-v[7] * Math.PI / 180);
   thinned.value.set(v[12], -v[11], v[13]);
-  if (Math.abs(camera.fov - v[6]) > 0.01) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
-  others.update(dt, camera);
+  const lens = sim.lens(v[6], camera.aspect); // half a screen is a narrow one
+  if (Math.abs(camera.fov - lens) > 0.01) { camera.fov = lens; camera.updateProjectionMatrix(); }
+  others.update(dt, camera); cabin.update(camera); look.indoors = cabin.room.visible && cabin.whole.visible; look.passSnow(sim, camera, dt);
   look.setEvening(doubles(sim.evening(-camera.position.z, camera.position.x, camera.position.y), 14));
 }
 
@@ -573,9 +614,10 @@ function draw(s, dt) {
 // #mission=4 goes straight to that one, once the mountain is here, and &scene=after to one of its scenes. #trail=2 starts on that trail, and &at=100 that many metres along it.
 const wanted = new URLSearchParams(location.hash.slice(1));
 if (wanted.has('mission')) sim.uiMission(+wanted.get('mission') - 1);
-if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost'].indexOf(wanted.get('scene')));
+if (wanted.has('scene')) sim.uiScene(['before', 'during', 'after', 'lost', 'amid'].indexOf(wanted.get('scene')));
 if (wanted.has('trail')) sim.startOn(+wanted.get('trail'), +(wanted.get('at') ?? 0));
 if (wanted.has('friends')) { sim.wear(+(wanted.get('scarf') ?? 0)); sim.friends(+wanted.get('friends') || 3, +(wanted.get('net') ?? 2)); sim.top(); }
+if (wanted.has('half')) sim.split(+wanted.get('half')); // #course=3&friends=1&half=2 shows the menus as the second half of a split screen has them
 addEventListener('pagehide', () => { mountain.press(); sim.ghostsOver(); keepGhosts(); });
 function lookAround(s) {
   const x = -s.pos.z, y = s.pos.x, name = mountain.discover(x, y);
@@ -590,7 +632,7 @@ function tick(dt, input) {
   while (acc >= DT) { sim.step(input.lean, input.left, input.right, input.twist, input.fore ?? 0, input.feet ?? 0); acc -= DT; }
   const s = read();
   if (s.fall && !lastFall) { lastFall = s.fall; rumble(1, 1, 350); }
-  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 4));
+  hear(doubles(sim.sounds(), HEARD).slice(), doubles(sim.lifeSounds(), 5));
   draw(s, dt);
 }
 function resize() { renderer.setSize(innerWidth, innerHeight); look.resize(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -628,9 +670,11 @@ function advance(dt) {
   if (!paused && performance.now() > rumbleAt) { const [heavy, light] = doubles(sim.motors(), 2); if (heavy + light > 0.02) { rumble(heavy, light, 60); rumbleAt = performance.now() + 50; } }
   const air = doubles(sim.air(sim.liftTime(), paused ? 1 : 0, dt), 91);
   around(air, own); // the wind goes on behind a menu
+  music(doubles(sim.music(paused ? 1 : 0, own < 1 ? 1 : 0, dt), 3), tune => words(sim.musicFile(tune)), own);
   answer(doubles(sim.space(), 34).slice(), clicked);
   speak(doubles(sim.speech(), 13), clip => words(sim.clipName(clip)), paused ? 0 : own);
   { const pitch = sim.blip(); if (pitch) letter(pitch, own); }
+  tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
 function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
@@ -646,7 +690,7 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = { bulbs,
+if (location.hash.includes('manual')) window.rig = { bulbs, cabin,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

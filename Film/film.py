@@ -94,6 +94,8 @@ def main():
                                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
                                "-movflags", "+faststart", str(out)], check=True)
         shutil.copy(pictures / "times.csv", out.with_suffix(".times.csv"))
+        for ride in pictures.glob("part*.ride"):  # what was played, for the sound
+            shutil.copy(ride, out.with_name(f"{out.stem}.{ride.name}"))
     if "--keep" not in options:
         shutil.rmtree(pictures)
     print(f"{out} from {count} pictures, {time.time() - began:.0f} s")

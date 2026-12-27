@@ -13,16 +13,17 @@ inline Layout park() {
     l.length = 350;
     l.startY = -6;
     // Quick at first, then easy up to each lip, and steeper where the bigger jumps land.
-    l.pitch = {{60, 10}, {76, 7.5}, {100, 7.5}, {123, 9.3}, {130, 9.3}, {150, 6.5}, {165, 6.5}, {182, 6.5}, {192, 9.5}, {202, 9.6}, {218, 9.6}, {236, 6.5}, {267, 6.5}, {281, 12}, {306, 7}};
+    l.pitch = {{60, 10}, {76, 7.5}, {100, 7.5}, {123, 9.3}, {130, 10}, {150, 9}, {165, 9}, {182, 7.5}, {192, 10}, {202, 10}, {218, 10}, {234, 9}, {250, 9}, {258, 8}, {270, 8.5}, {281, 15}, {292, 15}, {312, 7}};
     l.tilt = {{120, 0}, {134, 0.06}, {148, 0}, {197, 0}, {209, -0.068}, {223, 0}};
     // The line runs over the boxes, and straight up to each for 20 m or more.
     l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -9}};
     l.half = 8.0;
-    struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
-    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.5, 5, 0}, {109, -12, 9, 4, 115, 15, 0.65, 6, 2.2}, {175, -6, 10, 3.6, 184, 21, 0.85, 6, 6.6}, {248, -11, 14, 3, 270, 27, 1.1, 6, 8.8}}) {
+    struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, deck, landing, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
+    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.9, 4, 10, 5, 0}, {109, -12, 9, 4, 115, 9, 1.7, 5.5, 13, 6, 2.2}, {175, -6, 10, 3.6, 184, 11, 2.3, 7.5, 17, 6, 6.6}, {248, -11, 14, 3, 270, 13, 2.7, 9, 24, 6, 8.8}}) {
         const double jumps = 6, side = w.width / 2, lane = w.jumpWide / 2;
         l.box(w.box, w.y, w.len, w.width, 0.18);
-        l.jump(w.lip, jumps, w.jumpLen, w.jumpHigh, w.jumpWide);
+        l.tabletop(w.lip - w.jumpLen, w.lip, w.deck, w.landing, jumps, w.jumpWide, w.jumpHigh);
+        l.tables.back().side = 2;
         // Two poles at every lip and at the near end of every box.
         for (double s : {-1.0, 1.0}) {
             l.poles.push_back({w.box, w.y + s * (side + 0.8)});
@@ -48,7 +49,7 @@ inline Layout park() {
     }
     // Trees part the two ways below the last rocks. The hill carries a flat board there, and rock
     // alone does not stop a fast one.
-    for (int i = 0; i < 14; ++i) l.tree(271 + 2.5 * (i % 3), -7 + 0.65 * i);
+    for (int i = 0; i < 11; ++i) l.tree(271 + 2.5 * (i % 3), -7 + 0.65 * i);
     // Trees along both sides show how the hill leans.
     for (auto [x, y] : {std::pair{121.0, -32.0}, {134, 28}, {139, 23}, {149, -27}, {153, -34}, {166, 27}, {197, -34}, {213, 26}, {217, -29}, {223, -36}, {239, 30}, {283, 27}, {290, -27}, {312, 24}})
         l.tree(x, y);

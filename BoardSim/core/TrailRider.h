@@ -8,7 +8,7 @@ class TrailRider {
 public:
     // Habits, found by letting many riders try.
     struct Habits {
-        double preview = 0.5, quick = 1.08, damping = 2.572, sharpest = 0.082, slack = 4.2, plan = 0.5, bodyTime = 0.016, scrub = 0.6, press = 0, corner = 2.5, trim = 1.3;
+        double preview = 0.5, quick = 1.08, damping = 2.572, sharpest = 0.12, slack = 4.2, plan = 0.5, bodyTime = 0.016, scrub = 0.6, press = 0, corner = 2.5, trim = 1.3;
     } habits;
     const Trail* trail = nullptr;
     double offset = 0;      // m to the right of the trail's middle: no two riders take quite the same line

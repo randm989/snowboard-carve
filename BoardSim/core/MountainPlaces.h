@@ -8,7 +8,7 @@ namespace board {
 
 class PlaceMaker {
 public:
-    explicit PlaceMaker(Mountain& m) : m_(m) {}
+    explicit PlaceMaker(Mountain& m) : m_(m), all(m.trails) { all.insert(all.end(), m.former.begin(), m.former.end()); }
 
     void make() {
         crossedSkis();
@@ -45,11 +45,12 @@ public:
 
     // What the places are made with, for the areas too.
     Mountain& m_;
+    std::vector<Trail> all;  // the lines that have grown over as well, whose places are still there
     struct Spot { double x = 0, y = 0, fx = 1, fy = 0; bool good = false; };  // and which way the trail heads there
 
     // A spot beside a trail: share of its length, and metres to its right.
     Spot beside(const char* trail, double share, double right) const {
-        for (const Trail& t : m_.trails) {
+        for (const Trail& t : all) {
             if (t.name != trail) continue;
             const int n = int(t.points.size()), i = std::max(12, std::min(n - 13, int(share * n)));
             const Trail::Point &a = t.points[size_t(i - 12)], &b = t.points[size_t(i + 12)];
@@ -86,6 +87,7 @@ public:
     }
     void block(const Spot& s, double halfLong, double halfWide, double top, double slope = 0, const Surface& surface = surfaces::rock) {
         m_.solids.push_back({s.x, s.y, s.fx, s.fy, halfLong, halfWide, top, slope, surface});
+        m_.openings_.push_back({s.x, s.y, std::hypot(halfLong, halfWide)});  // no tree through it
     }
     void boulder(const Spot& s, double turn, double scale) {
         put(Thing::RockTall, s, turn, scale, 0.15 * scale);
@@ -187,7 +189,7 @@ public:
     // Part of a trail without its weave, moved to the right.
     std::vector<Trail::Point> path(const char* trail, double from, double to, double right) const {
         std::vector<Trail::Point> out;
-        for (const Trail& t : m_.trails) {
+        for (const Trail& t : all) {
             if (t.name != trail) continue;
             const int n = int(t.points.size()), round = 30;
             for (int i = std::max(round, int(from * n)); i < std::min(n - round, int(to * n)); ++i) {
@@ -319,7 +321,7 @@ public:
 
     // Dug into the hill, so snow has drifted level with the back of its roof. Yes, you can.
     void hut() {
-        const Spot s = downhill(beside("The Trapline", 0.36, 19));
+        const Spot s = downhill(beside("The Trapline", 0.365, 19));
         if (!s.good) return;
         const Spot front = shift(s, 2.4, 0);
         const double ground = m_.bare(front.x, front.y) - 0.35, back = ground + 2.42;

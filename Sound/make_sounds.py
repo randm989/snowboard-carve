@@ -137,6 +137,21 @@ def blast():
     save('blast', (first + hills + roll + clods) * np.minimum(1, (x[-1] - x) / 0.3), 0.13)
 
 
+def snapped():
+    """A trunk that folds (core/Snaps.h): fibres tearing and one dry crack, the crown rushing over, and a dead stop 0.3 s later with its snow coming down."""
+    x = np.arange(int(1.9 * RATE)) / RATE
+    def crack(at, low, high, fade):
+        t = np.maximum(0, x - at)
+        return (x >= at) * shaped(len(x), band(low, high, 1.5)) * np.exp(-t / fade)
+    split = 1.5 * crack(0.012, 700, 5200, 0.010) + 1.0 * crack(0.030, 260, 1600, 0.035) + 0.6 * crack(0.055, 900, 4200, 0.008) + 0.7 * crack(0.085, 400, 2600, 0.014)
+    groan = np.sin(2 * np.pi * np.cumsum(210 - 380 * np.clip(x, 0, 0.3)) / RATE) * np.sign(np.sin(2 * np.pi * 63 * x)) * np.clip(x / 0.03, 0, 1) * np.clip((0.31 - x) / 0.04, 0, 1)
+    rush = shaped(len(x), band(500, 2600, 1)) * np.clip(x / 0.28, 0, 1) ** 3 * np.exp(-np.maximum(0, x - 0.30) / 0.03)
+    stop = np.maximum(0, x - 0.30)
+    blow = (x >= 0.30) * (np.sin(2 * np.pi * np.cumsum(46 + 60 * np.exp(-stop / 0.03)) / RATE) * np.exp(-stop / 0.12) * 1.6 + shaped(len(x), band(120, 900, 1)) * np.exp(-stop / 0.05))
+    snow = 0.20 * shaped(len(x), band(900, 5000, 1)) * np.clip((x - 0.34) / 0.12, 0, 1) * np.exp(-np.maximum(0, x - 0.46) / 0.32)
+    save('snapped', (split + 0.35 * groan + 0.5 * rush + blow + snow) * np.minimum(1, (x[-1] - x) / 0.2), 0.12)
+
+
 def mountain():
     """The mountain around the ride (core/Ambience.h). All of it lies under the board's sounds."""
     def t(s): return np.arange(int(s * RATE)) / RATE
@@ -186,20 +201,7 @@ def mountain():
         clack += (x >= at) * rng.uniform(0.6, 1) * np.exp(-y / 0.03) * (np.sin(2 * np.pi * 430 * y) + 0.5 * np.sin(2 * np.pi * 1170 * y) + 0.4 * shaped(len(x), band(500, 2500)))
     save('clack', far(clack, [(0.12, 0.15, 1200)]), 0.06)
 
-    # One plucked string, for the music. Ambience.h plays it faster or slower for the other notes.
-    x = t(5.0)
-    period = RATE / 293.66
-    whole = int(period - 0.5)  # the averaging below adds half a sample
-    late = period - 0.5 - whole
-    line = np.convolve(rng.uniform(-1, 1, whole + 2), np.ones(5) / 5, 'same')
-    string = np.zeros(len(x))
-    string[:len(line)] = line
-    for i in range(len(line), len(x)):
-        a = (1 - late) * string[i - whole] + late * string[i - whole - 1]
-        b = (1 - late) * string[i - whole - 1] + late * string[i - whole - 2]
-        string[i] = 0.9975 * 0.5 * (a + b)
-    string = through(string - string.mean(), band(120, 2600, 1)) * np.minimum(1, x / 0.004) * np.clip((5 - x) / 0.8, 0, 1)
-    save('pluck', far(string, [(0.09, 0.16, 1600), (0.21, 0.13, 1300), (0.37, 0.10, 1000), (0.61, 0.07, 800), (0.95, 0.04, 600)]), 0.07)
+    rng.uniform(-1, 1, 151)  # a sound that is gone took these; without them every sound below would change
 
     # Landings on deep snow and on something hard. Packed snow is 'landed'.
     x = t(0.7)
@@ -340,3 +342,5 @@ rng = np.random.default_rng(37)
 blast()
 rng = np.random.default_rng(41)
 letters()
+rng = np.random.default_rng(43)
+snapped()

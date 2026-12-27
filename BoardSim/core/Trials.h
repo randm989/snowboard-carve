@@ -14,7 +14,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -23,7 +23,7 @@ struct Trials {
             {"tracks", "Tracks you can feel", "Riding over a track bumps the board, and deep ruts guide it.", "Tracks still show up, but you won't feel them."},
             {"stance", "Low stance keeps you steady", "The lower you get at speed, the more your legs can take, so fast is about as hard as slow.", "You still crouch at speed, but it doesn't help."},
             {"speed", "A quarter faster", "Everything's 25 percent faster. Lines, edge hold, and jumps are the same.", "The slower speed from before. Everyone else stays fast."},
-            {"spin", "Wind up your spins", "Twist one way while you hold jump, then let go and you spin the other way.", "You just spin the way you twist."},
+            {"spin", "Wind up your spins", "Hold jump and push the left stick one way, then let go and you spin the other way.", "You just spin the way you twist."},
             {"triggers", "Triggers warn of too much edge", "PS5 triggers stay loose until you press more edge than your lean can hold, then they firm up.", "They push back harder the harder an edge holds, and chatter when you skid."},
             {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down does the reverse. Left stick just leans.", "Left stick moves your body and feet together. Right stick up and down does nothing."},
             {"legs", "Stronger legs", "Your legs soak up a third more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},
@@ -32,12 +32,14 @@ struct Trials {
             {"follow", "Body with some weight", "Your lean and twist chase the stick with a top speed and some momentum, on snow and in the air.", "Your body snaps to wherever the stick is."},
             {"calm", "Calmer balance", "You can be further off balance before you go down, and a new edge no longer snags on every turn.", "The stricter balance from before."},
             {"slopes", "Easier slope changes", "Your body goes with the slope by itself, and after a dip, drop, or landing you get a moment to find your balance.", "Your body stays put when the slope changes, and you get no extra time to recover."},
+            {"hands", "Hand drags and board grabs", "L1 and R1, or V and N, are your hands. Drag the low one in a carve to lean farther, or grab the board in the air.", "Those buttons do nothing."},
+            {"push", "Push when you're stuck", "Out of speed on the flat? Push the left stick up, or hold W, and you skate along on your back foot.", "You stay put until you restart."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -76,6 +78,7 @@ struct Trials {
         t.armRoll = a ? now.armRoll : 0;
         t.lipTip = a ? now.lipTip : 0;
         t.lipRoll = a ? now.lipRoll : 0;
+        t.slowLess = on[Calm] ? now.slowLess : 0;
         t.catchLight = on[Calm] ? now.catchLight : 1;
         const bool f = on[Follow];
         t.getsGoing = f ? now.getsGoing : 0;
@@ -84,6 +87,8 @@ struct Trials {
         t.airTwistSpeed = f ? now.airTwistSpeed : 6;
         t.slopeGoes = on[Slopes] ? now.slopeGoes : 0;
         t.grace = on[Slopes] ? now.grace : 0;
+        t.handHolds = on[Hands] ? now.handHolds : 0;  // which leaves them where they are
+        t.pushes = on[Push] ? now.pushes : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
     }
 };

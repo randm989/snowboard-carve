@@ -5,6 +5,8 @@
 // metres away or more.
 
 #define SKY_FROM 5500.0
+#define FOLD_FADES 650.0
+#define FOLD_GONE 1250.0
 
 float Lum(float3 c) { return dot(c, float3(0.30, 0.59, 0.11)); }
 
@@ -47,7 +49,7 @@ float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
 // dir is the way this pixel looks and toSun points at the painted sun, as in sky.hlsl. mist, wash and night: 0 to 1.
 // mist below 0 is air so clear that ink stays dark far away, for land that folds over the rider.
 // ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float turned, float3 ahead, float4 place, float beckon)
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float turned, float fall, float3 ahead, float4 place, float beckon)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float air = mist;
@@ -97,13 +99,16 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	bool sky = depth > SKY_FROM;
 	float haze = sky ? 1.0 : exp(-max(depth - 14.0, 0.0) / (170.0 * exp(-2.0 * air)));
 	float4 shine = float4(0.0, 0.0, 0.0, 0.0);
-	if (sky)
+	// Land that folds has no edge: far off it goes over into the painted country, which leans the same way.
+	float gone = sky ? 1.0 : (air < 0.0 ? smoothstep(FOLD_FADES, FOLD_GONE, depth) : 0.0);
+	if (!sky) { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - air), 1.0, haze)); }
+	if (gone > 0.0)
 	{
-		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds, turned);
+		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds, turned, fall);
 		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
-		ink = max(ink, far_.x);
+		shine.a *= gone;
+		ink = sky ? max(ink, far_.x) : lerp(ink, far_.x, gone);
 	}
-	else { ink = saturate(max(ink, outline * 0.85) * lerp(0.16 * (1.0 - air), 1.0, haze)); }
 
 	float glow = 0.0;
 	if (beckon > 0.0)

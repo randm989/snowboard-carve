@@ -5,6 +5,7 @@
 #include "Coach.h"
 #include "CoreMinimal.h"
 #include "DualSensePad.h"
+#include "FilmFriends.h"
 #include "Rumble.h"
 #include "GameFramework/Pawn.h"
 #include "GameUi.h"
@@ -13,12 +14,15 @@
 #include "Lessons.h"
 #include "Missions.h"
 #include "LiftRide.h"
+#include "Lost.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RideFilm.h"
+#include "RideMeasure.h"
 #include "RiderPose.h"
 #include "RideTogether.h"
 #include "SavedSpot.h"
+#include "StandIn.h"
 #include "RiderPawn.generated.h"
 
 class ATestCourse;
@@ -38,8 +42,9 @@ struct FRideInput
 	double Fore = 0.0;	// -1..1, and up
 	double Feet = 0.0;	// -1..1, pressing the front foot and lifting the back one
 	bool bJump = false; // getting ready for a jump, which comes when it is let go
+	bool bHandLeft = false, bHandRight = false; // held out for the snow, or for the board in the air
 
-	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump, Feet}; }
+	board::Input ForRide() const { return {Lean, Left, Right, Twist, Fore, bJump, Feet, bHandLeft, bHandRight}; }
 };
 
 /** Runs BoardSim at a fixed 120 Hz on the current course and poses the rider from the result. */
@@ -59,7 +64,7 @@ public:
 	double GetMaxLean() const { return Sim.tune.maxLean; }
 	int32 GetCourseNumber() const { return CourseNumber; }
 	double GetRideTime() const { return RideTime; }
-	bool HasDualSense() const { return DualSense.IsConnected(); }
+	bool HasDualSense() const { return DualSense.IsPlayStation(); }
 	double GetFinishTime() const { return FinishTime; }
 	const board::LessonView& GetLesson() const { return Lessons.view(); }
 	/** After a fall: what would have saved it, once worked out. The line is empty when nothing would. */
@@ -70,11 +75,14 @@ public:
 	void ReadScenes();
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
+	void ShareMission();
 	/** Counted from 0, like board::Lessons::Id. */
 	void ChooseLesson(int32 Index);
 	void NextLesson();
 	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Onto the run again after a fall over the edge. The clock runs on. */
+	void PutBack();
 	/** Just behind a friend, going their way. Does nothing if they are not to be seen. */
 	void GoToFriend(int32 Who);
 	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
@@ -99,6 +107,15 @@ private:
 	void MeetFriends();
 	void DoWithFriends(const ui::Commands& Wanted);
 	bool IsTogether() const;
+	/** 0 with the whole screen, else which half of a split one this is. */
+	int32 GetHalf() const { return Together ? Together->Split.GetHalf() : 0; }
+	/** The hill is shared with the other half of the screen from here on. */
+	void ShareHill();
+	/** Hands this half the controller it is to have. */
+	void TendControls();
+	/** What an Xbox controller sends through Unreal. Nothing in a split screen, where DualSense has the one that is this half's. */
+	double ReadOtherPad(const FKey& Key) const;
+	double GetMusic() const { return GetHalf() == 2 ? 0.0 : Ui.settings.music; } // it plays in the other half
 	/** Friends ride on while this player looks at a menu. */
 	void WatchFriends(double DeltaSeconds);
 	void Raise(board::CourseId Id, double Steepness);
@@ -129,6 +146,13 @@ private:
 	void NoteStep(const board::Input& Input);
 	/** The ride that is to be filmed, in place of the player's. False if it can't be. */
 	bool StartFilm();
+	/** The same when the script plays the game. */
+	bool StartPlay();
+	/** A kept ride is being filmed, and nobody plays. */
+	bool IsReplay() const { return Shoot && !Shoot->Script.play.on; }
+	/** Whoever rides along, or null. */
+	board::Company* GetCompany();
+	int32 GetScarf() const;
 	void TickFilm();
 	void MoveCamera(const FVector& Position, double DeltaSeconds);
 	void SendFeel(double DeltaSeconds);
@@ -153,10 +177,15 @@ private:
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys, PressKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
+	board::Lost Lost; // over a cliff, and back on the run
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	TUniquePtr<board::FilmFriends> Crew; // who rides along in a filmed ride
+	mutable ui::FriendsView CrewView;
+	TUniquePtr<board::StandIn> Stand; // plays, when a film says so
+	TUniquePtr<FRideMeasure> Measure; // only with -measure
 	double OthersLate = 0.0;		 // s of the filmed ride that the other people have not had yet
 	double FallTime = 0.0;
 	double RideTime = 0.0;
@@ -168,6 +197,7 @@ private:
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
+	bool bFilmAhead = false;	// the picture shown while loading is still playing the opening film over this window
 	int32 FramesDrawn = 0;		// counts to 300 at most, until the picture shown while loading is told to go
 	double CoverLeft = 0.0;		// s of blank paper left over a start that goes straight to friends
 	double CoveredFor = 0.0;

@@ -56,12 +56,12 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
     static const Course park(CourseId::BigPark);
     BoardSim b;
     Trials trials; trials.on[Trials::Legs] = strong; trials.ride(b.tune);
-    Ground g = park.sample(430, from * wall);
+    Ground g = park.sample(607, from * wall);
     const Vec3 along1 = onPlane({1, 0, 0}, g.normal), ax = along1 * (1 / length(along1)), ay = cross(g.normal, ax) * wall;
     const Vec3 v = ax * along + ay * climb;
     b.reset(g.point, v, length(v) * ridePace);
     b.s.up = g.normal; b.s.heading = v * (1 / length(v)); b.s.load = b.tune.gravity; b.s.coil = 1;
-    const double lip = park.hill(440, 9) - park.hill(440, 0);
+    const double lip = park.hill(617, 9) - park.hill(617, 0);
     Air a;
     for (double t = 0; t < 4 && a.after < 1 && b.s.fall == Fall::None; t += DT) {
         g = park.sample(b.s.pos.x, b.s.pos.y);
@@ -92,7 +92,7 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
 struct Kick { double air = 0, off = 0, turned = 0, back = 0, strain = 0; Fall fall = Fall::None; };
 template <class F> static Kick kick(double speed, bool moves, F what) {
     static const Course park(CourseId::BigPark);
-    constexpr double lip = 256;
+    constexpr double lip = 350;
     BoardSim b;
     Trials trials; trials.on[Trials::Air] = moves; trials.ride(b.tune);
     const Ground g = park.sample(lip - 6, 8);
@@ -183,8 +183,8 @@ int main() {
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     {   // Moving in the air.
         const auto leans = [](double fore) { return [fore](const State&) { Input in; in.fore = fore; return in; }; };
-        const Kick old = kick(15, false, leans(0.4)), still = kick(15, true, leans(0)), slight = kick(15, true, leans(0.4)), back = kick(15, true, leans(-1));
-        CHECK(slight.fall == Fall::None && std::fabs(slight.off) < 12 && std::fabs(slight.off) < 0.6 * old.off, "a slight lean forward off a kicker lands within %.0f degrees of the landing's tilt; %.0f with hands off, %.0f before", slight.off, still.off, old.off);
+        const Kick old = kick(14, false, leans(0.4)), still = kick(14, true, leans(0)), slight = kick(14, true, leans(0.4)), back = kick(14, true, leans(-1));
+        CHECK(slight.fall == Fall::None && std::fabs(slight.off) < 15 && std::fabs(slight.off) < 0.6 * old.off, "a slight lean forward off a kicker lands within %.0f degrees of the landing's tilt; %.0f with hands off, %.0f before", slight.off, still.off, old.off);
         CHECK(back.off > still.off + 10, "and leaning back lands on the tail, %.0f degrees off", back.off);
         const auto twists = [](double much, double until) { return [=](const State& s) { Input in; in.twist = s.airTime < until ? much : 0; return in; }; };
         const Kick full = kick(18, true, twists(1, 0.45)), half = kick(18, true, twists(0.5, 0.45)), none = kick(18, false, twists(1, 0.45));

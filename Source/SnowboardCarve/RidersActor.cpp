@@ -5,6 +5,7 @@
 #include "ProceduralMeshComponent.h"
 #include "RideFilm.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "SceneryActor.h"
 
 static FString GhostsFile()
@@ -28,6 +29,7 @@ ARiders::ARiders()
 		Mesh->SetupAttachment(RootComponent);
 		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetCastShadow(false);
+		Mesh->ComponentTags.Add(TEXT("people")); // for RideMeasure.h
 	}
 	Cast->SetHiddenInGame(true);
 	Cast->SetCastHiddenShadow(true);
@@ -117,7 +119,7 @@ void ARiders::SetVisiting(bool bVisiting)
 /** Keeps the lines of the last few rides on the mountain, the one that has just ended too. */
 void ARiders::KeepLines()
 {
-	if (!Riders || FRideFilm::IsOn()) // that ride was kept when it was ridden
+	if (!Riders || FRideFilm::IsOn() || FRideMeasure::IsOn()) // that ride was kept when it was ridden
 	{
 		return;
 	}
@@ -146,7 +148,7 @@ void ARiders::KeepGhosts()
 
 void ARiders::KeepNew()
 {
-	if (!Ghosts->changed || FRideFilm::IsOn())
+	if (!Ghosts->changed || FRideFilm::IsOn() || FRideMeasure::IsOn())
 	{
 		return;
 	}
@@ -170,6 +172,7 @@ void ARiders::EndPlay(const EEndPlayReason::Type Reason)
 
 bool ARiders::Step(board::State& State, const board::Tuning& Tuning, const board::Ground& Ground, board::Snow& Snow, double StepSeconds)
 {
+	const FTimedWork Timed(EWork::People);
 	if (!Riders)
 	{
 		return false;
@@ -212,12 +215,14 @@ void ARiders::PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tunin
 	}
 	board::Input Theirs;
 	BesideState = Lift.companionState(*Hill, Theirs, BesideSeed);
-	Beside->goofy = board::LiftRide::goofy(BesideSeed);
+	Beside->goofy = Lift.theirGoofy();
+	BesideWears = Lift.theirClothes();
 	Beside->update(BesideState, Theirs, Tuning, DeltaSeconds, false, Hill);
 }
 
 void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Eye, const FVector& Way, double DeltaSeconds, double Blend)
 {
+	const FTimedWork Timed(EWork::DrawPeople);
 	if (!Riders)
 	{
 		return;
@@ -235,7 +240,7 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	}
 	if (Beside)
 	{
-		Riders->drawGuest(*Beside, board::LiftRide::clothes(BesideSeed), BesideState, 0.0, Snow, From);
+		Riders->drawGuest(*Beside, BesideWears, BesideState, 0.0, Snow, From);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);

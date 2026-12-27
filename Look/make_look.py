@@ -118,7 +118,8 @@ struct FInk
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
 	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
-""" + text("sky.hlsl") + text("ink.hlsl") + """
+	bool Marked(float2 u, float Mark) { return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
+""" + text("sky.hlsl") + text("ink.hlsl") + text("real.hlsl") + """
 };
 FInk K;
 K.gain = Gain;
@@ -128,7 +129,19 @@ if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
 dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
-return K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, View.ViewForward, float4(Place, PlaceSize), Beckon);
+float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon);
+// The stone in the cabin, and what it stands on: not ink while they are what they are (BoardSim/core/Gem.h). Nowhere else.
+[branch] if (Stone.w > 0.0 || Room.x > 0.0 || Stand.w > 0.0 || Room.w > 0.0)
+{
+	float3 ahead = mul(float4(0.0, 0.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz, across = mul(float4(1.0, 0.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz, down = -mul(float4(0.0, 1.0, 0.0, 0.0), View.ScreenToTranslatedWorld).xyz;
+	float3 view = ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * down, eye = Eye / 100.0;
+	float real = 0.0;
+	if (K.Marked(at, 1.0)) { real = 1.0; } // the stone, wherever nothing is in front of it
+	else if (K.Marked(at, 2.0)) { real = K.Reality(Noise, NoiseSampler, view * K.Depth(at) + eye - Stand.xyz, Stand.w); }
+	drawn = K.Shine(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, drawn, K.Scene(at), real, normalize(view), ahead, across, down, float4(Stone.xyz - eye, Stone.w), Room.x, Room.yz, Room.w, Seconds,
+		float4(Near0.xyz - eye, Near0.w), float4(Near1.xyz - eye, Near1.w), float4(Near2.xyz - eye, Near2.w), float4(Near3.xyz - eye, Near3.w), float4(Near4.xyz - eye, Near4.w), float4(Near5.xyz - eye, Near5.w));
+}
+return drawn;
 """
 out = shader(ink, INK, F3,
              Noise=node(ink, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
@@ -140,13 +153,20 @@ out = shader(ink, INK, F3,
              Wash=node(ink, "ScalarParameter", parameter_name="Wash", default_value=0.25),
              Night=node(ink, "ScalarParameter", parameter_name="Night", default_value=0.0),
              Turned=node(ink, "ScalarParameter", parameter_name="Turned", default_value=0.0),
+             Fall=node(ink, "ScalarParameter", parameter_name="Fall", default_value=0.15),
              # How the land under the rider has turned, as a quaternion, where it folds. All 0 is not at all.
              Lies=(node(ink, "VectorParameter", parameter_name="Lies", default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA"),
              # A place worth finding, from the eye in metres. AScenery moves it.
              Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
              Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
-             # Wired only so that the material is given these two pictures to read.
+             # The stone and how strongly it shines, where its stand is not ink and how far round, and who stands in the light, all in
+             # metres. Room: how dark it is in there, the way the front of the cabin looks, and 1 while the stone can be seen. AScenery sets them.
+             Eye=node(ink, "CameraPositionWS"),
+             **{name: (node(ink, "VectorParameter", parameter_name=name, default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA") for name in ["Stone", "Stand", "Room"] + [f"Near{k}" for k in range(6)]},
+             Marks=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_STENCIL), "Color"),
+             MarksFar=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_CUSTOM_DEPTH), "Color"),
+             # Wired only so that the material is given these pictures to read.
              Picture=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), "Color"),
              Far=(node(ink, "SceneTexture", scene_texture_id=unreal.SceneTextureId.PPI_SCENE_DEPTH), "Color"))
 edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
@@ -182,13 +202,28 @@ if not any(str(one.get_editor_property("parameter_name")) == "Shaken0" for one i
     shared.set_editor_property("vector_parameters", known)
     unreal.EditorAssetLibrary.save_loaded_asset(shared)
 
-# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level that has any, then come its rows, three each. A material reads them
+# Bent0 to Bent7: the trees that fold. Where they stand in cm, how far over they are, and from how many metres up, as in BoardSim/core/Snaps.h.
+known = list(shared.get_editor_property("vector_parameters"))
+if not any(str(one.get_editor_property("parameter_name")) == "Bent0" for one in known):
+    for k in range(8):
+        bends = unreal.CollectionVectorParameter()
+        bends.set_editor_property("parameter_name", f"Bent{k}")
+        bends.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+        known.append(bends)
+    shared.set_editor_property("vector_parameters", known)
+    unreal.EditorAssetLibrary.save_loaded_asset(shared)
+
+# Land that folds (BoardSim/core/Fold.h): Folds is 1 on a level where any land moves, with how far heaves reach
+# next to it, then come its rows, five each. A material reads them
 # straight out of the collection's memory, which holds four numbers for each vector parameter in their order here, after the single
 # ones. That works only while a material uses no other collection.
 ROWS = int(re.search(r"count = (\d+)", text(os.path.join("..", "BoardSim", "core", "Fold.h"))).group(1))
 known = list(shared.get_editor_property("vector_parameters"))
+rows = [one for one in known if re.fullmatch(r"Fold\d+", str(one.get_editor_property("parameter_name")))]
+if len(rows) != ROWS * 5:  # made for rows of another size, and they have to stand together
+    known = [one for one in known if one not in rows]
 names = [str(one.get_editor_property("parameter_name")) for one in known]
-for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 3)]:
+for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 5)]:
     if name not in names:
         one = unreal.CollectionVectorParameter()
         one.set_editor_property("parameter_name", name)
@@ -198,7 +233,7 @@ for name in ["Folds"] + [f"Fold{k}" for k in range(ROWS * 3)]:
 shared.set_editor_property("vector_parameters", known)
 unreal.EditorAssetLibrary.save_loaded_asset(shared)
 FOLD_FROM = (len(shared.get_editor_property("scalar_parameters")) + 3) // 4 + names.index("Fold0")
-FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 3 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
+FOLD = f"#undef FOLD\n#define FOLD(row, k) MaterialCollection0.Vectors[{FOLD_FROM} + (row) * 5 + (k)]\nstruct FFold\n{{\n" + text("fold.hlsl") + "\n};\nFFold K;\n"
 
 
 def folded(owner, moved=None):
@@ -207,7 +242,7 @@ def folded(owner, moved=None):
     moved = moved or node(owner, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
     edit.connect_material_property(shader(owner, FOLD + """
 #if !SHADOW_DEPTH_SHADER
-if (Folds.x > 0.5) { return K.Folded((Spot + Moved) / 100.0, float3(0.0, 0.0, 0.0), 0.0) * 100.0 - Spot; }
+if (Folds.x > 0.5) { return K.Folded((Spot + Moved) / 100.0, float3(0.0, 0.0, 0.0), 0.0, Folds.y) * 100.0 - Spot; }
 #endif
 return Moved;""", F3, Spot=spot, Moved=moved, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", P.MP_WORLD_POSITION_OFFSET)
 
@@ -216,7 +251,7 @@ def shaded(owner):
     """How light the land is where it has folded, 1 where it has not."""
     spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
     across = node(owner, "VertexInterpolator")
-    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.x > 0.5 ? K.FoldShade(K.Folded(Spot / 100.0, float3(0.0, 0.0, 1.0), 1.0).z) : 1.0;", F1,
+    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.x > 0.5 ? K.FoldShade(K.Folded(Spot / 100.0, float3(0.0, 0.0, 1.0), 1.0, Folds.y).z) : 1.0;", F1,
                                              Spot=spot, Folds=node(owner, "CollectionParameter", collection=shared, parameter_name="Folds")), "", across, "")
     return across
 
@@ -260,21 +295,25 @@ float3 up = normalize(Up);
 float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
-float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, Board.xy);
+float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, High, Board.xy);
 if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 {
 	value = K.Corduroy(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, float4(Across.x + Across.y, Share.x, Along.x, Share.y), Evening.xy, distance(Where.xy / 100.0, Centre.xy));
 }
 float clean = value;
-value = K.InShade(value, open);
+value = K.InShade(value, open, High);
 float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
-float paint = value * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone)) * min(1.0, lit) / max(0.01, lit);
+float plain = value * min(1.0, lit) / max(0.01, lit), paint = plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone));
+// The live shadow of a tree may fall here too, which this can't know. Snow that is only lit by the sky takes less of that ink,
+// or it would turn black there. So the sun's share is made smaller by the difference, and the glow makes up for it.
+float dimmed = max(paint, plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, plain * Shade)));
+float sunny = max(0.0, paint * open * low - (dimmed - paint) * Shade / max(0.05, direct));
 float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy / 100.0, Lamp1), K.Lamplight(Where.xy / 100.0, Lamp2)));
 // The engine does not light the snow with the cats' lamps, so what they add glows by itself.
-return float3(paint * open * low, paint * Shade * (1.0 - open * low) + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
+return float3(sunny, (dimmed - sunny) * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
 value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
-               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0), High=node(snow, "ScalarParameter", parameter_name="High", default_value=0.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
                Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
@@ -313,13 +352,14 @@ struct FFlakes
 };
 FFlakes K;
 float id = round(Number.x);
-float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed);
+float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed, Pace);
 float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from));
 """
 where = node(flakes, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 corner, number = node(flakes, "TextureCoordinate", coordinate_index=0), node(flakes, "TextureCoordinate", coordinate_index=1)
 flake = dict(Number=number, Eye=node(flakes, "VectorParameter", parameter_name="Eye"), EyeSpeed=node(flakes, "VectorParameter", parameter_name="EyeSpeed"),
-             Seconds=node(flakes, "Time"), Snowfall=node(flakes, "ScalarParameter", parameter_name="Snowfall", default_value=0.0))
+             # A clock of its own, which stands still where time does: BoardSim/core/Stillness.h.
+             Seconds=node(flakes, "ScalarParameter", parameter_name="Clock", default_value=0.0), Pace=node(flakes, "ScalarParameter", parameter_name="Pace", default_value=1.0), Snowfall=node(flakes, "ScalarParameter", parameter_name="Snowfall", default_value=0.0))
 moved = shader(flakes, FLAKES + """
 float3 toward = normalize(from);
 float3 along = normalize(drift - toward * dot(drift, toward) + float3(0.0, 0.0, 0.0001));
@@ -330,6 +370,49 @@ edit.connect_material_property(moved, "", P.MP_WORLD_POSITION_OFFSET)
 edit.connect_material_property(shader(flakes, FLAKES + "return look.z;", F1, **flake), "", P.MP_EMISSIVE_COLOR)
 edit.connect_material_property(shader(flakes, FLAKES + "return look.w * smoothstep(1.0, 0.6, length(Corner));", F1, Corner=corner, **flake), "", P.MP_OPACITY)
 finish(flakes)
+
+# ---------- the stone in the cabin and what it stands on, which are not ink: Look/real.hlsl. They give the light that comes from
+# them as it is, and M_Ink leaves it so. Metres on the simulation's axes, as everywhere there.
+REAL = """
+#undef TEX
+#undef TEXARGS
+#undef NOISE
+#undef DEPTH
+#define TEX Texture2D noiseT, SamplerState noiseS
+#define TEXARGS noiseT, noiseS
+#define NOISE(u) noiseT.SampleLevel(noiseS, u, 0)
+#define DEPTH(u) 1.0
+struct FReal
+{
+""" + text("real.hlsl") + """
+};
+FReal K;
+float3 p = Where / 100.0, d = normalize(Where - Eye), n = normalize(Up);
+"""
+
+
+def real(owner, code, **inputs):
+    out = shader(owner, REAL + code, F3, Where=node(owner, "WorldPosition"), Eye=node(owner, "CameraPositionWS"), Up=node(owner, "VertexNormalWS"), Seconds=node(owner, "Time"),
+                 Noise=node(owner, "TextureObjectParameter", parameter_name="Noise", texture=noise, sampler_type=LINEAR),
+                 **{name: (node(owner, "VectorParameter", parameter_name=name, default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA") for name in ("Stone", "Stand")}, **inputs)
+    edit.connect_material_property(out, "", P.MP_EMISSIVE_COLOR)
+    finish(owner)
+
+
+gem = material("M_Gem", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+real(gem, "return K.GemColour(p - Stone.xyz, n, d, Stone.w, Seconds, Turned, Outside);",
+     Outside=node(gem, "ScalarParameter", parameter_name="Outside", default_value=0.0), Turned=node(gem, "ScalarParameter", parameter_name="Turned", default_value=0.0))
+stone = material("M_Stand", shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+real(stone, """
+float3 paint = pow(Color, 2.2), bump = Bumps * 2.0 - 1.0;
+bump.y = -bump.y;
+float3 bent = K.Bumped(n, bump, ddx(p), ddy(p), ddx(Spot), ddy(Spot));
+float k = K.Reality(Noise, NoiseSampler, p - Stand.xyz, Stand.w);
+float3 inked = K.StoneInk(normalize(lerp(n, bent, 0.6)), paint);
+if (k <= 0.0) { return inked; }
+return lerp(inked, K.StoneColour(Noise, NoiseSampler, p - Stone.xyz, bent, d, paint, Rough, Stone.w, Seconds), k);""",
+     Spot=node(stone, "TextureCoordinate", coordinate_index=0),
+     **{name: (node(stone, "TextureSampleParameter2D", parameter_name=name, texture=noise, sampler_type=LINEAR), pin) for name, pin in (("Color", "RGB"), ("Bumps", "RGB"), ("Rough", "G"))})
 
 
 def matte(owner, source, out, bends=True):
@@ -447,6 +530,15 @@ def swayed(owner, pulled, reach, foot):
                   Pulled=pulled, Reach=reach, Foot=foot, **{f"S{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=f"Shaken{k}") for k in range(8)})
 
 
+SNAP = "struct FSnap\n{\n" + text("snap.hlsl") + "\n};\nFSnap Trunk;\n"
+
+
+def bent(owner, foot):
+    """How far over the tree at Foot is, in x, and from how many metres up it folds, in y. 0 for one that stands."""
+    return shader(owner, "float2 Fold = float2(0.0, 0.0);\n" + "".join(f"if (B{k}.w > 0.0 && distance(Foot.xy, B{k}.xy) < 30.0) {{ Fold = B{k}.zw; }}\n" for k in range(8)) + "return Fold;", F2,
+                  Foot=foot, **{f"B{k}": node(owner, "CollectionParameter", collection=shared, parameter_name=f"Bent{k}") for k in range(8)})
+
+
 GROW = "struct FGrow\n{\n" + text("grow.hlsl") + "\n};\nFGrow K;\n"
 
 
@@ -471,6 +563,7 @@ def tree(name, thin):
     pulled = node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 0, 0))
     colour, facing, eye = node(wood, "VertexColor"), node(wood, "VertexNormalWS"), node(wood, "CameraPositionWS")
     tone = shader(wood, "return float2(Ink, Bare);", F2, Ink=(colour, "R"), Bare=(colour, "B"))
+    over = bent(wood, foot)
     upward = minus(wood, placed(node(wood, "Constant3Vector", constant=unreal.LinearColor(0, 0, 100, 0))), foot)  # as long as the tree is large
     if grown:
         to, size, turned, painted = (node(wood, "TextureCoordinate", coordinate_index=k) for k in (1, 2, 3, 4))
@@ -482,11 +575,14 @@ def tree(name, thin):
         there = minus(wood, placed(shader(wood, GROW + "return K.Unfolded(Turned) * 100.0;", F3, Turned=turned)), foot)
         pulled = shader(wood, "return Way * In;", F3, Way=way, In=drawing)
         smooth_facing, smooth_tone = node(wood, "VertexInterpolator"), node(wood, "VertexInterpolator")
-        edit.connect_material_expressions(shader(wood, "return normalize(lerp(Out, normalize(There), In));", F3, Out=facing, There=there, In=drawing), "", smooth_facing, "")
+        edit.connect_material_expressions(shader(wood, SNAP + "return Trunk.SnapTurned(normalize(lerp(Out, normalize(There), In)), Trunk.SnapTurn(Reach / 100.0, Fold.x, max(Fold.y, 0.01)));", F3,
+                                                 Out=facing, There=there, In=drawing, Reach=reach, Fold=over), "", smooth_facing, "")
         edit.connect_material_expressions(shader(wood, "return lerp(Tone, Painted, In);", F2, Tone=tone, Painted=painted, In=drawing), "", smooth_tone, "")
         edit.connect_material_property(shader(wood, "return normalize(Out);", F3, Out=smooth_facing), "", P.MP_NORMAL)
         tone = smooth_tone
-    pulled = swayed(wood, pulled, reach, foot)
+    pulled = shader(wood, SNAP + """
+if (Fold.y <= 0.0) { return Pulled; }
+return Trunk.SnapPlaced((Reach + Pulled) / 100.0, Reach / 100.0, Fold.x, Fold.y) * 100.0 - Reach;""", F3, Pulled=swayed(wood, pulled, reach, foot), Reach=reach, Fold=over)
     if thin:
         limb = node(wood, "VertexInterpolator")
         edit.connect_material_expressions(shader(wood, "return Reach / length(Up);", F3, Reach=reach, Up=upward), "", limb, "")

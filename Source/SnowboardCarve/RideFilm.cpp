@@ -68,6 +68,17 @@ bool FRideFilm::IsOn()
 	return bOn;
 }
 
+bool FRideFilm::IsPlay()
+{
+	static const bool bPlay = []
+	{
+		FString Text;
+		board::FilmScript Asked;
+		return IsOn() && FFileHelper::LoadFileToString(Text, *ScriptFile()) && Asked.read(TCHAR_TO_UTF8(*Text)).empty() && Asked.play.on;
+	}();
+	return bPlay;
+}
+
 void FRideFilm::Keep(TUniquePtr<board::RideLog> Ride, bool bWait)
 {
 	if (!Ride || Ride->seconds() < WorthKeeping || IsOn())
@@ -119,7 +130,29 @@ bool FRideFilm::Open()
 		Fail(UTF8_TO_TCHAR(Wrong.c_str()));
 		return false;
 	}
-	FString Ride = UTF8_TO_TCHAR(Script.rideFile.c_str());
+	if (Script.play.on)
+	{
+		return true;
+	}
+	if (!Read(UTF8_TO_TCHAR(Script.rideFile.c_str()), Log))
+	{
+		return false;
+	}
+	for (const board::FilmScript::Friend& Each : Script.friends)
+	{
+		board::RideLog Theirs;
+		if (!Read(UTF8_TO_TCHAR(Each.rideFile.c_str()), Theirs))
+		{
+			return false;
+		}
+		Others.push_back(MoveTemp(Theirs));
+	}
+	return true;
+}
+
+/** Beside the script, or one that the game kept. */
+bool FRideFilm::Read(FString Ride, board::RideLog& To) const
+{
 	if (Ride == TEXT("latest"))
 	{
 		const TArray<FString> Files = KeptRides();
@@ -130,13 +163,13 @@ bool FRideFilm::Open()
 		}
 		Ride = RidesFolder() / Files[0];
 	}
-	else if (FPaths::IsRelative(Ride)) // beside the script, or one that the game kept
+	else if (FPaths::IsRelative(Ride))
 	{
-		const FString Beside = FPaths::GetPath(File) / Ride;
+		const FString Beside = FPaths::GetPath(ScriptFile()) / Ride;
 		Ride = FPaths::FileExists(Beside) ? Beside : RidesFolder() / Ride;
 	}
 	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *Ride) || !Log.load(Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
+	if (!FFileHelper::LoadFileToArray(Bytes, *Ride) || !To.load(Bytes.GetData(), static_cast<size_t>(Bytes.Num())))
 	{
 		Fail(TEXT("can't read the ride ") + Ride);
 		return false;
@@ -144,9 +177,27 @@ bool FRideFilm::Open()
 	return true;
 }
 
-bool FRideFilm::Plan(const board::Course& Course)
+void FRideFilm::NotePlay(double Ride, int32 Serial, const FString& Clip)
 {
-	const std::string Wrong = Script.plan(Log, Course);
+	if (Phase == EPhase::Roll)
+	{
+		Heard += FString::Printf(TEXT("%d,%d,%.5f,%d,%s\n"), Picture, Part, Ride, Serial, *Clip);
+	}
+}
+
+void FRideFilm::SavePlayed(const board::RideLog& Ride)
+{
+	const std::vector<uint8_t> Bytes = Ride.save();
+	const FString File = Folder / FString::Printf(TEXT("part%d.ride"), Part++);
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), static_cast<int32>(Bytes.size())), *File))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Film: could not write %s"), *File);
+	}
+}
+
+bool FRideFilm::Plan(const board::Course* Course)
+{
+	const std::string Wrong = Course ? Script.plan(Log, *Course) : Script.planPlay();
 	if (!Wrong.empty())
 	{
 		Fail(UTF8_TO_TCHAR(Wrong.c_str()));
@@ -193,7 +244,7 @@ bool FRideFilm::Next()
 	Step = 0.0;
 	if (Phase == EPhase::RunUp)
 	{
-		const double To = FMath::Min(Script.begins, Time + RunUpStep);
+		const double To = FMath::Min(Script.begins, Time + (Script.play.on ? 1.0 / Script.fps : RunUpStep));
 		Step = To - Time;
 		Time = To;
 		if (Time >= Script.begins)
@@ -256,6 +307,10 @@ bool FRideFilm::Next()
 	}
 	else
 	{
+		if (Script.play.on)
+		{
+			FFileHelper::SaveStringToFile(Heard, *(Folder / TEXT("times.csv")));
+		}
 		UE_LOG(LogTemp, Display, TEXT("Film: done, %d pictures in %s"), Taken, *Folder);
 	}
 	return false;

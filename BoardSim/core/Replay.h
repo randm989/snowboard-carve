@@ -31,14 +31,18 @@ struct Moment {
         uint8_t* p = b.data();
         put(p, tick, 3);
         const bool lift = s.chair >= 0 && s.fall == Fall::None;  // seven is no fall, and says so
-        *p++ = uint8_t((lift ? onLift : int(s.fall)) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | (lift ? s.seated : s.rising) << 7);
-        for (double v : {s.pos.x, s.pos.y}) put(p, whole(v * 100, 0x7fffff), 3);
+        const bool walks = !lift && s.fall == Fall::None && s.walks();  // then there is no skid and no strain, and the foot is told in their place
+        *p++ = uint8_t((lift ? onLift : int(s.fall)) | s.airborne << 3 | (s.travel < 0) << 4 | goofy << 5 | placed << 6 | (lift ? s.seated : s.rising || walks) << 7);  // rising without a fall is somebody pushing along
+        // No hill is 20 km wide, so the two highest bits of x are free for the hands. They are kept as what differs from the sign, and rides from before there were any have none.
+        const long x = whole(s.pos.x * 100, 0x1fffff), out = (s.handLeft > 0.5 ? 1 : 0) | (s.handRight > 0.5 ? 2 : 0);
+        put(p, (x & 0x3fffff) | ((x < 0 ? 3 : 0) ^ out) << 22, 3);
+        put(p, whole(s.pos.y * 100, 0x7fffff), 3);
         put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | whole(s.rut * rutSteps, 31) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
         for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
             put(p, whole(v, 127), 1);
-        for (double v : {s.skid * 255, lift ? s.chair : s.strain * 100, lift ? s.seatSide > 0 : s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
+        for (double v : {walks ? (s.pushes ? 128 : 0) + s.foot * 127 : s.skid * 255, lift ? s.chair : walks ? (s.strides - std::floor(s.strides)) * 256 : s.strain * 100, lift ? s.seatSide > 0 : s.load * 2.5, s.sink * 400}) *p++ = uint8_t(std::lround(std::max(0.0, std::min(255.0, v))));
         return b;
     }
     // Any 36 bytes make a moment that is safe to draw, so it can come from a stranger.
@@ -55,7 +59,12 @@ struct Moment {
         m.goofy = flags >> 5 & 1;
         m.placed = flags >> 6 & 1;
         s.rising = s.fall != Fall::None && flags >> 7 & 1;
-        for (double* v : {&s.pos.x, &s.pos.y}) *v = take(p, 3) / 100.0;
+        const int x = take(p, 3), where = x & 0x3fffff;
+        s.pos.x = (where >= 0x200000 ? where - 0x400000 : where) / 100.0;
+        const int out = (x >> 22 & 3) ^ (where >= 0x200000 ? 3 : 0);
+        s.handLeft = out & 1;
+        s.handRight = out >> 1;
+        s.pos.y = take(p, 3) / 100.0;
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
         s.rut = (up - low) / 0x40000 / rutSteps;
@@ -79,6 +88,13 @@ struct Moment {
         s.trim = take(p, 1) / 200.0;
         s.skid = *p++ / 255.0;
         s.strain = *p++ / 100.0;
+        if (!lift && s.fall == Fall::None && flags >> 7 & 1) {
+            const int foot = p[-2];
+            s.pushes = foot >= 128;
+            s.foot = std::max(0.002, (foot & 127) / 127.0);
+            s.strides = p[-1] / 256.0;
+            s.skid = s.strain = 0;
+        }
         s.load = *p++ / 2.5;
         s.sink = *p++ / 400.0;
         if (lift) { s.chair = int(std::lround(s.strain * 100)); s.seatSide = s.load > 0 ? 1 : -1; s.strain = 0; s.load = s.airborne ? 0 : 9.81; }
@@ -91,6 +107,7 @@ struct Moment {
         const double across = dot(s.vel, cross(s.up, s.heading)), along = dot(s.vel, s.heading);
         s.slip = across;
         s.slipAngle = std::atan2(std::fabs(across), std::fabs(along));
+        s.handDown = BoardSim::handOn(s, Tuning{});
     }
 
     // The ride at a tick between two moments.
@@ -125,6 +142,12 @@ struct Moment {
         s.skid = mix(p.skid, q.skid);
         s.strain = mix(p.strain, q.strain);
         s.load = mix(p.load, q.load);
+        if (p.walks()) {
+            s.foot = mix(p.foot, q.foot);
+            s.strides = mix(p.strides, q.strides + (q.strides < p.strides - 0.3 ? 1 : 0));  // into the next push
+        }
+        s.handLeft = mix(p.handLeft, q.handLeft);
+        s.handRight = mix(p.handRight, q.handRight);
         m.twist = mix(a.twist, b.twist);
         m.finish();
         return m;
@@ -167,9 +190,10 @@ public:
     void reset() { *this = MomentPicker(every); }
     // After each step. `placed` says that the rider has just been put somewhere.
     bool pick(const State& s, bool placed) {
-        const bool now = placed || ++since_ >= every || s.fall != fall_ || s.airborne != airborne_;
+        const bool now = placed || ++since_ >= every || s.fall != fall_ || s.airborne != airborne_ || s.pushes != pushes_;
         fall_ = s.fall;
         airborne_ = s.airborne;
+        pushes_ = s.pushes;
         if (now) since_ = 0;
         return now;
     }
@@ -177,7 +201,7 @@ public:
 private:
     int since_ = 0;
     Fall fall_ = Fall::None;
-    bool airborne_ = false;
+    bool airborne_ = false, pushes_ = false;
 };
 
 // One ride from its start.

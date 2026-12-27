@@ -4,6 +4,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "ProceduralMeshComponent.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "RideSound.h"
 #include "SceneryActor.h"
 #include "Sound/SoundBase.h"
@@ -16,6 +17,7 @@ ALife::ALife()
 	Mesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Mesh"));
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->ComponentTags.Add(TEXT("life")); // for RideMeasure.h
 }
 
 void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blasts& Blasts)
@@ -31,7 +33,7 @@ void ALife::Build(const board::Course& Course, AScenery& InScenery, board::Blast
 	if (Sounds.IsEmpty())
 	{
 		const URideSound* Set = GetDefault<URideSound>();
-		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous(), Set->Blast.LoadSynchronous()};
+		Sounds = {Set->Flutter.LoadSynchronous(), Set->Flump.LoadSynchronous(), Set->Call.LoadSynchronous(), Set->Blast.LoadSynchronous(), Set->Snapped.LoadSynchronous()};
 	}
 }
 
@@ -69,6 +71,7 @@ void ALife::Restart(const board::State& State)
 
 void ALife::Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume)
 {
+	const FTimedWork Timed(EWork::Life);
 	if (!Life)
 	{
 		return;
@@ -76,6 +79,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 	Life->breathe(Animator, State);
 	Life->update(State, Snow, DeltaSeconds);
 	Scenery->Sway(Life->gusts.shaken);
+	Scenery->FoldTrees(Life->blasts->snaps.bent);
 	Under = &Snow;
 	for (int32 Index = 0; Index < Sounds.Num(); ++Index)
 	{
@@ -90,6 +94,7 @@ void ALife::Update(const rider::Animator& Animator, const board::State& State, b
 
 void ALife::Tick(float DeltaSeconds)
 {
+	const FTimedWork Timed(EWork::Life);
 	Super::Tick(DeltaSeconds);
 	if (Life && Under)
 	{
@@ -110,8 +115,15 @@ void ALife::Show(int32 Count)
 	{
 		return;
 	}
-	// Room is only ever added, and the corners not in use all sit on the first one.
-	const int32 Room = FMath::Max(Points.Num(), FMath::DivideAndRoundUp(Count, 3072) * 3072);
+	// The corners not in use all sit on the first one. Making the mesh anew costs more than changing it, so room is added in large
+	// steps, and only given back once most of it has been idle for a while, as after a blast.
+	Idle = Count < Points.Num() / 3 ? Idle + 1 : 0;
+	int32 Room = Points.Num();
+	if (Count > Room || (Idle > 120 && Room > 9216))
+	{
+		Room = FMath::DivideAndRoundUp(Count + Count / 2, 3072) * 3072;
+		Idle = 0;
+	}
 	const bool bGrown = Room != Points.Num();
 	Points.SetNumUninitialized(Room);
 	Normals.SetNumUninitialized(Room);

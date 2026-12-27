@@ -6,10 +6,12 @@
 #include "GlobalRenderResources.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
+#include "LoadTime.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "OpeningFilm.h"
 #include "RideLook.h"
+#include "RideMeasure.h"
 #include "RiderPawn.h"
 #include "TextureResource.h"
 
@@ -25,6 +27,7 @@ namespace
 void ARideHUD::BeginPlay()
 {
 	Super::BeginPlay();
+	const FLoadTime Time(TEXT("the menus' pictures"));
 	Picture = GetDefault<URideLook>()->Ui.LoadSynchronous();
 	if (!Picture)
 	{
@@ -76,6 +79,7 @@ const FTexture* ARideHUD::GetPainting(const FString& Name)
 
 void ARideHUD::DrawHUD()
 {
+	const FTimedWork Timed(EWork::Menus);
 	Super::DrawHUD();
 	ARiderPawn* Rider = Cast<ARiderPawn>(GetOwningPawn());
 	if (!Rider || !Canvas || Canvas->SizeX < 1 || Canvas->SizeY < 1)

@@ -18,7 +18,7 @@ inline Color mix(const Color& a, const Color& b, double t) {
     const float k = float(std::max(0.0, std::min(1.0, t)));
     return {a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k};
 }
-inline constexpr Color ink{0.105f, 0.098f, 0.094f, 1}, wash{0.36f, 0.33f, 0.30f, 1}, paper{0.905f, 0.862f, 0.785f, 1}, rust{0.74f, 0.23f, 0.12f, 1};
+inline constexpr Color ink{0.105f, 0.098f, 0.094f, 1}, wash{0.36f, 0.33f, 0.30f, 1}, paper{0.905f, 0.862f, 0.785f, 1}, rust{0.74f, 0.23f, 0.12f, 1}, dark{0, 0, 0, 1};
 
 struct Vertex { float x, y, u, v; Color color; };
 struct Point { double x = 0, y = 0; };

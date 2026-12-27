@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import inkSource from '../../Look/ink.hlsl';
 import snowSource from '../../Look/snow.hlsl';
+import realSource from '../../Look/real.hlsl';
 import skySource from '../../Look/sky.hlsl';
 import flakeSource from '../../Look/flakes.hlsl';
 import wornSource from '../../Look/worn.hlsl';
@@ -46,9 +47,9 @@ export class Look {
     this.track = new THREE.DataTexture(this.cells, SIZE, SIZE, THREE.RGFormat, THREE.FloatType);
     this.track.wrapS = this.track.wrapT = THREE.RepeatWrapping; this.track.minFilter = this.track.magFilter = THREE.LinearFilter;
     this.from = SIZE; this.to = -1; // rows waiting to be sent
-    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
+    this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, high: { value: 0 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
-    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 12), 3, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 };
+    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 20), 5, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 };
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
     this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -94,11 +95,11 @@ export class Look {
     const falling = new THREE.BufferGeometry();
     falling.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: FLAKES * 3 }, (_, i) => i % 3 ? 0 : i / 3), 3));
     this.flakes = new THREE.Points(falling, new THREE.ShaderMaterial({ depthWrite: false, transparent: true,
-      uniforms: { eye: { value: new THREE.Vector3() }, eyeSpeed: { value: new THREE.Vector3() }, seconds: { value: 0 }, snowfall: { value: 0 }, tall: { value: 1 } },
-      vertexShader: `uniform vec3 eye, eyeSpeed; uniform float seconds, snowfall, tall; varying vec2 turn, paint; varying float thin;
+      uniforms: { eye: { value: new THREE.Vector3() }, eyeSpeed: { value: new THREE.Vector3() }, seconds: { value: 0 }, snowfall: { value: 0 }, tall: { value: 1 }, pace: { value: 1 } },
+      vertexShader: `uniform vec3 eye, eyeSpeed; uniform float seconds, snowfall, tall, pace; varying vec2 turn, paint; varying float thin;
         ${HLSL} ${flakeSource}
         void main() {
-          vec3 from = FlakeFrom(position.x, eye, seconds), drift = FlakeDrift(position.x, eyeSpeed);
+          vec3 from = FlakeFrom(position.x, eye, seconds), drift = FlakeDrift(position.x, eyeSpeed, pace);
           vec4 look = FlakeLook(position.x, position.x / ${FLAKES.toFixed(1)}, snowfall, length(drift), length(from)); thin = look.y; paint = look.zw;
           vec4 p = viewMatrix * vec4(cameraPosition + vec3(from.y, from.z, -from.x), 1.0); gl_Position = projectionMatrix * p;
           vec4 q = projectionMatrix * (p + viewMatrix * vec4(vec3(drift.y, drift.z, -drift.x) * 0.01, 0.0));
@@ -118,15 +119,17 @@ export class Look {
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 }, gem: { value: new THREE.Vector4() }, way: { value: new THREE.Vector2(1, 0) }, dim: { value: 0 }, solid: { value: 0 }, people: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned; uniform vec3 ahead, across, upward, toSun; uniform vec4 place; uniform float beckon; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec2 way; uniform vec4 place, gem, people[6]; uniform float beckon, dim, solid; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
         ${skySource}
         ${inkSource}
-        void main() { gl_FragColor = vec4(Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, ahead, place, beckon), 1.0); }` });
+        ${realSource}
+        void main() { vec3 inked = Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, fall, ahead, place, beckon); vec4 c = texture2D(picture, at);
+          gl_FragColor = vec4(Shine(0.0, at, pixel, inked, c.rgb, 1.0 - c.a, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), ahead, across, upward, gem, dim, way, solid, seconds, people[0], people[1], people[2], people[3], people[4], people[5]), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
   }
@@ -140,7 +143,7 @@ export class Look {
       s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
+      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).r
         #define WASH(u) texture2D(noise, u)
         #define BARE(u) textureLod(noise, u, 0.0)
@@ -158,9 +161,9 @@ export class Look {
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, board);
+          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
-          float tone = InShade(value, open) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
+          float tone = InShade(value, open, high) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
           outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
           #include <opaque_fragment>`);
@@ -172,7 +175,7 @@ export class Look {
   // Land that folds: everything drawn is bent by Look/fold.hlsl as the last thing its shader does, so shadows, tracks and
   // the rest are worked out on the hill at rest. Call it once a picture with what is on show.
   fold(scene) {
-    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
+    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.foldHalf.value = sim.foldHalf(); this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
     if (at) { this.foldTable.image.data.set(new Float32Array(sim.memory.buffer, at, this.foldTable.image.data.length)); this.foldTable.needsUpdate = true; }
     if (!at && !this.bends) return;
     this.bends = true; scene.traverse(o => { if (o.material && !o.material.userData.bends) this.bend(o.material); });
@@ -180,18 +183,18 @@ export class Look {
   bend(m) {
     const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.userData.bends = true;
     m.onBeforeCompile = (s, r) => {
-      before.call(m, s, r); s.uniforms.foldTable = { value: this.foldTable }; s.uniforms.folds = this.folds;
+      before.call(m, s, r); s.uniforms.foldTable = { value: this.foldTable }; s.uniforms.folds = this.folds; s.uniforms.foldHalf = this.foldHalf;
       s.vertexShader = s.vertexShader.replace('#include <project_vertex>', THREE.ShaderChunk.project_vertex).replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex)
         .replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = viewMatrix * bent(modelMatrix * mvPosition);')
         .replace('transformedNormal = normalMatrix * transformedNormal;', 'transformedNormal = mat3(viewMatrix) * bentWay((modelMatrix * vec4(position, 1.0)).xyz, mat3(modelMatrix) * transformedNormal);')
         .replace('vec4 p = modelViewMatrix * vec4(position, 1.0);', 'vec4 p = viewMatrix * bent(modelMatrix * vec4(position, 1.0));').replace('vec4 p = viewMatrix * at;', 'vec4 p = viewMatrix * bent(at);')
         .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n#include <worldpos_vertex>')
-        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds; varying float faces;
+        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds, foldHalf; varying float faces;
           #undef saturate
           ${HLSL}
           #define FOLD(row, k) texelFetch(foldTable, ivec2(k, row), 0)
           ${foldSource}
-          vec3 folded(vec3 p, vec3 n, float way) { vec3 q = Folded(vec3(-p.z, p.x, p.y), vec3(-n.z, n.x, n.y), way); return vec3(q.y, q.z, -q.x); }
+          vec3 folded(vec3 p, vec3 n, float way) { vec3 q = Folded(vec3(-p.z, p.x, p.y), vec3(-n.z, n.x, n.y), way, foldHalf); return vec3(q.y, q.z, -q.x); }
           vec4 bent(vec4 p) { return folds > 0.5 ? vec4(folded(p.xyz, vec3(0.0), 0.0), 1.0) : p; }
           vec3 bentWay(vec3 p, vec3 n) {
             #ifdef USE_INSTANCING
@@ -208,7 +211,7 @@ export class Look {
   // day: { toSun, painted: [x, y, z] on the simulation's axes, mist, wash, snowfall, night }, as in core/Daylight.h.
   setLight(day) {
     this.shared.toSun.value.set(...day.toSun);
-    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.turned.value = day.turned; this.ink.uniforms.toSun.value.set(...day.painted);
+    this.ink.uniforms.mist.value = day.mist; this.ink.uniforms.wash.value = day.wash; this.ink.uniforms.night.value = day.night; this.ink.uniforms.turned.value = day.turned; this.ink.uniforms.fall.value = day.fall; this.ink.uniforms.toSun.value.set(...day.painted);
     this.flakes.material.uniforms.snowfall.value = day.snowfall; this.flakes.visible = day.snowfall > 0;
   }
 
@@ -242,7 +245,8 @@ export class Look {
     const middle = this.shared.middle.value.set(x + (hx * run - hy * slip) * ahead, y + (hy * run + hx * slip) * ahead);
     const mx = Math.round(middle.x), my = Math.round(middle.y), hole = this.shared.hole.value;
     this.patch.visible = this.patched !== false;
-    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my);
+    if (!this.patch.visible) hole.set(1e9, 1e9); else if (hole.x !== mx || hole.y !== my || this.course !== 'laid') this.lay(mx, my); else if (this.heaving || this.heaved) this.lift(mx, my);
+    this.heaved = this.heaving;
     if (this.patch.visible) { hole.set(mx, my); this.course = 'laid'; }
 
     const n = sim.grainCount(), g = new Float32Array(sim.memory.buffer, sim.grains(), n * 9), geo = this.spray.geometry, p = geo.attributes.position, k = geo.attributes.kind, v = geo.attributes.going;
@@ -250,8 +254,14 @@ export class Look {
     p.needsUpdate = k.needsUpdate = v.needsUpdate = true; geo.setDrawRange(0, n);
   }
 
+  // Only the snow that heaves has moved, so that alone is asked for again.
+  lift(mx, my) {
+    const { sim, side } = this, p = this.patch.geometry.attributes.position;
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) { const k = i * side + j; p.setY(k, this.flat[k] + sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE)); }
+    this.lean();
+  }
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, n = geo.attributes.normal, ice = geo.attributes.ice, v = new THREE.Vector3(), worn = geo.attributes.worn;
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn;
     const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
@@ -262,13 +272,20 @@ export class Look {
     const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
     if (bed) beds.array.set(new Float32Array(sim.memory.buffer, bed, side * side * 4)); else beds.array.fill(0);
     beds.needsUpdate = true;
+    this.flat ??= new Float32Array(side * side);
+    for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) this.flat[i * side + j] = p.getY(i * side + j) - (this.heaving ? sim.swellAt(mx - PATCH / 2 + i * FINE, my - PATCH / 2 + j * FINE) : 0);
+    ice.needsUpdate = worn.needsUpdate = true;
+    this.lean();
+  }
+  lean() {
+    const { side } = this, { position: p, normal: n } = this.patch.geometry.attributes, v = new THREE.Vector3();
     const slope = (a, b, steps) => (p.getY(b) - p.getY(a)) / (steps * FINE), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
       const i0 = Math.max(0, i - 1), i1 = Math.min(last, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(last, j + 1);
       v.set(-slope(i * side + j0, i * side + j1, j1 - j0), 1, slope(i0 * side + j, i1 * side + j, i1 - i0)).normalize();
       n.setXYZ(i * side + j, v.x, v.y, v.z);
     }
-    p.needsUpdate = n.needsUpdate = ice.needsUpdate = worn.needsUpdate = true;
+    p.needsUpdate = n.needsUpdate = true;
   }
 
   // How far the snowcats have got, how fresh the snow is ahead of them, then three lamps.
@@ -276,6 +293,9 @@ export class Look {
 
   // A place worth finding: its middle on the simulation's axes, its size, and how strongly it calls.
   beckon([x, y, z, size, strength]) { this.calling = [x, y, z]; this.ink.uniforms.place.value.w = size; this.ink.uniforms.beckon.value = strength; }
+
+  // Falling snow has a clock of its own, which stands still where time does: see core/Stillness.h.
+  passSnow(sim, camera, dt) { const c = camera.position; this.pace = sim.pace_(-c.z, c.x, c.y); this.fallen = (this.fallen ?? 0) + dt * this.pace; }
 
   render(scene, camera) {
     if (this.to >= this.from) {
@@ -286,8 +306,13 @@ export class Look {
     const e = camera.matrixWorld.elements, h = Math.tan(camera.fov * Math.PI / 360), way = (v, i, k) => v.set(-e[i + 2], e[i], e[i + 1]).multiplyScalar(k); // onto the simulation's axes
     camera.updateMatrixWorld(); way(u.ahead.value, 8, -1); way(u.across.value, 0, h * camera.aspect); way(u.upward.value, 4, h);
     if (this.lies) { const [x, y, z, w] = this.lies, q = new THREE.Quaternion(x, y, z, w); for (const v of [u.ahead, u.across, u.upward]) v.value.applyQuaternion(q); } // the sky stays where it is
+    if (this.gem) {
+      const [x, y, z] = this.gem.at, e = camera.position, rel = (v, x, y, z, w) => v.set(x + e.z, y - e.x, z - e.y, w);
+      rel(u.gem.value, x, y, z, this.gem.glow); u.dim.value = this.gem.dim; u.solid.value = this.gem.solid; u.way.value.set(Math.cos(this.gem.yaw), Math.sin(this.gem.yaw)).multiplyScalar(this.gem.walled ? 1 : 0); u.people.value.forEach((v, i) => rel(v, ...this.gem.people.slice(i * 4, i * 4 + 4)));
+    } else u.gem.value.w = u.dim.value = u.solid.value = 0;
     if (u.beckon.value > 0) { const [x, y, z] = this.calling, p = u.place.value, eye = camera.position; p.set(x + eye.z, y - eye.x, z - eye.y, p.w); }
-    const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = u.seconds.value; f.eye.value.set(-c.z, c.x, c.y);
+    this.flakes.visible = !this.indoors && this.flakes.material.uniforms.snowfall.value > 0;
+    const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = this.fallen ?? 0; f.pace.value = this.pace ?? 1; f.eye.value.set(-c.z, c.x, c.y);
     if (dt > 0) { const past = f.eye.value.clone().sub(this.eyeWas).divideScalar(dt); if (past.length() < 60) f.eyeSpeed.value.lerp(past, 1 - Math.exp(-dt / 0.1)); this.eyeWas.copy(f.eye.value); this.eyeTime = u.seconds.value; }
     this.renderer.setRenderTarget(this.target); this.renderer.render(scene, camera);
     this.renderer.setRenderTarget(null); this.renderer.render(this.flat, this.eye);

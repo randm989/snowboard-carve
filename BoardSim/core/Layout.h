@@ -2,6 +2,7 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include "River.h"
 #include "TreeRun.h"
 #include <algorithm>
 #include <cmath>
@@ -11,11 +12,14 @@ namespace board {
 
 // A shape standing on the hill, over the rectangle x0..x1, y0..y1.
 struct Feature {
-    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail } kind;
+    enum Kind { Ramp, Lead, Box, Rock, Trunk, Rail, Boulder, Fallen } kind;  // Scenery.h draws trunks and boulders. Fallen is the crown of a tree that folds
     double x0, x1, y0, y1;
     double height;  // at its highest, above the hill
     Surface surface;
     double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
+    int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
+    bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
+    bool drawn = true;   // or something else is there to be seen, see Sight
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -87,9 +91,69 @@ struct Rollers { double x0; int count; double spacing, height; };
 struct Patch { double x0, x1, y0, y1; Surface surface; double amount = 1, blend = 8; };
 // A tilt across the hill round one spot: snow heaped (height above 0) or scooped (below).
 struct Mound { double x, y, length, width, height; };
+// A tree that shakes as the rider comes, then folds at the trunk and lies across the way (Snaps.h). The crown is about 7 m long.
+struct Snap {
+    double x, y;
+    double side = 1;       // the way it falls: 1 to the right as the hill is ridden, -1 to the left
+    double shake = 0.9;    // s that it shakes before
+    double folds = 0.30;   // s that it takes to go down
+    double high = 2.2;     // m from the snow to where the trunk gives way
+};
+// A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
+// `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
+struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
+// A spine: one rib of deep snow down a steep face. It comes up out of the slope, is narrow at first and broader lower down, and
+// sinks back into it. Its two sides may be of different width, so that one is steeper. Where two meet they grow together, so
+// one that starts on another's crest and leans away splits it. A short one is a lump, as over a rock that is snowed in.
+// `y` is from Layout::route, and above 0 is to the rider's right.
+struct Rib {
+    double x0, x1, y0;                  // where it starts and where it has gone again, and its crest at the start, m
+    double height = 2, left = 8, right = 8;  // m from crest to foot
+    double lean = 0, bow = 0, luck = 0; // how far aside it goes for each metre down, how far it winds, m, and a number that makes it another one
+    static constexpr double sharp = 0.28, hollow = 0.45;  // shares of a side that are rounded over the crest and into the foot. Between them it is even
+    double crest(double x) const { return y0 + lean * (x - x0) + bow * (std::sin((x - x0) / 44 + luck) - std::sin(luck)); }
+    // How tall the crest stands at x.
+    double tall(double x) const {
+        if (x <= x0 || x >= x1) return 0;
+        const double length = x1 - x0;
+        const double uneven = 1 + 0.16 * std::sin(x / 27 + 3 * luck) + 0.07 * std::sin(x / 9.5 + 5 * luck) + 0.03 * std::sin(x / 3.1 + luck);
+        return height * ease((x - x0) / std::min(38.0, 0.4 * length)) * ease((x1 - x) / std::min(130.0, 0.65 * length)) * (length < 40 ? 1 : uneven);
+    }
+    double at(double x, double y) const {
+        if (x <= x0 || x >= x1) return 0;
+        const double off = y - crest(x), wide = (off > 0 ? right : left) * (0.65 + 0.7 * ease((x - x0) / (0.8 * (x1 - x0)))), d = std::fabs(off) / wide;
+        if (d >= 1) return 0;
+        const double fell = (d < sharp ? d * d / (2 * sharp) : d < 1 - hollow ? d - sharp / 2 : 1 - (sharp + hollow) / 2 - (1 - d) * (1 - d) / (2 * hollow)) / (1 - (sharp + hollow) / 2);
+        return tall(x) * (1 - fell);
+    }
+    // The snow of all of them at one spot, m over the slope.
+    static double all(const std::vector<Rib>& ribs, double x, double y) {
+        double up = 0;
+        for (const Rib& r : ribs) if (const double h = r.at(x, y); h > 0) {
+            const double k = std::min(0.5, std::min(up, h)), apart = std::fabs(up - h);  // the crease between two is filled in
+            up = std::max(up, h) + (apart < k ? (k - apart) * (k - apart) / (4 * k) : 0);
+        }
+        return up;
+    }
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
+};
+// A band of rock across part of a run: over `run` metres the snow comes out level, then drops off a face `height` high.
+// It gets lower toward both ends, where a rider can go round it.
+struct Ledge {
+    double x, y0, y1, height, run = 14;
+    double face() const { return 0.35 + 0.22 * height; }  // how far the face reaches down the hill
+    double lip(double y) const { return x + 0.9 * std::sin(0.45 * y + x) + 0.35 * std::sin(1.3 * y + 2 * x); }
+    double tall(double y) const {  // the face at y
+        const double in = std::min(y - y0, y1 - y) / 3.5, t = std::max(0.0, std::min(1.0, in));
+        return height * t * t * (3 - 2 * t);
+    }
+};
 // A tabletop jump built into the hill: a curved run up from x0 to the lip, a flat deck, then a
 // landing that falls away from the knuckle to the foot, where it is the hill again.
 struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
+// A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
+struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
@@ -102,7 +166,10 @@ struct Section { double x; const char* name; const char* hint; const char* steer
 // hole in that, twice `radius` wide, whose far end is at x = through. The ground there is what `heaped` left out.
 struct Charge {
     double x, y, radius, depth = 0.9, through = 0;
-    double reach() const { return through > 0 ? 13.013 : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
+    double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
+    static constexpr double runUp = 8;  // m that such a wave takes to rise
+    double reach() const { return through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
 };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
@@ -140,10 +207,25 @@ struct Fold {
     Curve turn{0.0};              // which way it goes, degrees. More than 360 winds it round over itself
     Curve rise{0.0};              // degrees of climb
     Curve bank{0.0};              // positive falls away to the right
+    // How far down the hill the bank comes from, m. At 0 it grows in place, and then all the land beyond it lies tilted while it does,
+    // seen on edge, ending in a straight line against the sky. One that goes whole turns round can come up the hill instead.
+    double comes = 0;
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
+    Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
+    bool rights = false;          // once this has settled the painted sky stands upright again. Only where land hides all of it
     // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
     // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
     bool heavy = false;
+};
+
+// Snow that rises ahead of the rider and stays: one side of the run, so that it leans, or a wave to be pumped or flown off. It begins as the
+// rider passes `from` and is still by `to`, before anybody is on it. What is ridden is the hill as it ends up, and until then it is drawn
+// lower than it is (Fold.h), so other riders, tracks and trees need to know nothing. No two may lie at the same place.
+struct Heave {
+    double from, to;
+    Curve up{0.0};                // m, across the whole run
+    Curve lean{0.0};              // degrees, positive falls away to the right. The low side stays where it was and the other comes up
+    static constexpr double side = 14;  // m
 };
 
 // Another way down beside the line: it leaves the line somewhere, runs on its own through the woods and comes back.
@@ -159,7 +241,65 @@ struct Way {
     bool carved = false;          // dug as a tree run, see TreeRun.h
     double kicker = 0;            // where that ends in a small kicker, or 0
     bool sign = true;             // a signpost where it parts. Without one it is for the rider to notice
+    std::vector<double> hops = {};  // lips of small jumps along a carved one, for its straights
 };
+
+// An open edge beside the line: from `off` metres past the side of the run the land lies `deep` lower, down a face of rock. It
+// begins at x0 and is all there from `full` until `last`. By x1 what lies below has come back up to the run.
+struct Brink {
+    double x0, full, last, x1;
+    int side;                     // -1 is the left, 1 the right
+    double off, deep;
+    double face = 5;              // m that the drop takes, across the hill. A wide one is no cliff but a slope to ride
+    bool lost = false;            // nobody comes back from down there: whoever goes over is put back on the run, see Lost.h
+    bool cliff() const { return face < 10 || deep > 1.5 * face; }
+    // Where the low side climbs back up, the face runs out into a slope that leans away from it. Whoever turns toward the run too soon slides on along it, and isn't held against a wall.
+    double faceAt(double x) const {
+        const double t = std::max(0.0, std::min(1.0, 2.5 * (x - last) / (x1 - last)));
+        return cliff() && !lost ? face + 26 * t * t * (3 - 2 * t) : face;
+    }
+    double share(double x) const {
+        const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+        return x <= x0 || x >= x1 ? 0 : ease((x - x0) / (full - x0)) * (1 - ease((x - last) / (x1 - last)));
+    }
+};
+
+// A cut right across the run, over which a jump goes: from the lip at x it is `gap` m to the far side, between walls of rock. Whoever
+// ends up in it is lost, as over a cliff. It closes `past` m beyond the right or left side of the run, where that isn't a cliff.
+struct Notch {
+    double x, gap, deep = 14, past = 22;
+    static constexpr double wall = 0.5;  // m that each side of it takes
+    // Neither side is quite straight.
+    double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }
+    double to(double y) const { return x + 0.35 + gap + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
+};
+
+// Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
+struct Sight {
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, KindCount } kind;
+    double x, off;                    // where it stands, and how far to the right of the line, m
+    double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
+    double up = 0;                    // over the snow, for what flies
+    double tilt = 0;
+    double room() const {             // kept free of trees around it, m
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7};
+        return all[kind] * scale;
+    }
+};
+
+// What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
+// runs, measured from the air and from laser scans of the ground; see "Runs like real ones" in the README.
+struct Wild {
+    double edge = 0;     // the woods stand back from the run by up to this much, m, here more and there less, on each side as it likes
+    double across = 0;   // height of the low ribs and hollows that go down the hill and make it lean one way and then the other, m
+    double along = 0;    // height of the swells that lie across it, m. Never straight across, nor evenly spaced
+    double luck = 0;     // another number makes other ones
+    bool clumps = true;  // a few trees together out on the run where it is wide. Not on a run ridden flat out
+    double rolls = 0;    // how far the hill goes down in benches with a short, steeper drop after each, 0 to 1. From the board the snow then
+                         // ends at a crest close ahead, and the rest of the run shows up again far below
+};
+// Trees left standing beside the run, with a way past them on the far side too: `length` m down the hill from x, `width` m at the widest.
+struct Island { double x; int side; double length, width, gap = 9; };
 
 struct Layout {
     double length = 400;          // the finish line
@@ -175,12 +315,15 @@ struct Layout {
     double shoulder = 12;         // short makes a wall with a top, long makes a valley
     Curve heaped{0.0};            // snow heaped on the hill from side to side, m: walls and cliffs, which `pitch` can't make
     Curve tilt{0.0};              // slope across the whole hill, positive falls away to the right
+    Curve route{0.0};             // where `wander` has taken everything, across the hill. Set by that alone
+    Curve cut{0.0};               // how far the run is dug into the hillside it crosses, 0..1, so that it doesn't lean downhill
     Curve chop{0.0};              // height of small uneven bumps
     Curve woods{0.0};             // how thick trees stand outside the line, 0..1
     Curve glades{0.0};            // and inside it
     Curve rocks{0.0};             // low rocks inside it
     Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
-    double kicker = 0;            // where that run ends in a small kicker, or 0
+    double kicker = 0;            // where that run ends in a small kicker, or 0 if it does without
+    std::vector<double> hops;     // and lips of small jumps along it, for its straights
     unsigned seed = 11;
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
     Surface beside = surfaces::powder;
@@ -189,15 +332,76 @@ struct Layout {
     std::vector<Rollers> rollers;
     std::vector<Patch> patches;
     std::vector<Mound> mounds;
+    std::vector<Moguls> moguls;
+    std::vector<Rib> ribs;
+    std::vector<Ledge> ledges;
     std::vector<Table> tables;
+    std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
+    std::vector<std::vector<RiverNode>> rivers;  // frozen, and sunk into the hill: see River.h. `wander` leaves them where they are
     std::vector<Feature> features;
     std::vector<Section> sections;
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
-    std::vector<Fold> folds;      // with any, the land is a strip that hangs in the air and can be wound up. One after another
+    std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
+    std::vector<Heave> heaves;
+    double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
+    std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
+    std::vector<Brink> brinks;
+    std::vector<Notch> notches;
+    std::vector<Sight> sights;
+    Wild wild;
+    std::vector<Island> islands;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
+    struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
+
+    bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
+
+    bool treeless = false;        // above the tree line: the same, but nothing grows there
+
+    // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
+    // at each end to do so. `ahead` is how far before it the rider sets it off.
+    void leans(double x0, double x1, double degrees, double ahead = 130, double ease_ = 26) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        h.lean = {{x0, 0}, {x0 + ease_, degrees}, {x1 - ease_, degrees}, {x1, 0}};
+        heaves.push_back(h);
+    }
+    // Waves rise across the run, each `long_` m from foot to foot and `high` m tall. Ridden fast, one throws a rider onto the far side of the next.
+    void waves(double x0, int count, double long_, double high, double ahead = 130) {
+        Heave h{x0 - ahead, x0 - 0.25 * ahead};
+        std::vector<Curve::Key> keys{{x0, 0}};
+        for (int i = 0; i < count; ++i) { keys.push_back({x0 + (i + 0.5) * long_, high}); keys.push_back({x0 + (i + 1) * long_, 0}); }
+        h.up = keys;
+        heaves.push_back(h);
+    }
+    // The world rolls right over about the way the rider goes, `turns` times, and down stays toward the snow all along.
+    // It begins far enough ahead to be seen coming.
+    void corkscrew(double x0, double x1, double turns = 1, double ahead = 330) {
+        Fold f{x0 - ahead, x0 - 0.15 * ahead};
+        f.bank = {{x0, 0}, {x1, 360 * turns}};
+        if (turns == std::floor(turns)) f.comes = 1130 - ahead;  // from where land is lost in the distance, just past the last row in Fold.h
+        folds.push_back(f);
+    }
+
+    // How far the woods stand back from the edge of the run, m. `hand` is -1 on the left and 1 on the right.
+    double cove(double x, int hand) const {
+        if (wild.edge <= 0) return 0;
+        const double s = wild.luck + (hand > 0 ? 0.7 : 4.9);
+        const double n = 0.58 * std::sin(x / 21 + s + 1.7 * std::sin(x / 58 + 2 * s)) + 0.28 * std::sin(x / 8.9 + 3 * s + std::sin(x / 27)) + 0.14 * std::sin(x / 3.7 + s);
+        return wild.edge * std::pow(0.5 + 0.5 * n, 1.5);
+    }
+    // What an island makes of a spot `out` m past the edge of the run: 1 among its trees, -1 where the way past it is kept open, 0 elsewhere.
+    int islandAt(double x, double out, int hand) const {
+        for (const Island& i : islands) {
+            const double u = (x - i.x) / i.length, open = (x - i.x + 1.5 * i.gap) / (i.length + 3 * i.gap);
+            if (i.side != hand || open <= 0 || open >= 1) continue;
+            const double wide = u <= 0 || u >= 1 ? 0 : i.width * std::pow(std::sin(3.14159265 * std::pow(u, 0.8)), 0.7) * (0.86 + 0.14 * std::sin(x / 5.3 + i.x)), middle = 1.5 + i.width / 2;
+            if (std::fabs(out - middle) < wide / 2) return 1;
+            if (out < (i.width + i.gap + 1.5) * std::pow(std::sin(3.14159265 * open), 0.5)) return -1;
+        }
+        return 0;
+    }
 
     // A pair of poles either side of the line at x.
     void gate(double x) {
@@ -205,6 +409,142 @@ struct Layout {
     }
     // One solid tree, for places where the woods must have one.
     void tree(double x, double y) { features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); }
+
+    // Sends the whole level on a winding way down: `way` is where its middle goes across the hill, on top of what the line
+    // does already. Lay everything out for a straight run first and call this last. All of it moves along: the line and the ways,
+    // jumps, rocks, snow and trees. Jumps, boxes and pipes always point straight down, so keep `way` level wherever they stand.
+    // Patches of snow and moguls bend with it instead of moving (Courses.h).
+    // Where the run crosses the hill it stays as wide as it was, measured across itself, with everything as far from its middle.
+    // `hold` is how much of its steepness it keeps there, measured along itself. A steep run is better with less than all.
+    // `dig` is how far it is cut into the hillside there. What is left leans downhill, so a rider has to hold the uphill edge.
+    void wander(const Curve& way, double dig = 0.7, double hold = 1) {
+        const auto lean = [&](double x) { return (way(x + 1) - way(x - 1)) / 2; };
+        const auto each = [&](const Curve& of, auto change) {
+            std::vector<Curve::Key> keys;
+            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, change(x, of(x))});
+            return Curve::through(keys);
+        };
+        const auto stretch = [&](double x) { const double t = lean(x); return std::sqrt(1 + t * t); };
+        const Curve middle = line;
+        const auto moved = [&](double x, double y) { return way(x) + middle(x) + (y - middle(x)) * stretch(x); };
+        const auto along = [&](double x, double v) { return v * stretch(x); };
+        const auto across = [&](double x, double v) { return v / stretch(x); };
+        line = each(line, moved);
+        half = each(half, along);
+        flat = each(flat, along);
+        wall = each(wall, along);
+        bankLeft = each(bankLeft, across);
+        bankRight = each(bankRight, across);
+        pitch = each(pitch, [&](double x, double v) { return std::atan(std::tan(v / 57.29578) * std::pow(stretch(x), hold)) * 57.29578; });
+        cut = dig;
+        route = way;
+        startY += way(0);
+        const auto shift = [&](double x, double& y0, double& y1) { const double by = moved(x, (y0 + y1) / 2) - (y0 + y1) / 2; y0 += by; y1 += by; };
+        for (Way& w : ways) {
+            std::vector<Curve::Key> keys;
+            for (double x = w.x0 - 60; x <= w.x1 + 60; x += w.carved ? 1 : 4) keys.push_back({x, moved(x, w.line(x))});
+            w.line = Curve::through(keys);
+            if (!w.carved) w.half = each(w.half, along);
+        }
+        for (Feature& f : features) shift((f.x0 + f.x1) / 2, f.y0, f.y1);
+        for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
+        for (Mound& m : mounds) m.y = moved(m.x, m.y);
+        for (Table& t : tables) t.y = moved(t.lip, t.y);
+        for (FlowJump& j : jumps) j.y = moved(j.lip, j.y);
+        for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
+        for (Charge& c : charges) c.y = moved(c.x, c.y);
+        for (Snap& t : snaps) t.y = moved(t.x, t.y);
+        for (Pole& p : poles) p.y = moved(p.x, p.y);
+        double most = 0;
+        for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));
+        side += most;
+    }
+
+    // Another trail that parts from the run, crosses it between two of its bends and joins it again. `through` are the places
+    // it passes, as they lie on the hill, so call this after `wander`. No tree or pole stands on it.
+    Way& crossing(const char* key, const char* name, const char* hint, double x0, double x1, std::vector<Curve::Key> through, double wide = 7) {
+        through.insert(through.begin(), {x0, line(x0)});
+        through.push_back({x1, line(x1)});
+        Way w{key, name, hint, x0, x1, Curve::through(through), wide};
+        const auto on = [&](double x, double y) { return x > x0 && x < x1 && std::fabs(y - w.line(x)) < wide + 1.5; };
+        features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && on((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        poles.erase(std::remove_if(poles.begin(), poles.end(), [&](const Pole& p) { return on(p.x, p.y); }), poles.end());
+        ways.push_back(w);
+        return ways.back();
+    }
+
+    // How a tree run winds, see `treeRun` and `treeWay`.
+    struct Weave {
+        Curve every{14.0};        // m from one bend to the next, by x
+        Curve sharp{0.105};       // the tightest they get, 1/m
+        double hopEvery = 48;     // m between small jumps, or 0
+        double room = 2.2;        // from the middle to the nearest trunks
+        unsigned seed = 1;
+    };
+    // The line of a tree run that follows `middle` from x0 to x1 and winds on the way, with trees close on both sides
+    // and one inside each bend. Gives the line back and adds its jumps to `lips`.
+    Curve treeRun(const Curve& middle, double x0, double x1, const Weave& how, std::vector<double>& lips) {
+        const int n = int(x1 - x0) + 1;
+        // Steeper ground carries more speed, so its turns are drawn out. Set `pitch` before calling this.
+        const auto sharp = [&](int i) { return std::min(how.sharp(x0 + i), std::max(0.050, 0.0105 / std::max(0.02, std::tan(pitch(x0 + i) / 57.29578)))); };
+        const auto every = [&](int i) { return how.every(x0 + i) * std::sqrt(how.sharp(x0 + i) / sharp(i)); };
+        const Winding w = Winding::of(n, 0, n, every, sharp, how.hopEvery, how.seed);
+        std::vector<Curve::Key> keys;
+        for (double x = x0 - 60; x < x0; x += 2) keys.push_back({x, middle(x)});
+        for (int i = 0; i < n; ++i) keys.push_back({x0 + i, middle(x0 + i) + w.off[size_t(i)]});
+        for (double x = x0 + n; x < x1 + 60; x += 2) keys.push_back({x, middle(x)});
+        const Curve run = Curve::through(keys);
+        for (int h : w.hops) lips.push_back(x0 + h);
+        for (int a : w.apexes) { const double x = x0 + std::abs(a); tree(x, run(x) + (a > 0 ? 1 : -1) * (how.room + 0.1)); }
+        unsigned s = how.seed * 7919u + 3u;
+        const auto luck = [&] { s = s * 1664525u + 1013904223u; return double(s >> 8) / 16777216.0; };
+        for (double hand : {-1.0, 1.0}) for (double x = x0 + 3; x < x1 + 4; x += 3.6 + 2.4 * luck()) {
+            const double y = run(x) + hand * (how.room + 0.35 + 1.5 * luck());
+            double least = 9;  // a bend further on may come this way
+            for (double u = x - 6; u <= x + 6; u += 0.5) least = std::min(least, std::hypot(u - x, run(u) - y));
+            if (least > how.room) tree(x, y);
+        }
+        return run;
+    }
+    // The same as a way beside the run, on chopped snow that keeps it slow, from x0 to x1 along `middle`. It winds from `in` to `out` and ends in a kicker at `lip`.
+    Way& treeWay(const char* key, const char* name, const char* hint, double x0, double x1, const Curve& middle, double in, double out, double lip, const Weave& how) {
+        Way w{key, name, hint, x0, x1, 0.0, 2.4, surfaces::chopped, true, lip};
+        w.line = treeRun(middle, in, out, how, w.hops);
+        ways.push_back(w);
+        return ways.back();
+    }
+    // One solid rock that stands out of the snow, `size` from its middle to its side.
+    void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }
+
+    // A cliff with a rock standing at each end, so that a rider sees from above where it begins and where the way round is.
+    void cliff(double x, double y0, double y1, double height, double run = 13) {
+        ledges.push_back({x, y0, y1, height, run});
+        boulder(ledges.back().lip(y0) - 0.5, y0 - 0.2, 0.55 + 0.2 * height);
+        boulder(ledges.back().lip(y1) - 0.5, y1 + 0.2, 0.55 + 0.2 * height);
+    }
+    // Trees close along both sides of the line, two deep, where a run has only just been cut or never was.
+    void hem(double x0, double x1, double apart = 3.6) {
+        int i = 0;
+        for (double x = x0; x < x1; x += apart, ++i)
+            for (int out : {-1, 1}) for (int row : {0, 1}) {
+                const double u = std::sin(12.9 * i + 5.3 * out + 7.7 * row), at = x + (wild.edge > 0 ? 2.2 : 1.3) * u, back = cove(at, out);
+                const double y = line(at) + out * (half(at) + back + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + out + 3 * row));
+                if (islandAt(at, back + 1.4 + 2.6 * row, out) < 0) continue;
+                if (wild.edge > 0 && std::sin(at / 7.3 + 2 * out + wild.luck) + std::sin(at / 3.1 + 5 * out) < -0.9) continue;  // a gap in the hedge
+                bool open = std::fabs(y) < side - 3;
+                for (const Way& w : ways) open = open && !(at > w.x0 - 2 && at < w.x1 + 4 && std::fabs(y - w.line(at)) < w.half(at) + 0.8);
+                for (const Feature& f : features) open = open && !(at > f.x0 - 0.9 && at < f.x1 + 0.9 && y > f.y0 - 0.9 && y < f.y1 + 0.9);
+                for (const Ledge& e : ledges) open = open && !(std::fabs(at - e.x) < 3 && y > e.y0 && y < e.y1);
+                if (open && !(row && u > 0.5)) { tree(at, y); features.back().young = wild.edge > 0 && !row && u < 0.1; }
+            }
+    }
+
+    // A jump that lands downhill, with poles at its lip and where the landing begins. Its run up has to climb less than the hill
+    // falls, or whoever stops on it is stuck: tests/test_landings.cpp looks for that.
+    void flowJump(double lip, double y, double width, const Rise& shape, bool poled = true) {
+        jumps.push_back({lip, y, width / 2, shape});
+        if (poled) for (double x : {lip, lip + std::max(shape.gap, 0.35 * shape.back())}) for (double s : {-1.0, 1.0}) poles.push_back({x, y + s * (width / 2 + 0.7)});
+    }
 
     // Park pieces. x is the lip of a jump or the near end of a box.
     void box(double x, double y, double len, double width, double h) {

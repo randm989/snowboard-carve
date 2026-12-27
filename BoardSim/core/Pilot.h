@@ -60,6 +60,7 @@ public:
         phase_ = random() * 6.28;
         for (const Feature& f : c.features) things_.push_back(&f);
         for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
+        if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood
         std::sort(things_.begin(), things_.end(), [](const Feature* a, const Feature* b) { return a->x0 < b->x0; });
         for (const Feature* f : things_) longest_ = std::max(longest_, f->x1 - f->x0);
     }
@@ -250,9 +251,19 @@ private:
             const double grip = k_.lateral * (1 - 0.65 * c_.iceAt(x, lane(x)));
             wantSpeed = std::min(wantSpeed, std::sqrt(grip * g / std::max(turn, 0.005) + 2 * slow * d));
         }
+        taking_ = false;
+        // Lined up with a big jump it lets the board run: slower, it only comes down on the deck.
+        for (const Table& t : c_.tables())
+            if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
+        const Feature* kicker = nullptr;
+        if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {
+            const Feature& t = **f;
+            if (t.kind == Feature::Ramp && t.height > 0.4 && lane(t.x1) > t.y0 && lane(t.x1) < t.y1) kicker = &t;
+            else if (t.kind == Feature::Box && kicker && t.x0 < kicker->x1 + 6 && lane(t.x0) > t.y0 && lane(t.x0) < t.y1) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        }
         // Among trees it slows down with how many stand in the way ahead.
         int trees = 0;
-        taking_ = false;
         for (auto f = std::lower_bound(things_.begin(), things_.end(), x_ + 1, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 30; ++f) {
             const Feature& t = **f;
             if (t.kind == Feature::Trunk) trees += std::fabs(t.y0 - y_) < 10;
@@ -326,7 +337,7 @@ private:
         if (braking_) {
             // The side that also bends the way it wants to go. Change sides only for a real reason: at speed, one that
             // is still there further ahead. Following every swing of its own path, it would never get the board across.
-            if (bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
+            if (!(halt && v_ < 9) && bend_ * side_ < -0.0135 && (v_ < 11 || ride(shift_, 1, 4).bend * side_ < -0.005) && room_[side_ < 0]) side_ = -side_;
             const double k = clamp(across_ * side_ / 0.6, 0, 1);
             if (across_ * side_ > -0.1) {
                 edge = side_ * (0.177 + (tilt - 0.177) * k);

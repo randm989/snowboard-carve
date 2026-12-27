@@ -7,11 +7,11 @@ public class SnowboardCarve : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		bUseUnity = false; // a handful of small files
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "SignalProcessing", "RenderCore", "RHI", "MediaAssets", "Sockets", "Networking", "Slate", "SlateCore" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "DeveloperSettings", "ProceduralMeshComponent", "MeshDescription", "StaticMeshDescription", "AudioMixer", "SignalProcessing", "ImageCore", "RenderCore", "RHI", "MediaAssets", "Sockets", "Networking", "Slate", "SlateCore" });
 
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
-			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib" }); // the PS5 controller
+			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib", "xinput.lib" }); // PS5 and Xbox controllers
 			PrivateDependencyModuleNames.Add("SteamShared"); // riding with friends
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}

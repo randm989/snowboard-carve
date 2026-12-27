@@ -7,6 +7,7 @@ namespace board::levels_ {
 inline Layout fallingLeaf() {
     Layout l;
     l.length = 226;
+    l.wild = {7, 0.35, 0.3, 2};
     l.startY = 10;
     // Under about 8 degrees a sideways board stops; the shelves are just short of that.
     l.pitch = {{0, 7}, {8, 7}, {22, 12}, {50, 12}, {58, 7.5}, {64, 7.5}, {74, 12}, {98, 12}, {115, 7.5}, {123, 7.5}, {134, 14}, {202, 14}, {213, 7}, {226, 7}};
@@ -17,7 +18,11 @@ inline Layout fallingLeaf() {
     l.woods = 0.8;
     // A thicket below each opening, where the hill would take a rider who only points down it.
     const auto thicket = [&](double x, double side) {
-        for (int i = 0; i < 24; ++i) l.tree(x + 3 * (i % 3), l.line(x) + side * (l.half(x) + 2 + 0.6 * i));
+        for (int i = 0; i < 26; ++i) {
+            const double u = std::sin(7.1 * i + x), v = std::sin(3.3 * i + 2 * x), out = 2 + 0.62 * i;
+            l.tree(x + 3 * (i % 3) + 1.4 * u + 0.35 * out * v, l.line(x) + side * (l.half(x) + out + 0.8 * v));
+            l.features.back().young = i < 5 || u > 0.6;
+        }
     };
     thicket(56, 1); thicket(108, -1); thicket(158, 1); thicket(187, -1); thicket(211, 1);
     for (double x : {14.0, 66.0, 122.0}) l.gate(x);
@@ -25,6 +30,7 @@ inline Layout fallingLeaf() {
                   {14, "Side-slip", "Stand on the uphill edge. Ease off to slide, press it to slow.", "Stay sideways. Ease off to slide, hold it to slow."},
                   {64, "Drift right", "Same edge. Point the right end of the board slightly downhill.", "Ease off a little and drift to the right."},
                   {120, "Falling leaf", "Same edge. Point one end slightly downhill, then the other.", "Drift one way, then the other."}};
+    l.sights = {{Sight::Icefall, 88, -27, 0, 1}};  // looks across the hill at whoever drifts toward it
     return l;
 }
 

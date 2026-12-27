@@ -40,7 +40,7 @@ public:
     Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
 
     // How loud each was since the last hush(), 0 to 1.
-    enum Sound { Flutter, Flump, Call, Bang, SoundCount };
+    enum Sound { Flutter, Flump, Call, Bang, Crack, SoundCount };
     double heard[SoundCount] = {};
     void hush() { for (double& h : heard) h = 0; }
 
@@ -120,6 +120,7 @@ public:
         banged_ = 0;
         if (blasts) std::swap(banged_, blasts->bang);
         heard[Bang] = std::max(heard[Bang], banged_);
+        if (blasts) { heard[Crack] = std::max(heard[Crack], blasts->snaps.crack); blasts->snaps.crack = 0; }
         for (Flock& f : flocks_) moveFlock(f, snow, dt);
         shed(snow, dt);
         startRoller(dt);
@@ -129,7 +130,8 @@ public:
         blow(snow, dt);
         passThings();
         layTrails(snow, dt);
-        puff(s, snow, dt);
+        if (!course.cabin.inside) puff(s, snow, dt);  // close to the camera in there, it would hide their face
+        rush(s, snow, dt);
         call(dt);
     }
 
@@ -158,6 +160,7 @@ public:
             drawBear(b, snow);
         }
         if (blasts) drawBlasts();
+        drawSlide();
         drawPassengers(liftSeconds);
         drawSmoke();
     }
@@ -259,6 +262,7 @@ private:
     std::unordered_map<int64_t, std::vector<Fir>> squares_;  // on the mountain the trees come from Mountain.h
     std::vector<Flock> flocks_;
     std::vector<Lump> lumps_;
+    std::array<std::vector<Shape::Vertex>, 3> billows_;
     std::vector<Trail> trails_;
     Hare hare_;
     std::vector<Bear> bears_;
@@ -272,7 +276,7 @@ private:
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
-    double shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    double rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -819,8 +823,8 @@ private:
     }
 
     // ---------- bears ----------
-    // Not where people learn, nor among the park's metal and gates.
-    bool hasBears() const { return course.id != CourseId::BunnyHill && course.id != CourseId::FallingLeaf && course.id != CourseId::Park && course.id != CourseId::BigPark && course.id != CourseId::BoarderCross; }
+    // Not where people learn, nor among the park's metal and gates, nor above the trees.
+    bool hasBears() const { return !course.treeless() && course.id != CourseId::BunnyHill && course.id != CourseId::FallingLeaf && course.id != CourseId::Park && course.id != CourseId::BigPark && course.id != CourseId::BoarderCross; }
     bool wild(double x, double y) const {
         if (!clear(x, y) || length(fall(x, y)) > 0.75) return false;
         return course.mountain ? course.mountain->groomed(x, y) < 0.05 : std::fabs(y - course.trackCentre(x)) > 7;
@@ -1044,7 +1048,7 @@ private:
             return true;
         };
         // Where families go. The snowman looks up the hill, at whoever is coming.
-        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay) {
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay || course.id == CourseId::Sidewinder) {
             for (int i = 0; i < 12; ++i) {
                 const double x = course.length * (0.14 + 0.3 * luck(20 + i));
                 if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;
@@ -1056,7 +1060,7 @@ private:
                 break;
             }
         }
-        if (course.id == CourseId::LongCarve || course.id == CourseId::TreeRun || course.id == CourseId::Frost || course.id == CourseId::FallingLeaf)
+        if (course.id == CourseId::LongCarve || course.id == CourseId::TreeRun || course.id == CourseId::FallingLeaf)
             for (int i = 0; i < 12; ++i) if (put(Left::Mitten, course.length * (0.3 + 0.4 * luck(60 + i)), 6 + 5 * luck(80 + i), 1)) break;
     }
     // Somebody lay down here and waved their arms and legs. The feet are toward yaw.
@@ -1090,6 +1094,26 @@ private:
                 dropLump(t.pos + Vec3{random(-0.3, 0.3), random(-0.3, 0.3), up}, way_ * (speed_ * random(0.35, 1.05)) + Vec3{random(-1.8, 1.8), random(-1.8, 1.8), random(0.5, 3.2)}, random(0.05, 0.15), 0);
             }
             hear(Flump, t.pos, 1, 14);
+        }
+    }
+
+    // ---------- the avalanche ----------
+    // Fine snow that an avalanche blows ahead of itself, past the rider and on.
+    void rush(const State& s, Snow& snow, double dt) {
+        const Slide& a = course.slide;
+        // Spray along its edge, wherever somebody may see it.
+        if (a.on && a.power > 0.3) for (sprayWait_ += 85 * a.power * clamp(a.speed / 6, 0, 1) * dt; sprayWait_ >= 1; sprayWait_ -= 1) {
+            const double half = Slide::lane(course.trackHalf(std::max(0.0, a.front))), side = chance(int(a.clock * 977), 1, 71) < 0.5 ? -1 : 1, aside = side * (half + random(1, 12)), tip = a.at(aside, half);
+            const double x = a.watched ? tip + random(-3, 1) : random(std::max(a.front, s.pos.x - 6), std::max(s.pos.x, tip + 1));
+            if (x > tip + 1.5 || x < 0) continue;
+            const double y = course.trackCentre(x) + aside;
+            snow.plume({x, y, ground(x, y) + random(0.5, 2.5)}, {a.speed * 0.8 + random(0, 5), -side * random(0, 3), random(2, 6)}, 0.006);
+        }
+        const double gap = s.pos.x - a.front, much = a.on ? a.power * clamp(1 - (gap - 6) / 40, 0, 1) : 0;
+        if (much <= 0) return;
+        for (rushWait_ += 60 * much * dt; rushWait_ >= 1; rushWait_ -= 1) {
+            const Vec3 at = s.pos + Vec3{random(-9, 3), random(-9, 9), random(0.3, 4)};
+            snow.sift(at, {s.vel.x * 0.9 + random(6, 13), s.vel.y * 0.9 + random(-2, 2), random(-1, 1.5)}, random(1e-5, 6e-5));
         }
     }
 
@@ -1198,11 +1222,17 @@ private:
         face(a, b, c, n, tone);
         face(a, b, c, n * -1, tone);
     }
+    // How finely a lump thrown up by a blast is worth drawing, by how large it is in the picture, or -1 for not at all. There are hundreds,
+    // and all of them go to the graphics chip anew for each picture.
+    int fineness(const Vec3& at, double radius) const {
+        const double looks = radius / std::max(1.0, length(at - rider_));
+        return looks > 0.030 ? 2 : looks > 0.010 ? 1 : looks > 0.002 ? 0 : -1;
+    }
     // A round body along f with u up. `rough` other than 0 breaks it up like a lump of snow.
     void blob(const Vec3& at, const Vec3& f, const Vec3& u, const Vec3& half, double above, double below, int rough = 0, int fine = 1) {
         const Vec3 r = cross(u, f);
         const size_t first = mesh.vertices.size();
-        const int around = 6 * fine, rings = 4 * fine;
+        const int around = fine > 0 ? 6 * fine : 5, rings = fine > 0 ? 4 * fine : 3;
         const auto point = [&](int k, int i) {
             const double a = k * pi / rings, b = (i % around + (k % 2) * 0.5) * 2 * pi / around;
             const double s = rough ? 0.78 + 0.4 * chance(rough, k, k == 0 || k == rings ? 0 : i % around) : 1;
@@ -1221,6 +1251,29 @@ private:
             Vec3 n = f * (dot(d, f) / (half.x * half.x)) + r * (dot(d, r) / (half.y * half.y)) + u * (dot(d, u) / (half.z * half.z));
             n = n * (1 / std::max(1e-9, length(n)));
             v.nx = float(n.x); v.ny = float(n.y); v.nz = float(n.z);
+        }
+    }
+
+    // A ball of an avalanche's cloud: round, like the billows of a painted cloud, and not broken like a lump. White on top
+    // whichever way the sun is, or it would be lost against the paper, and grey below, darker than the paper, or it would look
+    // like a hole in the picture. There are hundreds in every picture, so each is a copy of one that is worked out once.
+    void billow(const Vec3& at, double radius, double turn, int fine) {
+        std::vector<Shape::Vertex>& made = billows_[size_t(fine)];
+        if (made.empty()) {
+            const size_t first = mesh.vertices.size();
+            blob({0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 1.05, 0.85}, 1, 1, 0, fine);
+            made.assign(mesh.vertices.begin() + long(first), mesh.vertices.end());
+            for (Shape::Vertex& v : made) v.tone = float(0.66 + 0.34 * clamp((v.nz + 0.45) / 0.5, 0, 1));
+            mesh.vertices.resize(first);
+            mesh.indices.resize(mesh.indices.size() - made.size());
+        }
+        const float c = float(std::cos(turn)), s = float(std::sin(turn)), r = float(radius), x = float(at.x), y = float(at.y), z = float(at.z);
+        const float sx = float(toSun_.x), sy = float(toSun_.y), sz = float(toSun_.z);
+        for (const Shape::Vertex& v : made) {
+            const float up = 1.3f * std::max(0.0f, std::min(1.0f, 0.5f + 1.1f * v.nz));
+            const float nx = c * v.nx - s * v.ny + up * sx, ny = s * v.nx + c * v.ny + up * sy, nz = v.nz + up * sz, k = 1 / std::sqrt(std::max(1e-9f, nx * nx + ny * ny + nz * nz));
+            mesh.indices.push_back(unsigned(mesh.vertices.size()));
+            mesh.vertices.push_back({x + r * (c * v.x - s * v.y), y + r * (s * v.x + c * v.y), z + r * v.z, nx * k, ny * k, nz * k, v.tone});
         }
     }
 
@@ -1497,11 +1550,14 @@ private:
             if (away(c.x, c.y, rider_) > 150) continue;
             if (course.blown(i)) {
                 for (const Blasts::Lump& l : blasts->litter(i)) {
+                    const int fine = std::min(1, fineness(l.pos, l.radius));
+                    if (fine < 0) continue;
                     const double turn = l.look * 0.7;
-                    blob(l.pos, {std::cos(turn), std::sin(turn), 0}, {0, 0, 1}, {l.radius, l.radius * 0.8, l.radius * 0.65}, l.black ? 0.12 : 0.93, l.black ? 0.05 : 0.80, l.look);
+                    blob(l.pos, {std::cos(turn), std::sin(turn), 0}, {0, 0, 1}, {l.radius, l.radius * 0.8, l.radius * 0.65}, l.black ? 0.12 : 0.93, l.black ? 0.05 : 0.80, l.look, fine);
                 }
                 continue;
             }
+            if (c.hangs) continue;  // nobody put it there
             const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
             const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
             for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);
@@ -1521,10 +1577,39 @@ private:
                 blob(tip + up * (0.25 + 0.05 * std::sin(9 * clock_)), {1, 0, 0}, up, {0.09, 0.09, 0.16}, 0.45, 0.4, 11);  // its smoke
             }
         }
-        for (const Blasts::Puff& p : blasts->puffs) if (const double r = p.size(); r > 0.03) blob(p.pos, {1, 0, 0}, {0, 0, 1}, {r, r, r * 0.92}, 0.95, 0.70, p.look, 2);
+        for (const Blasts::Puff& p : blasts->puffs) if (const double r = p.size(); r > 0.03) blob(p.pos, {1, 0, 0}, {0, 0, 1}, {r, r, r * 0.92}, 0.95, 0.70, p.look, std::max(0, fineness(p.pos, r)));
         for (const Blasts::Block& b : blasts->blocks) {
+            const int fine = fineness(b.pos, b.radius);
+            if (fine < 0) continue;
             const Vec3 f{std::cos(b.turn), 0.3 * std::sin(b.turn), std::sin(b.turn)}, along = f * (1 / length(f)), u = cross(Vec3{0, 1, 0}, along);
-            blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, 2);
+            blob(b.pos, along, u * (1 / length(u)), {b.radius, b.radius * 0.8, b.radius * 0.7}, 0.93, 0.80, b.look, fine);
+        }
+    }
+
+    // The avalanche: a wall of rolling cloud from side to side, with broken trees in it. Behind a rider who looks down the hill
+    // only what may come past them is drawn.
+    void drawSlide() {
+        const Slide& a = course.slide;
+        if (!a.on) return;
+        const double from = a.watched ? -1e9 : rider_.x - 16, wide = course.halfWidth + 16;
+        const Vec3 up{0, 0, 1};
+        a.balls(wide, from, [&](double) { return course.trackHalf(std::max(0.0, a.front)); }, [&](const Slide::Ball& b) {
+            const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
+            const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
+            const double low = clamp(off / 5, 0.6, 1), r = b.radius * low, looks = b.radius / std::max(1.0, off);  // not a wall in front of the rider's face
+            billow({b.x, y, ground(b.x, y) + b.high * low}, r, turn, looks > 0.075 ? 2 : looks > 0.03 ? 1 : 0);
+        });
+        for (int i = 0; i < 26; ++i) {  // trunks it has taken along
+            const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
+            const int again = int(std::floor(turn)) & 255;
+            const double aside = wide * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
+            if (std::fabs(aside) < half + 3) continue;
+            const double x = a.edge(aside, half) + 1.5 - 6 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
+            if (x < from || a.power < 0.4) continue;
+            const double spin = 5 * age + 6 * chance(i, again, 63);
+            const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 5 * std::sin(pi * age)};
+            const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
+            limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
         }
     }
 

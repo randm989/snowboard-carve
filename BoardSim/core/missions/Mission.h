@@ -22,6 +22,9 @@ struct Cast {
         Leads,    // the same, but goes easy when the player drops back
         Follows,  // in the player's track, as fast as they dare
         Waits,    // sits in the snow
+        Teaches,  // a school's teacher: a little ahead, and waits there for whoever is slower
+        Learns,   // the player's partner: beside them, taught the same things. With `secret` nobody sees their name
+        Joins,    // the rest of a class: down at their own speed, and waits at the bottom
     };
     const char* name = "";
     Does does = Rides;
@@ -33,6 +36,8 @@ struct Cast {
     bool secret = false;          // no name over them until they are found
     Manner manner = Manner::Mellow;  // how they talk, and which of the two voices it is. Their looks come from the name,
     int voice = 0;                   // so the same name is the same person in every mission and after every restart
+    double lead = 0;                 // on an outing, m they like to be ahead of the slower of the two
+    bool twos = false;               // moves on twos whatever everybody else does
 };
 
 struct Mission {
@@ -57,6 +62,39 @@ struct Mission {
     std::vector<Cast> cast;
     struct Tracks { int who; const char* line; double from, to; };
     std::vector<Tracks> tracks;   // already in the snow, in order, by somebody who came this way
+
+    // A class (School.h): everybody rides down as often as it takes until the player and whoever Learns know it all, and meets
+    // at the bottom. Nothing below has to be set for that.
+    bool school = false;
+    double lift = 0;              // begins in a chair, this many metres before the top, beside whoever Learns
+    bool story = false;           // part of the campaign
+    int ones = 0;                 // how people move: 0 as the player has it in Settings, 1 everybody on ones, 2 everybody on twos
+
+    // A run with a group: nobody is hurried. They ride a little ahead of whoever is slower, the player or the one who Learns,
+    // each by their own `lead`, and pull over at the next of `stops` until both are near. It ends with the two of them coming in
+    // to where the others stand, which the mission rides itself: the snow heaves up under them, both go down, and only they
+    // have seen it (see Missions::play). Its scene after should be live.
+    bool outing = false;
+    // An outing that finds the cabin of its course: the ride stops there for its scene amid (AtCabin.h) and goes on from there,
+    // without whoever Teaches, who got away from them in the trees and waits at the end.
+    bool finds = false;
+    // What its live scenes can ask of it, with a line `act <word>`, and what they can wait for, with `wait <word>`: the first of
+    // `cues` is MissionView::cue at 1, and so on. Whatever carries them out is in Missions.h.
+    std::vector<const char*> acts, cues;
+    std::vector<double> stops;    // m down the run, where trails part or there is something to see
+
+    // An avalanche comes down behind the player (Slide.h), and whoever it catches has lost. It is never far off and never quite
+    // there: it goes at its own `pace`, less when it is closer than `close` and more when it is further off. The rest of the
+    // cast ride a little ahead by their own `lead`.
+    struct Avalanche {
+        double head = 0;            // m that it is behind at the start. 0 is no avalanche
+        double pace = 10;           // m/s in the ride's own time, for somebody who has all the controls
+        double close = 32;          // m
+        double soft = 0.62, middling = 0.82;  // of that, on Beginner and on Medium
+        double breaks = 0;          // where the snow comes loose, m down the run, in a scene that shows it
+        int thrower = -1;           // who of the cast throws the gem there, with `act throw`
+        Vec3 into;                  // and where it goes: m down the run from them, to the right, and up
+    } avalanche;
 
     // What it takes. Whatever is set has to be done, or not to happen.
     Spot to;                      // get here; `at` 0 is the end of the level. On a chase it is where they get away

@@ -83,6 +83,7 @@ public:
     int best[Count] = {};      // most stars so far; 0 not passed yet. The host may keep these
 
     static const char* titleOf(int i) { return plan(i).title; }
+    static CourseId courseOf(int i) { return plan(i).course; }
     static const char* teaches(int i) { return plan(i).teaches; }
     static Rating ratingOf(int i) {
         switch (i) {
@@ -125,7 +126,7 @@ public:
         at.course = p.course;
         at.steepness = p.steepness;
         at.x = p.x;
-        at.y = p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
+        at.y = levelOf(p.course).layout().route(p.x) + p.y * (goofy && id_ != Trees ? -1 : 1);  // the trees stand where they stand
         at.speed = ridePace * p.speed * (1 - 0.1 * easier());
         if (p.across) at.heading = {0, sideOf(p.step[0].side), 0};
         return at;
@@ -154,7 +155,7 @@ public:
         remember(s, dt);
         if (id_ == Hop) followJump(s, dt);
         time_ += dt;
-        if (!placed_) { from_ = s.pos; placed_ = true; }
+        if (!placed_) { from_ = s.pos; lane_ = levelOf(p.course).layout().route(p.x); placed_ = true; }
 
         if (s.fall != Fall::None) {
             if (id_ == GetUp) { lying(s, dt); return; }
@@ -165,7 +166,7 @@ public:
         }
         const double down = s.pos.x - from_.x;
         if (v.speed > p.tooFast) { fail(Fault::TooFast); return; }
-        if (down > p.room || std::fabs(s.pos.y) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
+        if (down > p.room || std::fabs(s.pos.y - lane_) > Layout{}.side - 5) { fail(Fault::RanOut); return; }
         if (id_ == StopBox && down > boxFrom + boxLength) { fail(Fault::RanOut); return; }
 
         // How this moment counts.
@@ -199,7 +200,7 @@ public:
         speak(*step);
     }
 
-private:
+protected:  // School.h teaches with the same eyes and words
     // How long advice waits and stays, in seconds. Longer is easier to read but comes too late to
     // help; these were picked by comparing how many simulated beginners get through each lesson.
     static constexpr double settling = 0.8;   // the opening words stand alone at first
@@ -279,7 +280,11 @@ private:
                  : !sideways(v) ? "Bring the board across: {turn} with your {edge} pressed." : v.edge < 0.3 ? "More weight on your {edge}." : v.lean < v.balanced - 0.1 ? "Lean against the pull: {lean}." : nullptr; };
         static const auto halt = [](const Seen& v) { return sideways(v) && v.speed < 0.5 ? 1.0 : 0.0; };
         static const auto carve = [](const Seen& v) { return v.edge > 0.12 && v.skid < 0.4 && v.turning > 0.03 && v.speed > 1.5 ? 1.0 : 0.0; };
+        // Round as far as it goes, or with no speed left to turn with. More of the same can't help then.
+        static const auto spent = [](const Seen& v) -> const char* {
+            return v.uphill && (v.over || v.across > (v.speed <= 2 ? 0.8 : 1.25)) ? "You're all the way across. Stay light on your {edge} and point it back downhill: {back}." : nullptr; };
         static const auto carveFix = [](const Seen& v) -> const char* {
+            if (const char* first = spent(v)) return first;
             return v.edge < 0 ? "Wrong edge. Press your {edge}."
                  : v.skid >= 0.4 ? "Edge washed out. Ease off and let the board point where it's going."
                  : v.edge < 0.12 ? "More weight on your {edge}." : v.speed <= 1.5 ? "Too slow to hold an edge. Let it run." : v.turning <= 0.03 ? "More weight on your {edge}. It's barely turning." : nullptr; };
@@ -305,6 +310,7 @@ private:
         static const auto releaseFix = [](const Seen& v) -> const char* { return v.edge > 0.2 ? "Lighter on your {edge} and the nose will drop." : v.across >= 0.6 ? "Stay light on your {edge} and gently {back}. Flat base sideways will catch an edge." : calm(v) ? nullptr : "Now go flat, and stand up straight."; };
         static const auto deep = [](const Seen& v) { return v.edge > 0.42 && v.skid < 0.4 && v.speed > 2 ? 1.0 : 0.0; };
         static const auto deepFix = [](const Seen& v) -> const char* {
+            if (v.speed <= 2) if (const char* first = spent(v)) return first;  // at speed a deep turn is round soon anyway
             return v.skid >= 0.4 ? "Edge washed out. Ease off and start again." : v.lean < v.balanced - 0.05 || v.lean < 0.15 ? "Lean in further: {lean}." : "Deeper. {Lean} and press your {edge} harder together."; };
         static const auto across = [](const Seen& v) { return v.uphill ? v.across / 1.05 : 0.0; };
         // Before a scrape the edge has to come loose as well, which only a light one does.
@@ -800,6 +806,8 @@ private:
             const StickLean::Way to = hand.across(way, travel_);
             return std::string("lean ") + StickLean::word(to) + " [" + (device == Device::Keyboard ? StickLean::key(to) : "left stick") + "]"; };
         const auto twist = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + keys[way > 0 ? 1 : 0] + "]"; };
+        // Always on the left stick, as the right thumb holds the jump. Said the other way round where all of it is swapped below.
+        const auto wind = [&](double way) { return std::string("twist ") + (way > 0 ? "right [" : "left [") + (device == Device::Keyboard ? way > 0 ? "D" : "A" : hand.swapped ? "right stick" : "left stick") + "]"; };
         const auto fore = [&](bool back) { 
             const StickLean::Way to = hand.along(back, travel_);
             return device == Device::Keyboard ? std::string("[") + StickLean::key(to) + "]" : std::string("[left stick] ") + StickLean::push(to); };
@@ -821,7 +829,7 @@ private:
             std::string said = word == "edge" ? foot(side) : word == "other" ? foot(-side) : word == "lean" ? lean(sideOf(side))
                              : word == "away" ? lean(-sideOf(side)) : word == "turn" ? twist(turn) : word == "far" ? twist(-backWay_)
                              : word == "sit" ? fore(true) : word == "rise" ? fore(false) : word == "front" ? front() : word == "rear" ? feet(true) : word == "hill" ? foot(hillSide_ == sideOf(Heel) ? Heel : Toe) : word == "jump" ? std::string(device == Device::Keyboard ? "[Space]" : device == Device::PlayStation ? "[Cross]" : "[A]")
-                             : word == "wind" ? twist(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
+                             : word == "wind" ? wind(sideOf(Heel)) : word == "up" ? std::string(device == Device::Keyboard ? "[R]" : device == Device::PlayStation ? "[Circle]" : "[B]") : twist(backWay_);
             if (capital) said[0] = char(said[0] - 32);
             out += said;
             if (!*c) break;
@@ -837,6 +845,7 @@ private:
     double done_ = 0, off_ = 0, time_ = 0, strainSum_ = 0, fixFor_ = 0, wrongFor_ = 0, still_ = 0, stepFor_ = 0;
     bool placed_ = false, urgent_ = false, fell_ = false, standing_ = false;
     Vec3 from_;
+    double lane_ = 0;        // the middle of the hill where it is done, y
     const char* fix_ = nullptr;
     std::string sayText_, briefText_, fixText_, resultText_, tipText_;
 };

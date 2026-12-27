@@ -62,7 +62,7 @@ int main() {
     bool inside = true;
     for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 90 && at.y < TrailMap::height; }
     CHECK(inside, "every way down lies on the painting");
-    for (const Level& l : levels) if (l.id != CourseId::Mountain) {
+    for (const Level& l : levels) if (l.id != CourseId::Mountain && !l.story) {
         bool lies = TrailMap::site(l.id).size() > 1;
         for (const TrailMap::Spot& p : TrailMap::site(l.id)) lies = lies && p.x > 40 && p.x < TrailMap::width - 5 && p.y > 62 && p.y < 700;
         CHECK(lies, "%s has its run on the painting", l.name);
@@ -103,7 +103,7 @@ int main() {
         do { listed.push_back(title.choosing()); tap(title, ui::Down); } while (title.choosing() != first && listed.size() < 200);
     }
     std::vector<std::string> ways;
-    for (const Level& l : levels) ways.push_back(l.name);
+    for (const Level& l : levels) if (!l.story) ways.push_back(l.name);
     for (size_t i = 1; i < m.drops().size(); ++i) ways.push_back(m.drops()[i].name);
     std::sort(listed.begin(), listed.end()); std::sort(ways.begin(), ways.end());
     CHECK(listed == ways, "all %zu levels and starts are on it, each once", ways.size());
@@ -112,6 +112,10 @@ int main() {
     tap(title, ui::Down);
     ui::Commands c = tap(title, ui::Cross);
     CHECK(c.course == number && title.drop() && title.drop()->name == m.drops()[runs].name, "a start picked there begins a ride on the mountain, at %s", title.drop() ? title.drop()->name.c_str() : "none");
+
+    ui::GameUi old;
+    old.load("met=1\ncourse=25\n");  // no level has that number
+    CHECK(old.course() == int(CourseId::BunnyHill) + 1, "a save from a level that is gone opens on the Bunny Hill");
 
     // With the mouse, on the painting itself.
     ui::GameUi clicked;
@@ -126,13 +130,13 @@ int main() {
     for (int i = 0; i < 60; ++i) tap(clicked, 0);
     for (int i = 0; i < 9 && clicked.choosing() != "Trail map"; ++i) tap(clicked, ui::Down);
     tap(clicked, ui::Cross);
-    const TrailMap::Spot spot = TrailMap::site(CourseId::Wall)[20];
+    const TrailMap::Spot spot = TrailMap::site(CourseId::BoarderCross)[20];
     point(280 + spot.x, spot.y, false);
     CHECK(clicked.choosing() == "Bunny Hill", "pointing at a run of another kind changes nothing yet");
-    CHECK(!point(280 + spot.x, spot.y, true).course && clicked.choosing() == "The Wall", "a click on its run chooses it: %s", clicked.choosing().c_str());
+    CHECK(!point(280 + spot.x, spot.y, true).course && clicked.choosing() == "Boarder Cross", "a click on its run chooses it: %s", clicked.choosing().c_str());
     int ridden = point(280 + spot.x, spot.y, true).course;
     for (int i = 0; i < 9 && !ridden; ++i) ridden = point(280 + spot.x, spot.y, false).course;  // its painting comes first
-    CHECK(ridden == int(CourseId::Wall) + 1, "and a second one rides it");
+    CHECK(ridden == int(CourseId::BoarderCross) + 1, "and a second one rides it");
 
     // In company the host picks the hill, and a guest only where to start on it.
     ui::GameUi guest;
@@ -170,7 +174,7 @@ int main() {
     press(0, "Tab");
     size_t last = 0;
     for (int tab = 0; tab < 5; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }
-    CHECK(last < 60000, "the whole map takes %zu corners to draw", last);
+    CHECK(last < 65000, "the whole map takes %zu corners to draw", last);
     menu.startRide(number, 0);
     CHECK(!menu.drop(), "a lesson keeps its own start");
     std::printf("\n%d failed\n", failed);

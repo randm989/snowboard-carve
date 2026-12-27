@@ -83,6 +83,20 @@ int main() {
         CHECK(Models::give(i, d.data(), d.size()), "%s can be used", Models::files[i]);
     }
     std::printf("      %d of %d models are here\n", found, Models::count);
+    for (int w = 0; w < rider::Person::WhoCount; ++w) {
+        const rider::Person* who = rider::Person::of(w);
+        if (!who) continue;
+        double through = -1;  // how far the boot comes out through its strap
+        for (const auto& k : who->level[0].corners) {
+            const int e = k.y > 0.025 && k.y < 0.055 ? 0 : k.y >= 0.06 && k.y < 0.09 ? 1 : -1;
+            if (k.part != rider::Person::Boot || k.z > 0.28 || e < 0) continue;
+            for (int i = 0; i < 5; ++i) {
+                const double *p = who->boot.strap[e][i], *q = who->boot.strap[e][i + 1], x = q[0] - p[0], z = q[1] - p[1];
+                through = std::max(through, ((std::fabs(k.x) - 0.26 - p[0]) * -z + (k.z - p[1]) * x) / std::hypot(x, z));
+            }
+        }
+        CHECK(through < 0 && through > -0.02, "the strap goes round the boot of model %d, %.1f mm off it", w, -1000 * through);
+    }
     Course c(CourseId::TreeRun);
     Scenery s(c);
     double most = 1e9;  // the tunnel through the hollow giant: nothing in the way of a rider's head

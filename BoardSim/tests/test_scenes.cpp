@@ -24,6 +24,7 @@ struct Set {
     BoardSim me;
     Set(const std::string& key, Scene::When when) {
         for (const Mission& m : board::missions()) if (key == m.key) missions.play(m);
+        missions.stand(when);
         LessonStart from = missions.start();
         course = std::make_unique<Course>(from.course);
         Ground g = course->sample(from.x, from.y);
@@ -83,7 +84,9 @@ static void tell(const Scene& scene, bool aloud) {
     CHECK(wrong.empty(), "%s can be seen %s", name.c_str(), wrong.c_str());
     for (const Scene::Beat& b : scene.beats) if (b.what == Scene::Beat::Say) {
         const bool small = scene.when == Scene::During;
-        const int lines = int(ui::GameUi::speechLines(b.words, small).size()), room = ui::GameUi::speechRoom(small);
+        int lines = 0;
+        for (double width : {1280.0, 800.0, 640.0}) lines = std::max(lines, int(ui::GameUi::speechLines(b.words, small, width).size()));  // also on half a screen
+        const int room = ui::GameUi::speechRoom(small);
         if (lines > room) CHECK(false, "%s, line %d: %d lines, and there is room for %d. Make two of it", name.c_str(), b.line, lines, room);
     }
 }
@@ -117,7 +120,8 @@ static void hand(const Scene& scene, bool aloud) {
         for (; p.settling() && time < 5; time += 1.0 / 60) {
             for (owed += 2 * p.pace(); owed >= 1; owed -= 1) {
                 const Ground g = set.course->sample(set.me.s.pos.x, set.me.s.pos.y);
-                set.me.step({}, g, *set.course, 1.0 / 120);
+                set.missions.prepare(set.me.tune, set.me.s);
+                set.me.step({}, g, *set.course, set.missions.slow() / 120);
                 set.riders->step(set.me.s, set.me.tune, g, snow, 1.0 / 120);
                 set.missions.update(set.me.s, *set.riders, *set.course, 1.0 / 120);
             }
@@ -159,7 +163,8 @@ int main(int argc, char** argv) {
              {"Rook: Hi.", "line 1: start with"}, {"scene before\nRok: Hi.", "line 2: Rok is not"}, {"scene before\nRook (sad): Hi.", "no face for sad"},
              {"scene before\nRook: Hi \xe2\x80\x94 you.", "plain ones only"}, {"scene before\nshot on=Pip\nRook: Hi.", "nobody here"}, {"scene before\nshot arround=3\nRook: Hi.", "no arround"},
              {"scene during\nRook: Hi.", "needs one of them"}, {"scene during after=3\nshot\nRook: Hi.", "has the camera"}, {"scene before\ntitle Hi", "takes any time"},
-             {"scene before\nperson Isa ahead=5 side=0\nRook: Hi.", "in the mission already"}, {"scene before\nperson Ana ahead=5 side=0\nRook: Hi.", "run into them"}, {"scene before\nwait soon\nRook: Hi.", "is no number"}, {"scene before\nRook Hi.", "neither somebody"}}) {
+             {"scene before\nperson Isa ahead=5 side=0\nRook: Hi.", "in the mission already"}, {"scene before\nperson Ana ahead=5 side=0\nRook: Hi.", "run into them"}, {"scene before\nwait soon\nRook: Hi.", "is no number"}, {"scene before\nRook Hi.", "neither somebody"},
+             {"scene before\npose Rook is=flying\nRook: Hi.", "no pose flying"}, {"scene before\npose Rok is=hips\nRook: Hi.", "nobody here"}, {"scene before\npeople still\nRook: Hi.", "held or move"}, {"scene during after=3\npose Rook is=hips\nRook: Hi.", "during a ride"}}) {
         const std::string got = mistake(text);
         CHECK(got.find(says) != std::string::npos, "a mistake is explained: %s", got.c_str());
     }
@@ -228,6 +233,45 @@ int main(int argc, char** argv) {
     CHECK(!menu.telling() && !menu.paused(), "one press skips it");
     step(200);
     CHECK(!menu.telling(), "and it does not come again");
+
+    // With recordings: the words keep up with the voice, the letters are quiet, and the next line waits for its end.
+    {
+        CHECK(scenes().find("loser-buys", Scene::During)->beats.at(0).clip() == "say_isa_7af17534", "a recording is found by the name make_voices.py gives it (%s)", scenes().find("loser-buys", Scene::During)->beats.at(0).clip().c_str());
+        CHECK(scenes().read("loser-buys", "scene during after=2\nRook (x): No.").size() > 0, "a mood nobody has is still a mistake");
+        Scene two;
+        two.when = Scene::During;
+        Scene::Beat first, second;
+        first.who = "Rook"; first.words = "Well, look at that. A long line, said slowly.";
+        second.who = "Isa"; second.words = "Yes.";
+        two.beats = {first, second};
+        scenes().readSpoken(first.clip() + " 6.00 " + std::string(36, '1') + std::string(36, '0') + "\nnonsense\n");
+        CHECK(scenes().recorded.size() == 1, "what can't be read of the recordings is left out");
+        ScenePlayer p;
+        p.start(two);
+        const int serial = p.spoken();
+        CHECK(p.clip() == first.clip() && p.aloud(), "the first line is heard");
+        double written = 0, next = 0, blips = 0, open = 0, shut = 0;
+        for (int i = 1; i < 1200 && p.on(); ++i) {
+            p.update(1.0 / 60);
+            const double t = i / 60.0;
+            if (p.saying() && p.saying()->who == "Rook") { blips += p.blip() > 0; (t < 2.9 ? open : shut) += p.mouthOpen() && (t < 2.9 || t > 3.1); if (p.written() && written == 0) written = t; }
+            else if (next == 0) { next = t; CHECK(p.clip().empty() && p.spoken() != serial && !p.aloud(), "a line without a recording stops the last one"); }
+        }
+        CHECK(written > 4.9 && written < 6.1, "the words are written as they are said, by %.1f s of 6", written);
+        CHECK(next > 6.1 && next < 6.6, "the next line comes when it has been said, at %.1f s", next);
+        CHECK(blips == 0 && open > 100 && shut == 0, "the mouth follows the voice");
+        p.start(two);
+        const int before = p.spoken();
+        p.stop();
+        CHECK(p.clip().empty() && p.spoken() != before, "a scene that is left falls silent");
+        two.mission = "loser-buys";
+        const std::string silent = "voices off\nscene during after=2\nRook: No.";
+        CHECK(scenes().read("loser-buys", silent).empty() && !scenes().aloud("loser-buys"), "voices off is read");
+        p.start(two);
+        CHECK(p.on() && p.clip().empty() && !p.aloud(), "and then nobody is heard, whatever is recorded");
+        p.stop();
+        CHECK(scenes().read("loser-buys", "scene lost\nvoices off").size() > 0 && scenes().aloud("loser-buys"), "it goes above the first scene, and without it they are heard again");
+    }
     scenes() = kept;
 
     std::printf(failed ? "%d failed\n" : "All good\n", failed);

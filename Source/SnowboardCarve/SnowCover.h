@@ -42,6 +42,9 @@ public:
 	/** The faint lines of other riders. Off on the open mountain, where every line is a real one. */
 	void ShowOldTracks(bool bShow);
 
+	/** Above the trees, where the ribs of the mountain are drawn by their dark and their bright side. */
+	void SetHigh(bool bHigh);
+
 	/** How far the snowcats have got, and their lamps. Null where there are none. Once a frame, after ARiders::Draw. */
 	void SetGroomer(const board::Groomer* Groomer, const FVector& Eye);
 
@@ -62,15 +65,25 @@ public:
 
 private:
 	void SendTrack();
-	void LayPatch(const board::Course& Course);
+	/** Was is where it lay before. */
+	void LayPatch(const board::Course& Course, const FIntPoint& Was);
+	void LiftPatch(const board::Course& Course);
+	void DrawSwell(const board::Course& Course);
 	void PaintSpray(const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above);
 	void FillSpray(int32 First, const FVector& Eye, const std::vector<board::Grain>& Haze, const board::Course* Above, TArray<FVector>& Points, TArray<FVector2D>& UVs, TArray<FColor>& Colors) const;
 
 	board::Snow Snow;
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
 	int32 Steps = 0; // as in the material
+	TArray<FVector> Laid; // the patch as it lies when nothing heaves
+	TArray<FColor> LaidColors;
+	FGroomedBeds LaidBeds;
+	const board::Course* LaidOn = nullptr; // only to tell whether it is the same one
+	int32 LaidAfter = 0; // blasts
+	bool bHeaved = false;
 
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Patch;
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Swell;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Spray;
 	UPROPERTY() TObjectPtr<UTexture2D> Track;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Broad;

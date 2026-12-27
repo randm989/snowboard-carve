@@ -9,6 +9,7 @@ namespace board::levels_ {
 inline Layout powder() {
     Layout l;
     l.length = 610;
+    l.wild = {13, 1.0, 0.8, 6.3};
     l.pitch = {{0, 9}, {50, 13}, {220, 15}, {380, 17}, {490, 18}, {560, 13}, {610, 9}};
     l.line = {{0, 0}, {165, 0}, {246, 13}, {315, 0}};
     l.half = {{0, 15}, {165, 15}, {240, 10.5}, {300, 15}, {350, 26}};
@@ -21,14 +22,14 @@ inline Layout powder() {
     const double wide = 80;
     l.patches = {{25, 590, -wide, wide, surfaces::medium, 1.0, 14}, {215, 580, -wide, wide, surfaces::deep, 0.45, 40}, {360, 570, -wide, wide, surfaces::deep, 0.70, 50}};
     // Lips to drop off, each a little higher, with a way past them on either side. The line runs over all three.
-    // They are as soft as the snow round them, or a sunk board would jump up onto them.
-    l.jump(80, 0, 6, 0.3, 7, surfaces::medium);
-    l.jump(120, 3, 6, 0.45, 9, surfaces::medium);
-    l.jump(165, 0, 7, 0.8, 9, surfaces::medium);
+    l.flowJump(80, 0, 7, {7, 0.62, 0.2, 0.21, 2}, false);
+    l.flowJump(120, 3, 9, {8, 0.85, 0.5, 0.2, 2.2}, false);
+    l.flowJump(165, 0, 9, {8.5, 0.9, 0.5, 0.16, 3}, false);
     l.mounds = {{290, -9, 14, 9, 0.7}, {325, 8, 14, 9, 0.7}, {435, -4, 16, 10, 0.9}, {495, 9, 16, 10, 0.8}};
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
                   {195, "Knee deep", "Go around the trees, then sit back. Pull the left stick toward you, or hold S.", "Go around the trees, stay back, and keep your speed up."},
                   {380, "Bottomless", "Feel for the nose dipping under. Too far back just scrubs speed."}};
+    l.wander({{0, 0}, {180, 0}, {300, -56}, {450, -56}, {530, -16}, {610, 50}});
     return l;
 }
 

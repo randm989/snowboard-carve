@@ -25,7 +25,7 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
     blasts.reset(c, spent);
     Snow snow;
     BoardSim sim;
-    const Ground start = c.sample(0, 0);
+    const Ground start = c.start();
     sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2.5);
     snow.reset(start.point);
     PilotOptions o;
@@ -106,8 +106,11 @@ int main() {
     }
 
     // Riding it. `through` goes for the middle of the craters, `round` keeps off them.
-    const auto through = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && !(q.x == 226 && q.y < 0)) { double k = std::max(0.0, 1 - std::fabs(x - q.x) / 20); k = k * k * (3 - 2 * k); if (k > most) { most = k; y = q.y * k; } } return y; };
-    const auto round = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && q.x != 226) { double k = std::max(0.0, 1 - std::fabs(x - q.x) / 20), m = 1.6 * q.radius; k = k * k * (3 - 2 * k); if (k > most) { most = k; y = (std::fabs(q.y) > m ? 0 : q.y > 0 ? q.y - m : q.y + m) * k; } } return y; };
+    // Both are measured from the middle of the run, which winds.
+    const auto nigh = [](double x, const Charge& q) { const double k = std::max(0.0, 1 - std::fabs(x - q.x) / 20); return k * k * (3 - 2 * k); };
+    const auto off = [&](const Charge& q) { return q.y - c.trackCentre(q.x); };
+    const auto through = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && !(q.x == 226 && off(q) < 0)) if (const double k = nigh(x, q); k > most) { most = k; y = off(q) * k; } return c.trackCentre(x) + y; };
+    const auto round = [&](double x) { double y = 0, most = 0; for (const Charge& q : all) if (q.through <= 0 && q.x != 226) if (const double k = nigh(x, q), m = 1.6 * q.radius; k > most) { most = k; y = (std::fabs(off(q)) > m ? 0 : off(q) > 0 ? off(q) - m : off(q) + m) * k; } return c.trackCentre(x) + y; };
     constexpr int seeds = 12;
     double nearest = 1e9, least = 1e9, longest = 0;
     int good[3][2] = {};
@@ -151,7 +154,7 @@ int main() {
     one.reset(ours, true); two.reset(theirs, true);
     Snow snow;
     BoardSim sim;
-    sim.reset(ours.sample(100, 0).point, {1, 0, 0}, 10);
+    sim.reset(ours.sample(100, ours.trackCentre(100)).point, {1, 0, 0}, 10);
     snow.reset(sim.s.pos);
     for (int i = 0; i < 240; ++i) one.step(ours, sim.s, snow, 1 / 120.0);
     bool alike = one.blocks.empty() && one.bang == 0 && snow.grains.empty();

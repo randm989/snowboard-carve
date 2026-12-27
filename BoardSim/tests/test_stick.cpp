@@ -4,6 +4,7 @@
 #include "RideCamera.h"
 #include "StickLean.h"
 #include <cstdio>
+#include <utility>
 using namespace board;
 static int failed = 0;
 #define CHECK(ok, ...) do { const bool good_ = (ok); failed += !good_; std::printf(good_ ? "pass  " : "FAIL  "); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
@@ -41,6 +42,40 @@ int main() {
         const std::string usual = lessons.view().say;
         CHECK(swapped != usual && swapped == StickLean::swap(usual), "a lesson follows at once: \"%s\", then \"%s\"", swapped.c_str(), usual.c_str());
     }
+    std::printf("Winding up for a jump\n");
+    {
+        // A second of leaning, the button and the stick, then the stick held over after letting go. Seconds, with what the stick does in each part.
+        struct Ride { BoardSim b; StickLean stick; Input in; double wound = 0, moved = 0, kept = 0, air = 0, stray = 0, later = 0; };
+        const auto ride = [](double carve, double lead, double push, bool holds, bool feetRight = false) {
+            Ride r; r.b = across(0, 8); r.stick.reset({1, 0, 0}); bool up = false; double since = 0;
+            const double a = 10 / DEG;
+            for (int i = 0; i < 480; ++i) {
+                const double t = i * DT; Input hand;
+                hand.lean = t < 1 - lead ? carve : t < 1.7 || holds ? push : 0;
+                hand.jump = t >= 1 && t < 1.7;
+                if (feetRight) hand.twist = std::exchange(hand.lean, 0);  // the sticks swapped: the left one is the twist already
+                const Input was = r.in; r.in = r.stick.aim(hand, r.b.s, wide, DT);
+                if (t >= 1 && t < 1.7) { if (hand.jump && t > 1 + DT) r.moved = std::max(r.moved, std::fabs(r.in.lean - was.lean)); r.kept = r.in.lean; }
+                Ground g; g.normal = {std::sin(a), 0, std::cos(a)}; g.point = {r.b.s.pos.x, r.b.s.pos.y, -std::tan(a) * r.b.s.pos.x};
+                r.b.step(r.in, g, DT);
+                r.wound = std::max(r.wound, std::fabs(r.b.s.wind));
+                if (r.b.s.airborne) up = true, r.air += DT, r.stray = std::max(r.stray, std::fabs(r.in.lean));
+                else if (up && (since += DT) > 1) { r.later = r.in.lean; break; }
+            }
+            return r;
+        };
+        const Ride plain = ride(0, 0, 1, true), early = ride(0, 0.05, 1, true), carving = ride(0.3, 0, 0.3, true), further = ride(0.3, 0, 1, false), other = ride(0.3, 0, -1, false), swapped = ride(0, 0, 1, false, true);
+        const double most = Tuning().windMost;
+        CHECK(plain.wound > 0.95 * most && plain.kept == 0, "the left stick winds up all the way (%.2f of %.2f) and leans nobody", plain.wound, most);
+        CHECK(plain.air > 0.3 && plain.stray < 0.01 && plain.b.s.fall == Fall::None, "still held over in the air, it is no lean (%.2f) and the landing holds", plain.stray);
+        CHECK(plain.later > 0.8, "a second after landing it leans again (%.2f)", plain.later);
+        CHECK(early.wound > 0.9 * most && early.kept < 0.4, "pushed just before the button, it winds up all the same (%.2f), leaning %.2f", early.wound, early.kept);
+        CHECK(carving.wound < 0.01 && std::fabs(carving.kept - 0.3) < 0.02, "jumping out of a carve winds up nothing, and the lean stays (%.2f)", carving.kept);
+        CHECK(further.wound > 0.95 * most && other.wound > 0.95 * most, "out of a carve it still winds up fully, either way (%.2f, %.2f)", further.wound, other.wound);
+        CHECK(std::fabs(further.kept - 0.3) < 0.02 && std::fabs(other.kept - 0.3) < 0.02 && std::max(further.moved, other.moved) < 0.02, "and the lean doesn't move meanwhile (%.2f, %.2f)", further.kept, other.kept);
+        CHECK(swapped.wound > 0.95 * most, "with the sticks swapped the left one winds up too (%.2f)", swapped.wound);
+    }
+
     std::printf("Where the stick points\n");
     for (int travel : {1, -1}) for (double turned : {-90.0, 90.0}) {
         BoardSim b = across(turned / DEG); b.s.travel = travel;

@@ -37,13 +37,13 @@ int main() {
     { Run over = ride(CourseId::BunnyHill, 0, 11, 1.0, carve(1, 0.6)); Course c(CourseId::BunnyHill); const double held = over.snow->sink; double jump = 0; over.sim.s.fall = Fall::WashedOut;
       for (int i = 0; i < 60; ++i) { const double was = over.snow->sink; const Ground g = c.sample(over.sim.s.pos.x, over.sim.s.pos.y); over.sim.step({}, g, 1.0 / 120); over.snow->step(over.sim.s, over.sim.tune, g, c, 1.0 / 120); jump = std::max(jump, was - over.snow->sink); }
       CHECK(held > 0.03 && jump < 0.015 && over.snow->sink < 0.001, "a rider who falls comes up out of the snow smoothly: %.1f cm deep, %.1f at a step", held * 100, jump * 100); }
-    { Course c(CourseId::Powder); BoardSim b; Snow s; Ground g = c.sample(300, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); double jump = 0, least = 1, over = 0;
+    { Course c(CourseId::Powder); BoardSim b; Snow s; Ground g = c.sample(310, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); double jump = 0, least = 1, over = 0;
       const auto go = [&](double drop) { g = c.sample(b.s.pos.x, b.s.pos.y); g.point.z -= drop; const Vec3 was = b.s.pos - b.s.up * s.sink, v = b.s.vel; b.step({0, 0, 0, 0, -0.5}, g, 1.0 / 120); s.step(b.s, b.tune, g, c, 1.0 / 120);
           jump = std::max(jump, std::fabs(dot(b.s.pos - b.s.up * s.sink - was - v * (1.0 / 120), b.s.up))); };
       for (int i = 0; i < 90; ++i) go(0);
       const double deep = s.sink; jump = 0; for (int i = 0; i < 6; ++i) go(1);
       CHECK(deep > 0.08 && b.s.airborne && jump < 0.03, "a board leaving deep snow is not dropped by it: %.1f cm deep, %.1f cm at a step", deep * 100, jump * 100);
-      b.s = State(); g = c.sample(300, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); for (int i = 0; i < 90; ++i) go(0);
+      b.s = State(); g = c.sample(310, 0); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 8); s.reset(g.point); for (int i = 0; i < 90; ++i) go(0);
       b.s.fall = Fall::OverNose; rider::Animator a; for (int i = 0; i < 480; ++i) { go(0); a.update(b.s, {}, b.tune, 1.0 / 120, false, &c); a.holdBack(b.s, 1.0 / 120); rider::tumble(a, b.s, c, s, 1.0 / 120); least = std::min(least, s.sink); }
       Vec3 low; over = 1;  // whichever part of the body lies deepest: thrown over the nose, one may come to rest kneeling
       for (rider::Bone part : {rider::Pelvis, rider::Spine3, rider::Head}) {

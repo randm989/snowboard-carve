@@ -26,6 +26,25 @@ struct FGroomedBeds
 		Share.Emplace(Bed.share, Bed.groomed);
 		Along.Emplace(Bed.along, 0.0);
 	}
+	/** For filling corners in any order, by several threads: SetNum first, then Set or Copy for each. */
+	void SetNum(int32 Count)
+	{
+		Across.SetNumUninitialized(Count);
+		Share.SetNumUninitialized(Count);
+		Along.SetNumUninitialized(Count);
+	}
+	void Set(int32 Corner, double X, double Y)
+	{
+		FGroomedBeds One;
+		One.Add(X, Y);
+		Copy(Corner, One, 0);
+	}
+	void Copy(int32 Corner, const FGroomedBeds& From, int32 Old)
+	{
+		Across[Corner] = From.Across[Old];
+		Share[Corner] = From.Share[Old];
+		Along[Corner] = From.Along[Old];
+	}
 	/** The same as another corner. */
 	void Repeat(int32 Corner)
 	{

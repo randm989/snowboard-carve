@@ -2,9 +2,11 @@
 
 #include "CoreMinimal.h"
 #include "Beckon.h"
+#include "Cabin.h"
 #include "GameFramework/Actor.h"
 #include "Gusts.h"
 #include "Scenery.h"
+#include "Snaps.h"
 #include "SceneryActor.generated.h"
 
 class ASnowCover;
@@ -16,6 +18,7 @@ class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USkyLightComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture2D;
 
 /**
@@ -46,6 +49,8 @@ public:
 
 	/** Leans the trees that a gust has hit. */
 	void Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees);
+	/** Trees that fold at the trunk: board::Blasts::snaps, once a frame. */
+	void FoldTrees(const std::array<board::Snaps::Bent, board::Snaps::most>& Trees);
 	/** Folds the land round a rider at X, in metres. Call once a frame, also on courses that lie still. See BoardSim/core/Fold.h. */
 	void Bend(const board::Folding& Fold, double X, double Y);
 	/** Draws the tree at X, Y (metres) in broken strokes, by Share from 0 to 1, so that the rider behind it shows. Call once a frame. */
@@ -58,6 +63,10 @@ public:
 	void AskHours(double InHours) { AskedHours = InHours; }
 	/** For filming: this time of day and no other, on a course whose light never changes too. */
 	void HoldHours(double InHours);
+	/** The cabin of the course, its stone at At with whoever stands in its light, and whether the picture is in the room. Call once a frame. */
+	void ShowCabin(const board::Course& Course, const board::Vec3& At, double Turned, const std::vector<board::Vec4>& Near);
+	/** For RideMeasure.h: the picture without live shadows, or without ink. */
+	void ShowForMeasure(bool bShadows, bool bInk);
 	const board::Scenery& GetAround() const { return *Around; }
 	const board::ShadeMap& GetShadeMap() const { return Map; }
 	/** The clock of the chairs, once a frame. While the player sits in one they move every frame, else on twos. */
@@ -67,7 +76,7 @@ public:
 
 private:
 	void AddShapes(bool bLiveShadows);
-	void AddTrees();
+	void AddTrees(const board::Course& Course);
 	/** Christmas lights, in December by this PC's clock. -lights shows them all year and -nolights never. */
 	void HangLights(const board::Course& Course);
 	void MoveChairs();
@@ -76,6 +85,8 @@ private:
 	void Shine(const board::Daylight& To);
 	void PassTime(float DeltaSeconds);
 	UInstancedStaticMeshComponent* AddCopies(UStaticMesh* Mesh, const TArray<FTransform>& Places);
+	void AddCabin(const board::Course& Course);
+	void AddStand(const FTransform& Place);
 	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
 
 	TUniquePtr<board::Scenery> Around;
@@ -90,6 +101,8 @@ private:
 	bool bShadeOld = false; // the shade map was made for another level
 	FVector EyeWas = FVector::ZeroVector, EyeSpeed = FVector::ZeroVector; // metres
 	float ChairWait = 0.0f;
+	bool bIndoors = false;
+	double SnowClock = 0.0; // of the falling snow, which stands still where time does
 	double LiftSeconds = 0.0, LiftClock = 0.0;
 	bool bLiftRide = false;
 
@@ -106,6 +119,13 @@ private:
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chairs;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
 	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> FarTrees; // by TreePlace::kind
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CabinShapes; // the room, the outside, the boards beside the door and the stone, made when first needed
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CabinParts; // of this course, in the same order, or none
+	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stand;
+	UPROPERTY() TArray<TObjectPtr<UTexture2D>> StandPictures;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GemPaint;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StandPaint;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Strings; // of lights, one for each kind of tree, made when first needed
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Bulbs;
 	UPROPERTY() TObjectPtr<UTexture2D> Shade;

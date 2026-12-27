@@ -684,6 +684,7 @@ UProceduralMeshComponent* AMountainStream::NewMesh()
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(this);
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->ComponentTags.Add(TEXT("ground")); // for RideMeasure.h
 	Mesh->RegisterComponent();
 	Made.Add(Mesh);
 	++Did.Components;
@@ -699,6 +700,7 @@ UInstancedStaticMeshComponent* AMountainStream::NewTrees(int32 Kind)
 	Copies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	const int32 End = FMath::CeilToInt32((TreesOut + TreeCell * 1.5) * 100.0); // the far corner of the last cell
 	Copies->SetCullDistances(End, End);
+	Copies->ComponentTags.Add(TEXT("trees"));
 	Copies->RegisterComponent();
 	Made.Add(Copies);
 	++Did.Components;

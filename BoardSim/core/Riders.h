@@ -45,6 +45,7 @@ struct RidersTuning {
     double room = 5;                  // m that people try to leave beside the player's way
     double live = 30;                 // m from the camera within which shadows are cast and not laid flat
     double crowd = 1;                 // times as many people
+    double helps = 45;                // m within which somebody comes to help the player up
     double close = 50, closeBehind = 22;  // m within which people ride for real, and at most how many of them.
     int real = 10;                        // The rest glide along their line, which costs next to nothing
 };
@@ -59,15 +60,30 @@ struct Part {
     int trail = -1;        // on the mountain, the line they ride
     bool waits = false;    // sits where they are put and stays there
     bool stands = false;   // and stands there, for one who waits
+    bool eager = false;    // sets off when told to, even in front of somebody who comes down
     bool halt = false;     // stands still for now, once they have slowed down
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
+    double edge = 0;       // m to the right of the middle to pull over to, or 0. Unlike `aside` it is taken up at once
+    bool lies = false;     // stays down after a fall, and `eyes` are for whoever is down or stands
+    bool gazes = false;    // looks at `eyes`, whoever comes by
+    Vec3 eyes;
+    Vec3 faces;            // or stands with their chest that way, at once, for a scene
+    bool afoot = false;    // out of their bindings, with no board
+    int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
+    rider::Animator::Offer offer;  // takes something out of their jacket
+    rider::Animator::Still panel;  // holds a pose, in a scene
     int scarf = -1;        // from Scarves.h, or none
+    int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
+    bool helps = false;    // a friend, who comes to help the player up. Not somebody to race or to catch
+    // In the middle of a lesson (School.h) their time goes slower than everybody else's, but for the move they are learning.
+    double pace = 1;
+    enum Learns { Nothing, Edge, Lean, Twist } learns = Nothing;
     Regular self;          // who they are, from Regulars::named
 };
 
 class Riders {
 public:
-    enum class Doing { Ride, Fallen, Sit, Stand, Rise, Turn };
+    enum class Doing { Ride, Fallen, Sit, Stand, Rise, Turn, Help };
     // For voices and sounds: what just happened, and to whom. The host reads and clears them.
     struct Event {
         enum What { Fell, GotUp, Startled, PassedPlayer, PlayerPassed, SatDown, SetOff, WaitsForFriend, FriendArrived, Waved, Jumped, Landed, Bumped, WhatCount } what;
@@ -86,6 +102,7 @@ public:
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
+    bool ones = false;    // people move on ones, smoothly, and not on twos like a drawn film. The host sets it, from GameUi::ones
     double nudge = 0;     // or was brushed: how fast that tips them to the right, rad/s. The host adds it to State::leanRate and clears it
     static constexpr int player = 0;  // in trails
 
@@ -126,6 +143,7 @@ public:
         int tick = 0;                      // steps until the ground is looked at again
         std::vector<Shape::Vertex> drawn, drawnCast;  // how they looked at the last pose, for those further off
         Vec3 drawnAt, drawnHand;
+        int drawnPose = -1;
         double drawnAge = 0, left = 0;  // s since they were let go
         bool seen = false;         // in the last picture
         std::vector<float> path;  // y at each metre of x, for those who follow
@@ -160,6 +178,10 @@ public:
 
     // The player has just been put somewhere. With `alone` nobody else is about, as in a lesson.
     void reset(const State& s, bool alone = false) {
+        course.swell = {};  // a scene may have been left with the snow up
+        course.slide = {};
+        course.gem = {};
+        course.cabin.inside = false; course.cabin.real = 0;
         people_.clear();
         leaving_.clear();
         seen_.clear();
@@ -173,13 +195,16 @@ public:
         pace_ = 7;
         look_ = 0;
         me_ = s;
+        up_ = nullptr;
+        fading_ = false;
+        if (!course.fold.empty()) { tune.ahead = 1000; tune.behind = 1150; tune.farther = 900; }  // far down the run is right overhead
         if (alone) return;
         const int count = wanted();
         const bool top = s.pos.x < 25;
         if (top && !course.mountain && hardness() < 0.25) lesson(20 + 10 * random());
         for (int i = int(people_.size()); i < count; ++i) {
             if (top && i % 3 == 0) arrive(s.pos.x + random(3, 12), true);
-            else arrive(s.pos.x + 12 + 230 * std::pow((i + random()) / count, 1.7), false);  // closest together near the player
+            else arrive(s.pos.x + 12 + (course.fold.empty() ? 230 : 500) * std::pow((i + random()) / count, course.fold.empty() ? 1.7 : 1.1), false);  // closest together near the player
         }
     }
     // Somebody with a part to play, at x, y. Returns their id. Call it after reset, which sends them away again.
@@ -206,12 +231,60 @@ public:
         people_.push_back(std::move(made));
         return people_.back()->id;
     }
+    // Taken to another place on the run, riding, while nobody sees it.
+    void catchUp(int id, double x, double speed) {
+        Person* p = find(id);
+        if (!p || !p->part) return;
+        p->offset = p->offsetTo = p->part->edge != 0 ? p->part->edge : p->part->aside;
+        p->swing = 0;
+        const double y = lane(*p, x);
+        const Ground g = course.sample(x, y);
+        p->animator.resting = p->animator.glances = false;
+        p->sim.reset(g.point, onPlane({2, lane(*p, x + 2) - y, 0}, g.normal), speed);
+        p->sim.s.up = g.normal;
+        p->before = g.point;
+        p->wake = {};
+        p->doing = Doing::Ride;
+        p->down = p->leg = p->sink = 0;
+        p->since = 0.01;
+        p->wantsStop = p->flying = false;
+        steerWith(*p);
+    }
+    // Stood somewhere, facing somewhere, between two pictures of a scene.
+    void put(int id, const Vec3& at, const Vec3& faces) {
+        Person* p = find(id);
+        if (!p || !p->part) return;
+        p->part->waits = p->part->stands = true;
+        p->part->faces = faces;
+        p->sim.s.pos = at;
+        p->sim.s.heading = standing(faces, p->animator.goofy);
+        settle(*p, false);
+        p->animator.reset();  // or their scarf would come flying after them
+        p->look = 0;
+    }
+    // Which way the board, or the feet, point for a chest that faces `way`.
+    static Vec3 standing(const Vec3& way, bool goofy) { return Vec3{way.y, -way.x, 0} * ((goofy ? -1 : 1) / std::max(1e-6, flat(way))); }
+    // Gone from the hill, while nobody sees it.
+    void dismiss(int id) { people_.erase(std::remove_if(people_.begin(), people_.end(), [id](const auto& p) { return p->id == id; }), people_.end()); }
+    // Already on the way, at this speed.
+    void hurry(int id, double speed) { if (Person* p = find(id)) p->sim.s.vel = p->sim.s.heading * (speed * ridePace); }
+    // Comes to a stop within a few steps of the board, and stands there: a little of it, for one step.
+    void drawUp(int id, double dt) {
+        Person* p = find(id);
+        if (!p || !p->part || p->doing != Doing::Ride) return;
+        p->sim.s.vel = p->sim.s.vel * std::exp(-drawnUp * dt);
+        if (length(p->sim.s.vel) < 0.35 && p->sim.s.fall == Fall::None) { p->part->waits = p->part->stands = true; settle(*p, false); }
+    }
+    static constexpr double drawnUp = 1.6;  // 1/s, on top of what the edge does
+    // Somebody goes down, for a scene.
+    void trip(int id) { if (Person* p = find(id); p && p->doing == Doing::Ride && p->sim.s.fall == Fall::None) { p->sim.s.fall = Fall::OverNose; p->sim.s.vel = p->sim.s.vel * 0.7; } }
     // Whoever has that id, or null once they are gone.
     const Person* person(int id) const { for (auto& p : people_) if (p->id == id) return p.get(); return nullptr; }
     Part* partOf(int id) { Person* p = find(id); return p ? p->part.get() : nullptr; }
 
     // Back at a saved spot: the snow is as it was, and people make room.
     void restored(const State& s) {
+        endHelp();
         me_ = s;
         trails.relay();
         struck = false;
@@ -219,6 +292,43 @@ public:
         for (size_t i = 0; i < people_.size();) if (people_[i]->part) ++i; else if (flat(people_[i]->sim.s.pos - s.pos) < 6 || people_[i]->sim.s.pos.x > s.pos.x + tune.ahead) { const int who = people_[i]->who; drop(i); seen_.erase(who); } else ++i;  // and those who had to go are the first to come back
         leaving_.clear();
     }
+
+    // The player lies there and wants to get up: somebody friendly who is near turns up from just out of the picture, comes to a
+    // stop below them and pulls them onto their feet. False if nobody can, and they get up by themselves. `body` is the player's,
+    // and has to stay where it is until they are up. If true, set State::helped along with State::rising.
+    bool help(const State& s, rider::Animator& body) {
+        if (up_) endHelp();
+        if (s.fall == Fall::None || s.airborne || !body.limp || !course.paths.empty() || length(s.vel) > 4) return false;
+        std::vector<std::pair<double, Person*>> near;
+        for (auto& p : people_) {
+            const double off = flat(p->sim.s.pos - s.pos);
+            if (off > tune.helps || p->doing == Doing::Fallen || p->doing == Doing::Rise || p->sim.s.airborne || p->gone || p->teacher || p->pupil) continue;
+            if (p->part && (!p->part->helps || p->part->waits || p->part->lies)) continue;
+            // Friends first, then whoever nobody will miss from where they are.
+            near.push_back({off + (p->seen ? 25 : 0) - (p->part ? 100 : 0), p.get()});
+        }
+        std::sort(near.begin(), near.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        if (near.empty()) return false;
+        const Vec3 up = course.sample(s.pos.x, s.pos.y).normal, fall = onPlane({0, 0, -1}, up);
+        const Vec3 down = length(fall) > 0.03 ? fall * (1 / length(fall)) : onPlane({1, 0, 0}, up);
+        for (const double turn : {0.0, 0.3, -0.3}) {
+            const Vec3 toes = down * std::cos(turn) + cross(up, down) * std::sin(turn);
+            const Vec3 spot = s.pos + toes * (0.2 + between);
+            for (auto& [score, p] : near) if (wayTo(*p, s.pos, spot, toes)) {
+                if (p->seen) {  // they thin away where they were
+                    faded_ = {p->animator, p->outfit, p->sim.s, p->sink, 0};
+                    fading_ = true;
+                }
+                come(*p, toes);
+                up_ = &body;
+                body.help = {toes, false};
+                body.grip.share = 0;
+                return true;
+            }
+        }
+        return false;
+    }
+    int helping() const { return up_ ? helper_ : -1; }
 
     // Somebody stops to see whether the player is all right, and goes on after a while.
     void stopFor(int id) {
@@ -231,11 +341,20 @@ public:
     void step(const State& s, const Tuning& ride, const Ground& ground, Snow& snow, double dt) {
         me_ = s;
         trails.note(player, s, ride, ground, true);
+        if (up_ && ((s.fall == Fall::None && lets_ < 0) || (s.fall != Fall::None && !s.helped) || !find(helper_))) endHelp();
         if (groomer && s.fall == Fall::None && groomer->hit(s)) struck = true;
         if (alone_ && people_.empty()) return;
         pace_ += (length(s.vel) - pace_) * dt / 8;
         if ((look_ -= dt) <= 0) { look_ = 0.1; notice(); }
-        for (auto& p : people_) move(*p, snow, dt);
+        for (auto& p : people_) {
+            if (!p->part) { move(*p, snow, dt); continue; }
+            const Part& own = *p->part;
+            const double quick = 1 / std::max(0.05, own.pace);
+            p->sim.tune.quickEdge = own.learns == Part::Edge ? quick : 1;
+            p->sim.tune.quickLean = own.learns == Part::Lean ? quick : 1;
+            p->sim.tune.quickTwist = own.learns == Part::Twist ? quick : 1;
+            move(*p, snow, dt * own.pace);
+        }
         touch();
     }
 
@@ -243,6 +362,8 @@ public:
     // eye and way: where the camera is and which way it looks; those behind it are not drawn.
     void draw(Snow& snow, const Vec3& eye, const Vec3& way, double dt, double blend = 1) {
         clock_ += dt;
+        eye_ = eye;
+        way_ = way;
         if (!alone_ && dt > 0) populate(dt);
         if (groomer) { groomer->set(hours); groomer->update(me_, snow, dt); }
         trails.update(me_.pos, snow, day_, shade_, dt);
@@ -254,16 +375,21 @@ public:
             Person& p = *each;
             State s = p.sim.s;
             s.pos = p.before + (s.pos - p.before) * blend;
-            const Vec3 off = s.pos - eye;
+            const Vec3 off = course.fold.seen(s.pos) - eye;  // on land that folds they may be overhead
             const double away = length(off);
-            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < tune.ahead + 20;
+            const bool seen = p.seen = dot(off, way) > 0.45 * away - 4 && away < std::min(500.0, tune.ahead + 20);
             if (dt > 0 && seen) hold(p, dt);
             p.drawnAge += dt;
+            p.animator.afoot = p.part && p.part->afoot;
+            p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
+            if (p.doing == Doing::Help) lendHands(p, dt);
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
+            if (p.part) { p.animator.offer = p.part->offer; p.animator.panel = p.part->panel; }
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
-                p.animator.update(s, p.hands, p.sim.tune, dt, p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
+                p.animator.update(s, p.hands, p.sim.tune, dt * (p.part ? p.part->pace : 1), p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
             if (p.doing == Doing::Fallen) p.animator.holdBack(p.sim.s, dt);
+            if (p.doing == Doing::Help) joinHands(p, dt);
             rider::tumble(p.animator, s, course, snow, dt, p.sink, p.limbs);
             if (!seen) {
                 p.drawn.clear();
@@ -272,7 +398,22 @@ public:
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else again(p, s, away, snow);
         }
+        if (fading_) {
+            State& s = faded_.s;
+            if ((faded_.gone += dt) > 0.5) fading_ = false;
+            else {
+                s.pos = s.pos + s.vel * dt;
+                if (!s.airborne) s.pos.z = course.height(s.pos.x, s.pos.y);
+                drawGuest(faded_.body, faded_.outfit, s, faded_.sink, snow, eye, 1 - faded_.gone / 0.5);
+            }
+        }
         if (groomer) groomer->draw(mesh, cast, eye, day_.onRider(1));
+        // Those overhead only glide, and small dark figures are easy to miss, so each trails a cloud of snow.
+        if (above_ > 0 && dt > 0) for (auto& p : people_) {
+            const State& s = p->sim.s;
+            if (p->gliding && p->doing == Doing::Ride && hangs(s.pos, 20) && p->random() < 9 * dt)
+                snow.plume(s.pos + s.up * 0.3 - s.vel * 0.05, s.vel * 0.3 + s.up * p->random(1.2, 2.8) + Vec3{0, p->random(-1.5, 1.5), 0}, 0.002);
+        }
         // Whoever was let go in plain sight rides on a little and thins away.
         for (size_t i = 0; i < leaving_.size();) {
             Person& p = *leaving_[i];
@@ -303,7 +444,18 @@ private:
     std::vector<double> nearest_;
     bool alone_ = false;
     double pace_ = 7, look_ = 0, clock_ = 0, fill_ = 0;
-    int next_ = 1;
+    Vec3 eye_, way_{1, 0, 0};       // the camera in the last picture
+    // Whoever helps the player up, and their way there.
+    struct Faded { rider::Animator body; rider::Outfit outfit; State s; double sink = 0, gone = 0; } faded_;
+    bool fading_ = false;
+    rider::Animator* up_ = nullptr;  // the player's body, for as long as somebody helps
+    int helper_ = -1;
+    std::vector<Vec3> route_;        // over the snow, a point every `every`
+    Vec3 toes_, leaves_, lands_;     // down the hill from the player, the way the helper goes on, and how far the end of the route has moved
+    double ridden_ = 0, lets_ = -1, square_ = 0;  // m of it, s since they let go, and how far their shoulders are round toward the player
+    static constexpr double between = 0.77, every = 0.25;  // m between the two boards, and between points
+    static constexpr double rushes = 10.5, brakes = 12;   // m/s and m/s2
+    int next_ = 1, above_ = 0;  // above_: how many are on land that hangs over the player
     std::map<int, double> seen_;  // when each of the regulars was last here, in turns
     double turn_ = 0;
     uint32_t luck_;
@@ -333,14 +485,16 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
-        case CourseId::CatTrack: return 0.3;
+        case CourseId::CatTrack: case CourseId::Sidewinder: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
-        case CourseId::TopToBottom: case CourseId::LongWay: return 0.45;
+        case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: break;
+        case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
-        case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
-        case CourseId::Wall: return 0.75;
-        case CourseId::TreeRun: return 0.85;
+        case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
+        case CourseId::Keyhole: case CourseId::Spines: return 0.95;
+        case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -350,14 +504,17 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
+        case CourseId::Restless: n = 4; break;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::HighWire: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
-        case CourseId::Folding: n = 12; break;  // people overhead are half the fun of it
+        case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
         case CourseId::TopToBottom: n = 7; break;
-        case CourseId::LongWay: n = 9; break;
+        case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
-        case CourseId::CatTrack: case CourseId::Frost: n = 4; break;
-        case CourseId::Gully: case CourseId::Wall: n = 3; break;
+        case CourseId::CatTrack: case CourseId::Frost: case CourseId::FrozenRiver: n = 4; break;
+        case CourseId::Gully: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
         case CourseId::TreeRun: n = 1; break;
         case CourseId::Mountain: {
@@ -409,7 +566,7 @@ private:
         // In the park rock lies between the boxes, which the run follows, and the jumps: 0 is one and 12 the other.
         if (course.id == CourseId::Park) return mix(middle(p, x), 6, clamp(p.offset / 12, 0, 1));
         if (course.id == CourseId::BigPark) {  // there 12 is the boxes, until both ways meet above the pipe
-            const double t = clamp((x - 245) / 115, 0, 1);
+            const double t = clamp((x - 430) / 110, 0, 1);
             return mix(middle(p, x), mix(-10, middle(p, x), t * t * (3 - 2 * t)), clamp(p.offset / 12, 0, 1));
         }
         if (const Way* w = wayOf(p, x)) return w->line(x) + (w->carved ? 0 : clamp(p.offset, -0.4 * w->half(x), 0.4 * w->half(x)));
@@ -680,7 +837,7 @@ private:
                 p.met = true;
             } else p.met = false;
             if (p.nature.show > 0.6 && away < 25 && p.popWait > 1.5) p.popWait = 1.5 * p.random();
-            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
+            if ((p.doing == Doing::Stand || p.doing == Doing::Sit) && away < tune.curious && length(me_.vel) < 5 && p.waveTime < -12 && !(p.part && p.part->gazes) && p.random() < 0.15) { p.waveTime = 1.8; tell(Event::Waved, p); }
         }
     }
 
@@ -696,6 +853,7 @@ private:
             if ((p.wait -= dt) <= 0) { p.doing = Doing::Turn; p.wait = 0; tell(Event::GotUp, p); }
             break;
         case Doing::Turn: setOff(p, dt); break;
+        case Doing::Help: helpUp(p, snow, dt); break;
         }
     }
 
@@ -706,6 +864,7 @@ private:
         p.heart = part(p.heart + dt * 0.012);
         p.dodge -= dt;
         const double quick = p.dodge > 0 || p.aside > 0 ? 3.2 : 1.2;
+        if (p.part && p.part->edge != 0) { p.offsetTo = p.part->edge; p.swingTo = 0; }
         p.offset += clamp(p.offsetTo - p.offset, -quick * dt, quick * dt);
         if (p.aside > 0 && ((p.aside -= dt) <= 0 || std::fabs(p.offsetTo - p.offset) < 1)) { p.aside = 0; p.wantsStop = true; }
         p.swing += clamp(p.swingTo - p.swing, -(p.dodge > 0 ? 4 : 1.5) * dt, 1.5 * dt);
@@ -824,6 +983,211 @@ private:
         }
         s.pos = s.pos + s.vel * dt;
     }
+
+    // ---------- helping the player up ----------
+    // From out of the picture to a stop at `spot`, below a player who lies at `at`: the shortest way that is clear.
+    bool wayTo(const Person&, const Vec3& at, const Vec3& spot, const Vec3& toes) {
+        const auto open = [&](double x, double y, double room) {
+            if (x < 1 || !course.clear(x, y, room)) return false;
+            return course.mountain || std::fabs(y - course.trackCentre(x)) < course.trackHalf(x) + 3;
+        };
+        const Vec3 across = cross(course.sample(spot.x, spot.y).normal, toes);
+        const double gaze = std::max(0.05, length(way_));
+        std::vector<Vec3> best;
+        double least = 1e9;
+        if (!open(spot.x, spot.y, 0.6)) return false;
+        for (const double side : {1.0, -1.0}) {  // the way they are going as they stop, and on from there
+            bool room = true;
+            for (double far = 0.8; far < 3.5; far += 0.6) room = room && open(spot.x + across.x * side * far, spot.y + across.y * side * far, 0.5);
+            if (!room) continue;
+            for (const double back : {7.0, 9.0, 11.0, 13.0, 16.0, 20.0, 4.0, 1.0}) for (const double wide : {2.5, 5.0, 8.0, 11.0}) {
+                const Vec3 from = spot - toes * back - across * (side * wide);
+                const Vec3 seen = from + Vec3{0, 0, course.height(from.x, from.y) - from.z + 0.9} - eye_;
+                if (dot(seen, way_) > 0.55 * gaze * length(seen)) continue;  // in the picture, or nearly
+                const double far = std::hypot(back, wide);
+                if (far >= least) continue;
+                const Vec3 out = toes * far, in = (across * (0.95 * side) + toes * 0.2) * (1.1 * far);
+                std::vector<Vec3> way;
+                bool good = true;
+                Vec3 last = from;
+                double gone = 0, run = 0;
+                for (int i = 0; i <= 120 && good; ++i) {
+                    const double u = i / 120.0, u2 = u * u, u3 = u2 * u;
+                    const Vec3 p = from * (2 * u3 - 3 * u2 + 1) + out * (u3 - 2 * u2 + u) + spot * (3 * u2 - 2 * u3) + in * (u3 - u2);
+                    const double step = flat(p - last);
+                    run += step;
+                    last = p;
+                    if (i && (gone += step) < every && i < 120) continue;
+                    gone = 0;
+                    good = open(p.x, p.y, 0.5) && (flat(p - at) > 1.1 || flat(p - spot) < 1.0);
+                    way.push_back({p.x, p.y, 0});
+                }
+                if (good && run < least) { least = run; best = std::move(way); leaves_ = across * side; }
+            }
+        }
+        if (best.empty()) return false;
+        // Made even, so that a place in the list is a distance.
+        route_.assign(1, best[0]);
+        for (size_t i = 1; i < best.size(); ++i) {
+            Vec3 to = best[i] - route_.back();
+            while (flat(to) > every) { route_.push_back(route_.back() + to * (every / flat(to))); to = best[i] - route_.back(); }
+        }
+        route_.push_back(best.back());
+        return true;
+    }
+    void come(Person& p, const Vec3& toes) {
+        wake(p);
+        helper_ = p.id;
+        toes_ = toes;
+        ridden_ = 0;
+        lets_ = -1; square_ = 0;
+        lands_ = {};
+        const Vec3 at = route_[0], next = route_[1];
+        const Ground g = course.sample(at.x, at.y);
+        const Vec3 on = onPlane(next - at, g.normal);
+        // With the toes up the hill at the end, nose or tail first, whichever that takes.
+        const double face = p.animator.goofy ? -1 : 1;
+        const int travel = dot(cross(leaves_, course.sample(route_.back().x, route_.back().y).normal), toes_) * face > 0 ? 1 : -1;
+        p.sim.reset(g.point, on * travel, rushes * travel);
+        p.sim.s.up = g.normal;
+        p.before = g.point;
+        p.wake = {};
+        p.drawn.clear();
+        p.animator.reset();
+        p.animator.scarf = p.animator.lively = false;
+        p.animator.manner = rider::Animator::nothing();
+        p.animator.inStep = nullptr;
+        p.doing = Doing::Help;
+        p.sink = p.down = p.pop = p.scrub = p.aside = p.fright = 0;
+        p.wantsStop = p.flying = p.waited = p.home = false;
+    }
+    Vec3 routeAt(double far) const {
+        const double i = clamp(far / every, 0, double(route_.size() - 1));
+        const size_t k = std::min(size_t(i), route_.size() - 2);
+        return route_[k] + (route_[k + 1] - route_[k]) * (i - double(k));
+    }
+    void helpUp(Person& p, Snow& snow, double dt) {
+        State& s = p.sim.s;
+        if (!up_) { carryOn(p); return; }
+        const double whole = every * double(route_.size() - 1), left = whole - ridden_, face = p.animator.goofy ? -1 : 1;
+        // The end of it is wherever the player really comes to sit.
+        if (me_.fall != Fall::None && lets_ < 0) {
+            const Vec3 off = me_.pos + (up_->reaching() ? toes_ * between : toes_ * (0.2 + between)) - route_.back();
+            const Vec3 to{off.x, off.y, 0};
+            lands_ = lands_ + (to - lands_) * (1 - std::exp(-dt / 0.12));
+        }
+        const Vec3 end = cross(s.up, toes_) * (dot(cross(s.up, toes_), leaves_) > 0 ? 1.0 : -1.0);
+        double v = 0;
+        Vec3 going = end;
+        if (lets_ >= 0) {  // off along the board, out of the player's way
+            lets_ += dt;
+            v = std::min(4.5, 5 * lets_);
+            const double bend = 0.9 * smooth(lets_ / 1.0);
+            going = onPlane(end * std::cos(bend) + toes_ * std::sin(bend), s.up);
+            going = going * (1 / length(going));
+            const Vec3 at = s.pos + going * (v * dt);
+            s.pos = {at.x, at.y, 0};
+        } else {
+            v = left > 0 ? std::min(rushes, std::sqrt(2 * brakes * left)) : 0;
+            const Vec3 a = routeAt(ridden_), b = routeAt(ridden_ + 0.3);
+            ridden_ = std::min(whole, ridden_ + std::max(v, 0.15) * dt);
+            if (flat(b - a) > 0.05) going = b - a; else going = onPlane(routeAt(whole) - routeAt(whole - 0.3), s.up);
+            s.pos = routeAt(ridden_) + lands_ * smooth(ridden_ / whole);
+        }
+        const Ground g = course.sample(s.pos.x, s.pos.y);
+        s.pos = g.point;
+        s.up = g.normal;
+        going = onPlane(going, g.normal);
+        going = going * (1 / std::max(1e-6, length(going)));
+        // The board comes round across the hill to stop, and scrapes.
+        const double stops = lets_ >= 0 ? 1 : smooth((3.2 - left) / 2.2), scrape = lets_ >= 0 ? 0 : stops * part(v / 3);
+        Vec3 along = onPlane(going * (1 - stops) + (lets_ >= 0 ? going : end) * stops, g.normal);
+        along = along * (double(s.travel) / std::max(1e-6, length(along)));
+        s.yawRate = clamp(dot(cross(s.heading, along), g.normal) / std::max(1e-4, dt), -6, 6);
+        s.heading = along;
+        s.vel = going * v;
+        const Vec3 right = cross(s.up, s.heading);
+        // Toes up the hill: leaning into it, hard while braking, and a little for the slope once stood there.
+        const double stands = std::asin(clamp(right.z, -0.6, 0.6)), want = lets_ >= 0 ? stands * (1 - part(lets_ / 0.6)) : stands * stops + 0.55 * face * scrape;
+        s.lean += (want - s.lean) * (1 - std::exp(-dt / 0.08));
+        s.edge = s.leanTarget = s.balancedLean = s.lean;
+        s.slip = std::fabs(dot(s.vel, right));
+        s.slipAngle = v > 0.3 ? std::asin(part(s.slip / v)) : 0;
+        s.skid = scrape * smooth(s.slipAngle / 0.35);
+        s.sideForce = scrape * face * 0.9;
+        s.load = 9.81;
+        s.airborne = false;
+        p.hands = {};
+        if (v > 0.3 && (p.tick ^= 1) != 0) {
+            const double deep = snow.reaches(s.pos.x, s.pos.y, 1) ? snow.other(p.wake, s, p.sim.tune, g, 2 * dt) : s.sink;
+            p.sink += (deep - p.sink) * 2 * dt / 0.05;
+        }
+        trails.note(p.id, s, p.sim.tune, g, true);
+        if (lets_ < 0) {
+            up_->help.here = left < 0.02 && flat(me_.pos + toes_ * between - s.pos) < 0.12;
+            if (up_->pulled() > 0.86) { lets_ = 0; p.animator.inStep = nullptr; tell(Event::SetOff, p); }
+        } else if (lets_ > 0.8) endHelp();
+    }
+    // Bent down with both arms out, then back on the heels and up as the player comes.
+    void lendHands(Person& p, double dt) {
+        using rider::Figure;
+        rider::Animator& a = p.animator;
+        const double there = lets_ >= 0 ? 0 : smooth((3.5 - every * double(route_.size() - 1) + ridden_) / 3), pull = up_ ? up_->pulled() : 1;
+        const double low = there * (1 - smooth(pull / 0.75)), back = there * smooth(pull / 0.25) * (1 - smooth((pull - 0.55) / 0.4));
+        Figure f = rider::Animator::nothing();
+        f.hips.z = -0.30 * low - 0.05 * back; f.hips.y = -0.12 * low - 0.16 * back;
+        f.hipsForward = 0.55 * low - 0.10 * back; f.chestForward = 0.50 * low; f.chestTurn = square_ * low; f.headForward = -0.50 * low - 0.1 * back;
+        const double reach = there * (lets_ >= 0 ? 0 : 1);
+        for (double side : {1.0, -1.0}) { Vec3& h = side > 0 ? f.left : f.right; h = Vec3{side * -0.20, 0.34, 0.30} * reach; }
+        const double share = 1 - std::exp(-dt / 0.09);
+        for (int i = 0; i < rider::figureSize; ++i) { double& at = rider::numbers(a.manner)[i]; at += (rider::numbers(f)[i] - at) * share; }
+        a.sunk = p.sink;
+        a.grip.share = up_ && lets_ < 0 ? up_->grip.share : a.grip.share * std::exp(-dt / 0.05);
+        a.inStep = up_ && a.grip.share > 0.001 && lets_ < 0 ? up_ : nullptr;
+    }
+    // Where the hands meet: halfway from shoulder to shoulder. Both have just been drawn holding the last place.
+    void joinHands(Person& p, double dt) {
+        if (!up_ || lets_ >= 0) return;
+        const auto at = [](const rider::Animator& a, const State& s, rider::Bone b) {
+            const Vec3& q = a.pose[size_t(b)].pos;
+            return s.pos + s.heading * q.x + cross(s.up, s.heading) * q.y + s.up * (q.z - a.sunk);
+        };
+        std::array<double, 2> far{};
+        for (size_t i = 0; i < 2; ++i) {
+            const Vec3 mine = at(*up_, me_, i ? rider::UpperArmR : rider::UpperArmL), theirs = at(p.animator, p.sim.s, i ? rider::UpperArmL : rider::UpperArmR);
+            // Close together the hands sink between them, or the elbows would have to fold flat.
+            const double half = length(theirs - mine) / 2, sinks = std::sqrt(std::max(0.0, 0.33 * 0.33 - half * half));
+            const Vec3 to = theirs - mine, clasp = to * (0.04 / std::max(0.1, length(to))), middle = (mine + theirs) * 0.5 - me_.up * (0.03 + sinks);
+            up_->grip.at[i] = middle - clasp;
+            p.animator.grip.at[1 - i] = middle + clasp;
+            far[i] = length(to);
+        }
+        if (far[0] + far[1] < 3.2) square_ = clamp(square_ - 8 * dt * (far[1] - far[0]), -0.7, 0.7);  // the shoulders come round until both arms are as long
+    }
+    // Back to their own ride, from wherever they are by now.
+    void carryOn(Person& p) {
+        const State was = p.sim.s;
+        const double v = std::max(1.5, std::min(5.0, length(was.vel)));
+        p.animator.inStep = nullptr;
+        p.animator.grip.share = 0;
+        p.animator.sunk = 0;
+        p.sim.reset(was.pos, was.heading, v * was.travel);
+        p.sim.s.up = was.up;
+        p.sim.s.lean = was.lean;
+        p.doing = Doing::Ride;
+        p.leg = p.down = 0;
+        plan(p);
+        if (!p.inWoods) p.offset = clamp(was.pos.y - middle(p, was.pos.x), -half(was.pos.x), half(was.pos.x));
+        p.swing = 0;
+        p.since = 0.01;
+        steerWith(p);
+    }
+    void endHelp() {
+        if (up_) { up_->help.here = false; up_->grip.share = 0; }
+        up_ = nullptr;
+        if (Person* p = find(helper_); p && p->doing == Doing::Help) carryOn(*p);
+        helper_ = -1;
+    }
     static double chance(int id) { return grow::chance(id, 5, 77); }
 
     // Off to the side first, as one should.
@@ -898,6 +1262,7 @@ private:
         p.sim.step({}, g, dt);
         trails.note(p.id, s, p.sim.tune, g, false);
         if (!s.airborne) p.sink += (Snow::lying(g.surface) - p.sink) * dt / 0.25;  // soft snow takes a body in
+        if (p.part) { p.animator.glances = p.part->gazes; p.animator.glance = p.part->eyes; if (p.part->lies) return; }
         if (length(s.vel) > 0.3 && p.down < 9) return;
         if ((p.wait -= dt) > 0 || p.down < 2.2) return;
         // Up to sit or kneel first. The careful and the tired stay there for a while.
@@ -933,6 +1298,12 @@ private:
         p.sink *= std::exp(-dt / 0.4);  // up out of the hole
         p.energy = part(p.energy + 0.02 * dt);
         p.heart = part(p.heart + 0.02 * dt);
+        if (p.part && p.part->turned && p.doing == Doing::Stand) {  // on their board, a little at a time
+            State& s = p.sim.s;
+            const Vec3 want = onPlane({0.15, p.part->turned * (p.animator.goofy ? -1.0 : 1.0), 0}, s.up);
+            const double off = std::atan2(dot(cross(s.heading, want), s.up), dot(s.heading, want)), turn = clamp(off, -2.6 * dt, 2.6 * dt);
+            s.heading = s.heading * std::cos(turn) + cross(s.up, s.heading) * std::sin(turn);
+        }
         if (p.home || (p.part && (p.part->waits || p.part->halt))) return;
         if (p.waited) {  // until everybody is here
             bool all = true;
@@ -942,7 +1313,7 @@ private:
         if (p.pupil) if (const Person* t = find(p.leader); t && t->doing != Doing::Ride && t->sim.s.pos.x - p.sim.s.pos.x < 18 && p.wait < 0.5) p.wait = 0.5 + p.random();
         if (p.wait > 0) return;
         // Nobody sets off in front of somebody coming down.
-        for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
+        if (!p.part || !p.part->eager) for (const State* o : {&me_}) if (o->pos.x < p.sim.s.pos.x && p.sim.s.pos.x - o->pos.x < 3 * std::max(2.0, o->vel.x) && std::fabs(o->pos.y - p.sim.s.pos.y) < 5 && length(o->vel) > 2 && p.nature.nerve < 0.8) return;
         p.waited = false;
         p.animator.resting = false;
         tell(Event::SetOff, p);
@@ -962,7 +1333,7 @@ private:
         if (std::fabs(off) > 0.35 && p.wait < 3) return;
         const Vec3 pos = s.pos, heading = s.heading;
         const int travel = s.travel;
-        p.sim.reset(pos, heading, 0.9 * travel);
+        p.sim.reset(pos, heading, (p.part ? 5 : 0.9) * travel);  // with a push, for somebody who has a place to be
         p.sim.s.up = g.normal;
         p.doing = Doing::Ride;
         p.leg = p.since = p.down = 0;
@@ -978,9 +1349,10 @@ private:
     void touch() {
         for (size_t i = 0; i < people_.size(); ++i) {
             Person& a = *people_[i];
+            if (a.doing == Doing::Help) continue;  // on their way to hold the player's hands
             if (!a.gliding) for (size_t j = 0; j < people_.size(); ++j) {
                 Person& b = *people_[j];
-                if (j == i || (j < i && !b.gliding)) continue;  // each pair once, and none that both glide
+                if (j == i || b.doing == Doing::Help || (j < i && !b.gliding)) continue;  // each pair once, and none that both glide
                 const Vec3 to = b.sim.s.pos - a.sim.s.pos;
                 if (std::fabs(to.x) > tune.bump || std::fabs(to.y) > tune.bump || length(to) > tune.bump) continue;
                 if (length(a.sim.s.vel - b.sim.s.vel) > tune.hard) { knock(a, b.sim.s); knock(b, a.sim.s); } else part_(a, to * -1);
@@ -1019,20 +1391,43 @@ private:
     }
 
     // ---------- coming and going ----------
+    // Somewhere on land that has folded over the player and hangs above the way ahead, or -1. People up there are worth seeing.
+    double overhead() {
+        if (course.fold.empty()) return -1;
+        for (int i = 0; i < 25; ++i) {
+            const double x = me_.pos.x + random(-1150, 1000);
+            if (x < 5 || x > bottom() - 60) continue;
+            if (hangs({x, 0, course.hill(x, 0)}, 150)) return x;
+        }
+        return -1;
+    }
+    bool hangs(const Vec3& spot, double from) const {
+        const Vec3 seen = course.fold.seen(spot), at = seen - me_.pos;
+        return at.x > from && at.x < 420 && at.z > 12 - 0.2 * at.x && at.z < 90 && course.fold.seen(spot + Vec3{0, 0, 1}).z < seen.z - 0.8;
+    }
+    // Riding toward each other they pass quickly, so new ones keep coming, on top of those who are on the run anyway.
+    void crowdAbove() {
+        above_ = 0;
+        if (course.fold.empty()) return;
+        for (auto& p : people_) above_ += hangs(p->sim.s.pos, 0);
+        if (above_ >= 24) return;
+        if (const double x = overhead(); x >= 0 && arrive(x, false)) ++above_;
+    }
     void populate(double dt) {
         if ((fill_ -= dt) > 0) return;
-        fill_ = 0.4;
+        fill_ = course.fold.empty() ? 0.4 : 0.2;
+        crowdAbove();
         for (size_t i = 0; i < people_.size();) {
             const Person& p = *people_[i];
             const double ahead = p.sim.s.pos.x - me_.pos.x, away = flat(p.sim.s.pos - me_.pos), v = length(p.sim.s.vel);
-            const bool left = ahead < -tune.behind && (v < pace_ + 0.5 || ahead < -2 * tune.behind);
-            if (p.part) { ++i; continue; }
-            if (p.gone || away > tune.ahead + 40 || left || (p.home && p.wait < 0 && away > 45)) drop(i); else ++i;
+            const bool left = ahead < -tune.behind && (v < pace_ + 0.5 || ahead < -2 * std::min(tune.behind, 600.0));
+            if (p.part || p.doing == Doing::Help) { ++i; continue; }
+            if (p.gone || away > std::max(tune.ahead, course.fold.empty() ? 0 : tune.behind) + 40 || left || (p.home && p.wait < 0 && away > 45)) drop(i); else ++i;
         }
-        int want = wanted();
+        int want = wanted() + above_;
         for (auto& p : people_) want += p->part != nullptr;
         if (int(people_.size()) >= want) {
-            if (int(people_.size()) > want + 2) for (size_t i = 0; i < people_.size(); ++i) if (!people_[i]->part && flat(people_[i]->sim.s.pos - me_.pos) > 120) { drop(i); break; }
+            if (int(people_.size()) > want + 2) for (size_t i = 0; i < people_.size(); ++i) if (!people_[i]->part && flat(people_[i]->sim.s.pos - me_.pos) > 120 && (above_ == 0 || !hangs(people_[i]->sim.s.pos, 0))) { drop(i); break; }
             return;
         }
         // Slower ones turn up ahead, to be caught up with. Faster ones come past from behind.
@@ -1081,7 +1476,8 @@ private:
             const Vec3 right = cross(s.up, s.heading);
             const auto toward = [&](const Vec3& at) { const Vec3 d = at - s.pos; return std::atan2(dot(d, s.heading) * face, dot(d, right) * face); };  // 0 is over the toes, positive to the left foot
             double want = 0.9 * std::sin(std::floor(clock_ / 3.3 + p.id * 0.37) * 2.3);
-            if (p.waited) { for (auto& q : people_) if (q->leader == p.id) want = toward(q->sim.s.pos); }
+            if (p.part && p.part->gazes) want = toward(p.part->eyes);
+            else if (p.waited) { for (auto& q : people_) if (q->leader == p.id) want = toward(q->sim.s.pos); }
             else if (flat(me_.pos - s.pos) < tune.curious * 1.6) want = toward(me_.pos);
             want = clamp(want, -1.35, 1.35);
             p.look += (want - p.look) * (1 - std::exp(-dt / 0.25));
@@ -1106,7 +1502,7 @@ private:
     // Further off, a figure is only made again with its next pose, and moved along until then.
     void again(Person& p, const State& s, double away, const Snow& snow) {
         const Vec3 hand = p.animator.pose[rider::Head].pos;
-        const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z;
+        const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z || (p.animator.panel.on && p.drawnPose != p.animator.drawings());
         const size_t from = mesh.vertices.size(), under = cast.vertices.size();
         if (p.drawn.empty() || (posed && (away < 65 || p.drawnAge > 0.15))) {
             paint(p.animator, p.outfit, p.sink, s, away, snow);
@@ -1114,6 +1510,7 @@ private:
             p.drawnCast.assign(cast.vertices.begin() + long(under), cast.vertices.end());
             p.drawnAt = s.pos;
             p.drawnHand = hand;
+            p.drawnPose = p.animator.drawings();
             p.drawnAge = 0;
             return;
         }
@@ -1138,8 +1535,14 @@ private:
         rider::drawRider(mesh, body, s, outfit, detail, sink - 0.025);
         const double lit = shade_ ? shade_->at(s.pos.x, s.pos.y) : 1, light = day_.onRider(lit);
         const double fade = smooth((away - tune.farther + 30) / (tune.ahead - tune.farther - 20));  // into the pale distance
+        const Vec3 sun = day_.toSun();
         for (size_t i = from; i < mesh.vertices.size(); ++i) {
+            const Shape::Vertex& v = mesh.vertices[i];
             float& tone = mesh.vertices[i].tone;
+            // A low sun gives what faces it far more light than level snow gets. Pale cloth and skin would be bare white
+            // there, without folds or a face, so nobody gets much more than the snow does.
+            const double by = day_.sky() + day_.facing() * lit * std::max(0.0, v.nx * sun.x + v.ny * sun.y + v.nz * sun.z), over = by - 1;
+            if (over > 0 && !scarf::dyed(tone)) tone = float(tone * (1 + 0.1 * over / (over + 0.1)) / by);
             tone = scarf::dyed(tone) ? scarf::lit(tone, light) : float(mix(double(tone) * light, 0.7, fade));  // a scarf is there to be found by
         }
         rider::thin(mesh, from, there);  // the shadow stays
