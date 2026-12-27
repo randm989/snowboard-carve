@@ -73,7 +73,7 @@ public:
         asked.toward = level * asked.fore + cross(s.up, level) * asked.lean;
         asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
         asked.ahead = std::max(0.0, asked.fore);
-        if (s.walks()) {  // the stick only steers now, and is no lean until some time after the foot is back in
+        if (s.walks()) {  // the stick only steers now, and is no lean until some time after the foot is back in, or until it is let go
             letGo();
             leant_ = {};
             used_ = {asked.lean, asked.fore};
@@ -148,9 +148,10 @@ private:
             return;
         }
         if (!in.jump) pressed_ = false;
+        // Held forward since the push, it would sink the nose in deep snow, so that waits until it has been let go.
         // The thumb is still over from winding up, which must not throw the rider that way. Back on the snow it soon counts again.
         const double fades = s.airborne || s.coil > 0 ? 1 : std::exp(-dt / (slow_ ? footBack : handsBack));
-        used_ = {unused(used_.lean, in.lean) * fades, unused(used_.fore, in.fore) * fades};
+        used_ = {unused(used_.lean, in.lean) * fades, unused(used_.fore, in.fore) * (slow_ ? 1 : fades)};
         in.lean -= used_.lean; in.fore -= used_.fore;
         const double k = 1 - std::exp(-dt / moment);
         leant_.lean += (in.lean - leant_.lean) * k; leant_.fore += (in.fore - leant_.fore) * k;
