@@ -100,33 +100,41 @@ struct Snap {
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
 struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
-// Spines: ribs of deep snow side by side down a steep face, with gullies between them where loose snow slides and leaves the
-// ground firmer. They go the way of Layout::route, never quite straight nor quite alike, and rise and sink a little on their way.
-struct Spines {
-    double x0, x1;                       // where they start and where they have gone again, m
-    double apart = 12, height = 2;       // from one crest to the next, and from gully to crest
-    double in = 35, out = 60;            // how long they take to grow, and to run out into the slope below
-    Surface crest = surfaces::deep, gully = surfaces::medium;
-    double luck = 0;                     // another number makes other ones
-    static constexpr double sharp = 0.30, hollow = 0.45;  // shares of a side that are rounded over the crest and into the gully. Between them it is even
-    struct Spot { double height = 0, up = 0, share = 0; };  // m over the gullies, 0 in a gully to 1 on a crest, and how far spines have grown here
-    // `y` is from the route.
-    Spot at(double x, double y) const {
-        if (x <= x0 || x >= x1) return {};
-        const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
-        const double grown = ease((x - x0) / in) * ease((x1 - x) / out);
-        const double k = (y + 2.6 * std::sin(x / 47 + luck) + 1.1 * std::sin(x / 21 + 0.05 * y + 2 * luck)) / apart, v = k + 0.10 * std::sin(1.7 * k + luck), i = std::floor(v);
-        const double d = 2 * std::fabs(v - i - 0.5);  // 0 on the crest, 1 in the gully
+// A spine: one rib of deep snow down a steep face. It comes up out of the slope, is narrow at first and broader lower down, and
+// sinks back into it. Its two sides may be of different width, so that one is steeper. Where two meet they grow together, so
+// one that starts on another's crest and leans away splits it. A short one is a lump, as over a rock that is snowed in.
+// `y` is from Layout::route, and above 0 is to the rider's right.
+struct Rib {
+    double x0, x1, y0;                  // where it starts and where it has gone again, and its crest at the start, m
+    double height = 2, left = 8, right = 8;  // m from crest to foot
+    double lean = 0, bow = 0, luck = 0; // how far aside it goes for each metre down, how far it winds, m, and a number that makes it another one
+    static constexpr double sharp = 0.28, hollow = 0.45;  // shares of a side that are rounded over the crest and into the foot. Between them it is even
+    double crest(double x) const { return y0 + lean * (x - x0) + bow * (std::sin((x - x0) / 44 + luck) - std::sin(luck)); }
+    // How tall the crest stands at x.
+    double tall(double x) const {
+        if (x <= x0 || x >= x1) return 0;
+        const double length = x1 - x0;
+        const double uneven = 1 + 0.16 * std::sin(x / 27 + 3 * luck) + 0.07 * std::sin(x / 9.5 + 5 * luck) + 0.03 * std::sin(x / 3.1 + luck);
+        return height * ease((x - x0) / std::min(38.0, 0.4 * length)) * ease((x1 - x) / std::min(130.0, 0.65 * length)) * (length < 40 ? 1 : uneven);
+    }
+    double at(double x, double y) const {
+        if (x <= x0 || x >= x1) return 0;
+        const double off = y - crest(x), wide = (off > 0 ? right : left) * (0.65 + 0.7 * ease((x - x0) / (0.8 * (x1 - x0)))), d = std::fabs(off) / wide;
+        if (d >= 1) return 0;
         const double fell = (d < sharp ? d * d / (2 * sharp) : d < 1 - hollow ? d - sharp / 2 : 1 - (sharp + hollow) / 2 - (1 - d) * (1 - d) / (2 * hollow)) / (1 - (sharp + hollow) / 2);
-        const double tall = 0.80 + 0.20 * std::sin(x / 33 + 2.4 * i + luck) + 0.09 * std::sin(x / 3.1 + 1.9 * i);
-        return {grown * height * tall * (1 - fell), 1 - d, grown};
+        return tall(x) * (1 - fell);
     }
-    // The middle of the gully nearest to a spot, from the route.
-    double hollowBy(double x, double y) const {
-        double best = y, least = 9;
-        for (double at = y - 0.6 * apart; at <= y + 0.6 * apart; at += 0.1) if (const double up = this->at(x, at).up; up < least) { least = up; best = at; }
-        return best;
+    // The snow of all of them at one spot, m over the slope.
+    static double all(const std::vector<Rib>& ribs, double x, double y) {
+        double up = 0;
+        for (const Rib& r : ribs) if (const double h = r.at(x, y); h > 0) {
+            const double k = std::min(0.5, std::min(up, h)), apart = std::fabs(up - h);  // the crease between two is filled in
+            up = std::max(up, h) + (apart < k ? (k - apart) * (k - apart) / (4 * k) : 0);
+        }
+        return up;
     }
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 };
 // A band of rock across part of a run: over `run` metres the snow comes out level, then drops off a face `height` high.
 // It gets lower toward both ends, where a rider can go round it.
@@ -279,7 +287,7 @@ struct Layout {
     std::vector<Patch> patches;
     std::vector<Mound> mounds;
     std::vector<Moguls> moguls;
-    std::vector<Spines> spines;
+    std::vector<Rib> ribs;
     std::vector<Ledge> ledges;
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
