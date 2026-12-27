@@ -167,6 +167,30 @@ int main() {
     }
     check(logs > 3 && hit == 0 && low == 0, "%d logs down the hill: of %d riders straight at them %d fell and %d didn't get up", logs, tries, hit, low);
 
+    // And whoever comes straight at a tunnel gets through it without steering: a hill that leans to one side would pull them into its wall.
+    for (CourseId id : {CourseId::Sidewinder, CourseId::TopToBottom, CourseId::LongWay}) {
+        const Course c(id);
+        for (const Bit& b : c.bits()) if (b.kind == Bit::Tunnel) {
+            int rides = 0, through = 0;
+            for (double v : {5.0, 7.0, 10.0, 13.0}) for (double o : {-0.5, 0.0, 0.5}) {
+                double x, y;
+                b.spot(Bit::mouth - 5, o, x, y);
+                BoardSim s;
+                const Ground g = c.sample(x, y);
+                s.reset(g.point, onPlane({std::cos(b.yaw), std::sin(b.yaw), 0}, g.normal), v);
+                double lean = 0, a = Bit::mouth, off = 0;
+                for (double t = 0; t < 8 && a < 8 && s.s.fall == Fall::None; t += 1 / 120.0) {
+                    lean += (s.s.balancedLean * s.s.travel / 0.9 - lean) / 18;
+                    s.step(Input{lean}, c.beneath(s.s.pos), c, 1 / 120.0);
+                    b.place(s.s.pos.x, s.s.pos.y, a, off);
+                }
+                ++rides;
+                through += a >= 8 && s.s.fall == Fall::None;
+            }
+            check(through == rides, "%s: %d of %d who don't steer get through the tunnel at %.0f m", levelOf(id).name, through, rides, b.x);
+        }
+    }
+
     // Whoever comes over a tunnel stands on its roof, and whoever is in it on its floor.
     for (CourseId id : {CourseId::Sidewinder, CourseId::TopToBottom, CourseId::LongWay}) {
         const Course c(id);
