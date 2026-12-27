@@ -536,6 +536,7 @@ public:
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
+    Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
     Ground sample(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) {
             const double k = 1 / std::sqrt(1 + s->slope * s->slope);
@@ -1553,10 +1554,10 @@ inline void Mountain::carveRuns() {
 // that no place is left far from all of them. With the five groomed runs and the levels, the game has fifty runs.
 namespace kept {
 inline constexpr const char* lines[] = {
-    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler", "Side Door",  // the valley
+    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler",  // the valley
     "Cathedral", "Slipstream", "The Long Quiet",                                                             // the giants
     "Big Empty", "Skyline", "The Narrows",                                                                   // the bowl
-    "Cinder Way", "Long Ember",                                                                              // the Burn
+    "Cinder Way", "Long Ember", "Backburn",                                                                  // the Burn
     "Paperbark", "The Cradle", "Hopscotch",                                                                  // the Birches
     "Meltwater", "Rim Walk",                                                                                 // the Gorge
     "Old Church Road", "The Far Acre", "Headland", "Lamplighter",                                            // the Terraces

@@ -603,9 +603,21 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 - With a cliff of 14 m, beginners who steered at random were thrown half the time. At 3.5 m none are, and the view is the same.
 - Riders who went over the new cliffs got stuck below: the shelf that climbs back to the run was climbing as fast as the hill fell, and trees stood in its way. The scripted riders found it. Lower cliffs, longer ways back and fewer trees fixed it.
 
+## Stuck on the flat
+
+**What.** Stop on flat snow and the only way on was a restart. Now the rider does what everyone does on a cat track: opens the back binding, puts that foot down behind the board and pushes, then stamps it back in when the hill takes over. Pushing the stick forward is all it takes.
+
+**Why no button.** The game can see that the board has stopped and that the hill won't start it again. That is a different place from a slope where somebody has stopped on purpose, so it never has to ask.
+
+**What went wrong.**
+
+- A test left a rider at every spot on every level that holds a board. Some clipped in and rode straight into a tree within a second, so now they look five metres ahead first. One got wedged against a trunk for good and had to learn to shuffle sideways.
+- The binding was part of the boot in the model, so it walked off with the foot. It has its own bones now.
+- With one leg in the air the code that keeps joints honest found two answers and jumped between them, folding the rider in half for a few frames. It now takes the nearest one and moves there slowly.
+
 ## A run along a ridge (2026-12-27)
 
-A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on the other, and two gaps to jump. Over the cliff you fall out of the picture and are back on the run a moment later. Down the other side you just ride on, and join the run again at the bottom. It replaced a tree line that was much like its neighbors.
+A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on the other, and two gaps to jump. Over the cliff you fall out of the picture and are back on the run a moment later. Down the other side you just ride on, and join the run again at the bottom. It replaced a 22 second line through the trees, the shortest and least interesting run there was.
 
 - It follows two real blue ridge runs, See Forever at Telluride and Ridge Run at Heavenly, measured from maps and aerial pictures: the crest turns 40 to 70 degrees every 100 to 200 m, and short steep pitches part long, almost flat ones.
 - The first version had an 85 m cliff that nobody could see. From behind the rider it was flat white snow up to a line. Making the ridge a third narrower and lifting the camera wherever a deadly edge is close brought the drop into view.

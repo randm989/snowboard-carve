@@ -61,6 +61,7 @@ enum Bone {
     ClavicleL, UpperArmL, LowerArmL, HandL, ClavicleR, UpperArmR, LowerArmR, HandR,
     ThighL, CalfL, FootL, ThighR, CalfR, FootR,
     ScarfA1, ScarfA2, ScarfA3, ScarfA4, ScarfA5, ScarfB1, ScarfB2, ScarfB3, ScarfB4, ScarfB5,
+    BindingL, BindingR,
     BoneCount
 };
 
@@ -104,6 +105,9 @@ inline constexpr BoneInfo bones[BoneCount] = {
     {"scarf_b_03", ScarfB2, {-0.05, -0.37, 1.47}},
     {"scarf_b_04", ScarfB3, {-0.05, -0.48, 1.47}},
     {"scarf_b_05", ScarfB4, {-0.05, -0.59, 1.47}},
+    // The bindings go with the boots, unless one has stepped out.
+    {"binding_l", FootL, {0.26, -0.025, 0.14}},
+    {"binding_r", FootR, {-0.26, -0.025, 0.14}},
 };
 
 struct BonePose {

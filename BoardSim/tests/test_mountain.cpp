@@ -51,7 +51,7 @@ static BoardSim over(const Mountain& m, const Thing& t, double back, double spee
 static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
-    CHECK(m.places.size() - lines == 72 && lines == 25, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
+    CHECK(m.places.size() - lines == 72 && lines == 24, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
     size_t inGame = m.trails.size() - 3;  // the mountain counts as its runs, Sidewinder belongs to the story, and Restless Ground is only there to try its moves
     for (const Level& l : levels) inGame += !l.story;
     CHECK(inGame <= 50, "%zu runs in the game, and no more than fifty", inGame);
@@ -199,7 +199,7 @@ int main() {
             if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 2, q.y + ry * 2) + m.bare(q.x - rx * 2, q.y - ry * 2) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
         }
     }
-    CHECK(lines == 25 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
+    CHECK(lines == 24 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
     CHECK(banked / turns > 0.7 && walled / straights < 0.15, "the outside of %.0f%% of the bends between trees is banked, and %.0f%% of the straights are walled in", 100 * banked / turns, 100 * walled / straights);
     CHECK(seen / straights > 0.8, "on %.0f%% of the straights the untouched powder stands above the line, which is how a rider sees it", 100 * seen / straights);
     CHECK(sent >= kickers - 2 && back >= 10, "%d of %d lines end in a kicker, %d of them back on a groomed run", sent, kickers, back);  // two may end on top of another line

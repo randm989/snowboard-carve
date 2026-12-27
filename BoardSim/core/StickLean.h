@@ -9,6 +9,8 @@
 // button, so only the left one is free. The lean stays where it was when the button went down, and what the stick was
 // already leaning is not taken for a wind-up.
 //
+// And while a rider pushes along on one foot (State::walks), it only says which way to go.
+//
 //     stick.reset(downhill);                     when a ride starts
 //     Input in = stick.aim(asked, sim.s, dead, dt);   each step; asked.lean and asked.fore are the stick, right and up
 #pragma once
@@ -67,6 +69,18 @@ public:
     // `dead` is how much weight toward the nose or tail is ignored, so that leaning to the side does not shift it by accident.
     Input aim(Input asked, const State& s, double dead, double dt) {
         follow(s, dt);
+        const Vec3 level = unit(onPlane(way_, s.up));
+        asked.toward = level * asked.fore + cross(s.up, level) * asked.lean;
+        asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
+        asked.ahead = std::max(0.0, asked.fore);
+        if (s.walks()) {  // the stick only steers now, and is no lean until some time after the foot is back in
+            letGo();
+            leant_ = {};
+            used_ = {asked.lean, asked.fore};
+            slow_ = true;
+            asked.lean = asked.fore = 0;
+            return asked;
+        }
         windUp(asked, s, dt);
         if (onScreen) {
             const Vec3 ahead = unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
@@ -111,9 +125,10 @@ private:
     double before_ = 0;    // how far the stick was over already when the button went down
     double off_ = 0;       // s since the board last touched the snow
     bool pressed_ = false;
-    static constexpr double moment = 0.15, bump = 0.25, handsBack = 0.4;  // s
+    bool slow_ = false;    // what is used was for pushing along, and takes longer to count again
+    static constexpr double moment = 0.15, bump = 0.25, handsBack = 0.4, footBack = 1.2;  // s
 
-    void letGo() { held_ = used_ = {}; before_ = off_ = 0; pressed_ = false; }
+    void letGo() { held_ = used_ = {}; before_ = off_ = 0; pressed_ = slow_ = false; }
     static double less(double v, double most) { return std::copysign(std::min(std::fabs(v), std::fabs(most)), v); }
     static double unused(double used, double now) { return used * now <= 0 ? 0 : less(used, now); }
 
@@ -124,6 +139,7 @@ private:
         if (in.jump && !s.airborne) {
             if (!pressed_) { held_ = leant_; before_ = feet(held_.lean, held_.fore).twist; }
             pressed_ = true;
+            slow_ = false;
             const double now = feet(in.lean, in.fore).twist;
             before_ = unused(before_, now);
             in.twist = clamp(in.twist + (now - before_) / std::max(1 - std::fabs(before_), 0.05));
@@ -133,7 +149,7 @@ private:
         }
         if (!in.jump) pressed_ = false;
         // The thumb is still over from winding up, which must not throw the rider that way. Back on the snow it soon counts again.
-        const double fades = s.airborne || s.coil > 0 ? 1 : std::exp(-dt / handsBack);
+        const double fades = s.airborne || s.coil > 0 ? 1 : std::exp(-dt / (slow_ ? footBack : handsBack));
         used_ = {unused(used_.lean, in.lean) * fades, unused(used_.fore, in.fore) * fades};
         in.lean -= used_.lean; in.fore -= used_.fore;
         const double k = 1 - std::exp(-dt / moment);

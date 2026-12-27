@@ -44,6 +44,7 @@ struct SpotTuning {
 class SavedSpots {
 public:
     SpotTuning tune;
+    bool pushes = true;  // the ride can be pushed along on the flat, see Trials.h
 
     // Forgets every spot.
     void clear() {
@@ -112,7 +113,7 @@ public:
         const double left = std::min(1.0, 1.6 * easing_ / tune.handOver), w = left * left * (3 - 2 * left);
         easing_ -= dt;
         const auto mix = [w](double then, double now) { return now + (then - now) * w; };
-        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist), mix(hands_.fore, live.fore), live.jump, mix(hands_.feet, live.feet), live.handLeft, live.handRight};
+        return {mix(hands_.lean, live.lean), mix(hands_.left, live.left), mix(hands_.right, live.right), mix(hands_.twist, live.twist), mix(hands_.fore, live.fore), live.jump, mix(hands_.feet, live.feet), live.handLeft, live.handRight, live.toward, live.ahead};
     }
 
     void update(const WholeRide& now, const Input& in, const Ground& ground, const Course& course, double dt) {
@@ -127,7 +128,7 @@ public:
 
         // At rest where the hill pulls less than the snow holds, no edge or lean gets going again.
         const Vec3& n = ground.normal;
-        const bool held = riding && !s.airborne && speed < 0.3 && std::hypot(n.x, n.y) < 1.25 * ground.surface.glide * n.z;
+        const bool held = riding && !s.airborne && !s.walks() && speed < 0.3 && std::hypot(n.x, n.y) < 1.25 * ground.surface.glide * n.z;
         rested_ = held ? rested_ + dt : 0;
 
         if (chosen_ || !riding) { pending_ = false; return; }
@@ -141,7 +142,7 @@ public:
             }
         }
         // Calm enough to be put back with nothing pressed.
-        const bool calm = !s.airborne && !s.catching && speed > 1.5 && s.strain < 0.5 && noseWarning(s) < 0.1 && s.sink < 0.12 && std::fabs(s.lean) < 0.2 && std::fabs(s.edge) < 0.2
+        const bool calm = !s.airborne && !s.walks() && !s.catching && speed > 1.5 && s.strain < 0.5 && noseWarning(s) < 0.1 && s.sink < 0.12 && std::fabs(s.lean) < 0.2 && std::fabs(s.edge) < 0.2
                           && std::fabs(s.leanRate) < 1.0 && std::fabs(s.yawRate) < 0.6 && s.slipAngle < 0.35 && ground.surface.hold > 0;
         calm_ = calm ? calm_ + dt : 0;
         if (!pending_ && since_ >= tune.every && calm_ > tune.calmFor) {
@@ -156,19 +157,22 @@ public:
     std::string line() const {
         const char* const hold = device_ == Device::Keyboard ? "Hold [R]" : device_ == Device::PlayStation ? "Hold [Circle]" : "Hold [B]";
         if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return note_ == Note::Saved ? "Spot saved" : "Get steady first, then save";
+        if (down_ <= 0 && pushes && rested_ > pushFrom && rested_ < pushUntil) return "Hold [push] to push yourself along";  // GameUi knows which key or stick
         if (stuck() || down_ > 0) return std::string(hold) + (any() ? " to go back to your spot" : " to restart");
         return "";
     }
     double strength() const {
         const auto up = [](double v) { return std::max(0.0, std::min(1.0, v)); };
         if (down_ <= 0 && note_ != Note::None && noteAge_ < noteFor) return up((noteFor - noteAge_) / 0.6);
-        if (stuck()) return up(rested_ - tune.stuckAfter);
+        if (down_ <= 0 && pushes && rested_ > pushFrom && rested_ < pushUntil) return up(2 * (rested_ - pushFrom));
+        if (stuck()) return up(rested_ - (pushes ? pushUntil : tune.stuckAfter));
         return up((down_ - 0.6) / 0.4);  // the fall itself comes first
     }
 
 private:
     enum class Note { None, Saved, Unsteady };
     static constexpr double noteFor = 1.8;  // s
+    static constexpr double pushFrom = 1.5, pushUntil = 12;  // s at rest: how long they are told how to push, before the way back
 
     struct Moment {
         State state;

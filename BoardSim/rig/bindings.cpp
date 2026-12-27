@@ -344,6 +344,7 @@ static bool handLeft = false, handRight = false;  // held out by the player
 EXPORT(hands) void setHands(int left, int right) { handLeft = left != 0; handRight = right != 0; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
+    spots.pushes = menu.trials().on[Trials::Push];
     if (lessons.current() < 0 && (!errands.chosen() || lift.on()) && onLift({lean, left, right, twist, fore, false})) {
         if (errands.chosen()) errands.update(sim.s, *riders, *course, 1.0 / 120);
         return;
@@ -393,7 +394,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     }
     if (riders->struck) {  // riding into somebody ends the ride for both
         riders->struck = false;
-        if (slow > 0.9 && sim.s.fall == Fall::None) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
+        if (slow > 0.9 && sim.s.fall == Fall::None && !sim.s.walks()) { sim.s.fall = Fall::Collided; sim.s.vel = sim.s.vel * 0.5; }
     }
     errands.update(sim.s, *riders, *course, 1.0 / 120);
     if (sim.s.fall == Fall::None || sim.s.rising) {

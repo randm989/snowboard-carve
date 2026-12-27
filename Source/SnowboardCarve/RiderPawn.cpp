@@ -1223,6 +1223,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
 		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
+		Spots->pushes = Ui.trials().on[board::Trials::Push];
 		if (StepLift(Now - Accumulator))
 		{
 			if (Missions->chosen() && Course->GetRiders()->GetPeople())
@@ -1268,7 +1269,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		board::State Pressing = Sim.s;
 		Pressing.airborne = Pressing.airborne || Missions->afoot(); // no board to press a hollow
 		Course->GetSnow()->Step(Pressing, Sim.tune, Ground, Hill, OwnSeconds);
-		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Slow > 0.9 && Sim.s.fall == board::Fall::None)
+		if (Course->GetRiders()->Step(Sim.s, Sim.tune, Ground, Course->GetSnow()->GetSnow(), StepSeconds) && Slow > 0.9 && Sim.s.fall == board::Fall::None && !Sim.s.walks())
 		{
 			Sim.s.fall = board::Fall::Collided; // into somebody, who falls too
 			Sim.s.vel = Sim.s.vel * 0.5;

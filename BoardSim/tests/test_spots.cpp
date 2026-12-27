@@ -153,9 +153,11 @@ int main() {
         // Snow too flat to start a board. No level has it on its line.
         Host h(CourseId::BunnyHill, 0.2);
         h.put(50, 0, {1, 0, 0}, 0);
-        for (int i = 0; i < 240; ++i) h.step({});
+        for (int i = 0; i < 120; ++i) h.step({});
         check(!h.spots.stuck() && h.spots.line().empty(), "a short rest says nothing");
-        for (int i = 0; i < 600; ++i) h.step({});
+        for (int i = 0; i < 240; ++i) h.step({});
+        check(h.spots.line().find("[push]") != std::string::npos && h.spots.strength() == 1, "a longer one says how to push along");
+        for (int i = 0; i < 1300; ++i) h.step({});
         std::printf("     resting on the flat: \"%s\"\n", h.spots.line().c_str());
         check(h.spots.stuck() && !h.spots.line().empty() && h.spots.strength() == 1, "stuck in a dip offers a way back");
         Host b(CourseId::BunnyHill);
