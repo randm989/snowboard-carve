@@ -130,6 +130,8 @@ int main() {
     did = step(0, "Enter");
     CHECK(did.friends == ui::Commands::NoChange && menu.paused() && menu.choosing() == "Split screen (needs a controller)", "but not with only a keyboard");
     CHECK(friendsMenu() && pick("Split screen"), "and does again with a controller");
+    const int alone = menu.settings.level = board::Helper::Beginner;
+    const std::string kept = "level=" + std::to_string(alone) + ".000";
     did = step(ui::Cross);
     CHECK(did.friends == ui::Commands::Split && menu.paused() && menu.choosing() == board::Helper::nameOf(menu.settings.level), "picking it asks the first player how much they want to do");
     friends.half = 1;
@@ -144,6 +146,14 @@ int main() {
     did = step(ui::Cross);
     CHECK(menu.settings.stacked && did.settingsChanged && menu.choosing() == "Put halves side by side", "which is kept as a setting");
     CHECK(menu.save().find("stacked=1") != std::string::npos, "and saved");
+    CHECK(alone != menu.settings.level && menu.save().find(kept) != std::string::npos, "what is saved is how the first player rides alone");
+    friends = {};
+    friends.ready = friends.canSplit = friends.canSwap = true;
+    step();
+    CHECK(menu.settings.level == alone && menu.save().find(kept) != std::string::npos, "and they have that back once the split has ended");
+    CHECK(friendsMenu() && pick("Split screen") && (step(ui::Cross), true) && pick("Medium") && (step(ui::Cross), true) && menu.settings.level == board::Helper::Medium, "asked again the next time");
+    for (int i = 0; i < 90; ++i) step();
+    CHECK(menu.settings.level == alone, "also if the other half never starts");
     friends.half = 2; friends.stage = ui::FriendsView::Joined; friends.homely = false;
     fresh();
     menu.startSecond();

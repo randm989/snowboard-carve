@@ -319,7 +319,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -379,6 +379,9 @@ private:
     bool spot_ = true;                 // there is a saved spot
     enum Asked { Nobody, Newcomer, Changing };
     int ask_ = Nobody;                 // who chooses a difficulty in a split screen: somebody who just sat down at the second half, or whoever rides already
+    int solo_ = -1;                    // how the first player rides alone, while the screen is split
+    bool split_ = false;               // and it has been since they asked for it
+    double apart_ = 0;                 // or how long ago they asked, s
     double shrink_ = 1;                // how much smaller a menu is drawn to fit half a screen
     int64_t backTo_ = -1;              // the friend last gone back to, or one of `Back`
     std::string refused_;              // why the last key was not taken
@@ -471,6 +474,15 @@ private:
         } else repeatIn_ = 0.4;
         heldWas_ = held;
         return now;
+    }
+    // What the first player picks for a split screen lasts as long as that does. Riding alone they have their own back.
+    void rejoin(double dt) {
+        if (solo_ < 0) return;
+        if (friends_.half) { split_ = true; return; }
+        if (!split_ && (apart_ += dt) < 1) return;  // it is only just starting
+        if (screen_ == Skill && ask_ == Changing) goBack();
+        settings.level = solo_;
+        solo_ = -1;
     }
     void askLevel() { ask_ = Changing; open(Skill); chosen_[Skill] = settings.level; }
     void show(Screen next) { screen_ = next; since_ = moved_ = 0; rows_.clear(); }
@@ -794,7 +806,7 @@ private:
             if (c.act == Commands::GoTo) ready();
             if (c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) mission_ = -1;
             if (c.act == Commands::Host || c.act == Commands::Split) lesson_ = -1;  // nobody has lessons in company
-            if (c.act == Commands::Split) { ready(); askLevel(); }  // there is time while the other half loads
+            if (c.act == Commands::Split) { ready(); if (solo_ < 0) solo_ = settings.level; split_ = false; apart_ = 0; askLevel(); }  // there is time while the other half loads
             if (c.act == Commands::Stack) { settings.stacked = !settings.stacked; out.settingsChanged = true; row_ = company()[size_t(at)].words; }
             break;
         }
@@ -2047,6 +2059,7 @@ private:
         Commands out;
         together_ = ride.friends != nullptr;
         if (together_) friends_ = *ride.friends;
+        rejoin(std::min(dt, 0.05));
         spot_ = ride.spot;
         if (ride.state) at_ = ride.state->pos;
         clock_ += dt; since_ += dt; moved_ += dt; 
