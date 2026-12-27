@@ -473,11 +473,11 @@ if (asked('halves')) for (const [width, height] of [[800, 900], [1600, 450]]) fo
   }
   await step(page, 200); await shot(page, 'ride' + size);
   await press(page, 'Escape', 40); await shot(page, 'pause' + size);
-  const rows = half === 1 ? 3 : 2;
+  const rows = 5;
   await down(page, rows); await press(page, 'Enter', 40); await shot(page, 'friends' + size);
   await press(page, 'Escape', 20); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
   await press(page, 'Escape', 20); await press(page, 'Escape', 20);
-  if (half === 1) { await press(page, 'Escape', 30); await down(page, 2); await press(page, 'Enter', 60); await shot(page, 'map' + size); }
+  if (half === 1) { await press(page, 'Escape', 30); await down(page, 4); await press(page, 'Enter', 60); await shot(page, 'map' + size); }
   await page.close();
 }
 

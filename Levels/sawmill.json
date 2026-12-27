@@ -30,7 +30,7 @@
     {"kind": "beam", "x": 330, "off": 7, "height": 0.4},
     {"kind": "log", "x": 452, "off": -5, "height": 0.35, "width": 5}
   ],
-  "scatter": {"every": 65, "luck": 2},
+  "scatter": {"every": 65, "luck": 3},
   "sideTrails": [
     {"name": "The Log Road", "hint": "Soft snow, and nobody in it.", "from": 180, "to": 420, "path": [[180, -6], [240, -34], [350, -36], [420, -8]], "width": 12, "snow": "medium"}
   ],
