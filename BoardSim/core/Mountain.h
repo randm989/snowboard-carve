@@ -1660,11 +1660,12 @@ inline void Mountain::putArrows() {
             const Trail::Point s{(p.x + q.x) / 2, (p.y + q.y) / 2};
             if (std::hypot(p.x - q.x, p.y - q.y) < 6.2) continue;
             if (solidAt(s.x, s.y)) break;
-            const Trail::Point &up = t->points[fork > 12 ? fork - 12 : 0], &far = t->points[fork > 26 ? fork - 26 : 0], &at = t->points[fork];
+            const Trail::Point &up = t->points[fork > 12 ? fork - 12 : 0], &at = t->points[fork];
             const double fx = at.x - up.x, fy = at.y - up.y;
             things.push_back({fx * (p.y - q.y) - fy * (p.x - q.x) < 0 ? Thing::OutLeft : Thing::OutRight, s.x, s.y, bare(s.x, s.y) - 0.05, std::atan2(s.y - up.y, s.x - up.x), 1.35, 0});
             for (const size_t back : {30, 26, 22, 18, 14, 10, 6}) arrowViews_.push_back({t->points[fork > back ? fork - back : 0], s});
-            for (const Trail::Point* eye : {&up, &far}) for (int k = 0; k <= 26; ++k) openings_.push_back({eye->x + (s.x - eye->x) * k / 26, eye->y + (s.y - eye->y) * k / 26, 1.9});
+            // Branches reach out 2 m, so trees keep further off the view than their trunks would need.
+            for (const size_t back : {26, 22, 18, 12}) { const Trail::Point& eye = t->points[fork > back ? fork - back : 0]; for (int k = 0; k <= 26; ++k) openings_.push_back({eye.x + (s.x - eye.x) * k / 26, eye.y + (s.y - eye.y) * k / 26, 2.6}); }
             break;
         }
     }
