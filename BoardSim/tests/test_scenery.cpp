@@ -27,8 +27,23 @@ static bool ofBit(const Course& c, double x, double y) {
     return false;
 }
 
+// Every flat part of a sign is there from both sides, so what faces the rider makes up for what faces away.
+static void signs() {
+    const Scenery s{Course(CourseId(0))};
+    for (int k : {int(Scenery::OutLeft), int(Scenery::OutRight), int(Scenery::Signpost)}) {
+        const Shape& sign = s.shapes[k];
+        double faces = 0;
+        for (size_t i = 0; i + 2 < sign.indices.size(); i += 3) {
+            const auto &a = sign.vertices[sign.indices[i]], &b = sign.vertices[sign.indices[i + 1]], &c = sign.vertices[sign.indices[i + 2]];
+            faces += 0.5 * (double(b.y - a.y) * (c.z - a.z) - double(b.z - a.z) * (c.y - a.y));
+        }
+        check(!sign.indices.empty() && std::fabs(faces) < 0.02, -k, "part of a sign can only be seen from one side");
+    }
+}
+
 int main() {
     farTrees();
+    signs();
     for (const Level& level : levels) {
         const int id = int(level.id);
         const Course course{CourseId(id)};

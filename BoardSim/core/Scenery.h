@@ -949,7 +949,7 @@ public:
     static Shape& givenBurnt() { static Shape one; return one; }
     // A flat piece seen from both sides.
     static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
-        const Vec3 n = cross(b - a, c - a);
+        const Vec3 n = cross(c - a, d - b);  // from corner to corner, so that a point where two of them meet has one too
         quad(s, a, b, c, d, n, tone);
         quad(s, a, b, c, d, n * -1, other);
     }
