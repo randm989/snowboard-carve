@@ -94,7 +94,7 @@ public:
     double slow() const { return holds() ? 0.002 : teaching() ? school.slow() : 1; }
     // The same for the player's body, which goes on breathing while they stand and watch.
     double body() const { return holds() ? 1 : slow(); }
-    void prepare(Tuning& tune, State& s) const {
+    void prepare(Tuning& tune, State& s) {
         if (stage_ == Found && view_.active) {  // on their feet, wherever the scene has them
             const double load = s.load;
             s = {};
@@ -104,7 +104,10 @@ public:
         if (pushes_ && s.fall == Fall::None) s.vel = s.vel + s.heading * (0.04 * (s.heading.x < 0 ? -1 : 1));
         if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; }
         if (push_ > length(s.vel)) s.vel = s.heading * (push_ * s.travel);
-        if (chased() && plays() && s.pos.x > foot() - 7) s.vel = length(s.vel) < 0.35 ? Vec3{} : s.vel * std::exp(-Riders::drawnUp / 120);
+        if (chased() && plays() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
+            if (length(s.vel) >= 0.35 && !rests_) s.vel = s.vel * std::exp(-Riders::drawnUp / 120);
+            else { if (!rests_) rest_ = s.pos; rests_ = true; s.pos = rest_; s.vel = {}; }
+        } else rests_ = false;
         if (mission_.school && teaching()) school.apply(tune, s); else tune.quickEdge = tune.quickLean = tune.quickTwist = 1; }
     // The end of an outing rides the player as well: the host asks play() for their hands instead of the player's, each step.
     bool plays() const { return view_.active && ((((mission_.outing && !mission_.finds) || chased()) && stage_ == Foot) || stage_ == Found); }
@@ -240,7 +243,7 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
-        push_ = gap_ = 0; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
+        push_ = gap_ = 0; rests_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
@@ -545,6 +548,8 @@ private:
     // is over, or there is none, it is behind the player and everybody rides. At the bottom they come in and it lies down.
     enum Cue { Landed = 1, Loose = 2, In = 3, Lit = 4, Out = 5 };  // as in Mission::cues
     static constexpr double flight = 1.7;  // s that the gem is in the air
+    Vec3 rest_;                            // where they came to a stop, and whether they have
+    bool rests_ = false;
     double push_ = 0;                      // m/s they set off with, for one step
     bool let_ = false;                     // they are on their way
     double flown_ = -1, lit_ = -1, took_ = -1, shown_ = -1;  // s since the throw, since the light came on, since the hand went for it and since it is out, or -1
