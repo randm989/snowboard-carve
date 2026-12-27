@@ -294,6 +294,39 @@ int main(int argc, char**) {
         CHECK(tried > 100 && out >= 0.97 * tried && hurt <= 0.02 * tried && back == 0 && twice <= 0.03 * tried,
               "%d riders stuck in tree wells: %d get out, within %.0f s, %d fall on the way, %d strap in too soon and have to push again, none slides back", tried, out, longest, hurt, twice);
     }
+    // ---------- and on through the deep snow below ----------
+    {
+        const Mountain& m = theMountain();
+        for (const bool holds : {true, false}) {
+            int rode = 0, over = 0;
+            for (int i = 10; i < 180; ++i) for (int j = -60; j < 60; ++j) for (const Tree& tree : m.treesIn(i, j)) {
+                const double x = double(tree.x), y = double(tree.y);
+                if (m.shapes.at(x, y) > -0.35 || m.treesNear(x, y, 9) > 1.5) continue;
+                const double gx = m.bare(x - 3, y) - m.bare(x + 3, y), gy = m.bare(x, y - 3) - m.bare(x, y + 3), l = std::hypot(gx, gy), r = m.half(tree) + 0.6;
+                bool clear = l > 0.7 && l < 2.7;
+                for (double d = 5; d < 30; d += 3) clear = clear && m.treesNear(x + gx / l * d, y + gy / l * d, 3.5) < 0.5;
+                if (!clear) continue;
+                const Ground g = m.sample(x + gx / l * r, y + gy / l * r);
+                BoardSim sim;
+                sim.reset(g.point, onPlane({gx, gy, 0}, g.normal), 0);
+                sim.s.up = g.normal;
+                StickLean stick;
+                stick.reset({gx, gy, 0});
+                Helper helper;
+                double since = -1;
+                for (double t = 0; t < 25 && since < 4 && sim.s.fall == Fall::None; t += DT) {
+                    const Ground here = m.sample(sim.s.pos.x, sim.s.pos.y);
+                    const Input hands = push(0, holds || since < 0 ? 1 : 0);
+                    sim.tune.assist = Helper::assistOf(helper.level);
+                    const bool was = sim.s.walks();
+                    sim.step(helper.help(hands, stick.aim(hands, sim.s, 0.185, DT), sim.s, here, sim.tune, DT), here, m, DT);
+                    if (since >= 0 || (was && !sim.s.walks())) since = std::max(since, 0.0) + DT;
+                }
+                rode += since >= 0; over += since >= 0 && sim.s.fall == Fall::OverNose;
+            }
+            CHECK(rode > 200 && over * 200 <= rode, "%d ride on into deep snow with the stick %s: %d go over the nose in the first 4 s", rode, holds ? "still held forward" : "let go", over);
+        }
+    }
     // ---------- how it looks ----------
     for (bool goofy : {false, true}) {
         using namespace rider;

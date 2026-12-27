@@ -816,6 +816,7 @@ private:
     }
     void carveRuns();
     void findCuts();
+    void putArrows();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
     std::vector<Opening> openings_;
@@ -1022,6 +1023,7 @@ private:
         carveRuns();
         solidsIn_.clear();
         layPlaces();
+        putArrows();
         layRocks();
         layLifts();
         for (const Trail& t : trails) {  // room to land after a kicker
@@ -1030,7 +1032,7 @@ private:
             for (int i = lip + 2; i < std::min(int(t.points.size()), lip + 27); i += 6) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 5.5});
             if (glades::has(t.name)) for (int i = 0; i < lip; i += 2) openings_.push_back({t.points[size_t(i)].x, t.points[size_t(i)].y, 2.3});  // dug by hand, not worn in, so its trees are cut
         }
-        for (const Trail& t : cuts) for (size_t i = 0; i < t.points.size(); i += 2) openings_.push_back({t.points[i].x, t.points[i].y, 2.6});
+        for (const Trail& t : cuts) for (size_t i = 0; i < t.points.size(); i += 2) openings_.push_back({t.points[i].x, t.points[i].y, 2.6 + 3.5 * std::min(1.0, double(i) / 20)});  // wider and wider, so that the run is seen from the woods
         sortSolids();
         plantTrees();
         findQuiet();
@@ -1069,7 +1071,13 @@ private:
             };
             const Trail::Point a = spot(w.from), b = spot(w.to);
             lifts.emplace_back(a.x, a.y, b.x, b.y, w.side, 6, 6, [this](double x, double y) { return hill(x, y); },
-                               [this](double x, double y) { return groomed(x, y) < 0.05 && nearest(x, y, 4).trail < 0 && !solidAt(x, y); });
+                               [this](double x, double y) {  // off the runs, and well away from any line
+                                   if (solidAt(x, y)) return 0.0;
+                                   double near = 6.5;
+                                   for (const Trail& t : trails) if (!t.groomed) for (const Trail::Point& p : t.points) if (std::fabs(p.x - x) < near) near = std::min(near, std::hypot(p.x - x, p.y - y));
+                                   for (const Trail& t : cuts) for (const Trail::Point& p : t.points) near = std::min(near, std::hypot(p.x - x, p.y - y));
+                                   return near / 6.5 * (groomed(x, y) < 0.05 ? 1 : 0.5 - 0.3 * groomed(x, y));  // where a run crosses under the cable there may be no better
+                               });
             const Lift& l = lifts.back();
             for (double up = -4; up < l.length + 4; up += 3) openings_.push_back({l.xAt(up, 0), l.yAt(up, 0), 6});
             for (double end : {0.0, l.length}) for (double up : {-24.0, -12.0, 0.0, 12.0}) openings_.push_back({l.xAt(end + up, 7), l.yAt(end + up, 7), 12});
@@ -1599,9 +1607,13 @@ inline void Mountain::findCuts() {
                 const double off = p.y - middle(p.x), way = off > 0 ? 1 : -1, out = std::fabs(off) - groomedHalf(p.x);
                 if (out < 10 || out > 70) continue;
                 const double heads = -way * (b.y - a.y) / std::max(0.5, b.x - a.x);  // how much it points at the run
-                if (heads > most) { most = heads; best = i; side = way; }
+                // and how far the line has turned away from there 14 m on, so that the two part at once and it looks like a fork
+                const Trail::Point& on = t.points[size_t(i + 14)];
+                const double l = std::hypot(b.x - a.x, b.y - a.y), turns = way * ((b.x - a.x) * (on.y - p.y) - (b.y - a.y) * (on.x - p.x)) / l;
+                const double good = std::min(turns, 6.0) + 2 * std::max(-1.0, std::min(1.0, heads));
+                if (good > most) { most = good; best = i; side = way; }
             }
-            if (best < 0) continue;
+            if (best < 0 || most < 1.5) continue;
             const Trail::Point p = t.points[size_t(best)], &a = t.points[size_t(best - 2)], &b = t.points[size_t(best + 2)];
             const double out = std::fabs(p.y - middle(p.x)) - groomedHalf(p.x), span = std::max(34.0, 1.35 * out + 14), x1 = p.x + span;
             const double y1 = middle(x1) + side * (groomedHalf(x1) - 5), s0 = (b.y - a.y) / std::max(0.5, b.x - a.x), s1 = (middle(x1 + 8) - middle(x1 - 8)) / 16 - side * 0.35;
@@ -1613,7 +1625,38 @@ inline void Mountain::findCuts() {
                 const Trail::Point q{p.x + span * u, p.y + (y1 - p.y) * h1 + span * (s0 * h2 + s1 * h3)};
                 if (std::hypot(q.x - c.points.back().x, q.y - c.points.back().y) >= 1) c.points.push_back(q);
             }
+            // One that runs along the line for long is no fork that anybody sees.
+            const Trail::Point q = c.points[std::min<size_t>(26, c.points.size() - 1)];
+            double parted = 1e9;
+            for (const Trail::Point& o : t.points) parted = std::min(parted, std::hypot(o.x - q.x, o.y - q.y));
+            if (parted < 6.2) continue;
             cuts.push_back(std::move(c));
+        }
+    }
+}
+// An arrow in the wedge where a way out parts from its tree run, and a clear view of it from up the line.
+inline void Mountain::putArrows() {
+    for (const Trail& c : cuts) {
+        const Trail* t = nullptr;
+        for (const Trail& all : trails) if (all.name == c.name) t = &all;
+        if (!t) continue;
+        const auto closest = [&](const Trail::Point& p) {
+            size_t best = 0;
+            double least = 1e9;
+            for (size_t k = 0; k < t->points.size(); ++k) if (const double d = std::hypot(t->points[k].x - p.x, t->points[k].y - p.y); d < least) { least = d; best = k; }
+            return best;
+        };
+        const size_t fork = closest(c.points[0]);
+        for (size_t i = 6; i + 4 < c.points.size(); ++i) {
+            const Trail::Point &p = c.points[i], &q = t->points[closest(p)];
+            const Trail::Point s{(p.x + q.x) / 2, (p.y + q.y) / 2};
+            if (std::hypot(p.x - q.x, p.y - q.y) < 6.2) continue;
+            if (solidAt(s.x, s.y)) break;
+            const Trail::Point &up = t->points[fork > 12 ? fork - 12 : 0], &far = t->points[fork > 26 ? fork - 26 : 0], &at = t->points[fork];
+            const double fx = at.x - up.x, fy = at.y - up.y;
+            things.push_back({fx * (p.y - q.y) - fy * (p.x - q.x) < 0 ? Thing::OutLeft : Thing::OutRight, s.x, s.y, bare(s.x, s.y) - 0.05, std::atan2(s.y - up.y, s.x - up.x), 1.35, 0});
+            for (const Trail::Point* eye : {&up, &far}) for (int k = 0; k <= 26; ++k) openings_.push_back({eye->x + (s.x - eye->x) * k / 26, eye->y + (s.y - eye->y) * k / 26, 1.9});
+            break;
         }
     }
 }
@@ -1623,6 +1666,10 @@ inline void Mountain::layRocks() {
         const double out = side * (1.95 + 0.75 * size), x = p.x - fy * out, y = p.y + fx * out;
         if (onRun(x, y) || solidAt(x, y)) return;
         for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 1.5 + size) return;
+        for (const Thing& a : things) if (a.kind == Thing::OutLeft || a.kind == Thing::OutRight) {  // nor in front of an arrow
+            const double c = std::cos(a.yaw), n = std::sin(a.yaw), up = -(x - a.x) * c - (y - a.y) * n, off = std::fabs((y - a.y) * c - (x - a.x) * n);
+            if (up > -3 && up < 22 && off < 1.6 + size) return;
+        }
         const double z = bare(x, y);
         things.push_back({Thing::RockTall, x, y, z - 0.15 * size, turn, size, 0});
         solids.push_back({x, y, fx, fy, 0.85 * size, 0.75 * size, z + 1.4 * size, 0, surfaces::rock});
@@ -1691,6 +1738,7 @@ inline void Mountain::carveRuns() {
             smooth(soft, 5);
             for (int i = 0; i < std::min(n, ends.lip - 12); ++i) share[size_t(i)] = std::min(share[size_t(i)], soft[size_t(i)]);
         }
+        const auto mouth = [&](double at) { return leaves ? 1.1 * TreeRunShape::ease(at / 6) : 0.0; };  // a way out is wider than the line it leaves
         const std::vector<Piece> pieces = leaves ? std::vector<Piece>{} : piecesOf(t, share, ends.lip);
         if (!leaves) pieces_[size_t(which)] = pieces;
         std::vector<Cell>& out = made[size_t(which)];
@@ -1712,7 +1760,7 @@ inline void Mountain::carveRuns() {
                     const double speed = runSpeed * std::sqrt(std::max(0.5, std::min(1.5, grade / 0.14)));
                     const double slope = shape.bank(k, speed) * (1 - kick);
                     double high = shape.floorAt(left);
-                    double wide = shape.widens(left);
+                    double wide = shape.widens(left) + mouth(i + along);
                     for (const Piece& piece : pieces) if (const double to = piece.at - i - along; to < shape.before(piece) + 1 && to > -shape.after(piece) - 1) {
                         const int lip = int(piece.at);
                         high += shape.pieceAt(piece, to, (level[size_t(std::max(0, lip - 12))] - level[size_t(std::min(n - 1, lip + 12))]) / 24);

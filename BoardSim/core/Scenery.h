@@ -50,7 +50,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -138,6 +138,7 @@ public:
         buildBits();
         buildFences();
         putSigns();
+        putArrows();
         for (const Sight& it : c.sights()) {
             const double y = c.acrossAt(it);
             placements[Seen + it.kind].push_back({it.x, y, land(it.x, y) + it.up, it.yaw, it.scale, it.tilt});
@@ -623,7 +624,7 @@ public:
     }
 
     // ---------- things at the mountain's places ----------
-    static_assert(int(Signpost) - int(OldChair) == int(Thing::Signpost) - int(Thing::OldChair));
+    static_assert(int(OutRight) - int(OldChair) == int(Thing::OutRight) - int(Thing::OldChair));
     static Kind kindOf(Thing::Kind k) {
         if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
         return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
@@ -1025,6 +1026,17 @@ public:
             bar(sign, {x, -0.25 * side, z + 0.27}, {x, 0.65 * side, z + 0.27}, 0.03, 0.03, 0.8, 4);
         }
 
+        // A dark board on two posts with a wide pale arrow, for a way out of a tree run: read from 25 m before it, over the banks.
+        for (const double side : {-1.0, 1.0}) {
+            Shape& out = shapes[side < 0 ? OutLeft : OutRight];
+            for (double y : {-0.62, 0.62}) bar(out, {0, y, -0.6}, {0, y, 2.35}, 0.05, 0.045, 0.10, 5);
+            slab(out, {-0.06, -0.85, 1.35}, {-0.06, 0.85, 1.35}, {-0.06, 0.85, 2.2}, {-0.06, -0.85, 2.2}, 0.05, 0.12);
+            bar(out, {-0.05, -0.85, 2.23}, {-0.05, 0.85, 2.23}, 0.05, 0.05, 0.8, 4);  // snow on its edge
+            const double x = -0.08, z = 1.775;
+            slab(out, {x, -0.65 * side, z - 0.09}, {x, 0.2 * side, z - 0.09}, {x, 0.2 * side, z + 0.09}, {x, -0.65 * side, z + 0.09}, 0.8, 0.8);
+            slab(out, {x, 0.12 * side, z - 0.32}, {x, 0.70 * side, z}, {x, 0.70 * side, z}, {x, 0.12 * side, z + 0.32}, 0.8, 0.8);
+        }
+
         // A bush plane, its nose along x. Every part is thin enough to read as metal.
         Shape& plane = shapes[Plane];
         bar(plane, {-0.6, 0, 0}, {1.9, 0, -0.05}, 0.72, 0.62, 0.24, 8);
@@ -1307,6 +1319,10 @@ public:
             const double x = course.parts(w) + 4, side = w.line(x) < course.trackCentre(x) ? -1 : 1;
             place(Signpost, x, course.trackCentre(x) + side * (course.trackHalf(x) + 1.2), 0, 1, 0, 0.05);
         }
+    }
+
+    void putArrows() {
+        for (const Layout::Arrow& a : course.arrows()) place(a.side < 0 ? OutLeft : OutRight, a.x, a.y, std::atan(a.heads), 1.35, 0, 0.05);
     }
 
     // A tree for every trunk the course has the rider steer round.

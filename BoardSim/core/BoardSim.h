@@ -461,8 +461,9 @@ private:
         const bool taken = std::max({std::fabs(in.lean), in.left, in.right, std::fabs(in.twist), std::fabs(in.fore), std::fabs(in.feet)}) > 0.15 || in.jump;
         if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
         const double w = smooth(2 * s.steady);
+        const double back = 0.5 * smooth((s.sink - 0.05) / 0.08);  // sat back in deep snow, to keep the nose up
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0), in.handLeft, in.handRight, in.toward, in.ahead};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, -back), in.jump, mix(in.feet, 0), in.handLeft, in.handRight, in.toward, in.ahead};
     }
 
     // ---------- pushing along ----------
