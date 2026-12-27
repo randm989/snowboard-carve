@@ -229,6 +229,7 @@ public:
         if (wide < 9) b.half = std::min(b.half, 1.2);
         return true;
     }
+    void turn() { side_ = -side_; }  // tries the other side next
     void took(const Bit& b) { before_ = last_; last_ = b.kind; if (random() < 0.7) side_ = -side_; }
     double random() { s_ = s_ * 1664525u + 1013904223u; return double(s_ >> 8) / 16777216.0; }
 
