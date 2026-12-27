@@ -49,6 +49,10 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 - `person Sam ahead=6 side=2 does=sits` puts somebody by the start who isn't in the mission. Only in `before`.
 - A line that starts with `#` is a remark.
 
+## What people say
+
+Whatever is strange, the player sees it first. Show it, hold the picture a few seconds without a box (`wait 4`), and don't let anybody name it afterwards. People react late, sideways, or only with a pose: "Can we go outside now?" says more than "The light went out!". A line may still say what can't be seen, or what to do on a ride ("Ride up the walls!").
+
 ## Poses
 
 `pose Rook is=points look=Bram` puts somebody in a pose at that moment, and they stay in it until their next `pose` line. `pose Rook` alone gives them back to the automatic choice. Everything behind the name can be left out:
