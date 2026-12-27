@@ -169,6 +169,7 @@ int main() {
             }
             for (const Trail& o : m.trails) if (!o.groomed) for (const auto& e : {o.points.front(), o.points.back()}) here = here || std::hypot(e.x - p.x, e.y - p.y) < 25;
             for (const Trail& o : m.cuts) here = here || std::hypot(o.points.back().x - p.x, o.points.back().y - p.y) < 25;
+            for (const Solid& e : m.solids) here = here || std::hypot(e.x - p.x, e.y - p.y) < 16;  // on the run
             for (const Place& e : m.places) here = here || std::hypot(e.x - p.x, e.y - p.y) < 45;
             if (!here) continue;
             if (double(i) - last > longest) { longest = double(i) - last; from = last; }

@@ -417,7 +417,7 @@ public:
         for (size_t t = 0; t < trails.size(); ++t) {
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
-            BitChooser choose(unsigned(t) + 60, {1, 0.8, 1.2, 0.7, 1.2, 0.7, 0.6, 0});
+            BitChooser choose(unsigned(t) + 70, {1, 0.8, 1.2, 0.7, 1.2, 0.7, 0.6, 0});
             for (size_t i = 70; i + 32 < p.size(); ) {
                 const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
                 const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
@@ -445,6 +445,11 @@ public:
                 b.spot(a, off, x, y);
                 if (std::fabs(std::fabs((x - l.bx) * l.rx + (y - l.by) * l.ry) - Lift::apart / 2) < 1.3 && b.at(a, off) > 0.12) return false;
             }
+        }
+        for (const Solid& o : solids) if (std::hypot(o.x - b.x, o.y - b.y) < 45) {  // whoever rides over a hut needs the room to land
+            double a, off;
+            b.place(o.x, o.y, a, off);
+            if (a > -30 - b.before() && a < b.after() + 6 && std::fabs(off) < b.side() + 2.5) return false;
         }
         const auto joins = [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 34; };
         for (const Trail& t : cuts) if (joins(t.points.back())) return false;

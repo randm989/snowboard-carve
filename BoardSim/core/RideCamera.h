@@ -218,9 +218,7 @@ private:
     }
 
     // Ground the camera may not go into: the snow and what stands on it, but not the trees.
-    // Without the small things on a run: seeing over each of those would have the view go up and down all the way.
-    static double ground(const Course& c, double x, double y) { return whole(c, x, y) - c.bitAt(x, y); }
-    static double whole(const Course& c, double x, double y) {
+    static double ground(const Course& c, double x, double y) {
         if (c.mountain) { const double h = c.mountain->hill(x, y); const Solid* s = c.mountain->solidAt(x, y); return s ? std::max(h, s->at(x, y)) : h; }
         const int f = c.featureAt(x, y);
         return f < 0 || c.features[size_t(f)].kind == Feature::Trunk || c.features[size_t(f)].kind == Feature::Fallen ? c.hill(x, y) : c.height(x, y);
@@ -248,8 +246,9 @@ private:
         const double z = s.pos.z, slope = slope_.at;
         double lowest[2] = {-1e9, -1e9}, seen[2] = {0, 0}, all = 0;
         const double step = std::max(1.0, v * 0.2);
+        // The small things on a run don't count: seeing over each of them would have the view go up and down all the way.
         for (int i = 1; i <= 15; ++i) {
-            const double d = i * step, g = ground(course, s.pos.x + c * d, s.pos.y + n * d) - z, weight = i * 0.2 < 2.2 ? 1 : 0.5;
+            const double d = i * step, px = s.pos.x + c * d, py = s.pos.y + n * d, g = ground(course, px, py) - course.bitAt(px, py) - z, weight = i * 0.2 < 2.2 ? 1 : 0.5;
             all += weight;
             for (int k = 0; k < 2; ++k) {
                 const Shot& shot = k ? views.over : views.open;
