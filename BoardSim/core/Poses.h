@@ -19,7 +19,6 @@ struct Pose {
     double turn = 0;              // of the shoulders to their left
     Vec3 stepL, stepR;            // of the boots, when they are out of their bindings
     double toesL = 0, toesR = 0;
-    double plays = 0;             // see Animator::Still
 };
 
 inline const std::vector<Pose>& poses() {
@@ -54,7 +53,7 @@ inline const std::vector<Pose>& poses() {
         // Looking.
         { Pose& o = add("peers", {0.16, 0.30, -0.36}, {-0.16, 0.30, -0.36}); o.bend = 0.38; o.hips = 0.35; o.nod = -0.05; o.shift = {0, -0.12, -0.10}; }
         { Pose& o = add("shades", {0.28, 0.05, -0.42}, {-0.08, 0.20, 0.27}); o.bend = 0.03; o.lean = 0.04; o.stepL = {-0.06, 0.12, 0}; o.stepR = {0.06, -0.10, 0}; }  // a hand over the eyes
-        { Pose& o = add("hand", {0.28, 0.06, -0.42}, {-0.07, 0.34, 0.06}); o.bend = 0.10; o.nod = 0.10; o.tilt = 0.05; o.plays = 1; }  // looks at their own
+        { Pose& o = add("hand", {0.28, 0.06, -0.42}, {-0.07, 0.34, 0.06}); o.bend = 0.10; o.nod = 0.10; o.tilt = 0.05; }  // looks at their own
         // Doing.
         { Pose& o = add("reaches", {0.23, 0.18, -0.34}, {-0.12, 0.46, -0.12}); o.bend = 0.34; o.hips = 0.14; o.nod = 0.05; o.shift = {0, 0.02, -0.03}; o.stepR = {0.05, -0.14, 0}; o.stepL = {-0.05, 0.12, 0}; }
         { Pose& o = add("carries", {0.18, 0.30, -0.20}, {-0.12, 0.42, -0.10}); o.bend = 0.10; o.nod = 0.22; }
@@ -92,7 +91,6 @@ inline void strike(Animator::Still& s, const Pose& p, double round = 0) {
     s.figure = f;
     s.feet = {p.stepL, p.stepR};
     s.toes = {p.toesL, p.toesR};
-    s.plays = p.plays;
 }
 
 }  // namespace rider
