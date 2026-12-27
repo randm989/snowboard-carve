@@ -373,7 +373,7 @@ if (asked('campaign')) {
   const old = 'met=1\nmission.first-day=3\nmission.last-sweep=2\nmission.sidewinder=2\nmission.welcome=3\n';
   [page, s] = await start(old, 'campaign-old'); s = await press(page, 'Enter', 40); check(s.mission.id === 9, 'an older save goes on with the mission that is new'); await page.close();
   [page, s] = await start(old, 'campaign-old'); await down(page, 2, 20); await shot(page, 'campaign-old-second'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'and has both of the others to pick from'); await page.close();
-  [page, s] = await start(old + 'mission.clearing=1\nmission.good-riddance=1\n', 'campaign-all'); await down(page, 3, 20); s = await press(page, 'Enter', 40); check(s.mission.id === 10, 'all of it can be picked from'); await page.close();
+  [page, s] = await start(old + 'mission.clearing=1\nmission.good-riddance=1\n', 'campaign-all'); await down(page, 3, 20); s = await press(page, 'Enter', 40); check(s.mission.id === 9, 'with all of it done it starts on the last, and goes round'); await page.close();
 }
 
 // Words that must not come up at the wrong moment.
