@@ -413,13 +413,17 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	const double Step = bRock ? 0.1 : 0.4, In = 0.001;
 	const double X0 = Feature.x0 + In, X1 = Feature.x1 - In, Y0 = Feature.y0 + In, Y1 = Feature.y1 - In;
 	const int32 NX = FMath::Max(2, FMath::CeilToInt32((X1 - X0) / Step)), NY = FMath::Max(2, FMath::CeilToInt32((Y1 - Y0) / Step));
+	const URideLook* Look = GetDefault<URideLook>();
+	// A box has its deck painted over the metal. That is where the board rides, and the board is only a centimetre thick, so the metal lies a little lower.
+	const bool bDeck = Feature.kind == board::Feature::Box && Look->Metal.IsNull();
+	const double Rise = bDeck ? -0.014 : 0.005;
 	const auto Corner = [&](int32 I, int32 J)
 	{
 		const int32 CI = FMath::Clamp(I, 0, NX), CJ = FMath::Clamp(J, 0, NY);
 		const double X = FMath::Lerp(X0, X1, double(CI) / NX), Y = FMath::Lerp(Y0, Y1, double(CJ) / NY);
 		const double Hill = Course->hill(X, Y), Top = Course->height(X, Y);
 		const bool bRim = CI != I || CJ != J || Top < Hill + 1e-6;
-		return ToWorld(X, Y, bRim ? Hill - 0.1 : Top + (bRock ? board::rockLook(Feature, X, Y).rise : 0.005));
+		return ToWorld(X, Y, bRim ? Hill - 0.1 : Top + (bRock ? board::rockLook(Feature, X, Y).rise : Rise));
 	};
 	const auto ToneOf = [&](const FVector& At) -> uint8
 	{
@@ -448,14 +452,13 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 		}
 	}
 	// A rock carries its own tones, unless the settings name a material for it.
-	const URideLook* Look = GetDefault<URideLook>();
 	UMaterialInterface* Toned = Look->Rock.IsNull() ? Look->Prop.LoadSynchronous() : nullptr;
 	UMaterialInterface* Material = bRock ? (Toned ? Toned : URideLook::Material(ELook::Rock, this)) : Feature.kind == board::Feature::Box ? URideLook::Material(ELook::Metal, this) : Snow->GetBroadMaterial();
 	Sheet.Commit(AddSurface(true), Material);
 	// Paint lies just above the shape.
 	const auto Paint = [&](FSheet& On, const board::PaintStrip& Painted, uint8 Tone)
 	{
-		constexpr double Above = 0.02;
+		const double Above = bDeck ? 0.001 : 0.02;
 		const auto At = [&](double X, double Y) { return ToWorld(X, Y, Course->height(X, Y) + Above); };
 		const int32 Steps = FMath::CeilToInt32((Painted.x1 - Painted.x0) / 0.4);
 		for (int32 I = 0; I < Steps; ++I)
@@ -468,7 +471,7 @@ void ATestCourse::BuildFeature(const board::Feature& Feature)
 	if (Feature.kind == board::Feature::Box)
 	{
 		// A material named for metal in the settings covers the whole box instead.
-		if (UMaterialInterface* Grey = Look->Metal.IsNull() ? Look->Prop.LoadSynchronous() : nullptr)
+		if (UMaterialInterface* Grey = bDeck ? Look->Prop.LoadSynchronous() : nullptr)
 		{
 			FSheet Deck;
 			Paint(Deck, board::boxDeck(Feature), static_cast<uint8>(255.0 * board::deckTone));
