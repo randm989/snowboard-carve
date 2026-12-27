@@ -208,7 +208,13 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	GiveModels();
 	Around = MakeUnique<board::Scenery>(Course);
 	ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);
-	AddShapes(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
+	// Unreal leaves out each copy by where it stands before the material folds it. Whoever rides a ceiling looks up at trees that stand
+	// behind them, so where a fold can bring back land from far off, every copy is drawn.
+	if (IConsoleVariable* CullEach = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CullInstances")))
+	{
+		CullEach->Set(Course.fold.keepsAway() ? 1 : 0, ECVF_SetByCode);
+	}
+	AddShapes(Course);
 	if (!Course.mountain) // which brings its own
 	{
 		AddSurface(Around->landMesh, Snow->GetBroadMaterial());
@@ -618,7 +624,7 @@ UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMater
 	return Mesh;
 }
 
-void AScenery::AddShapes(bool bLive)
+void AScenery::AddShapes(const board::Course& Course)
 {
 	UMaterialInterface* Material = GetDefault<URideLook>()->Prop.LoadSynchronous();
 	if (Shapes.IsEmpty())
@@ -642,9 +648,9 @@ void AScenery::AddShapes(bool bLive)
 		if (!Places.IsEmpty())
 		{
 			UInstancedStaticMeshComponent* Copies = AddCopies(Shapes[Kind], Places);
-			Copies->SetCastShadow(bLive);
+			Copies->SetCastShadow(Course.mountain != nullptr); // it has no shade map, so what stands there casts live shadows
 			Copies->ComponentTags.Add(Kind == board::Scenery::WhiteTree ? TEXT("birches") : TEXT("props"));
-			if (Kind == board::Scenery::WhiteTree)
+			if (Kind == board::Scenery::WhiteTree && Course.fold.keepsAway())
 			{
 				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
 			}

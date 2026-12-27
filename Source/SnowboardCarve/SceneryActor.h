@@ -75,7 +75,7 @@ public:
 	double GetLiftSeconds() const { return LiftSeconds; }
 
 private:
-	void AddShapes(bool bLiveShadows);
+	void AddShapes(const board::Course& Course);
 	void AddTrees(const board::Course& Course);
 	/** Christmas lights, in December by this PC's clock. -lights shows them all year and -nolights never. */
 	void HangLights(const board::Course& Course);
