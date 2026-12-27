@@ -261,9 +261,8 @@ private:
         b.tape.moments.resize(last);
         for (size_t i = 0; i < last; ++i) b.reach = std::max(b.reach, b.tape.at(i).s.pos.x);
         if (last > 0) b.reach -= b.tape.at(0).s.pos.x;
-        keep(levels[index()].key, std::move(b));
+        keep(levelOf(course_->id).key, std::move(b));
     }
-    int index() const { for (int i = 0; i < levelCount; ++i) if (levels[i].id == course_->id) return i; return 0; }
     void keep(const std::string& name, Best&& b) {
         if (b.tape.empty() || b.seconds() < tune.least) return;
         const auto was = bests_.find(name);
@@ -309,7 +308,7 @@ private:
             const int line = m->nearest(s.pos.x, s.pos.y, tune.meet).trail;
             if (line < 0) return;
             name = "mountain/" + m->trails[size_t(line)].name;
-        } else name = levels[index()].key;
+        } else name = levelOf(course_->id).key;
         const auto b = bests_.find(name);
         if (b == bests_.end() || prints_[name] != print_) return;
         const Tape& t = b->second.tape;

@@ -1,0 +1,49 @@
+{
+  // An example of a level made of nothing but this file. Copy it under another name and change things.
+  // HOW-TO-MAKE-A-LEVEL.md says what everything means. "x" is metres down the hill, "off" metres to the right of the middle.
+  "format": 1,
+  "name": "Sawmill",
+  "author": "Heelside",
+  "about": "An example to take apart",
+  "note": "Past an old mine, over a few logs and through a rock arch. Made from one file in the Levels folder.",
+  "rating": "blue",
+  "light": "evening",
+  "people": 4,
+
+  "length": 760,
+  "pitch": [[0, 8], [60, 12], [200, 12], [260, 9], [330, 13], [352, 13], [360, 18], [372, 18], [395, 10], [520, 12], [640, 13], [760, 7]],
+  "width": [[0, 30], [80, 26], [250, 22], [420, 22], [560, 18], [700, 28]],
+  "flat": 10,
+  "bankLeft": [[0, 4], [120, 9], [650, 9], [760, 3]],
+  "bankRight": [[0, 4], [120, 9], [650, 9], [760, 3]],
+  "woods": [[0, 0.4], [100, 0.85], [660, 0.85], [760, 0.4]],
+  "snowBeside": "powder",
+  "ground": {"woodsEdge": 11, "across": 0.5, "along": 0.4, "luck": 3.4, "benches": 0.4},
+  "islands": [{"x": 170, "side": "right", "length": 55, "width": 12}],
+
+  // The run goes straight for a while wherever there is a jump.
+  "winding": {"path": [[0, 0], [50, 0], [150, 34], [260, -24], [310, -30], [400, -30], [490, 26], [585, -18], [625, -18], [700, 24], [760, 30]]},
+
+  "jumps": [{"x": 356, "off": -3, "width": 10, "runUp": 9, "height": 0.8, "landing": 14}],
+  "features": [
+    {"kind": "rock", "x": 120, "off": -6, "height": 0.6, "width": 4},
+    {"kind": "beam", "x": 330, "off": 7, "height": 0.4},
+    {"kind": "log", "x": 452, "off": -5, "height": 0.35, "width": 5}
+  ],
+  "scatter": {"every": 65, "luck": 2},
+  "sideTrails": [
+    {"name": "The Log Road", "hint": "Soft snow, and nobody in it.", "from": 180, "to": 420, "path": [[180, -6], [240, -34], [350, -36], [420, -8]], "width": 12, "snow": "medium"}
+  ],
+  "sights": [
+    {"kind": "mine", "x": 262, "off": 27, "turn": -120},
+    {"kind": "rock arch", "x": 612, "off": 0, "size": 1.3},
+    {"kind": "elk", "x": 700, "off": 26, "turn": 150},
+    {"kind": "elk", "x": 706, "off": 30, "turn": 200, "size": 0.85}
+  ],
+  "hints": [
+    {"x": 0, "name": "Sawmill", "hint": "Big, easy turns to warm up."},
+    {"x": 165, "name": "The log road", "hint": "Soft snow off to the left, if you want it."},
+    {"x": 310, "name": "One jump", "hint": "Straighten out, flat base, and land on the slope."},
+    {"x": 560, "name": "The arch", "hint": "Line it up early. It's wider than it looks."}
+  ]
+}

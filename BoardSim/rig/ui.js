@@ -3,6 +3,7 @@
 import atlasUrl from '../../Look/ui.png';
 import paintings from 'paintings';
 import scenes from 'scenes';
+import levels from 'levels';
 
 const SAVED = 'snowboard-carve', FLOATS = 8; // x, y, u, v, r, g, b, a
 
@@ -52,6 +53,7 @@ export class Ui {
     addEventListener('pointermove', e => this.point(e));
     addEventListener('pointerdown', e => { if (e.target === canvas && e.button === 0) { this.point(e); this.mouse.click = true; } });
     document.addEventListener('pointerleave', () => { this.mouse.x = this.mouse.y = -1; });
+    for (const [name, text] of levels) { this.write(name + text); const wrong = this.text(sim.levelFile(name.length)); if (wrong) console.error('Levels: ' + wrong); }
     for (const [name, text] of scenes) { this.write(name + text); const wrong = this.text(sim.sceneFile(name.length)); if (wrong) console.error('data/scenes: ' + wrong); }
     let saved = null; try { saved = localStorage.getItem(SAVED); } catch { /* storage is turned off */ }
     const from = name => +(new RegExp(name + '=(\\d+)').exec(location.hash)?.[1] ?? 0); // #course=3 or #lesson=2, from 1

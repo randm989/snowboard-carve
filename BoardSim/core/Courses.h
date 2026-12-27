@@ -34,6 +34,10 @@
 #include "levels/Spines.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
+#include <deque>
+#include <functional>
+#include <memory>
+#include <string>
 
 namespace board {
 
@@ -42,7 +46,8 @@ enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongC
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
-enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open };
+enum class Rating { Green, Blue, Black, DoubleBlack, Park, Open, Yours };  // the last is only for the part of a list that holds the player's own
+inline constexpr int firstOwn = 1000;  // levels that players made have the numbers from here on, see ownLevels
 
 struct Level {
     CourseId id;
@@ -50,10 +55,12 @@ struct Level {
     const char* name;
     const char* teaches;  // a few words
     const char* note;     // one sentence for a menu
-    Layout (*layout)();
+    Layout (*made)();
     Rating rating;
     bool story = false;   // only ridden in its mission: no menu names it, so that nothing is given away
     int remade = 0;       // count up when its shape changes so much that old best times mean nothing
+    const Layout* file = nullptr;  // of one that was read from a file, in place of `made`
+    Layout layout() const { return file ? *file : made(); }
 };
 
 // In the order a new rider should meet them.
@@ -88,7 +95,38 @@ inline constexpr Level levels[] = {
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
 inline constexpr int courseCount = [] { int most = 0; for (const Level& l : levels) most = int(l.id) + 1 > most ? int(l.id) + 1 : most; return most; }();
+
+// Levels that players made. LevelFile.h fills this from files, on the main thread, and nothing else changes it. One keeps its
+// number for as long as the game runs, also when its file is read again, and what was read before is kept: a course that
+// still stands has its words from there.
+struct OwnLevel {
+    std::string key, title, by, teaches, note;  // the key is "own-" and the name of the file
+    std::vector<std::string> wrong;   // what is wrong with the file. With any, it can't be ridden
+    std::deque<std::string> words;    // what `layout` points into
+    Layout layout;
+    Level level{};
+    int light = -1, people = -1;      // of `daylights`, and how many others are on the hill. Below 0 is as the game likes
+    std::string verdict;              // what the scripted riders made of it, once they are down
+    bool gone = false;                // its file is
+    bool good() const { return wrong.empty() && !gone; }
+};
+inline std::vector<std::shared_ptr<OwnLevel>>& ownLevels() {
+    static std::vector<std::shared_ptr<OwnLevel>> all;
+    return all;
+}
+inline bool isOwn(CourseId id) { return int(id) >= firstOwn; }
+inline const OwnLevel* ownLevel(CourseId id) {
+    const size_t i = size_t(int(id) - firstOwn);
+    return isOwn(id) && i < ownLevels().size() ? ownLevels()[i].get() : nullptr;
+}
+// Whether there is such a level, and it can be ridden.
+inline bool standing(CourseId id) {
+    if (const OwnLevel* own = ownLevel(id)) return own->good();
+    for (const Level& l : levels) if (l.id == id) return true;
+    return false;
+}
 inline const Level& levelOf(CourseId id) {
+    if (const OwnLevel* own = ownLevel(id)) return own->level;  // its name and key are there even when the rest can't be read
     for (const Level& l : levels) if (l.id == id) return l;
     return levels[0];
 }
@@ -144,7 +182,9 @@ public:
     Paths paths;                      // snow that is not part of the hill
     Folding fold;                     // land that bends as it is ridden
 
-    explicit Course(CourseId which, double steepness = 1) : id(which), l_(levelOf(which).layout()), steepness_(steepness) {
+    explicit Course(CourseId which, double steepness = 1) : Course(which, levelOf(standing(which) ? which : levels[0].id).layout(), steepness) {}
+    // One that isn't in the list, or for another thread than the one that changes the list.
+    Course(CourseId which, Layout made, double steepness) : id(which), l_(std::move(made)), steepness_(steepness) {
         if (which == CourseId::Mountain) mountain = &theMountain();
         length = l_.length;
         halfWidth = l_.side;
