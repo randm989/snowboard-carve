@@ -81,6 +81,19 @@ public:
         out.insert(out.end(), tiles.begin(), tiles.end());
         return out;
     }
+    // The tiles that save() wrote, without laying them down.
+    static std::vector<int64_t> tilesIn(const uint8_t* data, size_t size) {
+        std::vector<int64_t> all;
+        const size_t each = 8 + 2 * Wear::side * Wear::side;
+        for (size_t i = 8; i + each <= size; i += each) {
+            const uint8_t* at = data + i;
+            uint32_t hi = 0, lo = 0;
+            Wear::get32(at, data + size, hi);
+            Wear::get32(at, data + size, lo);
+            all.push_back(int64_t(uint64_t(hi) << 32 | lo));
+        }
+        return all;
+    }
     // Lays saved marks on a mountain that has just been loaded.
     bool load(Mountain& m, const uint8_t* data, size_t size) {
         const uint8_t *at = data, *end = data + size;

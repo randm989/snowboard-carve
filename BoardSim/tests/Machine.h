@@ -79,13 +79,14 @@ struct Machine {
     double felt = 0;                 // m of ride in which a track in the snow moved the board
     int number = 0, rides = 0, most = 3;
     unsigned turn = 0;
-    size_t line = 0;
+    size_t line = 0, firstLine = 0;  // of the two they ride in turns
     double jolt = 0, offset = 0, quiet = 0;
     std::map<int, Vec3> seen, went;
     std::map<int, std::array<double, 3>> steps;  // how much each of the last steps differed from the one before
     std::map<int, bool> struck;
     bool resting = false, paused = false;
     double pressing = 0;  // ms, the longest
+    double shifted = 0;   // m, the most that other people's snow moved the ground within 30 m of a player who rode
     double longest = 1e9, ridden = 0;  // s that a ride may take, and what this one has
 
     explicit Machine(double off) : offset(off) { m.load(file.data(), file.size()); }
@@ -95,7 +96,7 @@ struct Machine {
         riders = std::make_unique<Riders>(*course);
         riders->trails.old = number == mountain ? &old : nullptr;
         seen.clear(); went.clear();
-        rides = 0; line = 0;
+        rides = 0; line = firstLine;
         start();
     }
     void start() {
@@ -186,10 +187,18 @@ struct Machine {
     void frame(double now) {
         with.step(now);
         if (riders) riders->trails.update(sim.s.pos, *snow, daylights[0], nullptr, 2 * dt);
-        if (!with.snowDue(sim.s.pos, !resting)) return;
+        const bool riding = !resting && ridden > 0.02;  // else they have just been put there, and the snow may still change
+        if (!with.snowDue(sim.s.pos, riding)) return;
+        const double under = m.height(sim.s.pos.x, sim.s.pos.y);
+        std::vector<double> before;
+        const auto around = [&](auto&& each) { for (int i = -6; i <= 6; ++i) for (int j = -6; j <= 6; ++j) each(m.height(sim.s.pos.x + 5 * i, sim.s.pos.y + 5 * j)); };
+        if (riding) around([&](double h) { before.push_back(h); });
         const auto from = std::chrono::steady_clock::now();
-        with.press(m, tracks, sim.s.pos, !resting);
+        with.press(m, tracks, sim.s.pos, riding);
         pressing = std::max(pressing, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count());
+        size_t at = 0;
+        if (!riding && !resting) sim.s.pos.z += m.height(sim.s.pos.x, sim.s.pos.y) - under;
+        if (riding) around([&](double h) { shifted = std::max(shifted, std::fabs(h - before[at++])); });
     }
     // Every cell, to the last bit.
     uint64_t digest() const {

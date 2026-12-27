@@ -472,16 +472,18 @@ void ARiderPawn::MeetFriends()
 		}
 	}
 	ShareMission();
-	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here.
-	const bool bJustPlaced = RideTime < 1.0 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
+	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here. Over a slow
+	// connection that moment has passed, and then it waits like all other snow: nothing moves the ground under somebody who rides.
+	const bool bJustPlaced = RideTime < 0.25 && Sim.s.fall == board::Fall::None && !Sim.s.airborne;
 	board::Vec3& Place = Sim.s.pos;
 	const board::Mountain* Mountain = Course->GetCourse()->mountain;
-	if (Mountain && Session.snowDue(Place, !bJustPlaced))
+	const bool bRiding = !bJustPlaced && !Sim.s.seated; // up in a chair the snow can change
+	if (Mountain && Session.snowDue(Place, bRiding))
 	{
 		const double Before = Mountain->height(Place.x, Place.y);
-		Course->PressTogether(Session, Place, !bJustPlaced);
+		Course->PressTogether(Session, Place, bRiding);
 		const double Moved = Mountain->height(Place.x, Place.y) - Before;
-		if (bJustPlaced && Moved != 0.0)
+		if (bJustPlaced && !Sim.s.seated && Moved != 0.0)
 		{
 			Place.z += Moved;
 			PreviousPosition = ToUnreal(Place);

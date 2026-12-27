@@ -280,8 +280,8 @@ public:
     void invite() { order(Tidy, 0, 0, 0); }
     std::vector<std::vector<uint8_t>> welcome;  // the sender empties it
     static constexpr uint8_t marks = 4;          // the first byte of the one that each welcome begins with
-    // For the one who joins, before anything arrives. Their own marks go once the host's have come, so
-    // keep them elsewhere first.
+    // For the one who joins, before anything arrives. Their own marks go once the host's have come and that changes
+    // nothing near a player who rides, so keep them elsewhere first.
     void join() { joining_ = true; }
     // For the host, when somebody has gone: what arrived of the ride they were on is their last.
     void left(uint8_t who) {
@@ -304,7 +304,7 @@ public:
     }
     // Whether press() has something to do now. It is quick to ask, and the mountain can be left alone until then.
     bool due(const Vec3& player, bool riding) const {
-        if (joining_) return !joined_.empty();
+        if (joining_) return !joined_.empty() && !(riding && ownKnown_ && marked(player));
         const auto o = orders_.find(next_);
         return o != orders_.end() && ready(o->second, player, riding);
     }
@@ -314,12 +314,16 @@ public:
         bool any = false;
         if (joining_) {
             if (joined_.empty()) return false;
+            if (!ownKnown_) { own_ = tracks.changed(); ownKnown_ = true; }
+            if (riding && marked(player)) return false;
             const uint8_t* p = joined_.data() + 4;
             next_ = uint32_t(Moment::take(p, 4));
             tracks.clear(m);
             tracks.load(m, p, joined_.size() - 8);
             for (const auto& t : tracks.changed()) tracks.touched.push_back(t);
             joined_ = {};
+            theirs_.clear();
+            own_.clear();
             joining_ = false;
             any = true;
         }
@@ -360,6 +364,19 @@ private:
     double moved_ = 0, lastX_ = 0, lastY_ = 0;
     bool joining_ = false;
     std::vector<uint8_t> joined_;  // the snow of the one who hosts
+    std::vector<int64_t> theirs_, own_;  // the tiles with marks in that, and in the snow that it takes the place of
+    bool ownKnown_ = false;
+
+    // Whether the host's snow would change the ground near the player. Somebody who rides keeps what is under them until
+    // they are clear of all marks or start again, however late it comes.
+    bool marked(const Vec3& player) const {
+        const double size = Wear::side * Wear::cell;
+        const auto close = [&](int64_t key) {
+            const double x = (int(key >> 32) + 0.5) * size, y = (int(int32_t(key & 0xffffffff)) + 0.5) * size;
+            return std::fabs(x - player.x) < clear + size / 2 && std::fabs(y - player.y) < clear + size / 2;
+        };
+        return std::any_of(theirs_.begin(), theirs_.end(), close) || std::any_of(own_.begin(), own_.end(), close);
+    }
 
     // It has all arrived, and the player is well away from it.
     bool ready(const Due& d, const Vec3& player, bool riding) const {
@@ -417,6 +434,7 @@ private:
         }
         if (kind == Marks && m.size() > 8) {
             joined_ = m;
+            theirs_ = Tracks::tilesIn(m.data() + 8, m.size() - 8);
             return true;
         }
         return false;
