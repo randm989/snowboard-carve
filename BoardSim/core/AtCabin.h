@@ -63,7 +63,7 @@ public:
         c.real = inside ? 3.0 * (1 - turns) : 0;
         if (turns >= 1) c.real = 0;
         gem.turned = 0.35;
-        ones = t > 1.2 ? 1 : 2;  // and that is when they come alive
+        ones = t > 1.2 ? 1 : 2;  // and that is when their scarves begin to move
         // Outside it goes on standing still for a while, and then time comes back a little at a time.
         if (act_ == Thaw) hush = 1 - ease(since_ / 9);
         cue = act_ == Thaw && since_ > 6 ? 2 : t > 4.2 ? 1 : 0;

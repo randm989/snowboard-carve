@@ -61,7 +61,7 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 
 The poses are in `core/Poses.h`: `stands`, `waits`, `hips`, `crossed`, `huddles`, `clasps`, `explains`, `offers`, `shrugs`, `points`, `thumbs`, `counts`, `cheers`, `whoops`, `fist`, `laughs`, `thinks`, `scratches`, `holds-back`, `despairs`, `scolds`, `peers`, `shades`, `hand`, `reaches`, `carries`, `flings`.
 
-`people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, a held pose breathes, and heads and scarves drift a little.
+`people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, scarves go on blowing about while somebody holds a pose, and nothing else of them moves.
 
 Look at every line in a picture. A pose that reads well from the front can be a blot from the side, so turn the camera first and the person second.
 

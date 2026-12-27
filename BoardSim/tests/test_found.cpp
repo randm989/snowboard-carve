@@ -146,9 +146,9 @@ int main(int argc, char**) {
         AtCabin scene;
         rider::Animator body;
         body.goofy = goofy; body.posesPerSecond = 12; body.afoot = true;
-        double apart = 0, slips = 0, high = 0, stirs = 0, lives = 0;
+        double apart = 0, slips = 0, high = 0, stirs = 0, lives = 0, early = 0;
         int jumps = 0;
-        Vec3 was, head;
+        Vec3 was, head, end;
         for (int i = 0; i < 420; ++i) {
             const double t = i / 60.0;
             const char* act = t < 1 ? "in" : t < 3 ? "reach" : "lift";
@@ -156,22 +156,22 @@ int main(int argc, char**) {
             State s;
             s.pos = scene.at; s.heading = Riders::standing(scene.faces, goofy); s.up = {0, 0, 1};
             rider::strike(body.panel, *rider::poseCalled(t < 1 ? "stands" : t < 3 ? "reaches" : "carries"));
-            body.panel.on = true; body.panel.change = t < 1 ? 1 : t < 3 ? 2 : 3; body.panel.alive = scene.ones == 1;
+            body.panel.on = true; body.panel.change = t < 1 ? 1 : t < 3 ? 2 : 3; body.panel.flutters = scene.ones == 1;
             body.panel.looks = true; body.panel.look = scene.eyes;
             body.manner = scene.manner; body.offer = scene.offer;
             body.update(s, Input{}, Tuning{}, 1.0 / 60, false, &c);
-            const Vec3 stone = carried(c.gem, body, s), p = body.palm(), hand = s.pos + s.heading * p.x + cross(s.up, s.heading) * p.y + s.up * p.z, now = body.pose[rider::Head].pos;
+            const Vec3 stone = carried(c.gem, body, s), p = body.palm(), hand = s.pos + s.heading * p.x + cross(s.up, s.heading) * p.y + s.up * p.z, now = body.pose[rider::Head].pos, tail = body.pose[rider::ScarfA3].pos;
             if (t >= 1 && t < 3) apart = std::max(apart, length(hand - stone));
             if (t >= 3) slips = std::max(slips, length(hand - stone)), high = std::max(high, stone.z - c.gem.at.z);
             if (i) {
                 const double moved = std::max(length(hand - was), length(now - head));
-                if (moved > 0.01) { ++jumps; if (argc > 1) std::printf("      jump of %.3f m at %.2f s\n", moved, t); } else (scene.ones == 1 ? lives : stirs) = std::max(scene.ones == 1 ? lives : stirs, moved);
+                if (moved > 0.01) { ++jumps; if (argc > 1) std::printf("      jump of %.3f m at %.2f s\n", moved, t); } else { stirs = std::max(stirs, moved); (scene.ones == 1 ? lives : early) = std::max(scene.ones == 1 ? lives : early, length(tail - end)); }
             }
-            was = hand; head = now;
+            was = hand; head = now; end = tail;
         }
         CHECK(apart < 0.015 && slips < 0.015 && high > 0.2, "%s: the hand is %.1f cm from the stone before it is taken and %.1f cm after, and lifts it %.0f cm", goofy ? "goofy" : "regular", apart * 100, slips * 100, high * 100);
-        CHECK(jumps == 2 && stirs == 0, "%s: %d jumps, and before the light goes out nothing else moves (%.4f m)", goofy ? "goofy" : "regular", jumps, stirs);
-        CHECK(lives > 0.0001 && lives < 0.01, "%s: after it they breathe (%.4f m a picture)", goofy ? "goofy" : "regular", lives);
+        CHECK(jumps == 2 && stirs == 0, "%s: %d jumps, and between them they are still (%.4f m)", goofy ? "goofy" : "regular", jumps, stirs);
+        CHECK(early == 0 && lives > 0.0001 && lives < 0.02, "%s: only once the light is out the scarf moves (%.4f m a picture, %.4f before)", goofy ? "goofy" : "regular", lives, early);
     }
     const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
     std::vector<Told> all(ways.size());
