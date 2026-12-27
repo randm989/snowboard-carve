@@ -1437,7 +1437,7 @@ public:
         }
     }
 
-    // The walls of the gaps that cut through a run, of the same rock. Each starts a hand's breadth under the snow.
+    // The walls of the gaps that cut through a run, of the same rock. They stand a little inside the gap, clear of the coarse grid that the snow is drawn with.
     void buildNotches() {
         for (const Notch& n : course.notches()) for (int far : {0, 1}) {
             constexpr double wide = 1.3;
@@ -1445,7 +1445,7 @@ public:
             const double half = course.trackHalf(n.x) + 3 + 0.6 * n.past, middle = course.trackCentre(n.x);
             const auto at = [&](int i, int k) {
                 const double y = middle - half + i * wide + (k ? 0.5 * (chance(i, k + 1800) - 0.5) : 0), t = k / (rows - 1.0);
-                const double edge = far ? n.to(y) : n.from(y), into = far ? -1 : 1, x = edge + into * (0.02 + 0.45 * t + (k ? 0.35 * (chance(i, k + 1820 + 40 * far) - 0.3) : 0));
+                const double edge = far ? n.to(y) : n.from(y), into = far ? -1 : 1, x = edge + into * (0.4 + 0.2 * t + (k ? 0.35 * (chance(i, k + 1820 + 40 * far) - 0.3) : 0));
                 const double top = course.hill(edge - into * 0.05, y), low = course.hill((n.from(y) + n.to(y)) / 2, y);
                 return Vec3{x, y, top - 0.12 + (low - top) * t};
             };
