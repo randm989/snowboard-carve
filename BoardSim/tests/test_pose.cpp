@@ -341,7 +341,8 @@ int main() {
                     seen.update(sim.s, {}, sim.tune, dt, false, &course);
                     const auto world = [&](const Vec3& p) { return sim.s.pos + sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
                     if (sim.s.rising && !rider.ragdoll().awake) {
-                        if (!crawled) lower = dot(world(rider.pose[Head].pos) - world(rider.pose[Board].pos), Vec3{sim.s.up.x, sim.s.up.y, 0}) < 0.05;
+                        // On snow as good as flat (RiderPose, `steep`) nobody swings round first: there is no downhill to speak of.
+                        if (!crawled) lower = std::hypot(sim.s.up.x, sim.s.up.y) < 0.09 || dot(world(rider.pose[Head].pos) - world(rider.pose[Board].pos), Vec3{sim.s.up.x, sim.s.up.y, 0}) < 0.05;
                         crawled = true;
                     }
                     if (sim.s.rising && rider.ragdoll().awake) {
@@ -384,7 +385,7 @@ int main() {
         check(again <= 2, std::to_string(again) + " fell again within 2 s without touching anything");
         check(askew == 0, std::to_string(askew) + " did not land pointing down the hill with the usual foot in front");
         check(backs > 5 && propped >= backs - 4, std::to_string(propped) + " of " + std::to_string(backs) + " who lay on their back got onto their elbows");
-        check(uphill <= 4,  // some lie across the edge of the packed line in the Tree Run, where the slope changes under them
+        check(uphill == 0,
               std::to_string(uphill) + " got up with the head downhill");
         check(jumped <= 1, std::to_string(jumped) + " jumped on the way up");
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");
