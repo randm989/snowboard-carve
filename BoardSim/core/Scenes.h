@@ -4,6 +4,7 @@
 // This reads the text and says what is on the screen at each moment. core/GameUi.h starts the scenes and draws them, and
 // core/Missions.h brings the people who only stand there. The host reads the files into scenes(), once, before the first ride.
 #pragma once
+#include "Poses.h"
 #include "Scarves.h"
 #include "missions/List.h"
 #include <cctype>
@@ -43,7 +44,7 @@ struct Scene {
         double fov = 40, roll = 0;             // from top to bottom, and degrees
     };
     struct Beat {
-        enum What { Say, Wait, Shot, Move, Title, Fade, Act } what = Say;
+        enum What { Say, Wait, Shot, Move, Title, Fade, Act, Pose, People } what = Say;
         int line = 0;
         std::string who, mood, words;
         double seconds = 0;
@@ -58,6 +59,10 @@ struct Scene {
             for (const char c : who) name += char(std::tolower(static_cast<unsigned char>(c)));
             return name + "_" + hex;
         }
+        // For Pose: `who` jumps into the one called `words`, or back to what they would pick themselves if that is empty.
+        std::string look;       // and looks at this one: somebody, "spot", or "self", their own right hand
+        double turn = 0;        // deg to their left that all of them is turned, without a board
+        bool held = true;       // for People: they hold poses from here on, or move as they do on the hill
         bool black = false;  // or black, which stays when the scene is over
         int cue = 0;    // for Wait: until the mission has got this far, `seconds` at the most (MissionView::cue)
         Camera camera;
@@ -280,6 +285,25 @@ private:
             b.what = Beat::Act;
             b.words = w.second;
             if (std::none_of(m.acts.begin(), m.acts.end(), [&](const char* one) { return b.words == one; })) return "this mission can't do that: " + b.words;
+        } else if (w.first == "people") {
+            if (!held) return "nobody holds a pose during a ride";
+            b.what = Beat::People;
+            if (w.second != "held" && w.second != "move") return "people is followed by held or move";
+            b.held = w.second == "held";
+        } else if (w.first == "pose") {
+            if (!held) return "nobody holds a pose during a ride";
+            b.what = Beat::Pose;
+            b.who = w.second;
+            w.text("is", b.words); w.text("look", b.look); w.value("turn", b.turn);
+            const auto known = [&](const std::string& name) {
+                bool is = name == "rider";
+                for (const Cast& o : m.cast) is |= name == o.name;
+                for (const Scene& s : all) if (s.mission == scene.mission) for (const Scene::Person& p : s.people) is |= name == p.name;
+                return is;
+            };
+            if (!known(b.who)) return "nobody here is called " + b.who;
+            if (!b.look.empty() && b.look != "self" && !(b.look == "spot" && scene.live) && !known(b.look)) return "nobody here is called " + b.look;
+            if (!b.words.empty() && !rider::poseCalled(b.words)) return "there is no pose " + b.words + ". They are in core/Poses.h";
         } else if (w.first == "title") {
             if (!held) return "a title would cover the ride";
             b.what = Beat::Title;
@@ -291,7 +315,7 @@ private:
         } else {
             // Name (mood): words
             const size_t colon = row.find(':'), open = row.find('(');
-            if (colon == std::string::npos) return "neither somebody speaking, as in \"Name: words\", nor one of scene, person, shot, move, wait, act, fade and title";
+            if (colon == std::string::npos) return "neither somebody speaking, as in \"Name: words\", nor one of scene, person, shot, move, wait, act, pose, people, fade and title";
             const bool moody = open < colon;
             b.who = row.substr(0, moody ? open : colon);
             while (!b.who.empty() && b.who.back() == ' ') b.who.pop_back();
@@ -332,6 +356,10 @@ public:
         stop();
         scene_ = &scene;
         act_.clear();
+        poses_.clear();
+        turns_ = 0;
+        answered_.clear();
+        posed_ = true;
         held_ = scene.when != Scene::During;
         leaving_ = 0;
         go();
@@ -342,6 +370,19 @@ public:
     bool on() const { return scene_ != nullptr; }
     // The last thing that a live scene has asked the mission to do.
     const std::string& act() const { return act_; }
+    // How somebody holds themselves now. `change` counts on whenever they jump into the next pose: when they say something, when somebody
+    // else begins to speak, for who listens, and when the scene asks for it.
+    struct Held { std::string pose, look, mood; double turn = 0; bool speaks = false; int times = 0, change = 0; };
+    bool posed() const { return on() && held_ && posed_; }
+    const std::string& speaker() const { return who_; }
+    const std::string& answered() const { return answered_; }  // who spoke before them
+    Held poseOf(const std::string& name) const {
+        const auto found = poses_.find(name);
+        Held h = found != poses_.end() ? found->second : Held{};
+        h.speaks = name == who_ && saying();
+        h.change = h.change * 1000 + turns_;
+        return h;
+    }
     int cue = 0;             // how far the mission is with what a live scene shows
     const Scene* scene() const { return scene_; }
 
@@ -442,8 +483,11 @@ private:
     const SceneBook::Recording* voice_ = nullptr;
     double rate_ = 44, gap_ = 0.13;  // letterRate and gaps, or what keeps the words with the voice
     bool black_ = false;
-    std::string title_, who_, act_;
+    std::string title_, who_, answered_, act_;
     double titleAge_ = 0, titleFor_ = 0, cover_ = 0, coverTo_ = 0, coverOver_ = 1;
+    std::map<std::string, Held> poses_;
+    int turns_ = 0;          // how often somebody else began to speak, or the picture went elsewhere
+    bool posed_ = true;
     std::map<std::string, bool> side_;  // which side each has: the first on the left, the second on the right
     Scene::Camera from_, to_;
     double moving_ = 0, moveAge_ = 0;
@@ -474,6 +518,8 @@ private:
             const Scene::Beat& b = now();
             if (b.what == Scene::Beat::Title) { title_ = b.words; titleAge_ = 0; titleFor_ = b.seconds; }
             else if (b.what == Scene::Beat::Act) act_ = b.words;
+            else if (b.what == Scene::Beat::People) posed_ = b.held;
+            else if (b.what == Scene::Beat::Pose) { Held& h = poses_[b.who]; h.pose = b.words; h.look = b.look; h.turn = b.turn; ++h.change; }
             else if (b.what == Scene::Beat::Fade) { coverTo_ = b.to; coverOver_ = b.seconds; if (b.to > 0.5) black_ = b.black; if (at_ == 0 && b.to < 0.5) cover_ = 1; }
             else { from_ = to_; to_ = b.camera; moving_ = b.what == Scene::Beat::Move ? b.seconds : 0; moveAge_ = 0; shot_ = true; }
         }
@@ -486,9 +532,14 @@ private:
         if (name != who_) {
             if (!side_.count(name)) { const auto other = side_.find(who_); side_[name] = other != side_.end() && !other->second; }
             else if (const auto other = side_.find(who_); other != side_.end()) side_[name] = !other->second;  // whoever answers faces who they answer
+            answered_ = who_;
             who_ = name;
             cameAt_ = ever_;
+            ++turns_;
         }
+        Held& h = poses_[name];
+        h.mood = now().mood;
+        if (h.pose.empty()) { ++h.times; ++h.change; }
         const Speaker* s = scenes().speaker(name);
         pitch_ = s ? s->pitch : 1;
         talk(now());

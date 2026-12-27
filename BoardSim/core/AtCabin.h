@@ -10,8 +10,8 @@ namespace board {
 class AtCabin {
 public:
     // What a scene can ask for, in the order it happens. One that was skipped is made good by the next.
-    enum Act { Outside, In, Lift, Out, Thaw, Acts };
-    static constexpr const char* acts[] = {"in", "lift", "out", "thaw"};  // Mission::acts. It can wait for `cues`: "dark" and "falls"
+    enum Act { Outside, In, Reach, Lift, Out, Thaw, Acts };
+    static constexpr const char* acts[] = {"in", "reach", "lift", "out", "thaw"};  // Mission::acts. It can wait for `cues`: "dark" and "falls"
 
     // A cabin's place, before its hill is there.
     static Cabin of(const Layout& l) {
@@ -28,7 +28,7 @@ public:
     int ones = 2;           // as Mission::ones
     int cue = 0;
     double hush = 1;        // how still the snow hangs outside, 0 to 1
-    Vec3 at, faces;         // the player
+    Vec3 at, faces, eyes;   // the player, and what they look at
     rider::Figure manner = rider::Animator::nothing();
     rider::Animator::Offer offer;  // the stone on their open palm
 
@@ -48,37 +48,37 @@ public:
         }
         Cabin& c = course.cabin;
         Gem& gem = course.gem;
-        const bool inside = act_ == In || act_ == Lift;
+        const bool inside = act_ >= In && act_ <= Lift;
         c.inside = inside;
         c.boards = true;
-        // They reach for it, it comes away, the light in it goes out, and what it had kept from being a drawing becomes one.
+        // The hand is on it in one picture, and has it in the next (Missions::hold). Then, in real time, the light in it goes out, and
+        // what it had kept from being a drawing becomes one.
         const double t = act_ < Lift ? 0 : act_ > Lift ? 99 : since_;
-        const double reach = ease(t / 1.2), taken = ease((t - 1.35) / 0.2), fades = ease((t - 1.9) / 1.3), turns = ease((t - 2.6) / 2.6);
+        const double fades = ease((t - 0.5) / 1.3), turns = ease((t - 1.2) / 2.6);
         gem.shown = act_ < Out || seat == 0;
-        gem.held = seat == 1 ? 0 : taken;
+        gem.held = seat != 1 && act_ >= Lift;
         gem.at = c.rests();
-        if (seat == 1 && t > 2.3) gem.shown = false;  // it is in the other one's hand
+        if (seat == 1 && act_ >= Lift) gem.shown = false;  // it is in the other one's hand
         gem.glow = 1 - fades;
         c.real = inside ? 3.0 * (1 - turns) : 0;
         if (turns >= 1) c.real = 0;
         gem.turned = 0.35;
-        ones = t > 2.6 ? 1 : 2;
+        ones = t > 1.2 ? 1 : 2;  // and that is when they come alive
         // Outside it goes on standing still for a while, and then time comes back a little at a time.
         if (act_ == Thaw) hush = 1 - ease(since_ / 9);
-        cue = act_ == Thaw && since_ > 6 ? 2 : t > 5.6 ? 1 : 0;
+        cue = act_ == Thaw && since_ > 6 ? 2 : t > 4.2 ? 1 : 0;
 
         manner = rider::Animator::nothing();
         manner.headTurn = goofy ? 1.3 : -1.3;  // straight ahead, and not down the hill
         manner.hips.z = 0.05;
         manner.headForward = inside ? 0.28 : act_ >= Out ? 0.32 : 0.02;
         offer = {};
-        if (seat != 1) {  // the hand is on it before it leaves the bowl, and carries it from there
-            const double lifts = ease((t - 1.6) / 1.5);
-            offer.takes = act_ >= Out ? 0 : reach; offer.from = c.rests();
-            offer.share = lifts; offer.out = 0.85; offer.up = 1;
-            manner.chestForward = act_ >= Out ? 0.12 : 0.42 * reach * (1 - lifts) + 0.12 * lifts;
-            if (goofy) manner.chestTurn = 0.5 * reach * (1 - lifts);  // their right shoulder is the far one
+        if (seat != 1) {
+            offer.takes = act_ == Reach; offer.from = c.rests();
+            offer.share = act_ >= Lift; offer.out = act_ == Lift ? 0.85 : 0.6; offer.up = 1;
         }
+        const Vec3 toes = faces * (1 / std::max(1e-6, length(faces)));
+        eyes = act_ < In ? c.out({2.8, 0.2, 1.5}) : act_ < Lift ? c.rests() : seat == 1 ? at + faces + Vec3{0, 0, 1.2} : at + toes * 0.45 + Vec3{0, 0, 1.2};
         for (size_t i = 0; i < who.size(); ++i) if (Part* p = riders.partOf(who[i])) {
             p->gazes = true;
             p->eyes = act_ < In ? c.out({2.8, 0.2, 1.5}) : inside ? c.rests() : at + Vec3{0, 0, 1.25};
@@ -95,8 +95,8 @@ private:
     // Where the others are, in the order they come: the partner, and the rest. In the room's axes, and what they face.
     void stand(const std::vector<int>& who, const std::vector<Cast>& cast, int seat, Riders& riders, const Course& course) {
         const Cabin& c = course.cabin;
-        const bool inside = act_ == In || act_ == Lift;
-        static constexpr double yard[][2] = {{8.1, 1.9}, {8.4, -2.2}, {6.7, 2.0}, {6.9, -2.4}}, room[][2] = {{1.05, 0.95}, {1.35, -0.55}, {-0.75, 1.15}, {-0.85, -1.35}}, ring[][2] = {{5.7, 2.0}, {5.4, -1.2}, {6.9, 2.5}, {6.1, -2.3}};
+        const bool inside = act_ >= In && act_ <= Lift;
+        static constexpr double yard[][2] = {{7.6, 3.3}, {7.8, -3.9}, {6.6, 1.9}, {6.9, -2.3}}, room[][2] = {{1.05, 0.95}, {1.35, -0.55}, {-0.75, 1.15}, {-0.85, -1.35}}, ring[][2] = {{5.7, 2.0}, {5.4, -1.2}, {6.9, 2.5}, {6.1, -2.3}};
         const auto grounded = [&](const Vec3& p) { Vec3 v = c.out(p); v.z = course.height(v.x, v.y); return v; };
         const Vec3 door = c.out({2.7, 0, 0}), stone = c.out({Cabin::standAt, 0, 0});
         at = grounded(inside ? within(seat) : before(seat));

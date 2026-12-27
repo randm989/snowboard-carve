@@ -625,6 +625,7 @@ EXPORT(pose) const double* pose(double dt) {
     animator.posesPerSecond = (riders->ones = menu.ones(errands.view())) ? 0 : 12;
     animator.sunk = snow.sink;
     animator.afoot = errands.afoot(); animator.manner = errands.manner(); animator.offer = errands.offer();
+    errands.hold(menu.stage(), *riders, animator, sim.s, riders->ones);
     animator.wind = life->wind();
     animator.glances = errands.glances(animator.glance);
     animator.update(sim.s, hands, sim.tune, dt * errands.body(), false, course.get());

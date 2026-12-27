@@ -17,12 +17,13 @@ shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt (wry): You do, Pip.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 Rook (grin): What if I leave the track?
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
+shot on=Isa around=-65 up=2 away=3.6 y=0.05
 Isa: Then you're swimming. And we're filming it.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt: Look at the gaps, not at the trees. And keep me in sight.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
+pose Walt is=thumbs look=rider
 Walt (happy): Okay. Follow me.
 
 # In the trees, by how far down they are.
@@ -96,6 +97,13 @@ Rook: Door's open, Bram.
 fade out over=0.5
 wait 0.6
 act in
+# Everybody round it. Nobody moves but from one pose to the next (`pose`, see README.md).
+pose Rook is=peers
+pose Isa is=hips
+pose Bram is=holds-back
+pose Pip is=clasps
+pose rider is=stands
+pose Partner is=peers
 fade in over=0.9
 shot on=spot around=-34 up=16 away=3.5 fov=62 aim=0 y=0.02
 move over=6 away=2.7 around=-40
@@ -106,42 +114,66 @@ wait 2.5
 Pip: Whoa.
 Isa: Why does it look like that? Nothing looks like that.
 shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Rook is=crossed
 Rook: Blue. My buddy said it was blue.
-shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.45 y=0.08
-Bram (worried): Don't touch it. Nobody touch it.
-shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Rook is=offers look=rider
 Rook (grin): You two found it. Go ahead.
-# Nobody says a word.
-shot on=spot around=158 up=9 away=1.35 fov=48 aim=0.16 y=-0.02
-wait 0.7
+# One jump, and the hand is on it. The next one waits until Bram has said his piece.
+act reach
+pose rider is=reaches look=spot
+pose Bram is=despairs
+pose Pip is=peers
+pose Isa is=clasps
+shot on=spot around=158 up=14 away=1.4 fov=50 aim=0.12 y=0.16
+wait 1.2
+move over=6 away=1.2
+Bram (worried): Don't touch it. Nobody touch it.
 act lift
+pose rider is=carries
+shot on=spot around=150 up=10 away=1.6 fov=48 aim=0.3 y=0
 wait dark
 wait 0.8
 shot on=Pip around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
+pose Pip is=shrugs look=Isa
 Pip (worried): Who got the lights?
 shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
+pose Isa is=offers
 Isa: Did you feel that? It's like my boots got lighter.
-shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.45 y=0.08
+# From here on they are alive, on ones, and it is his hand that shows it.
+shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.4 y=0.08
+pose Bram is=hand look=self
 Bram (worried): Look at my hand. Look how it moves. Has it always moved like that?
+wait 1.2
 fade out over=0.5
 wait 0.6
 act out
+pose rider is=carries
+pose Rook is=fist look=rider
+pose Isa is=hips
+pose Bram is=clasps
+pose Pip is=peers look=rider
+pose Partner is=stands
 fade in over=0.9
 shot on=rider around=202 up=5 away=4.1 fov=56 aim=1.3 y=0
 move over=6 around=190 away=3.4
 wait 1.6
 Rook (grin): That is coming home with us.
 shot on=Bram around=-6 up=1 away=2.1 aim=1.45 y=0.05
+pose Bram is=holds-back look=Rook
 Bram: Somebody put it on a stand, Rook.
 shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
+pose Rook is=offers look=Bram
 Rook: Yeah, so people like us would find it. You know what that's worth?
-shot on=Isa around=-100 up=1 away=1.9 aim=1.45 y=0.05
+shot on=Isa around=-72 up=1 away=1.9 aim=1.45 y=0.05
+pose Isa is=hips look=Rook
+pose Bram is=clasps
 Isa (happy): No, and I want to. Somebody at the resort has to know.
 act thaw
 shot on=rider around=196 up=-4 away=4.2 fov=60 aim=1.9 y=-0.1
 move over=6 up=-9
 wait falls
 shot on=Pip around=30 up=1 away=2.6 aim=1.45 y=0.05
+pose Pip is=whoops look=self
 Pip (happy): Look! It's snowing again!
 Isa: Then let's go, before it changes its mind.
 fade out over=0.6
@@ -180,7 +212,7 @@ Walt (wry): Must have been some view.
 Walt: Well, this trail stops here, and the parking lot's on the other side. We ride the lift up and take the front way home.
 shot on=Isa around=150 up=1 away=2.8 aim=1.45 y=0.05
 Isa (happy): Great. Back to the resort. Can't wait.
-shot on=Bram around=195 up=1 away=2.8 aim=1.45 y=0.05
+shot on=Bram around=165 up=1 away=2.8 aim=1.45 y=0.05
 Bram (worried): Me too. No reason.
 shot around=172 side=-0.8 up=4 away=4 fov=42 aim=1.1 y=0
 move over=5 away=3.2

@@ -163,7 +163,8 @@ int main(int argc, char** argv) {
              {"Rook: Hi.", "line 1: start with"}, {"scene before\nRok: Hi.", "line 2: Rok is not"}, {"scene before\nRook (sad): Hi.", "no face for sad"},
              {"scene before\nRook: Hi \xe2\x80\x94 you.", "plain ones only"}, {"scene before\nshot on=Pip\nRook: Hi.", "nobody here"}, {"scene before\nshot arround=3\nRook: Hi.", "no arround"},
              {"scene during\nRook: Hi.", "needs one of them"}, {"scene during after=3\nshot\nRook: Hi.", "has the camera"}, {"scene before\ntitle Hi", "takes any time"},
-             {"scene before\nperson Isa ahead=5 side=0\nRook: Hi.", "in the mission already"}, {"scene before\nperson Ana ahead=5 side=0\nRook: Hi.", "run into them"}, {"scene before\nwait soon\nRook: Hi.", "is no number"}, {"scene before\nRook Hi.", "neither somebody"}}) {
+             {"scene before\nperson Isa ahead=5 side=0\nRook: Hi.", "in the mission already"}, {"scene before\nperson Ana ahead=5 side=0\nRook: Hi.", "run into them"}, {"scene before\nwait soon\nRook: Hi.", "is no number"}, {"scene before\nRook Hi.", "neither somebody"},
+             {"scene before\npose Rook is=flying\nRook: Hi.", "no pose flying"}, {"scene before\npose Rok is=hips\nRook: Hi.", "nobody here"}, {"scene before\npeople still\nRook: Hi.", "held or move"}, {"scene during after=3\npose Rook is=hips\nRook: Hi.", "during a ride"}}) {
         const std::string got = mistake(text);
         CHECK(got.find(says) != std::string::npos, "a mistake is explained: %s", got.c_str());
     }

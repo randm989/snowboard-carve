@@ -87,6 +87,19 @@ public:
     // arm. How much of the arm does that, how far it has come from the pocket, how far the palm is turned up, all 0 to 1.
     // Or it takes something from a place in the world first, palm down on it, and carries it from there: how much of the arm has gone to it.
     struct Offer { double share = 0, out = 0, up = 0, takes = 0; Vec3 from; } offer;
+    // One held pose, as in a comic: nothing moves until `change` counts on, and then the next one is there at once. The figure is added to
+    // how they would stand, but its hands are where they go, and with the boots free each foot may stand elsewhere. Somebody `alive`
+    // breathes meanwhile, on ones, and so does their scarf. Whoever sits or lies is held just as they are.
+    struct Still {
+        bool on = false, alive = false, looks = false;
+        int change = 0;
+        Figure figure = nothing();
+        std::array<Vec3, 2> feet{};         // from where the board has them, left and right
+        std::array<double, 2> toes{};       // and turned toward the left, rad
+        Vec3 look;                          // a place in the world, if `looks`
+        double plays = 0;                   // how much an open right hand turns about while they are alive
+    } panel;
+    int drawings() const { return drawings_; }  // counts the poses that were drawn
     // For whoever is being helped up: the way their toes will point, level enough, and whether the other one is there yet.
     struct Helped { Vec3 toes; bool here = false; } help;
     const Animator* inStep = nullptr;  // drawn on the same frames as this one, so that hands which hold each other stay together
@@ -112,6 +125,8 @@ public:
         dt = clamp(dt, 0, 0.05);
         clock_ += dt;
         fresh_ = false;
+        if (panel.on && !settling_) { hold(s, in, tune, dt, rising, course); return; }
+        if (!settling_) keeps_ = false;
         quick_ = tune.pace;
         const double face = goofy ? -1 : 1;
         const bool climbing = s.rising && s.fall != board::Fall::None && (doll_.awake || up_ == Up::Crawling);
@@ -204,6 +219,7 @@ public:
         const double every = inStep ? inStep->posesPerSecond : posesPerSecond, held = every > 0 ? 1 / every : dt;
         wait_ = every > 0 ? std::max(0.0, wait_ + held) : 0;
         fresh_ = true;
+        ++drawings_;
         if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
         for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) + Vec3{0, 0, sunk};
         handsShare_ = 1 - std::exp(-held / 0.05);
@@ -282,6 +298,90 @@ public:
     bool movedOn() const { return up_ == Up::Crawling && upTime_ == 0; }
 
 private:
+    // ---------- one held pose ----------
+    void hold(const board::State& s, const board::Input& in, const board::Tuning& tune, double dt, bool rising, const board::Course* course) {
+        const bool stands = s.fall == board::Fall::None && !rising && !s.seated;
+        const bool same = keeps_ && kept_.change == panel.change && kept_.stands == stands && kept_.glances == glances && kept_.afoot == afoot && kept_.goofy == goofy && length(kept_.at - s.pos) < 0.05
+            && kept_.offer.share == offer.share && kept_.offer.out == offer.out && kept_.offer.up == offer.up && kept_.offer.takes == offer.takes
+            && !(panel.looks && kept_.time > 0.5 && length(panel.look - struck_.look) > 1);  // and eyes that follow something go after it in jumps
+        kept_.time += dt;
+        if (same && !(panel.alive && stands)) return;
+        const double face = goofy ? -1 : 1;
+        if (!same) {
+            keeps_ = true;
+            kept_ = {panel.change, stands, glances, afoot, goofy, s.pos, offer, 0};
+            struck_ = panel;
+            const double rate = posesPerSecond;
+            posesPerSecond = 0;
+            settling_ = true;
+            if (stands) {
+                const Figure own = manner;
+                manner = nothing();
+                board::State at = s;
+                at.vel = {}; at.yawRate = 0;
+                if (!started_ || fallTime_ >= 0 || riseTime_ >= 0) update(at, in, tune, dt, false, course);
+                for (int i = 0; i < 40; ++i) base_ = ride(at, {}, tune, face, 0.05);
+                manner = own;
+            } else for (int i = 0; i < 40; ++i) update(s, in, tune, 0.05, rising, course);  // however they sit or lie, they have settled into it
+            settling_ = false;
+            posesPerSecond = rate;
+            if (!stands) return;
+            eased_ = {};
+            aside_ = {};
+            give_ = {};
+            flex_ = {};
+            life_ = 0;
+        }
+        life_ += dt;
+        Figure f = base_;
+        f.hipsTurn = f.chestTurn = f.headTurn = f.hipsSide = f.chestSide = 0;
+        for (int i = 0; i < figureSize; ++i) numbers(f)[i] += numbers(struck_.figure)[i];
+        f.left = struck_.figure.left; f.right = struck_.figure.right;
+        f.headForward = struck_.figure.headForward + clamp(-0.85 * (f.hipsForward + f.chestForward), -0.95, 0.5);
+        if (struck_.looks) {
+            const Vec3 to = struck_.look - s.pos - s.up * 1.6, right = cross(s.up, s.heading);
+            const double round = std::remainder(std::atan2(dot(to, s.heading) * face, dot(to, right) * face) - f.yaw, 2 * pi), left = clamp(round, -2.0, 2.0) - f.hipsTurn - f.chestTurn;
+            f.hipsTurn += 0.10 * left; f.chestTurn += 0.25 * left;
+            f.headTurn = clamp(0.65 * left, -1.15, 1.15) + struck_.figure.headTurn;
+            f.headForward = clamp(f.headForward - 0.8 * std::atan2(dot(to, s.up), std::hypot(dot(to, s.heading), dot(to, right))), -0.95, 0.7);
+        }
+        if (panel.alive) {
+            const double t = life_;
+            f.chestForward -= 0.035 * std::sin(1.9 * t);
+            f.hips.z += 0.005 * std::sin(1.9 * t);
+            f.hips.x += 0.008 * std::sin(0.8 * t);
+            f.headForward += 0.03 * std::sin(1.9 * t) + 0.03 * std::sin(0.9 * t);
+            f.headTurn += 0.07 * std::sin(0.75 * t);
+            f.left = f.left + Vec3{0, 0.004, 0.012} * std::sin(1.9 * t);
+            f.right = f.right + Vec3{0, 0.004, 0.012} * std::sin(1.9 * t) + Vec3{0.03 * std::sin(1.3 * t), 0.015 * std::sin(0.9 * t), 0.02 * std::sin(1.7 * t)} * struck_.plays;
+        }
+        now_ = f;
+        gaze_ = f.hipsTurn + f.chestTurn + f.headTurn;
+        gazeSpeed_ = 0;
+        for (int i = 0; i < figureSize; ++i) numbers(speed_)[i] = 0;
+        grounded_ = false;
+        trail_ = grab_ = {};
+        handsShare_ = 1;
+        wait_ = 0;
+        fresh_ = true;
+        ++drawings_;
+        if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
+        solve(f, face);
+        if (scarf) {  // it hangs as it would after a while, and only then holds still
+            board::State at = s;
+            at.vel = {};
+            if (!same) { hung_ = false; for (int i = 0; i < 40; ++i) hangScarf(at, course, 0.05); }
+            else hangScarf(at, course, dt);
+        }
+        if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
+    }
+    struct Kept { int change = 0; bool stands = false, glances = false, afoot = false, goofy = false; Vec3 at; Offer offer; double time = 0; } kept_;
+    Still struck_;  // as it was when they jumped into it
+    bool keeps_ = false, settling_ = false;
+    int drawings_ = 0;
+    double life_ = 0;
+    Figure base_;    // how they would stand there by themselves
+
     static constexpr double pi = 3.14159265358979;
     static constexpr double thigh = 0.408, calf = 0.400, upperArm = 0.287, foreArm = 0.256;
     static constexpr int scarfPoints = 6;
@@ -1977,7 +2077,8 @@ private:
         }
         // Pressed down, it is the middle that goes to the snow, not the ends that come up.
         f.board = f.board - boardTurn * Vec3{0, 0, clamp(f.flex, 0, boardCamber)};
-        const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos; };
+        const bool steps = keeps_ && afoot;  // the boots are free, and a held pose has them where it likes
+        const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos + (steps ? struck_.feet[foot == FootR] : Vec3{}); };
         const auto hip = [&](Bone leg) { return f.hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest); };
 
         // Lying on the snow, nothing may sink into it.
@@ -2003,8 +2104,9 @@ private:
         for (size_t i = 0; i < 2; ++i) {
             const double which = i ? -1 : 1;
             knees[i] = boardTurn * Vec3{which * f.knees, 1, 0.25} + hipsTurn * Vec3{which * f.knees * 0.5, 0.6, 0};
+            if (steps) knees[i] = about({0, 0, 1}, -struck_.toes[i]) * knees[i];
         }
-        const std::array<BonePose, 2> feet = {{{ankle(FootL), boardTurn * seat(FootL, f.flex, face).turn}, {ankle(FootR), boardTurn * seat(FootR, f.flex, face).turn}}};
+        const std::array<BonePose, 2> feet = {{{ankle(FootL), about({0, 0, 1}, steps ? -struck_.toes[0] : 0) * boardTurn * seat(FootL, f.flex, face).turn}, {ankle(FootR), about({0, 0, 1}, steps ? -struck_.toes[1] : 0) * boardTurn * seat(FootR, f.flex, face).turn}}};
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
@@ -2100,6 +2202,12 @@ private:
                 }
             };
             arm();
+            if (i && keeps_ && panel.alive && struck_.plays > 0) {  // turned this way and that, to be looked at
+                const Vec3 along = unit(pose[size_t(hand)].pos - pose[size_t(lower)].pos);
+                const double turn = struck_.plays * (0.35 + 0.75 * std::sin(1.5 * life_));
+                pose[size_t(lower)].turn = about(along, turn * 0.67) * pose[size_t(lower)].turn;
+                pose[size_t(hand)].turn = about(along, turn) * pose[size_t(hand)].turn;
+            }
             if (takes > 0.001) {  // the wrist goes wherever it has to for the palm to be on it
                 const Vec3 goal = palm() + (taken_ - palm()) * (takes * (1 - offers));
                 for (int k = 0; k < 6; ++k) { target = target + (goal - palm()); arm(); }

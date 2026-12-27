@@ -1412,6 +1412,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 		Animator.manner = Missions->manner();
 		Animator.offer = Missions->offer();
 		Animator.glances = Missions->glances(Animator.glance);
+		if (board::Riders* People = Course->GetRiders()->GetPeople())
+		{
+			Missions->hold(IsReplay() ? nullptr : Ui.stage(), *People, Animator, State, bOnes); // in a scene they hold their poses
+		}
 		Animator.update(State, Hands, Sim.tune, DeltaSeconds * Missions->body(), false, Course->GetCourse());
 	}
 	Sound->Touch(rider::touching(Animator, State, *Course->GetCourse()));

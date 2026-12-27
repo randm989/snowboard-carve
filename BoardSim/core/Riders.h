@@ -71,6 +71,7 @@ struct Part {
     bool afoot = false;    // out of their bindings, with no board
     int turned = 0;        // one who stands: 1 turns round to face up the hill, -1 down it
     rider::Animator::Offer offer;  // takes something out of their jacket
+    rider::Animator::Still panel;  // holds a pose, in a scene
     int scarf = -1;        // from Scarves.h, or none
     int ones = 0;          // moves on ones: 0 like everybody, 1 yes, 2 no, on twos
     bool helps = false;    // a friend, who comes to help the player up. Not somebody to race or to catch
@@ -142,6 +143,7 @@ public:
         int tick = 0;                      // steps until the ground is looked at again
         std::vector<Shape::Vertex> drawn, drawnCast;  // how they looked at the last pose, for those further off
         Vec3 drawnAt, drawnHand;
+        int drawnPose = -1;
         double drawnAge = 0, left = 0;  // s since they were let go
         bool seen = false;         // in the last picture
         std::vector<float> path;  // y at each metre of x, for those who follow
@@ -384,7 +386,7 @@ public:
             p.animator.posesPerSecond = (p.part && p.part->ones ? p.part->ones == 1 : ones) ? 0 : 12;
             if (p.doing == Doing::Help) lendHands(p, dt);
             p.animator.limp = seen && away < 20;  // the rest fall by the numbers
-            if (p.part) p.animator.offer = p.part->offer;
+            if (p.part) { p.animator.offer = p.part->offer; p.animator.panel = p.part->panel; }
             // Out of sight the body only needs to be roughly right, unless it is tumbling.
             if (seen || p.doing == Doing::Fallen || p.doing == Doing::Rise)
                 p.animator.update(s, p.hands, p.sim.tune, dt * (p.part ? p.part->pace : 1), p.doing == Doing::Sit || p.doing == Doing::Rise, &course);
@@ -1501,7 +1503,7 @@ private:
     // Further off, a figure is only made again with its next pose, and moved along until then.
     void again(Person& p, const State& s, double away, const Snow& snow) {
         const Vec3 hand = p.animator.pose[rider::Head].pos;
-        const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z;
+        const bool posed = hand.x != p.drawnHand.x || hand.y != p.drawnHand.y || hand.z != p.drawnHand.z || (p.animator.panel.on && p.drawnPose != p.animator.drawings());
         const size_t from = mesh.vertices.size(), under = cast.vertices.size();
         if (p.drawn.empty() || (posed && (away < 65 || p.drawnAge > 0.15))) {
             paint(p.animator, p.outfit, p.sink, s, away, snow);
@@ -1509,6 +1511,7 @@ private:
             p.drawnCast.assign(cast.vertices.begin() + long(under), cast.vertices.end());
             p.drawnAt = s.pos;
             p.drawnHand = hand;
+            p.drawnPose = p.animator.drawings();
             p.drawnAge = 0;
             return;
         }

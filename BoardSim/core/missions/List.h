@@ -174,7 +174,7 @@ inline Mission lostWalt() {
     m.speed = 2;
     m.outing = m.story = m.finds = true;
     m.ones = 2;
-    m.acts = {"in", "lift", "out", "thaw"};  // AtCabin.h
+    m.acts = {"in", "reach", "lift", "out", "thaw"};  // AtCabin.h
     m.cues = {"dark", "falls"};
     m.cast = {{"Walt", Cast::Teaches, {19, 1.6}, 0.99, 15, 0, 3, false, Manner::Mellow, 0, 25},
               {"Partner", Cast::Learns, {5.5, -2.6}, 0.99, 14, 0, 5, true, Manner::Keen, 1},

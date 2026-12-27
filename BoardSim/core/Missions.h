@@ -131,6 +131,42 @@ public:
     }
     // The player takes something out of their jacket.
     rider::Animator::Offer offer() const { return afoot() ? cabin_.offer : seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
+    // Once a frame, before anybody is drawn: in a scene they hold their poses, `me` being the player's body. Snow, light and whatever
+    // the mission moves go on. Before they have found what is in the cabin nothing of them moves at all. After it they breathe,
+    // on ones, and look about a little, but for whoever it has not touched. `ones`: the player has everybody on ones.
+    void hold(const ScenePlayer* scene, Riders& riders, rider::Animator& me, const State& s, bool ones) {
+        const bool posed = scene && scene->posed() && view_.active;
+        const bool live = posed && scene->scene()->live;
+        const auto shows = [&](const std::string& name) { for (const MissionView::Person& p : view_.people) if (p.name == name) return true; return false; };
+        const auto eyesOf = [&](const std::string& name) {
+            if (name == "spot") return view_.spot;
+            for (const MissionView::Person& p : view_.people) if (p.name == name) return p.pos + Vec3{0, 0, 1.6};
+            return s.pos + Vec3{0, 0, 1.6};
+        };
+        const auto pose = [&](const std::string& name, rider::Animator::Still& still, const State& at, bool alive, const Vec3* eyes) {
+            if (!posed || (live && length(at.vel) > (at.fall == Fall::None ? 0.8 : 0.1))) { still.on = false; return; }  // they are riding
+            const ScenePlayer::Held h = scene->poseOf(name);
+            const bool silent = name == "rider" || name == "Partner";
+            const rider::Pose* p = h.pose.empty() ? nullptr : rider::poseCalled(h.pose);
+            rider::strike(still, p ? *p : rider::poseFor(name, h.mood, h.speaks && !silent, h.speaks ? h.times : h.times + h.change % 1000 / 4), h.turn * 3.14159265358979 / 180);
+            still.on = true;
+            still.alive = alive;
+            still.change = h.change;
+            still.looks = h.look != "self";
+            const std::string& talks = scene->speaker();
+            const std::string& to = name == talks ? scene->answered() : talks;  // whoever they answer, or whoever speaks
+            still.look = !h.look.empty() ? eyesOf(h.look) : eyes ? *eyes : eyesOf(shows(to) ? to : name == "rider" ? "Partner" : "rider");
+        };
+        const bool alive = view_.ones ? view_.ones == 1 : ones;
+        pose("rider", me.panel, s, alive, afoot() ? &cabin_.eyes : nullptr);
+        const auto other = [&](int id, const std::string& name) {
+            Part* p = riders.partOf(id);
+            const Riders::Person* who = riders.person(id);
+            if (p && who) pose(name, p->panel, who->sim.s, p->ones ? p->ones == 1 : ones, p->gazes ? &p->eyes : nullptr);
+        };
+        for (size_t i = 0; i < ids_.size(); ++i) other(ids_[i], mission_.cast[i].name);
+        for (const Extra& e : extras_) other(e.id, e.name);
+    }
     // Where the snow hangs in the air, for Stillness::Place. The host sets it before each step of the snow.
     std::vector<Stillness::Spot> hush() const {
         if (!mission_.finds || !view_.active || hush_ <= 0) return {};

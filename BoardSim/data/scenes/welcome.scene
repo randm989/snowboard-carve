@@ -20,10 +20,11 @@ shot on=Pip around=-20 up=2 away=3.6 y=0.05
 Pip (worried): Forty years? Is it hard? It looks kind of steep.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt: This is the bunny hill, Pip. The steep part's behind it.
-shot on=Bram around=15 up=2 away=3.6 y=0.05
+shot on=Bram around=165 up=2 away=3.6 y=0.05
 Bram (worried): Behind it. Great.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
+pose Walt look=rider
 Walt: You two stick together. One piece at a time, as many runs as we need.
 
 # What Walt says as each move comes up. Expert has toes, lean, toe-turn, heels, heel-turn, twist and stop.
@@ -75,5 +76,7 @@ Walt (happy): Well, look at that. Everybody made it, and everybody can stop.
 shot on=Pip around=-20 up=2 away=3.6 y=0.05
 Pip (happy): I only fell a little!
 shot on=Walt around=20 up=2 away=3.6 y=0.05
+pose Walt is=points look=rider
 Walt (wry): And you two. You don't say much, but you listen. Nice work, all of you.
+pose Walt look=rider
 Walt (happy): Rest your legs. Tomorrow I'll show you what's past the ropes.

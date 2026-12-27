@@ -221,6 +221,8 @@ public:
 
     // A scene holds the ride still like a menu, but the people breathe and look about, so the host goes on drawing them.
     bool telling() const { return screen_ == Telling && coming_ <= 0; }
+    // The scene that has the screen, for Missions::hold, or nothing.
+    const board::ScenePlayer* stage() const { return telling() ? &tale_ : nullptr; }
     // What to see the hill through, given the ride's own camera. Once a frame, whether a scene is on or not. `rider` is where they are
     // drawn, for a host that draws them between two steps, or the camera would shiver.
     board::ScenePlayer::View through(const board::ScenePlayer::View& game, const RideView& ride, const board::Vec3* rider = nullptr) {

@@ -18,6 +18,7 @@ Walt (wry): Stay between the poles, Pip. They're there for a reason.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 Rook (grin): Race you to the bottom?
 shot on=Walt around=20 up=2 away=3.6 y=0.05
+pose Walt is=holds-back
 Walt: No racing. Follow me, take your time, and poke around if something looks good.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4

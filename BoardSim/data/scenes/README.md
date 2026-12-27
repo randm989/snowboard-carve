@@ -36,17 +36,34 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 | Mission | `wait` | `act` |
 | --- | --- | --- |
 | `sidewinder`, after | `heave`: the snow moves. `down`: both have fallen and it lies still again | |
-| `clearing`, amid | `dark`: the light has gone out. `falls`: the snow falls as ever again | `in`: everybody is in the room. `lift`: the player takes what is there. `out`: outside again. `thaw`: the snow starts to move |
+| `clearing`, amid | `dark`: the light has gone out. `falls`: the snow falls as ever again | `in`: everybody is in the room. `reach`: the player's hand is on what is there. `lift`: it is in the hand. `out`: outside again. `thaw`: the snow starts to move |
 | `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
 | `good-riddance`, after | `in`: the two have stopped with the others. `lit`: the light is on | `glow`: it comes on in player 1's jacket |
 
 ## What a scene is made of
 
 - `Name (mood): words` is a line. The mood is one of theirs in `cast.txt`, or left out. Three lines of text fit in the box, two during a ride, and the test says when it is too much. Plain ASCII only.
+- People don't animate in a scene. They hold a pose and jump to the next one when a line comes, like the panels of a comic, while snow, light and camera go on. Whoever speaks gets a pose that suits the mood, and the others look at them, so a scene works without a word about it. `pose` and `people` below change it.
 - `shot` cuts to a camera and `move over=5` glides to one. A move keeps whatever it doesn't name, and the talk goes on meanwhile.
 - `wait 1.6` holds the picture, `title Words` writes them large at the top, `fade in over=1.5` and `fade out over=1` bring the paper off or over it. `fade black over=3` goes to black, and it stays dark behind the result.
 - `person Sam ahead=6 side=2 does=sits` puts somebody by the start who isn't in the mission. Only in `before`.
 - A line that starts with `#` is a remark.
+
+## Poses
+
+`pose Rook is=points look=Bram` puts somebody in a pose at that moment, and they stay in it until their next `pose` line. `pose Rook` alone gives them back to the automatic choice. Everything behind the name can be left out:
+
+| Word | Means |
+| --- | --- |
+| `is` | the pose, from the list below |
+| `look` | who they look at, `rider` included. `self` is straight ahead of them, `spot` the place a live scene is about |
+| `turn` | degrees the whole body is turned |
+
+The poses are in `core/Poses.h`: `stands`, `waits`, `hips`, `crossed`, `huddles`, `clasps`, `explains`, `offers`, `shrugs`, `points`, `thumbs`, `counts`, `cheers`, `whoops`, `fist`, `laughs`, `thinks`, `scratches`, `holds-back`, `despairs`, `scolds`, `peers`, `shades`, `hand`, `reaches`, `carries`, `flings`.
+
+`people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, a held pose breathes, and heads and scarves drift a little.
+
+Look at every line in a picture. A pose that reads well from the front can be a blot from the side, so turn the camera first and the person second.
 
 ## The camera
 

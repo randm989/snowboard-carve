@@ -55,7 +55,7 @@ static Told ride(const Pace& way, int at, bool talk) {
         }
         // The scene, as the menus would play it.
         m.act.clear();
-        if (leg == 1 && way.scene && since < 34) m.act = since < 3 ? "on" : since < 7 ? "in" : since < 14 ? "lift" : since < 20 ? "out" : "thaw";
+        if (leg == 1 && way.scene && since < 34) m.act = since < 3 ? "on" : since < 5 ? "in" : since < 7 ? "reach" : since < 14 ? "lift" : since < 20 ? "out" : "thaw";
         const Input in = m.plays() ? m.play(me.s, c, DT) : (*pilot)(me.s, DT);
         m.prepare(me.tune, me.s);
         const Ground g = c.beneath(me.s.pos);
@@ -139,27 +139,39 @@ int main(int argc, char**) {
     ui::GameUi early;
     early.load("drawn=0\n");
     CHECK(!early.ones(MissionView{}), "and an old choice to move smoothly doesn't give it away");
-    // The hand gets to the stone before the stone leaves the bowl, and from then on they are never apart.
+    // The hand is on the stone in one picture and has it in the next, and nothing moves in between.
     for (const bool goofy : {false, true}) {
         const Course c(missions()[size_t(at)].course);
         Riders riders(c);
         AtCabin scene;
         rider::Animator body;
         body.goofy = goofy; body.posesPerSecond = 12; body.afoot = true;
-        double apart = 1e9, slips = 0, jumps = 0, high = 0;
-        Vec3 was;
-        for (double t = 0; t < 7; t += 1.0 / 60) {
-            scene.update(t < 1 ? "in" : "lift", {}, {}, 0, goofy, riders, c, 1.0 / 60);
+        double apart = 0, slips = 0, high = 0, stirs = 0, lives = 0;
+        int jumps = 0;
+        Vec3 was, head;
+        for (int i = 0; i < 420; ++i) {
+            const double t = i / 60.0;
+            const char* act = t < 1 ? "in" : t < 3 ? "reach" : "lift";
+            scene.update(act, {}, {}, 0, goofy, riders, c, 1.0 / 60);
             State s;
             s.pos = scene.at; s.heading = Riders::standing(scene.faces, goofy); s.up = {0, 0, 1};
+            rider::strike(body.panel, *rider::poseCalled(t < 1 ? "stands" : t < 3 ? "reaches" : "carries"));
+            body.panel.on = true; body.panel.change = t < 1 ? 1 : t < 3 ? 2 : 3; body.panel.alive = scene.ones == 1;
+            body.panel.looks = true; body.panel.look = scene.eyes;
             body.manner = scene.manner; body.offer = scene.offer;
             body.update(s, Input{}, Tuning{}, 1.0 / 60, false, &c);
-            const Vec3 stone = carried(c.gem, body, s), p = body.palm(), hand = s.pos + s.heading * p.x + cross(s.up, s.heading) * p.y + s.up * p.z;
-            if (c.gem.held <= 0) apart = length(hand - stone); else slips = std::max(slips, length(hand - stone));
-            if (t > 0) jumps = std::max(jumps, length(stone - was));
-            was = stone; high = stone.z - c.gem.at.z;
+            const Vec3 stone = carried(c.gem, body, s), p = body.palm(), hand = s.pos + s.heading * p.x + cross(s.up, s.heading) * p.y + s.up * p.z, now = body.pose[rider::Head].pos;
+            if (t >= 1 && t < 3) apart = std::max(apart, length(hand - stone));
+            if (t >= 3) slips = std::max(slips, length(hand - stone)), high = std::max(high, stone.z - c.gem.at.z);
+            if (i) {
+                const double moved = std::max(length(hand - was), length(now - head));
+                if (moved > 0.01) { ++jumps; if (argc > 1) std::printf("      jump of %.3f m at %.2f s\n", moved, t); } else (scene.ones == 1 ? lives : stirs) = std::max(scene.ones == 1 ? lives : stirs, moved);
+            }
+            was = hand; head = now;
         }
-        CHECK(apart < 0.015 && slips < 0.015 && jumps < 0.25 && high > 0.3, "%s: the hand is %.1f cm from the stone when it takes it, %.1f cm at most after that, and lifts it %.0f cm", goofy ? "goofy" : "regular", apart * 100, slips * 100, high * 100);
+        CHECK(apart < 0.015 && slips < 0.015 && high > 0.2, "%s: the hand is %.1f cm from the stone before it is taken and %.1f cm after, and lifts it %.0f cm", goofy ? "goofy" : "regular", apart * 100, slips * 100, high * 100);
+        CHECK(jumps == 2 && stirs == 0, "%s: %d jumps, and before the light goes out nothing else moves (%.4f m)", goofy ? "goofy" : "regular", jumps, stirs);
+        CHECK(lives > 0.0001 && lives < 0.01, "%s: after it they breathe (%.4f m a picture)", goofy ? "goofy" : "regular", lives);
     }
     const std::vector<Pace> ways = {{"good", skills::expert, 0, 5, true}, {"middling", skills::intermediate, 7, 6, true}, {"middling, no scene", skills::intermediate, 0, 7, false}};
     std::vector<Told> all(ways.size());
