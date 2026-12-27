@@ -570,6 +570,9 @@ The designer asked for the powder spines that riders look for near mountain tops
 - Taller and closer looked better and rode worse. At 13 m apart riders washed out off the sides, at 15 nearly all of them stay on.
 - A few rocks in the middle gullies ended half of all rides. They now stand only at the sides.
 - The spines could hardly be seen. The snow shader made shaded banks paler, so that they don't outweigh the picture, and with that both sides of a rib had the same grey. Above the trees the side away from the sun now takes a broad ink wash, and the sun stands to the side of the run.
+- The designer found them too uniform and perfect, and sent a photo of real ones. Ours were one wave repeated across the hill. Now each ridge is its own: they start and end anywhere, taper, lean, fork and fade out, some with small ribs on their sides, and rock shows at the heads of those beside the run.
+- The first try at that looked right from above and like stripes beside the photo. Shorter, more tapered ridges that fan out fixed it, with ragged edges to the shade and fine grooves where loose snow has slid.
+- Irregular ridges are easy to make and hard to ride. Of 40 random arrangements most threw half the riders. The one in the game is the best of them, and rides better than the even ones did.
 
 ## A river to cross
 

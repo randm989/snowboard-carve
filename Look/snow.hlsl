@@ -134,7 +134,12 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	// broad wash with a dry edge along the crest. The hill's own steepness is left out, or both sides would be grey.
 	float across = -up.y * (toSun.y < 0.0 ? -1.0 : 1.0); // above 0 it is turned from the sun
 	value += high * (0.17 * steep * wash - 0.24 * shaded);
-	value -= high * smoothstep(0.03, 0.26, across + 0.16 * dry) * (0.28 + 0.08 * blot) * (0.85 + 0.30 * grain * smoothstep(60.0, 15.0, away));
+	float worked = 0.16 * dry + 0.12 * (WASH(xy * 0.085).r - 0.5) + 0.05 * (grain - 0.5); // no edge the wind has made is even
+	value -= high * (0.78 * smoothstep(0.03, 0.20, across + worked) + 0.62 * smoothstep(0.16, 0.50, across + worked)) * (0.28 + 0.08 * blot) * (0.85 + 0.30 * grain * smoothstep(60.0, 15.0, away));
+	// Loose snow has slid down it: fine grooves in sheaves, that run a little aside and stop.
+	float2 slid = float2(xy.y + 1.1 * sin(xy.x * 0.031 + 0.12 * xy.y), xy.x);
+	float sheaf = smoothstep(0.40, 0.62, WASH(float2(slid.x * 0.045, slid.y * 0.011) + 0.2).r);
+	value -= high * 0.15 * quiet * sheaf * smoothstep(0.52, 0.76, WASH(float2(slid.x * 0.62, slid.y * 0.016)).g) * smoothstep(220.0, 60.0, away);
 
 	// Ice is a scraped, darker sheen.
 	value -= ice * (0.20 + 0.26 * WASH(float2(xy.y * 0.6, xy.x * 0.09)).g);

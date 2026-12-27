@@ -12,22 +12,27 @@ using namespace board;
 static const double DT = 1.0 / 120;
 static const char* falls[] = {"stuck", "washed out", "over-edged", "caught an edge", "crumpled", "hit something", "went over the nose"};
 
-// The crest that `y` lies on at x, followed from the last one asked for.
+// The way down from crest to crest: along one ridge until it sinks into the slope, and then over to the nearest of those that
+// still stand. `up` is how tall the one ridden is, and 0 between two.
 struct Crest {
-    std::vector<double> at;
+    std::vector<double> at, up;
     Crest(const Course& c, double from) {
-        double y = from;
+        double y = from;  // from the route
+        const Rib* on = nullptr;
         for (double x = 0; x <= c.length + 60; ++x) {
-            const double was = y;
-            y += c.route(x) - c.route(x - 1);
-            double best = -1, to = y;
-            for (const Spines& r : c.spines()) for (double d = x == r.x0 + 2 ? -r.apart / 2 : -1; d <= (x == r.x0 + 2 ? r.apart / 2 : 1); d += 0.05)
-                if (const Spines::Spot s = r.at(x, y + d - c.route(x)); s.share > 0 && s.up > best) { best = s.up; to = y + d; }
-            y = std::max(was - 1.5, std::min(was + 1.5, to));  // on the ledge it goes over to the nearest one of the next spines
-            at.push_back(y);
+            if (on && on->tall(x + 10) < 0.6) on = nullptr;
+            if (!on) {
+                double least = 24;
+                for (const Rib& r : c.ribs()) if (r.x1 - r.x0 > 60 && r.tall(x + 25) > 0.8) if (const double far = std::fabs(r.crest(x + 25) - y); far < least && std::fabs(r.crest(x + 25)) < 24) { least = far; on = &r; }
+            }
+            if (on) y += std::max(-0.3, std::min(0.3, on->crest(x) - y));
+            at.push_back(c.route(x) + y);
+            up.push_back(on && std::fabs(on->crest(x) - y) < 1 ? on->tall(x) : 0);
         }
     }
-    double operator()(double x) const { return at[size_t(std::max(0.0, std::min(double(at.size() - 1), x)))]; }
+    double operator()(double x) const { return at[index(x)]; }
+    double tall(double x) const { return up[index(x)]; }
+    size_t index(double x) const { return size_t(std::max(0.0, std::min(double(at.size() - 1), x))); }
 };
 
 struct Run { State s; double t = 0, top = 0, air = 0, least = 99, most = 0; int crossed = 0; bool done = false; };
@@ -86,7 +91,7 @@ static Run ride(const Course& c, const Crest& crest, double pace, double wide, d
     for (; r.t < 200 && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
         b.step(rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
         const double off = s.pos.y - crest(s.pos.x);
-        const bool on = std::any_of(c.spines().begin(), c.spines().end(), [&](const Spines& p) { return p.at(s.pos.x, 0).share > 0.5; });
+        const bool on = crest.tall(s.pos.x) > 0.6;
         if (on) {
             if (off * side < 0 && std::fabs(off) > 0.3) ++r.crossed;
             if (std::fabs(off) > 0.3) side = off;
@@ -134,8 +139,8 @@ int main(int argc, char** argv) {
         }
         std::printf("at %2.0f m/s, %3.1f m to each side, hands %.1f: %2d of %d get down in %3.0f s, crests crossed %4.1f, top %4.1f m/s, %.1f to %.1f g, %.1f s of air | falls by quarter %d %d %d %d |", all[w].pace, all[w].wide, all[w].noise, done, rides, t / std::max(1, done), crossed, top, least, most, air, where[0], where[1], where[2], where[3]);
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
-        // Nearly everybody gets down, goes over crests all the way, and is light on top of them and heavy in between.
-        const bool ok = done >= 0.75 * rides && crossed > 7 && least < 0.65 && most > 1.15;
+        // Nearly everybody gets down, goes over the crests wherever one stands, and is light on top of them and heavy in between.
+        const bool ok = done >= 0.75 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
         std::printf("%s\n", ok ? "" : " FAIL");
         failed += !ok;
     }
