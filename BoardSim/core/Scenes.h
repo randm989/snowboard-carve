@@ -92,7 +92,10 @@ public:
     struct Recording { double seconds = 0; std::string mouth; };
     std::map<std::string, Recording> recorded;  // by Beat::clip(). A line that isn't here is only written, with a small sound for its letters
 
-    void clear() { cast.clear(); all.clear(); recorded.clear(); }
+    std::vector<std::string> written;           // missions whose scenes are only written, whatever is recorded: `voices off` in their file
+
+    void clear() { cast.clear(); all.clear(); recorded.clear(); written.clear(); }
+    bool aloud(const std::string& mission) const { return std::find(written.begin(), written.end(), mission) == written.end(); }
     // data/private/spoken.txt, which Sound/make_voices.py writes: a name, its seconds and its mouth on each line. The host takes out what it can't play.
     void readSpoken(const std::string& text) {
         for (size_t from = 0; from < text.size();) {
@@ -131,6 +134,7 @@ public:
         for (const Mission& one : missions()) if (mission == one.key) m = &one;
         if (!m) return "no mission has the key " + mission;
         bool begun = false;
+        written.erase(std::remove(written.begin(), written.end(), mission), written.end());
         std::string wrong = eachLine(text, [&](const std::string& row) -> std::string {
             Words w(row);
             if (w.first == "scene") {
@@ -157,6 +161,11 @@ public:
                 all.push_back(s);
                 begun = true;
                 return w.left();
+            }
+            if (row == "voices off") {
+                if (begun) return "voices off goes above the first scene";
+                written.push_back(mission);
+                return "";
             }
             if (!begun) return "start with: scene before";
             return beat(w, row, *m, all.back());
@@ -502,7 +511,7 @@ private:
     void talk(const Scene::Beat& b) {
         rate_ = letterRate; gap_ = gaps;
         const auto found = scenes().recorded.find(b.clip());
-        if (found == scenes().recorded.end()) return;
+        if (found == scenes().recorded.end() || !scenes().aloud(scene_->mission)) return;
         voice_ = &found->second;
         clip_ = found->first;
         ++spoken_;

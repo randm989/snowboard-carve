@@ -3,6 +3,9 @@
 # Nobody says what the stone is, because nobody knows. And nobody tells Walt.
 # Whatever is strange is only shown. Nobody says it out loud, so that the player gets to see it first.
 
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
 scene before
 fade in over=0.8
 shot on=Walt ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05

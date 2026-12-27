@@ -264,6 +264,13 @@ int main(int argc, char** argv) {
         const int before = p.spoken();
         p.stop();
         CHECK(p.clip().empty() && p.spoken() != before, "a scene that is left falls silent");
+        two.mission = "loser-buys";
+        const std::string silent = "voices off\nscene during after=2\nRook: No.";
+        CHECK(scenes().read("loser-buys", silent).empty() && !scenes().aloud("loser-buys"), "voices off is read");
+        p.start(two);
+        CHECK(p.on() && p.clip().empty() && !p.aloud(), "and then nobody is heard, whatever is recorded");
+        p.stop();
+        CHECK(scenes().read("loser-buys", "scene lost\nvoices off").size() > 0 && scenes().aloud("loser-buys"), "it goes above the first scene, and without it they are heard again");
     }
     scenes() = kept;
 

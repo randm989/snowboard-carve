@@ -2,6 +2,9 @@
 # The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
 # Rook has lost his nerve, Isa keeps everybody moving, Bram has been worried from the start and was right, Pip is Pip.
 
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
 scene before live=yes
 fade in over=0.8
 shot on=rider around=35 up=9 away=12 fov=46 y=-0.05
