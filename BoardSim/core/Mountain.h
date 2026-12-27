@@ -399,8 +399,8 @@ public:
         for (size_t t = 0; t < trails.size(); ++t) {
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
-            BitChooser choose(unsigned(t) + 40, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
-            for (size_t i = 70; i + 90 < p.size(); ) {
+            BitChooser choose(unsigned(t) + 40, {1, 0.8, 1.2, 0.7, 1.2, 0.7, 0.6, 0});
+            for (size_t i = 70; i + 50 < p.size(); ) {
                 const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
                 const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
                 Bit b = choose.next(x, y, wide, steep, way);

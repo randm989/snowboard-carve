@@ -329,12 +329,15 @@ function props(shadows) {
     if (i === CHAIR) chairs = mesh; else stand(mesh, sim.placementList(i), count);
     mesh.frustumCulled = false; mesh.castShadow = shadows; world.add(mesh);
   }
+  // Ropes, fallen trees, tunnels and the like, made in one piece.
+  const made = shape(sim.shapeKinds() + 1); if (!made.index?.count) return;
+  const whole = new THREE.Mesh(made, propInk); whole.castShadow = shadows; world.add(whole);
 }
 function beside() {
   props(false);
   const kinds = sim.shapeKinds();
   const land = new THREE.Mesh(shape(kinds, true), snowMat); land.receiveShadow = true; land.frustumCulled = false;
-  world.add(land, new THREE.Mesh(shape(kinds + 1), propInk));
+  world.add(land);
 }
 // Christmas lights, from core/TreeLights.h. #month=12 shows them all year, and any other number takes them down.
 const bulbs = new THREE.Group(); scene.add(bulbs);

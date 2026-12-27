@@ -108,14 +108,14 @@ int main() {
         CHECK(left < 0.05, "and later there is %.2f of the grace left", left);
     }
     CHECK(Helper::assistOf(Helper::Expert) == 0, "expert has no assist");
-    for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);
         CHECK(good.finished >= many - 1, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
         CHECK(any.fell <= 1, "beginner, %s: %d of %d lose their balance steering any which way", name, any.fell, many);
     }
     int caught = 0;
-    for (const CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::TopToBottom}) {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::LongCarve, CourseId::CatTrack, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Medium, Steering, Leaning), wrong = rides(id, Helper::Medium, Steering, WrongWay), none = rides(id, Helper::Medium, Mashing);
         CHECK(good.finished >= many / 2, "medium, %s: leaning into the turns gets %d of %d down", name, good.finished, many);

@@ -420,6 +420,14 @@ struct Layout {
         return built;
     }
 
+    // A flat bit and then a short steep one right across the run, to pick up speed on: at x, or as soon after it as there is room.
+    void pitchOver(double x, double high = 1.2) {
+        const std::vector<std::pair<double, double>> built = works(-8);
+        for (const double x1 = x + 80; x < x1; x += 4) {
+            const Bit b{Bit::Knuckle, x, line(x), high, half(x), std::atan((line(x + 2) - line(x - 2)) / 4)};
+            if (fits(b, built)) { bits.push_back(b); return; }
+        }
+    }
     // Puts small things along the run from x0 to x1, one about every `every` m, each to one side with a way past it. Where something was
     // built already, or a way parts, it leaves the run alone. Call it last, after `wander`.
     void breakUp(double x0, double x1, double every, unsigned luck, const BitMix& of = {}) {

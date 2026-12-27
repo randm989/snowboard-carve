@@ -133,6 +133,28 @@ Ours leaned 1.6 to 3.4 degrees before and lean 1.7 to 3.5 now, still less than h
 
 Each level should need the movement it teaches. `tests/test_levels.cpp` sends scripted riders (`tests/Pilot.h`) down each one and fails if the expert cannot finish or a rider who does nothing can; Bunny Hill is the exception, as a place to glide. Give it a level's key for a closer look. `tests/test_sideslip.cpp` rides Falling Leaf entirely sideways. `test_board` checks that nobody can get stuck on the line.
 
+## Something every ten seconds
+
+No groomed run should go on for much longer than ten seconds without something small to ride at, over or round. The pieces are in `core/Bits.h`: a `Bit` is a shape in the snow, with a surface of its own where it is rock or wood.
+
+| Kind | What it is |
+|---|---|
+| Rock | a boulder the snow has drifted up against: ride up it, drop off the far side |
+| Log | a fallen tree with a drift against it, to jump |
+| Beam | a fallen tree lying down the hill, to ride along |
+| Lip | a hollow and a small kicker behind it |
+| Hip | a bank at the edge that throws you back toward the run |
+| Knuckle | flat, then a short steep pitch to pick up speed on (`pitchOver`) |
+| Hump, Rolls | a mound; three small waves |
+| Tunnel | 13 m under a knoll, with a kicker at the way out (`tunnel`) |
+
+`arch` stands two bowed birches or a rock arch over the run. `Layout::breakUp` spreads the rest: never the same twice in a row, always with a way past, never where something was built already or a way parts. Call it last. The Mountain does the same for each groomed run when it is loaded (`Mountain::breakUp`).
+
+- A side that falls off steeply throws whoever clips it. All sides fade over a metre or more.
+- Scripted riders ride over most of them but go round beams and tunnels (`Pilot::round_`).
+- The number after `every` picks the order. When a level's tests fail after a change, try another one first.
+- `test_bits` rides over every kind at 5 to 15 m/s and measures the longest quiet stretch of every groomed run.
+
 ## The mountain around a run
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.

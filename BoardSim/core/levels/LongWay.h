@@ -108,6 +108,7 @@ inline Layout longWay() {
     l.arch(Sight::Bent, 900, 0, 1.35);
     l.arch(Sight::Arch, 1960, 0, 0.85);
     l.arch(Sight::Bent, 2105, 0, 1.3);
+    for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
     l.breakUp(50, l.length - 45, 66, 8, {});
     return l;
 }

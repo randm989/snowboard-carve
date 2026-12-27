@@ -1475,10 +1475,10 @@ public:
             if (b.kind == Bit::Rock) {
                 // The drift is thin on its top, and bare in places. That, and the rock beside it (Course::show), is what shows from above.
                 for (int k = 0; k < 6; ++k) {
-                    const double a = -0.3 - 1.5 * chance(n * 10 + k, 2230), off = b.half * (-0.9 + 0.36 * k + 0.3 * (chance(n * 10 + k, 2231) - 0.5)), r = 0.22 + 0.4 * chance(n * 10 + k, 2232);
-                    const auto rim = [&](int j) { const double t = j % 7 * 2 * pi / 7, out = r * (0.6 + 0.7 * chance(n * 70 + k * 7 + j % 7, 2233)); return at(std::min(-0.02, a + 0.8 * out * std::cos(t)), off + 1.4 * out * std::sin(t)) + Vec3{0, 0, 0.035}; };
+                    const double a = -0.3 - 1.5 * chance(n * 10 + k, 2230), off = b.half * (-0.9 + 0.36 * k + 0.3 * (chance(n * 10 + k, 2231) - 0.5)), r = 0.18 + 0.3 * chance(n * 10 + k, 2232);
+                    const auto rim = [&](int j) { const double t = j % 11 * 2 * pi / 11, out = r * (0.75 + 0.5 * chance(n * 110 + k * 11 + j % 11, 2233)); return at(std::min(-0.02, a + 0.8 * out * std::cos(t)), off + 1.4 * out * std::sin(t)) + Vec3{0, 0, 0.035}; };
                     const Vec3 mid = at(a, off) + Vec3{0, 0, 0.09};
-                    for (int j = 0; j < 7; ++j) face(cable, mid, rim(j), rim(j + 1), {0, 0, 1}, 0.07 + 0.14 * chance(n * 70 + k * 7 + j, 2234));
+                    for (int j = 0; j < 11; ++j) face(cable, mid, rim(j), rim(j + 1), {0, 0, 1}, 0.07 + 0.14 * chance(n * 110 + k * 11 + j, 2234));
                 }
                 // Its back lies in the drift, so only the face shows, and a shoulder at each side.
                 int i = 0;

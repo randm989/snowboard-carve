@@ -69,6 +69,7 @@ inline Layout sidewinder() {
     l.tunnel(1205, 9);
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
+    for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, l.length - 45, 66, 7, {});
     return l;
 }

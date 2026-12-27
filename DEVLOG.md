@@ -624,6 +624,19 @@ A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on 
 - Rocks along the cliff looked great on the inside of the bends and stopped 18 of 20 scripted experts, who cut the corners there. They now stand on the outside.
 - The gaps began at up to 4.6 m, too wide for beginners. They are now 2.4 and 3 m, and whoever falls in starts again far enough back to clear them.
 
+## Something every ten seconds (2026-12-27)
+
+**What.** Groomed runs were smooth from top to bottom. Now something small comes along about every ten seconds: a snowed-in boulder to ride up and drop off, a fallen tree to jump or ride along, a kicker the wind made, a bank at the edge, a short steep pitch, an arch of bowed birches, and five short tunnels that end in a kicker.
+
+**How.** Side hit videos, fun slopes and resort trail reports gave the list. Then a script timed riders down every run and wrote down each stretch longer than ten seconds with nothing in it. There were 43, the longest 59 seconds. A test now fails when one comes back.
+
+**What went wrong.**
+
+- The first boulders had steep sides, and clipping one with the edge of the board threw the rider. Every side now fades out into the snow.
+- From behind the rider the boulders couldn't be seen at all, only white on white. They got bare patches and a second stone beside them.
+- A tunnel needs two grounds at one spot, its floor and its roof. The hill only knew one, so riding over the knoll dropped you inside.
+- The camera rose to look over every small bump and never came to rest. It now ignores them.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
