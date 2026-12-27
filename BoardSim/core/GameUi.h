@@ -471,7 +471,7 @@ private:
         return now;
     }
     void show(Screen next) { screen_ = next; since_ = moved_ = 0; rows_.clear(); }
-    void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause || next == Friends || next == Story) chosen_[next] = 0; row_.clear(); if (next == Lessons && lesson_ >= 0) pick(Lessons, lesson_); if (next == Map) pick(Map, here()); }
+    void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause || next == Friends) chosen_[next] = 0; if (next == Story) { const auto all = parts(); chosen_[Story] = int(std::find(all.begin(), all.end(), campaign()) - all.begin()); } row_.clear(); if (next == Lessons && lesson_ >= 0) pick(Lessons, lesson_); if (next == Map) pick(Map, here()); }
     void goBack() {
         if (under_.empty()) return;
         const Screen last = under_.back();
@@ -608,7 +608,7 @@ private:
         case How: return {starting_ ? "Drop in" : "Back"};
         case Map: for (const WayDown& w : waysDown()) if (tabFor(Map, w.rating) == group_[Map]) all.push_back(w.name); return all;
         case Errands: for (int i : errands()) all.push_back(board::missions()[size_t(i)].title); return all;
-        case Story: for (int i : parts()) all.push_back(missionStars(i) > 0 ? board::missions()[size_t(i)].title : "Continue"); return all;
+        case Story: for (int i : parts()) all.push_back(missionStars(i) > 0 ? board::missions()[size_t(i)].title : "New mission"); return all;
         case Lessons: for (int i : inside()) all.push_back(board::Lessons::titleOf(i)); return all;
         case News: for (int i = 0; i < board::Trials::Count; ++i) all.push_back(board::Trials::about(i).name); all.push_back("Back"); return all;
         case Options_: for (const char* name : optionGroups) all.push_back(name); if (alone()) all.push_back(settings.trials.off() ? "New features, " + std::to_string(settings.trials.off()) + " off" : "New features"); all.push_back("Back"); return all;
@@ -898,13 +898,12 @@ private:
         for (int i = 0; i < board::Missions::count(); ++i) if (!board::missions()[size_t(i)].story) all.push_back(i);
         return all;
     }
-    // The story as far as it may be shown: the part that comes next, if there is one, and then those that are done. That
-    // one is never named, nor said how many come after it.
+    // The story as far as it may be shown, in its order: the parts that are done, and the one that comes next, if there is
+    // one. That one is never named, nor said how many come after it.
     std::vector<int> parts() const {
         std::vector<int> all;
         const int next = campaign();
-        if (missionStars(next) <= 0) all.push_back(next);
-        for (int i = 0; i < board::Missions::count(); ++i) if (board::missions()[size_t(i)].story && missionStars(i) > 0) all.push_back(i);
+        for (int i = 0; i < board::Missions::count(); ++i) if (board::missions()[size_t(i)].story && (missionStars(i) > 0 || i == next)) all.push_back(i);
         return all;
     }
     // The mission after this one. The last part of the story leads nowhere yet, and the others go round.
@@ -913,7 +912,7 @@ private:
         for (int i = mission_ + 1; i < board::Missions::count(); ++i) if (board::missions()[size_t(i)].story == story) return i;
         return story ? -1 : errands().front();
     }
-    std::string leadsOn() const { return missionNow().story && missionStars(onto()) <= 0 ? " continue" : std::string(" next: ") + board::missions()[size_t(onto())].title; }
+    std::string leadsOn() const { return missionNow().story && missionStars(onto()) <= 0 ? " next: New mission" : std::string(" next: ") + board::missions()[size_t(onto())].title; }
     static const board::MissionView* mission(const RideView& r) { return r.mission && r.mission->active ? r.mission : nullptr; }
     static const board::LessonView* lesson(const RideView& r) { return r.lesson && r.lesson->active ? r.lesson : nullptr; }
 
@@ -2180,12 +2179,13 @@ private:
         const board::Mission& m = board::missions()[size_t(at)];
         const double pitch = std::min(58.0, 460.0 / double(words.size()));
         list(words, 100, 196, pitch, pitch * 0.68, 330);
+        for (size_t i = 0; i < words.size(); ++i) if (screen_ == Story && missionStars(which[i]) <= 0) c_.turned(Blot, {53, 196 + pitch * double(i) - pitch * 0.2}, 30, 30, 0.7, rust);
         for (size_t i = 0; i < words.size(); ++i) if (missionStars(which[i]) > 0) c_.sprite(Tick, 36, 196 + pitch * double(i) - pitch * 0.56, pitch * 0.68, pitch * 0.68, rust);
         const double x = 470, y = 150, w = c_.width - 530;
         if (screen_ == Story && missionStars(at) <= 0) {  // what's ahead is not given away
             sheet(x, y, w, 180);
-            c_.text(ui::Title, "Continue", x + 44, y + 76, 52, ink);
-            c_.paragraph(Body, "Pick up the story where you left off.", x + 46, y + 124, 23, w - 90, ink);
+            c_.text(ui::Title, "New mission", x + 44, y + 76, 52, ink);
+            c_.paragraph(Body, "You haven't ridden this one yet. We won't spoil it.", x + 46, y + 124, 23, w - 90, ink);
             return;
         }
         sheet(x, y, w, 400);
