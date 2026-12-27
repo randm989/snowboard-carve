@@ -536,6 +536,7 @@ public:
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
+    Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
     Ground sample(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) {
             const double k = 1 / std::sqrt(1 + s->slope * s->slope);

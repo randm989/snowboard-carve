@@ -136,7 +136,7 @@ int main() {
         for (int k = 0; k < 360; ++k) {
             for (int i = 0; i < 2; ++i) { const Ground g = course.beneath(sim.s.pos); sim.step({}, g, course, 1 / 120.0); }
             body.update(sim.s, {}, sim.tune, 1 / 60.0, false, &course);
-            for (int b = rider::ScarfA1; b < rider::BoneCount; ++b) neat &= length(body.pose[size_t(b)].pos - body.pose[rider::Spine3].pos) < 1.2;
+            for (int b = rider::ScarfA1; b <= rider::ScarfB5; ++b) neat &= length(body.pose[size_t(b)].pos - body.pose[rider::Spine3].pos) < 1.2;
             if (k < 40) continue;
             const Vec3 aside = cross(sim.s.up, sim.s.heading);
             for (const auto part : {rider::Pelvis, rider::Head, rider::Spine3}) {

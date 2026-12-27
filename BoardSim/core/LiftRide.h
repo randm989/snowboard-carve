@@ -86,6 +86,8 @@ public:
             if ((wait_ -= dt) > 0) return false;
             wait_ = 0.05;
             if (s.fall != Fall::None || s.airborne || !find(s, course)) return false;
+            s.pushes = false;  // whoever pushed along up to here has the foot back in for the chair
+            s.foot = s.stalled = 0;
             begin(s);
         }
         if (first_ >= 0 && lift_ >= int(course.lifts().size())) { cancel(); return false; }

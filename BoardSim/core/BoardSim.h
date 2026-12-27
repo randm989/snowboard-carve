@@ -44,6 +44,10 @@ struct Input {
     // snow and drags on it; in the air each takes hold of the board on its side, which changes nothing about the jump.
     // Riders stand turned toward where they go, so the left hand is on the left of the way in either stance, and riding switch too.
     bool handLeft = false, handRight = false;
+    // For pushing along on one foot: where the lean stick points on the hill, as long as it is pushed, whichever way the
+    // board lies, and how far it is pushed forward, 0 to 1. StickLean fills them in; without them nobody ever pushes.
+    Vec3 toward{0, 0, 0};
+    double ahead = 0;
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -261,6 +265,16 @@ struct Tuning {
     double tipShare = 0.04;       // share of the lift that the raised tip adds
     double noseDrag = 0.012;      // push of the snow on a buried nose, in g per (m/s)^2 for each metre under
     double noseWeight = 0.2;      // share of that which also presses the nose down
+    // Out of speed on the flat, the back foot comes out of its binding and pushes. See `pushAlong` below.
+    double pushes = 1;            // 0 and nobody ever does
+    double pushAfter = 0.35;      // how long they have to stand there with the stick forward, s
+    double pushSpeed = 3.2;       // as fast as that gets on the flat, m/s
+    double pushPower = 3.0;       // how hard the foot pushes, m/s^2. This is also what it can climb
+    double pushReach = 0.72;      // how far the foot goes back along the board in one push, m
+    double pushSwing = 0.42;      // how long it takes to come forward again, s
+    double pushRoom = 5;          // how far there must be no trunk ahead for them to strap in and ride, m
+    double footOut = 0.85;        // to undo the binding and get the foot onto the snow, s
+    double footIn = 0.40;         // to bring it back and stamp it in, s
 };
 
 struct State {
@@ -308,6 +322,12 @@ struct State {
     double grace = 0;         // 1 right after a change of slope or a heavy hit, fading; see Tuning. Kept up at every difficulty
     Vec3 used{0, 0, 1};       // the slope the rider is used to, as an upward normal
     double steady = 0;        // 1 just after getting up, while the rider keeps their own balance and lets the player take over
+    // Pushing along with the back foot, on the snow behind the heel edge.
+    bool pushes = false;      // the foot is out, or on its way out; while it goes back in this is off already
+    double foot = 0;          // how far it is out of its binding, 0 to 1
+    double strides = 0;       // pushes so far. The part after the point is how far this one is: up to strideDown the foot is on the snow
+    double stalled = 0;       // how long they have wanted to go forward and could not, s
+    bool walks() const { return pushes || foot > 0; }  // no balance, no edges and no falls for as long as this is so
     // Telemetry for camera, animation, rumble and tuning.
     double rut = 0;           // how far a track under the board puts it above or below the hill itself, m
     double sideForce = 0;     // ground force toward the board's right, in g
@@ -366,18 +386,27 @@ public:
 
     // Call at a fixed rate; 1/120 s is the intended step.
     void step(const Input& in, const Ground& g, double dt) {
-        const int sub = 2;
-        const Input hands = s.steady > 0 ? steadied(in, dt) : in;
-        hurry(1 / tune.pace);
-        for (int i = 0; i < sub; ++i) advance(hands, g, tune.pace * dt / sub, dt / sub);
-        hurry(tune.pace);
-        s.rut = s.airborne ? 0 : g.rut;
+        if (!pushAlong(in, g, [&](const Vec3&) { return g; }, [](const Vec3&) { return true; }, dt)) ride(in, g, dt);
     }
 
     // The same on a hill that can be asked its height anywhere, so that the nose and a fallen
     // body meet what stands in their way, and not only the middle of the board.
     template <class Hill> void step(const Input& in, const Ground& g, const Hill& hill, double dt) {
-        step(in, g, dt);
+        if (pushAlong(in, g, [&](const Vec3& at) { return hill.beneath(at); }, [&](const Vec3& way) { return roomAhead(hill, g, way, tune.pushRoom) >= tune.pushRoom; }, dt)) {
+            if (s.airborne || length(s.vel) <= 0) return;
+            if (const double room = roomAhead(hill, g, s.heading, tune.noseReach); room < tune.noseReach) {  // up to a trunk and no further
+                s.pos = s.pos - s.vel * dt;
+                s.vel = {};
+                Vec3 away{0, 0, 0};  // and off one that they stand right against, or they would never get past it
+                for (int i = 0; i < 8; ++i) {
+                    const Vec3 side = onPlane({std::cos(i * 0.7854), std::sin(i * 0.7854), 0}, g.normal);
+                    if (hill.rise(s.pos + side * 0.2, g.normal) + g.rut > tune.stepHeight) away = away - side;
+                }
+                s.pos = s.pos + away * (0.3 * dt);
+            }
+            return;
+        }
+        ride(in, g, dt);
         if (s.fall == Fall::None) {
             meet(hill, g, s.heading * double(s.travel), tune.noseReach);
             return;
@@ -388,7 +417,21 @@ public:
         for (const double turn : {0.0, 0.8, -0.8, 1.57, -1.57}) meet(hill, g, ahead * std::cos(turn) + aside * std::sin(turn), tune.bodyReach);
     }
 
+    // Of one push, the part that the foot is on the snow.
+    static constexpr double strideDown = 0.4;
+    // What it takes to keep a flat board moving over this, as the sine of a slope: friction, and pressing a trench through soft snow.
+    double resists(const Surface& under) const { return under.glide + tune.bearing * under.depth * (std::log(2.0) - 0.5) / (4 * tune.padArm); }
+
 private:
+    void ride(const Input& in, const Ground& g, double dt) {
+        const int sub = 2;
+        const Input hands = s.steady > 0 ? steadied(in, dt) : in;
+        hurry(1 / tune.pace);
+        for (int i = 0; i < sub; ++i) advance(hands, g, tune.pace * dt / sub, dt / sub);
+        hurry(tune.pace);
+        s.rut = s.airborne ? 0 : g.rut;
+    }
+
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     static double sign(double v) { return v < 0 ? -1.0 : 1.0; }
@@ -408,7 +451,135 @@ private:
         if (!s.airborne) s.steady = std::max(0.0, s.steady - dt / (taken ? 0.8 : 2.0));
         const double w = smooth(2 * s.steady);
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0), in.handLeft, in.handRight};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, 0), in.jump, mix(in.feet, 0), in.handLeft, in.handRight, in.toward, in.ahead};
+    }
+
+    // ---------- pushing along ----------
+    // Somebody who has run out of speed where the hill won't start the board again takes the back foot out, sets it on the snow behind
+    // the heel edge and pushes, like on a scooter. The lean stick says which way. Nothing here can throw them over. Once the hill
+    // ahead carries the board they stamp the foot back in and ride. All of it is in real time and real speeds.
+    // Says whether it has made this step, in place of the ride. `at` gives the ground at another place, and
+    // `open` says whether nothing stands close ahead.
+    template <class At, class Open> bool pushAlong(const Input& in, const Ground& g, const At& at, const Open& open, double dt) {
+        if (s.fall != Fall::None || s.seated || tune.pushes <= 0) { s.pushes = false; s.foot = s.stalled = 0; return false; }
+        const Vec3 n = g.normal * (1.0 / length(g.normal));
+        const Vec3 pull = onPlane(g.down, n);
+        const double holds = resists(g.surface), steep = length(pull), stick = std::min(1.0, length(in.toward));
+        if (!s.walks()) {
+            // Not on a hill that would take them if they let it: whoever stands on that has stopped on purpose, or is letting it slip.
+            const bool stuck = !s.airborne && !in.jump && in.ahead > 0.5 && stick > 0.5 && length(s.vel) < 0.4 && steep < holds + 0.08 && dot(pull, in.toward) < (holds + 0.012) * stick;
+            s.stalled = stuck ? s.stalled + dt : 0;
+            if (s.stalled < tune.pushAfter) return false;
+            s.pushes = true;
+            s.stalled = s.strides = 0;
+            s.travel = 1;
+        }
+        const double high = dot(s.pos - g.point, n);
+        if (high > 0.25) { strapIn(); return false; }  // off a ledge, which the ride knows about
+        if (high < -tune.stepHeight) {  // half in a trunk, after a bump: out of it by the shortest way
+            Vec3 out = s.vel * -1;
+            double nearest = 1;
+            for (int i = 0; i < 16; ++i) for (double r = 0.1; r < nearest; r += 0.1) {
+                const Vec3 to = onPlane({std::cos(i * 0.3927), std::sin(i * 0.3927), 0}, n);
+                const Ground there = at(s.pos + to * r);
+                if (dot(s.pos + to * r - there.point, there.normal) > -tune.stepHeight) { nearest = r; out = to; break; }
+            }
+            s.pos = s.pos + out * dt;
+            s.vel = {};
+            return true;
+        }
+        s.pos = s.pos - n * high;
+        s.up = s.used = n;
+        s.heading = onPlane(s.heading, n);
+        s.heading = s.heading * (1.0 / length(s.heading));
+        const Vec3 right = cross(n, s.heading);
+        double speed = dot(s.vel, s.heading);
+        if (s.foot <= 0) speed = 0;  // a board that still crept sideways stops at the first touch
+
+        // Round to where the stick points, on the foot that stays strapped in. Across a steeper bit the board comes round by itself.
+        const double off = stick > 0.2 ? std::atan2(dot(in.toward, right), dot(in.toward, s.heading)) : 0;
+        const double way = std::fabs(off) > 2.6 && std::fabs(s.yawRate) > 0.2 ? sign(s.yawRate) * std::fabs(off) : off;  // right behind them, one way round is as good as the other
+        const double most = 2.8 - 0.4 * clamp(speed, 0, tune.pushSpeed), slips = 6 * std::max(0.0, steep - holds - 0.06) * dot(pull, right) / std::max(steep, 1e-6);
+        const double wants = s.pushes ? (clamp(4 * way, -most, most) + slips * 4) * smooth((s.foot - 0.5) / 0.3) : 0;
+        s.yawRate += (wants - s.yawRate) * (1 - std::exp(-dt / tune.yawTime));
+        turn(dt);
+
+        // The foot. On the snow it stays where it is and the board goes past it.
+        const double down = dot(pull, s.heading), drive = s.pushes && s.foot >= 1 ? stick * smooth((std::cos(off) - 0.3) / 0.5) : 0;
+        const double part = s.strides - std::floor(s.strides);
+        const bool planted = part < strideDown;
+        double gets = tune.gravity * (down - holds);
+        if (s.foot >= 1) {
+            if (planted && drive > 0.05) gets += tune.pushPower * clamp((1.1 * tune.pushSpeed * drive - speed) / 0.5, 0, 1);
+            else if (stick > 0.2 && std::cos(off) < -0.2) gets -= 2;  // turning back, the foot stops them first
+            if (speed > 1.2 * tune.pushSpeed) gets = std::min(gets, 0.0);  // and it keeps a short dip from running away with them
+            double goes = planted ? std::max(speed, drive > 0.05 ? 0.5 : 0) / tune.pushReach * strideDown : (1 - strideDown) / tune.pushSwing;
+            if (drive <= 0.05) {  // held clear of the snow while they glide, and set down once they stand
+                if (!planted && speed > 0.35) goes = part < 0.85 ? goes : 0;
+                if (planted && speed < 0.1) goes = 0;
+            }
+            s.strides = !planted && part + goes * dt >= 1 ? std::floor(s.strides) + 1 : s.strides + goes * dt;
+        }
+        speed = std::max(0.0, speed + gets * dt);  // the foot on the snow never lets them roll back
+        s.vel = s.heading * speed;
+
+        if (s.pushes && s.foot >= 1 && hillCarries(at, n, speed, holds, steep, down) && open(s.heading) && open(s.heading + right * 0.3) && open(s.heading - right * 0.3)) s.pushes = false;
+        s.foot = clamp(s.foot + (s.pushes ? dt / tune.footOut : -dt / tune.footIn), 0, 1);
+        calmDown(g, dt);
+        if (!s.pushes && s.foot <= 0) strapIn();
+        s.pos = s.pos + s.vel * dt;
+        return true;
+    }
+
+    // Whether the hill keeps them going from here without the foot: over the next 12 m it has to give back what the snow takes.
+    template <class At> bool hillCarries(const At& at, const Vec3& n, double speed, double holds, double steep, double down) const {
+        if (steep > holds + 0.10 && down > -0.02) return true;  // too steep to stand on across it: the board will turn down
+        if (down < holds + 0.015) return false;
+        const double from = 0.5 * speed * speed / (tune.pace * tune.pace), stride = 2;
+        double left = from;
+        const Vec3 way = onPlane(s.heading, n);
+        for (int i = 1; i <= 6; ++i) {
+            const Ground g = at(s.pos + way * (stride * (i - 0.5)));
+            const Vec3 up = g.normal * (1.0 / length(g.normal));
+            left += tune.gravity * (dot(onPlane(g.down, up), way) - resists(g.surface)) * stride;
+            if (left < 0.4 * from) return false;
+        }
+        return left >= from;
+    }
+
+    // What the ride keeps about edges, balance and snow goes back to rest, so that nothing old is left in it when it takes over.
+    void calmDown(const Ground& g, double dt) {
+        const double fades = std::exp(-dt / 0.12);
+        for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.twist, &s.shifty, &s.wind, &s.coil, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
+        s.leanTarget = s.lean; s.pitchTarget = s.pitch;
+        s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
+        s.armsFore = s.armsSide = s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = 0;
+        s.catching = false;
+        s.rolling = {};
+        s.sink += (0.5 * g.surface.depth - s.sink) * (1 - std::exp(-dt / 0.2));
+        s.noseSink = s.tailSink = s.sink;
+        const double weight = -dot(g.down, s.up) * tune.gravity;
+        s.load = s.load < 0 ? weight : weight + (s.load - weight) * fades;
+        s.rut = g.rut;
+    }
+
+    // The foot is in again. For a moment they keep their own balance, as after getting up.
+    void strapIn() {
+        s.pushes = false;
+        s.foot = s.stalled = 0;
+        s.yawRate = 0;
+        s.steady = s.braced = s.grace = 1;
+    }
+
+    // How far the way is free of anything the board can't ride over, up to `reach`, m.
+    template <class Hill> double roomAhead(const Hill& hill, const Ground& g, const Vec3& way, double reach) const {
+        double before = 0;
+        for (double r = 0; r <= reach; r += 0.1) {
+            const double now = hill.rise(s.pos + way * r, g.normal) + g.rut;
+            if (now > tune.stepHeight && now - before > tune.stepHeight) return r;
+            before = now;
+        }
+        return reach;
     }
 
     // `dt` is in the ride's own time and `real` by the clock, for what the rider's body does.
@@ -879,7 +1050,7 @@ private:
     }
 
     void collide(double dt) {
-        if (s.fall == Fall::None) s.fall = Fall::Collided;
+        if (s.fall == Fall::None && s.steady <= 0.5) s.fall = Fall::Collided;  // just up or just strapped in, it only stops them
         s.pos = s.pos - s.vel * (4 * dt);  // back out the way it came
         s.vel = s.vel * -0.15;
     }

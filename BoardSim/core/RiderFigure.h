@@ -300,7 +300,7 @@ private:
     // The plate behind the calf and a strap over the foot, round a modelled boot if there is one.
     void binding(double side, double leather, const Person* who = nullptr) {
         const double strap = against(leather, 0.05, 0.6), set = who ? who->boot.back : 0;
-        const auto at = [&](double x, double y, double z) { return world(carried(side < 0 ? FootR : FootL, {side * (0.26 + x), y, z})); };
+        const auto at = [&](double x, double y, double z) { return world(carried(side < 0 ? BindingR : BindingL, {side * (0.26 + x), y, z})); };
         const Vec3 back = at(0, -1, 0.14) - at(0, 0, 0.14);
         const Vec3 rim[] = {at(-0.066, -0.120 - set, 0.03), at(-0.050, -0.152 - set, 0.25), at(0, -0.172 - set, 0.03), at(0, -0.186 - set, 0.28), at(0.066, -0.120 - set, 0.03), at(0.050, -0.152 - set, 0.25)};
         for (int i = 0; i < 4; i += 2)
