@@ -896,7 +896,7 @@ private:
         }
         jump(p, dt);
 
-        const Ground g = course.sample(s.pos.x, s.pos.y);
+        const Ground g = course.under(s.pos);
         const bool flew = s.airborne;
         p.sim.step(p.hands, g, dt);
         if (flew && !s.airborne && p.flying) { p.flying = false; tell(Event::Landed, p); }
@@ -1257,7 +1257,7 @@ private:
     void lie(Person& p, Snow&, double dt) {
         State& s = p.sim.s;
         p.down += dt;
-        const Ground g = course.sample(s.pos.x, s.pos.y);
+        const Ground g = course.under(s.pos);
         p.hands = {};
         p.sim.step({}, g, dt);
         trails.note(p.id, s, p.sim.tune, g, false);

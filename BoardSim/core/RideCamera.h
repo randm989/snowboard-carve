@@ -218,7 +218,9 @@ private:
     }
 
     // Ground the camera may not go into: the snow and what stands on it, but not the trees.
-    static double ground(const Course& c, double x, double y) {
+    // Without the small things on a run: seeing over each of those would have the view go up and down all the way.
+    static double ground(const Course& c, double x, double y) { return whole(c, x, y) - c.bitAt(x, y); }
+    static double whole(const Course& c, double x, double y) {
         if (c.mountain) { const double h = c.mountain->hill(x, y); const Solid* s = c.mountain->solidAt(x, y); return s ? std::max(h, s->at(x, y)) : h; }
         const int f = c.featureAt(x, y);
         return f < 0 || c.features[size_t(f)].kind == Feature::Trunk || c.features[size_t(f)].kind == Feature::Fallen ? c.hill(x, y) : c.height(x, y);
@@ -515,8 +517,28 @@ private:
             roll = mix(wasRoll_, roll, t);
             eye.z = std::max(eye.z, ground(course, eye.x, eye.y) + 0.5);
         }
+        duck(pos, course);
         eye.z += shake;
         tell();
+    }
+    // Through a short tunnel (Bits.h) the eye follows low and in the middle, or its roof would come between.
+    void duck(const Vec3& pos, const Course& course) {
+        for (const Bit& b : course.bits()) {
+            if (b.kind != Bit::Tunnel || std::fabs(pos.x - b.x) > 40) continue;
+            double a, off, back, aside;
+            b.place(pos.x, pos.y, a, off);
+            b.place(eye.x, eye.y, back, aside);
+            if (std::fabs(off) > b.half + 1 || course.onRoof(pos)) continue;
+            const double in = ease((a - Bit::mouth + 5) / 5) * (1 - ease((back - 0.5) / 4));
+            if (in <= 0) continue;
+            const double z = std::min(eye.z, std::max(pos.z + 1.25, course.bare(eye.x, eye.y) + 1.3)), keep = std::max(-0.6 * b.half, std::min(0.6 * b.half, aside));
+            Vec3 to = eye;
+            b.spot(back, keep, to.x, to.y);
+            to.z = z;
+            const Vec3 by = (to - eye) * in;
+            eye = eye + by;
+            target = target + Vec3{by.x, by.y, 0.6 * by.z};
+        }
     }
 };
 

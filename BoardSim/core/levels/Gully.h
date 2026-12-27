@@ -23,7 +23,8 @@ inline Layout gully() {
     // A way past the tight bends, through an arch in the rock. It goes on where the run swings away from it.
     l.ways.push_back({"gate", "Stone Gate", "Through the rock. Shorter, and straighter.", 214, 420, {{214, 34}, {262, 15}, {325, 7}, {372, 11}, {420, 30}}, {{214, 5}, {300, 4.5}, {350, 4.5}, {420, 6}}});
     l.sights = {{Sight::Arch, 325, 7 - l.line(325)}};
-    l.breakUp(40, l.length - 30, 52, 5, {});
+    l.arch(Sight::Bent, 152, 0, 1);
+    l.breakUp(40, l.length - 30, 52, 5, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     return l;
 }
 

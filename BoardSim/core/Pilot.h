@@ -61,6 +61,17 @@ public:
         for (const Feature& f : c.features) things_.push_back(&f);
         for (const Feature* f : things_) trees_ += f->kind == Feature::Trunk && std::fabs(f->y0 - middle(f->x0)) < wide(f->x0) - 1;
         if (trees_ * 100 < c.length) trees_ = std::min(trees_, 9);  // a few on a long run don't make it a wood
+        // It leaves logs to ride along and tunnels to others: coming onto either from the side is no way to do it.
+        for (const Bit& b : c.bits()) if (b.kind == Bit::Beam || b.kind == Bit::Tunnel) {
+            const bool under = b.kind == Bit::Tunnel;
+            for (double a = under ? -20 : -5; a <= (under ? 2 : Bit::beam); a += 1.5) {
+                double x, y;
+                b.spot(a, 0, x, y);
+                const double r = under ? b.half + 1.4 : 0.5;
+                round_.push_back({Feature::Boulder, x - 0.75, x + 0.75, y - r, y + r, 1, surfaces::rock});
+            }
+        }
+        for (const Feature& f : round_) things_.push_back(&f);
         std::sort(things_.begin(), things_.end(), [](const Feature* a, const Feature* b) { return a->x0 < b->x0; });
         for (const Feature* f : things_) longest_ = std::max(longest_, f->x1 - f->x0);
     }
@@ -89,6 +100,7 @@ private:
     unsigned seed_;
     int trees_ = 0;  // standing inside the line: no swinging about for fun
     double phase_ = 0, longest_ = 0;
+    std::vector<Feature> round_;  // what is no feature of the course, but to be ridden round
     std::vector<const Feature*> things_;
     std::vector<State> seen_;
     std::vector<double> told_;  // sideways push it expected from its own feet, over the last moments

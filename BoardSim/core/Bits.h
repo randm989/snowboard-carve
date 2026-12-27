@@ -20,6 +20,7 @@ struct Bit {
         Hip,     // a bank at the side of a run, that sends whoever rides up it back out over the run. Taller toward its `hand`
         Hump,    // long and round, to be ridden over or carved round
         Rolls,   // three small rolls
+        Beam,    // a log that lies down the hill, to be ridden along. Snow leads up onto its near end, which is at x, y
         Tunnel,  // a knoll with a way through under it, which dips, and ends in a lip on the knoll's far side
         KindCount
     } kind;
@@ -36,6 +37,7 @@ struct Bit {
         case Log: return 1.2 + 3 * high;
         case Lip: case Hip: return run() + hollow;
         case Knuckle: return 16 * high;
+        case Beam: return 6;
         case Hump: return 9;
         case Rolls: return 1.5 * roll;
         default: return 24;
@@ -46,13 +48,14 @@ struct Bit {
         case Rock: case Log: return face() + 0.6;
         case Lip: case Hip: return shape().back();
         case Knuckle: return 7 * high;
+        case Beam: return beam + 1;
         case Hump: return 9;
         case Rolls: return 1.5 * roll;
         default: return 15;
         }
     }
     double side() const { return kind == Tunnel ? knoll + 5 : half + (kind == Knuckle ? 7 : kind == Hip ? 3.5 : fade()); }
-    double fade() const { return kind == Log ? 0.7 : kind == Rock ? 1 + 2.4 * high : kind == Hump ? 2 + 3 * high : 1.3 + 3 * high; }  // over which its sides come down
+    double fade() const { return kind == Log || kind == Beam ? 0.7 : kind == Rock ? 1 + 2.4 * high : kind == Hump ? 2 + 3 * high : 1.3 + 3 * high; }  // over which its sides come down
     // Whether it changes the snow at a spot, give or take `room` m.
     bool covers(double px, double py, double room = 0) const { double a, b; place(px, py, a, b); return a > -before() - 0.5 - room && a < after() + 0.5 + room && std::fabs(b) < side() + room; }
     double reach() const { return std::hypot(std::max(before(), after()), side()); }
@@ -86,6 +89,7 @@ struct Bit {
             return bump(a) * (0.35 + 0.65 * ease((t + 1) / 2)) * (1 - ease(-(t + 1) * half / 2.6)) * (1 - ease((t - 1) * half / 3.5));
         }
         case Knuckle: return high * (a < 0 ? ease(1 + a / before()) : 1 - ease(a / after())) * (1 - ease(out / 7));
+        case Beam: return a > 0.1 ? 0 : (high + 0.02) * ease(1 + a / 5.5) * (1 - ease((out - 0.3) / 0.7));  // only the way up. The log itself lies on the snow, see `along`
         case Hump: {
             const double u = a / 9, v = b / side(), away = u * u + v * v;
             return away < 1 ? high * (1 - away) * (1 - away) : 0;
@@ -104,8 +108,11 @@ struct Bit {
         return kind == Log && a > -0.12 && a < face();
     }
 
+    static constexpr double beam = 8;  // how long a log to ride along is
+    bool along(double a, double b) const { return kind == Beam && a > 0 && a < beam && std::fabs(b) < half; }
+
     // ---------- the tunnel ----------
-    static constexpr double knoll = 7;     // half the width of the top of the knoll it goes through
+    static constexpr double knoll = 5;     // half the width of the top of the knoll it goes through
     static constexpr double wall = 0.3;    // that its sides take
     static constexpr double mouth = -13;   // where its roof begins, along it. It ends at 0: about 40 feet
     static constexpr double tall = 3.1;    // from its floor to the top of the knoll
@@ -163,6 +170,12 @@ public:
         each(x, [&](const Bit& b) { double u, v; b.place(x, y, u, v); if (b.hard(u, v)) found = &b; });
         return found;
     }
+    // A log that lies along the way there, or none. It is no part of the snow, and as high over it as its `high`.
+    const Bit* beam(double x, double y) const {
+        const Bit* found = nullptr;
+        each(x, [&](const Bit& b) { double u, v; if (b.kind == Bit::Beam) { b.place(x, y, u, v); if (b.along(u, v)) found = &b; } });
+        return found;
+    }
     // Under or on the roof of which tunnel a spot is, or none, and how much higher that roof's snow is than the floor.
     const Bit* roof(double x, double y, double& over) const {
         const Bit* found = nullptr;
@@ -174,6 +187,57 @@ private:
     static int cell(double x) { return int(std::floor(x / 16)); }
     std::vector<Bit> all_;
     std::vector<std::vector<int>> near_;
+};
+
+// What a run gets, as shares: the more, the more often. 0 is never.
+struct BitMix { double rock = 1, log = 0.8, lip = 1.2, knuckle = 0, hip = 1.2, hump = 0.7, rolls = 0.6, beam = 0.5, size = 1; };
+
+// Chooses small things for a run, one after another down the hill: never the same twice in a row, now on one side and now on the other.
+class BitChooser {
+public:
+    BitChooser(unsigned luck, const BitMix& of) : of_(of), s_(luck * 7919u + 17u) { side_ = random() < 0.5 ? -1 : 1; }
+    // One for a run whose middle is at x, y, `wide` m from there to its side, `steep` as height over length, that goes the way `way`.
+    Bit next(double x, double y, double wide, double steep, double way) {
+        const double much = of_.size * std::max(0.6, std::min(1.0, (steep - 0.02) / 0.13)), shares[] = {of_.rock, of_.log, of_.lip, of_.knuckle, of_.hip, of_.hump, of_.rolls, of_.beam};
+        const auto share = [&](int k) { return k == last_ || k == before_ || (wide < 8 && (k == Bit::Log || k == Bit::Knuckle || k == Bit::Beam)) ? 0.0 : shares[k]; };
+        double all = 0;
+        for (int k = 0; k < 8; ++k) all += share(k);
+        double pick = random() * all;
+        int kind = 0;
+        while (kind < 7 && (pick -= share(kind)) > 0) ++kind;
+        Bit b{Bit::Kind(kind), x, y};
+        const double u = random(), v = random(), w = random();
+        off_ = side_ * std::min(wide, 16.0) * (0.18 + 0.36 * u);
+        b.yaw = way;
+        switch (b.kind) {
+        case Bit::Rock: b.high = much * (0.65 + 0.4 * v); b.half = std::min(0.28 * wide, 1.3 + 1.1 * w); break;
+        case Bit::Log: b.high = of_.size * (0.32 + 0.12 * v); b.half = std::min(0.32 * wide, 2.4 + 1.4 * w); b.yaw += 0.5 * (v - 0.5); break;
+        case Bit::Lip: b.high = much * (0.45 + 0.3 * v); b.half = std::min(0.3 * wide, 1.4 + 1.2 * w); break;
+        case Bit::Knuckle: b.high = std::max(0.3, std::min(1.5, 15 * (steep - 0.07))); b.half = wide; off_ = 0; break;
+        case Bit::Hip: b.high = much * (0.8 + 0.5 * v); b.half = 2.2 + 0.8 * w; b.hand = side_ > 0 ? 1 : -1; off_ = side_ * (wide - 0.8); b.yaw -= side_ * (0.30 + 0.2 * u); break;
+        case Bit::Hump: b.high = much * (0.6 + 0.35 * v); b.half = std::min(0.25 * wide, 1.6 + 1.5 * w); break;
+        case Bit::Beam: b.high = 0.36 + 0.1 * v; b.half = 0.3; break;
+        default: b.high = much * (0.24 + 0.1 * v); b.half = std::min(0.45 * wide, 4.5 + 2 * w); break;
+        }
+        aside(b, x, y, way, off_);
+        return b;
+    }
+    // The same one nearer the middle, for where it didn't fit. A narrow run gets a smaller one.
+    bool nearer(Bit& b, double x, double y, double wide, double way) const {
+        if (b.kind == Bit::Hip || b.kind == Bit::Knuckle) return false;
+        aside(b, x, y, way, (wide < 9 ? 0.1 : 0.35) * off_);
+        if (wide < 9) b.half = std::min(b.half, 1.2);
+        return true;
+    }
+    void took(const Bit& b) { before_ = last_; last_ = b.kind; if (random() < 0.7) side_ = -side_; }
+    double random() { s_ = s_ * 1664525u + 1013904223u; return double(s_ >> 8) / 16777216.0; }
+
+private:
+    BitMix of_;
+    unsigned s_;
+    int last_ = -1, before_ = -1;
+    double side_ = 1, off_ = 0;
+    static void aside(Bit& b, double x, double y, double way, double off) { b.x = x - off * std::sin(way); b.y = y + off * std::cos(way); }
 };
 
 }  // namespace board

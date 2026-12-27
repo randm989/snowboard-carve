@@ -238,7 +238,7 @@ public:
     bool overlaps() const { return watching_ && !paths.empty(); }
     // The ground under something anywhere in space. Without paths it is `sample`, to the last bit.
     Ground under(const Vec3& at) const {
-        if (paths.empty()) return sample(at.x, at.y);
+        if (paths.empty()) return onRoof(at) ? roof(at.x, at.y) : sample(at.x, at.y);
         const Ground on = sample(at.x, at.y);
         const Paths::Spot spot = paths.nearest(at);
         if (spot.path < 0) return on;
@@ -246,9 +246,19 @@ public:
         if (over < spot.high && over > -Paths::behind && !dug(at.x, at.y)) return on;
         return {spot.normal, spot.point, paths.surface(spot), 0, true};
     }
+    // Whether something is over the snow on top of a short tunnel (Bits.h) and not in it. The hill itself has only the tunnel's floor there.
+    bool onRoof(const Vec3& at) const {
+        double over;
+        return !bits_.empty() && bits_.roof(at.x, at.y, over) && at.z > bare(at.x, at.y) + 0.7 * over;
+    }
+    Ground roof(double x, double y) const {
+        const auto top = [&](double px, double py) { double over = 0; bits_.roof(px, py, over); return bare(px, py) + over; };
+        const double e = 0.02, dx = (top(x + e, y) - top(x - e, y)) / (2 * e), dy = (top(x, y + e) - top(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
+        return {{-dx * k, -dy * k, k}, {x, y, top(x, y)}, surfaces::groomed};
+    }
     // The same for the ride itself, which everything else here is then seen from.
     Ground beneath(const Vec3& at) const {
-        if (paths.empty()) return sample(at.x, at.y);
+        if (paths.empty()) return under(at);
         watch(at);
         const Ground g = under(at);
         paths.follow(paths.nearest(at));
@@ -416,7 +426,8 @@ public:
     bool inNotch(double x, double y) const {  // or hanging on its far edge
         return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
     }
-    const std::vector<Bit>& bits() const { return bits_.all(); }
+    double bitAt(double x, double y) const { const Bits& b = mountain ? mountain->bits : bits_; return b.empty() ? 0 : b.height(x, y); }  // how much of the hill is one of them
+    const std::vector<Bit>& bits() const { return mountain ? mountain->bits.all() : bits_.all(); }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
     const std::vector<Notch>& notches() const { return l_.notches; }
     // How far a spot lies under the run that it fell from, m, or 0 where nobody is lost. See Lost.h.
@@ -498,7 +509,7 @@ public:
     double height(double x, double y) const {
         double z;
         if (overlaps() && onPath(x, y, z)) return z;
-        return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y);
+        return mountain ? mountain->height(x, y) : heightOn(featureAt(x, y), x, y) + beamAt(x, y);
     }
     // The top of the snow that tracks are drawn in: the hill, and the jumps built on it but for their last 10 cm,
     // where the sides that a host draws come down.
@@ -514,8 +525,9 @@ public:
         if (mountain) return mountain->surfaceAt(x, y);
         if (double z; overlaps() && onPath(x, y, z)) return under({x, y, z}).surface;
         const int f = featureAt(x, y);
-        return f >= 0 ? features[size_t(f)].surface : snowAt(x, y);
+        return f >= 0 ? features[size_t(f)].surface : beamAt(x, y) > 0 ? surfaces::wood : snowAt(x, y);
     }
+    double beamAt(double x, double y) const { const Bit* log = bits_.empty() ? nullptr : bits_.beam(x, y); return log ? log->high : 0; }  // a log to ride along
     // What a carved run makes of a spot.
     struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0; Surface snow = surfaces::groomed; };
     // The snow itself, whatever stands on it.
@@ -598,7 +610,8 @@ public:
         const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
         const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y)}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : snowAt(x, y), k)};
+        const double log = beamAt(x, y);  // which goes down as the hill does
+        Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y), k)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
     }
@@ -930,6 +943,12 @@ private:
                 b.place((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, u, v);
                 return (f.kind == Feature::Trunk || f.kind == Feature::Rock) && u > -b.before() - 9 && u < b.after() + 11 && std::fabs(v) < b.side() + 1.2;
             }), features.end());
+        for (const Bit& b : l_.bits) if (b.kind == Bit::Rock) {  // more of it stands out of the snow on the side away from the line
+            const double out = b.y > l_.line(b.x) ? 1 : -1, r = 0.3 + 0.2 * b.high;
+            double x, y;
+            b.spot(0.1, out * (b.half + 0.75), x, y);
+            features.push_back({Feature::Boulder, x - r, x + r, y - 0.9 * r, y + 0.9 * r, 0.9 * r, surfaces::rock});
+        }
         for (const Sight& s : l_.sights) {
             const double y = acrossAt(s), c = std::cos(s.yaw), d = std::sin(s.yaw);
             const auto clear = [&](double x, double w, double r) {
@@ -948,6 +967,7 @@ private:
             case Sight::Trestle: for (double b : {-41.0, -29.0, -17.0, 17.0, 29.0, 41.0}) for (double a : {-1.6, 1.6}) solid(a, b, 0.7, 7); break;
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
+            case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::Wheel: solid(-3.4, 0, 2.6, 4); solid(0.8, 0, 1.0, 4); break;
             default: break;
             }

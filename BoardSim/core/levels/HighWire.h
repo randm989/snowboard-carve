@@ -53,7 +53,7 @@ inline Layout highWire() {
     // And along the cliff, on the outside of its bends: the last thing before the drop.
     for (auto [x, out, size] : {std::array{182.0, 2.1, 1.0}, {318, 1.9, 1.2}, {324, 2.1, 0.8}, {883, 2.0, 1.4}, {889, 1.8, 0.8}, {1190, 2.0, 1.3}})
         l.boulder(x, l.line(x) - l.half(x) - out, size);
-    l.breakUp(60, l.length - 40, 82, 9, {0, 0, 1, 0, 0.4, 1, 0.6, 0.7});  // small ones: it is narrow, and there is a cliff
+    l.breakUp(60, l.length - 40, 82, 9, {0, 0, 1, 0, 0.4, 1, 0.6, 0, 0.7});  // small ones: it is narrow, and there is a cliff
     return l;
 }
 

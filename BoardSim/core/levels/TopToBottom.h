@@ -36,6 +36,9 @@ inline Layout topToBottom() {
     l.sights = {{Sight::Balloon, 235, -95, 0.4, 1, 42}, {Sight::Gondola, 1206, 26, 0.5, 1.8, -0.3, 0.22}, {Sight::Gondola, 1214, 31, 2.3, 1.8, -0.1, -0.12}, {Sight::Gondola, 1225, 27, 1.2, 1.8, -0.5, 0.3}};
     l.wander({{0, 0}, {50, 0}, {140, 20}, {240, 56}, {330, 48}, {545, -58}, {610, -50}, {760, 22}, {930, 40}, {1035, -30}, {1105, -48}, {1230, 14}, {1300, 48}});
     l.crossing("lodge", "Lodge Road", "Crosses the gully. Look uphill before you go.", 470, 1010, {{570, -12}, {668, -10}, {770, -18}, {900, -18}});
+    l.tunnel(832, 7);
+    l.arch(Sight::Bent, 588, 0, 1);
+    l.arch(Sight::Arch, 1102, 0, 0.8);
     l.breakUp(45, l.length - 40, 60, 6, {});
     return l;
 }

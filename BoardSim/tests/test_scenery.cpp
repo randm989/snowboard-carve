@@ -21,6 +21,12 @@ static void farTrees() {
     }
 }
 
+// Whether the rock at x, y is one of a boulder in the snow, which has its own test.
+static bool ofBit(const Course& c, double x, double y) {
+    for (const Bit& b : c.bits()) if (b.kind == Bit::Rock && std::hypot(b.x - x, b.y - y) < b.half + 3) return true;
+    return false;
+}
+
 int main() {
     farTrees();
     for (const Level& level : levels) {
@@ -29,7 +35,8 @@ int main() {
         const Scenery s(course), again(course);
         if (course.mountain) {  // light and lifts only: it brings its own ground and forest
             size_t things = s.trees.size() + s.landMesh.vertices.size();
-            for (int k = 0; k < Scenery::KindCount; ++k) if (k != Scenery::Tower && k != Scenery::Station && k != Scenery::Entrance && k != Scenery::Rope) things += s.placements[k].size();
+            for (int k = 0; k < Scenery::KindCount; ++k) if (k != Scenery::Tower && k != Scenery::Station && k != Scenery::Entrance && k != Scenery::Rope)
+                for (const Placement& q : s.placements[k]) things += !ofBit(course, q.x, q.y);
             const ShadeMap map = s.shadows(daylights[0]);
             check(things == 0, id, "more than lifts stands on the open mountain");
             check(map.at(1000, 0) == 1 && map.at(0, 0) == 1 && map.light.size() == size_t(map.columns) * size_t(map.rows), id, "the open mountain is not in full sun");
@@ -48,11 +55,11 @@ int main() {
                 }
                 if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down
                     const int over = k - Scenery::Seen;
-                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Balloon || over == Sight::Glider || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
+                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::Balloon || over == Sight::Glider || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
                     continue;
                 }
                 // The rock of its boulders and cliffs, which leans out of the snow.
-                if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
+                if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (ofBit(course, p.x, p.y) || std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
                 const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on
                 outside = outside && std::fabs(p.y) >= (lift ? p.x > course.length + 10 ? course.halfWidth - 13 : course.halfWidth - 3.5 : course.halfWidth + (k == Scenery::Marker ? 0 : 0.8));
                 const double off = p.z - s.drawnLand(p.x, p.y);

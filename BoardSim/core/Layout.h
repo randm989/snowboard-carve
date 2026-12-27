@@ -277,13 +277,13 @@ struct Notch {
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, KindCount } kind;
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, KindCount } kind;  // the last is two birches bowed over the way by snow
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5};
         return all[kind] * scale;
     }
 };
@@ -420,49 +420,26 @@ struct Layout {
         return built;
     }
 
-    // What `breakUp` may put on a run, as shares: the more, the more often. 0 is never.
-    struct Mix { double rock = 1, log = 0.8, lip = 1.2, knuckle = 0, hip = 1.2, hump = 0.7, rolls = 0.6, size = 1; };
-    // Puts small things along the run from x0 to x1, one about every `every` m, each to one side with a way past it, and never the same twice
-    // in a row. Where something was built already, or a way parts, it leaves the run alone. Call it last, after `wander`.
-    void breakUp(double x0, double x1, double every, unsigned luck, const Mix& of) {
-        unsigned s = luck * 7919u + 17u;
-        const auto random = [&] { s = s * 1664525u + 1013904223u; return double(s >> 8) / 16777216.0; };
+    // Puts small things along the run from x0 to x1, one about every `every` m, each to one side with a way past it. Where something was
+    // built already, or a way parts, it leaves the run alone. Call it last, after `wander`.
+    void breakUp(double x0, double x1, double every, unsigned luck, const BitMix& of = {}) {
+        BitChooser choose(luck, of);
         const std::vector<std::pair<double, double>> built = works(-8);
-        const double shares[] = {of.rock, of.log, of.lip, of.knuckle, of.hip, of.hump, of.rolls};
-        int last = -1, before = -1;
-        double side_ = random() < 0.5 ? -1 : 1;
         for (double x = x0; x < x1; ) {
-            const double wide = half(x), steep = std::tan(pitch(x) / 57.29578), much = of.size * std::max(0.6, std::min(1.0, (steep - 0.02) / 0.13)), way = std::atan((line(x + 2) - line(x - 2)) / 4);
-            double all = 0;
-            const auto share = [&](int k) { return k == last || k == before || (wide < 8 && (k == Bit::Log || k == Bit::Knuckle)) ? 0.0 : shares[k]; };
-            for (int k = 0; k < 7; ++k) all += share(k);
-            double pick = random() * all;
-            int kind = 0;
-            while (kind < 6 && (pick -= share(kind)) > 0) ++kind;
-            Bit b{Bit::Kind(kind), x, 0};
-            const double u = random(), v = random(), w = random(), most = std::min(wide, 16.0);
-            double off = side_ * most * (0.18 + 0.36 * u);
-            b.yaw = way;
-            switch (b.kind) {
-            case Bit::Rock: b.high = much * (0.65 + 0.4 * v); b.half = std::min(0.28 * wide, 1.3 + 1.1 * w); break;
-            case Bit::Log: b.high = of.size * (0.32 + 0.12 * v); b.half = std::min(0.32 * wide, 2.4 + 1.4 * w); b.yaw += 0.5 * (v - 0.5); break;
-            case Bit::Lip: b.high = much * (0.45 + 0.3 * v); b.half = std::min(0.3 * wide, 1.4 + 1.2 * w); break;
-            case Bit::Knuckle: b.high = std::min(1.5, 16 * (steep - 0.07) / 1.5 * 1.4); b.half = wide; off = 0; break;
-            case Bit::Hip: b.high = much * (0.8 + 0.5 * v); b.half = 2.2 + 0.8 * w; b.hand = side_ > 0 ? 1 : -1; off = side_ * (wide - 0.8); b.yaw -= side_ * (0.30 + 0.2 * u); break;
-            case Bit::Hump: b.high = much * (0.6 + 0.35 * v); b.half = std::min(0.25 * wide, 1.6 + 1.5 * w); break;
-            default: b.high = much * (0.24 + 0.1 * v); b.half = std::min(0.45 * wide, 4.5 + 2 * w); break;
-            }
-            b.y = line(x) + off / std::cos(way);
-            if (!fits(b, built)) {
-                if (b.kind != Bit::Hip) b.y = line(x) + 0.35 * off;  // nearer the middle there may be room
-                if (b.kind == Bit::Hip || !fits(b, built)) { x += 5; continue; }
-            }
+            const double wide = half(x), way = std::atan((line(x + 2) - line(x - 2)) / 4);
+            Bit b = choose.next(x, line(x), wide, std::tan(pitch(x) / 57.29578), way);
+            if (!fits(b, built) && !(choose.nearer(b, x, line(x), wide, way) && fits(b, built))) { x += 5; continue; }
             bits.push_back(b);
-            before = last; last = kind;
-            side_ = random() < 0.7 ? -side_ : side_;
-            x += every * (0.75 + 0.5 * random());
+            choose.took(b);
+            x += every * (0.75 + 0.5 * choose.random());
         }
     }
+    // A short way under a knoll, `off` m to the right of the line, and an arch over the run: of rock, or of two bowed birches. After `wander`, before `breakUp`.
+    void tunnel(double x, double off) {
+        const double way = std::atan((line(x + 2) - line(x - 2)) / 4);
+        bits.push_back({Bit::Tunnel, x, line(x) + off / std::cos(way), 2.9, 1.8, way});
+    }
+    void arch(Sight::Kind kind, double x, double off, double scale) { sights.push_back({kind, x, off, std::atan((line(x + 2) - line(x - 2)) / 4), scale}); }
     // Whether a small thing can stand there without getting in the way of anything else.
     bool fits(const Bit& b, const std::vector<std::pair<double, double>>& built) const {
         const double from = b.x - b.before() - 4, to = b.x + b.after() + 6, off = b.y - line(b.x);
@@ -473,6 +450,7 @@ struct Layout {
         for (const Notch& n : notches) if (from < n.x + n.gap + 30 && to > n.x - 40) return false;
         for (const Brink& e : brinks) if (to > e.x0 && from < e.x1 && e.side * off + b.side() > half(b.x) - (e.lost ? 2.5 : 1)) return false;  // nobody is sent over an edge
         for (const Feature& f : features) if (f.kind != Feature::Trunk && f.x1 > from && f.x0 < to && f.y1 > b.y - b.side() - 1 && f.y0 < b.y + b.side() + 1) return false;
+        for (const Sight& s : sights) if ((s.kind == Sight::Arch || s.kind == Sight::Bent) && from < s.x + 14 && to > s.x - 16) return false;
         for (const Snap& t : snaps) if (from < t.x + 12 && to > t.x - 25) return false;
         return true;
     }

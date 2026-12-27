@@ -127,6 +127,7 @@ public:
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
             for (const Thing& t : c.mountain->things) placements[kindOf(t.kind)].push_back({t.x, t.y, t.z, t.yaw, t.scale, t.tilt});
             buildLifts();
+            buildBits();
             return;
         }
         buildLand();
@@ -134,6 +135,7 @@ public:
         buildCrags();
         buildBrinks();
         buildNotches();
+        buildBits();
         buildFences();
         putSigns();
         for (const Sight& it : c.sights()) {
@@ -884,6 +886,30 @@ public:
             }
         }
 
+        // Two birches bowed over the way until they meet, with the snow that bent them still on top.
+        Shape& bent = of(Sight::Bent);
+        for (double hand : {-1.0, 1.0}) {
+            // One is taller and hangs over further. A birch stands straight for a while before it gives way.
+            const bool first = hand < 0;
+            const auto stem = [&](double t) {
+                const double tall = first ? 7.6 : 6.2, over = first ? 2.15 : 1.75;
+                Vec3 at{0, 3.1 * hand, -0.5};
+                for (int k = 0; k < 20; ++k) { const double u = (k + 0.5) / 20 * t, a = over * std::pow(u, 1.25) - 0.1; at = at + Vec3{0.05 * hand + 0.10 * std::sin(6 * u + hand), -hand * std::sin(a), std::cos(a)} * (tall * t / 20); }
+                return at;
+            };
+            constexpr int parts = 11;
+            for (int i = 0; i < parts; ++i) {
+                const double t = double(i) / parts, r = 0.15 - 0.11 * t, u = double(i + 1) / parts;
+                bar(bent, stem(t), stem(u), r, r - 0.011, i % 3 == 1 ? 0.16 : 0.62, 6);  // pale bark with dark bands
+                if (i > 2) slab(bent, stem(t) + Vec3{-0.8 * r - 0.05, 0, r + 0.02}, stem(u) + Vec3{-0.8 * r - 0.05, 0, r + 0.02}, stem(u) + Vec3{0.8 * r + 0.05, 0, r + 0.05}, stem(t) + Vec3{0.8 * r + 0.05, 0, r + 0.05}, 0.92, 0.8);
+                if (i > 2) for (int k = 0; k < 5; ++k) {  // twigs that hang down, and some that still stand up
+                    const Vec3 on = stem(t + 0.018 * k);
+                    const double side = (k - 2) * 0.4 + 0.5 * (chance(i * 3 + k, 2460 + int(hand)) - 0.5), len = 0.5 + 0.8 * chance(i * 5 + k, 2464 + int(hand));
+                    bar(bent, on, on + Vec3{side, 0.25 * hand * (chance(i + k, 2468) - 0.5), k % 3 == 1 ? 0.6 * len : -0.9 * len}, 0.028, 0.006, 0.12, 3);
+                }
+            }
+        }
+
         // An elk, standing.
         Shape& elk = of(Sight::Elk);
         bar(elk, {-0.95, 0, 1.36}, {0.65, 0, 1.40}, 0.36, 0.38, 0.22, 7);
@@ -1437,6 +1463,100 @@ public:
                     face(cable, p, q, r, out, tone);
                     face(cable, q, s, r, out, tone * (0.4 + 0.9 * chance(i, k + 1760)));
                 }
+        }
+    }
+
+    // What shows of the small things along a run that isn't snow: rock, bark, and the roof of a tunnel.
+    void buildBits() {
+        int n = 0;
+        for (const Bit& b : course.bits()) {
+            ++n;
+            const auto at = [&](double a, double off) { Vec3 p; b.spot(a, off, p.x, p.y); p.z = course.hill(p.x, p.y); return p; };
+            if (b.kind == Bit::Rock) {
+                // The drift is thin on its top, and bare in places. That, and the rock beside it (Course::show), is what shows from above.
+                for (int k = 0; k < 6; ++k) {
+                    const double a = -0.3 - 1.5 * chance(n * 10 + k, 2230), off = b.half * (-0.9 + 0.36 * k + 0.3 * (chance(n * 10 + k, 2231) - 0.5)), r = 0.22 + 0.4 * chance(n * 10 + k, 2232);
+                    const auto rim = [&](int j) { const double t = j % 7 * 2 * pi / 7, out = r * (0.6 + 0.7 * chance(n * 70 + k * 7 + j % 7, 2233)); return at(std::min(-0.02, a + 0.8 * out * std::cos(t)), off + 1.4 * out * std::sin(t)) + Vec3{0, 0, 0.035}; };
+                    const Vec3 mid = at(a, off) + Vec3{0, 0, 0.09};
+                    for (int j = 0; j < 7; ++j) face(cable, mid, rim(j), rim(j + 1), {0, 0, 1}, 0.07 + 0.14 * chance(n * 70 + k * 7 + j, 2234));
+                }
+                // Its back lies in the drift, so only the face shows, and a shoulder at each side.
+                int i = 0;
+                for (double off = -b.half - 0.5; off < b.half + 0.6; ++i) {
+                    const double lip = b.edge(off), tall = std::max(0.25, at(lip - 0.03, off).z - at(lip + b.face() + 0.1, off).z - 0.05), k = chance(n * 40 + i, 2200);
+                    const Kind kind = k < 0.6 ? RockSplit : RockLow;
+                    const double size = std::max(0.3, tall / (kind == RockSplit ? 1.2 : 0.9) * (0.96 + 0.1 * chance(n * 40 + i, 2201)));
+                    const Vec3 foot = at(lip + b.face() + 0.15, off), p = at(lip + b.face() - 0.55 * size, off);
+                    placements[kind].push_back({p.x, p.y, foot.z - 0.05, 2 * pi * chance(n * 40 + i, 2202), size, 0});
+                    off += std::max(0.45, 1.05 * size);
+                }
+            } else if (b.kind == Bit::Log) {
+                // The drift lies up to its top on one side, and on the other it is bare.
+                const double r = 0.17 + 0.22 * b.high, end = b.half + 0.8, root = chance(n, 2210) < 0.5 ? -1 : 1;
+                const Vec3 top = at(-0.05, 0), up{0, 0, r - 0.05};
+                Vec3 p, q;
+                b.spot(0.1, -end * root, p.x, p.y); b.spot(0.1, end * root, q.x, q.y);
+                const double lean = 0.5 * (at(-1.5, end * root).z - at(-1.5, -end * root).z);  // it lies as the hill does
+                p.z = top.z - lean; q.z = top.z + lean;
+                p = p - up; q = q - up;
+                bar(cable, p, q, 1.12 * r, 0.8 * r, 0.10, 8);
+                const Vec3 way = (q - p) * (1 / length(q - p));
+                // The torn-out root at its thick end, and stubs of branches at the other.
+                for (int k = 0; k < 9; ++k) {
+                    const double t = 2 * pi * (k + 0.6 * chance(n * 10 + k, 2211)) / 9, out = r * (1.9 + 1.4 * chance(n * 10 + k, 2212));
+                    const Vec3 side = cross(way, {0, 0, 1}) * std::cos(t) + Vec3{0, 0, 1} * std::sin(t);
+                    bar(cable, p + way * 0.25, p + side * out - way * 0.15, 0.4 * r, 0.05, 0.07 + 0.05 * chance(n * 10 + k, 2213), 4);
+                }
+                for (int k = 0; k < 4; ++k) {
+                    const Vec3 from = q - way * (0.15 + 0.35 * k), side = cross(way, {0, 0, 1}) * (k % 2 ? 1.0 : -1.0) + Vec3{0, 0, 0.5 + chance(n * 10 + k, 2214)};
+                    bar(cable, from, from + side * (0.35 + 0.4 * chance(n * 10 + k, 2215)) + way * 0.2, 0.05, 0.015, 0.09, 4);
+                }
+            } else if (b.kind == Bit::Beam) {
+                const double r = b.half + 0.05;
+                const Vec3 p = at(-0.35, 0), q = at(Bit::beam + 0.1, 0), near_ = at(0.2, 0), up{0, 0, b.high - r};
+                const Vec3 from{p.x, p.y, near_.z + (near_.z - q.z) * 0.07}, way = (q - from) * (1 / length(q - from)), side = cross(way, {0, 0, 1});
+                bar(cable, from + up, q + up, r, 0.93 * r, 0.10, 10);
+                // Boards have worn a pale stripe along its top.
+                quad(cable, from + up + Vec3{0, 0, r + 0.004} - side * 0.13, from + up + Vec3{0, 0, r + 0.004} + side * 0.13, q + up + Vec3{0, 0, 0.93 * r + 0.004} + side * 0.12, q + up + Vec3{0, 0, 0.93 * r + 0.004} - side * 0.12, {0, 0, 1}, 0.45);
+                for (int k = 0; k < 5; ++k) {
+                    const Vec3 on = from + up + way * (1.2 + 1.5 * k), out = side * (k % 2 ? 1.0 : -1.0) + Vec3{0, 0, 0.1 - 0.4 * chance(n * 10 + k, 2220)};
+                    bar(cable, on, on + out * (0.6 + 0.35 * chance(n * 10 + k, 2221)) + way * 0.2, 0.06, 0.015, 0.08, 4);
+                }
+            } else if (b.kind == Bit::Tunnel) buildTunnel(b, n);
+        }
+    }
+    // Snow over rock, open at both ends. The hill has the floor, the sides of the cuts that lead to it and the knoll around.
+    void buildTunnel(const Bit& b, int n) {
+        constexpr int along = 13, round = 10;
+        const double w = b.half - 0.08;  // a little inside the snow, which is drawn coarser from afar
+        const auto world = [&](double a, double off, double up) { Vec3 p; b.spot(a, off, p.x, p.y); p.z = course.bare(p.x, p.y) - b.at(a, off) + up; return p; };  // up over the hill without it
+        const auto inner = [&](int i, int k) {  // the rock overhead, from the snow on the left to that on the right
+            const double a = Bit::mouth + (0 - Bit::mouth) * i / along + (i && i < along ? 0 : 0.5 * (chance(n * 20 + k, 2300 + i) - 0.5)), t = pi * k / round, rough = k && k < round ? -0.16 * chance(n * 20 + i, 2320 + k) : 0;
+            const double floor = b.floor(a), tall = b.top(a, 0) - 0.4 - floor;
+            return world(a, -(w + rough) * std::cos(t), floor - 0.3 * (k == 0 || k == round) + tall * std::pow(std::max(0.0, std::sin(t)), 0.6) - (k && k < round ? 0.22 * chance(n * 20 + i, 2340 + k) : 0));
+        };
+        const auto outer = [&](int i, int k) {  // and the snow on top of it, a little wider than the way through
+            const double a = Bit::mouth + (0 - Bit::mouth) * i / along + (i == 0 ? -0.25 : i == along ? 0.25 : 0), off = -(b.half + 1.5) * std::cos(pi * k / round);
+            return world(a, off, b.top(a, off) + 0.05);
+        };
+        for (int i = 0; i < along; ++i) for (int k = 0; k < round; ++k) {
+            const double tone = 0.05 + 0.13 * chance(n * 400 + i * round + k, 2360);
+            const Vec3 a = inner(i, k), c = inner(i + 1, k), d = inner(i + 1, k + 1), e = inner(i, k + 1), mid = world(Bit::mouth * (1 - (i + 0.5) / along), 0, 0.8 + b.floor(Bit::mouth * (1 - (i + 0.5) / along)));
+            face(cable, a, c, d, mid - a, tone);
+            face(cable, a, d, e, mid - a, tone + 0.05);
+            quad(cable, outer(i, k), outer(i + 1, k), outer(i + 1, k + 1), outer(i, k + 1), {0, 0, 1}, 0.86);
+        }
+        for (int i : {0, along}) {
+            const Vec3 out = (world(i ? 1 : Bit::mouth - 1, 0, 0) - world(i ? 0 : Bit::mouth, 0, 0)) + Vec3{0, 0, 0.2};
+            for (int k = 0; k < round; ++k) {
+                const double tone = 0.08 + 0.16 * chance(n * 50 + k, 2380 + i);
+                face(cable, inner(i, k), inner(i, k + 1), outer(i, k + 1), out, tone);
+                face(cable, inner(i, k), outer(i, k + 1), outer(i, k), out, tone * 1.4);
+            }
+            for (int k = 1; k < round; ++k) for (int j = 0; j < 2; ++j) if (chance(n * 50 + k, 2400 + 2 * i + j) < 0.6) {  // icicles
+                const Vec3 from = inner(i, k) + (inner(i, k + 1) - inner(i, k)) * (0.5 * j);
+                bar(cable, from + Vec3{0, 0, 0.05}, from - Vec3{0, 0, 0.18 + 0.4 * chance(n * 50 + k, 2420 + i + j)}, 0.05, 0.005, 0.72, 5);
+            }
         }
     }
 

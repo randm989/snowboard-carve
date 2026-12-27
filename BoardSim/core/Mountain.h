@@ -8,6 +8,7 @@
 // the lines in, the player, and later friends all go through it.
 #pragma once
 #include "BoardSim.h"
+#include "Bits.h"
 #include "Lift.h"
 #include "Places.h"
 #include "SnowShapes.h"
@@ -325,6 +326,7 @@ public:
     std::vector<Quiet> quiet;
     std::vector<Thing> things;
     std::vector<Solid> solids;
+    Bits bits;                   // small things along the groomed runs, see `breakUp`
     std::vector<Lift> lifts;     // beside the groomed runs, two after each other on each
     std::vector<Shed> sheds;
     SnowShapes shapes;           // what the last snowfall and the wind left
@@ -383,12 +385,41 @@ public:
     }
     double hill(double x, double y) const {
         const Wear::Mark w = wear.at(x, y), run = carved_.at(x, y);
-        return grown(x, y) + cut_.at(x, y).height + run.height + w.height + shapedAt(x, y, std::max(w.packed, run.packed));
+        return grown(x, y) + cut_.at(x, y).height + run.height + w.height + shapedAt(x, y, std::max(w.packed, run.packed)) + (bits.empty() ? 0 : bits.height(x, y));
     }
     // Wells, drifts and pillows. They fade out where the snow is thin or riders have packed it.
     double shapedAt(double x, double y, double packed) const {
         const double soft = packed < 1 ? depthAt(x, y) : 0;
         return soft > 0 ? shapes.at(x, y) * grow::ease(soft / 0.16) * (1 - packed) : 0;
+    }
+
+    // Puts small things along the groomed runs, as Layout::breakUp does. Never where a worn line comes in or goes out.
+    void breakUp() {
+        bits = {};
+        for (size_t t = 0; t < trails.size(); ++t) {
+            if (!trails[t].groomed) continue;
+            const std::vector<Trail::Point>& p = trails[t].points;
+            BitChooser choose(unsigned(t) + 40, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
+            for (size_t i = 70; i + 90 < p.size(); ) {
+                const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
+                const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
+                Bit b = choose.next(x, y, wide, steep, way);
+                if (steep < 0.07 || (!free(b) && !(choose.nearer(b, x, y, wide, way) && free(b)))) { i += 6; continue; }
+                bits.add(b);
+                choose.took(b);
+                i += size_t(70 * (0.75 + 0.5 * choose.random()));
+            }
+        }
+    }
+    // Whether nothing else is close to where that would lie.
+    bool free(const Bit& b) const {
+        for (double a = -b.before() - 6; a <= b.after() + 10; a += 2) for (double off : {-b.side(), 0.0, b.side()}) {
+            double x, y;
+            b.spot(a, off, x, y);
+            if (nearest(x, y, 6).trail >= 0 || !clear(x, y, 1.2)) return false;
+        }
+        for (const Bit& o : bits.all()) if (std::hypot(o.x - b.x, o.y - b.y) < o.before() + b.after() + 12) return false;
+        return true;
     }
 
     // How firm the snow is: 0 untouched powder, 1 packed or groomed.
@@ -532,6 +563,7 @@ public:
     Surface surfaceAt(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) return s->surface;
         if (trunkAt(x, y)) return surfaces::rock;
+        if (const Bit* b = bits.hard(x, y)) return b->kind == Bit::Log ? surfaces::wood : surfaces::rock;
         Surface loose = surfaces::powder;
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
@@ -677,6 +709,7 @@ public:
         Wear::get32(at, end, count);
         trails.clear();
         former.clear();
+        bits = {};
         for (uint32_t i = 0; i < count; ++i) {
             Trail t;
             uint32_t n = 0, flag = 0, riders = 0;
@@ -698,6 +731,7 @@ public:
         settle();
         gatherSnow();
         shapeSnow();
+        breakUp();
         return true;
     }
 
