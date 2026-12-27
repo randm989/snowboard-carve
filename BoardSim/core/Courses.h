@@ -16,6 +16,7 @@
 #include "levels/FrozenRiver.h"
 #include "levels/GoatPath.h"
 #include "levels/Gully.h"
+#include "levels/HighWire.h"
 #include "levels/Impossible.h"
 #include "levels/Keyhole.h"
 #include "levels/Knuckles.h"
@@ -37,7 +38,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -66,6 +67,7 @@ inline constexpr Level levels[] = {
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue},
+    {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
     {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
     {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 1},
@@ -359,6 +361,7 @@ public:
         if (heap != 0) z += heap;
         if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
+        for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (-dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
@@ -397,9 +400,26 @@ public:
     // How far down an open edge a spot is, 0 to 1.
     double drops(const Brink& b, double x, double y) const {
         const double k = b.share(x);
-        return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / Brink::face);
+        return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / b.face);
+    }
+    // How far down a cut across the run a spot is, 0 to 1.
+    double cuts(const Notch& n, double x, double y) const {
+        if (x < n.x - 1 || x > n.x + n.gap + 2) return 0;
+        const double in = ease((x - n.from(y)) / Notch::wall) * ease((n.to(y) - x) / Notch::wall);
+        return in <= 0 ? 0 : in * (1 - ease((std::fabs(y - l_.line(x)) - l_.half(x) - 3) / n.past));
+    }
+    bool inNotch(double x, double y) const {  // or hanging on its far edge
+        return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
     }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
+    const std::vector<Notch>& notches() const { return l_.notches; }
+    // How far a spot lies under the run that it fell from, m, or 0 where nobody is lost. See Lost.h.
+    double under(double x, double y, double z) const {
+        double gone = 0;
+        for (const Brink& b : l_.brinks) if (b.lost) gone += b.deep * drops(b, x, y);
+        for (const Notch& n : l_.notches) gone += n.deep * cuts(n, x, y);
+        return gone < 1 ? 0 : std::max(0.0, bare(x, y) + gone - z);
+    }
     const std::vector<RiverBed>& rivers() const { return rivers_; }
     bool inRiver(double x, double y, double room = 0) const {  // the banks count, and `room` m beside them
         return std::any_of(rivers_.begin(), rivers_.end(), [&](const RiverBed& r) { const RiverBed::Spot s = r.at(x, y); return s.out < s.half + s.bank + room; });
@@ -810,7 +830,7 @@ private:
                 const double out = std::fabs(ty - l_.line(tx)) - l_.half(tx);
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
-                for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
+                for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 && !b.lost ? 40.0 : b.face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
                 bool young = false;
                 if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
@@ -858,7 +878,7 @@ private:
         if (l_.marked)
             for (double x = 14; x < length; x += 13.75)
                 for (double side : {-1.0, 1.0}) poles.push_back({x, l_.line(x) + side * (l_.half(x) - 1.5), Pole::Edge});
-        for (const Brink& b : l_.brinks)
+        for (const Brink& b : l_.brinks) if (b.cliff())
             for (double x = b.x0; x < b.x1; x += 9) if (b.share(x) > 0.15) poles.push_back({x, l_.line(x) + b.side * (l_.half(x) + b.off - 1.6), Pole::Edge});
         const double half = std::min(10.0, l_.half(length));
         for (int i = -5; i <= 5; ++i) poles.push_back({length, l_.line(length) + i * half / 5, Pole::Finish});

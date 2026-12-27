@@ -353,6 +353,7 @@ void ARiderPawn::ResetRide()
 void ARiderPawn::StartFrom(const board::LessonStart& From)
 {
 	Lift->cancel();
+	Lost.clear();
 	Together->Session.placed();
 	Course->PressRide(Together->Session.sharesSnow()); // before anything reads the ground
 	const board::Vec3 Place{From.x, From.y, 0.0};
@@ -693,7 +694,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.found = FoundTrail;
 	View.lifted = Lift->on();
 	View.skip = Lift->hint();
-	View.cover = Lift->fade();
+	View.cover = FMath::Max(Lift->fade(), Lost.fade());
 	return View;
 }
 
@@ -873,6 +874,30 @@ void ARiderPawn::SaveSpot()
 	}
 }
 
+void ARiderPawn::PutBack()
+{
+	const board::Course& Hill = *Course->GetCourse();
+	const board::LessonStart To = Lost.back(Hill);
+	const board::Ground Ground = Hill.sample(To.x, To.y);
+	Sim.reset(Ground.point, board::onPlane(To.heading, Ground.normal), To.speed);
+	PreviousPosition = ToUnreal(Sim.s.pos);
+	Up = ToUnreal(Ground.normal);
+	Together->Session.placed();
+	Watch.restart(Sim.s, Sim.s.heading, Hill);
+	LeanAim.reset(Sim.s.heading);
+	Helper.reset();
+	LeanKeys = FeetKeys = TwistKeys = ForeKeys = PressKeys = FKeyAxis();
+	Course->GetSnow()->Restart(Sim.s);
+	Course->GetLife()->Restored();
+	Course->GetRiders()->Moved(Sim.s);
+	Animator.reset();
+	Coach.reset();
+	Feel.reset();
+	Motors.reset();
+	Hands = board::Input();
+	FallTime = 0.0;
+}
+
 void ARiderPawn::ReturnToSpot()
 {
 	if (Missions->chosen() || !Spots->goBack(GetWholeRide()))
@@ -881,6 +906,7 @@ void ARiderPawn::ReturnToSpot()
 		return;
 	}
 	Lift->cancel();
+	Lost.clear();
 	Together->Session.placed();
 	const board::Ground Ground = Course->GetCourse()->beneath(Sim.s.pos);
 	const board::Vec3 Along = board::onPlane(Sim.s.vel, Ground.normal);
@@ -1265,6 +1291,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		{
 			Spots->update(GetWholeRide(), Input, Ground, Hill, StepSeconds);
 		}
+		if (Lost.step(Sim.s, Hill, StepSeconds))
+		{
+			PutBack();
+		}
 	}
 	if (Lift->on())
 	{
@@ -1481,7 +1511,14 @@ void ARiderPawn::MoveCamera(const FVector& Position, double DeltaSeconds)
 	Watch.style = Ui.settings.camera;
 	Watch.goofy = Ui.settings.goofy;
 	Watch.steadyFov = 50.5; // 80 degrees across a 16:9 screen, as the first camera had here
-	Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
+	if (Lost.on())
+	{
+		Watch.letGo({At.X, At.Y, At.Z}, DeltaSeconds);
+	}
+	else
+	{
+		Watch.update(Sim.s, {At.X, At.Y, At.Z}, {Body.X, Body.Y, Body.Z}, *Course->GetCourse(), DeltaSeconds);
+	}
 	Lift->look(Watch, {At.X, At.Y, At.Z}, *Course->GetCourse(), DeltaSeconds);
 
 	if (IsReplay())

@@ -132,6 +132,7 @@ public:
         buildLifts();
         buildCrags();
         buildBrinks();
+        buildNotches();
         buildFences();
         putSigns();
         plantRun();
@@ -283,7 +284,7 @@ private:
         if (course.treeless()) return i % 2 ? Cliffs : Slide;
         if (course.remote()) return Woods;
         const double from = i * countryLength - (side ? 160 : 60);
-        for (const Brink& b : course.brinks()) if ((b.side > 0) == (side > 0) && b.full < from + countryLength && b.last > from) return Valley;  // nothing stands in the view from an edge
+        for (const Brink& b : course.brinks()) if (b.cliff() && (b.side > 0) == (side > 0) && b.full < from + countryLength && b.last > from) return Valley;  // nothing stands in the view from an edge
         const int turn = i + 600 + (side ? CountryCount / 2 : 0);
         int order[CountryCount];
         for (int k = 0; k < CountryCount; ++k) order[k] = k;
@@ -1247,12 +1248,13 @@ public:
 
     // The open edges beside a run: a face of rock over the steep snow, which it follows closely enough to ride and fall on.
     void buildBrinks() {
-        constexpr double wide = 2.2;
-        constexpr int rows = 7;
         for (const Brink& b : course.brinks()) {
+            if (!b.cliff()) continue;
+            const double wide = b.deep > 40 ? 3.4 : 2.2;
+            const int rows = b.deep > 40 ? 10 : 7;
             const auto at = [&](int i, int k) {
                 const double x = b.x0 + i * wide + 0.9 * (chance(i, k + 1700) - 0.5), t = k / (rows - 1.0);
-                const double out = b.off + 0.3 + (Brink::face + 0.4) * t + (k && k < rows - 1 ? 0.7 * (chance(i, k + 1720) - 0.5) : 0.8 * (noise(x / 6, k + 130.0) - 0.5));
+                const double out = b.off + 0.3 + (b.face + 0.4) * t + (k && k < rows - 1 ? 0.7 * (chance(i, k + 1720) - 0.5) : 0.8 * (noise(x / 6, k + 130.0) - 0.5));
                 const double y = course.trackCentre(x) + b.side * (course.trackHalf(x) + out);
                 const double bare = smooth(std::min((b.share(x) - 0.12) / 0.2, (noise(x / 15, b.side * 3.0 + 140 + 0.35 * k) - 0.2) / 0.15));
                 return Vec3{x, y, course.hill(x, y) - 0.7 + (k == 0 || k == rows - 1 ? 0.25 : 1.0 + 0.9 * noise(x / 4, k * 0.9 + 150)) * bare};
@@ -1265,6 +1267,28 @@ public:
                     face(cable, p, q, r, out, tone);
                     face(cable, q, s, r, out, tone * (0.4 + 0.9 * chance(i, k + 1760)));
                 }
+        }
+    }
+
+    // The walls of the gaps that cut through a run, of the same rock. Each starts a hand's breadth under the snow.
+    void buildNotches() {
+        for (const Notch& n : course.notches()) for (int far : {0, 1}) {
+            constexpr double wide = 1.3;
+            constexpr int rows = 6;
+            const double half = course.trackHalf(n.x) + 3 + 0.6 * n.past, middle = course.trackCentre(n.x);
+            const auto at = [&](int i, int k) {
+                const double y = middle - half + i * wide + (k ? 0.5 * (chance(i, k + 1800) - 0.5) : 0), t = k / (rows - 1.0);
+                const double edge = far ? n.to(y) : n.from(y), into = far ? -1 : 1, x = edge + into * (0.02 + 0.45 * t + (k ? 0.35 * (chance(i, k + 1820 + 40 * far) - 0.3) : 0));
+                const double top = course.hill(edge - into * 0.05, y), low = course.hill((n.from(y) + n.to(y)) / 2, y);
+                return Vec3{x, y, top - 0.12 + (low - top) * t};
+            };
+            for (int i = 0; (i + 1) * wide < 2 * half; ++i) for (int k = 0; k + 1 < rows; ++k) {
+                const Vec3 p = at(i, k), q = at(i + 1, k), r = at(i, k + 1), s = at(i + 1, k + 1), out{far ? -1.0 : 1.0, 0, 0.3};
+                if (p.z - at(i, rows - 1).z < 1) continue;
+                const double tone = 0.05 + 0.18 * noise(p.y / 3, k * 1.7 + 170) + 0.12 * chance(i, k + 1840);
+                face(cable, p, q, r, out, tone);
+                face(cable, q, s, r, out, tone * (0.5 + 0.8 * chance(i, k + 1860)));
+            }
         }
     }
 

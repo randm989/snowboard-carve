@@ -488,7 +488,7 @@ private:
         case CourseId::CatTrack: case CourseId::Sidewinder: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: break;
-        case CourseId::TopToBottom: case CourseId::LongWay: return 0.45;
+        case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
@@ -506,6 +506,7 @@ private:
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::HighWire: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove

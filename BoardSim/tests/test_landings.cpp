@@ -47,7 +47,7 @@ int main() {
         CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
         for (const FlowJump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
             double least = 9;
-            for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) if (!c.inRiver(x, j.y)) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
+            for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) if (!c.inRiver(x, j.y) && !c.inNotch(x, j.y)) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
             CHECK(least > 0, "%s, the jump at %.0f m: nobody gets stuck on it (%.3f to spare)", level.name, j.lip, least);
         }
         const auto look = [&](const char* kind, double from, double lip, double y, double along, std::initializer_list<double> speeds) {
@@ -55,9 +55,9 @@ int main() {
             bool up = true;
             for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
             ++count;
-            // One that has to clear a river is long in the air, and comes down as hard as from a meter however steep its landing is.
+            // One that has to clear a river or a gap is long in the air, and comes down as hard as from a meter however steep its landing is.
             const bool stays = up || from < 5;  // the smallest lie across the hill now and then, where nobody stays up without hands
-            CHECK(stays && air > 0.12 && drop < (c.inRiver(lip + 5, y) ? 1.0 : 0.45) && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
+            CHECK(stays && air > 0.12 && drop < (c.inRiver(lip + 5, y) || c.inNotch(lip + 1, y) ? 1.0 : 0.45) && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
         for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
         const auto carved = [&](const Curve& line, const std::vector<double>& hops, double kicker) {

@@ -67,7 +67,7 @@ int main() {
         for (double x = -25; x < course.length + 120; x += 1.7)
             for (double y : {-course.halfWidth, course.halfWidth, -30.0, 5.0}) {
                 joined = joined && std::fabs(s.land(x, y) - course.hill(x, y)) < 1e-9;
-                joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < 0.05;
+                joined = joined && std::fabs(s.land(x, y * 1.0002) - s.land(x, y)) < (course.brinks().empty() ? 0.05 : 0.1);  // steeper on the face of a cliff
             }
         check(joined, id, "the land leaves a step at the hill's edge");
         double top = -1e9;

@@ -249,11 +249,23 @@ struct Brink {
     double x0, full, last, x1;
     int side;                     // -1 is the left, 1 the right
     double off, deep;
-    static constexpr double face = 5;  // m that the drop takes, across the hill
+    double face = 5;              // m that the drop takes, across the hill. A wide one is no cliff but a slope to ride
+    bool lost = false;            // nobody comes back from down there: whoever goes over is put back on the run, see Lost.h
+    bool cliff() const { return deep > 1.5 * face; }
     double share(double x) const {
         const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
         return x <= x0 || x >= x1 ? 0 : ease((x - x0) / (full - x0)) * (1 - ease((x - last) / (x1 - last)));
     }
+};
+
+// A cut right across the run, over which a jump goes: from the lip at x it is `gap` m to the far side, between walls of rock. Whoever
+// ends up in it is lost, as over a cliff. It closes `past` m beyond the right or left side of the run, where that isn't a cliff.
+struct Notch {
+    double x, gap, deep = 14, past = 22;
+    static constexpr double wall = 0.5;  // m that each side of it takes
+    // Neither side is quite straight.
+    double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }
+    double to(double y) const { return x + 0.35 + gap + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
 // What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
@@ -316,6 +328,7 @@ struct Layout {
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
+    std::vector<Notch> notches;
     Wild wild;
     std::vector<Island> islands;
     std::vector<Way> ways;        // a later one lies on top of an earlier one

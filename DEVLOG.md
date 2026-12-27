@@ -593,6 +593,15 @@ The runs looked too clean. The designer's rule from now on: describe the run you
 - Leaning ground as strong as the real thing put every scripted rider off the narrow runs, so ours stays far gentler, and the change shows mostly in the edges and the trees.
 - The checks found what the eye didn't: folds in the snow at every whole metre, spots too flat to start from again, a chase that could no longer be won.
 
+## A run along a ridge (2026-12-27)
+
+A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on the other, and two gaps to jump. Over the cliff you fall out of the picture and are back on the run a moment later. Down the other side you just ride on, and join the run again at the bottom. It replaced a tree line that was much like its neighbors.
+
+- It follows two real blue ridge runs, See Forever at Telluride and Ridge Run at Heavenly, measured from maps and aerial pictures: the crest turns 40 to 70 degrees every 100 to 200 m, and short steep pitches part long, almost flat ones.
+- The first version had an 85 m cliff that nobody could see. From behind the rider it was flat white snow up to a line. Making the ridge a third narrower and lifting the camera wherever a deadly edge is close brought the drop into view.
+- Rocks along the cliff looked great on the inside of the bends and stopped 18 of 20 scripted experts, who cut the corners there. They now stand on the outside.
+- The gaps began at up to 4.6 m, too wide for beginners. They are now 2.4 and 3 m, and whoever falls in starts again far enough back to clear them.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

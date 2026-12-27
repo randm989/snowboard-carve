@@ -1556,7 +1556,7 @@ inline constexpr const char* lines[] = {
     "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline", "The Smuggler", "Side Door",  // the valley
     "Cathedral", "Slipstream", "The Long Quiet",                                                             // the giants
     "Big Empty", "Skyline", "The Narrows",                                                                   // the bowl
-    "Cinder Way", "Long Ember", "Backburn",                                                                  // the Burn
+    "Cinder Way", "Long Ember",                                                                              // the Burn
     "Paperbark", "The Cradle", "Hopscotch",                                                                  // the Birches
     "Meltwater", "Rim Walk",                                                                                 // the Gorge
     "Old Church Road", "The Far Acre", "Headland", "Lamplighter",                                            // the Terraces

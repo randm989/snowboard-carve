@@ -14,6 +14,7 @@
 #include "../core/GameUi.h"
 #include "../core/Ghosts.h"
 #include "../core/Lessons.h"
+#include "../core/Lost.h"
 #include "../core/Missions.h"
 #include "../core/Models.h"
 #include "../core/Music.h"
@@ -66,6 +67,7 @@ static ui::GameUi menu;
 static ui::RideView rideView();
 static RideCamera camera;
 static LiftRide lift;
+static Lost lost;                      // over a cliff, and back on the run
 static rider::Animator besideMe;       // whoever shares the chair
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
@@ -103,12 +105,14 @@ static void raise(CourseId id, double steepness) {
 }
 static void place(double x, double y, const Vec3& heading, double speed) {
     lift.cancel();
+    lost.clear();
     const Ground g = course->sample(x, y);
     const Vec3 along = onPlane(heading, g.normal);
     sim.reset(g.point, along * (1 / length(along)), speed);
     facing = onPlane({1, 0, 0}, g.normal);  // downhill, also when starting sideways
     snow.reset(g.point);
 }
+extern "C" void cameraRestart();
 static void resetRide() {
     LessonStart from;
     from.x = 0; from.y = course->startY; from.speed = 2 * ridePace;
@@ -160,6 +164,7 @@ static void chooseMission(int i) { lessons.leave(); errands.choose(i); resetRide
 static void returnToSpot() {
     if (errands.chosen() || !spots.goBack(wholeRide())) { resetRide(); return; }
     lift.cancel();
+    lost.clear();
     const Ground g = course->beneath(sim.s.pos);
     const Vec3 along = onPlane(sim.s.vel, g.normal);
     facing = length(along) > 1 ? along : onPlane({1, 0, 0}, g.normal);
@@ -171,6 +176,22 @@ static void returnToSpot() {
     if (sim.s.pos.x <= course->length) finish = 0;
     hands = {};
     advice.clear();
+}
+// Onto the run again after a fall over the edge. The clock runs on.
+static void putBack() {
+    const LessonStart to = lost.back(*course);
+    const Ground g = course->sample(to.x, to.y);
+    const Vec3 along = onPlane(to.heading, g.normal);
+    sim.reset(g.point, along * (1 / length(along)), to.speed);
+    facing = sim.s.heading;
+    snow.reset(g.point);
+    life->restored();
+    riders->restored(sim.s);
+    animator.reset();
+    coach.reset();
+    hands = {};
+    advice.clear();
+    cameraRestart();
 }
 // For pictures: a course by its number from 1, and a rider somewhere down its line.
 EXPORT(lookAt) void lookAt(int number, double x, double speed) {
@@ -208,7 +229,8 @@ EXPORT(foldLies) const double* foldLies() {
 EXPORT(cameraAt) const double* cameraAt(double dt) {
     camera.style = menu.settings.camera; camera.goofy = menu.settings.goofy;
     const Vec3 along = sim.s.heading, across = cross(sim.s.up, along), hips = animator.pose[rider::Pelvis].pos;
-    camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
+    if (lost.on()) camera.letGo(sim.s.pos, dt);
+    else camera.update(sim.s, sim.s.pos, along * hips.x + across * hips.y + sim.s.up * hips.z, *course, dt);
     lift.look(camera, sim.s.pos, *course, dt);
     const ScenePlayer::View seen = menu.through({camera.eye, camera.target, camera.overhead, camera.fov, camera.roll}, rideView());  // a scene has its own
     const Vec3 shake = blasts.shake(), eye = seen.eye + shake, target = seen.target + shake * 1.6;
@@ -379,6 +401,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
         if (finish == 0 && !errands.chosen() && sim.s.pos.x > course->length) finish = clock_;
     }
     if (!errands.chosen()) spots.update(wholeRide(), eased, g, *course, 1.0 / 120);
+    if (lost.step(sim.s, *course, 1.0 / 120)) putBack();
     sound.update(sim.s, g.surface, 1.0 / 120, snow.jolt);
     for (int i = 0; i < SoundFeel::HitCount; ++i) hits[i] = std::max(hits[i], sound.hit[i]);
 }
@@ -837,7 +860,7 @@ static ui::RideView rideView() {
     v.stick = &stick;
     v.camera = &camera;
     v.spot = spots.any();
-    v.lifted = lift.on(); v.skip = lift.hint(); v.cover = lift.fade();
+    v.lifted = lift.on(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), lost.fade());
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {

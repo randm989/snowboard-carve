@@ -75,6 +75,7 @@ public:
     double closed = 0;         // how much of the view among trees it has now, 0 to 1
     double raised = 0;         // and of the one over what hides the way ahead, of what the trees leave
     double crowd = 0, hidden = 0;  // why: trees close on both sides of the way ahead, and ground ahead that only the tight view sees
+    double exposed = 0;            // and a deadly drop close by
 
     // The rider has been put somewhere. `facing` is the way to look until the ride has a direction.
     void restart(const State& s, const Vec3& facing, const Course& course) {
@@ -138,6 +139,15 @@ public:
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
         if (!course.fold.empty()) overhead = course.fold.up(pos.x, pos.y);  // the sky stays level, and the hill leans in it
+    }
+
+    // Once a picture instead of `update`, while the rider falls out of the picture (Lost.h): the eye stays at the edge and looks a little way after them.
+    void letGo(const Vec3& pos, double dt) {
+        const Vec3 after = pos - eye;
+        const double far = std::max(1.0, std::hypot(after.x, after.y)), least = -0.75 * far;  // no further down than this
+        const Vec3 to = eye + Vec3{after.x, after.y, std::max(after.z, least)} * (8 / far);
+        target = target + (to - target) * (1 - std::exp(-dt / 0.35));
+        from_ = pos;
     }
 
     // The share of the rider that trees hide, 0 to 1. For tests too. The thinned tree does not count.
@@ -219,7 +229,7 @@ private:
         if (s.fall != Fall::None) return;
         // Under the hill, nothing that stands on it matters.
         under_ = !course.paths.empty() && course.bare(s.pos.x, s.pos.y) > s.pos.z + 2;
-        if (under_) { crowd = hidden = woods_.wanted = woods_.coming = over_way_.wanted = over_way_.coming = 0; return; }
+        if (under_) { crowd = hidden = exposed = woods_.wanted = woods_.coming = over_way_.wanted = over_way_.coming = 0; return; }
         const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(14.0, std::min(28.0 * ridePace, v * 2));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 6;
         double now[2] = {}, later[2] = {};  // to the left and to the right, and in twice the distance
@@ -248,7 +258,10 @@ private:
         }
         // It has to stay hidden for a moment. A lip that shows for one frame would lift the view for many seconds.
         hidden += (std::max(0.0, seen[1] - seen[0]) / all - hidden) * (1 - std::exp(-dt / 0.03));
-        over_way_.wanted = over_way_.coming = ease((hidden - 0.12) / 0.4);
+        // Beside a drop that nobody comes back from, the edge and the run along it must stay in sight.
+        exposed = 0;
+        for (const Brink& b : course.brinks()) if (b.lost) exposed = std::max(exposed, b.share(s.pos.x) * ease((24 - std::fabs(b.side * (s.pos.y - course.trackCentre(s.pos.x)) - course.trackHalf(s.pos.x) - b.off)) / 6));
+        over_way_.wanted = over_way_.coming = std::max(ease((hidden - 0.12) / 0.4), exposed);
         woods_.wanted = ease((crowd - 0.6) / 2.0);
         woods_.coming = std::max(woods_.wanted, ease((2 * std::min(later[0], later[1]) - 0.6) / 2.0));
     }

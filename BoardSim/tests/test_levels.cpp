@@ -233,9 +233,9 @@ static int brinks() {
     for (const Level& level : levels) {
         if (level.id == CourseId::Mountain) continue;
         const Course c(level.id);
-        for (const Brink& b : c.brinks()) for (double part : {0.1, 0.5, 0.9}) {
+        for (const Brink& b : c.brinks()) if (!b.lost) for (double part : {0.1, 0.5, 0.9}) {  // from under some of them nobody has to: see test_lost
             const double x = b.full + (b.last - b.full) * part;
-            const auto shelf = [&](double at) { return at < b.x1 - 40 ? b.side * std::min(c.halfWidth - 9, std::fabs(c.trackCentre(at) + b.side * (c.trackHalf(at) + b.off + 16))) : c.trackCentre(at); };
+            const auto shelf = [&](double at) { return !b.cliff() ? c.ways()[0].line(at) : at < b.x1 - 40 ? b.side * std::min(c.halfWidth - 9, std::fabs(c.trackCentre(at) + b.side * (c.trackHalf(at) + b.off + 16))) : c.trackCentre(at); };  // under a slope runs the way that goes with it
             int back = 0;
             for (int seed = 1; seed <= 6; ++seed) {
                 PilotOptions o;

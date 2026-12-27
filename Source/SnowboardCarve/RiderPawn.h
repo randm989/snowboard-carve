@@ -14,6 +14,7 @@
 #include "Lessons.h"
 #include "Missions.h"
 #include "LiftRide.h"
+#include "Lost.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
 #include "RideFilm.h"
@@ -80,6 +81,8 @@ public:
 	void NextLesson();
 	/** From the top of the course, or the start of the lesson. Forgets every saved spot. */
 	void ResetRide();
+	/** Onto the run again after a fall over the edge. The clock runs on. */
+	void PutBack();
 	/** Just behind a friend, going their way. Does nothing if they are not to be seen. */
 	void GoToFriend(int32 Who);
 	/** Keeps this moment to go back to. Does nothing if the rider is off balance. */
@@ -174,6 +177,7 @@ private:
 	FKeyAxis LeanKeys, FeetKeys, TwistKeys, ForeKeys, PressKeys;
 	FVector PreviousPosition = FVector::ZeroVector; // metres
 	board::RideCamera Watch;
+	board::Lost Lost; // over a cliff, and back on the run
 	FVector Up = FVector::UpVector;
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
