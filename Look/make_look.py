@@ -301,7 +301,7 @@ if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 	value = K.Corduroy(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, float4(Across.x + Across.y, Share.x, Along.x, Share.y), Evening.xy, distance(Where.xy / 100.0, Centre.xy));
 }
 float clean = value;
-value = K.InShade(value, open);
+value = K.InShade(value, open, High);
 float tone = value * min(1.0, lit) * (direct * open * low + Shade) / max(0.01, lit); // as it will look
 float plain = value * min(1.0, lit) / max(0.01, lit), paint = plain * (1.0 - K.WornInk(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Worn, Where.xy / 100.0, tone));
 // The live shadow of a tree may fall here too, which this can't know. Snow that is only lit by the sky takes less of that ink,

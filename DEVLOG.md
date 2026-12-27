@@ -573,6 +573,7 @@ The designer asked for the powder spines that riders look for near mountain tops
 - The designer found them too uniform and perfect, and sent a photo of real ones. Ours were one wave repeated across the hill. Now each ridge is its own: they start and end anywhere, taper, lean, fork and fade out, some with small ribs on their sides, and rock shows at the heads of those beside the run.
 - The first try at that looked right from above and like stripes beside the photo. Shorter, more tapered ridges that fan out fixed it, with ragged edges to the shade and fine grooves where loose snow has slid.
 - Irregular ridges are easy to make and hard to ride. Of 40 random arrangements most threw half the riders. The one in the game is the best of them, and rides better than the even ones did.
+- From far away the ridges still looked like flat grey strips on paper, because the paper was already as bright as the sunny side. Moving the sun lower and square to the ridges made their shadows reach into the gullies, the sunny sides became white paint, and the snow between them turned a shade darker. The shadows were already worked out before the ride, so none of it costs drawing time. The faint tracks of other riders went, because nobody has been up there.
 
 ## A river to cross
 
