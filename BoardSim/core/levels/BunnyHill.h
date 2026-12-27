@@ -12,7 +12,7 @@ inline Layout bunnyHill() {
                   {80, "First edge", "Press one edge gently and lean the same way.", "Steer a little to one side and let it come around."},
                   {240, "Stop", "Turn across the hill, then sink onto the uphill edge.", "Steer all the way to one side and hold it there."}};
     // Balloons. Beyond about 200 m the haze would have them.
-    l.sights = {{Sight::Balloon, 170, -75, 0, 1, 19}, {Sight::Balloon, 285, -50, 0.6, 0.9, 36}, {Sight::Balloon, 330, 115, 1.1, 1.1, 34}};
+    l.sights = {{Sight::Balloon, 185, -62, 0, 1, 7}, {Sight::Balloon, 325, -48, 0.6, 1, 13}, {Sight::Balloon, 440, -14, 1.1, 1.1, 20}};
     return l;
 }
 

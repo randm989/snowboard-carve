@@ -33,7 +33,7 @@ inline Layout topToBottom() {
     // From the summit the left side is open to the valley. The drop is low, so that nobody who rides over it with the beginner's help is thrown.
     l.brinks = {{30, 80, 230, 540, -1, 6, 3.5}};
     // The gondola that came up here once.
-    l.sights = {{Sight::Balloon, 235, -95, 0.4, 1, 42}, {Sight::Gondola, 1171, 33, 0.5, 1.4, -0.25, 0.22}, {Sight::Gondola, 1178, 38, 2.3, 1.4, -0.1, -0.12}, {Sight::Gondola, 1188, 33, 1.2, 1.4, -0.4, 0.3}};
+    l.sights = {{Sight::Balloon, 235, -95, 0.4, 1, 42}, {Sight::Gondola, 1206, 26, 0.5, 1.8, -0.3, 0.22}, {Sight::Gondola, 1214, 31, 2.3, 1.8, -0.1, -0.12}, {Sight::Gondola, 1225, 27, 1.2, 1.8, -0.5, 0.3}};
     l.wander({{0, 0}, {50, 0}, {140, 20}, {240, 56}, {330, 48}, {545, -58}, {610, -50}, {760, 22}, {930, 40}, {1035, -30}, {1105, -48}, {1230, 14}, {1300, 48}});
     l.crossing("lodge", "Lodge Road", "Crosses the gully. Look uphill before you go.", 470, 1010, {{570, -12}, {668, -10}, {770, -18}, {900, -18}});
     return l;
