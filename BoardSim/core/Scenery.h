@@ -1418,12 +1418,15 @@ public:
         for (const Brink& b : course.brinks()) {
             if (!b.cliff()) continue;
             const double wide = b.deep > 40 ? 3.4 : 2.2;
-            const int rows = b.deep > 40 ? 10 : 7;
+            const int rows = b.deep > 40 ? 13 : 7;
+            const double close = b.deep > 40 ? 1.7 : 1;  // rows closer together at the top of a wide face, where the ground rolls over, or the snow would show between them in slivers
             const auto at = [&](int i, int k) {
-                const double x = b.x0 + i * wide + 0.9 * (chance(i, k + 1700) - 0.5), t = k / (rows - 1.0);
+                const double x = b.x0 + i * wide + 0.9 * (chance(i, k + 1700) - 0.5), t = std::pow(k / (rows - 1.0), close);
                 const double out = b.off + 0.3 + (b.face + 0.4) * t + (k && k < rows - 1 ? 0.7 * (chance(i, k + 1720) - 0.5) : 0.8 * (noise(x / 6, k + 130.0) - 0.5));
                 const double y = course.trackCentre(x) + b.side * (course.trackHalf(x) + out);
                 const double bare = smooth(std::min((b.share(x) - 0.12) / 0.2, (noise(x / 15, b.side * 3.0 + 140 + 0.35 * k) - 0.2) / 0.15));
+                // The coarse grid that the snow is drawn with stands in teeth along a wall this high. The rock lies over them, from the last flat snow on.
+                if (b.lost && k < rows - 1) return Vec3{x, y - (k ? 0 : b.side * 0.5), k ? course.hill(x, y - b.side * 1.1) + 0.1 + 0.5 * noise(x / 4, k * 0.9 + 150) * std::min(1.0, k / 4.0) : course.hill(x, y - b.side * 0.5) - 0.04};
                 return Vec3{x, y, course.hill(x, y) - 0.7 + (k == 0 || k == rows - 1 ? 0.25 : 1.0 + 0.9 * noise(x / 4, k * 0.9 + 150)) * bare};
             };
             for (int i = 0; b.x0 + (i + 1) * wide < b.x1; ++i)
