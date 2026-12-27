@@ -386,6 +386,12 @@ public:
         return (s.lean * s.travel > 0 ? s.handRight : s.handLeft) * smooth((std::fabs(s.lean) - tune.handFrom) / (tune.handAll - tune.handFrom));
     }
 
+    // Whether the board lies against a trunk with either end. `rise` says how far something stands above a place.
+    template <class Rise> static bool against(const State& s, const Rise& rise) {
+        for (double r = 0.1; r < 0.9; r += 0.1) for (const double way : {1.0, -1.0}) if (rise(s.pos + s.heading * (way * r)) > 1.2) return true;
+        return false;
+    }
+
     // Call at a fixed rate; 1/120 s is the intended step.
     void step(const Input& in, const Ground& g, double dt) {
         if (!pushAlong(in, g, [&](const Vec3&) { return g; }, [](const Vec3&) { return true; }, dt)) ride(in, g, dt);
@@ -473,7 +479,7 @@ private:
             const double creeps = length(s.vel);
             const bool idle = !s.airborne && !in.jump && stick > 0.5 && creeps < 1, forward = in.ahead > 0.5;
             const bool still = idle && forward && creeps < 0.4 && steep < holds + 0.08 && dot(pull, in.toward) < (holds + 0.012) * stick;
-            const bool stuck = still || (idle && (hollow(at, pull, holds) || against(at)) && (forward || shutIn(at)));
+            const bool stuck = still || (idle && (hollow(at, pull, holds) || against(s, [&](const Vec3& to) { return at(to).point.z - to.z; })) && (forward || shutIn(at)));
             s.stalled = stuck ? s.stalled + dt : 0;
             if (s.stalled < tune.pushAfter) return false;
             s.pushes = true;
@@ -569,11 +575,6 @@ private:
             lowest = std::min(lowest, z);
         }
         return false;
-    }
-    // Whether an end of the board lies against a trunk.
-    template <class At> bool against(const At& at) const {
-        const Vec3 end = s.heading * (tune.noseReach + 0.1);
-        return std::max(at(s.pos + end).point.z, at(s.pos - end).point.z) > s.pos.z + 1.2;
     }
     // Whether something rises close by, on any side. Out of there the stick may point any way, for they often face the trunk.
     template <class At> bool shutIn(const At& at) const {
@@ -1088,6 +1089,7 @@ private:
     // Into something that doesn't move, at a real speed. At a walk, or when just up or just strapped in, it only stops them.
     void bump(double speed) {
         if (s.fall != Fall::None) return;
+        if (speed < 0.5) return;  // leaning on it, which must not take the board out of their hands for good
         if (speed < tune.bumpSpeed) for (double* v : {&s.steady, &s.braced, &s.grace}) *v = std::max(*v, 0.5);  // a hand on the trunk
         else if (s.steady <= 0.5) s.fall = Fall::Collided;
     }
