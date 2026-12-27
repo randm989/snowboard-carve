@@ -5,10 +5,19 @@
 #pragma once
 #include "Rise.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
 namespace board {
+
+// Something in the floor of a tree run, a stretch of it that goes up and down. `at` is how far along it is, in metres: the lip of
+// a jump, a small smooth one or one that kicks, the middle of a dip, the first crest of three humps. A small one has a `size` of less than 1.
+struct Piece {
+    enum Kind { Hop, Kick, Drop, Gap, Dip, Humps } kind = Hop;
+    double at = 0, size = 1;
+    bool jump() const { return kind <= Gap; }
+};
 
 struct TreeRunShape {
     double tread = 0.50;      // half the width of the flat floor
@@ -76,6 +85,29 @@ struct TreeRunShape {
         const double z = left > hop.run ? -hollow * ease((from - left) / hopInto) : hop.at(-left) - hollow * ease(left / hop.run);
         return z * std::max(0.5, std::min(1.0, 0.08 / std::max(0.01, grade)));
     }
+    // The other pieces. A drop rises a little, so that nobody sees over it, and then falls away lower than it began. A gap has the
+    // snow scooped out behind its lip, and the back of a second bump to come down on.
+    Rise edge{6.0, 0.65, 1.5, 0.30, 1.8}, cleft{6.0, 0.9, 1.2, 0.20, 1.8, 2.2, 0.4}, pop{6.5, 1.0, 1.2, 0.28, 1.8};
+    static double smooth(double from, double to, double x) { return ease((x - from) / (to - from)); }
+    double before(const Piece& p) const { return p.kind == Piece::Hop ? hop.run + hopInto : p.kind == Piece::Kick ? pop.run : p.kind == Piece::Drop ? edge.run + 2 : p.kind == Piece::Gap ? cleft.run + 3 : p.kind == Piece::Dip ? 6 : 3; }
+    double after(const Piece& p) const { return p.kind == Piece::Hop ? hop.back() : p.kind == Piece::Kick ? pop.back() : p.kind == Piece::Drop ? 20 : p.kind == Piece::Gap ? cleft.back() + 6 : p.kind == Piece::Dip ? 6 : 14.5; }
+    // What a piece adds to the floor, `left` metres before its place, on a run that drops `grade` a metre.
+    double pieceAt(const Piece& p, double left, double grade) const {
+        if (p.kind == Piece::Hop) return p.size * hopAt(left, grade);
+        if (left > before(p) || left < -after(p)) return 0;
+        const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade)));
+        if (p.kind == Piece::Kick) return big * pop.at(past);
+        if (p.kind == Piece::Drop) return big * (edge.at(past) - 0.9 * smooth(0.0, 7.0, past) * (1 - smooth(6.0, 20, past)));
+        if (p.kind == Piece::Gap) return big * (cleft.at(past) - 0.12 * smooth(-cleft.run - 3, -cleft.run, past) * (1 - smooth(cleft.back() - 3, cleft.back() + 6, past)));
+        if (p.kind == Piece::Dip) { const double c = std::cos(3.14159265358979 * past / 12); return -0.46 * p.size * c * c; }
+        double z = 0;  // no two humps alike, nor as far apart
+        for (const auto& [crest, half, high] : {std::array<double, 3>{0, 3.0, 0.24}, {5.4, 2.8, 0.34}, {11.4, 3.1, 0.27}})
+            if (const double t = std::fabs(past - crest) / half; t < 1) { const double c = std::cos(1.5707963267949 * t); z += high * c * c; }
+        return big * z;
+    }
+    double widens(const Piece& p, double left) const {
+        return !p.jump() ? 0 : p.kind == Piece::Hop ? hopWidens(left) : left < 2 && left > -after(p) ? 0.7 * ease((2 - left) / 3) * ease((left + after(p)) / 4) : 0;
+    }
     double hopWidens(double left) const { return left < 2 && left > -hop.back() ? 0.7 * ease((2 - left) / 3) * ease((left + hop.back()) / 2) : 0; }
     static double ease(double t) {
         t = std::max(0.0, std::min(1.0, t));
@@ -88,15 +120,20 @@ struct TreeRunShape {
 struct Winding {
     std::vector<double> off;    // m to the right, at every metre
     std::vector<int> apexes;    // the middle of each bend: positive where it turns right, negative where it turns left
-    std::vector<int> hops;      // the lips of the small jumps
+    std::vector<Piece> pieces;  // what goes up and down along it, in metres from the start
+    struct Rock { int at; double side, size; };
+    std::vector<Rock> rocks;    // boulders to dodge: which way from the line they stand, 1 for right, and how big, from the middle to a side
 
     // It winds from `from` to `to` of `n` metres. `every(i)` is how far one bend is from the next around there, `sharp(i)`
-    // the tightest they get, 1/m. A jump comes `hopEvery` metres after the last, or none if that is 0.
-    template <class Every, class Sharp> static Winding of(int n, int from, int to, const Every& every, const Sharp& sharp, double hopEvery, unsigned seed) {
+    // the tightest they get, 1/m. A jump comes `hopEvery` metres after the last, or none if that is 0. With some `chaos`, from 0 to 1,
+    // the jumps are of every kind, dips and humps lie between them, and boulders stand where a rider would cut the corner.
+    template <class Every, class Sharp> static Winding of(int n, int from, int to, const Every& every, const Sharp& sharp, double hopEvery, unsigned seed, double chaos = 0) {
         Winding w;
         w.off.assign(size_t(std::max(0, n)), 0);
         const auto luck = [&] { seed = seed * 1664525u + 1013904223u; return double(seed >> 8) / 16777216.0; };
         double at = 0, slope = 0, way = luck() < 0.5 ? -1 : 1, since = 0;
+        int bends = 0, lately = -1;
+        double quiet = 0;  // m since anything went up or down
         const double pi = 3.14159265358979, whole = 4 / (3 * pi);  // the mean of sin^3 over a bend
         from = std::max(0, from);
         to = std::min(n, to);
@@ -109,7 +146,10 @@ struct Winding {
             const double most = 1.15 * sharp(i) * whole * m;
             next = std::max(slope - most, std::min(slope + most, next));
             const double k = (next - slope) / (whole * m);
-            if (std::fabs(k) > 0.03) w.apexes.push_back(k > 0 ? i + m / 2 : -(i + m / 2));
+            if (std::fabs(k) > 0.03) {
+                w.apexes.push_back(k > 0 ? i + m / 2 : -(i + m / 2));
+                if (chaos > 0 && ++bends % 3 == 0 && i > from + 50) w.rocks.push_back({i + m / 2, k > 0 ? 1.0 : -1.0, 0.65 + 0.4 * luck()});
+            }
             for (int j = 0; j < m && i < n; ++j, ++i) {
                 const double s = std::sin(pi * (j + 0.5) / m);
                 at += slope + k * s * s * s / 2;
@@ -117,11 +157,23 @@ struct Winding {
                 w.off[size_t(i)] = at;
             }
             since += m;
+            quiet += m;
             if (last) { for (; i < n; ++i) w.off[size_t(i)] = at; break; }
             if (hopEvery > 0 && since > hopEvery && i + 3.2 * mean + 15 < to) {
-                w.hops.push_back(i + 7);
-                for (int j = 0; j < 14 && i < n; ++j, ++i) w.off[size_t(i)] = at += slope;
-                since = 0;
+                Piece::Kind kind = Piece::Hop;
+                if (chaos > 0) {  // never the same twice in a row
+                    static constexpr Piece::Kind kinds[] = {Piece::Drop, Piece::Gap, Piece::Humps, Piece::Kick};
+                    int pick = int(4 * luck());
+                    if (pick == lately) pick = (pick + 1) % 4;
+                    kind = kinds[lately = pick];
+                }
+                const int straight = chaos > 0 ? 17 : 14;
+                w.pieces.push_back({kind, double(i + (kind == Piece::Humps ? 3 : 7)), chaos > 0 ? chaos * (0.8 + 0.4 * luck()) : 1});
+                for (int j = 0; j < straight && i < n; ++j, ++i) w.off[size_t(i)] = at += slope;
+                since = quiet = 0;
+            } else if (chaos > 0 && quiet > 20 && i > from + 12) {  // the way through the next bends goes down into a hollow and up again
+                w.pieces.push_back({Piece::Dip, double(i), chaos * (0.8 + 0.4 * luck())});
+                quiet = 0;
             }
             way = -way;
         }

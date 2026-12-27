@@ -8,7 +8,7 @@ namespace board::areas {
 
 struct Birches : Plain {
     enum { First = Thing::Own + 1 * ownThings, Bowed = First, Woodpile, Swing, Sled, Lodgings, Sauna, Lantern };  // its own kinds of thing, up to ownThings of them
-    const char *name = "The Birches", *wayIn = "Paperbark";
+    const char *name = "The Birches", *wayIn = "Every Last Birch";
 
     // ---------- the ground ----------
     static double gully(double x) { return -1010 + 30 * std::sin((x - 3700) / 58) + 20 * std::sin((x - 3700) / 151); }

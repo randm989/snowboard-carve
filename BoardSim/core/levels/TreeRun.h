@@ -1,5 +1,6 @@
 // Looking ahead: a packed track, one rider wide, that dodges from tree to tree. It is slow and it is tight. Only its
-// bends are banked, small jumps wait on its straights, and it ends in a dip and a kicker back onto the open run.
+// bends are banked. Drops, gaps, humps and boulders keep it busy, three ways lead out to the open run beside it, and it ends in
+// a dip and a kicker back onto that.
 #pragma once
 #include "../Layout.h"
 
@@ -13,9 +14,13 @@ inline Layout treeRun() {
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}};
     // The bends come closer together and get tighter on the way down.
-    l.line = l.treeRun(0.0, 44, 318, {{{60, 17}, {170, 14}, {280, 13}}, {{60, 0.075}, {170, 0.105}, {280, 0.112}}, 46, 2.3, 9}, l.hops);
+    l.line = l.treeRun(0.0, 44, 318, {{{60, 17}, {170, 14}, {280, 13}}, {{60, 0.075}, {170, 0.105}, {280, 0.112}}, 30, 2.3, 9, 1}, l.pieces);
     l.carved = {{26, 0}, {42, 1}};
     l.kicker = 340;
+    // The open run beside it, and three ways to it for whoever has had enough.
+    const Curve open = {{20, 4}, {60, 28}, {110, 36}, {250, 36}, {310, 26}, {345, 8}};
+    l.ways.push_back({"road", "The Easy Way", "Groomed all the way. The trees will still be there.", 28, 345, open, {{28, 6}, {70, 9}, {300, 9}, {345, 7}}, surfaces::groomed, false, 0, false});
+    for (double x : {100.0, 170.0, 238.0}) l.cutBack(l.line, open, 9.0, x);
     l.half = {{28, 34}, {48, 2.6}, {318, 2.6}, {338, 5}, {352, 26}};
     l.woods = {{34, 0.2}, {52, 0.85}, {338, 0.85}, {356, 0.1}};
     l.patches = {{-60, 14, -60, 60, surfaces::groomed}, {336, 460, -45, 45, surfaces::groomed}};
