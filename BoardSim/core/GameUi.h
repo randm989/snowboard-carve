@@ -263,13 +263,14 @@ public:
     void startRide(int course, int lesson = -1) { mission_ = -1; course_ = course; lesson_ = lesson; begun(); ready(); }
 
     // For the second half of a split screen, once its hill stands: whoever sits there says how they ride, every time.
-    void startSecond() { second_ = true; under_.clear(); show(Skill); chosen_[Skill] = settings.level; }
+    // The first player is asked as they split it. Each half keeps its own answer, and either can change it from the pause menu.
+    void startSecond() { ask_ = Newcomer; under_.clear(); show(Skill); chosen_[Skill] = settings.level; }
 
     // The same for a guest who is taken to the host's hill: its painting for a moment, until its light has settled.
-    void arrive(int course) { drop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (second_ && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
+    void arrive(int course) { drop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (ask_ == Newcomer && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
 
     // The same for a mission that the host has picked for the two of them.
-    void arriveMission(int i) { arrive(course_); mission_ = i; openMission(); }
+    void arriveMission(int i) { arrive(course_); mission_ = i; if (ask_ != Newcomer) openMission(); }  // or once they have said how they ride
 
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
@@ -376,7 +377,8 @@ private:
     bool together_ = false;            // there is a way to ride with friends here
     int waiting_ = -1;                 // the action waiting for a new key
     bool spot_ = true;                 // there is a saved spot
-    bool second_ = false;              // this is the second half of a split screen, and its player has yet to say how they ride
+    enum Asked { Nobody, Newcomer, Changing };
+    int ask_ = Nobody;                 // who chooses a difficulty in a split screen: somebody who just sat down at the second half, or whoever rides already
     double shrink_ = 1;                // how much smaller a menu is drawn to fit half a screen
     int64_t backTo_ = -1;              // the friend last gone back to, or one of `Back`
     std::string refused_;              // why the last key was not taken
@@ -470,10 +472,12 @@ private:
         heldWas_ = held;
         return now;
     }
+    void askLevel() { ask_ = Changing; open(Skill); chosen_[Skill] = settings.level; }
     void show(Screen next) { screen_ = next; since_ = moved_ = 0; rows_.clear(); }
     void open(Screen next) { under_.push_back(screen_); show(next); if (next == Pause || next == Friends) chosen_[next] = 0; if (next == Story) { const auto all = parts(); chosen_[Story] = int(std::find(all.begin(), all.end(), campaign()) - all.begin()); } row_.clear(); if (next == Lessons && lesson_ >= 0) pick(Lessons, lesson_); if (next == Map) pick(Map, here()); }
     void goBack() {
         if (under_.empty()) return;
+        if (screen_ == Skill && ask_ == Changing) ask_ = Nobody;
         const Screen last = under_.back();
         under_.pop_back();
         if (last == Title) farewell();  // thought better of it
@@ -600,7 +604,7 @@ private:
                 return all;
             }
             all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name}; places(all); if (alone()) all.push_back("Pass to a friend"); if (canQuit) all.push_back("Quit"); return all;
-        case Pause: all = {"Resume", "Restart"}; places(all); all.push_back("How to ride"); if (friends_.half != 2) all.push_back("Main menu"); return all;
+        case Pause: all = {"Resume", "Restart"}; if (friends_.half) all.push_back(std::string("Difficulty: ") + board::Helper::nameOf(settings.level)); places(all); all.push_back("How to ride"); if (friends_.half != 2) all.push_back("Main menu"); return all;
         case Friends: for (const Choice& c : company()) all.push_back(c.words); return all;
         case Where: for (const Back& b : backs()) all.push_back(b.words); return all;
         case Skill: { for (int i = 0; i < board::Helper::LevelCount; ++i) all.push_back(board::Helper::nameOf(i)); return all; }
@@ -776,6 +780,7 @@ private:
         case Pause:
             if (at == 0) goBack();
             else if (at == 1) { ready(); out.restart = true; }
+            else if (words.rfind("Difficulty: ", 0) == 0) askLevel();
             else if (words == "How to ride") { starting_ = false; open(How); }
             else if (words == "Main menu") { under_.clear(); show(Title); leave(out); }
             else lead();
@@ -789,7 +794,7 @@ private:
             if (c.act == Commands::GoTo) ready();
             if (c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) mission_ = -1;
             if (c.act == Commands::Host || c.act == Commands::Split) lesson_ = -1;  // nobody has lessons in company
-            if (c.act == Commands::Split) ready();
+            if (c.act == Commands::Split) { ready(); askLevel(); }  // there is time while the other half loads
             if (c.act == Commands::Stack) { settings.stacked = !settings.stacked; out.settingsChanged = true; row_ = company()[size_t(at)].words; }
             break;
         }
@@ -810,12 +815,17 @@ private:
         case Where: goTo(backs()[size_t(at)], out); break;
         case Skill:
             settings.level = at; out.settingsChanged = true;
-            if (second_) { open(Stance); chosen_[Stance] = settings.goofy; break; }
+            if (ask_ == Changing) { goBack(); break; }
+            if (ask_ == Newcomer) { open(Stance); chosen_[Stance] = settings.goofy; break; }
             if (!starting_) { picked_ = true; under_.clear(); show(Title); accept(toward_, out); break; }
             open(Stance); chosen_[Stance] = settings.goofy; break;
         case Stance:
             settings.goofy = at == 1; out.settingsChanged = true;
-            if (second_) { second_ = false; ready(); riding_ = 4.5; out.restart = true; break; }
+            if (ask_ == Newcomer) {
+                ask_ = Nobody; ready(); riding_ = 4.5;
+                if (mission_ >= 0) openMission(); else out.restart = true;
+                break;
+            }
             open(How); break;
         case How: if (starting_ && settings.level == board::Helper::Expert) rideLesson(0, out); else if (starting_) rideCourse(int(board::levels[0].id) + 1, out); else goBack(); break;
         case Errands: rideMission(errands()[size_t(at)], out); break;
@@ -1590,7 +1600,7 @@ private:
             footer(choose + key("circle", "Escape") + " stay here");
             break;
         }
-        case Skill: backdrop(0.9); heading("How much do you want to do?"); list(words, 100, 222, 64, 44, 330); drawSkill(); footer(choose + back); break;
+        case Skill: backdrop(0.9); heading((ask_ == Nobody ? "How" : friends_.half == 2 ? "Player 2, how" : "Player 1, how") + std::string(" much do you want to do?")); list(words, 100, 222, 64, 44, 330); drawSkill(); footer(choose + back); break;
         case Stance: backdrop(0.9); heading("Which foot goes forward?"); list(words, 100, 222, 64, 44, 330); drawStance(); footer(choose + back); break;
         case How: backdrop(0.9); heading("How to ride"); drawHow(); list(words, 100, 640, 58, 40, 330); footer(choose + back); break;
         case Lessons: backdrop(0.9); heading("Lessons"); drawTabs(); drawLessons(words); footer(choose + sides + " difficulty    " + back); break;
@@ -1961,7 +1971,7 @@ private:
             c_.text(Body, parts[i], x + 96, line, 23, ink);
             c_.text(Body, i <= at ? "You" : "Automatic", x + w - 44, line, 21, i <= at ? rust : wash, Align::Right);
         }
-        c_.paragraph(Body, "You can change this any time in Settings.", 100, 620, 19, c_.width - 200, wash);
+        c_.paragraph(Body, ask_ == Nobody ? "You can change this any time in Settings." : "Each player picks their own. You can change yours any time from the pause menu.", 100, 620, 19, c_.width - 200, wash);
     }
 
     // The board from above, riding up the page, with the feet the way they are chosen.
