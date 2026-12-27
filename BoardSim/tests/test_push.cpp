@@ -3,12 +3,14 @@
 //   BoardSim/check.sh push [list]
 #include "../core/Courses.h"
 #include "../core/Helper.h"
+#include "../core/Mountain.h"
 #include "../core/Replay.h"
 #include "../core/RideLog.h"
 #include "../core/RiderPose.h"
 #include "../core/StickLean.h"
 #include "../core/Trials.h"
 #include <cstdio>
+#include <fstream>
 #include <functional>
 using namespace board;
 
@@ -123,7 +125,7 @@ int main(int argc, char**) {
         const double t = std::tan(degrees * 0.0174533);
         Rider r({[t](double x, double) { const double d = std::max(0.0, x - 4); return d < 2 ? t * d * d / 4 : t * (d - 1); }, surfaces::groomed, {}});
         r.run(12, push());
-        CHECK(r.up() && r.sim.s.walks() && (degrees < 10 ? r.sim.s.pos.x > 12 : degrees < 15 || r.sim.s.pos.x < 8), "from the flat up %.0f degrees: %.1f m in 12 s", degrees, r.sim.s.pos.x);
+        CHECK(r.up() && r.sim.s.walks() && r.sim.s.pos.x > (degrees < 10 ? 12 : 8), "from the flat up %.0f degrees: %.1f m in 12 s", degrees, r.sim.s.pos.x);
     }
     // ---------- back onto the board ----------
     int rides = 0, stood = 0, once = 0;
@@ -229,6 +231,68 @@ int main(int argc, char**) {
                 if (!free && where.size() < 160) { char b[60]; std::snprintf(b, sizeof b, " (%.0f, %.0f: %s)", x, y, sim.s.fall != Fall::None ? sim.s.fall == Fall::Collided ? "hit" : "fell" : "stuck"); where += b; }
             }
         if (stuck) CHECK(out + fell == stuck && soon == 0 && out >= 0.85 * stuck, "%s: %d places hold a board, from %d of them they get going, %.0f s at most, %d ride into something with no hands on it, %d within a second of clipping in%s", name, stuck, out, longest, fell, soon, where.c_str());
+    }
+    // ---------- a bump ----------
+    for (double speed : {2.0, 3.0, 5.0, 8.0}) for (int way : {1, -1}) {
+        Slope h = even(0);
+        h.trunks = {{4.0 * way, 0, 0.3}};
+        Rider r(h, speed * way);
+        double before = 0;
+        for (int i = 0; i < 120 * 6 && r.up() && std::fabs(r.sim.s.pos.x) < 4 - 0.35 - r.sim.tune.noseReach; ++i) before = length(r.sim.s.vel), r.step({});
+        r.run(0.5, {});
+        CHECK(r.up() == (before < r.sim.tune.bumpSpeed), "%s into a trunk at %.1f m/s: %s", way > 0 ? "nose first" : "backwards", before, r.up() ? "it only stops them" : "they go down");
+    }
+    // ---------- out of the wells on the mountain ----------
+    {
+        std::ifstream f("BoardSim/data/mountain.bin", std::ios::binary);
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), {});
+        Mountain& m = theMountain();
+        CHECK(m.load(bytes.data(), bytes.size()), "the mountain loads");
+        std::vector<Tree> wells;
+        for (int i = 10; i < 180; ++i) for (int j = -60; j < 60; ++j) for (const Tree& t : m.treesIn(i, j)) if (m.shapes.at(double(t.x), double(t.y)) < -0.35) wells.push_back(t);
+        int tried = 0, out = 0, hurt = 0, back = 0, twice = 0;
+        double longest = 0;
+        for (size_t i = 7; i < wells.size(); i += std::max<size_t>(1, wells.size() / 60)) for (int side = 0; side < 4; ++side) {
+            const Vec3 tree{double(wells[i].x), double(wells[i].y), 0};
+            const double gx = m.bare(tree.x - 3, tree.y) - m.bare(tree.x + 3, tree.y), gy = m.bare(tree.x, tree.y - 3) - m.bare(tree.x, tree.y + 3), l = std::hypot(gx, gy);
+            const double a = std::atan2(gy, gx) + (side - 1.5) * 0.7, r = m.half(wells[i]) + 0.6;  // on the downhill half, where the way out is up the well's side
+            const Vec3 away{std::cos(a), std::sin(a), 0};
+            const Ground g = m.sample(tree.x + away.x * r, tree.y + away.y * r);
+            BoardSim sim;
+            sim.reset(g.point, onPlane({-away.y, away.x, 0}, g.normal), 0);
+            sim.s.up = g.normal;
+            StickLean stick;
+            stick.reset(away * -1);  // the camera still faces the trunk
+            Helper helper;
+            double t = 0, best = 0, since = 0, turn = 0;
+            bool walked = false;
+            int ins = 0;
+            for (; t < 25 && sim.s.fall == Fall::None && std::hypot(sim.s.pos.x - tree.x, sim.s.pos.y - tree.y) < 5; t += DT) {
+                const double from = std::hypot(sim.s.pos.x - tree.x, sim.s.pos.y - tree.y);
+                if (from > best + 0.2) best = from, since = t, turn = 0;
+                if (t - since > 2.5) turn = turn > 0 ? -1.3 : 1.3, since = t - 0.5;  // round whatever is in the way
+                const bool onBoard = ins > 0 && !sim.s.walks();
+                const Vec3 to = onBoard ? Vec3{gx / l, gy / l, 0} : Vec3{std::cos(a + turn), std::sin(a + turn), 0};
+                const Ground here = m.sample(sim.s.pos.x, sim.s.pos.y);
+                const Vec3 up = StickLean(stick).aim(push(), sim.s, 0, 0).toward, over = StickLean(stick).aim(push(1, 0), sim.s, 0, 0).toward;
+                const Input hands = push(dot(over, to), dot(up, to));
+                sim.tune.assist = Helper::assistOf(helper.level);
+                const Input in = helper.help(hands, stick.aim(hands, sim.s, 0.185, DT), sim.s, here, sim.tune, DT);
+                const bool was = sim.s.walks();
+                sim.step(in, here, m, DT);
+                walked = walked || sim.s.walks();
+                ins += was && !sim.s.walks();
+                back += sim.s.walks() && sim.s.foot >= 1 && dot(sim.s.vel, sim.s.heading) < -0.01;
+            }
+            if (!walked) continue;  // the hill took them along by itself
+            ++tried;
+            out += sim.s.fall == Fall::None && t < 25;
+            hurt += sim.s.fall != Fall::None;
+            twice += ins > 1;
+            longest = std::max(longest, t);
+        }
+        CHECK(tried > 100 && out >= 0.97 * tried && hurt <= 0.02 * tried && back == 0 && twice <= 0.03 * tried,
+              "%d riders stuck in tree wells: %d get out, within %.0f s, %d fall on the way, %d strap in too soon and have to push again, none slides back", tried, out, longest, hurt, twice);
     }
     // ---------- how it looks ----------
     for (bool goofy : {false, true}) {

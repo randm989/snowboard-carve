@@ -49,11 +49,12 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 
 Out of speed on the flat, the player pushes the lean stick forward (W on the keyboard). The rider reaches back, opens the back binding, puts that foot down behind the heel edge and pushes like on a scooter. When the hill ahead can carry the board, the foot is stamped back in and the ride goes on. There is no button for it. While `State::walks()` is true, `pushAlong` in `core/BoardSim.h` makes each step in place of the ride: no edges, no balance, no falls, and the stick goes forward and steers as seen from the camera (`Input::toward` and `ahead`, filled in by `StickLean`).
 
-- **It starts** after 0.35 s nearly at rest with the stick forward, on ground that would not start the board by itself. Somebody who stands or side-slips on a real slope is there on purpose, and nothing happens.
-- **It tops out** at about 3.4 m/s, climbs 12 degrees, and stands still on 20. In front of a trunk they stop.
-- **The foot goes back in** when the next 12 m give back what the snow takes, or the slope is too steep to stand on, and the way is free for 5 m. For a moment after that the rider balances alone, as after getting up, and a trunk only stops them. The stick that was held for pushing doesn't count as a lean until it has eased in or been let go.
+- **It starts** after 0.35 s nearly at rest with the stick forward, on ground that would not start the board by itself. Somebody who stands or side-slips on a real slope is there on purpose, and nothing happens. In a hollow it starts however steep the sides are, because the hill leads nowhere (`hollow`), and beside a trunk or a wall of snow the stick may point any way, since they often face the tree.
+- **It tops out** at about 3.4 m/s, and is a slow step by step climb on anything steeper than about 10 degrees, which is what gets them up the side of a tree well. The foot never lets them roll back. In front of a trunk they stop.
+- **The foot goes back in** once they go faster than `clipSpeed`, 2 m/s, down a hill whose next 12 m give back what the snow takes and never rise more than 0.3 m, and the way is free for 5 m. So the side of a well is no reason to strap in, however steep. For a moment after that the rider balances alone, as after getting up, and a trunk only stops them. The stick that was held for pushing doesn't count as a lean until it has eased in or been let go.
 - **The body** is `Animator::push` in `core/RiderPose.h`. The empty binding stays on the board, on bones of its own at the end of `RiderBones.h`. A rider model from before them takes its binding along on the boot.
-- Dials: `pushAfter` to `footIn` in `Tuning`. Switch: "Push when you're stuck". `tests/test_push.cpp` puts somebody at every spot of every level that holds a board, and checks that they get going.
+- **A bump** into something at less than `bumpSpeed`, 3.5 m/s, only stops them, on the board as well as off it (`bump`).
+- Dials: `pushAfter` to `footIn` in `Tuning`. Switch: "Push when you're stuck". `tests/test_push.cpp` puts somebody at every spot of every level that holds a board, and checks that they get going, and at the foot of trees all over the open mountain, where they have to get out of the well.
 
 ## Hands
 
