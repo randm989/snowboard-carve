@@ -38,6 +38,7 @@ inline Layout longCarve() {
     l.sights = {{Sight::Elk, 494, 22, 2.6}, {Sight::Elk, 501, 27, 3.4, 0.9}, {Sight::Elk, 507, 23, -2.4, 0.95}, {Sight::Elk, 512, 33, 1.7, 0.8}, {Sight::Elk, 491, 33, 2.9, 0.75}};
     l.wander({{0, 0}, {40, 0}, {150, 34}, {205, 40}, {355, -42}, {425, -30}, {505, 18}, {560, 40}});
     l.crossing("crossover", "The Crossover", "Cuts back across the run. Look uphill before you cross.", 75, 420, {{165, -22}, {262, 0}, {345, 22}});
+    l.breakUp(48, l.length - 30, 58, 3, {});
     return l;
 }
 

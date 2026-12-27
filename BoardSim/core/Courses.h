@@ -161,6 +161,7 @@ public:
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
         for (const auto& r : l_.rivers) rivers_.emplace_back(r);
+        for (const Bit& b : l_.bits) bits_.add(b);
         settle();
         lay();
         plant();
@@ -357,6 +358,7 @@ public:
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         if (!l_.ribs.empty()) z += Rib::all(l_.ribs, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
+        if (!bits_.empty()) z += bits_.height(x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
@@ -414,6 +416,7 @@ public:
     bool inNotch(double x, double y) const {  // or hanging on its far edge
         return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
     }
+    const std::vector<Bit>& bits() const { return bits_.all(); }
     const std::vector<Brink>& brinks() const { return l_.brinks; }
     const std::vector<Notch>& notches() const { return l_.notches; }
     // How far a spot lies under the run that it fell from, m, or 0 where nobody is lost. See Lost.h.
@@ -521,6 +524,7 @@ public:
         const Dug d = dugAt(x, y);
         const Surface s = laidAt(x, y, d.packed > 0 ? &d : nullptr);
         for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
+        if (const Bit* b = bits_.hard(x, y)) return b->kind == Bit::Log ? surfaces::wood : surfaces::rock;
         return s;
     }
     // The snow as it was laid, with what the riders of a carved run packed, or without.
@@ -658,6 +662,7 @@ private:
     mutable std::vector<char> blown_, down_;
     double steepness_;
     std::vector<RiverBed> rivers_;
+    Bits bits_;
     SnowShapes shapes_;
     std::vector<Lift> lift_;
     std::vector<double> drop_;
@@ -677,7 +682,7 @@ private:
     void lay() {
         const double share = l_.wild.rolls;
         if (mountain || share <= 0) return;
-        const std::vector<std::pair<double, double>> built = works(16);
+        const std::vector<std::pair<double, double>> built = l_.works(16);
         const auto free = [&](double a, double b) { return std::none_of(built.begin(), built.end(), [&](const auto& w) { return a < w.second && b > w.first; }); };
         rolls_.assign(size_t(length) + 3, 0.0);
         double x = 40;
@@ -696,20 +701,6 @@ private:
             const std::vector<double> was = rolls_;
             for (int i = 0; i < int(was.size()); ++i) { double sum = 0; for (int by = -5; by <= 5; ++by) sum += was[size_t(std::max(0, std::min(int(was.size()) - 1, i + by)))]; rolls_[size_t(i)] = sum / 11; }
         }
-    }
-    // Where something was built that needs the hill as it is, with `room` m on both sides.
-    std::vector<std::pair<double, double>> works(double room) const {
-        std::vector<std::pair<double, double>> built;
-        for (const FlowJump& j : l_.jumps) built.push_back({j.lip - 34 - room, j.lip + j.shape.gap + j.shape.back() + 26 + room});
-        for (const Table& t : l_.tables) built.push_back({t.x0 - 24 - room, t.foot + 24 + room});
-        for (const Pipe& p : l_.pipes) built.push_back({p.x0 - 20 - room, p.x1 + 20 + room});
-        for (const Charge& c : l_.charges) built.push_back({c.x - c.reach() - 20 - room, std::max(c.x, c.through) + c.reach() + 20 + room});
-        for (const Feature& f : l_.features) if (f.ridden()) built.push_back({f.x0 - 22 - room, f.x1 + 14 + room});
-        for (const auto& r : l_.rivers) for (const RiverNode& at : r) built.push_back({at.x - 22 - room, at.x + 22 + room});
-        for (const Rollers& r : l_.rollers) built.push_back({r.x0 - room, r.x0 + r.count * r.spacing + room});
-        for (const Ledge& e : l_.ledges) built.push_back({e.x - 20 - room, e.x + 20 + room});
-        for (const Way& w : l_.ways) { for (double lip : w.hops) built.push_back({lip - 20 - room, lip + 20 + room}); if (w.kicker > 0) built.push_back({w.kicker - 25 - room, w.kicker + 25 + room}); }
-        return built;
     }
     struct Uneven { double across, along, felt; };  // `felt` is how much of the ribs the run itself has
     std::vector<Uneven> uneven_;  // for `natural`, by the metre
@@ -933,6 +924,12 @@ private:
 
     // Clears the trees round what there is to see, and makes solid what a rider could run into.
     void show() {
+        for (const Bit& b : l_.bits)  // nor does a tree stand in the way to or from the small ones
+            features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+                double u, v;
+                b.place((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, u, v);
+                return (f.kind == Feature::Trunk || f.kind == Feature::Rock) && u > -b.before() - 9 && u < b.after() + 11 && std::fabs(v) < b.side() + 1.2;
+            }), features.end());
         for (const Sight& s : l_.sights) {
             const double y = acrossAt(s), c = std::cos(s.yaw), d = std::sin(s.yaw);
             const auto clear = [&](double x, double w, double r) {

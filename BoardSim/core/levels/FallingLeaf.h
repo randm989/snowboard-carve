@@ -31,6 +31,7 @@ inline Layout fallingLeaf() {
                   {64, "Drift right", "Same edge. Point the right end of the board slightly downhill.", "Ease off a little and drift to the right."},
                   {120, "Falling leaf", "Same edge. Point one end slightly downhill, then the other.", "Drift one way, then the other."}};
     l.sights = {{Sight::Icefall, 88, -27, 0, 1}};  // looks across the hill at whoever drifts toward it
+    l.breakUp(60, l.length - 30, 50, 11, {});
     return l;
 }
 

@@ -66,6 +66,7 @@ inline Layout sidewinder() {
     // Out over the drop, on both sides of the hill in turn.
     l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 52}, {Sight::Glider, 425, 48, -0.5, 1.5, 51}, {Sight::Glider, 890, -72, -0.4, 1.3, 56}};
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
+    l.breakUp(50, l.length - 45, 66, 7, {});
     return l;
 }
 

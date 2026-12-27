@@ -2,6 +2,7 @@
 // equations in Courses.h; no level has code of its own there.
 #pragma once
 #include "BoardSim.h"
+#include "Bits.h"
 #include "River.h"
 #include "TreeRun.h"
 #include <algorithm>
@@ -353,6 +354,7 @@ struct Layout {
     std::vector<Sight> sights;
     Wild wild;
     std::vector<Island> islands;
+    std::vector<Bit> bits;        // small things to ride over, see Bits.h. Most come from `breakUp`
     std::vector<Way> ways;        // a later one lies on top of an earlier one
     struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
 
@@ -401,6 +403,78 @@ struct Layout {
             if (out < (i.width + i.gap + 1.5) * std::pow(std::sin(3.14159265 * open), 0.5)) return -1;
         }
         return 0;
+    }
+
+    // Where something was built that needs the hill as it is, with `room` m on both sides.
+    std::vector<std::pair<double, double>> works(double room) const {
+        std::vector<std::pair<double, double>> built;
+        for (const FlowJump& j : jumps) built.push_back({j.lip - 34 - room, j.lip + j.shape.gap + j.shape.back() + 26 + room});
+        for (const Table& t : tables) built.push_back({t.x0 - 24 - room, t.foot + 24 + room});
+        for (const Pipe& p : pipes) if (room > 0 || std::fabs(p.y - line(p.x0)) < half(p.x0) + p.floor + 20) built.push_back({p.x0 - 20 - room, p.x1 + 20 + room});
+        for (const Charge& c : charges) built.push_back({c.x - c.reach() - 20 - room, std::max(c.x, c.through) + c.reach() + 20 + room});
+        for (const Feature& f : features) if (f.ridden()) built.push_back({f.x0 - 22 - room, f.x1 + 14 + room});
+        for (const auto& r : rivers) for (const RiverNode& at : r) if (room > 0 || std::fabs(at.y - line(at.x)) < half(at.x) + 9) built.push_back({at.x - 22 - room, at.x + 22 + room});
+        for (const Rollers& r : rollers) built.push_back({r.x0 - room, r.x0 + r.count * r.spacing + room});
+        for (const Ledge& e : ledges) built.push_back({e.x - 20 - room, e.x + 20 + room});
+        for (const Way& w : ways) if (room > 0) { for (double lip : w.hops) built.push_back({lip - 20 - room, lip + 20 + room}); if (w.kicker > 0) built.push_back({w.kicker - 25 - room, w.kicker + 25 + room}); }
+        return built;
+    }
+
+    // What `breakUp` may put on a run, as shares: the more, the more often. 0 is never.
+    struct Mix { double rock = 1, log = 0.8, lip = 1.2, knuckle = 0, hip = 1.2, hump = 0.7, rolls = 0.6, size = 1; };
+    // Puts small things along the run from x0 to x1, one about every `every` m, each to one side with a way past it, and never the same twice
+    // in a row. Where something was built already, or a way parts, it leaves the run alone. Call it last, after `wander`.
+    void breakUp(double x0, double x1, double every, unsigned luck, const Mix& of) {
+        unsigned s = luck * 7919u + 17u;
+        const auto random = [&] { s = s * 1664525u + 1013904223u; return double(s >> 8) / 16777216.0; };
+        const std::vector<std::pair<double, double>> built = works(-8);
+        const double shares[] = {of.rock, of.log, of.lip, of.knuckle, of.hip, of.hump, of.rolls};
+        int last = -1, before = -1;
+        double side_ = random() < 0.5 ? -1 : 1;
+        for (double x = x0; x < x1; ) {
+            const double wide = half(x), steep = std::tan(pitch(x) / 57.29578), much = of.size * std::max(0.6, std::min(1.0, (steep - 0.02) / 0.13)), way = std::atan((line(x + 2) - line(x - 2)) / 4);
+            double all = 0;
+            const auto share = [&](int k) { return k == last || k == before || (wide < 8 && (k == Bit::Log || k == Bit::Knuckle)) ? 0.0 : shares[k]; };
+            for (int k = 0; k < 7; ++k) all += share(k);
+            double pick = random() * all;
+            int kind = 0;
+            while (kind < 6 && (pick -= share(kind)) > 0) ++kind;
+            Bit b{Bit::Kind(kind), x, 0};
+            const double u = random(), v = random(), w = random(), most = std::min(wide, 16.0);
+            double off = side_ * most * (0.18 + 0.36 * u);
+            b.yaw = way;
+            switch (b.kind) {
+            case Bit::Rock: b.high = much * (0.65 + 0.4 * v); b.half = std::min(0.28 * wide, 1.3 + 1.1 * w); break;
+            case Bit::Log: b.high = of.size * (0.32 + 0.12 * v); b.half = std::min(0.32 * wide, 2.4 + 1.4 * w); b.yaw += 0.5 * (v - 0.5); break;
+            case Bit::Lip: b.high = much * (0.45 + 0.3 * v); b.half = std::min(0.3 * wide, 1.4 + 1.2 * w); break;
+            case Bit::Knuckle: b.high = std::min(1.5, 16 * (steep - 0.07) / 1.5 * 1.4); b.half = wide; off = 0; break;
+            case Bit::Hip: b.high = much * (0.8 + 0.5 * v); b.half = 2.2 + 0.8 * w; b.hand = side_ > 0 ? 1 : -1; off = side_ * (wide - 0.8); b.yaw -= side_ * (0.30 + 0.2 * u); break;
+            case Bit::Hump: b.high = much * (0.6 + 0.35 * v); b.half = std::min(0.25 * wide, 1.6 + 1.5 * w); break;
+            default: b.high = much * (0.24 + 0.1 * v); b.half = std::min(0.45 * wide, 4.5 + 2 * w); break;
+            }
+            b.y = line(x) + off / std::cos(way);
+            if (!fits(b, built)) {
+                if (b.kind != Bit::Hip) b.y = line(x) + 0.35 * off;  // nearer the middle there may be room
+                if (b.kind == Bit::Hip || !fits(b, built)) { x += 5; continue; }
+            }
+            bits.push_back(b);
+            before = last; last = kind;
+            side_ = random() < 0.7 ? -side_ : side_;
+            x += every * (0.75 + 0.5 * random());
+        }
+    }
+    // Whether a small thing can stand there without getting in the way of anything else.
+    bool fits(const Bit& b, const std::vector<std::pair<double, double>>& built) const {
+        const double from = b.x - b.before() - 4, to = b.x + b.after() + 6, off = b.y - line(b.x);
+        for (const auto& [p, q] : built) if (from < q && to > p) return false;
+        for (const Bit& o : bits) if (from < o.x + o.after() + 12 && to > o.x - o.before() - 12) return false;
+        for (const Way& w : ways) for (double x : {from, b.x, to}) if (x > w.x0 && x < w.x1 && std::fabs(w.line(x) - b.y) < w.half(x) + b.side() + 1) return false;
+        for (const Way& w : ways) if (to > w.x0 - 42 && from < w.x0 + 8) return false;  // whoever turns off there is looking for the way in
+        for (const Notch& n : notches) if (from < n.x + n.gap + 30 && to > n.x - 40) return false;
+        for (const Brink& e : brinks) if (to > e.x0 && from < e.x1 && e.side * off + b.side() > half(b.x) - (e.lost ? 2.5 : 1)) return false;  // nobody is sent over an edge
+        for (const Feature& f : features) if (f.kind != Feature::Trunk && f.x1 > from && f.x0 < to && f.y1 > b.y - b.side() - 1 && f.y0 < b.y + b.side() + 1) return false;
+        for (const Snap& t : snaps) if (from < t.x + 12 && to > t.x - 25) return false;
+        return true;
     }
 
     // A pair of poles either side of the line at x.
@@ -454,6 +528,7 @@ struct Layout {
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);
         for (Charge& c : charges) c.y = moved(c.x, c.y);
         for (Snap& t : snaps) t.y = moved(t.x, t.y);
+        for (Bit& b : bits) { b.y = moved(b.x, b.y); b.yaw += std::atan(lean(b.x)); }
         for (Pole& p : poles) p.y = moved(p.x, p.y);
         double most = 0;
         for (double x = 0; x <= length; x += 4) most = std::max(most, std::fabs(way(x)));

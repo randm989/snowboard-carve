@@ -71,6 +71,7 @@ inline constexpr Surface untouched{0.06, 0.14, 0.75, 1.4, 0.25};  // beside a li
 inline constexpr Surface deep{0.06, 0.14, 0.7, 1.4, 0.5};  // powder that nobody has packed down
 inline constexpr Surface chopped{0.09, 0.13, 0.95, 1.2};  // cut up by boards and never groomed, as between trees: firm but slow
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
+inline constexpr Surface wood{0.10, 0.12, 0.0, 0.0};  // a log, barked by many boards
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
 inline Surface ice() { return mix(groomed, metal, 0.8); }
 // Loose snow slides off steep ground, from about 40 degrees on and all of it at 50. What stays is packed hard, or as

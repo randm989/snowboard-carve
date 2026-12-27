@@ -438,6 +438,8 @@ int main() {
             const auto near = [x](double lip) { return std::fabs(x - lip) < 0.05; };
             if (std::any_of(c.hops().begin(), c.hops().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.hops.begin(), w.hops.end(), near); })) continue;
             if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 3; })) continue;  // the well round a trunk is steep, with a point in the middle
+            const auto small = [&](double px, double py) { return std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(px, py, 0.2); }); };
+            if (small(x, y)) continue;  // rocks and lips are sharp on purpose; test_bits rides over them
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             if (c.inRiver(x, y, 1)) continue;  // cut into the hill on purpose; test_river looks at it
             const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 3; });
@@ -462,6 +464,7 @@ int main() {
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
+            if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
         CHECK(stuck <= (jumps ? 20 : level.id == CourseId::TreeRun ? 8 : level.id == CourseId::LostLine ? 45 : 0), "%s: %d flat spots on the line", level.name, stuck);

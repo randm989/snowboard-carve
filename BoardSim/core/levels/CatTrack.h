@@ -37,6 +37,7 @@ inline Layout catTrack() {
     l.sights = {{Sight::Mine, 196, 21, 1.9}};  // the road went to it once
     l.wander({{0, 0}, {40, 0}, {130, 34}, {190, 46}, {315, -50}, {440, 35}});
     l.crossing("upper", "The Upper Road", "Crosses back over halfway. Look uphill first.", 60, 405, {{150, -20}, {245, 0}, {325, 24}}, 6);
+    l.breakUp(45, l.length - 30, 50, 4, {});
     return l;
 }
 

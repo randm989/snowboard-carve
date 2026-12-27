@@ -62,6 +62,7 @@ inline Layout frozenRiver() {
                   {755, "Back across", "Flat and quiet. You know this one."},
                   {865, "Last kicker", "Hold it straight off the lip. The far side drops away."}};
     l.sights = {{Sight::Wheel, 340, 25, -2.4, 1.15}};  // on the near bank, where the river comes past the run
+    l.breakUp(40, l.length - 40, 52, 10, {});
     return l;
 }
 
