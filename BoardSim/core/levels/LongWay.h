@@ -47,7 +47,7 @@ inline Layout longWay() {
         {"gap", "Road Gap", "Carry speed and clear the road. Slow? Roll over it.", 1440, 1760,
          {{1440, -26}, {1550, -21}, {1690, -21}, {1760, 2}}, {{1690, 7}, {1735, 12}}},
         {"creek", "The Creek Bed", "Up one side, turn, up the other.", 1810, 2330,
-         {{1810, 10}, {1880, 38}, {1960, 40}, {2250, 40}, {2330, 24}}, 9},
+         {{1810, 10}, {1880, 38}, {1960, 40}, {2250, 40}, {2330, 18}}, 9},
         {"old", "The Old Growth", "No track in here. Pick your own gaps.", 2380, 2880,
          {{2380, 12}, {2460, -20}, {2560, -26}, {2700, -26}, {2800, -20}, {2880, 6}}, 21, surfaces::powder},
         {"rail", "The Lost Handrail", "Flat base, dead straight.", 2550, 2690, {{2550, -28}, {2602, -38}, {2645, -38}, {2690, -30}}, 3, surfaces::powder, false, 0, false},

@@ -14,7 +14,7 @@ inline Layout treeRun() {
     l.snow = surfaces::untouched;
     l.chop = {{10, 0}, {26, 0.08}, {40, 0}};
     // The bends come closer together and get tighter on the way down.
-    l.line = l.treeRun(0.0, 44, 318, {{{60, 17}, {170, 14}, {280, 13}}, {{60, 0.075}, {170, 0.105}, {280, 0.112}}, 30, 2.3, 9, 1}, l.pieces);
+    l.line = l.treeRun(0.0, 44, 318, {{{60, 17}, {170, 14}, {280, 13}}, {{60, 0.075}, {170, 0.105}, {280, 0.112}}, 30, 2.3, 14, 1}, l.pieces);
     l.carved = {{26, 0}, {42, 1}};
     l.kicker = 340;
     // The open run beside it, and three ways to it for whoever has had enough.

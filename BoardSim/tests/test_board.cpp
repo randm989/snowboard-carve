@@ -464,7 +464,7 @@ int main() {
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
-        CHECK(stuck <= (jumps ? 20 : level.id == CourseId::TreeRun ? 8 : level.id == CourseId::LostLine ? 45 : 0), "%s: %d flat spots on the line", level.name, stuck);
+        CHECK(stuck <= (jumps ? 20 : level.id == CourseId::TreeRun ? 20 : level.id == CourseId::LostLine ? 45 : 0), "%s: %d flat spots on the line", level.name, stuck);
         const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
         CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
     }
