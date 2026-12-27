@@ -614,6 +614,7 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 - A test left a rider at every spot on every level that holds a board. Some clipped in and rode straight into a tree within a second, so now they look five metres ahead first. One got wedged against a trunk for good and had to learn to shuffle sideways.
 - The binding was part of the boot in the model, so it walked off with the foot. It has its own bones now.
 - With one leg in the air the code that keeps joints honest found two answers and jumped between them, folding the rider in half for a few frames. It now takes the nearest one and moves there slowly.
+- Tree wells broke it. The side of a well is steep, so the rider strapped in halfway up, slid back down and fell over from a walking-pace bump into the trunk. Steepness alone was the wrong question. Now they strap in only when they are moving and nothing rises in front of them, they can climb a steep side step by step, and a slow bump only stops them. The test is hundreds of riders dropped next to trees, facing the trunk.
 
 ## A run along a ridge (2026-12-27)
 
