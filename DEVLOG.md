@@ -579,6 +579,16 @@ A run with a frozen river winding across it, sunk below the snow. Some crossings
 - The river ran dead level under the kickers, so whoever dropped in stayed there. It now crosses at a slant, with the ramp at its lower end, and a sled let go anywhere on the ice slides out by itself.
 - Making a landing steeper helped up to 28 degrees. At 31 the best rider went from finishing 94 times in 100 to 52, from the extra speed alone.
 
+## Runs that look like real ones (2026-12-26)
+
+The runs looked too clean. The designer's rule from now on: describe the run you want, find real runs that fit the description, and work from pictures and maps of those.
+
+- We measured eight real runs from aerial pictures and laser scans of the ground. Their edges never run parallel, trees are left standing in islands, and the snow leans sideways by 4 to 10 degrees on average. Ours leaned about 2.
+- Seventeen runs now have ragged woods, small firs along the edge, and ground that leans and swells. Some also got islands of trees and less even bends.
+- From above the first version looked right. From behind the rider the wide runs looked emptier than before, because the woods had only moved back. Small trees at the front helped.
+- Leaning ground as strong as the real thing put every scripted rider off the narrow runs, so ours stays far gentler, and the change shows mostly in the edges and the trees.
+- The checks found what the eye didn't: folds in the snow at every whole metre, spots too flat to start from again, a chase that could no longer be won.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

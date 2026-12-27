@@ -8,9 +8,10 @@ namespace board::levels_ {
 inline Layout knuckles() {
     Layout l;
     l.length = 640;
+    l.wild = {8, 0.8, 0.6, 2.2};
     l.pitch = {{0, 9}, {50, 14}, {80, 21}, {215, 22}, {250, 11}, {290, 13}, {320, 18}, {390, 18}, {420, 10}, {450, 14}, {475, 26}, {575, 26}, {608, 10}, {640, 8}};
     l.line = {{0, 0}, {60, 0}, {130, 5}, {200, -4}, {260, 0}, {294, 4}, {326, -4}, {358, 4}, {390, -3}, {420, 0}, {480, -4}, {540, 4}, {600, 0}};
-    l.half = {{0, 14}, {60, 13}, {215, 13}, {260, 11}, {390, 11}, {430, 12}, {580, 12}, {620, 18}};
+    l.half = {{0, 15}, {60, 12}, {120, 15}, {175, 11}, {215, 14}, {262, 9.5}, {330, 13}, {390, 10}, {430, 14}, {500, 11}, {560, 15}, {620, 18}};
     l.woods = {{0, 0.5}, {60, 0.9}, {590, 0.9}, {625, 0.3}};
     l.snow = mix(surfaces::groomed, surfaces::medium, 0.35);
     l.besides = 1;
@@ -27,7 +28,7 @@ inline Layout knuckles() {
                   {276, "Bumps and trees", "Same thing, just don't hit a tree."},
                   {430, "Look down there", "Steeper, and the bumps are bigger. Speed's the enemy.", "Steeper, and the bumps are bigger. Turn a lot."},
                   {590, "Runout", "Shake your legs out."}};
-    l.wander({{0, 0}, {80, 0}, {270, -26}, {450, 12}, {640, -25}}, 0.9, 0);
+    l.wander({{0, 0}, {80, 0}, {170, -10}, {270, -26}, {450, 12}, {560, 3}, {640, -20}}, 0.9, 0);
     return l;
 }
 

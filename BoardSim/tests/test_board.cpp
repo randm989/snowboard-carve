@@ -359,7 +359,7 @@ int main() {
         CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
     { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(617, y + 0.01) - c.hill(617, y)) / 0.01) * 57.3);
       CHECK(steep > 70 && steep < 80 && c.hill(617, 10) - c.hill(617, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(617, 10) - c.hill(617, 0), steep); }
-    { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk) { tree = &f; break; }
+    { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk && std::fabs(f.y0 - c.trackCentre(f.x0)) > 12) { tree = &f; break; }  // out in the woods, where no bank of the track turns the board away
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7 * ridePace);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
       CHECK(b.s.fall == Fall::Collided && c.sample(b.s.pos.x, b.s.pos.y).point.z < c.hill(b.s.pos.x, b.s.pos.y) + 1, "riding into a tree: %s, and does not end up on top of it", name(b.s.fall)); }

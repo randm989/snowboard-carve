@@ -12,6 +12,7 @@ namespace board::levels_ {
 inline Layout frozenRiver() {
     Layout l;
     l.length = 1080;
+    l.wild = {11, 0.5, 0.4, 2.2};
     l.side = 56;
     // A pitch down to each crossing, gentler over the ice, and steeper again where the jumps land.
     l.pitch = {{0, 11}, {25, 13}, {50, 13}, {90, 8}, {115, 9}, {150, 9}, {180, 7.5}, {222, 8}, {240, 15}, {250, 15}, {255, 20}, {260, 28}, {268, 28}, {300, 7.5}, {350, 7.5}, {385, 8}, {430, 6.5}, {550, 6.5}, {575, 9.5}, {600, 8}, {648, 9}, {666, 15}, {682, 15}, {687, 20}, {692, 28}, {700, 28}, {732, 7.5},

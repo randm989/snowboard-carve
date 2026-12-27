@@ -79,6 +79,28 @@ Snow, ice, metal and rock share one set of equations. A `Surface` is four number
 
 **Runs wind.** Real runs are rarely straight shots (Josh, 2026-12-25), so nearly every level ends with a call to `Layout::wander`. It takes a curve of how far the whole run lies to one side at each height, and moves the run and all that stands on it along that curve. `line` stays what it was: the turns within the run. Where the run crosses the hillside it is made wider and steeper by as much as the way got longer, so it rides like before, and `dig` says how far it is levelled from edge to edge, as a cat leaves it. Jumps, boxes, pipes and lessons need it straight, so keep the curve level there. Finish on the right, where the lift is. `Layout::crossing` adds another trail that parts from the run, crosses it between two bends and joins it again; call it after `wander`. `test_levels` fails a level with a straight line down most of it, except for the first hills, the parks, The Impossible and The Fold. On the open mountain `TrailFinder::winding` lays the groomed runs out in long bends, and the ground has the last word on how far each goes.
 
+**Runs like real ones.** A run drawn from numbers comes out too clean: parallel edges, even bends, snow as flat across as a table. So a new run starts from real ones (Josh, 2026-12-26), except where it is meant to be supernatural:
+
+1. Describe the run in a sentence or two: how steep, how wide, what grows beside it, what it feels like.
+2. Search with that description for real runs like it, and take two or three.
+3. Look at them: photos, the trail map, the trail's line on OpenStreetMap, aerial pictures (USGS National Map), and the ground itself (USGS 1 m laser scans).
+4. Note what isn't regular, and put that in.
+
+Measured that way, as mean pitch, how much the pitch swings along the way, and mean sideways lean of the ground, in degrees:
+
+| Real run | Pitch | Swing | Lean | Used for |
+|---|---|---|---|---|
+| Riva Ridge, Vail | 15.7 | 2.4 | 4.6 | Top to Bottom, Sidewinder |
+| Lodgepole, Vail | 12.7 | 3.0 | 5.1 | Long Carve |
+| Lodgepole Gulch, Vail | 11.0 | 2.9 | 3.9 | The Gully |
+| Gitalong Road, Vail | 7.1 | 2.9 | 5.4 | Cat Track |
+| Goat, Stowe | 21.6 | 3.9 | 9.3 | Goat Path |
+| Outhouse, Winter Park | 19.4 | 3.7 | 7.6 | Knuckles |
+
+Ours leaned 1.6 to 3.4 degrees before and lean 1.7 to 3.5 now, still less than half as much as real ones: with more, scripted riders slid off the narrow runs, and the flatter runs got spots to get stuck in. The edges and trees are where the change shows. On real runs each edge goes its own way, a direction holds for 100 to 400 m and then turns by 20 to 50 degrees, and trees are left standing in islands.
+
+`Layout::wild` puts this in: `edge` is how far the woods stand back here and there, on each side by itself, with small firs along their front; `across` and `along` are the ribs and swells of the ground; `clumps` leaves a few trees together out on wide stretches (off where a mission or a rival needs the room); `luck` picks another version. `Layout::islands` leaves an island with a way round it. The ground stays as it was near jumps, boxes, pipes, side trails, the start and the finish, and gets calmer where the hill is nearly flat, so that nobody gets stuck. Small changes of `luck` can decide whether scripted riders get down Goat Path, so run `test_levels`, `test_sideslip`, `test_board`, `test_camera` and the missions after changing one.
+
 **Ways beside a run.** "The Long Way Down" (`core/levels/LongWay.h`) is 3.4 km of mellow run with ten other ways down beside it. `Layout::ways` lists them: where each parts from the line and comes back, its middle, half its width, its snow, and whether it is `carved` as a tree run. No trees grow on them, a signpost marks where one parts (leave `sign` off for one to notice), and `Course::wayAt` says which of them a spot is on. `GameUi` shows a way's name the first time and counts them on the level's card. `Layout::treeWay` makes a whole tree run in one call: it winds along a middle line, plants a trunk inside each bend and more on both sides, and adds the small jumps (`hops`). Set `pitch` before calling it, because steeper ground gets longer turns. `Layout::side` makes a level wider than the usual 45 m to each side, and `besides` lays soft snow off the runs. A way leaves best where the run bends away from it: one that has to climb the run's bank stalls everybody. The steepness is the same all the way across, so what a jump needs for its landing the run beside it gets too. `test_levels long-way` sends an expert down every one.
 
 **Frozen rivers.** `Layout::rivers` sinks a river into the hill (`core/River.h`, `core/levels/FrozenRiver.h`). Each is a list of places its middle passes, with half the width of the ice, how far the banks reach and how deep the ice lies: a bank of 3 m is a wall, one of 11 or more a ramp to ride. The ice is the same mix of snow and metal as anywhere else, and a `Patch` of snow lies on top of it. The river is cut out after everything else, so a jump simply ends at its bank. Its bed keeps half of the hill's slope from side to side. Let it cross aslant with the ramp at the lower end, or whoever drops in under a kicker has no way out; `test_river` looks for that and rides every ramp.

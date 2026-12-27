@@ -9,6 +9,7 @@ namespace board::levels_ {
 inline Layout goatPath() {
     Layout l;
     l.length = 960;
+    l.wild = {5, 0.5, 0.1, 14.2};
     // Steps, as a ridge has them: steep, a breather, steeper.
     l.pitch = {{0, 10}, {40, 14}, {85, 20}, {148, 20}, {175, 11.5}, {340, 11.5}, {372, 22}, {440, 22}, {500, 23}, {525, 23}, {555, 12.5},
                {688, 12.5}, {718, 25}, {785, 25}, {815, 14}, {880, 15}, {930, 11}, {960, 8}};
@@ -43,7 +44,7 @@ inline Layout goatPath() {
                   {556, "Tight trees", "Trees on the left, or stay on the path."},
                   {700, "The steep bit", "Steepest part. Big drop on the left, so stay right."},
                   {860, "Runout", "Couple of rolls left. Then you're out."}};
-    l.wander({{0, 0}, {410, 0}, {540, -12}, {700, -12}, {840, 16}, {960, 0}}, 0.9, 0);
+    l.wander({{0, 0}, {410, 0}, {500, -11}, {560, -13}, {700, -13}, {840, 14}, {960, 0}}, 0.9, 0);
     return l;
 }
 

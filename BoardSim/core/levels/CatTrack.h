@@ -8,6 +8,7 @@ namespace board::levels_ {
 inline Layout catTrack() {
     Layout l;
     l.length = 440;
+    l.wild = {8, 0.3, 0.25, 5.2};
     l.pitch = {{0, 7}, {40, 5.8}, {440, 5.5}};
     l.line = {{0, 0}, {60, 0}, {115, -3}, {175, -3}, {245, 3}, {310, 3}, {385, -3}, {440, 0}};
     l.half = {{0, 7}, {50, 7}, {110, 5.5}, {235, 5}, {440, 4.7}};
@@ -33,7 +34,7 @@ inline Layout catTrack() {
                   {45, "It leans right", "Hold a light left edge. Don't let the board go flat.", "The hill pulls you right. Keep steering a little left."},
                   {180, "Now left", "Switch to a light right edge and hold it.", "Now steer a little right and hold it."},
                   {320, "The long lean", "Left edge again, a touch firmer, all the way down.", "Left again, a touch more, all the way down."}};
-    l.wander({{0, 0}, {40, 0}, {175, 50}, {315, -50}, {440, 35}});
+    l.wander({{0, 0}, {40, 0}, {130, 34}, {190, 46}, {315, -50}, {440, 35}});
     l.crossing("upper", "The Upper Road", "Crosses back over halfway. Look uphill first.", 60, 405, {{150, -20}, {245, 0}, {325, 24}}, 6);
     return l;
 }

@@ -11,6 +11,7 @@ namespace board::levels_ {
 inline Layout boarderCross() {
     Layout l;
     l.length = 960;
+    l.wild = {9, 0, 0, 8.1};
     // Steep out of the gate and over the rollers, so that nobody gets stuck between two, never level on the way up to a lip, steeper where the jumps land.
     l.pitch = {{0, 13}, {30, 11}, {88, 11}, {110, 9}, {272, 9}, {290, 11}, {322, 11}, {345, 11}, {353, 18}, {359, 18}, {378, 9}, {540, 9}, {556, 11}, {588, 11}, {615, 11}, {623, 19}, {626, 19}, {644, 9}, {845, 9}, {860, 11.5}, {885, 11.5}, {912, 11}, {918, 20}, {923, 20}, {942, 8}};
     // Level where the lift lets people off, then the first rollers lean across the hill and tip over whoever only stands there.

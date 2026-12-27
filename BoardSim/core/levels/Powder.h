@@ -9,6 +9,7 @@ namespace board::levels_ {
 inline Layout powder() {
     Layout l;
     l.length = 610;
+    l.wild = {13, 1.0, 0.8, 6.3};
     l.pitch = {{0, 9}, {50, 13}, {220, 15}, {380, 17}, {490, 18}, {560, 13}, {610, 9}};
     l.line = {{0, 0}, {165, 0}, {246, 13}, {315, 0}};
     l.half = {{0, 15}, {165, 15}, {240, 10.5}, {300, 15}, {350, 26}};
@@ -28,7 +29,7 @@ inline Layout powder() {
     l.sections = {{0, "Soft landings", "Drop off the lips. The snow gives, then lifts you back up."},
                   {195, "Knee deep", "Go around the trees, then sit back. Pull the left stick toward you, or hold S.", "Go around the trees, stay back, and keep your speed up."},
                   {380, "Bottomless", "Feel for the nose dipping under. Too far back just scrubs speed."}};
-    l.wander({{0, 0}, {180, 0}, {300, -56}, {450, -56}, {610, 50}});
+    l.wander({{0, 0}, {180, 0}, {300, -56}, {450, -56}, {530, -16}, {610, 50}});
     return l;
 }
 

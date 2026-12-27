@@ -18,6 +18,7 @@ struct Feature {
     Surface surface;
     double bar = 0;  // of a rail, how wide the metal is. The rest of its width is the board lying across it, half on each side
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
+    bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -247,6 +248,18 @@ struct Brink {
     }
 };
 
+// What no planner drew: how the woods and the ground of a hill differ from the shapes its numbers give. The figures come from real
+// runs, measured from the air and from laser scans of the ground; see "Runs like real ones" in the README.
+struct Wild {
+    double edge = 0;     // the woods stand back from the run by up to this much, m, here more and there less, on each side as it likes
+    double across = 0;   // height of the low ribs and hollows that go down the hill and make it lean one way and then the other, m
+    double along = 0;    // height of the swells that lie across it, m. Never straight across, nor evenly spaced
+    double luck = 0;     // another number makes other ones
+    bool clumps = true;  // a few trees together out on the run where it is wide. Not on a run ridden flat out
+};
+// Trees left standing beside the run, with a way past them on the far side too: `length` m down the hill from x, `width` m at the widest.
+struct Island { double x; int side; double length, width, gap = 9; };
+
 struct Layout {
     double length = 400;          // the finish line
     double side = 45;             // how far out to each side the level goes
@@ -295,6 +308,8 @@ struct Layout {
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
     std::vector<Brink> brinks;
+    Wild wild;
+    std::vector<Island> islands;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
     struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
 
@@ -324,6 +339,25 @@ struct Layout {
         f.bank = {{x0, 0}, {x1, 360 * turns}};
         if (turns == std::floor(turns)) f.comes = 1130 - ahead;  // from where land is lost in the distance, just past the last row in Fold.h
         folds.push_back(f);
+    }
+
+    // How far the woods stand back from the edge of the run, m. `hand` is -1 on the left and 1 on the right.
+    double cove(double x, int hand) const {
+        if (wild.edge <= 0) return 0;
+        const double s = wild.luck + (hand > 0 ? 0.7 : 4.9);
+        const double n = 0.58 * std::sin(x / 21 + s + 1.7 * std::sin(x / 58 + 2 * s)) + 0.28 * std::sin(x / 8.9 + 3 * s + std::sin(x / 27)) + 0.14 * std::sin(x / 3.7 + s);
+        return wild.edge * std::pow(0.5 + 0.5 * n, 1.5);
+    }
+    // What an island makes of a spot `out` m past the edge of the run: 1 among its trees, -1 where the way past it is kept open, 0 elsewhere.
+    int islandAt(double x, double out, int hand) const {
+        for (const Island& i : islands) {
+            const double u = (x - i.x) / i.length, open = (x - i.x + 1.5 * i.gap) / (i.length + 3 * i.gap);
+            if (i.side != hand || open <= 0 || open >= 1) continue;
+            const double wide = u <= 0 || u >= 1 ? 0 : i.width * std::pow(std::sin(3.14159265 * std::pow(u, 0.8)), 0.7) * (0.86 + 0.14 * std::sin(x / 5.3 + i.x)), middle = 1.5 + i.width / 2;
+            if (std::fabs(out - middle) < wide / 2) return 1;
+            if (out < (i.width + i.gap + 1.5) * std::pow(std::sin(3.14159265 * open), 0.5)) return -1;
+        }
+        return 0;
     }
 
     // A pair of poles either side of the line at x.
@@ -450,12 +484,15 @@ struct Layout {
         int i = 0;
         for (double x = x0; x < x1; x += apart, ++i)
             for (int out : {-1, 1}) for (int row : {0, 1}) {
-                const double u = std::sin(12.9 * i + 5.3 * out + 7.7 * row), at = x + 1.3 * u, y = line(at) + out * (half(at) + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + out + 3 * row));
+                const double u = std::sin(12.9 * i + 5.3 * out + 7.7 * row), at = x + (wild.edge > 0 ? 2.2 : 1.3) * u, back = cove(at, out);
+                const double y = line(at) + out * (half(at) + back + 1.4 + 2.6 * row + 0.9 * std::sin(8.1 * i + out + 3 * row));
+                if (islandAt(at, back + 1.4 + 2.6 * row, out) < 0) continue;
+                if (wild.edge > 0 && std::sin(at / 7.3 + 2 * out + wild.luck) + std::sin(at / 3.1 + 5 * out) < -0.9) continue;  // a gap in the hedge
                 bool open = std::fabs(y) < side - 3;
                 for (const Way& w : ways) open = open && !(at > w.x0 - 2 && at < w.x1 + 4 && std::fabs(y - w.line(at)) < w.half(at) + 0.8);
                 for (const Feature& f : features) open = open && !(at > f.x0 - 0.9 && at < f.x1 + 0.9 && y > f.y0 - 0.9 && y < f.y1 + 0.9);
                 for (const Ledge& e : ledges) open = open && !(std::fabs(at - e.x) < 3 && y > e.y0 && y < e.y1);
-                if (open && !(row && u > 0.5)) tree(at, y);
+                if (open && !(row && u > 0.5)) { tree(at, y); features.back().young = wild.edge > 0 && !row && u < 0.1; }
             }
     }
 

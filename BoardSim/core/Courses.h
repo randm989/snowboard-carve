@@ -122,7 +122,10 @@ inline TrunkLook lookOfTrunk(int i) {
 }
 
 // One that folds is always a full-grown fir.
-inline TrunkLook lookOfTrunk(int i, const Feature& f) { return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3}; }
+inline TrunkLook lookOfTrunk(int i, const Feature& f) {
+    if (f.young) return {0.55 + 0.5 * sameChance(i, 954), 3};
+    return f.snap < 0 ? lookOfTrunk(i) : TrunkLook{1.0, f.snap % 3};
+}
 // What lies across the way of it: how long, and how wide at the thick end, m.
 struct Crown { double tall, wide; };
 
@@ -156,6 +159,7 @@ public:
             drop_.push_back(drop_.back() + (a + 4 * m + b) / 6);
         }
         for (const auto& r : l_.rivers) rivers_.emplace_back(r);
+        settle();
         plant();
         if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
@@ -333,6 +337,7 @@ public:
         }
         const Dug d = dugAt(x, y);
         if (d.hold > 0) z += d.hold * d.height - (d.trodden > 0 ? d.trodden * laidAt(x, y, nullptr).depth : 0);
+        if (!uneven_.empty()) z += natural(x, y);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
         for (const Rollers& r : l_.rollers) {
@@ -358,6 +363,26 @@ public:
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (-dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
+    }
+    // The ribs and swells of Layout::wild. A run has them as they come; in the woods beside it they are taller.
+    double natural(double x, double y) const {
+        // Between three metres at a time and not two, or the snow would have a fold at every whole metre.
+        const double at = std::max(0.51, std::min(x, double(uneven_.size()) - 1.51)), middle = std::floor(at + 0.5), t = at - middle;
+        const Uneven* u = &uneven_[size_t(middle)];
+        const double before = 0.5 * (0.5 - t) * (0.5 - t), after = 0.5 * (0.5 + t) * (0.5 + t), here = 1 - before - after;
+        const double across = before * u[-1].across + here * u[0].across + after * u[1].across, along = before * u[-1].along + here * u[0].along + after * u[1].along;
+        if (across == 0 && along == 0) return 0;
+        const double off = y - l_.line(x), s = l_.wild.luck;
+        const double beside = ease((std::fabs(off) - l_.half(x) - 2) / 18), felt = before * u[-1].felt + here * u[0].felt + after * u[1].felt;
+        double more = 1 + 0.9 * beside;
+        // The ways beside the run and the shelves under an open edge were made to be ridden as they are.
+        for (const Way& w : l_.ways) if (x > w.x0 - 30 && x < w.x1 + 40) {
+            const double there = ease((x - w.x0 + 30) / 30) * ease((w.x1 + 40 - x) / 30), clear = ease((std::fabs(y - w.line(x)) - w.half(x) - 5) / 12);
+            more *= 1 - there * (1 - clear);
+        }
+        for (const Brink& e : l_.brinks) if (e.share(x) > 0) more *= 1 - ease(e.share(x) * 4) * ease((e.side * off - l_.half(x) + 4) / 8);
+        return more * (across * (felt + (1 - felt) * beside) * (0.72 * std::sin(y / 15 + 1.5 * std::sin(x / 57 + s) + 2 * s) + 0.28 * std::sin(y / 7.1 + 1.1 * std::sin(x / 29 + 3 * s) + s))
+                     + along * (0.70 * std::sin(x / 19 + 1.2 * std::sin(y / 17 + 2 * s) + 1.3 * std::sin(x / 83 + s)) + 0.30 * std::sin(x / 8.7 + 1.5 * std::sin(y / 11 + s) + 3 * s)));
     }
     double heaved(double x, double y) const {
         const Folding::Lift h = Folding::lifted(l_.heaves, x);
@@ -611,6 +636,8 @@ private:
     SnowShapes shapes_;
     std::vector<Lift> lift_;
     std::vector<double> drop_;
+    struct Uneven { double across, along, felt; };  // `felt` is how much of the ribs the run itself has
+    std::vector<Uneven> uneven_;  // for `natural`, by the metre
     std::vector<std::vector<int>> bins_;  // features by where they lie down the hill
     mutable double watched_ = 0;
     mutable bool watching_ = false;
@@ -743,6 +770,35 @@ private:
         return 0;
     }
 
+    // How much of that there is at each metre: less where the hill is flat, so that nobody is left in a dip, and none at the ends or
+    // where something was built.
+    void settle() {
+        const Wild& n = l_.wild;
+        if (mountain || (n.across == 0 && n.along == 0)) return;
+        std::vector<std::pair<double, double>> built{{-1e9, 22}, {length - 34, 1e9}};
+        for (const FlowJump& j : l_.jumps) built.push_back({j.lip - 34, j.lip + j.shape.gap + j.shape.back() + 26});
+        for (const Table& t : l_.tables) built.push_back({t.x0 - 24, t.foot + 24});
+        for (const Pipe& p : l_.pipes) built.push_back({p.x0 - 20, p.x1 + 20});
+        for (const Charge& c : l_.charges) built.push_back({c.x - c.reach() - 20, std::max(c.x, c.through) + c.reach() + 20});
+        for (const Feature& f : l_.features) if (f.ridden()) built.push_back({f.x0 - 22, f.x1 + 14});
+        for (const auto& r : l_.rivers) for (const RiverNode& at : r) if (std::fabs(at.y - l_.line(at.x)) < l_.half(at.x) + 8) built.push_back({at.x - 22, at.x + 22});
+        for (int i = 0; i <= int(length) + 2; ++i) {
+            double share = 1;
+            for (const auto& [from, to] : built) share = std::min(share, ease(std::max(from - i, i - to) / 28));
+            double fall = 1;
+            for (int by = -20; by <= 20; by += 4) fall = std::min(fall, std::max(0.0, fallAt(i + by) - 0.07));
+            uneven_.push_back({share * std::min(n.across, 9 * fall), share * std::min(n.along, 3.5 * fall), 0.08 + 0.92 * ease((l_.half(i) - 5) / 9)});  // a narrow run that leaned would only shed its riders
+        }
+        // Rounded off, so that no crease shows where one limit takes over from another.
+        std::vector<Uneven> round = uneven_;
+        for (int i = 0; i < int(round.size()); ++i) {
+            Uneven sum{0, 0, 0};
+            for (int by = -5; by <= 5; ++by) { const Uneven& u = uneven_[size_t(std::max(0, std::min(int(round.size()) - 1, i + by)))]; sum.across += u.across / 11; sum.along += u.along / 11; sum.felt += u.felt / 11; }
+            round[size_t(i)] = sum;
+        }
+        uneven_ = round;
+    }
+
     // Trees and rocks, on a loose grid so that none stand on top of each other.
     void plant() {
         if (mountain) return;  // it has its own forest
@@ -756,11 +812,44 @@ private:
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 for (const Brink& b : l_.brinks) if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < (tx > b.x1 - 70 ? 40.0 : Brink::face + 3) && b.side * ty > b.side * l_.line(tx)) trees = 0;  // the view is open, and so is the way back up
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;
+                bool young = false;
+                if (l_.wild.edge > 0 && out > 1.5 && trees > 0) {
+                    const int hand = ty > l_.line(tx) ? 1 : -1, island = l_.islandAt(tx, out, hand);
+                    const double back = out - l_.cove(tx, hand), thick = std::sin(tx / 13 + 1.7 * std::sin(ty / 9 + l_.wild.luck)) * std::sin(ty / 10 + 1.3 * std::sin(tx / 17));  // they stand in clumps
+                    trees = island > 0 ? 0.95 : island < 0 ? 0 : back < 0 ? 0.07 : back < 7 && l_.half(tx) > 10 && tx < length - 80 ? std::max(0.75, trees) : std::min(0.97, trees * (1 + 0.55 * thick));
+                    young = island < 0 || back < 0 || (island == 0 && back < 5 && sameChance(int(10 * tx), int(10 * ty)) < 0.6);
+                }
                 if (inRiver(tx, ty, 0.8)) trees = 0;
                 if (kind > 1 - trees && std::any_of(l_.features.begin(), l_.features.end(), [&](const Feature& f) { return f.kind == Feature::Boulder && tx > f.x0 - 0.6 && tx < f.x1 + 0.6 && ty > f.y0 - 0.6 && ty < f.y1 + 0.6; })) continue;
-                if (kind > 1 - trees) features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock});
+                if (kind > 1 - trees) { features.push_back({Feature::Trunk, tx - 0.3, tx + 0.3, ty - 0.3, ty + 0.3, 6, surfaces::rock}); features.back().young = young; }
                 else if (out < 0 && kind < l_.rocks(tx)) features.push_back({Feature::Rock, tx - 1, tx + 1, ty - 0.8, ty + 0.8, 0.16, surfaces::rock});
             }
+        }
+        if (l_.wild.edge > 0) fringe();
+    }
+    // What a crew that clears a run leaves standing: small firs along the front of the woods, and where the run is wide a few
+    // trees together out on it, always to one side, with more room on the other.
+    void fringe() {
+        const auto stand = [&](double x, double y, bool young) {
+            if (x < 34 || x > length - 80 || std::fabs(y) > halfWidth - 4 || inRiver(x, y, 1.5)) return;
+            for (const Way& w : l_.ways) if (x > w.x0 - 25 && x < w.x1 + 25 && std::fabs(y - w.line(x)) < w.half(x) + 3) return;
+            for (const Brink& e : l_.brinks) if (e.share(x) > 0 && e.side * (y - l_.line(x)) > 0) return;
+            for (const FlowJump& j : l_.jumps) if (x > j.lip - 45 && x < j.lip + j.shape.gap + j.shape.back() + 40 && std::fabs(y - j.y) < j.half + 7) return;
+            for (const Feature& f : features) if (x > f.x0 - 1.6 && x < f.x1 + 1.6 && y > f.y0 - 1.6 && y < f.y1 + 1.6) return;
+            features.push_back({Feature::Trunk, x - 0.3, x + 0.3, y - 0.3, y + 0.3, 6, surfaces::rock}); features.back().young = young;
+        };
+        const double s = l_.wild.luck;
+        for (int hand : {-1, 1}) for (int i = 8; 4.0 * i < length; ++i) {
+            const double x = 4.0 * i + 2.5 * sameChance(i, 61 + hand), back = l_.cove(x, hand), out = back + 1.2 + 4.5 * sameChance(i, 71 + hand);
+            if (l_.half(x) > 10 && l_.woods(x) > 0.05 && sameChance(i, 81 + hand) < 0.32 + 0.3 * std::sin(x / 11 + s + 2 * hand) && l_.islandAt(x, out, hand) == 0) stand(x, l_.line(x) + hand * (l_.half(x) + out), true);
+        }
+        if (!l_.wild.clumps || l_.woods(length / 2) <= 0.05) return;
+        for (int i = 1; 70.0 * i < length - 60; ++i) {
+            const double x = 70.0 * i + 34 * sameChance(i, 91), half = l_.half(x), side = sameChance(i, 92) < 0.5 ? -1 : 1;
+            if (half < 15 || half > 40 || sameChance(i, 93) < 0.25) continue;
+            const double y = side * half * (0.8 + 0.12 * sameChance(i, 94));
+            const int trees = 2 + int(3 * sameChance(i, 95));
+            for (int k = 0; k < trees; ++k) { const double at = x + 3.1 * k + 1.5 * sameChance(i, 96 + k); stand(at, l_.line(at) + y + 3.4 * (sameChance(i, 106 + k) - 0.5), k != trees / 2); }
         }
     }
 
