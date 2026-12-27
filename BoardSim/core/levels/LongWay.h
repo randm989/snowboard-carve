@@ -99,8 +99,8 @@ inline Layout longWay() {
                   {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
                   {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
     // The land falls away to the left between the side trails, and further down a railway crosses overhead.
-    l.brinks = {{985, 1035, 1180, 1470, -1, 5, 8.5}};
-    l.sights = {{Sight::Glider, 1200, -66, -0.5, 1, 30}, {Sight::Trestle, 2358, 0, 0}};
+    l.brinks = {{1000, 1050, 1320, 1425, -1, 5, 40, 8, true}};
+    l.sights = {{Sight::Glider, 1200, -66, -0.5, 1.3, 58}, {Sight::Trestle, 2358, 0, 0}};
     l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
     return l;
 }

@@ -252,6 +252,23 @@ static int brinks() {
             std::printf("%s  %s: from under the edge at %.0f m, %d of 6 are back on the run at %.0f m\n", ok ? "pass" : "FAIL", level.name, x, back, b.x1 + 40);
             bad += !ok;
         }
+        // Slow, further out, and steering for the run from the first moment instead of along below it.
+        for (const Brink& b : c.brinks()) if (!b.lost && b.cliff()) {
+            int rides = 0, held = 0;
+            for (double x = b.full; x < b.x1 - 20; x += 25) for (double out : {3.0, 12.0, 22.0}) {
+                const Ground at = c.sample(x, c.trackCentre(x) + b.side * (c.trackHalf(x) + b.off + b.face + out));
+                BoardSim s;
+                s.reset(at.point, onPlane({1, 0, 0}, at.normal), 5);
+                Pilot pilot(c, skills::intermediate, 2);
+                double still = 0;
+                for (double t = 0; t < 120 && still < 10 && s.s.fall == Fall::None && s.s.pos.x < b.x1 + 40; t += DT) { s.step(pilot(s.s, DT), c.sample(s.s.pos.x, s.s.pos.y), c, DT); still = length(s.s.vel) < 0.5 ? still + DT : 0; }
+                ++rides;
+                held += still >= 10 || s.s.fall != Fall::None;
+            }
+            const bool ok = held <= rides / 20;
+            std::printf("%s  %s: %d of %d who steer for the run from below the edge at %.0f m are held up there\n", ok ? "pass" : "FAIL", level.name, held, rides, b.full);
+            bad += !ok;
+        }
     }
     return bad;
 }

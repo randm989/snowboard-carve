@@ -600,8 +600,8 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 - First the ground: slope photos show the snow ending at a crest close ahead, with the run reappearing far below. So the wide runs now go down in benches and short drops. The first try had drops of 58 degrees and threw everybody off; they are at most about 25 now.
 - Two more runs got a cliff edge with an open view, one got a shortcut, and most got a sight of their own.
 - The first balloons hung 450 m away and couldn't be seen at all, because the haze that gives the mountains their depth swallows ink beyond about 200 m. A herd of elk stood beside the line, where the camera never looks. Both had to move to where the run points.
-- With a cliff of 14 m, beginners who steered at random were thrown half the time. At 3.5 m none are, and the view is the same.
-- Riders who went over the new cliffs got stuck below: the shelf that climbs back to the run was climbing as fast as the hill fell, and trees stood in its way. The scripted riders found it. Lower cliffs, longer ways back and fewer trees fixed it.
+- With a cliff of 14 m, beginners who steered at random were thrown half the time. At 3 m none are, and the view is the same.
+- Riders who went over the new cliffs got stuck below: the shelf that climbs back to the run was climbing as fast as the hill fell, and trees stood in its way. The scripted riders found it. Lower cliffs, longer ways back and fewer trees fixed it. Not for everyone: anybody slow who steered straight for the run was held against the rock. Now the high cliffs put you back on the run, and only a low edge can be ridden over.
 
 ## Stuck on the flat
 

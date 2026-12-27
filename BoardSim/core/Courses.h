@@ -403,7 +403,7 @@ public:
     // How far down an open edge a spot is, 0 to 1.
     double drops(const Brink& b, double x, double y) const {
         const double k = b.share(x);
-        return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / b.face);
+        return k <= 0 ? 0 : k * ease((b.side * (y - l_.line(x)) - l_.half(x) - b.off) / b.faceAt(x));
     }
     // How far down a cut across the run a spot is, 0 to 1.
     double cuts(const Notch& n, double x, double y) const {
@@ -886,7 +886,7 @@ private:
                 if (tx > length - 5 && std::fabs(ty - l_.line(length)) < 14) continue;  // room to stop past the finish
                 double trees = out > 1.5 ? l_.woods(tx) : out < 0 ? l_.glades(tx) : 0;
                 for (const Brink& b : l_.brinks) {  // the view is open, and so is the way along below and back up
-                    const double below = b.lost ? b.face + 3 : !b.cliff() ? (tx > b.x1 - 70 ? 40.0 : b.face + 3) : tx > b.last ? 45.0 : b.face + 24 + 30 * std::fabs(l_.line(tx + 1) - l_.line(tx - 1));
+                    const double below = b.lost ? b.face + 3 : !b.cliff() ? (tx > b.x1 - 70 ? 40.0 : b.face + 3) : 64;
                     if (b.share(tx) > 0 && b.side * (ty - l_.line(tx)) - l_.half(tx) - b.off < below && b.side * ty > b.side * l_.line(tx)) trees = 0;
                 }
                 for (const Way& w : l_.ways) if (tx > w.x0 && tx < w.x1 + 12 && std::fabs(ty - w.line(tx)) < w.half(tx) + 1.5) trees = 0;

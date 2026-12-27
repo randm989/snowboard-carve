@@ -27,8 +27,8 @@ inline Layout sidewinder() {
     l.flat = {{0, 5}, {1350, 5}, {1410, 3}, {2050, 3}, {2120, 6}, {2280, 25}, {2860, 14}};
     l.bankLeft = l.bankRight = {{0, 0.05}, {70, 0.14}, {1350, 0.1}, {1470, 0.42}, {2030, 0.42}, {2110, 0.1}, {2860, 0.08}};
     l.shoulder = 4;  // the coils' banks are walls with a flat top, so the woods beside them ride level
-    // The land falls away on the right first and then on the left. Whoever goes over comes down on a shelf that leads back up to the run.
-    l.brinks = {{120, 190, 430, 770, 1, 7, 15}, {690, 760, 950, 1390, -1, 7, 15}};
+    // The land falls away on the right first and then on the left. Whoever goes over is put back on the run.
+    l.brinks = {{120, 190, 430, 600, 1, 7, 40, 8, true}, {690, 760, 930, 1130, -1, 7, 40, 8, true}};
     l.woods = {{0, 0.3}, {110, 0.6}, {990, 0.65}, {1400, 0.8}, {2050, 0.85}, {2200, 0.8}, {2290, 0.5}, {2710, 0.4}, {2860, 0.2}};
     l.besides = 1;
 
@@ -64,7 +64,7 @@ inline Layout sidewinder() {
                   {2270, "The face", "Groomed on the right, storm snow on the left."},
                   {2740, "Runout", "Let it run."}};
     // Out over the drop, on both sides of the hill in turn.
-    l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 27}, {Sight::Glider, 425, 48, -0.5, 1.5, 26}, {Sight::Glider, 890, -72, -0.4, 1, 32}};
+    l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 52}, {Sight::Glider, 425, 48, -0.5, 1.5, 51}, {Sight::Glider, 890, -72, -0.4, 1.3, 56}};
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     return l;
 }

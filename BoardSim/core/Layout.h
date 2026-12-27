@@ -253,6 +253,11 @@ struct Brink {
     double face = 5;              // m that the drop takes, across the hill. A wide one is no cliff but a slope to ride
     bool lost = false;            // nobody comes back from down there: whoever goes over is put back on the run, see Lost.h
     bool cliff() const { return face < 10 || deep > 1.5 * face; }
+    // Where the low side climbs back up, the face runs out into a slope that leans away from it. Whoever turns toward the run too soon slides on along it, and isn't held against a wall.
+    double faceAt(double x) const {
+        const double t = std::max(0.0, std::min(1.0, 2.5 * (x - last) / (x1 - last)));
+        return cliff() && !lost ? face + 26 * t * t * (3 - 2 * t) : face;
+    }
     double share(double x) const {
         const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
         return x <= x0 || x >= x1 ? 0 : ease((x - x0) / (full - x0)) * (1 - ease((x - last) / (x1 - last)));
