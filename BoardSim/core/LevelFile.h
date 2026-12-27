@@ -276,7 +276,7 @@ private:
         if (!all.has("length")) return;  // nearly everything else is measured against it
         lay(all);
         all.done();
-        if (fine()) check(file.line);
+        if (fine()) lookOver(file.line);
     }
 
     void lay(Part& all) {
@@ -508,7 +508,7 @@ private:
     }
 
     // What no single number shows.
-    void check(int line) {
+    void lookOver(int line) {
         if (l_.length * 2 * l_.side > 1.1e6) fail(line, "the level is " + say(l_.length) + " m long and " + say(std::round(2 * l_.side)) + " m wide with its woods, which is too much to draw. Make it shorter, or \"side\" smaller");
         for (double x = 0; x < l_.length; x += 4) if (std::fabs(mid(x + 2) - mid(x - 2)) / 4 > 1.6) { fail(line, "the run goes far more across the hill than down it at about " + say(x) + " m. Make \"line\" swing less there, or over a longer way"); break; }
         double fall = 0;
