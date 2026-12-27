@@ -209,11 +209,13 @@ void AScenery::Build(const board::Course& Course, ASnowCover* InSnow)
 	Around = MakeUnique<board::Scenery>(Course);
 	ThinnedAt = FVector2D(UE_BIG_NUMBER, 0.0);
 	// Unreal leaves out each copy by where it stands before the material folds it. Whoever rides a ceiling looks up at trees that stand
-	// behind them, so where a fold can bring back land from far off, every copy is drawn.
+	// behind them, so where a fold can bring back land from far off, every copy is drawn. Then it no longer picks how detailed each tree
+	// is either, which SortTrees does instead.
 	if (IConsoleVariable* CullEach = IConsoleManager::Get().FindConsoleVariable(TEXT("r.CullInstances")))
 	{
 		CullEach->Set(Course.fold.keepsAway() ? 1 : 0, ECVF_SetByCode);
 	}
+	Sorted.Reset();
 	AddShapes(Course);
 	if (!Course.mountain) // which brings its own
 	{
@@ -752,6 +754,20 @@ void AScenery::AddTrees(const board::Course& Course)
 		{
 			continue;
 		}
+		if (!Course.fold.keepsAway())
+		{
+			FSorted& Each = Sorted.AddDefaulted_GetRef();
+			Each.Places = Places[Kind];
+			Each.Size = Mesh->GetBounds().SphereRadius;
+			Each.Level.Init(FSorted::Levels - 1, Each.Places.Num());
+			for (int32 Level = 0; Level < FSorted::Levels; ++Level)
+			{
+				Each.Groups[Level] = AddCopies(Mesh, Level == FSorted::Levels - 1 ? Each.Places : TArray<FTransform>());
+				Each.Groups[Level]->SetForcedLodModel(FMath::Min(Level + 1, Mesh->GetNumLODs())); // counts from 1
+				Each.Groups[Level]->ComponentTags.Add(TEXT("trees"));
+			}
+			continue;
+		}
 		UInstancedStaticMeshComponent* Models = AddCopies(Mesh, Places[Kind]);
 		Models->ComponentTags.Add(TEXT("trees"));
 		if (bPlain && FarTrees.IsValidIndex(Kind))
@@ -762,6 +778,79 @@ void AScenery::AddTrees(const board::Course& Course)
 			Plain->InstanceMinDrawDistance = Swap;
 			Plain->SetCullDistances(Never, Never); // without an end, Unreal passes over the beginning too
 			Plain->MarkRenderStateDirty();
+		}
+	}
+}
+
+void AScenery::SortTrees()
+{
+	if (Sorted.IsEmpty())
+	{
+		return;
+	}
+	TArray<TPair<FVector, double>, TInlineAllocator<2>> Eyes; // where each camera is, and the larger scale of its picture
+	for (FConstPlayerControllerIterator Each = GetWorld()->GetPlayerControllerIterator(); Each; ++Each)
+	{
+		const APlayerController* Player = Each->Get();
+		if (Player && Player->PlayerCameraManager)
+		{
+			int32 Width = 0, Height = 0;
+			Player->GetViewportSize(Width, Height);
+			const double Aspect = Width > 0 && Height > 0 ? static_cast<double>(Width) / Height : 16.0 / 9.0;
+			Eyes.Emplace(Player->PlayerCameraManager->GetCameraLocation(), FMath::Max(1.0, Aspect) / FMath::Tan(FMath::DegreesToRadians(Player->PlayerCameraManager->GetFOVAngle() / 2.0)));
+		}
+	}
+	for (FSorted& Each : Sorted)
+	{
+		// The material draws the needles in by where a tree stands at rest, down to the next simpler shape. Each tree is swapped just
+		// after that, a little above the shares of the picture in Look/grow.hlsl, so nothing is seen to change.
+		bool bChanged = false;
+		UInstancedStaticMeshComponent* Plainest = Each.Groups[FSorted::Levels - 1].Get();
+		if (!Plainest)
+		{
+			continue;
+		}
+		for (int32 Index = 0; Index < Each.Places.Num(); ++Index)
+		{
+			const FTransform& Place = Each.Places[Index];
+			const double Radius = Each.Size * Place.GetScale3D().X;
+			double Share = 0.0;
+			for (const TPair<FVector, double>& Eye : Eyes)
+			{
+				Share = FMath::Max(Share, Eye.Value * Radius / FMath::Max(10.0, FVector::Dist(Eye.Key, Place.GetLocation() + FVector(0.0, 0.0, 0.85 * Radius))));
+			}
+			const uint8 Level = Share > 0.31 ? 0 : Share > 0.125 ? 1 : 2, Was = Each.Level[Index];
+			if (Level == Was)
+			{
+				continue;
+			}
+			Each.Level[Index] = Level;
+			bChanged = true;
+			if ((Level == 2) != (Was == 2)) // the plainest group holds them all, those that are drawn finer too small to see
+			{
+				FTransform Put = Place;
+				if (Level != 2)
+				{
+					Put.SetScale3D(FVector(0.0001));
+				}
+				Plainest->UpdateInstanceTransform(Index, Put, true, true, true);
+			}
+		}
+		for (int32 Level = 0; bChanged && Level < FSorted::Levels - 1; ++Level)
+		{
+			TArray<FTransform> Here;
+			for (int32 Index = 0; Index < Each.Places.Num(); ++Index)
+			{
+				if (Each.Level[Index] == Level)
+				{
+					Here.Add(Each.Places[Index]);
+				}
+			}
+			if (UInstancedStaticMeshComponent* Group = Each.Groups[Level].Get())
+			{
+				Group->ClearInstances();
+				Group->AddInstances(Here, false, true);
+			}
 		}
 	}
 }
@@ -840,6 +929,7 @@ void AScenery::ThinTree(const board::Course& Course, double X, double Y, double 
 			Thinned->SetupAttachment(RootComponent);
 			Thinned->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Thinned->SetCastShadow(false); // the real one still does
+			Thinned->SetForcedLodModel(1); // it is always close
 			Thinned->RegisterComponent();
 		}
 		Thinned->ClearInstances();
@@ -945,6 +1035,7 @@ void AScenery::Tick(float DeltaSeconds)
 		ChairWait = ChairStep;
 		MoveChairs();
 	}
+	SortTrees();
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (Camera && Ink && Beckon.strength > 0.0)
 	{
