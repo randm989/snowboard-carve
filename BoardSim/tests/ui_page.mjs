@@ -369,7 +369,11 @@ if (asked('campaign')) {
   [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-one'); check(s.paused && s.mission.id < 0, 'then there is a choice');
   await down(page, 1, 20); await shot(page, 'campaign-one-done'); s = await press(page, 'Enter', 40); check(s.mission.id === 7, 'a part that is done can be ridden again'); await page.close();
   [page, s] = await start('met=1\nmission.welcome=3\n', 'campaign-on'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'and the story goes on'); await page.close();
-  [page, s] = await start('met=1\nmission.welcome=3\nmission.sidewinder=2\n', 'campaign-all'); await down(page, 1, 20); await shot(page, 'campaign-all-second'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'all of it can be picked from'); await page.close();
+  // Beaten before there was a third one: that one waits below them, chosen already.
+  const old = 'met=1\nmission.first-day=3\nmission.last-sweep=2\nmission.sidewinder=2\nmission.welcome=3\n';
+  [page, s] = await start(old, 'campaign-old'); s = await press(page, 'Enter', 40); check(s.mission.id === 9, 'an older save goes on with the mission that is new'); await page.close();
+  [page, s] = await start(old, 'campaign-old'); await down(page, 2, 20); await shot(page, 'campaign-old-second'); s = await press(page, 'Enter', 40); check(s.mission.id === 8, 'and has both of the others to pick from'); await page.close();
+  [page, s] = await start(old + 'mission.clearing=1\nmission.good-riddance=1\n', 'campaign-all'); await down(page, 3, 20); s = await press(page, 'Enter', 40); check(s.mission.id === 9, 'with all of it done it starts on the last, and goes round'); await page.close();
 }
 
 // Words that must not come up at the wrong moment.

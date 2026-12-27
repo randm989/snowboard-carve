@@ -78,6 +78,7 @@ struct Trials {
         t.armRoll = a ? now.armRoll : 0;
         t.lipTip = a ? now.lipTip : 0;
         t.lipRoll = a ? now.lipRoll : 0;
+        t.slowLess = on[Calm] ? now.slowLess : 0;
         t.catchLight = on[Calm] ? now.catchLight : 1;
         const bool f = on[Follow];
         t.getsGoing = f ? now.getsGoing : 0;
