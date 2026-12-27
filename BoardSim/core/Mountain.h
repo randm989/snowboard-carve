@@ -825,6 +825,8 @@ private:
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
     std::vector<Opening> openings_;
+    struct View { Trail::Point from, to; };
+    std::vector<View> arrowViews_;  // from the line above each arrow to it
     std::vector<int> solidsIn_;                       // for each square of trees, the first of its solids in the list below, or -1
     std::vector<std::pair<int, int>> solidList_;      // a solid, and where the next in the same square is
     void sortSolids() {
@@ -1641,6 +1643,7 @@ inline void Mountain::findCuts() {
 }
 // An arrow in the wedge where a way out parts from its tree run, and a clear view of it from up the line.
 inline void Mountain::putArrows() {
+    arrowViews_.clear();
     for (const Trail& c : cuts) {
         const Trail* t = nullptr;
         for (const Trail& all : trails) if (all.name == c.name) t = &all;
@@ -1660,6 +1663,7 @@ inline void Mountain::putArrows() {
             const Trail::Point &up = t->points[fork > 12 ? fork - 12 : 0], &far = t->points[fork > 26 ? fork - 26 : 0], &at = t->points[fork];
             const double fx = at.x - up.x, fy = at.y - up.y;
             things.push_back({fx * (p.y - q.y) - fy * (p.x - q.x) < 0 ? Thing::OutLeft : Thing::OutRight, s.x, s.y, bare(s.x, s.y) - 0.05, std::atan2(s.y - up.y, s.x - up.x), 1.35, 0});
+            for (const size_t back : {30, 26, 22, 18, 14, 10, 6}) arrowViews_.push_back({t->points[fork > back ? fork - back : 0], s});
             for (const Trail::Point* eye : {&up, &far}) for (int k = 0; k <= 26; ++k) openings_.push_back({eye->x + (s.x - eye->x) * k / 26, eye->y + (s.y - eye->y) * k / 26, 1.9});
             break;
         }
@@ -1670,10 +1674,10 @@ inline void Mountain::layRocks() {
     const auto put = [&](const Trail::Point& p, double fx, double fy, double side, double size, double turn) {
         const double out = side * (1.95 + 0.75 * size), x = p.x - fy * out, y = p.y + fx * out;
         if (onRun(x, y) || solidAt(x, y)) return;
-        for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 1.5 + size) return;
-        for (const Thing& a : things) if (a.kind == Thing::OutLeft || a.kind == Thing::OutRight) {  // nor in front of an arrow
-            const double c = std::cos(a.yaw), n = std::sin(a.yaw), up = -(x - a.x) * c - (y - a.y) * n, off = std::fabs((y - a.y) * c - (x - a.x) * n);
-            if (up > -3 && up < 22 && off < 1.6 + size) return;
+        for (const Trail& c : cuts) for (size_t k = 0; k < c.points.size(); k += 2) if (std::hypot(c.points[k].x - x, c.points[k].y - y) < 2.6 + size) return;
+        for (const View& v : arrowViews_) {  // nor between an arrow and a rider who comes down to it
+            const double dx = v.to.x - v.from.x, dy = v.to.y - v.from.y, l = std::hypot(dx, dy), along = ((x - v.from.x) * dx + (y - v.from.y) * dy) / l, off = std::fabs((x - v.from.x) * dy - (y - v.from.y) * dx) / l;
+            if (along > 0 && along < l + 3 && off < 1.5 + size) return;
         }
         const double z = bare(x, y);
         things.push_back({Thing::RockTall, x, y, z - 0.15 * size, turn, size, 0});
@@ -1689,7 +1693,7 @@ inline void Mountain::layRocks() {
         for (int i = 40, last = 0; i < lip - 30; ++i) {
             const double k = bend(t, i, 4);
             if (i - last < 30 || std::fabs(k) < 0.045 || std::fabs(k) < std::fabs(bend(t, i + 1, 4)) || carvedAt(t.points[size_t(i)].x, t.points[size_t(i)].y) < 0.6) continue;
-            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 4 && i < p.at + 14; })) continue;  // nobody can dodge one before they have landed
+            if (std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && i > p.at - 4 && i < p.at + 26; })) continue;  // nobody can dodge one before they have landed
             last = i;
             const Trail::Point &a = t.points[size_t(i - 1)], &b = t.points[size_t(i + 1)];
             const double l = std::hypot(b.x - a.x, b.y - a.y), side = k > 0 ? 1 : -1, big = 0.8 + 0.8 * grow::chance(i, 5, seed);
