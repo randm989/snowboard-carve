@@ -88,16 +88,15 @@ public:
     // Or it takes something from a place in the world first, palm down on it, and carries it from there: how much of the arm has gone to it.
     struct Offer { double share = 0, out = 0, up = 0, takes = 0; Vec3 from; } offer;
     // One held pose, as in a comic: nothing moves until `change` counts on, and then the next one is there at once. The figure is added to
-    // how they would stand, but its hands are where they go, and with the boots free each foot may stand elsewhere. Somebody `alive`
-    // breathes meanwhile, on ones, and so does their scarf. Whoever sits or lies is held just as they are.
+    // how they would stand, but its hands are where they go, and with the boots free each foot may stand elsewhere. With `flutters`
+    // their scarf goes on moving in the air meanwhile, on ones, and nothing else of them does. Whoever sits or lies is held just as they are.
     struct Still {
-        bool on = false, alive = false, looks = false;
+        bool on = false, flutters = false, looks = false;
         int change = 0;
         Figure figure = nothing();
         std::array<Vec3, 2> feet{};         // from where the board has them, left and right
         std::array<double, 2> toes{};       // and turned toward the left, rad
         Vec3 look;                          // a place in the world, if `looks`
-        double plays = 0;                   // how much an open right hand turns about while they are alive
     } panel;
     int drawings() const { return drawings_; }  // counts the poses that were drawn
     // For whoever is being helped up: the way their toes will point, level enough, and whether the other one is there yet.
@@ -305,34 +304,37 @@ private:
             && kept_.offer.share == offer.share && kept_.offer.out == offer.out && kept_.offer.up == offer.up && kept_.offer.takes == offer.takes
             && !(panel.looks && kept_.time > 0.5 && length(panel.look - struck_.look) > 1);  // and eyes that follow something go after it in jumps
         kept_.time += dt;
-        if (same && !(panel.alive && stands)) return;
-        const double face = goofy ? -1 : 1;
-        if (!same) {
-            keeps_ = true;
-            kept_ = {panel.change, stands, glances, afoot, goofy, s.pos, offer, 0};
-            struck_ = panel;
-            const double rate = posesPerSecond;
-            posesPerSecond = 0;
-            settling_ = true;
-            if (stands) {
-                const Figure own = manner;
-                manner = nothing();
-                board::State at = s;
-                at.vel = {}; at.yawRate = 0;
-                if (!started_ || fallTime_ >= 0 || riseTime_ >= 0) update(at, in, tune, dt, false, course);
-                for (int i = 0; i < 40; ++i) base_ = ride(at, {}, tune, face, 0.05);
-                manner = own;
-            } else for (int i = 0; i < 40; ++i) update(s, in, tune, 0.05, rising, course);  // however they sit or lie, they have settled into it
-            settling_ = false;
-            posesPerSecond = rate;
-            if (!stands) return;
-            eased_ = {};
-            aside_ = {};
-            give_ = {};
-            flex_ = {};
-            life_ = 0;
+        if (same) {
+            if (!panel.flutters || !stands || !scarf) return;
+            board::State at = s;
+            at.vel = {};
+            ++drawings_;
+            hangScarf(at, course, dt);
+            return;
         }
-        life_ += dt;
+        const double face = goofy ? -1 : 1;
+        keeps_ = true;
+        kept_ = {panel.change, stands, glances, afoot, goofy, s.pos, offer, 0};
+        struck_ = panel;
+        const double rate = posesPerSecond;
+        posesPerSecond = 0;
+        settling_ = true;
+        if (stands) {
+            const Figure own = manner;
+            manner = nothing();
+            board::State at = s;
+            at.vel = {}; at.yawRate = 0;
+            if (!started_ || fallTime_ >= 0 || riseTime_ >= 0) update(at, in, tune, dt, false, course);
+            for (int i = 0; i < 40; ++i) base_ = ride(at, {}, tune, face, 0.05);
+            manner = own;
+        } else for (int i = 0; i < 40; ++i) update(s, in, tune, 0.05, rising, course);  // however they sit or lie, they have settled into it
+        settling_ = false;
+        posesPerSecond = rate;
+        if (!stands) return;
+        eased_ = {};
+        aside_ = {};
+        give_ = {};
+        flex_ = {};
         Figure f = base_;
         f.hipsTurn = f.chestTurn = f.headTurn = f.hipsSide = f.chestSide = 0;
         for (int i = 0; i < figureSize; ++i) numbers(f)[i] += numbers(struck_.figure)[i];
@@ -344,16 +346,6 @@ private:
             f.hipsTurn += 0.10 * left; f.chestTurn += 0.25 * left;
             f.headTurn = clamp(0.65 * left, -1.15, 1.15) + struck_.figure.headTurn;
             f.headForward = clamp(f.headForward - 0.8 * std::atan2(dot(to, s.up), std::hypot(dot(to, s.heading), dot(to, right))), -0.95, 0.7);
-        }
-        if (panel.alive) {
-            const double t = life_;
-            f.chestForward -= 0.035 * std::sin(1.9 * t);
-            f.hips.z += 0.005 * std::sin(1.9 * t);
-            f.hips.x += 0.008 * std::sin(0.8 * t);
-            f.headForward += 0.03 * std::sin(1.9 * t) + 0.03 * std::sin(0.9 * t);
-            f.headTurn += 0.07 * std::sin(0.75 * t);
-            f.left = f.left + Vec3{0, 0.004, 0.012} * std::sin(1.9 * t);
-            f.right = f.right + Vec3{0, 0.004, 0.012} * std::sin(1.9 * t) + Vec3{0.03 * std::sin(1.3 * t), 0.015 * std::sin(0.9 * t), 0.02 * std::sin(1.7 * t)} * struck_.plays;
         }
         now_ = f;
         gaze_ = f.hipsTurn + f.chestTurn + f.headTurn;
@@ -370,8 +362,8 @@ private:
         if (scarf) {  // it hangs as it would after a while, and only then holds still
             board::State at = s;
             at.vel = {};
-            if (!same) { hung_ = false; for (int i = 0; i < 40; ++i) hangScarf(at, course, 0.05); }
-            else hangScarf(at, course, dt);
+            hung_ = false;
+            for (int i = 0; i < 40; ++i) hangScarf(at, course, 0.05);
         }
         if (afoot) for (Bone b : {Board, BoardNose, BoardTail}) pose[size_t(b)].pos.z -= 6;
     }
@@ -379,7 +371,6 @@ private:
     Still struck_;  // as it was when they jumped into it
     bool keeps_ = false, settling_ = false;
     int drawings_ = 0;
-    double life_ = 0;
     Figure base_;    // how they would stand there by themselves
 
     static constexpr double pi = 3.14159265358979;
@@ -2202,12 +2193,6 @@ private:
                 }
             };
             arm();
-            if (i && keeps_ && panel.alive && struck_.plays > 0) {  // turned this way and that, to be looked at
-                const Vec3 along = unit(pose[size_t(hand)].pos - pose[size_t(lower)].pos);
-                const double turn = struck_.plays * (0.35 + 0.75 * std::sin(1.5 * life_));
-                pose[size_t(lower)].turn = about(along, turn * 0.67) * pose[size_t(lower)].turn;
-                pose[size_t(hand)].turn = about(along, turn) * pose[size_t(hand)].turn;
-            }
             if (takes > 0.001) {  // the wrist goes wherever it has to for the palm to be on it
                 const Vec3 goal = palm() + (taken_ - palm()) * (takes * (1 - offers));
                 for (int k = 0; k < 6; ++k) { target = target + (goal - palm()); arm(); }

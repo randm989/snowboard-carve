@@ -252,8 +252,8 @@ public:
     // this one starts. Behind the pause menu both stay as they were: hold the voice there.
     std::string voiceClip() const { const board::ScenePlayer* p = saidBy(); return p ? p->clip() : ""; }
     int voiceSerial() const { return tale_.spoken() + radio_.spoken(); }
-    // Somebody in a scene is being heard, so nobody else on the hill should start.
-    bool aloud() const { return saidBy() && saidBy()->aloud(); }
+    // Somebody in a scene is being heard, or only read, so nobody else on the hill should start.
+    bool aloud() const { return screen_ == Telling ? tale_.on() : saidBy() && (saidBy()->aloud() || (saidBy()->saying() && saidBy()->clip().empty())); }
     const board::ScenePlayer* saidBy() const { return screen_ == Telling ? &tale_ : screen_ == Ride ? &radio_ : nullptr; }
     // Where a free ride on the mountain starts, as picked on the map. The host puts the rider there on every restart.
     const board::Mountain::Drop* drop() const { return onMountain() && drop_.trail >= 0 && size_t(drop_.trail) < board::theMountain().trails.size() ? &drop_ : nullptr; }

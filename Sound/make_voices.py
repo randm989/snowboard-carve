@@ -70,11 +70,16 @@ def clip(who, mood, words):
     return f"say_{who.lower()}_{h:08x}"
 
 
+WRITTEN = set()  # lines of missions with `voices off`: whatever is recorded of them is kept, and nothing new is made
+
+
 def talks():
     """Every scene as a list of (file name, voice, words with how they are said)."""
     made, loud = [], False
     for path in sorted(glob.glob(os.path.join(SCENES, "*.scene"))):
+        off = False
         for row in open(path, encoding="utf-8"):
+            off = off or row.strip() == "voices off"
             if row.startswith("scene "):
                 made.append([])
                 loud = (os.path.basename(path)[:-6], row.split()[1]) in SHOUTED
@@ -85,6 +90,8 @@ def talks():
             if who not in PEOPLE:
                 sys.exit(f"{os.path.basename(path)}: {who} has no voice in PEOPLE yet")
             how = ", ".join(["shouting"] * loud + [MOODS.get(mood, mood)] * bool(mood))
+            if off:
+                WRITTEN.add(clip(who, mood, words))
             made[-1].append((clip(who, mood, words), PEOPLE[who], (f"[{how}] " if how else "") + words))
     return [t for t in made if t]
 
@@ -254,7 +261,7 @@ def main():
     known = {j[0] for j in every} | {j[0] for t in scenes for j in t}
     if set(again) - known:
         sys.exit("no such line: " + ", ".join(sorted(set(again) - known)))
-    missing = set(again) or {n for n in known if not os.path.exists(os.path.join(OUT, n + ".wav"))}
+    missing = set(again) or {n for n in known - WRITTEN if not os.path.exists(os.path.join(OUT, n + ".wav"))}
     jobs = [j for j in every if j[0] in missing]
     told = [t for t in scenes if any(j[0] in missing for j in t)]
     limit = next((int(a) for a in args if a.isdigit()), 0)

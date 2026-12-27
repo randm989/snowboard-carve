@@ -94,7 +94,7 @@ public:
     double slow() const { return holds() ? 0.002 : teaching() ? school.slow() : 1; }
     // The same for the player's body, which goes on breathing while they stand and watch.
     double body() const { return holds() ? 1 : slow(); }
-    void prepare(Tuning& tune, State& s) const {
+    void prepare(Tuning& tune, State& s) {
         if (stage_ == Found && view_.active) {  // on their feet, wherever the scene has them
             const double load = s.load;
             s = {};
@@ -104,7 +104,10 @@ public:
         if (pushes_ && s.fall == Fall::None) s.vel = s.vel + s.heading * (0.04 * (s.heading.x < 0 ? -1 : 1));
         if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; }
         if (push_ > length(s.vel)) s.vel = s.heading * (push_ * s.travel);
-        if (chased() && plays() && s.pos.x > foot() - 7) s.vel = length(s.vel) < 0.35 ? Vec3{} : s.vel * std::exp(-Riders::drawnUp / 120);
+        if (chased() && plays() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
+            if (length(s.vel) >= 0.35 && !rests_) s.vel = s.vel * std::exp(-Riders::drawnUp / 120);
+            else { if (!rests_) rest_ = s.pos; rests_ = true; s.pos = rest_; s.vel = {}; }
+        } else rests_ = false;
         if (mission_.school && teaching()) school.apply(tune, s); else tune.quickEdge = tune.quickLean = tune.quickTwist = 1; }
     // The end of an outing rides the player as well: the host asks play() for their hands instead of the player's, each step.
     bool plays() const { return view_.active && ((((mission_.outing && !mission_.finds) || chased()) && stage_ == Foot) || stage_ == Found); }
@@ -132,8 +135,8 @@ public:
     // The player takes something out of their jacket.
     rider::Animator::Offer offer() const { return afoot() ? cabin_.offer : seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
     // Once a frame, before anybody is drawn: in a scene they hold their poses, `me` being the player's body. Snow, light and whatever
-    // the mission moves go on. Before they have found what is in the cabin nothing of them moves at all. After it they breathe,
-    // on ones, and look about a little, but for whoever it has not touched. `ones`: the player has everybody on ones.
+    // the mission moves go on. Before they have found what is in the cabin nothing of them moves at all. After it their
+    // scarves blow about, on ones, but not for whoever it has not touched. `ones`: the player has everybody on ones.
     void hold(const ScenePlayer* scene, Riders& riders, rider::Animator& me, const State& s, bool ones) {
         const bool posed = scene && scene->posed() && view_.active;
         const bool live = posed && scene->scene()->live;
@@ -143,22 +146,22 @@ public:
             for (const MissionView::Person& p : view_.people) if (p.name == name) return p.pos + Vec3{0, 0, 1.6};
             return s.pos + Vec3{0, 0, 1.6};
         };
-        const auto pose = [&](const std::string& name, rider::Animator::Still& still, const State& at, bool alive, const Vec3* eyes) {
+        const auto pose = [&](const std::string& name, rider::Animator::Still& still, const State& at, bool flutters, const Vec3* eyes) {
             if (!posed || (live && length(at.vel) > (at.fall == Fall::None ? 0.8 : 0.1))) { still.on = false; return; }  // they are riding
             const ScenePlayer::Held h = scene->poseOf(name);
             const bool silent = name == "rider" || name == "Partner";
             const rider::Pose* p = h.pose.empty() ? nullptr : rider::poseCalled(h.pose);
             rider::strike(still, p ? *p : rider::poseFor(name, h.mood, h.speaks && !silent, h.speaks ? h.times : h.times + h.change % 1000 / 4), h.turn * 3.14159265358979 / 180);
             still.on = true;
-            still.alive = alive;
+            still.flutters = flutters;
             still.change = h.change;
             still.looks = h.look != "self";
             const std::string& talks = scene->speaker();
             const std::string& to = name == talks ? scene->answered() : talks;  // whoever they answer, or whoever speaks
             still.look = !h.look.empty() ? eyesOf(h.look) : eyes ? *eyes : eyesOf(shows(to) ? to : name == "rider" ? "Partner" : "rider");
         };
-        const bool alive = view_.ones ? view_.ones == 1 : ones;
-        pose("rider", me.panel, s, alive, afoot() ? &cabin_.eyes : nullptr);
+        const bool flutters = view_.ones ? view_.ones == 1 : ones;
+        pose("rider", me.panel, s, flutters, afoot() ? &cabin_.eyes : nullptr);
         const auto other = [&](int id, const std::string& name) {
             Part* p = riders.partOf(id);
             const Riders::Person* who = riders.person(id);
@@ -240,7 +243,7 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
-        push_ = gap_ = 0; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
+        push_ = gap_ = 0; rests_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
@@ -545,6 +548,8 @@ private:
     // is over, or there is none, it is behind the player and everybody rides. At the bottom they come in and it lies down.
     enum Cue { Landed = 1, Loose = 2, In = 3, Lit = 4, Out = 5 };  // as in Mission::cues
     static constexpr double flight = 1.7;  // s that the gem is in the air
+    Vec3 rest_;                            // where they came to a stop, and whether they have
+    bool rests_ = false;
     double push_ = 0;                      // m/s they set off with, for one step
     bool let_ = false;                     // they are on their way
     double flown_ = -1, lit_ = -1, took_ = -1, shown_ = -1;  // s since the throw, since the light came on, since the hand went for it and since it is out, or -1

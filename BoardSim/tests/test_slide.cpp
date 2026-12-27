@@ -17,7 +17,7 @@ static const double DT = 1.0 / 120;
 struct Try { const char* name; Skill skill; Helper::Level level; double speed; double fallAt; bool scene, idle; };
 struct Told {
     bool caught = false, down = false, passed = false, rolled = false, threw = false, landed = false, loose = false, stood = true, dark = true, lit = false, still = false;
-    double time = 0, least = 1e9, most = 0, near = 0, alone = 0, behind = 0, glow = 0, top = 0, left = 0;
+    double time = 0, least = 1e9, most = 0, near = 0, alone = 0, behind = 0, glow = 0, top = 0, left = 0, creeps = 0;
     int stars = 0, falls = 0, together = 0;
     Setback why = Setback::None;
 };
@@ -47,6 +47,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
     put();
     const double from = me.s.pos.x;
     bool last = false, tripped = false;
+    Vec3 stop;
     double lying = 0, after = 0, say = 0, ends = 0;
     for (double t = 0; t < 420 && after < 11 && ends < 4; t += DT) {
         if (m.moves()) { put(); last = true; told.time = m.view().time; m.act = "on"; }
@@ -90,6 +91,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
         if (last) {
             told.down = true; told.passed = v.passed; told.stars = v.stars; told.glow = c.gem.glow; told.lit = told.lit || v.cue >= 4;
             told.still = length(me.s.vel) < 0.3 && me.s.fall == Fall::None && c.slide.speed < 1 && c.slide.front < me.s.pos.x - 25;
+            if (after < 0.5) stop = me.s.pos; else told.creeps = std::max(told.creeps, length(me.s.pos - stop));
             told.together = 0;
             for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) told.together += p->sim.s.fall == Fall::None && length(p->sim.s.vel) < 0.3 && std::fabs(p->sim.s.pos.x - me.s.pos.x) < 20;
         }
@@ -126,6 +128,7 @@ int main(int argc, char**) {
         CHECK(t.most < 95 && t.near > 0.4 * t.left, "%s: but it is never far off", n);
         CHECK(t.alone < 0.12 * t.left && t.behind < 60, "%s: the group is about (alone for %.0f s, %.0f m behind at most)", n, t.alone, t.behind);
         CHECK(t.still && t.together == int(missions()[size_t(at)].cast.size()), "%s: at the bottom everybody stands together (%d) and it lies still", n, t.together);
+        CHECK(t.creeps < 0.02, "%s: and the player stays right there (%.1f cm)", n, t.creeps * 100);
         CHECK(t.lit && t.glow > 0.8, "%s: then the light comes on", n);
     }
     std::printf("%s\n", failed ? "FAILED" : "All good");

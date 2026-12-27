@@ -1,6 +1,10 @@
 # The campaign's third mission. Every line is a placeholder until there is a script.
 # The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
 # Nobody says what the stone is, because nobody knows. And nobody tells Walt.
+# Whatever is strange is only shown. Nobody says it out loud, so that the player gets to see it first.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
 
 scene before
 fade in over=0.8
@@ -61,9 +65,7 @@ scene during at=600
 Rook (grin): He's fast for an old guy. Bet he's already got his feet up.
 Isa: Just stay in the track. It has to go somewhere.
 
-scene during at=682
-Pip: Hey. Is it snowing slower over here?
-Bram (worried): Snow doesn't do that.
+# Then they go quiet. The snow in the air slows down from about here, and nobody mentions it.
 
 # When the player goes down.
 scene during fell=1
@@ -79,21 +81,25 @@ Pip (happy): I hit that one too!
 scene amid live=yes
 fade in over=0.9
 shot on=rider around=8 up=9 away=6.5 fov=52 side=-0.4 aim=1.5 y=-0.05
-move over=6 away=5.2
-wait 3
-shot on=Isa around=168 up=1 away=3.1 aim=1.45 y=0.05
-Isa: Okay. Tell me you're all seeing this.
-shot on=Rook around=190 up=1 away=3.1 aim=1.45 y=0.05
-Rook (grin): The snow stopped. It's just hanging there.
-shot on=Bram around=170 up=1 away=3.1 aim=1.45 y=0.05
-Bram (worried): I poked one. It stayed poked.
+pose Rook is=peers look=self
+pose Isa is=stands look=self
+pose Bram is=clasps look=self
+pose Pip is=peers look=self
+move over=7 away=5.2
+wait 6
+# Time to look round. Nobody has a word for it.
 shot on=Pip around=188 up=1 away=3.1 aim=1.45 y=0.05
-Pip (worried): You guys? There's a light on in there.
+wait 1.6
+shot on=Rook around=190 up=1 away=3.1 aim=1.45 y=0.05
+Rook: Nobody call Walt.
+shot on=Bram around=170 up=1 away=3.1 aim=1.45 y=0.05
+Bram (worried): I was just about to call Walt.
 shot on=spot around=-20 up=5 away=10.5 fov=42 aim=0.6 y=0.1
-Isa: Out here? There's no road. There's no anything.
-Rook (grin): So nobody's going to mind if we look.
-Bram (worried): I vote we wait for Walt.
-Rook: Door's open, Bram.
+move over=8 away=9
+wait 4
+Isa: Forty years up here, and he never mentioned this place?
+Rook (grin): Maybe he forgot. Let's go remind him.
+Bram (worried): That's not what's happening. We're not doing that.
 fade out over=0.5
 wait 0.6
 act in
@@ -107,17 +113,15 @@ pose Partner is=peers
 fade in over=0.9
 shot on=spot around=-34 up=16 away=3.5 fov=62 aim=0 y=0.02
 move over=6 away=2.7 around=-40
-wait 4.5
+wait 5
 shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
 move over=9 around=92 up=17 away=0.5
-wait 2.5
-Pip: Whoa.
-Isa: Why does it look like that? Nothing looks like that.
+wait 7
 shot on=Rook around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 pose Rook is=crossed
-Rook: Blue. My buddy said it was blue.
+Rook: I owe my buddy an apology.
 pose Rook is=offers look=rider
-Rook (grin): You two found it. Go ahead.
+Rook (grin): You two were first in the door. Go ahead.
 # One jump, and the hand is on it. The next one waits until Bram has said his piece.
 act reach
 pose rider is=reaches look=spot
@@ -127,23 +131,29 @@ pose Isa is=clasps
 shot on=spot around=158 up=14 away=1.4 fov=50 aim=0.12 y=0.16
 wait 1.2
 move over=6 away=1.2
-Bram (worried): Don't touch it. Nobody touch it.
+Bram (worried): Can we not? Can we just, for once, not?
 act lift
 pose rider is=carries
 shot on=spot around=150 up=10 away=1.6 fov=48 aim=0.3 y=0
 wait dark
-wait 0.8
+wait 2.5
+# The same picture as before, only that it looks like everything else now. Nobody says so.
+shot on=spot around=52 up=24 away=0.72 fov=34 aim=-0.01 y=0.12
+move over=7 around=80 up=19 away=0.58
+pose Pip is=huddles look=spot
+pose Isa is=stands look=spot
+pose Rook is=scratches look=spot
+wait 4.5
+# From here on whatever hangs loose on them moves on ones. Only his scarf shows it.
+shot on=Bram around=172 up=2 away=1.35 fov=54 aim=1.4 y=-0.12
+pose Bram is=stands look=self
+wait 2.6
 shot on=Pip around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
-pose Pip is=shrugs look=Isa
-Pip (worried): Who got the lights?
+pose Pip is=clasps look=Isa
+Pip (worried): Can we go outside now?
 shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
-pose Isa is=offers
-Isa: Did you feel that? It's like my boots got lighter.
-# From here on they are alive, on ones, and it is his hand that shows it.
-shot on=Bram around=172 up=2 away=1.35 fov=50 aim=1.4 y=0.08
-pose Bram is=hand look=self
-Bram (worried): Look at my hand. Look how it moves. Has it always moved like that?
-wait 1.2
+Isa: Yep.
+wait 0.5
 fade out over=0.5
 wait 0.6
 act out
@@ -163,19 +173,25 @@ pose Bram is=holds-back look=Rook
 Bram: Somebody put it on a stand, Rook.
 shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
 pose Rook is=offers look=Bram
-Rook: Yeah, so people like us would find it. You know what that's worth?
+Rook: Yeah, so people like us would find it. Do you know what that's worth?
 shot on=Isa around=-72 up=1 away=1.9 aim=1.45 y=0.05
 pose Isa is=hips look=Rook
 pose Bram is=clasps
-Isa (happy): No, and I want to. Somebody at the resort has to know.
+Isa: Do you?
+shot on=Rook around=60 up=1 away=2.6 aim=1.45 y=0.05
+pose Rook is=shrugs look=Isa
+Rook (grin): A lot. Probably.
 act thaw
+pose Rook is=stands look=self
+pose Isa is=stands look=self
+pose Bram is=stands look=self
+pose Pip is=peers look=self
 shot on=rider around=196 up=-4 away=4.2 fov=60 aim=1.9 y=-0.1
 move over=6 up=-9
 wait falls
-shot on=Pip around=30 up=1 away=2.6 aim=1.45 y=0.05
-pose Pip is=whoops look=self
-Pip (happy): Look! It's snowing again!
-Isa: Then let's go, before it changes its mind.
+wait 2.5
+shot on=Isa around=-72 up=1 away=1.9 aim=1.45 y=0.05
+Isa: Boards on. Walt's going to kill us.
 fade out over=0.6
 wait 0.7
 

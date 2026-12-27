@@ -350,7 +350,7 @@ public:
             if (away < 1) z += m.height * (1 - away) * (1 - away);
         }
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
-        for (const Spines& r : l_.spines) z += r.at(x, y - l_.route(x)).height;
+        if (!l_.ribs.empty()) z += Rib::all(l_.ribs, x, y - l_.route(x));
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
@@ -507,7 +507,7 @@ public:
             if (out < 2.5) s = mix(s, w.snow, ease(0.5 - out / 5));
         }
         if (run) s = mix(s, run->snow, run->packed);
-        for (const Spines& r : l_.spines) if (const Spines::Spot at = r.at(x, y - l_.route(x)); at.share > 0) s = mix(s, mix(r.gully, r.crest, at.up), at.share);
+        if (!l_.ribs.empty()) s = mix(s, surfaces::deep, ease(Rib::all(l_.ribs, x, y - l_.route(x)) / 1.2));
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         return s;
@@ -542,7 +542,7 @@ public:
 
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
-    const std::vector<Spines>& spines() const { return l_.spines; }
+    const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
