@@ -96,6 +96,7 @@ ARiderPawn::ARiderPawn()
 	Figure->SetupAttachment(RootComponent);
 	Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Figure->SetBoundsScale(8.0f); // a fall past a tree can carry the rider 6 m from the board's place
+	Figure->AddTickPrerequisiteActor(this); // drawn after this frame's pose is set: otherwise the body is a frame behind the camera and what it holds
 
 	Sound = CreateDefaultSubobject<URideSoundPlayer>(TEXT("Sound"));
 	Film = CreateDefaultSubobject<UOpeningFilm>(TEXT("Film"));
