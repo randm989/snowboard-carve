@@ -89,7 +89,7 @@ struct Bit {
             return bump(a) * (0.35 + 0.65 * ease((t + 1) / 2)) * (1 - ease(-(t + 1) * half / 2.6)) * (1 - ease((t - 1) * half / 3.5));
         }
         case Knuckle: return high * (a < 0 ? ease(1 + a / before()) : 1 - ease(a / after())) * (1 - ease(out / 7));
-        case Beam: return a > 0.1 ? 0 : (high + 0.02) * ease(1 + a / 5.5) * (1 - ease((out - 0.3) / 0.7));  // only the way up. The log itself lies on the snow, see `along`
+        case Beam: return a > 0 ? 0 : (high + 0.02) * ease(1 + a / 5.5) * (1 - ease((out - 0.3) / 0.7));  // only the way up. The log itself lies on the snow, see `along`
         case Hump: {
             const double u = a / 9, v = b / side(), away = u * u + v * v;
             return away < 1 ? high * (1 - away) * (1 - away) : 0;

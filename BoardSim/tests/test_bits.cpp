@@ -140,6 +140,33 @@ int main() {
 
     for (CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::FrozenRiver, CourseId::Gully, CourseId::Sidewinder, CourseId::HighWire, CourseId::TopToBottom, CourseId::LongWay}) quiet(id);
 
+    // Whoever comes straight at a log that lies down the hill gets up onto it.
+    int logs = 0, tries = 0, hit = 0, low = 0;
+    for (const Level& level : levels) {
+        const Course c(level.id);
+        if (c.mountain) continue;
+        for (const Bit& b : c.bits()) if (b.kind == Bit::Beam) {
+            ++logs;
+            for (double v : {5.0, 7.0, 10.0, 13.0}) for (double o : {-0.1, 0.0, 0.1}) {
+                double x, y;
+                b.spot(-8, o, x, y);
+                BoardSim s;
+                const Ground g = c.sample(x, y);
+                s.reset(g.point, onPlane({std::cos(b.yaw), std::sin(b.yaw), 0}, g.normal), v);
+                double lean = 0, a = -8, off = 0;
+                for (double t = 0; t < 4 && a < 2 && s.s.fall == Fall::None; t += 1 / 120.0) {
+                    lean += (s.s.balancedLean * s.s.travel / 0.9 - lean) / 18;
+                    s.step(Input{lean}, c.beneath(s.s.pos), c, 1 / 120.0);
+                    b.place(s.s.pos.x, s.s.pos.y, a, off);
+                }
+                ++tries;
+                hit += s.s.fall != Fall::None;
+                low += s.s.fall == Fall::None && (a < 2 || (std::fabs(off) < b.half && s.s.pos.z < c.height(s.s.pos.x, s.s.pos.y) - 0.05));
+            }
+        }
+    }
+    check(logs > 3 && hit == 0 && low == 0, "%d logs down the hill: of %d riders straight at them %d fell and %d didn't get up", logs, tries, hit, low);
+
     // Whoever comes over a tunnel stands on its roof, and whoever is in it on its floor.
     for (CourseId id : {CourseId::Sidewinder, CourseId::TopToBottom, CourseId::LongWay}) {
         const Course c(id);
