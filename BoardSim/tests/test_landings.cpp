@@ -60,13 +60,13 @@ int main() {
             CHECK(stays && air > 0.12 && drop < (c.inRiver(lip + 5, y) || c.inNotch(lip + 1, y) ? 1.0 : 0.45) && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
         for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
-        const auto carved = [&](const Curve& line, const std::vector<double>& hops, double kicker) {
+        const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
-            for (double lip : hops) look("small jump", 4, lip, line(lip), along(lip), {7.5, 8.5, 9.5});
+            for (const Piece& p : pieces) if (p.jump()) look("small jump", 4, p.at, line(p.at), along(p.at), {7.5, 8.5, 9.5});
             if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), {9.0, 10.5, 12.0});
         };
-        carved(level.layout().line, c.hops(), c.kicker());
-        for (const Way& w : c.ways()) if (w.carved) carved(w.line, w.hops, w.kicker);
+        carved(level.layout().line, c.pieces(), c.kicker());
+        for (const Way& w : c.ways()) if (w.carved) carved(w.line, w.pieces, w.kicker);
     }
     CHECK(count > 20, "%d jumps looked at", count);
     std::printf("\n%d failed\n", failed);

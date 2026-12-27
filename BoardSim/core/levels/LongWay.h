@@ -47,7 +47,7 @@ inline Layout longWay() {
         {"gap", "Road Gap", "Carry speed and clear the road. Slow? Roll over it.", 1440, 1760,
          {{1440, -26}, {1550, -21}, {1690, -21}, {1760, 2}}, {{1690, 7}, {1735, 12}}},
         {"creek", "The Creek Bed", "Up one side, turn, up the other.", 1810, 2330,
-         {{1810, 10}, {1880, 38}, {1960, 40}, {2250, 40}, {2330, 24}}, 9},
+         {{1810, 10}, {1880, 38}, {1960, 40}, {2250, 40}, {2330, 18}}, 9},
         {"old", "The Old Growth", "No track in here. Pick your own gaps.", 2380, 2880,
          {{2380, 12}, {2460, -20}, {2560, -26}, {2700, -26}, {2800, -20}, {2880, 6}}, 21, surfaces::powder},
         {"rail", "The Lost Handrail", "Flat base, dead straight.", 2550, 2690, {{2550, -28}, {2602, -38}, {2645, -38}, {2690, -30}}, 3, surfaces::powder, false, 0, false},
@@ -55,8 +55,11 @@ inline Layout longWay() {
          {{2845, 16}, {2945, -30}, {3060, -30}, {3130, -14}}, 9},
     };
 
-    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 436, {14.0, 0.10, 60, 2.4, 9});
-    l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190, {13.5, 0.11, 55, 2.3, 8});
+    l.treeWay("rabbit", "Rabbit Run", "One board wide. Look two corners ahead.", 120, 442, {{120, -5}, {190, -26}, {390, -26}, {442, -22}}, 190, 404, 436, {14.0, 0.10, 30, 2.4, 11, 0.9});
+    l.cutBack(l.ways.back().line, l.line, l.half, 250);
+    l.cutBack(l.ways.back().line, l.line, l.half, 330);
+    l.treeWay("zipper", "The Zipper", "Tight and quick. Let the banks turn you.", 1750, 2290, {{1750, -4}, {1830, -38}, {2070, -38}, {2160, -31}, {2205, -30}, {2290, -8}}, 1832, 2166, 2190, {13.5, 0.11, 30, 2.3, 8, 0.9});
+    for (double at : {1890.0, 1985.0, 2080.0}) l.cutBack(l.ways.back().line, l.line, l.half, at);
 
     // Wooded ridges keep the ways out of each other's sight.
     l.mounds = {{280, -13, 90, 8, 2.5}, {620, 1, 110, 13, 4}, {800, 1, 120, 13, 4.5}, {1190, 1, 110, 9, 3}, {1350, 1, 90, 9, 3}, {1980, -23, 130, 9, 3}, {2060, 17, 160, 10, 3.5}, {2610, 5, 150, 11, 3.5}};

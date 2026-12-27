@@ -8,7 +8,7 @@ namespace board::areas {
 
 struct Terraces : Plain {
     enum { First = Thing::Own + 3 * ownThings, Cottage = First, Barn, Steeple, Wall, Apple, Mill, Gate, Well, Clapper, Rick };
-    const char *name = "The Terraces", *wayIn = "Old Church Road";
+    const char *name = "The Terraces", *wayIn = "The Far Acre";
 
     // ---------- ground ----------
     static constexpr double bench = 124, plot = 165;  // m, down and across the hill

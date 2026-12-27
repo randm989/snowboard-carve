@@ -8,7 +8,9 @@ namespace board {
 
 class PlaceMaker {
 public:
-    explicit PlaceMaker(Mountain& m) : m_(m), all(m.trails) { all.insert(all.end(), m.former.begin(), m.former.end()); }
+    explicit PlaceMaker(Mountain& m) : m_(m), all(m.former) {  // a line that has moved leaves its places where they were
+        for (const Trail& t : m.trails) if (std::none_of(m.former.begin(), m.former.end(), [&](const Trail& f) { return f.name == t.name; })) all.push_back(t);
+    }
 
     void make() {
         crossedSkis();

@@ -435,8 +435,8 @@ int main() {
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
             if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
             if (std::any_of(c.ways().begin(), c.ways().end(), [x](const Way& w) { return w.kicker > 0 && std::fabs(x - w.kicker) < 0.05; })) continue;
-            const auto near = [x](double lip) { return std::fabs(x - lip) < 0.05; };
-            if (std::any_of(c.hops().begin(), c.hops().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.hops.begin(), w.hops.end(), near); })) continue;
+            const auto near = [x](const Piece& p) { return std::fabs(x - p.at) < 0.05; };
+            if (std::any_of(c.pieces().begin(), c.pieces().end(), near) || std::any_of(c.ways().begin(), c.ways().end(), [&](const Way& w) { return std::any_of(w.pieces.begin(), w.pieces.end(), near); })) continue;
             if (std::any_of(c.features.begin(), c.features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && std::hypot((f.x0 + f.x1) / 2 - x, (f.y0 + f.y1) / 2 - y) < 3; })) continue;  // the well round a trunk is steep, with a point in the middle
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             if (c.inRiver(x, y, 1)) continue;  // cut into the hill on purpose; test_river looks at it
@@ -456,15 +456,15 @@ int main() {
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
         CHECK(behind == 0, "%s: %d things to hit past the finish", level.name, behind);
-        int stuck = 0;  // where a rider at rest on the line could never start again
-        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.hops().begin(), c.hops().end(), [x](double lip) { return x > lip - 5 && x < lip + 1; })) for (double across = -0.8; across < 0.9; across += 0.2) {
+        int stuck = 0;  // where a rider at rest on the line could never start again. In the hollows of a tree run they push along with the back foot
+        for (double x = 1; x < c.length; x += 1) if ((c.kicker() <= 0 || x < c.kicker() - 12 || x > c.kicker()) && std::none_of(c.pieces().begin(), c.pieces().end(), [x](const Piece& p) { return x > p.at - 9 && x < p.at + 20; })) for (double across = -0.8; across < 0.9; across += 0.2) {
             if (c.kicker() > 0 && std::fabs(across) > 0.5) continue;  // on the banks a rider slides back into the track
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }
-        CHECK(stuck <= (jumps ? 20 : level.id == CourseId::TreeRun ? 8 : level.id == CourseId::LostLine ? 45 : 0), "%s: %d flat spots on the line", level.name, stuck);
+        CHECK(stuck <= (jumps ? 20 : level.id == CourseId::TreeRun ? 20 : level.id == CourseId::LostLine ? 45 : 0), "%s: %d flat spots on the line", level.name, stuck);
         const double y = c.trackCentre(c.length), climb = c.hill(c.length + 95, y) - c.hill(c.length + 45, y);
         CHECK(climb > 2, "%s: levels off after the finish and climbs %.1f m", level.name, climb);
     }

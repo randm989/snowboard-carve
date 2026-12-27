@@ -625,6 +625,15 @@ A blue run on top of a ridge: easy turns, a cliff on one side, open mountain on 
 - Rocks along the cliff looked great on the inside of the bends and stopped 18 of 20 scripted experts, who cut the corners there. They now stand on the outside.
 - The gaps began at up to 4.6 m, too wide for beginners. They are now 2.4 and 3 m, and whoever falls in starts again far enough back to clear them.
 
+## Tree runs, taken from films
+
+Our tree runs were long quiet rides through the woods, up to five minutes and hundreds of metres from any other run. Real ones are the opposite: a minute or two beside the main run, in and out as you like, with something under the board all the time.
+
+- We went through four films of real tree runs frame by frame. A hump, dip, drop or log came every two to three seconds, and the snow nearly always rose to a crest a few metres ahead that hid what was behind it.
+- 14 tree runs now lie about 30 m beside a main run, last one to two minutes and have three to five ways back out.
+- The first drops had a steep face and a flat bottom, and every scripted rider dug the nose in and went over. A drop has to land on a slope, however small it is.
+- Boulders 1.5 m from the line looked right and stopped nearly everybody. Half a metre further out, riders brush past them.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

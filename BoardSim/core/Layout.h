@@ -241,7 +241,7 @@ struct Way {
     bool carved = false;          // dug as a tree run, see TreeRun.h
     double kicker = 0;            // where that ends in a small kicker, or 0
     bool sign = true;             // a signpost where it parts. Without one it is for the rider to notice
-    std::vector<double> hops = {};  // lips of small jumps along a carved one, for its straights
+    std::vector<Piece> pieces = {};  // what goes up and down along a carved one, see TreeRun.h
 };
 
 // An open edge beside the line: from `off` metres past the side of the run the land lies `deep` lower, down a face of rock. It
@@ -323,7 +323,7 @@ struct Layout {
     Curve rocks{0.0};             // low rocks inside it
     Curve carved{0.0};            // where a tree run is dug along the line, 0..1; see TreeRun.h
     double kicker = 0;            // where that run ends in a small kicker, or 0 if it does without
-    std::vector<double> hops;     // and lips of small jumps along it, for its straights
+    std::vector<Piece> pieces;    // and what goes up and down along it
     unsigned seed = 11;
     double besides = 0;           // how much of the snow off the line and the ways is `beside` and not `snow`
     Surface beside = surfaces::powder;
@@ -354,6 +354,7 @@ struct Layout {
     Wild wild;
     std::vector<Island> islands;
     std::vector<Way> ways;        // a later one lies on top of an earlier one
+    std::vector<Way> cuts;        // short ways out of a tree run to what lies beside it, see `cutBack`. Nobody has to find them
     struct Hut { double x = 0, y = 0, yaw = 0; } cabin;  // where one stands, y from the line, and the way its door looks: see Gem.h. None at x 0
 
     bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
@@ -446,6 +447,11 @@ struct Layout {
             w.line = Curve::through(keys);
             if (!w.carved) w.half = each(w.half, along);
         }
+        for (Way& w : cuts) {
+            std::vector<Curve::Key> keys;
+            for (double x = w.x0 - 10; x <= w.x1 + 10; x += 1) keys.push_back({x, moved(x, w.line(x))});
+            w.line = Curve::through(keys);
+        }
         for (Feature& f : features) shift((f.x0 + f.x1) / 2, f.y0, f.y1);
         for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
         for (Mound& m : mounds) m.y = moved(m.x, m.y);
@@ -480,28 +486,31 @@ struct Layout {
         double hopEvery = 48;     // m between small jumps, or 0
         double room = 2.2;        // from the middle to the nearest trunks
         unsigned seed = 1;
+        double chaos = 0;         // 0 has small jumps only, 1 has drops, gaps, dips, humps and boulders to dodge
     };
     // The line of a tree run that follows `middle` from x0 to x1 and winds on the way, with trees close on both sides
-    // and one inside each bend. Gives the line back and adds its jumps to `lips`.
-    Curve treeRun(const Curve& middle, double x0, double x1, const Weave& how, std::vector<double>& lips) {
+    // and one inside each bend. Gives the line back and adds what goes up and down to `bits`.
+    Curve treeRun(const Curve& middle, double x0, double x1, const Weave& how, std::vector<Piece>& bits) {
         const int n = int(x1 - x0) + 1;
         // Steeper ground carries more speed, so its turns are drawn out. Set `pitch` before calling this.
         const auto sharp = [&](int i) { return std::min(how.sharp(x0 + i), std::max(0.050, 0.0105 / std::max(0.02, std::tan(pitch(x0 + i) / 57.29578)))); };
         const auto every = [&](int i) { return how.every(x0 + i) * std::sqrt(how.sharp(x0 + i) / sharp(i)); };
-        const Winding w = Winding::of(n, 0, n, every, sharp, how.hopEvery, how.seed);
+        const Winding w = Winding::of(n, 0, n, every, sharp, how.hopEvery, how.seed, how.chaos);
         std::vector<Curve::Key> keys;
         for (double x = x0 - 60; x < x0; x += 2) keys.push_back({x, middle(x)});
         for (int i = 0; i < n; ++i) keys.push_back({x0 + i, middle(x0 + i) + w.off[size_t(i)]});
         for (double x = x0 + n; x < x1 + 60; x += 2) keys.push_back({x, middle(x)});
         const Curve run = Curve::through(keys);
-        for (int h : w.hops) lips.push_back(x0 + h);
-        for (int a : w.apexes) { const double x = x0 + std::abs(a); tree(x, run(x) + (a > 0 ? 1 : -1) * (how.room + 0.1)); }
+        for (Piece p : w.pieces) { p.at += x0; bits.push_back(p); }
+        for (const Winding::Rock& r : w.rocks) boulder(x0 + r.at, run(x0 + r.at) + r.side * (1.45 + 0.9 * r.size), r.size);
+        for (int a : w.apexes) { const double x = x0 + std::abs(a); if (std::none_of(w.rocks.begin(), w.rocks.end(), [&](const Winding::Rock& r) { return r.at == std::abs(a); })) tree(x, run(x) + (a > 0 ? 1 : -1) * (how.room + 0.1)); }
         unsigned s = how.seed * 7919u + 3u;
         const auto luck = [&] { s = s * 1664525u + 1013904223u; return double(s >> 8) / 16777216.0; };
         for (double hand : {-1.0, 1.0}) for (double x = x0 + 3; x < x1 + 4; x += 3.6 + 2.4 * luck()) {
             const double y = run(x) + hand * (how.room + 0.35 + 1.5 * luck());
             double least = 9;  // a bend further on may come this way
             for (double u = x - 6; u <= x + 6; u += 0.5) least = std::min(least, std::hypot(u - x, run(u) - y));
+            for (const Winding::Rock& r : w.rocks) if (r.side == hand && std::fabs(x0 + r.at - x) < r.size + 1) least = 0;
             if (least > how.room) tree(x, y);
         }
         return run;
@@ -509,9 +518,30 @@ struct Layout {
     // The same as a way beside the run, on chopped snow that keeps it slow, from x0 to x1 along `middle`. It winds from `in` to `out` and ends in a kicker at `lip`.
     Way& treeWay(const char* key, const char* name, const char* hint, double x0, double x1, const Curve& middle, double in, double out, double lip, const Weave& how) {
         Way w{key, name, hint, x0, x1, 0.0, 2.4, surfaces::chopped, true, lip};
-        w.line = treeRun(middle, in, out, how, w.hops);
+        w.line = treeRun(middle, in, out, how, w.pieces);
         ways.push_back(w);
         return ways.back();
+    }
+    // A way out of the tree run `from`, back to the run whose middle is `to`, `wide` to each side: a packed track that goes straight on
+    // where the other one turns away. It parts within 26 m after `x`. Its trees are felled, so call this after `treeWay`.
+    void cutBack(const Curve& from, const Curve& to, const Curve& wide, double x) {
+        const double hand = from(x) > to(x) ? 1 : -1;
+        const auto heads = [&](double at) { return (from(at + 1.5) - from(at - 1.5)) / 3; };
+        double x0 = x;
+        for (double at = x; at < x + 26; at += 1) {
+            const bool jump = std::any_of(pieces.begin(), pieces.end(), [&](const Piece& p) { return p.jump() && at > p.at - 6 && at < p.at + 10; });
+            if (!jump && -hand * heads(at) > -hand * heads(x0)) x0 = at;
+        }
+        const double out = std::max(6.0, std::fabs(from(x0) - to(x0)) - wide(x0)), span = std::max(24.0, 1.35 * out + 12), x1 = x0 + span;
+        const double y0 = from(x0), y1 = to(x1) + hand * (wide(x1) - 3), s0 = heads(x0), s1 = (to(x1 + 4) - to(x1 - 4)) / 8 - hand * 0.3;
+        std::vector<Curve::Key> keys;
+        for (double at = x0 - 10; at <= x1 + 10; at += 1) {
+            const double u = std::max(0.0, std::min(1.0, (at - x0) / span)), h = u * u * (3 - 2 * u);
+            keys.push_back({at, at < x0 ? from(at) : y0 + (y1 - y0) * h + span * (s0 * u * (1 - u) * (1 - u) + s1 * u * u * (u - 1)) + (at > x1 ? s1 * (at - x1) : 0)});
+        }
+        const Way w{"", "", "", x0, x1, Curve::through(keys), 1.8, surfaces::chopped, true};
+        features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { const double at = (f.x0 + f.x1) / 2; return (f.kind == Feature::Trunk || f.kind == Feature::Boulder) && at > x0 + 2 && at < x1 + 4 && std::fabs((f.y0 + f.y1) / 2 - w.line(at)) < 2.4 + (f.y1 - f.y0) / 2; }), features.end());
+        cuts.push_back(w);
     }
     // One solid rock that stands out of the snow, `size` from its middle to its side.
     void boulder(double x, double y, double size) { features.push_back({Feature::Boulder, x - size, x + size, y - 0.9 * size, y + 0.9 * size, 0.9 * size, surfaces::rock}); }
