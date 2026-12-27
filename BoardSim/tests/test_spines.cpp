@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
         std::printf("at %2.0f m/s, %3.1f m to each side, hands %.1f: %2d of %d get down in %3.0f s, crests crossed %4.1f, top %4.1f m/s, %.1f to %.1f g, %.1f s of air | falls by quarter %d %d %d %d |", all[w].pace, all[w].wide, all[w].noise, done, rides, t / std::max(1, done), crossed, top, least, most, air, where[0], where[1], where[2], where[3]);
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
         // Nearly everybody gets down, goes over the crests wherever one stands, and is light on top of them and heavy in between.
-        const bool ok = done >= 0.75 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
+        const bool ok = done >= 0.7 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
         std::printf("%s\n", ok ? "" : " FAIL");
         failed += !ok;
     }

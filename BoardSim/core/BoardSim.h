@@ -133,6 +133,8 @@ struct Tuning {
     double lowFeels = 0.40;       // how long until a new push is through to the body, s
     double lowTime = 0.5;         // how long a rider takes to get down for the speed, s
     double balance = 0.55;       // how forgiving riding is: sideways imbalance a rider working at it can absorb, in g
+    double slowLess = 0.10;       // share of that missing when hardly moving: a slow board can't be steered back under you
+    double slowFrom = 8, slowTo = 14;  // m/s: all of it is missing up to the first speed, none from the second
     double reflexes = 0.35;       // the same for one who touches nothing
     double cradle = 5.0;          // snow on both sides of a sunk board steadies it: how much more they absorb, per metre deep
     double reflexSpeed = 4.0;     // speed by which only half of that is automatic, m/s
@@ -147,7 +149,7 @@ struct Tuning {
     double edgeDrag = 0.05;       // extra friction along a buried edge
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
     double catchGrip = 2.5;       // grip of an edge that leads the slide, in g
-    double catchDigs = 0.45;      // m of sliding sideways before a leading edge has dug in and trips the board with all of it.
+    double catchDigs = 0.50;      // m of sliding sideways before a leading edge has dug in and trips the board with all of it.
     double catchLight = 0.10;     // share of that at first, so a new edge set while the board still drifts only drags a little
     double catchAngle = 0.10;     // tilt at which a leading edge fully bites, rad
     double skidGrip = 0.45;       // share of edgeGrip left once the edge skids instead of cutting
@@ -732,7 +734,7 @@ private:
         const double reflex = tune.reflexLeast + (1 - tune.reflexLeast) / (1 + pace * pace);
         const double busy = in.jump || s.coil > 0 ? 1 : std::min(1.0, std::max(std::fabs(clamp(in.lean, -1, 1)), std::fabs(in.right - in.left)) / 0.1);
         s.braced = std::max(busy, s.braced * std::exp(-real / tune.slackTime));
-        const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance) * (1 + tune.cradle * s.sink);
+        const double absorbs = std::max(reflex * tune.reflexes, s.braced * tune.balance * (1 - tune.slowLess * (1 - smooth((speed - tune.slowFrom) / (tune.slowTo - tune.slowFrom))))) * (1 + tune.cradle * s.sink);
         const double limit = pressed * (footing + (1 - footing) * 0.5 * cut * eased()) * (1 + tune.graceWide * cut * eased()) * absorbs * tune.gravity / tune.comHeight;
         const double props = tune.handHolds * std::min(leans, tune.gravity) / tune.comHeight;
         const double effort = clamp(tune.balanceP * (s.leanTarget - s.lean) - tune.balanceD * s.leanRate - tipping,
