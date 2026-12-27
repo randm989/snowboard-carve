@@ -48,6 +48,11 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 - `wait 1.6` holds the picture, `title Words` writes them large at the top, `fade in over=1.5` and `fade out over=1` bring the paper off or over it. `fade black over=3` goes to black, and it stays dark behind the result.
 - `person Sam ahead=6 side=2 does=sits` puts somebody by the start who isn't in the mission. Only in `before`.
 - A line that starts with `#` is a remark.
+- `voices off`, above the first scene, makes all of a mission's talk text only, with the sound of its letters. Its recordings are kept, and `Sound/make_voices.py` makes no new ones. Take the line out and they are heard again.
+
+## What people say
+
+Whatever is strange, the player sees it first. Show it, hold the picture a few seconds without a box (`wait 4`), and don't let anybody name it afterwards. People react late, sideways, or only with a pose: "Can we go outside now?" says more than "The light went out!". A line may still say what can't be seen, or what to do on a ride ("Ride up the walls!").
 
 ## Poses
 
@@ -61,7 +66,7 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 
 The poses are in `core/Poses.h`: `stands`, `waits`, `hips`, `crossed`, `huddles`, `clasps`, `explains`, `offers`, `shrugs`, `points`, `thumbs`, `counts`, `cheers`, `whoops`, `fist`, `laughs`, `thinks`, `scratches`, `holds-back`, `despairs`, `scolds`, `peers`, `shades`, `hand`, `reaches`, `carries`, `flings`.
 
-`people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, a held pose breathes, and heads and scarves drift a little.
+`people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, scarves go on blowing about while somebody holds a pose, and nothing else of them moves.
 
 Look at every line in a picture. A pose that reads well from the front can be a blot from the side, so turn the camera first and the person second.
 
