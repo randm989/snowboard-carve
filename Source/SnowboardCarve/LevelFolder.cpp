@@ -19,6 +19,13 @@ FString FLevelFolder::Folder() { return FPaths::Combine(FPaths::ProjectDir(), TE
 
 FString FLevelFolder::ReportOf(const FString& Name) { return Folder() / Name + TEXT(".report.md"); }
 
+FString FLevelFolder::ReportFor(int32 Number) const
+{
+	const board::OwnLevel* Level = board::ownLevel(static_cast<board::CourseId>(Number - 1));
+	const FFile* Found = Files.FindByPredicate([&](const FFile& One) { return Level && board::LevelFile::keyOf(TCHAR_TO_UTF8(*One.Name)) == Level->key; });
+	return Found ? TEXT("Levels/") + Found->Name + TEXT(".report.md") : FString(TEXT("the Levels folder"));
+}
+
 TArray<int32> FLevelFolder::Read()
 {
 	TArray<int32> Changed;

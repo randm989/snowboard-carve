@@ -22,6 +22,9 @@ public:
 	/** Call once a frame while the game is played. The same as Read, but looks at the folder only once a second, and sends the scripted riders out. */
 	TArray<int32> Watch(double DeltaSeconds);
 
+	/** Where to read what is wrong with a level, as a player finds it: Levels/sawmill.report.md. */
+	FString ReportFor(int32 Number) const;
+
 private:
 	struct FFile
 	{

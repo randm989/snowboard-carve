@@ -262,7 +262,7 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 			continue;
 		}
 		const bool bGood = board::standing(static_cast<board::CourseId>(Number - 1));
-		LevelNote = bGood ? "Level reloaded" : "The level file has a mistake. Its report says where";
+		LevelNote = bGood ? std::string("Level reloaded") : "The level file has a mistake. See " + std::string(TCHAR_TO_UTF8(*OwnLevels->ReportFor(Number)));
 		LevelNoteLeft = bGood ? 2.5 : 6.0;
 		if (bGood)
 		{
