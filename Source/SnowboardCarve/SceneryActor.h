@@ -75,8 +75,10 @@ public:
 	double GetLiftSeconds() const { return LiftSeconds; }
 
 private:
-	void AddShapes(bool bLiveShadows);
+	void AddShapes(const board::Course& Course);
 	void AddTrees(const board::Course& Course);
+	/** Picks how detailed each tree is where Unreal can't: on courses whose land folds over. Once a frame. */
+	void SortTrees();
 	/** Christmas lights, in December by this PC's clock. -lights shows them all year and -nolights never. */
 	void HangLights(const board::Course& Course);
 	void MoveChairs();
@@ -89,6 +91,16 @@ private:
 	void AddStand(const FTransform& Place);
 	UProceduralMeshComponent* AddSurface(const board::Shape& Shape, UMaterialInterface* Material);
 
+	/** The trees of one model on a course whose land folds over, in a group for each of its shapes, from the finest to the plainest. */
+	struct FSorted
+	{
+		static constexpr int32 Levels = 3;
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Groups[Levels]; // Pieces keeps them
+		TArray<FTransform> Places;
+		TArray<uint8> Level; // of each place
+		double Size = 0.0; // of the model, from its middle, cm
+	};
+	TArray<FSorted> Sorted;
 	TUniquePtr<board::Scenery> Around;
 	board::ShadeMap Map;
 	board::Beckon Beckon;
