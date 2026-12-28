@@ -605,7 +605,7 @@ The designer asked for long views over cliffs, shortcuts and odd sights on the g
 
 ## Stuck on the flat
 
-**What.** Stop on flat snow and the only way on was a restart. Now the rider does what everyone does on a cat track: opens the back binding, puts that foot down behind the board and pushes, then stamps it back in when the hill takes over. Pushing the stick forward is all it takes.
+**What.** Stop on flat snow and the only way on was a restart. Now the rider does what everyone does on a cat track: opens the back binding, puts that foot down beside the board and pushes, then stamps it back in when the hill takes over. Pushing the stick forward is all it takes.
 
 **Why no button.** The game can see that the board has stopped and that the hill won't start it again. That is a different place from a slope where somebody has stopped on purpose, so it never has to ask.
 

@@ -327,7 +327,7 @@ struct State {
     double grace = 0;         // 1 right after a change of slope or a heavy hit, fading; see Tuning. Kept up at every difficulty
     Vec3 used{0, 0, 1};       // the slope the rider is used to, as an upward normal
     double steady = 0;        // 1 just after getting up, while the rider keeps their own balance and lets the player take over
-    // Pushing along with the back foot, on the snow behind the heel edge.
+    // Pushing along with the back foot, on the snow in front of the toe edge.
     bool pushes = false;      // the foot is out, or on its way out; while it goes back in this is off already
     double foot = 0;          // how far it is out of its binding, 0 to 1
     double strides = 0;       // pushes so far. The part after the point is how far this one is: up to strideDown the foot is on the snow
@@ -467,8 +467,8 @@ private:
     }
 
     // ---------- pushing along ----------
-    // Somebody who has run out of speed where the hill won't start the board again takes the back foot out, sets it on the snow behind
-    // the heel edge and pushes, like on a scooter. The lean stick says which way. Nothing here can throw them over. Once the hill
+    // Somebody who has run out of speed where the hill won't start the board again takes the back foot out, sets it on the snow in
+    // front of the toe edge and pushes, like on a scooter. The lean stick says which way. Nothing here can throw them over. Once the hill
     // ahead carries the board they stamp the foot back in and ride. All of it is in real time and real speeds.
     // Says whether it has made this step, in place of the ride. `at` gives the ground at another place, and
     // `open` says whether nothing stands close ahead.

@@ -742,8 +742,8 @@ private:
         if (stoop_ > 0 || folded > 0.001) f.headTurn = clamp(look - f.hipsTurn - f.chestTurn, -1.25, 1.25) * 0.92;
     }
 
-    // Out of speed on the flat (BoardSim::pushAlong). Down to the back binding with that hand to open it, the foot goes over behind
-    // the heel edge, and then it is a scooter: the body turns to the nose over the front leg, and the foot pushes and swings.
+    // Out of speed on the flat (BoardSim::pushAlong). Down to the back binding with that hand to open it, the foot goes over in front
+    // of the toe edge, and then it is a scooter: the body turns to the nose over the front leg, and the foot pushes and swings.
     void push(Figure& f, const board::State& s, double face, double look, double dt) {
         const bool leaves = s.pushes;
         step_.foot = face > 0 ? 1 : 0;
@@ -763,13 +763,13 @@ private:
         const double heel = 0.45 * smooth((back - 0.5) / 0.5) * (leaves ? 1 : smooth((step_.out - 0.6) / 0.4));
         const double over = leaves ? 0.17 * std::sin(pi * away) : 0.15 * smooth(step_.out / 0.35) * (1 - smooth((step_.out - 0.6) / 0.4));  // up out of it, or held over it and stamped in
         if (step_.out > 0) {
-            step_.off = Vec3{face * (0.42 - 0.66 * back), -0.27, -0.035 + 0.10 * lifts + 0.13 * std::sin(heel)} * away + Vec3{0, 0, over};
+            step_.off = Vec3{face * (0.42 - 0.66 * back), 0.29, -0.035 + 0.10 * lifts + 0.13 * std::sin(heel)} * away + Vec3{0, 0, over};
             step_.toes = face * 1.15 * away;
             step_.heel = heel * away;
         }
         const double much = step_.stance, swings = (0.5 - back) * 2, dips = 0.03 * (1 - lifts);
         const auto to = [](double& at, double wanted, double share) { at += (wanted - at) * share; };
-        to(f.hips.x, face * (0.13 - 0.03 * swings), much); to(f.hips.y, -0.12, much); to(f.hips.z, 0.80 - dips, much);
+        to(f.hips.x, face * (0.13 - 0.03 * swings), much); to(f.hips.y, 0.05, much); to(f.hips.z, 0.80 - dips, much);
         to(f.hipsForward, 0.26, much); to(f.hipsSide, 0.10 * face, much); to(f.hipsTurn, 0.75 * face, much);
         to(f.chestForward, 0.20 + 0.04 * swings, much); to(f.chestSide, 0, much); to(f.chestTurn, face * (0.45 - 0.16 * swings), much);
         to(f.knees, 0.25, much);

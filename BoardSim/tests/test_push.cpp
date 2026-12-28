@@ -334,7 +334,7 @@ int main(int argc, char**) {
         Rider r(h);
         Animator body(goofy);
         const Bone back = goofy ? FootL : FootR, front = goofy ? FootR : FootL, empty = goofy ? BindingL : BindingR, hand = goofy ? HandL : HandR;
-        const double heel = goofy ? 1 : -1;  // the heel edge is on this side of the board
+        const double toes = goofy ? -1 : 1;  // the toe edge is on this side of the board
         double reached = 9, strays = 0, planted = -9, before = -9, behind = 9, leaps = 0, swaps = 0, slides = 0;
         bool under = false;
         Vec3 was, foot, spot;
@@ -347,7 +347,7 @@ int main(int argc, char**) {
             if (s.pushes && s.foot < 0.6) reached = std::min(reached, length(at(hand) - at(empty)));
             strays = std::max({strays, length(at(front) - at(front == FootL ? BindingL : BindingR)), std::fabs(length(at(empty) - at(Board)) - length(at(front) - at(Board)))});
             if (s.foot >= 1 && s.pushes && part < 0.38) {
-                planted = std::max(planted, at(back).y * heel < 0.2 ? 1.0 : -1.0);
+                planted = std::max(planted, at(back).y * toes < 0.2 ? 1.0 : -1.0);
                 before = std::max(before, at(back).x); behind = std::min(behind, at(back).x);
                 const Vec3 world = s.pos + s.heading * at(back).x;
                 if (part > 0.03 && length(spot) > 0) slides = std::max(slides, std::fabs(dot(world - spot, s.heading)));
@@ -360,7 +360,7 @@ int main(int argc, char**) {
         const double left = length(body.pose[back].pos - body.pose[empty].pos);
         if (list) std::printf("      hand %.2f m from the binding, bindings stray %.3f, foot %.2f to %.2f m along the board, slides %.3f a frame, hips %.3f and foot %.3f a frame at most, %.3f left at the end\n", reached, strays, before, behind, slides, leaps, swaps, left);
         CHECK(reached < 0.2 && strays < 0.03 && planted < 0 && before > 0 && behind < -0.3 && slides < 0.03 && leaps < 0.06 && swaps < 0.16 && !under && left < 0.001 && r.ins == 1 && r.up(),
-              "%s: the hand goes to the back binding, which stays on the board, and the foot behind the heel edge", goofy ? "goofy" : "regular");
+              "%s: the hand goes to the back binding, which stays on the board, and the foot in front of the toe edge", goofy ? "goofy" : "regular");
     }
     // ---------- kept and sent ----------
     {
