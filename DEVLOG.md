@@ -687,6 +687,17 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 
 The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.
 
+## A button that saves what just happened (28 December)
+
+**What.** One press saves the last 30 seconds of the ride as a video, with sound. A good fall or a lucky landing is over before anybody thinks of recording it, so the game always keeps the last half minute in memory, already encoded by the part of the graphics chip that exists for video.
+
+**Why not the ride recorder.** The game already keeps every ride as numbers and can film it again from any camera. That looks better, but takes minutes, has no sound and leaves out friends. A clip to send around has to be there at once and show what the player saw.
+
+**What went wrong**
+
+- A clip saved from the pause menu must not be half a minute of pause menu. So clips have a clock of their own, which stands still in menus.
+- Sound arrives in blocks whose times wobble by some milliseconds. Placed by those times they crackle, so they are laid end to end and only moved when they are clearly off.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
