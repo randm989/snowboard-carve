@@ -627,8 +627,12 @@ private:
     void advance(const Input& in, const Ground& ground, double dt, double real) {
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
         const Vec3 gravity = ground.down * tune.gravity - cross(ground.turns * s.vel.x + Vec3{ground.curls * s.vel.y, 0, 0}, s.vel);
-        const double height = dot(s.pos - ground.point, n);
-        if (height < -tune.stepHeight) { collide(dt); return; }
+        double height = dot(s.pos - ground.point, n);
+        if (height < -tune.stepHeight) {
+            // At rest and only just under: no trunk, but somebody who got up on a steep face and slid in where it ends. They would stay there for good.
+            if (height > -0.6 && length(s.vel) < 0.05) { s.pos = s.pos - n * height; height = 0; }
+            else { collide(dt); return; }
+        }
 
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
