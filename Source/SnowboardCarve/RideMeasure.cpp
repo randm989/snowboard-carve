@@ -262,6 +262,7 @@ void FRideMeasure::AddParts()
 			}
 		}
 	}, LongSkip});
+	AddSetting(TEXT("ride.Clips"), TEXT("0"));
 	AddSetting(TEXT("r.ScreenPercentage"), TEXT("50"));
 	FString Asked; // -measuresettings=r.One=0,r.Two=1 tries more of the engine's own
 	if (FParse::Value(FCommandLine::Get(), TEXT("measuresettings="), Asked, false))

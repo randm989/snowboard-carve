@@ -174,6 +174,15 @@ No groomed run should go on for much longer than ten seconds without something s
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Saving a clip
+
+Create on a PlayStation controller, View on an Xbox one or G saves the last 30 seconds as a video in `Videos\Heelside\Clips`, sound included. Settings, Graphics, Clips makes that 15 or 60 seconds, or turns it off. It works during a ride, after a fall and from the pause menu; menus are not in the video.
+
+- `core/Clips.h` decides which encoded pictures are kept, lines the sound up with them and turns the picture into a video's colours. `core/GameUi.h` has the button and the setting. Tests: `test_clips`.
+- `Source/SnowboardCarve/ClipWindows.h` encodes on the graphics chip's own video encoder, through Media Foundation, and writes the .mp4. Without such a chip the processor does it at 30 pictures a second. GitHub runs it on a real Windows (`.github/clip-check.cpp`) and looks at the file (`clip-look.py`).
+- `RideClips.cpp` copies the window's finished picture off the graphics card without waiting for it. `ride.Clips=0` stops that, `Measure.bat` measures what it costs, and `-saveclip=20` presses the button by itself after 20 seconds.
+- A clip is the ride as the player saw it. For another camera or slow motion, film the kept ride instead (`Film/README.md`).
+
 ## Riding the lift
 
 Glide between the ropes at the bottom of a chairlift, at any speed you could stop from, and it takes you up. Nobody has to stop first and nothing on screen says so. Cross or Space skips to the top once you sit; the lean and twist sticks look round. A ride that begins at the top of a lift sets no best time. Lessons leave the lift out.
