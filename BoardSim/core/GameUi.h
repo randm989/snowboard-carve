@@ -2183,11 +2183,11 @@ private:
             const board::Deck& first = board::Boards::at(0);
             const double waist = 46 * (1 + 3 * (d.halfWidth / first.halfWidth - 1)), deep = 9 * (1 + 2.5 * (first.sidecut / d.sidecut - 1)), half = 160;
             constexpr double slice = 2;
-            for (double y = -half; y < half; y += slice) {
-                const double out = std::fabs(y + slice / 2) / half, tip = out > 0.76 ? std::sqrt(std::max(0.0, 1 - std::pow((out - 0.76) / 0.24, 2))) : 1;
+            for (double at = -half; at < half; at += slice) {
+                const double out = std::fabs(at + slice / 2) / half, tip = out > 0.76 ? std::sqrt(std::max(0.0, 1 - std::pow((out - 0.76) / 0.24, 2))) : 1;
                 const double wide = (waist + deep * std::min(1.0, std::pow(out / 0.76, 2))) * tip;
-                if (filled) c_.sprite(Solid, cx - wide, cy + y, 2 * wide, slice, color);
-                else for (const double way : {-1.0, 1.0}) c_.sprite(Solid, cx + way * wide - 1.5, cy + y, 3, slice, color);
+                if (filled) c_.sprite(Solid, cx - wide, cy + at, 2 * wide, slice, color);
+                else for (const double way : {-1.0, 1.0}) c_.sprite(Solid, cx + way * wide - 1.5, cy + at, 3, slice, color);
             }
         };
         deck(b, fade(ink, 0.3 + 0.6 * show), true);
