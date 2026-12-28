@@ -267,10 +267,7 @@ public:
         moved_ = 0;
         send();
         if (sent_ == 0) return;
-        std::vector<uint8_t> m = {End, me_};
-        put(m, ride_, 2);
-        put(m, sent_, 4);
-        say(m);
+        say(ending(ride_, sent_));
         ++ride_;
         sent_ = 0;
     }
@@ -292,6 +289,57 @@ public:
             if (r.first.first == who && !numbered) last.push_back({r.first.second, uint32_t(r.second.size())});
         }
         for (const auto& l : last) order(Ride, who, l.first, l.second);
+    }
+
+    // The host has gone and this player gives the numbers now. Rides that had one keep their order, and what arrived of the
+    // host's own last ride is all there will be of it. Of the others only whole rides count: whoever they belong to
+    // comes back with the rest, see resume().
+    void inherit(uint8_t gone) {
+        std::vector<Due> due;
+        const uint8_t* at = joined_.data() + 4;
+        const uint32_t base = joining_ && !joined_.empty() ? uint32_t(Moment::take(at, 4)) : next_;
+        for (const auto& o : orders_) if (o.first >= base && o.second.kind == Ride) due.push_back(o.second);
+        host = true;
+        joining_ = joining_ && !joined_.empty();
+        given_ = base;
+        orders_.clear();
+        std::set<std::pair<uint8_t, uint32_t>> kept;
+        const auto keep = [&](uint8_t who, uint32_t ride) { kept.insert({who, ride}); order(Ride, who, ride, uint32_t(rides_[{who, ride}].size())); };
+        for (const Due& d : due) {
+            const auto r = rides_.find({d.who, d.ride});
+            if (r != rides_.end() && (d.who == gone || r->second.size() >= d.count)) keep(d.who, d.ride);
+        }
+        for (auto r = rides_.begin(); r != rides_.end();) {
+            const uint8_t who = r->first.first;
+            const uint32_t ride = r->first.second;
+            const bool mine = who == me_, whole = who == gone || (mine && ride != (ride_ & 0xffff));
+            if (whole && !kept.count(r->first)) keep(who, ride);
+            if (mine || kept.count(r->first)) ++r; else r = rides_.erase(r);
+        }
+        for (const auto& k : kept) known(k.first, k.second);
+        out.clear();  // everybody gets the whole snow when they are back
+    }
+    // The first ride of somebody's that is neither in this snow nor waiting to be.
+    uint32_t wants(uint8_t who) const { const auto k = known_.find(who); return k == known_.end() ? 0 : k->second; }
+    // Somebody else hosts now. Their snow comes whole, as for one who joins, and this player's own rides that they do not
+    // have, from the ride numbered `from`, go to them once more. The ride that is on goes on.
+    void resume(uint32_t from) {
+        host = false;
+        out.clear();
+        orders_.clear();
+        joined_.clear();
+        theirs_.clear();
+        own_.clear();
+        ownKnown_ = false;
+        joining_ = true;
+        next_ = 0;
+        for (auto r = rides_.begin(); r != rides_.end();) {
+            const uint32_t ride = r->first.second;
+            if (r->first.first != me_ || ride < from) { r = rides_.erase(r); continue; }
+            pieces(r->first, r->second, out);
+            if (ride != (ride_ & 0xffff)) out.push_back(ending(ride, uint32_t(r->second.size())));
+            ++r;
+        }
     }
 
     // What came in, in the order it was sent. False for something that makes no sense.
@@ -336,6 +384,7 @@ public:
                     any = tracks.press(m, r->second) || any;
                     rides_.erase(r);
                 }
+                known(d.who, d.ride);
             } else {
                 const std::vector<uint8_t> snow = tracks.save(m);
                 tracks.clear(m);
@@ -360,6 +409,7 @@ private:
     std::vector<Pass> mine_;
     std::map<std::pair<uint8_t, uint32_t>, std::vector<Pass>> rides_;
     std::map<uint32_t, Due> orders_;
+    std::map<uint8_t, uint32_t> known_;  // the number after the last ride of each that was pressed here
     uint32_t ride_ = 0, sent_ = 0, next_ = 0, given_ = 0;
     double moved_ = 0, lastX_ = 0, lastY_ = 0;
     bool joining_ = false;
@@ -393,15 +443,24 @@ private:
         put(all, next_ + 1, 4);
         all.insert(all.end(), snow.begin(), snow.end());
         welcome.push_back(std::move(all));
-        for (const auto& r : rides_)
-            for (size_t i = 0; i < r.second.size(); i += piece) {
-                std::vector<uint8_t> m = {Piece, r.first.first};
-                put(m, r.first.second, 2);
-                for (size_t k = i; k < std::min(i + piece, r.second.size()); ++k) pack(m, r.second[k]);
-                welcome.push_back(std::move(m));
-            }
+        for (const auto& r : rides_) pieces(r.first, r.second, welcome);
         for (const auto& o : orders_) if (o.first > next_) welcome.push_back(numbered(o.first, o.second));
     }
+    static void pieces(const std::pair<uint8_t, uint32_t>& whose, const std::vector<Pass>& ride, std::vector<std::vector<uint8_t>>& to) {
+        for (size_t i = 0; i < ride.size(); i += piece) {
+            std::vector<uint8_t> m = {Piece, whose.first};
+            put(m, whose.second, 2);
+            for (size_t k = i; k < std::min(i + piece, ride.size()); ++k) pack(m, ride[k]);
+            to.push_back(std::move(m));
+        }
+    }
+    std::vector<uint8_t> ending(uint32_t ride, uint32_t count) const {
+        std::vector<uint8_t> m = {End, me_};
+        put(m, ride, 2);
+        put(m, count, 4);
+        return m;
+    }
+    void known(uint8_t who, uint32_t ride) { known_[who] = std::max(known_[who], ride + 1); }
     static std::vector<uint8_t> numbered(uint32_t number, const Due& d) {
         std::vector<uint8_t> m = {Order, d.who};
         put(m, d.ride, 2);

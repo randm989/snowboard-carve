@@ -72,6 +72,15 @@ struct FriendsView {
     std::string news;              // the last thing that happened
     double newsStrength = 0;       // 0..1
     int color = 0;                 // of the player's own scarf
+    // Where the host would like everybody to go next, once all of them are ready.
+    struct Plan {
+        int course = 0, mission = -1;  // as in Commands; no plan without a course
+        int ready = 0, all = 0;        // how many are, with the host
+        bool said = false;             // the player is
+        double age = 0;                // s
+    };
+    Plan plan;
+    bool asks = false;             // the player hosts, and there is somebody to ask before the hill changes
     bool guest() const { return stage == Joining || stage == Joined; }  // the host picks the hill
 };
 
@@ -106,7 +115,7 @@ struct Commands {
     bool saveSpot = false, quit = false;
     bool skip = false;            // straight to the top of the lift
     bool settingsChanged = false; // apply `settings` and store `save()`
-    enum Friends { NoChange, Host, Join, Invite, GoTo, Leave, Split, Swap, Stack, Unsplit };
+    enum Friends { NoChange, Host, Join, Invite, GoTo, Leave, Split, Swap, Stack, Unsplit, Agree, Stay };  // Agree: ready for the next hill, or for the host, off to it now; Stay: not after all
     int friends = NoChange;       // and with whom, by the id in FriendsView
     uint64_t who = 0;
 };
@@ -151,6 +160,7 @@ public:
             return out;
         }
         Commands out = decide(in, ride, dt);
+        if (asksFirst()) return out;  // the others are asked, and the ride goes on until arrive()
         if (out.course > 0 && ride.course && int(ride.course->id) + 1 != out.course) {
             coming_ = loading_ = out.course;
             out.course = held_ = 0;
@@ -266,8 +276,8 @@ public:
     // The first player is asked as they split it. Each half keeps its own answer, and either can change it from the pause menu.
     void startSecond() { ask_ = Newcomer; under_.clear(); show(Skill); chosen_[Skill] = settings.level; }
 
-    // The same for a guest who is taken to the host's hill: its painting for a moment, until its light has settled.
-    void arrive(int course) { drop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (ask_ == Newcomer && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
+    // The same for whoever is taken to the host's hill, or for the host once all are ready: its painting for a moment, until its light has settled.
+    void arrive(int course) { drop_ = course == int(board::CourseId::Mountain) + 1 ? nextDrop_ : board::Mountain::Drop{"", -1, 0}; nextDrop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (ask_ == Newcomer && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
 
     // The same for a mission that the host has picked for the two of them.
     void arriveMission(int i) { arrive(course_); mission_ = i; if (ask_ != Newcomer) openMission(); }  // or once they have said how they ride
@@ -447,6 +457,7 @@ private:
     struct Drawn { int item; std::vector<Point> path; };
     std::vector<Drawn> runs_;          // where the runs were last drawn on it
     board::Mountain::Drop drop_{"", -1, 0};  // where rides start, as picked on the map
+    board::Mountain::Drop nextDrop_{"", -1, 0};  // and where they will, once everybody is ready to go there
     int firstRow_ = 0;                 // of a list too long for the page
     bool jump_ = false;                // begun while riding, and still held
 
@@ -508,13 +519,16 @@ private:
     void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); tale_.start(s); night_ = s.dark(); show(Telling); }
     bool heard(const board::Scene& s) const { return std::find(heard_.begin(), heard_.end(), &s) != heard_.end(); }
     // Its words come first, over the hill, and the ride waits for them.
-    void rideMission(int i, Commands& out) { drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; if (const auto all = errands(); !missionNow().story) chosen_[Errands] = int(std::find(all.begin(), all.end(), i) - all.begin()); begun(); ready(); openMission(); out.mission = i; }
-    void rideCourse(int number, Commands& out) { mission_ = -1; drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; }
+    // With friends to ask first, whoever hosts rides on where they are, and arrive() comes when all are ready.
+    bool asksFirst() const { return together_ && friends_.stage == FriendsView::Hosting && friends_.asks; }
+    void rideMission(int i, Commands& out) { if (asksFirst()) { ready(); riding_ = 4.5; out.mission = i; return; } drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; if (const auto all = errands(); !missionNow().story) chosen_[Errands] = int(std::find(all.begin(), all.end(), i) - all.begin()); begun(); ready(); openMission(); out.mission = i; }
+    void rideCourse(int number, Commands& out) { nextDrop_ = {"", -1, 0}; if (asksFirst() && (number != course_ || mission_ >= 0)) { ready(); riding_ = 4.5; out.course = number; return; } mission_ = -1; drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; }
     void rideLesson(int i, Commands& out, int bound = 0) { mission_ = -1; lesson_ = i; pick(Lessons, i); begun(); bound_ = bound; ready(); out.lesson = i; out.settingsChanged = true; }
 
     // Back to the title, with the owner's own ride standing behind it again.
     void leave(Commands& out) {
         const bool sent = mission_ >= 0;
+        if (sent && asksFirst()) { out.course = course_; return; }  // their partner is in it too
         mission_ = -1;
         if (!visitor_ && !sent) { out.restart = true; return; }
         farewell();
@@ -627,7 +641,7 @@ private:
                 return all;
             }
             all = {lesson_ >= 0 ? std::string("Learn: ") + board::Lessons::titleOf(lesson_) : std::string("Ride ") + level().name}; places(all); if (alone()) all.push_back("Pass to a friend"); if (canQuit) all.push_back("Quit"); return all;
-        case Pause: all = {"Resume", "Restart"}; if (friends_.half) all.push_back(std::string("Difficulty: ") + board::Helper::nameOf(settings.level)); places(all); all.push_back("How to ride"); if (friends_.half != 2) all.push_back("Main menu"); return all;
+        case Pause: all = {"Resume", "Restart"}; if (planned() && friends_.guest() && !friends_.plan.said) all.push_back("Ready for " + nextName()); if (planned() && !friends_.guest()) { all.push_back("Go to " + nextName() + " now"); all.push_back("Stay on this run"); } if (friends_.half) all.push_back(std::string("Difficulty: ") + board::Helper::nameOf(settings.level)); places(all); all.push_back("How to ride"); if (friends_.half != 2) all.push_back("Main menu"); return all;
         case Friends: for (const Choice& c : company()) all.push_back(c.words); return all;
         case Where: for (const Back& b : backs()) all.push_back(b.words); return all;
         case Skill: { for (int i = 0; i < board::Helper::LevelCount; ++i) all.push_back(board::Helper::nameOf(i)); return all; }
@@ -704,6 +718,20 @@ private:
         rows_.clear();
     }
 
+    // The host's plan for another hill.
+    static constexpr double hurry = 15;  // s after which the host is told that they can go without waiting
+    bool planned() const { return together_ && !alone() && friends_.plan.course > 0; }
+    std::string nextName() const {
+        const int i = friends_.plan.mission;
+        if (i < 0 || i >= board::Missions::count()) return levelOf(friends_.plan.course).name;
+        return board::missions()[size_t(i)].story && missionStars(i) <= 0 ? "a new mission" : board::missions()[size_t(i)].title;
+    }
+    std::string planWords() const {
+        const FriendsView::Plan& p = friends_.plan;
+        const std::string button = key("triangle", "Enter"), count = std::to_string(p.ready) + " of " + std::to_string(p.all) + " ready for " + nextName();
+        if (friends_.guest()) return p.said ? count : (friends_.here.empty() ? std::string("The host") : friends_.here.front().name) + " picked " + nextName() + ". Ready? " + button;
+        return count + (p.age > hurry ? ". " + button + " go now" : "");
+    }
     // Where the title and the pause lead to. In company the host picks the hill, and nobody has lessons.
     void places(std::vector<std::string>& all) const {
         if (alone() || duo()) all.push_back("Campaign");
@@ -772,7 +800,7 @@ private:
         if (!open && friends_.stage != FriendsView::Joining) {
             for (const auto& p : friends_.here) add("Go to ", Commands::GoTo, p);
             for (const auto& p : friends_.around) add(p.asked ? "Invite again: " : "Invite ", Commands::Invite, p);
-            all.push_back({friends_.stage == FriendsView::Hosting ? "End the session" : "Ride solo", Commands::Leave});
+            all.push_back({"Ride solo", Commands::Leave});
         }
         if (friends_.half == 1) {
             if (friends_.canSwap && !friends_.waking) all.push_back({"Swap controllers", Commands::Swap});
@@ -806,6 +834,8 @@ private:
             else if (at == 1) { ready(); out.restart = true; }
             else if (words.rfind("Difficulty: ", 0) == 0) askLevel();
             else if (words == "How to ride") { starting_ = false; open(How); }
+            else if (words == "Stay on this run") { ready(); riding_ = 4.5; out.friends = Commands::Stay; }
+            else if (planned() && words == (friends_.guest() ? "Ready for " + nextName() : "Go to " + nextName() + " now")) { ready(); riding_ = 4.5; out.friends = Commands::Agree; }
             else if (words == "Main menu") { under_.clear(); show(Title); leave(out); }
             else lead();
             break;
@@ -831,7 +861,7 @@ private:
             if (midRide()) { ready(); out.restart = true; }
             else if (!alone() && friends_.guest()) { goBack(); break; }  // the host has moved on to another hill
             else rideCourse(int(board::CourseId::Mountain) + 1, out);
-            drop_ = to;
+            (level().id == board::CourseId::Mountain && mission_ < 0 ? drop_ : nextDrop_) = to;
             break;
         }
         case News:
@@ -1007,7 +1037,12 @@ private:
         if (!named() && !finding()) sectionSince_ += dt;  // a hint waits its turn
 
         // A jump over the line is not a wish to start again.
-        const bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar")), onward = (in.pressed & Triangle) || has(in, "Enter");
+        const bool confirm = ended_ > 1 && !due_ && ((in.pressed & Cross) || has(in, "SpaceBar"));
+        bool onward = (in.pressed & Triangle) || has(in, "Enter");
+        if (planned()) {  // then that is what the button is for
+            if (onward && (friends_.guest() ? !friends_.plan.said : friends_.plan.age > hurry)) out.friends = Commands::Agree;
+            onward = false;
+        }
         // Pressed, the rider gets up where they lie. Held, it is back to the spot or the start.
         const bool press = (in.pressed & Circle) || has(in, settings.keys[int(Action::Restart)].c_str());
         if (press) { holding_ = 1e-3; if (down && !s.rising) out.getUp = true; }
@@ -1125,6 +1160,8 @@ private:
         else if (ride.skip > 0) strip(key("cross", settings.keys[int(Action::Jump)].c_str()) + " skip to top", side, remark, 20, 320, ride.skip);
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
+
+        if (planned() && !tale_.settling()) strip(planWords(), side, remark - (learning ? 92 : 78), 20, 330, rise(friends_.plan.age, 0, 0.3));
 
         if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
         else if (m && ended_ > 0 && due_) {}  // its last scene comes first
@@ -1396,7 +1433,7 @@ private:
         if (newBest_) std::snprintf(t, sizeof t, "%.1f s, new personal best", ride.finish);
         else if (best > 0) std::snprintf(t, sizeof t, "%.1f s, best %.1f s", ride.finish, best);
         else std::snprintf(t, sizeof t, "%.1f s. Ride top to bottom to set a time.", ride.finish);
-        card("Made it down", t, (together_ && friends_.guest() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
+        card("Made it down", t, ((together_ && friends_.guest()) || planned() ? "" : key("triangle", "Enter") + (afterLevel().lesson >= 0 ? " learn: " : " next: ") + nameOf(afterLevel()) + "    ") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_);
     }
     // What it asks for, for as long as that takes to read, then only how it stands.
     void drawMission(const board::MissionView& m) {

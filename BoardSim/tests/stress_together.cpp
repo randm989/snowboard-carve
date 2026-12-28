@@ -1,10 +1,11 @@
 // Eight whole machines on a connection that delays, loses, repeats and shuffles, while people come and go
-// as they like: they quit, crash, lose the network, sit in menus, go to each other and change hills. Then
+// as they like: they quit, crash, lose the network, sit in menus, go to each other and change hills, hosts too. Then
 // the air clears, everybody comes back, and all must have the same snow. It takes a few minutes, so
 // test_together is the quick one. Run from the repository root: `stress_together [first seed] [seeds] [minutes]`.
 #include "Machine.h"
 #include <cstdio>
 #include <cstdlib>
+#include <tuple>
 
 static int failed = 0;
 #define CHECK(c, ...) do { bool ok = (c); if (!ok) ++failed; std::printf("%s  ", ok ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); std::fflush(stdout); } while (0)
@@ -30,21 +31,29 @@ static void party(unsigned seed, double minutes) {
         all.back()->longest = 120;
         all.back()->line = size_t(i);
     }
-    Machine& host = *all[0];
     double jolt = 0;
-    int joins = 0, quits = 0, crashes = 0, cuts = 0, menus = 0, visits = 0, hills = 0, checks = 0, differ = 0, clash = 0, crowd = 0;
+    int joins = 0, quits = 0, crashes = 0, cuts = 0, menus = 0, visits = 0, hills = 0, checks = 0, differ = 0, clash = 0, crowd = 0, handed = 0, split = 0;
+    // Whoever hosts most people now. With nobody left, the first opens the hill again.
+    size_t at_ = 0;
+    const auto find = [&] {
+        size_t best = 0, most = 0;
+        for (size_t i = 0; i < size_t(count); ++i) if (all[i]->with.stage() == Together::Hosting && !air.cut[i + 1] && all[i]->with.people().size() > most) { best = i; most = all[i]->with.people().size(); }
+        handed += most && best != at_;
+        if (most) at_ = best;
+        return most > 0;
+    };
     // The snow after each number, on each hill, as the first to get there has it.
-    std::map<std::pair<unsigned, uint32_t>, uint64_t> snows;
+    std::map<std::tuple<std::string, unsigned, uint32_t>, uint64_t> snows;  // for each host, who has numbers of their own
     std::vector<std::pair<unsigned, uint32_t>> seen(count, {0, 0});
     const auto frame = [&](int i) {
         Machine& a = *all[size_t(i)];
         a.frame(now);
-        if (!a.with.together() || a.number != mountain) return;
+        if (!a.with.together() || a.with.moving() || a.with.people().empty() || a.number != mountain) return;
         const std::pair<unsigned, uint32_t> at{unsigned(a.with.round()), a.with.pressed()};
         if (at == seen[size_t(i)] || at.second == 0) return;
         seen[size_t(i)] = at;
         const uint64_t h = a.digest();
-        const auto s = snows.emplace(at, h);
+        const auto s = snows.emplace(std::make_tuple(a.with.people()[0].name + "/" + std::to_string(a.with.people()[0].id), at.first, at.second), h);
         ++checks;
         if (s.first->second != h && ++differ < 4) std::printf("      %.0f s: machine %d has other snow after number %u of hill %u\n", now - 1000, i, at.second, at.first);
     };
@@ -53,17 +62,19 @@ static void party(unsigned seed, double minutes) {
         for (const int until = k + int(seconds * 120); k < until; ++k, now += dt)
             for (int i = 0; i < count; ++i) { all[size_t(i)]->step(now); if (k % 2 == 0) frame(i); }
     };
-    const auto join = [&](int i) { all[size_t(i)]->with.join(*links[size_t(i)], 1, "Rider " + std::to_string(i), now); ++joins; };
-    host.go(mountain);
-    host.with.host(*links[0], "Host", mountain, *host.course, now);
+    const auto join = [&](int i) { all[size_t(i)]->with.join(*links[size_t(i)], uint64_t(at_ + 1), "Rider " + std::to_string(i), now); ++joins; };
+    const auto open = [&](size_t i) { Machine& a = *all[i]; a.go(mountain); a.with.host(*links[i], "Rider " + std::to_string(i), mountain, *a.course, now); at_ = i; };
+    open(0);
     for (const double end = now + minutes * 60; now < end;) {
         run(1);
-        for (int i = 1; i < count; ++i) {
+        const bool any_ = find();
+        for (int i = 0; i < count; ++i) {
             Machine& a = *all[size_t(i)];
             if (back[size_t(i)] > now) continue;
             air.cut[uint64_t(i + 1)] = false;
             a.paused = false;
-            if (a.with.stage() == Together::Alone) { if (any(6) == 0) join(i); continue; }
+            if (a.with.stage() == Together::Alone) { if (any(6) == 0) { if (any_) join(i); else if (!find()) open(size_t(i)); } continue; }
+            if (a.with.stage() == Together::Hosting && size_t(i) != at_) { if (a.with.people().size() < 2 && any(6) == 0) { a.with.leave(); ++split; } continue; }  // left with nobody
             const int what = any(300);
             if (what == 0) { a.with.leave(); ++quits; }
             else if (what == 1) {  // the game goes down without a word, and is started again
@@ -81,6 +92,8 @@ static void party(unsigned seed, double minutes) {
                 visits += a.visit(people[size_t(any(int(people.size())))].id);
             }
         }
+        if (!find()) continue;
+        Machine& host = *all[at_];
         if (any(240) == 0) {
             const int to = host.number == mountain && any(2) ? bunny : mountain;
             host.go(to);
@@ -91,9 +104,13 @@ static void party(unsigned seed, double minutes) {
         for (auto& a : all) for (const auto& p : a->with.people()) for (const auto& q : a->with.people()) clash += p.id < q.id && p.color == q.color;
     }
     // The air clears. Everybody comes, rides once more and rests.
+    for (int i = 0; i < count; ++i) { air.cut[uint64_t(i + 1)] = false; all[size_t(i)]->paused = false; }
+    run(60);
+    if (!find()) open(0);
+    Machine& host = *all[at_];
+    for (size_t i = 0; i < size_t(count); ++i) if (i != at_ && all[i]->with.stage() == Together::Hosting) all[i]->with.leave();  // two groups had come of it
     if (host.number != mountain) { host.go(mountain); host.with.choose(mountain, *host.course); }
-    for (int i = 1; i < count; ++i) { air.cut[uint64_t(i + 1)] = false; all[size_t(i)]->paused = false; }
-    for (int i = 0; i < 60; ++i) { run(1); for (int j = 1; j < count; ++j) if (all[size_t(j)]->with.stage() == Together::Alone) join(j); }
+    for (int i = 0; i < 60; ++i) { run(1); for (int j = 0; j < count; ++j) if (all[size_t(j)]->with.stage() == Together::Alone) join(j); }
     for (auto& a : all) a->most = 0;
     bool still = false;
     for (int i = 0; i < 40 && !still; ++i) {
@@ -112,8 +129,8 @@ static void party(unsigned seed, double minutes) {
         jolt = std::max(jolt, a.jolt); felt += a.felt; fell += a.fell; stood += a.stood; pressing = std::max(pressing, a.pressing);
         longest = std::max(longest, links[size_t(i)]->longest);
     }
-    std::printf("seed %u, %s, %.0f min: %d joins, %d quits, %d crashes, %d cuts, %d menus, %d visits, %d changes of hill, up to %d people; %d snows compared, %.0f m on tracks, %d falls, %d got up in place, worst jolt %.1f cm, longest press %.0f ms, %.1f KB/s from the host\n",
-                seed, air.weather.name, (now - 1000) / 60, joins, quits, crashes, cuts, menus, visits, hills, crowd, checks, felt, fell, stood, jolt * 100, pressing, double(links[0]->bytes) / 1024 / (now - 1000));
+    std::printf("seed %u, %s, %.0f min: %d joins, %d quits, %d crashes, %d cuts, %d menus, %d visits, %d changes of hill, %d of host, %d left alone as one, up to %d people; %d snows compared, %.0f m on tracks, %d falls, %d got up in place, worst jolt %.1f cm, longest press %.0f ms, %.1f KB/s from the first\n",
+                seed, air.weather.name, (now - 1000) / 60, joins, quits, crashes, cuts, menus, visits, hills, handed, split, crowd, checks, felt, fell, stood, jolt * 100, pressing, double(links[0]->bytes) / 1024 / (now - 1000));
     CHECK(still && int(host.with.people().size()) == count, "everybody is back at the end, and all have settled");
     CHECK(same && differ == 0, "the same snow to the last bit, at the end and at every number on the way (%d differ)", differ);
     CHECK(clash == 0, "no two wear the same scarf");

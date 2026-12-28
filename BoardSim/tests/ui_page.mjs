@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, plan, halves, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -302,6 +302,15 @@ if (asked('ghost')) {
   await page.waitForTimeout(500); await page.reload(); await page.waitForFunction('window.rig'); await page.waitForTimeout(500);
   check((await ghost()).kept === 1, 'the ride is still there after a reload');
   await page.close();
+}
+
+if (asked('plan')) {
+  for (const [name, hash] of [['asked', '&plan=1'], ['ready', '&plan=1&said=1'], ['waiting', '&plan=2'], ['long', '&plan=3&said=1']]) {
+    const page = await open({ hash: '&course=1&friends=2' + hash });
+    await step(page, 330); await shot(page, 'plan-' + name);
+    if (name !== 'ready') { await press(page, 'Escape'); await step(page, 20); await shot(page, 'plan-' + name + '-pause'); }
+    await page.close();
+  }
 }
 
 if (asked('friends')) {

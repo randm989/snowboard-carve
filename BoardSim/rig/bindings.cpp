@@ -852,6 +852,9 @@ static ui::MenuInput menuIn;
 static bool looking = false;  // back at the fall, for whoever asks
 static std::string words;     // text going either way
 static std::string found;     // a trail come upon for the first time
+static int planFor = 0;  // a plan for another hill: 1 as a guest is asked, 2 as the host waits, 3 when that has taken long
+static bool planSaid = false;
+EXPORT(friendsPlan) void friendsPlan(int whose, int said) { planFor = whose; planSaid = said != 0; }
 static ui::RideView rideView() {
     ui::RideView v;
     v.state = &sim.s; v.tune = &sim.tune; v.course = course.get();
@@ -881,6 +884,11 @@ static ui::RideView rideView() {
         if (shareOf) for (auto& p : friends.here) p.name = shareOf == 1 ? "Player 2" : "Player 1";
         if (shareOf) {}
         else if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
+        if (planFor) {
+            if (planFor == 1) friends.stage = ui::FriendsView::Joined;
+            friends.plan = {int(CourseId::TreeRun) + 1, -1, 1 + planSaid, int(friends.here.size()) + 1, planSaid, planFor == 3 ? 20.0 : 5.0};
+            friends.asks = planFor > 1;
+        }
         v.friends = &friends;
     }
     return v;
