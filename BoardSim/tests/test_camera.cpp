@@ -320,7 +320,7 @@ int main(int argc, char** argv) {
     // The whole board shows in a jump, also turned across, once the view has had a moment to follow.
     {
         const Course park(CourseId::BigPark);
-        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {90.0, 205.0, 350.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
+        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {67.0, 187.0, 357.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
             const Take t = film(park, {lip - 30, 8, 0}, {1, 0, 0}, speed, 3, [&](const State& s) { Input in; if (s.airborne && s.pos.x > lip) in.twist = twist; return in; });
             RideCamera cam;
             cam.style = style;

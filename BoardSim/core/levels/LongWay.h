@@ -64,15 +64,16 @@ inline Layout longWay() {
     // Wooded ridges keep the ways out of each other's sight.
     l.mounds = {{280, -13, 90, 8, 2.5}, {620, 1, 110, 13, 4}, {800, 1, 120, 13, 4.5}, {1190, 1, 110, 9, 3}, {1350, 1, 90, 9, 3}, {1980, -23, 130, 9, 3}, {2060, 17, 160, 10, 3.5}, {2610, 5, 150, 11, 3.5}};
     // Cold Smoke: drops into the deep snow, with a way past each, and pillows below them.
-    l.flowJump(560, -30, 8, {6.5, 0.42, 0.65, 0.20, 2.4}, false);
-    l.flowJump(652, -36, 8, {8, 0.7, 0.4, 0.24, 1.6}, false);
-    l.flowJump(782, -26, 9, {9, 1.05, 0.25, 0.27, 2.3});
+    l.flowJump(560, -30, 8, {7, 1.5, 1.5, 0.5, 1.5}, false);
+    l.flowJump(652, -36, 8, {7, 1.8, 1.5, 0.5, 1.5}, false);
+    l.flowJump(782, -26, 9, {7, 1.8, 1.5, 0.5, 1.5});
     for (auto [px, py] : {std::pair{602.0, -24.0}, {622, -36}, {700, -22}, {716, -35}, {742, -28}, {838, -38}, {852, -24}, {880, -33}}) l.mounds.push_back({px, py, 13, 8, 0.8});
+    for (auto [px, py] : {std::pair{568.0, -30.0}, {660, -36}, {791, -26}}) l.mounds.push_back({px, py, 20, 12, -1.4});  // scooped out below each, for a longer drop
     // The side yard.
     l.box(1096, 19, 9, 3, 0.2);
     l.rail(1096, 28, 10, 0.35, 0.6);
-    l.flowJump(1175, 24, 9, {9.6, 0.85, 0.7, 0.09, 4});
-    l.flowJump(1290, 24, 10, {10.4, 0.9, 0.7, 0.10, 4.5});
+    l.flowJump(1175, 24, 9, {14, 1.35, 1.5, 0.25, 2});
+    l.flowJump(1290, 24, 10, {14, 1.4, 1.5, 0.3, 2});
     l.rail(1388, 19.5, 12, 0.4, 0.6);
     l.box(1388, 28.5, 12, 2.4, 0.3);
     for (double s : {-1.0, 1.0}) {
@@ -88,7 +89,7 @@ inline Layout longWay() {
         if (!(tx > 2585 && tx < 2672 && ty < -33)) l.tree(tx, ty);
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
-    l.flowJump(3000, -30, 11, {13, 1.15, 1.0, 0.11, 4.4});
+    l.flowJump(3000, -30, 11, {14, 1.4, 1.5, 0.25, 2});
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
     l.rollers = {{2480, 5, 24, 0.2}};
@@ -112,7 +113,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 0.85);
     l.arch(Sight::Bent, 2105, 0, 1.3);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(50, l.length - 45, 66, 8, {});
+    l.breakUp(50, l.length - 45, 66, 1, {});
     return l;
 }
 

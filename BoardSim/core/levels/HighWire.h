@@ -29,7 +29,7 @@ inline Layout highWire() {
     l.woods = {{0, 0.6}, {120, 0.45}, {400, 0.3}, {1200, 0.35}, {1420, 0.6}, {1640, 0.35}};
 
     // The gaps: each at the end of a straight, down a pitch that is steep enough to be over it at an ordinary speed.
-    const Rise over{12, 1.1, 0.4, 0.3, 4};
+    const Rise over{14, 1.6, 0.6, 0.6, 2};
     l.flowJump(605, 0, 13, over);
     l.flowJump(1023, 0, 13, over);
     l.notches = {{605, 2.4}, {1023, 3.0}};

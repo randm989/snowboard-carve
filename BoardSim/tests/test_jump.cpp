@@ -56,12 +56,12 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
     static const Course park(CourseId::BigPark);
     BoardSim b;
     Trials trials; trials.on[Trials::Legs] = strong; trials.ride(b.tune);
-    Ground g = park.sample(607, from * wall);
+    Ground g = park.sample(662, from * wall);
     const Vec3 along1 = onPlane({1, 0, 0}, g.normal), ax = along1 * (1 / length(along1)), ay = cross(g.normal, ax) * wall;
     const Vec3 v = ax * along + ay * climb;
     b.reset(g.point, v, length(v) * ridePace);
     b.s.up = g.normal; b.s.heading = v * (1 / length(v)); b.s.load = b.tune.gravity; b.s.coil = 1;
-    const double lip = park.hill(617, 9) - park.hill(617, 0);
+    const double lip = park.hill(672, 9) - park.hill(672, 0);
     Air a;
     for (double t = 0; t < 4 && a.after < 1 && b.s.fall == Fall::None; t += DT) {
         g = park.sample(b.s.pos.x, b.s.pos.y);
@@ -92,7 +92,7 @@ static Air pipe(double from, double climb, double along, double letGo, double wa
 struct Kick { double air = 0, off = 0, turned = 0, back = 0, strain = 0; Fall fall = Fall::None; };
 template <class F> static Kick kick(double speed, bool moves, F what) {
     static const Course park(CourseId::BigPark);
-    constexpr double lip = 350;
+    constexpr double lip = 357;
     BoardSim b;
     Trials trials; trials.on[Trials::Air] = moves; trials.ride(b.tune);
     const Ground g = park.sample(lip - 6, 8);

@@ -29,12 +29,13 @@ struct TreeRunShape {
     double lift = 0.55;       // how far the tightest banks rise above the snow around
     double straight = 0.022, bent = 0.080;  // 1/m: no bank below the first, all of it from the second on
     double dip = 0.38;        // how far the last dip lies below the floor
-    double lip = 0.62;        // how far the kicker stands above the snow around
-    double ramp = 10, into = 13;  // length of the kicker, and of the way down into the dip before it
+    double lip = 0.95;        // how far the kicker stands above the snow around
+    double ramp = 6.5, into = 13;  // length of the kicker, and of the way down into the dip before it
     // The kicker from the bottom of the dip, and the landing behind it from the snow around. Both have the same slope at the lip.
-    Rise kicker{ramp, lip + dig + dip, 1.5, 0.11, 1.8}, beyond{ramp * lip / (lip + dig + dip), lip, 1.5, 0.11, 1.8};
-    Rise hop{4.0, 0.42, 2.8, 0.18, 1.4};  // a small jump on the floor: long enough that its far side is the landing
+    Rise kicker{ramp, lip + dig + dip, 1.5, 0.35, 1.8}, beyond{ramp * lip / (lip + dig + dip), lip, 1.5, 0.35, 1.8};
+    Rise hop{4.0, 0.88, 2.0, 0.35, 1.4};  // a small jump on the floor: long enough that its far side is the landing
     double hopInto = 3;       // the hollow before that
+    double hopOut = 16;       // from its lip to where the floor is as it was
     double reach = 4.6;       // nothing changes further out than this
 
     // How much of a bend it is, 0 to 1.
@@ -81,23 +82,23 @@ struct TreeRunShape {
     // are ridden faster and get lower ones, so everybody lands before the next bend.
     double hopAt(double left, double grade) const {
         const double hollow = 0.10, from = hop.run + hopInto;
-        if (left < -hop.back() || left > from) return 0;
-        const double z = left > hop.run ? -hollow * ease((from - left) / hopInto) : hop.at(-left) - hollow * ease(left / hop.run);
+        if (left < -hopOut || left > from) return 0;
+        const double z = left > hop.run ? -hollow * ease((from - left) / hopInto) : hop.at(-left) - hollow * ease(left / hop.run) - (left < 0 ? 0.6 * ease(-left / 3.5) * (1 - ease((-left - 5) / (hopOut - 5))) : 0);  // it falls away further than it rose, for half a second in the air at the pace of a tree run
         return z * std::max(0.5, std::min(1.0, 0.08 / std::max(0.01, grade)));
     }
     // The other pieces. A drop rises a little, so that nobody sees over it, and then falls away lower than it began. A gap has the
     // snow scooped out behind its lip, and the back of a second bump to come down on.
-    Rise edge{6.0, 0.65, 1.5, 0.30, 1.8}, cleft{6.0, 0.9, 1.2, 0.20, 1.8, 2.2, 0.4}, pop{6.5, 1.0, 1.2, 0.28, 1.8};
+    Rise edge{5.0, 0.95, 1.5, 0.40, 1.6}, cleft{5.5, 1.2, 1.5, 0.28, 1.8, 2.6, 0.5}, pop{5.5, 1.4, 1.5, 0.40, 1.6};
     static double smooth(double from, double to, double x) { return ease((x - from) / (to - from)); }
     double before(const Piece& p) const { return p.kind == Piece::Hop ? hop.run + hopInto : p.kind == Piece::Kick ? pop.run : p.kind == Piece::Drop ? edge.run + 2 : p.kind == Piece::Gap ? cleft.run + 3 : p.kind == Piece::Dip ? 6 : 3; }
-    double after(const Piece& p) const { return p.kind == Piece::Hop ? hop.back() : p.kind == Piece::Kick ? pop.back() : p.kind == Piece::Drop ? 20 : p.kind == Piece::Gap ? cleft.back() + 6 : p.kind == Piece::Dip ? 6 : 14.5; }
+    double after(const Piece& p) const { return p.kind == Piece::Hop ? hopOut : p.kind == Piece::Kick ? pop.back() : p.kind == Piece::Drop ? 20 : p.kind == Piece::Gap ? cleft.back() + 6 : p.kind == Piece::Dip ? 6 : 14.5; }
     // What a piece adds to the floor, `left` metres before its place, on a run that drops `grade` a metre.
     double pieceAt(const Piece& p, double left, double grade) const {
         if (p.kind == Piece::Hop) return p.size * hopAt(left, grade);
         if (left > before(p) || left < -after(p)) return 0;
         const double past = -left, big = p.size * std::max(0.75, std::min(1.0, 0.13 / std::max(0.01, grade)));
         if (p.kind == Piece::Kick) return big * pop.at(past);
-        if (p.kind == Piece::Drop) return big * (edge.at(past) - 0.9 * smooth(0.0, 7.0, past) * (1 - smooth(6.0, 20, past)));
+        if (p.kind == Piece::Drop) return big * (edge.at(past) - 1.0 * smooth(0.0, 5.0, past) * (1 - smooth(6.0, 20, past)));
         if (p.kind == Piece::Gap) return big * (cleft.at(past) - 0.12 * smooth(-cleft.run - 3, -cleft.run, past) * (1 - smooth(cleft.back() - 3, cleft.back() + 6, past)));
         if (p.kind == Piece::Dip) { const double c = std::cos(3.14159265358979 * past / 12); return -0.46 * p.size * c * c; }
         double z = 0;  // no two humps alike, nor as far apart

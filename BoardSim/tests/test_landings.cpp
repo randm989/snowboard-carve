@@ -1,5 +1,6 @@
-// Jumps on runs that are ridden for their flow land downhill (Josh, 2026-12-26): on the far side of a long bump, or on the back of
-// a second one behind a gap. Flat landings are for parks, the bunny hill and kickers that lead onto a box or a rail.
+// Small jumps on every run are worth taking: 0.5 to 1.5 s in the air, and no harder a landing than legs take with ease. They need no landing
+// of their own; the medium and big ones, which do, are in the parks (tests/test_board.cpp). Josh, 2026-12-27.
+// Deep snow and tree runs are ridden slowly, so jumps there give a little less to whoever only rolls over them.
 // To see how every jump lands when it is ridden as part of its run, use playtest/landings.cpp.
 #include "../core/Courses.h"
 #include <cstdio>
@@ -48,22 +49,21 @@ int main() {
         for (const FlowJump& j : c.jumps()) {  // somebody at rest anywhere on one can start again
             double least = 9;
             for (double x = j.lip - j.shape.run; x < j.lip + j.shape.back(); x += 0.25) if (!c.inRiver(x, j.y) && !c.inNotch(x, j.y)) { const Ground g = c.sample(x, j.y); least = std::min(least, g.normal.x / g.normal.z - 1.25 * g.surface.glide); }
-            CHECK(least > 0, "%s, the jump at %.0f m: nobody gets stuck on it (%.3f to spare)", level.name, j.lip, least);
+            CHECK(least > -0.16, "%s, the jump at %.0f m: whoever stops on it can push over it (%.3f to spare)", level.name, j.lip, least);
         }
-        const auto look = [&](const char* kind, double from, double lip, double y, double along, std::initializer_list<double> speeds) {
+        const auto look = [&](const char* kind, double from, double lip, double y, double along, double least, std::initializer_list<double> speeds) {
             double drop = 0, air = 0, steeper = 0;
             bool up = true;
             for (double v : speeds) { const Landing l = over(c, from, lip, y, along, v); drop += l.drop / double(speeds.size()); air = std::max(air, l.air); steeper = std::max(steeper, l.steeper); up = up && l.up; }
             ++count;
-            // One that has to clear a river or a gap is long in the air, and comes down as hard as from a meter however steep its landing is.
-            const bool stays = up || from < 5;  // the smallest lie across the hill now and then, where nobody stays up without hands
-            CHECK(stays && air > 0.12 && drop < (c.inRiver(lip + 5, y) || c.inNotch(lip + 1, y) ? 1.0 : 0.45) && steeper > 2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
+            const bool stays = up || from < 7;  // the smallest lie across the hill now and then, where nobody stays up without hands
+            CHECK(stays && air > least && air < 1.5 && drop < 2.2, "%s, the %s at %.0f m: up to %.2f s of air, lands as from %.2f m, on snow up to %.0f degrees steeper than what is around", level.name, kind, lip, air, drop, steeper);
         };
-        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, {11.0, 12.5, 14.0});
+        for (const FlowJump& j : c.jumps()) look("jump", j.shape.run + 1, j.lip, j.y, 0, c.sample(j.lip - 4, j.y).surface.depth > 0.02 ? 0.35 : 0.5, {11.0, 12.5, 14.0});
         const auto carved = [&](const Curve& line, const std::vector<Piece>& pieces, double kicker) {
             const auto along = [&](double x) { return (line(x) - line(x - 3)) / 3; };
-            for (const Piece& p : pieces) if (p.jump()) look("small jump", 4, p.at, line(p.at), along(p.at), {7.5, 8.5, 9.5});
-            if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), {9.0, 10.5, 12.0});
+            for (const Piece& p : pieces) if (p.jump()) look("small jump", 6, p.at, line(p.at), along(p.at), 0.33, {7.5, 8.5, 9.5});
+            if (kicker > 0) look("kicker", 8, kicker, line(kicker), along(kicker), 0.4, {9.0, 10.5, 12.0});
         };
         carved(level.layout().line, c.pieces(), c.kicker());
         for (const Way& w : c.ways()) if (w.carved) carved(w.line, w.pieces, w.kicker);

@@ -10,16 +10,16 @@ namespace board::levels_ {
 
 inline Layout park() {
     Layout l;
-    l.length = 350;
+    l.length = 370;
     l.startY = -6;
     // Quick at first, then easy up to each lip, and steeper where the bigger jumps land.
-    l.pitch = {{60, 10}, {76, 7.5}, {100, 7.5}, {123, 9.3}, {130, 10}, {150, 9}, {165, 9}, {182, 7.5}, {192, 10}, {202, 10}, {218, 10}, {234, 9}, {250, 9}, {258, 8}, {270, 8.5}, {281, 15}, {292, 15}, {312, 7}};
+    l.pitch = {{40, 11}, {50, 9.5}, {56, 14}, {64, 14}, {80, 6.5}, {102, 7}, {115, 8.5}, {121, 18}, {136, 18}, {152, 7.5}, {165, 7.5}, {184, 8}, {192, 21}, {212, 21}, {228, 6}, {250, 6.5}, {258, 7}, {270, 9.5}, {280, 30}, {314, 30}, {336, 5}};
     l.tilt = {{120, 0}, {134, 0.06}, {148, 0}, {197, 0}, {209, -0.068}, {223, 0}};
     // The line runs over the boxes, and straight up to each for 20 m or more.
     l.line = {{0, -6}, {56, -6}, {92, -12}, {119, -12}, {148, -6}, {188, -6}, {226, -11}, {265, -11}, {305, -9}};
     l.half = 8.0;
     struct Way { double box, y, len, width, lip, jumpLen, jumpHigh, deck, landing, jumpWide, rock; };  // a box, the jump beside it, and how far the rock goes on
-    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 6, 0.9, 4, 10, 5, 0}, {109, -12, 9, 4, 115, 9, 1.7, 5.5, 13, 6, 2.2}, {175, -6, 10, 3.6, 184, 11, 2.3, 7.5, 17, 6, 6.6}, {248, -11, 14, 3, 270, 13, 2.7, 9, 24, 6, 8.8}}) {
+    for (const Way& w : {Way{45, -6, 9, 3.2, 50, 7, 1.15, 4.5, 12, 5, 0}, {109, -12, 9, 4, 115, 10, 1.9, 6.5, 19, 6, 2.2}, {175, -6, 10, 3.6, 184, 12, 2.4, 9, 24, 6, 8}, {248, -11, 14, 3, 270, 14, 2.05, 11, 44, 7, 11}}) {
         const double jumps = 6, side = w.width / 2, lane = w.jumpWide / 2;
         l.box(w.box, w.y, w.len, w.width, 0.18);
         l.tabletop(w.lip - w.jumpLen, w.lip, w.deck, w.landing, jumps, w.jumpWide, w.jumpHigh);

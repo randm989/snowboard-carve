@@ -485,9 +485,11 @@ private:
         }
         every(all, "hedges", 12, [&](Part& p) { const double a = p.x("from"), b = p.x("to"); l_.hem(a, std::min(b, l_.length), p.number("apart", 3.6, 2, 20)); });
         every(all, "features", 200, [&](Part& p) {
-            const int kind = p.pick("kind", {"rock", "log", "lip", "knuckle", "bank", "hump", "rolls", "beam"}, -1);
-            const double x = p.x(), way = heads(x), off = p.off(), high = p.number("height", kind == Bit::Rolls ? 0.25 : 0.5, 0.1, 1.5), half = p.number("width", kind == Bit::Beam ? 0.7 : 4, 0.4, 40) / 2;
-            l_.bits.push_back({Bit::Kind(kind), x, mid(x) + off / std::cos(way), high, half, way + p.number("turn", 0, -60, 60) / 57.29577951308232, off < 0 ? -1 : 1});
+            constexpr int kinds[] = {Bit::Rock, Bit::Log, Bit::Lip, Bit::Knuckle, Bit::Hip, Bit::Hump, Bit::Rolls, Bit::Beam, Bit::Ledge, Bit::Spine, Bit::Bowl, Bit::Pillows, Bit::Stump};
+            const int kind = kinds[std::max(0, p.pick("kind", {"rock", "log", "lip", "knuckle", "bank", "hump", "rolls", "beam", "ledge", "spine", "bowl", "pillows", "stump"}, -1))];
+            const int form = p.pick("sort", Bit::forms(kind), 0);
+            const double x = p.x(), way = heads(x), off = p.off(), high = p.number("height", kind == Bit::Rolls ? 0.25 : 0.5, 0.1, 1.5), half = p.number("width", kind == Bit::Beam || kind == Bit::Stump ? 0.8 : 4, 0.4, 40) / 2;
+            l_.bits.push_back({Bit::Kind(kind), x, mid(x) + off / std::cos(way), high, half, way + p.number("turn", 0, -60, 60) / 57.29577951308232, p.has("taller") ? (p.pick("taller", {"left", "right"}, 1) ? 1 : -1) : off < 0 ? -1 : 1, form});
         });
         one(all, "scatter", [&](Part& p) {  // last, for it keeps clear of all the rest
             const double a = p.x("from", 45), b = p.x("to", std::max(45.0, l_.length - 40)), each = p.number("every", 60, 25, 400);

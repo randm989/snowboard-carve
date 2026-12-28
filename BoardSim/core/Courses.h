@@ -73,12 +73,12 @@ inline constexpr Level levels[] = {
     {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Black},
-    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black},
-    {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 1},
-    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 1},
+    {CourseId::Powder, "powder", "Bottomless", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Black, false, 1},
+    {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 2},
+    {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 2},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black},
@@ -569,7 +569,7 @@ public:
         const int f = featureAt(x, y);
         return f >= 0 ? features[size_t(f)].surface : beamAt(x, y) > 0 ? surfaces::wood : snowAt(x, y);
     }
-    double beamAt(double x, double y) const { const Bit* log = bits_.empty() ? nullptr : bits_.beam(x, y); return log ? log->high : 0; }  // a log to ride along
+    double beamAt(double x, double y) const { const Bit* log = bits_.empty() ? nullptr : bits_.beam(x, y); if (!log) return 0; double a, b; log->place(x, y, a, b); return log->stands(a); }  // a log to ride along
     // What a carved run makes of a spot.
     struct Dug { double height = 0, hold = 0, packed = 0, trodden = 0, near = 0; Surface snow = surfaces::groomed; };
     // The snow itself, whatever stands on it.
@@ -578,7 +578,7 @@ public:
         const Dug d = dugAt(x, y);
         const Surface s = laidAt(x, y, d.packed > 0 ? &d : nullptr);
         for (const Ledge& e : l_.ledges) if (y > e.y0 && y < e.y1 && e.tall(y) > 0.4) if (const double past = x - e.lip(y); past > 0 && past < e.face()) return surfaces::rock;
-        if (const Bit* b = bits_.hard(x, y)) return b->kind == Bit::Log ? surfaces::wood : surfaces::rock;
+        if (const Bit* b = bits_.hard(x, y)) return b->wooden() ? surfaces::wood : surfaces::rock;
         return s;
     }
     // The snow as it was laid, with what the riders of a carved run packed, or without.
@@ -649,10 +649,16 @@ public:
         if (mountain) return mountain->sample(x, y);
         const int f = featureAt(x, y);
         const double e = 0.02;  // slopes are taken along one shape, never across its edge
-        const double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e);
-        const double dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e);
+        double dx = (heightOn(f, x + e, y) - heightOn(f, x - e, y)) / (2 * e), dy = (heightOn(f, x, y + e) - heightOn(f, x, y - e)) / (2 * e), log = 0;
+        if (const Bit* b = bits_.empty() ? nullptr : bits_.beam(x, y)) {  // goes down as the hill does, but its top is level from side to side however the hill leans
+            double a, out;
+            b->place(x, y, a, out);
+            const double c = std::cos(b->yaw), s = std::sin(b->yaw), falls = dx * c + dy * s + (b->stands(a + e) - b->stands(a - e)) / (2 * e);
+            log = b->stands(a);
+            dx = falls * c;
+            dy = falls * s;
+        }
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        const double log = beamAt(x, y);  // which goes down as the hill does
         Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y), k)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
