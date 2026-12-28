@@ -687,6 +687,16 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 
 The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.
 
+## A park where you have to turn (28 December)
+
+**What.** A second Big Park, `Levels/big-park-two.json`, to ride beside the first. A look at how parks in other games are laid out showed what ours lacked: every jump stood on one straight line, and a scripted rider who never uses an edge got down the old Big Park 20 times out of 20. In the new one no jump lies straight below one in the stage above. A ridge after the first two landings splits the way between a medium and a big jump, three banked turns fill what was an empty stretch before the pipe, and a straight lane of small jumps runs down the left. In 40 rides on each line, the rider without edges never hit all three jumps, and the expert always did.
+
+**What went wrong**
+
+- Taller big jumps gave less air, not more: the climb ate the speed. The air comes from the hill dropping away under you, so the big ones now stand further down, where it starts to fall.
+- With a faster run-in, everybody flew past the landings. About a thousand versions were tried by script to find sizes that work for both the medium and the big jump on one shared landing slope.
+- Riding all three big ones in a row costs speed on the long crossings, so the last two give about 1.9 s in place of 2.3.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
