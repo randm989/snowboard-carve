@@ -35,6 +35,13 @@ public:
 	/** The second half has a picture worth showing. */
 	void SetReady();
 	void SwapControls();
+	/** Neither player has anything to do but watch, so the first half takes the whole screen, in front of the second. Only the first half says so. */
+	void SetWhole(bool bWanted);
+	/** This half lies behind the other now, and nobody sees it. */
+	bool IsHidden() const { return Half == 2 && bShown && Pair->whole; }
+	bool IsWhole() const { return Half && Pair->whole; }
+	bool IsStacked() const { return Half && Pair->stacked; }
+	board::Ears* GetEars() const { return Half && bShown ? &Pair->ears : nullptr; }
 
 	board::Pair* GetPair() const { return Pair; }
 	board::PairLink* GetLink() const { return Link.Get(); }
@@ -61,7 +68,7 @@ private:
 	FProcHandle Other;
 	UE::Tasks::TTask<TArray<int32>> Looking; // for controllers
 	TArray<int32> Pads;
-	double LookedAt = -100.0, AskedAt = -100.0;
+	double LookedAt = -100.0, AskedAt = -100.0, WholeAt = -100.0;
 	uint32 Swaps = 0;
 	int32 Half = 0;
 	bool bShown = false, bSwapped = false, bCounted = false; // the controllers, that is

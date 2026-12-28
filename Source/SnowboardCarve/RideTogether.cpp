@@ -244,6 +244,8 @@ void FRideTogether::ShowPeople()
 {
 	View.stage = bEntering ? static_cast<int>(ui::FriendsView::Joining) : static_cast<int>(Session.stage());
 	View.half = Split.GetHalf();
+	View.stacked = Split.IsStacked();
+	View.whole = Split.IsWhole();
 	View.canSplit = View.half == 0 && FSplitScreen::CanStart();
 	View.canSwap = Split.CanSwap();
 	View.waking = Split.IsWaking();

@@ -45,6 +45,7 @@ public:
         int line = -1, voice = 0;       // which of voiceLines, and which of the people who recorded it
         int who = -1;
         double loud = 0, pan = 0, pitch = 1, cutoff = 16000;
+        double away = 0;                // m from the player
         double busy = 0;                // s until it is probably over
         double left = 0;                // s until even a long one is over
     };
@@ -264,6 +265,7 @@ private:
         slot->left = longest;
         slot->busy = 1 + 0.09 * double(std::string(voiceLines[best].words).size());
         slot->loud = 0;
+        slot->away = away(p);
         quiet_ = tune.between;
         return true;
     }
@@ -278,6 +280,7 @@ private:
             if (!p) { s.loud *= std::exp(-dt / 0.2); continue; }
             const double d = away(*p), k = d / tune.near, edge = std::max(0.0, std::min(1.0, (tune.far + 8 - d) / 12));
             const double calm = me_.fall == Fall::None ? 1 - 0.6 * std::max(0.0, std::min(1.0, (me_.strain - 0.4) / 0.4)) : 1;
+            s.away = d;
             s.loud = edge * calm / (1 + 0.8 * k * k);
             s.pan = 0.8 * beside(p->sim.s.pos) / std::max(2.0, d);
             s.cutoff = 16000 / (1 + d / 14);
