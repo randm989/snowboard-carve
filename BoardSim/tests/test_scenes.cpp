@@ -86,6 +86,7 @@ static void tell(const Scene& scene, bool aloud) {
         const bool small = scene.when == Scene::During;
         int lines = 0;
         for (double width : {1280.0, 800.0, 640.0}) lines = std::max(lines, int(ui::GameUi::speechLines(b.words, small, width).size()));  // also on half a screen
+        if (small) lines = std::max(lines, int(ui::GameUi::seamLines(b.words).size()));  // and across both halves
         const int room = ui::GameUi::speechRoom(small);
         if (lines > room) CHECK(false, "%s, line %d: %d lines, and there is room for %d. Make two of it", name.c_str(), b.line, lines, room);
     }

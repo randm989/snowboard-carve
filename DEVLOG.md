@@ -683,6 +683,10 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - The first new version of the packed run had 30 stumps among 98 pieces, because a stump fits anywhere. Placing the big pieces first, with a number for each kind, brought back the mix.
 - Slow spots in the tree runs still give only about 0.3 s.
 
+## Two players, one cutscene (28 December)
+
+The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

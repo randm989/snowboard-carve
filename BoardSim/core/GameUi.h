@@ -7,6 +7,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Courses.h"
+#include "Duet.h"
 #include "Helper.h"
 #include "Lessons.h"
 #include "LightLevel.h"
@@ -38,6 +39,7 @@ struct MenuInput {
     uint32_t pressed = 0, held = 0;       // Pad bits
     bool holding = false;                 // the key for getting up and starting again is down
     bool jumping = false;                 // and the key for a jump
+    bool leaving = false;                 // and Escape
     double stickX = 0, stickY = 0;        // left stick, right and down positive
     double trigger = 0;                   // the harder pressed of the two, 0..1
     bool hasPad = false, xbox = false;    // xbox: its buttons are A, B, X and Y
@@ -61,6 +63,8 @@ struct FriendsView {
     int stage = Alone;
     bool ready = false;            // there is something to connect through
     std::string hint;              // what to do when there is not, or what else to know
+    bool stacked = false;          // the halves of a split screen lie one above the other
+    bool whole = false;            // and the first one has all of the screen for now, as both only watch
     int half = 0;                  // of a split screen: 0 for a whole one, 1 for the player whose game it is, 2 for the one beside them
     bool canSplit = false;         // a second player can have half of this screen
     bool canSwap = false;          // each half has a controller, and they can change them
@@ -93,6 +97,7 @@ struct RideView {
     const board::RideCamera* camera = nullptr;   // what the ride is seen through, for names over friends
     bool spot = true;                            // there is a saved spot to go back to
     bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
+    bool idle = false;                           // the mission has the player only watching (Missions::idle)
     double skip = 0, cover = 0;                  // how strongly to offer the way straight to the top, and how much bare paper lies over the ride, 0..1
 };
 
@@ -151,6 +156,7 @@ public:
             return out;
         }
         Commands out = decide(in, ride, dt);
+        tellPartner(in, ride, dt, out);
         if (out.course > 0 && ride.course && int(ride.course->id) + 1 != out.course) {
             coming_ = loading_ = out.course;
             out.course = held_ = 0;
@@ -165,7 +171,7 @@ public:
             out.mission = -1;
             held_ = 0;
         }
-        if (out.restart) radio_.stop();  // nobody finishes a talk from the ride before
+        if (out.restart) { radio_.stop(); wants_ = nullptr; }  // nobody finishes a talk from the ride before
         return out;
     }
 
@@ -244,14 +250,20 @@ public:
     }
     // Who is speaking and what of it is written so far, for tests.
     // Somebody talks over the ride now. A class waits for its teacher to finish.
-    bool talking() const { return radio_.on(); }
-    std::string scene() const { const board::ScenePlayer& p = screen_ == Telling ? tale_ : radio_; return p.saying() ? p.saying()->who + ": " + p.saying()->words.substr(0, p.letters()) : ""; }
+    // On a split screen it doesn't wait for what the teacher says to the other one.
+    bool talking() const { return radio_.on() && !(follows_ && toOne(radio_) && radio_.scene()->lesson != taught_); }
+    board::Duet duet;   // what two players in one mission tell each other about its scenes, for the host to carry
+    // A scene that hasn't begun, as the other player isn't there yet.
+    bool waiting() const { return screen_ == Telling && duet.on && !joined_; }
+    // The other half of the screen sounds what is said now: one voice for both.
+    bool hushed() const { return friends_.half > 0 && (screen_ == Telling ? friends_.half == 2 && duet.on && !duet.mine.alone : follows_ > 0); }
+    std::string scene() const { const board::ScenePlayer& p = screen_ == Telling ? tale_ : radio_; return p.saying() && !waiting() ? p.saying()->who + ": " + p.saying()->words.substr(0, p.letters()) : ""; }
     // The pitch of a letter's sound to play now, or 0.
-    double blip() const { return saidBy() ? saidBy()->blip() : 0; }
+    double blip() const { return saidBy() && !hushed() ? saidBy()->blip() : 0; }
     // The recording of a scene's words to be heard now, or nothing, and a number that changes whenever what plays has to stop and
     // this one starts. Behind the pause menu both stay as they were: hold the voice there.
-    std::string voiceClip() const { const board::ScenePlayer* p = saidBy(); return p ? p->clip() : ""; }
-    int voiceSerial() const { return tale_.spoken() + radio_.spoken(); }
+    std::string voiceClip() const { const board::ScenePlayer* p = saidBy(); return p && !hushed() && !waiting() ? p->clip() : ""; }
+    int voiceSerial() const { return 4 * (tale_.spoken() + radio_.spoken()) + (hushed() ? 1 : 0) + (waiting() ? 2 : 0); }
     // Somebody in a scene is being heard, or only read, so nobody else on the hill should start.
     bool aloud() const { return screen_ == Telling ? tale_.on() : saidBy() && (saidBy()->aloud() || (saidBy()->saying() && saidBy()->clip().empty())); }
     const board::ScenePlayer* saidBy() const { return screen_ == Telling ? &tale_ : screen_ == Ride ? &radio_ : nullptr; }
@@ -389,6 +401,11 @@ private:
     int course_ = 1, lesson_ = -1;     // what is being ridden
     int mission_ = -1;                 // or this one, in place of either
     board::ScenePlayer tale_, radio_;  // a scene that has the screen, and words during a ride
+    bool joined_ = false;                // both players are in that scene
+    double waited_ = 0, skipping_ = 0; // s for the other one to come, and that both have held the button
+    double skipped_ = 99;              // s since that did something
+    const board::Scene* wants_ = nullptr;  // on a split screen: to be said over the ride, once the other half's talk is over
+    int follows_ = 0;                  // or what is being said there belongs to the other half, as Duet::Word::talk
     bool bared_ = false;               // a scene has taken over from the paper that hid the way to its place
     bool night_ = false;               // the last scene ended in the dark, and it stays dark behind the card
     bool spoken_ = false;              // this ride's end had its scene, so the card has only the result
@@ -504,8 +521,8 @@ private:
     const board::Mission& missionNow() const { return board::missions()[size_t(std::max(0, mission_))]; }
     int missionStars(int i) const { return int(record("mission.", board::missions()[size_t(i)].key)); }
     // The mission's first scene, or without one a sheet with its words.
-    void openMission() { night_ = false; heard_.clear(); taught_.clear(); radio_.stop(); due_ = nullptr; if (missionNow().lift > 0) { ready(); riding_ = 4.5; } else if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
-    void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); tale_.start(s); night_ = s.dark(); show(Telling); }
+    void openMission() { night_ = false; heard_.clear(); taught_.clear(); radio_.stop(); wants_ = due_ = nullptr; if (missionNow().lift > 0) { ready(); riding_ = 4.5; } else if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
+    void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); wants_ = nullptr; follows_ = 0; joined_ = false; waited_ = skipping_ = 0; duet.mine = {}; tale_.start(s); night_ = s.dark(); show(Telling); }
     bool heard(const board::Scene& s) const { return std::find(heard_.begin(), heard_.end(), &s) != heard_.end(); }
     // Its words come first, over the hill, and the ride waits for them.
     void rideMission(int i, Commands& out) { drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; if (const auto all = errands(); !missionNow().story) chosen_[Errands] = int(std::find(all.begin(), all.end(), i) - all.begin()); begun(); ready(); openMission(); out.mission = i; }
@@ -990,7 +1007,7 @@ private:
             }
         }
         ended_ = over ? ended_ + dt : 0;
-        if (m) { if (runScenes(*m, s, dt)) return; } else radio_.stop();
+        if (m) { if (runScenes(*m, s, dt)) return; } else { radio_.stop(); wants_ = nullptr; }
 
         const board::Section* here = ride.course && !l && !m && !ride.lifted ? ride.course->sectionAt(s.pos.x) : nullptr;
         const int way = here ? ride.course->wayAt(s.pos.x, s.pos.y) : -1;
@@ -1045,21 +1062,24 @@ private:
         if (m.amid) {
             if (const board::Scene* one = board::scenes().find(m.mission->key, board::Scene::Amid); one && !heard(*one)) { tellNow(*one); return true; }
         } else heard_.erase(std::remove_if(heard_.begin(), heard_.end(), [](const board::Scene* one) { return one->when == board::Scene::Amid; }), heard_.end());
-        if (m.time < 0.1) { from_ = s.pos; if (!m.chair) radio_.stop(); due_ = nullptr; }
+        if (m.time < 0.1) { from_ = s.pos; if (!m.chair) { radio_.stop(); wants_ = nullptr; } due_ = nullptr; }
         if (!over) {
             due_ = nullptr;
             spoken_ = night_ = false;
             // What a teacher says belongs to the move that is on, and cuts off whatever is left of the last one.
             if (m.lesson != taught_) {
                 taught_ = m.lesson;
-                for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); radio_.start(one); }
+                if (wants_ && !wants_->lesson.empty()) wants_ = nullptr;
+                for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); say(one); }
             }
             for (const board::Scene& one : board::scenes().all)
-                if (one.lesson.empty() && one.when == board::Scene::During && !radio_.on() && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); radio_.start(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
+            if (seam()) shareTalk();
             radio_.update(dt);
             return false;
         }
         radio_.stop();
+        wants_ = nullptr;
         const board::Scene* last = board::scenes().find(m.mission->key, m.passed ? board::Scene::After : board::Scene::Lost);
         due_ = last && !heard(*last) ? last : nullptr;
         if (!due_ || ended_ < (m.passed ? 0.35 : 1.4)) return false;  // a fall is seen to its end first
@@ -1069,6 +1089,81 @@ private:
         ended_ = 0.01;
         return true;
     }
+
+    // ---------- two players ----------
+    static int numberOf(const board::Scene* s) { return s ? int(s - board::scenes().all.data()) + 1 : 0; }
+    static bool toOne(const board::ScenePlayer& p) { return p.on() && !p.scene()->lesson.empty(); }
+    // Both halves of a screen ride one mission, so what is said over the ride is said to both, in one box.
+    bool seam() const { return duet.on && friends_.half > 0; }
+    void say(const board::Scene& s) { if (seam()) wants_ = &s; else radio_.start(s); }
+    // One of the halves has the word at a time. The first keeps it if both begin at once.
+    void shareTalk() {
+        const int theirs = duet.theirs.talk;
+        if (!radio_.on() && !theirs) follows_ = 0;
+        if (theirs && theirs != follows_ && size_t(theirs) <= board::scenes().all.size() && (friends_.half == 2 || !duet.mine.talk)) {
+            const board::Scene& s = board::scenes().all[size_t(theirs) - 1];
+            if (duet.mine.talk && radio_.on() && radio_.scene() != &s && !wants_) wants_ = radio_.scene();
+            radio_.start(s);
+            follows_ = theirs;
+            if (s.lesson.empty() || s.lesson == taught_) { if (!heard(s)) heard_.push_back(&s); if (wants_ == &s) wants_ = nullptr; }
+        }
+        const bool own = radio_.on() && !follows_;
+        if (wants_ && !theirs && (!radio_.on() || (own && !wants_->lesson.empty()))) { follows_ = 0; radio_.start(*wants_); wants_ = nullptr; }
+    }
+    // Both see a scene from its start to its end. Everything that goes on with it takes both.
+    void tellTogether(const MenuInput& in, bool cross, bool circle, double dt) {
+        board::Duet::Word& me = duet.mine;
+        const board::Duet::Word& they = duet.theirs;
+        const int id = me.scene = numberOf(tale_.scene());
+        const bool there = they.scene == id;
+        if (!joined_) {
+            waited_ += dt;
+            if (there && !they.alone) joined_ = true;
+            else if (there || waited_ > board::Duet::patience) joined_ = me.alone = true;
+            else return;
+        } else if (!me.alone && !there) { tale_.stop(); return; }  // it is over for them, and so it is here
+        tale_.update(dt);
+        const int at = tale_.at();
+        me.holds = (in.held & (Circle | Options)) || in.leaving || circle;
+        skipping_ = me.holds && (me.alone || they.holds) ? skipping_ + dt : 0;
+        if (skipping_ >= board::Duet::holdFor) { tale_.stop(); return; }
+        if (!tale_.on()) return;
+        if (friends_.half && !me.alone && they.read > at && !tale_.written()) tale_.press();  // they see the same picture
+        if (cross) { if (tale_.saying() && !tale_.written()) { me.read = at + 1; tale_.press(); } else me.line = at + 1; }
+        if (me.line > at && (me.alone || they.line > at)) tale_.press();
+    }
+    // What the other one has to know, and the way up in the chair, which is skipped like a scene.
+    void tellPartner(const MenuInput& in, const RideView& ride, double dt, Commands& out) {
+        board::Duet::Word& me = duet.mine;
+        if (!duet.on) { me = {}; follows_ = 0; return; }
+        const bool scene = screen_ == Telling && tale_.on(), riding = screen_ == Ride;
+        if (!scene) {
+            me.scene = me.line = me.read = 0;
+            me.alone = me.holds = false;
+            const board::MissionView* m = mission(ride);
+            if (riding && m && m->chair && ride.lifted) {
+                me.holds = (in.held & Cross) || in.jumping;
+                skipping_ = me.holds && duet.theirs.holds && duet.theirs.idle ? skipping_ + dt : 0;
+                const bool enough = skipping_ >= board::Duet::holdFor;
+                out.skip = (enough || duet.theirs.skips) && skipped_ > 2;
+                if (enough) me.skips = true;
+                if (out.skip) skipped_ = 0;
+            } else if (screen_ != Telling) skipping_ = 0;
+        }
+        skipped_ += dt;
+        if (skipped_ > 1.5) me.skips = false;
+        me.idle = scene ? !me.alone : riding && (ride.idle || due_);
+        me.rides = riding;
+        if (!riding && seam() && !scene) { radio_.stop(); wants_ = nullptr; follows_ = 0; }  // the other one goes on without a voice from behind a menu
+        me.talk = seam() && riding && radio_.on() && !follows_ ? numberOf(radio_.scene()) : 0;
+        me.same = follows_ && radio_.on() && radio_.scene()->lesson == taught_;
+    }
+public:
+    // Whoever holds the button, for both to see.
+    std::string holders() const { const int n = int(duet.mine.holds) + int(duet.theirs.holds); return n ? "    " + std::to_string(n) + " of 2" : ""; }
+private:
+    // A button for two: on a split screen the second player may have the keyboard.
+    std::string bothKeys(const char* pad, const char* board) const { return friends_.half && !friends_.canSwap ? std::string("[") + pad + "] / [" + board + "]" : key(pad, board); }
 
     // A lesson that will not come can be left for later.
     bool stuck() const { return tumbles_ >= 3; }
@@ -1120,8 +1215,9 @@ private:
                 if (l->progress > 0.01) c_.line(StrokeFull, {w / 2 - 120, 122}, {w / 2 - 120 + 240 * l->progress, 122}, 12, rust, 0, 0.75);
             }
         }
-        const double side = w - 200, remark = learning ? 560 : 650;  // clear of the rider, who stands low in the middle
+        const double side = seam() && friends_.half == 1 && !friends_.stacked && !friends_.whole ? 200 : w - 200, remark = learning ? 560 : 650;  // clear of the rider, who stands low in the middle
         if (cameraSince_ < 2.5) strip(std::string("Camera: ") + board::RideCamera::nameOf(settings.camera), side, remark, 20, 320, 1 - rise(cameraSince_, 2, 2.5));
+        else if (duet.on && m && m->chair && (ride.skip > 0 || duet.mine.holds || duet.theirs.holds)) strip("Both hold " + bothKeys("cross", settings.keys[int(Action::Jump)].c_str()) + " to skip" + holders(), side, remark, 20, 320, duet.mine.holds || duet.theirs.holds ? 1 : ride.skip);
         else if (ride.skip > 0) strip(key("cross", settings.keys[int(Action::Jump)].c_str()) + " skip to top", side, remark, 20, 320, ride.skip);
         else if (ride.noteStrength > 0 && !ride.note.empty() && !down) strip(note(ride), side, remark, 20, 320, ride.noteStrength);
         else if (together_ && friends_.newsStrength > 0 && !friends_.news.empty()) strip(friends_.news, side, remark, 20, 320, friends_.newsStrength);
@@ -1132,7 +1228,18 @@ private:
         else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7 && !ride.state->rising) drawFall(ride);
 
+        duet.mine.foot = 700 / 4;
         if (!radio_.saying()) return;
+        if (seam() && duet.theirs.rides) {
+            if (friends_.stacked && friends_.half == 1 && !friends_.whole) return;  // the lower half has it
+            // Both halves draw all of it, each at its own side of the seam, and what is outside their picture is cut off.
+            const bool middle = friends_.stacked || friends_.whole;
+            double clear = 700;
+            for (const Row& a : written_) if (a.y > 360 && (middle || (friends_.half == 1 ? a.x + a.w > w - 310 : a.x < 310))) clear = std::min(clear, a.y - 12);
+            duet.mine.foot = int(std::max(400.0, clear) / 4);
+            drawSpeech(radio_, true, 4.0 * (duet.theirs.foot && !middle ? std::min(duet.mine.foot, duet.theirs.foot) : duet.mine.foot), true);
+            return;
+        }
         // Last, to stand on top of a card that has the bottom of the picture.
         double foot = 700;
         for (const Row& a : written_) if (a.y > 360 && a.x < 24 + 118 + 14 + 330) foot = std::min(foot, a.y - 12);
@@ -2125,8 +2232,10 @@ private:
             const auto key = [&](uint32_t what) { return (in.pressed & what) || std::any_of(in.keys.begin(), in.keys.end(), [&](const std::string& k) { return (meaning(k) & what) != 0; }); };
             const bool first = tale_.scene()->when == board::Scene::Before;
             if (const board::MissionView* m = mission(ride)) tale_.cue = m->cue;
-            tale_.update(dt);
-            if (since_ > 0.25 && (key(Circle) || (in.pressed & Options))) tale_.stop();
+            if (duet.on) tellTogether(in, since_ > 0.25 && (key(Cross) || (in.click && !friends_.half) || pulled), since_ > 0.25 && key(Circle), dt);
+            else tale_.update(dt);
+            if (duet.on) {}
+            else if (since_ > 0.25 && (key(Circle) || (in.pressed & Options))) tale_.stop();
             else if (since_ > 0.25 && (key(Cross) || in.click || pulled)) tale_.press();
             if (!tale_.on()) { if (first) { ready(); riding_ = 4.5; } else show(Ride); }  // and after the last one comes the card
             return out;
@@ -2256,17 +2365,17 @@ private:
     }
 
     // Somebody's words, with their face beside them. `small` is for a ride: in the corner, clear of the rider, and it goes by itself.
-    void drawSpeech(const board::ScenePlayer& p, bool small, double foot = 690) {
+    void drawSpeech(const board::ScenePlayer& p, bool small, double foot = 690, bool across = false) {
         const board::Scene::Beat& b = *p.saying();
         const board::Speaker* who = board::scenes().speaker(b.who);
         if (!who) return;
         const bool right = p.onRight() && !small;
-        const Talk t = talk(small, c_.width);
+        const Talk t = across ? seamTalk : talk(small, c_.width);
         const double in = rise(p.here(), 0, 0.22), face = t.face, size = t.size, wide = t.wide;
-        const auto lines = speechLines(b.words, small, c_.width);
-        double tall = small ? 104 : 172;
+        const auto lines = across ? seamLines(b.words) : speechLines(b.words, small, c_.width);
+        double tall = across ? 118 : small ? 104 : 172;
         if (c_.width < upright) tall = std::max(tall, (small ? 31 : 48) + size * (small ? 1.35 : 1.5) + size * 1.36 * double(lines.size() - 1) + (small ? 18 : 44));  // a narrow box grows with what is said
-        const double all = face + 14 + wide, left = small ? 24 : (c_.width - all) / 2, slide = (1 - in) * (right ? 40 : -40);
+        const double all = face + 14 + wide, left = across ? (friends_.stacked || friends_.whole ? c_.width / 2 : friends_.half == 1 ? c_.width : 0) - all / 2 : small ? 24 : (c_.width - all) / 2, slide = (1 - in) * (right ? 40 : -40);
         const double fx = (right ? left + wide + 14 : left) + slide, fy = foot - face, bx = right ? left : left + face + 14, by = foot - tall;
         const Color name = who->scarf >= 0 ? dyeOf(who->scarf) : ink;
         sheet(bx, by, wide, tall, in);
@@ -2282,6 +2391,8 @@ private:
         }
         const double tx = bx + (small ? 20 : 34), top = by + (small ? 31 : 48);
         c_.text(ui::Title, b.who, tx, top, small ? 25 : 38, fade(name, in));
+        // A lesson that only one of the two is having.
+        if (across && toOne(p) && !(follows_ ? duet.mine.same : duet.theirs.same)) c_.text(Body, std::string("to Player ") + ((follows_ > 0) == (friends_.half == 1) ? "2" : "1"), tx + Canvas::textWidth(ui::Title, b.who, 25) + 12, top, 17, fade(wash, in));
         // Broken into lines as a whole, so that no word jumps to the next line while it is being written.
         size_t left_ = p.letters();
         double y = top + size * (small ? 1.35 : 1.5);
@@ -2293,16 +2404,21 @@ private:
             y += size * 1.36;
         }
         if (small) { written_.push_back({left, fy, all, face}); return; }
-        if (p.written()) rich(layout(key("cross", "Enter") + (p.last() && p.scene()->when == board::Scene::Before ? " drop in" : ""), 17, 200), bx + wide - 30, by + tall - 20 + 2 * std::sin(clock_ * 5), 17, wash, Align::Right);
+        if (duet.on && !duet.mine.alone) {
+            const int done = int(duet.mine.line > p.at()) + int(duet.theirs.line > p.at());
+            if (p.written()) rich(layout(bothKeys("cross", "Enter") + (done ? "    " + std::to_string(done) + " of 2" : ""), 17, 260), bx + wide - 30, by + tall - 20 + 2 * std::sin(clock_ * 5), 17, wash, Align::Right);
+        } else if (p.written()) rich(layout(key("cross", "Enter") + (p.last() && p.scene()->when == board::Scene::Before ? " drop in" : ""), 17, 200), bx + wide - 30, by + tall - 20 + 2 * std::sin(clock_ * 5), 17, wash, Align::Right);
     }
 public:
     // How the words of a scene fall into lines. More than speechRoom() of them don't fit, which tests/test_scenes.cpp checks.
     static std::vector<std::string> speechLines(const std::string& words, bool small, double width = 1280) { const Talk t = talk(small, width); return Canvas::wrap(Body, words, t.size, t.wide - (small ? 38 : 68)); }
+    static std::vector<std::string> seamLines(const std::string& words) { return Canvas::wrap(Body, words, seamTalk.size, seamTalk.wide - 38); }
     static int speechRoom(bool small) { return small ? 2 : 3; }
 private:
     // The box and the face beside it. Half a screen has less room, so there both are smaller and closer to its edges.
     // A window that stands on end, as a film for a phone has it, has least of all.
     struct Talk { double face, size, wide; };
+    static constexpr Talk seamTalk{130, 22, 480};  // across both halves of a screen
     static constexpr double upright = 500;
     static Talk talk(bool small, double width) { if (width < upright) return small ? Talk{88, 17, width - 2 * 24 - 88 - 14} : Talk{92, 18, width - 2 * 20 - 92 - 14}; return small ? Talk{118, 18, 330} : width < 1000 ? Talk{130, 20, width - 2 * 20 - 130 - 14} : Talk{206, 25, std::min(width - 2 * 48 - 206 - 14, 800.0)}; }
     void drawScene() {
@@ -2316,8 +2432,12 @@ private:
             c_.text(ui::Title, tale_.title(), w / 2, 190, size, fade(ink, show), Align::Centre);
             c_.line(StrokeFull, {w / 2 - wide * 0.52, 216}, {w / 2 - wide * 0.52 + 1.04 * wide * show, 216}, 18, fade(rust, show), 0, std::max(0.05, show));
         }
-        if (tale_.saying()) drawSpeech(tale_, false);
-        rich(layout(key("circle", "Escape") + " skip", 15, 200), w - 40, 25, 15, fade(wash, 0.9 * in), Align::Right);
+        if (tale_.saying() && !waiting()) drawSpeech(tale_, false);
+        if (duet.on && !duet.mine.alone) {
+            const std::string other = friends_.half == 1 ? "Player 2" : friends_.half == 2 ? "Player 1" : friends_.here.empty() ? "your friend" : friends_.here[0].name;
+            if (waiting() && waited_ > 0.7) c_.text(Body, "Waiting for " + other, w / 2, 640, 22, fade(ink, 0.9 * in), Align::Centre);
+            else if (joined_) rich(layout("Both hold " + bothKeys("circle", "Escape") + " to skip" + holders(), 15, 420), w - 40, 25, 15, fade(duet.mine.holds || duet.theirs.holds ? rust : wash, 0.9 * in), Align::Right);
+        } else rich(layout((duet.on ? "Hold " : "") + key("circle", "Escape") + (duet.on ? " to skip" : " skip"), 15, 200), w - 40, 25, 15, fade(wash, 0.9 * in), Align::Right);
         if (tale_.cover() > 0 && tale_.black()) c_.sprite(Solid, 0, 0, w, 720, fade(dark, tale_.cover()));
     }
 

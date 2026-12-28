@@ -1,6 +1,6 @@
 // Walks the built page through its menus and rides, and saves pictures of what the HUD shows.
 // Usage: NODE_PATH=$(npm root -g) node ui_page.mjs <board-feel.html> <picture folder> [name ...]
-// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
+// With names, only those are done: film (for a page built with one), map, notice, menus, newcomer, friend, ghost, friends, halves, shared, moments, falls, missions, campaign, lessons, getup, hop, sizes, or a ride below.
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -478,6 +478,21 @@ if (asked('halves')) for (const [width, height] of [[800, 900], [1600, 450]]) fo
   await press(page, 'Escape', 20); await down(page, 1); await press(page, 'Enter', 40); await shot(page, 'settings' + size);
   await press(page, 'Escape', 20); await press(page, 'Escape', 20);
   if (half === 1) { await press(page, 'Escape', 30); await down(page, 4); await press(page, 'Enter', 60); await shot(page, 'map' + size); }
+  await page.close();
+}
+
+// Two players in a mission: the talk over the ride across both halves, and a scene that has the whole screen.
+if (asked('shared')) {
+  for (const [width, height] of [[800, 900], [1600, 450]]) for (const half of [1, 2]) {
+    const page = await open({ width, height, hash: `&mission=8&friends=1&half=${half}`, saved: `met=1\nstacked=${width > height ? 1 : 0}\n` });
+    if (half === 2) { await step(page, 40); await press(page, 'Enter', 40); await press(page, 'Enter', 1); }
+    await step(page, 100); await shot(page, `talk-half${half}-${width}x${height}`);
+    await page.close();
+  }
+  const page = await open({ width: 1600, height: 900, hash: '&mission=9&scene=before&friends=1&half=1' });
+  await step(page, 420);
+  await page.evaluate(() => { rig.pad({ press: [1] }); rig.step(60); });
+  await shot(page, 'scene-whole');
   await page.close();
 }
 

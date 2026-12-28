@@ -394,6 +394,7 @@ public:
     }
     int cue = 0;             // how far the mission is with what a live scene shows
     const Scene* scene() const { return scene_; }
+    int at() const { return int(at_); }  // which of its beats is on
 
     // The player wants to go on: first the rest of the words, then what comes next.
     void press() {
