@@ -83,10 +83,12 @@ namespace clipwindows
 	public:
 		~Encoder() { close(); }
 
-		bool open(clips::Size InSize, bool bAllowHardware)
+		/** Most is how many pictures a second it may be, if it could do more. */
+		bool open(clips::Size InSize, bool bAllowHardware, int InMost)
 		{
 			close();
 			Size = InSize;
+			Most = InMost;
 			return (bAllowHardware && find(true)) || find(false);
 		}
 		bool isHardware() const { return Events != nullptr; }
@@ -221,7 +223,8 @@ namespace clipwindows
 			return Type;
 		}
 		/** Pictures a second. Without a chip for it the processor does the work, so it gets half as many. */
-		int getFps() const { return Events ? 60 : 30; }
+		int getFps() const { return getFps(Most); }
+		int getFps(int IfMost) const { return std::min(IfMost, Events ? 60 : 30); }
 
 	private:
 		static UINT32 bitrate(clips::Size Of, int Fps) { return static_cast<UINT32>(Of.width * double(Of.height) * Fps * (Fps > 30 ? 0.14 : 0.2)); } // 12 million a second for 1600 x 900
@@ -284,7 +287,7 @@ namespace clipwindows
 			{
 				return false;
 			}
-			const int Fps = bHardware ? 60 : 30;
+			const int Fps = getFps();
 			ComPtr<ICodecAPI> Codec;
 			if (SUCCEEDED(Transform.As(&Codec))) // wishes, and each encoder knows only some of them
 			{
@@ -389,7 +392,7 @@ namespace clipwindows
 		ComPtr<IMFMediaEventGenerator> Events; // only a hardware one has these
 		clips::Size Size;
 		std::wstring Name;
-		int Wanted = 0, Inside = 0;
+		int Wanted = 0, Inside = 0, Most = 60;
 	};
 
 	/** Everything that goes into one file. */
@@ -579,6 +582,8 @@ namespace clipwindows
 		}
 		/** How much is kept. */
 		void setKeep(clips::Time Long) { Keep = Long; }
+		/** The most pictures a second it may ask for. A change begins afresh with the next picture. */
+		void setMost(int Pictures) { Most = Pictures; }
 		/** How many pictures a second it would like. 0 before the first one, and -1 if this computer can't do it. */
 		int getFps() const { return Fps; }
 		/** What does the work, once there have been pictures. */
@@ -689,12 +694,13 @@ namespace clipwindows
 			{
 				return; // a window as good as closed
 			}
-			if (Wanted.width != Size.width || Wanted.height != Size.height)
+			const int Limit = Most;
+			if (Wanted.width != Size.width || Wanted.height != Size.height || Coder.getFps(Limit) != Coder.getFps())
 			{
 				Size = Wanted;
 				Seen.clear();
 				Header.clear();
-				if (!Coder.open(Size, bHardware))
+				if (!Coder.open(Size, bHardware, Limit))
 				{
 					Fps = -1;
 					return;
@@ -794,7 +800,7 @@ namespace clipwindows
 		int Waiting = 0; // pictures among them
 		bool bStop = false;
 		std::wstring Name;
-		std::atomic<int> Fps{0};
+		std::atomic<int> Fps{0}, Most{60};
 		std::atomic<clips::Time> Keep{30 * clips::second};
 
 		// Only the worker touches these.

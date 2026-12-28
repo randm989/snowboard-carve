@@ -19,8 +19,8 @@ public:
 
 	/** False where this can't be done: not on Windows, or no encoder. */
 	bool IsPossible() const;
-	/** Once a frame. Seconds are what the player wants kept, 0 for nothing. Another hill begins afresh. */
-	void Follow(bool bRiding, int32 Seconds, int32 Hill, FAudioDevice* Device, double DeltaSeconds);
+	/** Once a frame. Seconds are what the player wants kept, 0 for nothing. Another hill begins afresh. bShared: two halves record on one graphics card. */
+	void Follow(bool bRiding, int32 Seconds, int32 Hill, bool bShared, FAudioDevice* Device, double DeltaSeconds);
 	/** The button. The file is named after the level. */
 	void Save(const FString& Level);
 	/** What to tell the player about it, and how strongly. */

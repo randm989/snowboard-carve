@@ -716,6 +716,7 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 - A clip saved from the pause menu must not be half a minute of pause menu. So clips have a clock of their own, which stands still in menus.
 - Sound arrives in blocks whose times wobble by some milliseconds. Placed by those times they crackle, so they are laid end to end and only moved when they are clearly off.
+- Riding alone it costs next to nothing. In a split screen two recorders share one graphics chip, and both halves lost about a tenth of their speed. So there each records 30 pictures a second in place of 60.
 
 ## A park where you have to turn (28 December)
 

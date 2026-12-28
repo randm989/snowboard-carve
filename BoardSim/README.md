@@ -179,7 +179,7 @@ No groomed run should go on for much longer than ten seconds without something s
 Create on a PlayStation controller, View on an Xbox one or G saves the last 30 seconds as a video in `Videos\Heelside\Clips`, sound included. Settings, Graphics, Clips makes that 15 or 60 seconds, or turns it off. It works during a ride, after a fall and from the pause menu; menus are not in the video.
 
 - `core/Clips.h` decides which encoded pictures are kept, lines the sound up with them and turns the picture into a video's colours. `core/GameUi.h` has the button and the setting. Tests: `test_clips`.
-- `Source/SnowboardCarve/ClipWindows.h` encodes on the graphics chip's own video encoder, through Media Foundation, and writes the .mp4. Without such a chip the processor does it at 30 pictures a second. GitHub runs it on a real Windows (`.github/clip-check.cpp`) and looks at the file (`clip-look.py`).
+- `Source/SnowboardCarve/ClipWindows.h` encodes on the graphics chip's own video encoder, through Media Foundation, and writes the .mp4. Without such a chip the processor does it at 30 pictures a second, and in a split screen each half records at 30. GitHub runs it on a real Windows (`.github/clip-check.cpp`) and looks at the file (`clip-look.py`).
 - `RideClips.cpp` copies the window's finished picture off the graphics card without waiting for it. `ride.Clips=0` stops that, `Measure.bat` measures what it costs, and `-saveclip=20` presses the button by itself after 20 seconds.
 - A clip is the ride as the player saw it. For another camera or slow motion, film the kept ride instead (`Film/README.md`).
 

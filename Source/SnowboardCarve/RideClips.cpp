@@ -46,6 +46,7 @@ namespace clipwindows
 		void clear() {}
 		void save(std::wstring, std::function<void(double)> Told) { Told(-1.0); }
 		void setKeep(clips::Time) {}
+		void setMost(int) {}
 		int getFps() const { return -1; }
 		std::wstring getName() { return {}; }
 	};
@@ -262,7 +263,7 @@ void FRideClips::Say(const FString& Words)
 	LineLeft = Shown;
 }
 
-void FRideClips::Follow(bool bRiding, int32 InSeconds, int32 InHill, FAudioDevice* Device, double DeltaSeconds)
+void FRideClips::Follow(bool bRiding, int32 InSeconds, int32 InHill, bool bShared, FAudioDevice* Device, double DeltaSeconds)
 {
 	LineLeft = FMath::Max(0.0, LineLeft - DeltaSeconds);
 	if (!Tape)
@@ -275,6 +276,7 @@ void FRideClips::Follow(bool bRiding, int32 InSeconds, int32 InHill, FAudioDevic
 		Say(Told > 0.0 ? FString::Printf(TEXT("Saved the last %d seconds"), Long) : Told < 0.0 ? FString(TEXT("Couldn't save the clip")) : FString(TEXT("Nothing to save yet")));
 		UE_LOG(LogTemp, Display, TEXT("Clip: %s (%s, %d pictures a second)"), *Line, WCHAR_TO_TCHAR(Tape->Recorder.getName().c_str()), Tape->Recorder.getFps());
 	}
+	Tape->Recorder.setMost(bShared ? 30 : 60); // two at 60 cost a split screen about a tenth of its speed
 	const int32 Wanted = CVarClips.GetValueOnGameThread() > 0 ? InSeconds : 0;
 	if (InHill != Hill || Wanted != Seconds)
 	{

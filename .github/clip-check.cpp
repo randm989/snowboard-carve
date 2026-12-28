@@ -22,6 +22,8 @@ int main(int Count, char** Words)
 		const auto Now = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - Began).count(); };
 		int64_t Heard = 0;
 		int Pictures = 0;
+		bool bSlowed = false;
+		Recorder.setMost(15); // as in a split screen, which then ends
 		std::vector<float> Tone(1024 * 2);
 		while (Now() < Runs)
 		{
@@ -60,12 +62,22 @@ int main(int Count, char** Words)
 				std::printf("No encoder here\n");
 				return 1;
 			}
+			bSlowed = bSlowed || Fps == 15;
+			if (At > 2.0)
+			{
+				Recorder.setMost(60);
+			}
 			while (Now() < At + 1.0 / std::max(Fps, 1))
 			{
 				Sleep(1);
 			}
 		}
 		std::printf("%ls, %d a second asked for, %.1f given\n", Recorder.getName().c_str(), Recorder.getFps(), Pictures / Runs);
+		if (!bSlowed || Recorder.getFps() < 30)
+		{
+			std::printf("It doesn't keep to the most pictures it may take\n");
+			return 1;
+		}
 		std::atomic<bool> bTold{false};
 		const double Asking = Now();
 		Recorder.save(File, [&](double Seconds) { Said = Seconds; bTold = true; });

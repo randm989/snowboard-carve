@@ -651,7 +651,7 @@ void ARiderPawn::TendClips(double DeltaSeconds)
 	if (Clips)
 	{
 		// Scenes belong to the ride, menus and the opening film don't.
-		Clips->Follow(!Ui.paused() || Ui.telling(), Ui.settings.clip, CourseNumber, GetWorld()->GetAudioDeviceRaw(), DeltaSeconds);
+		Clips->Follow(!Ui.paused() || Ui.telling(), Ui.settings.clip, CourseNumber, GetHalf() > 0, GetWorld()->GetAudioDeviceRaw(), DeltaSeconds);
 		Ui.canClip = Clips->IsPossible();
 	}
 }
