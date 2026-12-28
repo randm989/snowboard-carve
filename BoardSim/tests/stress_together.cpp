@@ -53,7 +53,7 @@ static void party(unsigned seed, double minutes) {
         if (at == seen[size_t(i)] || at.second == 0) return;
         seen[size_t(i)] = at;
         const uint64_t h = a.digest();
-        const auto s = snows.emplace(std::make_tuple(a.with.people()[0].name + "/" + std::to_string(a.with.people()[0].id), at.first, at.second), h);
+        const auto s = snows.emplace(std::make_tuple(std::to_string(a.with.session()) + "/" + std::to_string(a.with.people()[0].id), at.first, at.second), h);
         ++checks;
         if (s.first->second != h && ++differ < 4) std::printf("      %.0f s: machine %d has other snow after number %u of hill %u\n", now - 1000, i, at.second, at.first);
     };
@@ -87,7 +87,7 @@ static void party(unsigned seed, double minutes) {
                 ++crashes;
             } else if (what == 2) { air.cut[uint64_t(i + 1)] = true; back[size_t(i)] = now + 1 + any(40); ++cuts; }
             else if (what < 6) { a.paused = true; back[size_t(i)] = now + 1 + any(30); ++menus; }
-            else if (what < 10 && a.with.together() && a.course) {
+            else if (what < 10 && a.with.together() && !a.with.people().empty() && a.course) {
                 const auto& people = a.with.people();
                 visits += a.visit(people[size_t(any(int(people.size())))].id);
             }
@@ -108,9 +108,8 @@ static void party(unsigned seed, double minutes) {
     run(60);
     if (!find()) open(0);
     Machine& host = *all[at_];
-    for (size_t i = 0; i < size_t(count); ++i) if (i != at_ && all[i]->with.stage() == Together::Hosting) all[i]->with.leave();  // two groups had come of it
     if (host.number != mountain) { host.go(mountain); host.with.choose(mountain, *host.course); }
-    for (int i = 0; i < 60; ++i) { run(1); for (int j = 0; j < count; ++j) if (all[size_t(j)]->with.stage() == Together::Alone) join(j); }
+    for (int i = 0; i < 60; ++i) { run(1); for (size_t j = 0; j < size_t(count); ++j) if (j != at_ && all[j]->with.stage() == Together::Hosting) all[j]->with.leave(); /* two groups had come of it, and somebody else may host the other one next */ for (int j = 0; j < count; ++j) if (all[size_t(j)]->with.stage() == Together::Alone) join(j); }
     for (auto& a : all) a->most = 0;
     bool still = false;
     for (int i = 0; i < 40 && !still; ++i) {

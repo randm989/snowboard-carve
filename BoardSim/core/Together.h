@@ -57,6 +57,7 @@ public:
     const std::vector<Near>& nearby() const { return near_; }
     // The host's address, for a guest or somebody who joins, or 0.
     uint64_t hostAddress() const { return guest() && !peers_.empty() ? peers_.begin()->first : 0; }
+    uint32_t session() const { return self_; }  // the same for all in it, whoever hosts
     bool moving() const { return moving_; }  // the host has gone, and the next one is being found
     double trip() const { return stage_ == Joined && !peers_.empty() ? peers_.begin()->second.wire.trip() : 0; }
 
@@ -119,6 +120,7 @@ public:
         stage_ = Joining;
         name_ = clean(name);
         started_ = now;
+        next_ = 1;
         Peer& p = peers_[address];
         p.visit = unlikely(now, address);
         p.heard = now;
@@ -126,7 +128,7 @@ public:
     // One guest goes, and the others are told.
     void part(uint64_t address) { if (stage_ == Hosting) lose(address, " called it a day"); }
     void leave() {
-        if (link_) for (auto& p : peers_) { for (int i = 0; i < 3; ++i) link_->send(p.first, head(Bye, p.second.visit)); link_->drop(p.first); }
+        if (link_) for (auto& p : peers_) { Bytes bye = head(Bye, p.second.visit); bye.push_back(stage_ == Hosting); for (int i = 0; i < 3; ++i) link_->send(p.first, bye); link_->drop(p.first); }  // a host who goes says so, as others only turn somebody away
         link_ = nullptr;
         stage_ = Alone;
         peers_.clear();
@@ -379,7 +381,6 @@ private:
         heirs_.clear();
         asking_.clear();
         newest_ = 0;
-        next_ = me_;
         asked_ = now_ - 9;
         if (snow_) snow_->inherit(uint8_t(gone));
         if (expected_.empty()) end(why_); else say("You're hosting now");
@@ -572,8 +573,8 @@ private:
         } else if (kind == Bye) {
             if (stage_ == Hosting) lose(from, " called it a day");
             else if (moving_) next();
-            else if (stage_ == Joined) pass("The host called it a day", true);
-            else end("The host called it a day");
+            else if (r.get(1) == 1) { if (stage_ == Joined) pass("The host called it a day", true); else end("The host called it a day"); }
+            else end("Lost connection to the host");
         } else if (kind == Data && known->second.in) {
             known->second.heard = now_;
             std::vector<Bytes> soon, sure;
@@ -638,7 +639,7 @@ private:
             for (const Person& p : now) if (!first && !in(people_, p.id)) words = p.name + " joined";
             if (!first && now.front().id != people_.front().id) words = now.front().name + " is hosting now";
             people_ = std::move(now);
-            for (const Person& p : people_) company.dye(p.id, p.color);
+            for (const Person& p : people_) { company.dye(p.id, p.color); next_ = std::max(next_, p.id + 1); }  // whoever hosts next gives nobody a number that was somebody else's
             if (first && !people_.empty()) words = "Riding with " + people_.front().name;
             if (!words.empty()) say(words);
             return true;

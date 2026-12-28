@@ -340,6 +340,10 @@ public:
             if (ride != (ride_ & 0xffff)) out.push_back(ending(ride, uint32_t(r->second.size())));
             ++r;
         }
+        if ((ride_ & 0xffff) < from) {  // they took the start of the ride that is on for all of it, so the rest is another one
+            ride_ = from;
+            sent_ = 0;
+        }
     }
 
     // What came in, in the order it was sent. False for something that makes no sense.
