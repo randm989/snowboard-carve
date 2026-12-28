@@ -190,6 +190,10 @@ void ARiderPawn::ChooseCourse(int32 Number)
 	{
 		return; // the host picks
 	}
+	if (!bAllReady && Session.propose(Number))
+	{
+		return; // everybody is asked first, and MeetFriends goes on from here
+	}
 	Lessons.leave();
 	Missions->leave();
 	Raise(static_cast<board::CourseId>(Number - 1), 1.0);
@@ -284,6 +288,10 @@ void ARiderPawn::ChooseMission(int32 Index)
 	{
 		return; // the host picks
 	}
+	if (!bAllReady && Session.propose(CourseNumber, Index))
+	{
+		return;
+	}
 	Lessons.leave();
 	Missions->choose(Index);
 	Missions->duo = IsTogether() && Session.people().size() == 2;
@@ -301,6 +309,7 @@ void ARiderPawn::ShareMission()
 	board::Together& Session = Together->Session;
 	if (Missions->chosen() && Session.stage() == board::Together::Hosting && Session.people().size() > 2)
 	{
+		TGuardValue<bool> Going(bAllReady, true);
 		ChooseCourse(CourseNumber); // it has room for two
 		Ui.arrive(CourseNumber);
 	}
@@ -516,6 +525,29 @@ void ARiderPawn::MeetFriends()
 			Ui.arrive(CourseNumber);
 		}
 	}
+	if (Session.agreed())
+	{
+		const board::Together::Plan Next = Session.plan();
+		if (Next.errand >= 0 && Session.people().size() != 2)
+		{
+			Session.withdraw(); // a mission has room for two
+		}
+		else
+		{
+			TGuardValue<bool> Going(bAllReady, true);
+			if (Next.errand >= 0)
+			{
+				ChooseMission(Next.errand);
+				Ui.arriveMission(Next.errand);
+			}
+			else
+			{
+				Ui.arrive(Next.number); // first, as it knows where on the mountain they start
+				ChooseCourse(Next.number);
+			}
+			Session.withdraw(); // also when it was the hill they are on
+		}
+	}
 	ShareMission();
 	// A guest's own last ride gets its number from the host a moment after the new start, and may lie right here. Over a slow
 	// connection that moment has passed, and then it waits like all other snow: nothing moves the ground under somebody who rides.
@@ -594,6 +626,12 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 		break;
 	case ui::Commands::Unsplit:
 		Together->EndSplit();
+		break;
+	case ui::Commands::Agree:
+		Together->Session.agree();
+		break;
+	case ui::Commands::Stay:
+		Together->Session.withdraw();
 		break;
 	case ui::Commands::Swap:
 		Together->Split.SwapControls();

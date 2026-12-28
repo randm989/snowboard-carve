@@ -202,6 +202,7 @@ private:
 	TUniquePtr<FRideTogether> Together;
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share
+	bool bAllReady = false;		// everybody has been asked, and now the hill changes
 	uint32 HillTurn = 0;		// the last pick of the host that was followed
 	bool bFilmAhead = false;	// the picture shown while loading is still playing the opening film over this window
 	int32 FramesDrawn = 0;		// counts to 300 at most, until the picture shown while loading is told to go

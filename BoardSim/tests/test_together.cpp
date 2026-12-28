@@ -83,8 +83,8 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     CHECK(back.strength() > 0.9 && !back.guessing() && length(back.state().pos - ben.sim.s.pos) < 10 + 6 * w.delay * 10, "and is back at once after it, %.1f m behind where they are", length(back.state().pos - ben.sim.s.pos));
     // Cleo's connection is cut for long enough to be given up, in the middle of a ride, and Cleo comes back.
     air.cut[3] = true;
-    run(30);
-    CHECK(host.with.people().size() == 3 && !cleo.with.together(), "whoever loses the connection is let go on both sides");
+    run(60);  // Cleo's game looks for the others and waits for them before it gives up
+    CHECK(host.with.stage() == Together::Hosting && host.with.people().size() == 3 && ben.with.people().size() == 3 && !cleo.with.together(), "whoever loses the connection is let go on both sides");
     const Vec3 was = host.sim.s.pos;
     air.cut[3] = false;
     cleo.with.join(*links[2], 1, names[2], now);
@@ -109,8 +109,11 @@ static void pretend(const Weather& w, unsigned luck = 0) {
     run(2);
     CHECK(host.with.people().size() == 3 && ben.with.people().size() == 3 && ben.with.note == "Dov x headed out", "somebody leaves, and the others are told");
     host.with.leave();
-    run(2);
-    CHECK(ben.with.stage() == Together::Alone && ben.with.note == "The host called it a day", "when the host leaves, all are on their own again");
+    run(10);
+    CHECK(!host.with.together() && ben.with.stage() == Together::Hosting && cleo.with.stage() == Together::Joined && ben.with.people().size() == 2 && cleo.with.people().size() == 2, "when the host leaves, the next one hosts the others");
+    ben.with.leave();
+    run(10);
+    CHECK(!ben.with.together() && cleo.with.stage() == Together::Alone, "and the last one is alone again");
 }
 
 // Everybody has room of their own where they are put.

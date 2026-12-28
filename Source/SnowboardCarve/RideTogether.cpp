@@ -66,6 +66,10 @@ void FRideTogether::Update(bool bAtFriends, bool bStacked)
 		UpdateSteam(bAtFriends);
 	}
 	Session.step(FPlatformTime::Seconds());
+	if (Split.GetHalf() != 2 && Session.hostAddress() != 0)
+	{
+		FarHost = Session.hostAddress(); // somebody else may host now
+	}
 	ShowPeople();
 	Log();
 }
@@ -252,6 +256,9 @@ void FRideTogether::ShowPeople()
 	View.homely = bHomely;
 	View.here.clear();
 	View.color = Session.color();
+	View.asks = Session.asks();
+	const board::Together::Plan& Next = Session.plan();
+	View.plan = {Next.number, Next.errand, Next.ready, Next.all, Next.said, FPlatformTime::Seconds() - Next.since};
 	for (const board::Together::Person& Each : Session.people())
 	{
 		if (Each.id != Session.me())

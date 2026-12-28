@@ -178,6 +178,37 @@ int main() {
     const auto widest = [&](double aspect) { double x = 0; for (const ui::Vertex& v : menu.draw(view, aspect)) x = std::max(x, double(v.x)); return x; };
     CHECK(widest(8.0 / 9) <= 640.5, "a menu keeps inside half a screen (%.0f of 640)", widest(8.0 / 9));
     CHECK(RideCamera::lens(50.5, 16.0 / 9) > 50.49 && RideCamera::lens(50.5, 16.0 / 9) < 50.51 && RideCamera::lens(50.5, 8.0 / 9) > 55 && RideCamera::lens(50.5, 32.0 / 9) < 40, "and the lens suits the shape");
+    // ---------- on to another hill ----------
+    const int other = int(CourseId::TreeRun) + 1;
+    friends = {};
+    friends.ready = true;
+    friends.stage = ui::FriendsView::Joined;
+    friends.here = {{1, "Ada"}, {2, "Ben"}};
+    friends.plan = {other, -1, 1, 3, false, 5};
+    fresh();
+    const auto choose = [&](const char* words) { step(ui::Options); return pick(words) ? step(ui::Cross).friends : -1; };
+    CHECK(choose("Ready for Tree Run") == ui::Commands::Agree && !menu.paused(), "a guest finds the host's plan in the pause menu too");
+    CHECK(step(ui::Triangle).friends == ui::Commands::Agree && !menu.paused(), "and says they are ready with one button, on the way down");
+    friends.plan.said = true;
+    CHECK(step(ui::Triangle).friends == ui::Commands::NoChange && choose("Ready for Tree Run") == -1, "once is enough");
+    friends.stage = ui::FriendsView::Hosting;
+    friends.plan = {};
+    friends.asks = true;
+    fresh();
+    view.finish = 30;
+    for (int i = 0; i < 90; ++i) step();
+    did = step(ui::Triangle);
+    CHECK(did.course > 0 && did.course != 1 && menu.course() == 1, "a host with friends picks the next hill and stays on this one");
+    friends.plan = {other, -1, 1, 3, true, 5};
+    did = step(ui::Triangle);
+    CHECK(did.course == 0 && did.friends == ui::Commands::NoChange, "while they wait the button picks nothing else");
+    friends.plan.age = 20;
+    CHECK(step(ui::Triangle).friends == ui::Commands::Agree, "after a while it goes without waiting");
+    view.finish = 0;
+    CHECK(choose("Go to Tree Run now") == ui::Commands::Agree && choose("Stay on this run") == ui::Commands::Stay, "the pause menu can do either at any time");
+    menu.arrive(other);
+    CHECK(menu.course() == other && !menu.paused(), "and then the hill is there");
+
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
     return failed ? 1 : 0;
 }

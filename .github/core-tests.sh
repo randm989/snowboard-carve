@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compiles and runs every test in BoardSim/tests, from the repository root. A test that fails is run once more
 # on its own, because a few of them measure time and a busy machine can spoil that.
+# The first time has more minutes, as the longest one shares the machine with three others and would else be stopped and start over.
 set -u
 out=$(mktemp -d)
 export out
@@ -10,7 +11,7 @@ one() {
 		echo "::error file=$1::does not compile"
 		cat "$out/$name.build"
 		touch "$out/$name.bad"
-	elif timeout 900 "$out/$name" >"$out/$name.log" 2>&1; then
+	elif timeout 1500 "$out/$name" >"$out/$name.log" 2>&1; then
 		echo "pass  $name"
 	else
 		touch "$out/$name.again"
@@ -18,7 +19,7 @@ one() {
 }
 export -f one
 # The slowest go first, so that none of them is left running alone at the end.
-slow='test_(together|camera|joints|friends|pose|riders)'
+slow='test_(together|handover|camera|joints|friends|pose|riders)'
 { ls BoardSim/tests/test_*.cpp | grep -E "$slow"; ls BoardSim/tests/test_*.cpp | grep -vE "$slow"; } | xargs -P"$(nproc)" -I{} bash -c 'one {}'
 for again in "$out"/*.again; do
 	[ -e "$again" ] || continue
