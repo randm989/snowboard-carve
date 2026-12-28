@@ -39,6 +39,8 @@ private:
 	static constexpr int32 Xbox = 16; // and up; below are PlayStation ones
 	bool IsGameInFront() const;
 	void ReadXbox(double DeltaSeconds);
+	/** Time to look for one that is missing. */
+	bool IsLookDue(double DeltaSeconds);
 
 	struct FDevice;
 	TUniquePtr<FDevice> Device;

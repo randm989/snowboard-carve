@@ -68,7 +68,9 @@ private:
 	FProcHandle Other;
 	UE::Tasks::TTask<TArray<int32>> Looking; // for controllers
 	TArray<int32> Pads;
-	double LookedAt = -100.0, AskedAt = -100.0, WholeAt = -100.0;
+	double AskedAt = -100.0, WholeAt = -100.0;
+	double ArrangedAt = 0.0, LayTook = 0.0, WholeChangedAt = 0.0; // for the log
+	uint32 WholeWas = 0;
 	uint32 Swaps = 0;
 	int32 Half = 0;
 	bool bShown = false, bSwapped = false, bCounted = false; // the controllers, that is

@@ -192,11 +192,24 @@ TArray<int32> FDualSensePad::List()
 	return All;
 }
 
+bool FDualSensePad::IsLookDue(double DeltaSeconds)
+{
+	static pairwindows::Lookout Lookout;
+	const bool bJustChosen = Wait == 0.0;
+	Wait -= DeltaSeconds;
+	if (Wait > 0.0)
+	{
+		return false;
+	}
+	Wait = 2.0;
+	const bool bDue = Lookout.due(FPlatformTime::Seconds());
+	return bDue || bJustChosen;
+}
+
 void FDualSensePad::ReadXbox(double DeltaSeconds)
 {
-	Wait -= DeltaSeconds;
 	pairwindows::Pad Now;
-	if (!bXbox && Wait > 0.0)
+	if (!bXbox && !IsLookDue(DeltaSeconds))
 	{
 		return; // asking after one that is not there takes Windows long
 	}
@@ -205,7 +218,6 @@ void FDualSensePad::ReadXbox(double DeltaSeconds)
 	bXbox = pairwindows::readPad(Which - Xbox, Now);
 	if (!bXbox)
 	{
-		Wait = 2.0;
 		return;
 	}
 	if (!IsGameInFront())
@@ -242,12 +254,10 @@ void FDualSensePad::Read(double DeltaSeconds)
 	}
 	if (!Device)
 	{
-		Wait -= DeltaSeconds;
-		if (Wait > 0.0)
+		if (!IsLookDue(DeltaSeconds))
 		{
 			return;
 		}
-		Wait = 2.0;
 		bool bOlder = false;
 		int32 Skipped = 0;
 		const HANDLE File = FDevice::Open(Which, bOlder, Skipped);

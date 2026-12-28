@@ -66,10 +66,14 @@ static void ears() {
     run(60);
     CHECK(one.gain(Ears::Lift) == 1 && two.gain(Ears::Lift) == 0, "what both hear alike is played once");
     two.hear(Ears::Lift, 0.8);
-    run(60);
+    run(150);
     CHECK(one.gain(Ears::Lift) == 0 && two.gain(Ears::Lift) == 1 && !one.owns(Ears::Lift) && two.owns(Ears::Lift), "by whoever is nearer");
+    int turns = 0;
+    for (int i = 0; i < 600; ++i) { const bool was = one.owns(Ears::Lift); one.hear(Ears::Lift, i / 20 % 2 ? 0.2 : 1.6); run(1); turns += was != one.owns(Ears::Lift); }
+    CHECK(turns >= 1 && turns <= 6, "and changes sides at most every other second, %d times in ten", turns);
+    one.hear(Ears::Lift, 0.1); run(150);
     one.hear(Ears::Lift, 0.85);
-    run(60);
+    run(150);
     CHECK(two.gain(Ears::Lift) == 1, "and stays there while they are about as near");
     talk[0] = talk[1] = 1;
     run(3);

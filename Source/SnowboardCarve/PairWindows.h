@@ -138,6 +138,49 @@ namespace pairwindows
 		}
 	}
 
+	/** Another number once something was plugged in or out. Quick, unlike looking for controllers, which can hold up a whole picture. */
+	inline uint64_t plugged()
+	{
+		RAWINPUTDEVICELIST List[128];
+		UINT Room = 128;
+		const UINT Count = GetRawInputDeviceList(List, &Room, sizeof(RAWINPUTDEVICELIST));
+		uint64_t Sum = 1469598103934665603ull;
+		for (UINT Index = 0; Count != static_cast<UINT>(-1) && Index < Count; ++Index)
+		{
+			Sum = (Sum ^ static_cast<uint64_t>(reinterpret_cast<uintptr_t>(List[Index].hDevice))) * 1099511628211ull;
+		}
+		return Sum;
+	}
+	/** When to look for controllers again: soon after something changed, else only now and then. Asked at most every 2 s. */
+	class Lookout
+	{
+	public:
+		bool due(double Now)
+		{
+			if (Now - Asked < 2.0)
+			{
+				return false;
+			}
+			Asked = Now;
+			const uint64_t Is = plugged();
+			// Twice after a change, as a controller may take a moment before it answers.
+			Again = Is != Was ? 2 : Again;
+			Was = Is;
+			if (Again <= 0 && Now - Looked < 30.0)
+			{
+				return false;
+			}
+			--Again;
+			Looked = Now;
+			return true;
+		}
+
+	private:
+		double Asked = -100.0, Looked = -100.0;
+		uint64_t Was = 0;
+		int Again = 0;
+	};
+
 	/** An Xbox controller, or anything that says it is one. Sticks as Windows gives them, -1..1 with up positive. */
 	struct Pad
 	{

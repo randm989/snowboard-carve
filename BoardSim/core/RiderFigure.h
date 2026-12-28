@@ -506,8 +506,8 @@ inline void thin(board::Shape& mesh, size_t from, double there) {
 }
 // How much of somebody to draw who comes so close to the camera that it is nearly inside them. They go within a step or two of
 // the ride, because anybody who can be looked at for longer than that is seen to have holes.
-inline double beforeLens(const board::State& s, const board::Vec3& eye) {
-    const double t = std::max(0.0, std::min(1.0, (length(s.pos + s.up * 0.9 - eye) - 0.6) / 0.2));
+inline double beforeLens(const board::State& s, const board::Vec3& eye, double reach = 0.6) {
+    const double t = std::max(0.0, std::min(1.0, (length(s.pos + s.up * 0.9 - eye) - reach) / 0.2));
     return t * t * (3 - 2 * t);
 }
 

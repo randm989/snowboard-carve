@@ -22,8 +22,10 @@ struct Set {
     std::unique_ptr<Course> course;
     std::unique_ptr<Riders> riders;
     BoardSim me;
-    Set(const std::string& key, Scene::When when) {
+    Set(const std::string& key, Scene::When when, int seat = -1) {  // seat: of two players
         for (const Mission& m : board::missions()) if (key == m.key) missions.play(m);
+        missions.duo = seat >= 0;
+        missions.seat = std::max(0, seat);
         missions.stand(when);
         LessonStart from = missions.start();
         course = std::make_unique<Course>(from.course);
@@ -93,18 +95,22 @@ static void tell(const Scene& scene, bool aloud) {
 }
 
 // Skips a scene at each of its lines and lets the ride begin, hands off, to see how the camera gets back behind the rider.
-static void hand(const Scene& scene, bool aloud) {
+// With `two` another player stands in the partner's place and sets off as well.
+static void hand(const Scene& scene, bool aloud, bool two = false) {
     int lines = 0;
     for (const Scene::Beat& b : scene.beats) lines += b.what == Scene::Beat::Say;
     for (int at = 1; at <= lines + 1; ++at) {  // one past the last is reading all of it
-        Set set(scene.mission, scene.when);
+        Set set(scene.mission, scene.when, two ? 0 : -1), other(scene.mission, scene.when, two ? 1 : -1);
+        ui::FriendsView friends;
+        if (two) friends.here.push_back({1, "Player 2"});
+        const auto placed = [&] { ui::RideView v = set.view(); if (two) { friends.here[0].seen = true; friends.here[0].head = other.me.s.pos + Vec3{0, 0, ui::GameUi::headUp}; v.friends = &friends; } return v; };
         Snow snow;
         snow.reset(set.me.s.pos);
         RideCamera watch;
         watch.restart(set.me.s, set.me.s.heading, *set.course);
         ScenePlayer p;
         p.start(scene);
-        const auto look = [&] { return p.through({watch.eye, watch.target, watch.overhead, watch.fov, watch.roll}, ui::GameUi::stageOf(set.view())); };
+        const auto look = [&] { return p.through({watch.eye, watch.target, watch.overhead, watch.fov, watch.roll}, ui::GameUi::stageOf(placed())); };
         ScenePlayer::View v = look();
         const Scene::Beat* was = nullptr;
         for (int said = 0, i = 0; p.on() && i < 60 * 300; ++i) {
@@ -125,16 +131,18 @@ static void hand(const Scene& scene, bool aloud) {
                 set.me.step({}, g, *set.course, set.missions.slow() / 120);
                 set.riders->step(set.me.s, set.me.tune, g, snow, 1.0 / 120);
                 set.missions.update(set.me.s, *set.riders, *set.course, 1.0 / 120);
+                if (two) other.me.step({}, other.course->sample(other.me.s.pos.x, other.me.s.pos.y), *other.course, 1.0 / 120);
             }
             watch.update(set.me.s, set.me.s.pos, set.me.s.pos + Vec3{0, 0, 0.9}, *set.course, 1.0 / 60);
             p.update(1.0 / 60);
             const ScenePlayer::View next = look();
             jump = std::max(jump, length(next.eye - v.eye));
             v = next;
-            for (const auto& f : ui::GameUi::stageOf(set.view()).figures) close = std::min(close, length(v.eye - f.pos - Vec3{0, 0, 1}));
+            for (const auto& f : ui::GameUi::stageOf(placed()).figures) close = std::min(close, length(v.eye - f.pos - Vec3{0, 0, 1}));
+            if (two) close = std::min(close, length(v.eye - other.me.s.pos - Vec3{0, 0, 1}));
             if (!set.course->mountain) tree = std::max(tree, watch.blocked(v.eye, v.eye + Vec3{0.01, 0, 0}, *set.course));
         }
-        if (aloud) std::printf("  %s: %.1f s, nobody nearer than %.1f m, at most %.2f m a frame, handed over at %.1f m/s\n", name.c_str(), time, close, jump, length(set.me.s.vel));
+        if (aloud) std::printf(two ? "  %s, two players: %.1f s, nobody nearer than %.1f m, at most %.2f m a frame, handed over at %.1f m/s\n" : "  %s: %.1f s, nobody nearer than %.1f m, at most %.2f m a frame, handed over at %.1f m/s\n", name.c_str(), time, close, jump, length(set.me.s.vel));
         const double held = p.reins();
         p.update(1);
         CHECK(held < 0.5 && p.reins() == 1 && set.me.s.fall == Fall::None && length(set.me.s.vel) > 1, "%s: and is handed over moving, at %.1f m/s", name.c_str(), length(set.me.s.vel));
@@ -156,7 +164,7 @@ int main(int argc, char** argv) {
         wrong = scenes().read(f.path().stem().string(), textOf(f.path()));
         CHECK(wrong.empty(), "%s can be read %s", f.path().filename().string().c_str(), wrong.c_str());
     }
-    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) { tell(s, argc > 1); if (s.when == Scene::Before) hand(s, true); }
+    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) { tell(s, argc > 1); if (s.when == Scene::Before) { hand(s, true); hand(s, true, true); } }
     if (argc > 1) return failed != 0;
 
     CHECK(mistake("scene before\nRook (grin): Hi.").empty(), "a short scene is fine");

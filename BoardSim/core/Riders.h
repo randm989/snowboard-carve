@@ -429,7 +429,8 @@ public:
     // `there` is how much of them to show, 0 to 1.
     void drawGuest(const rider::Animator& body, const rider::Outfit& outfit, const State& s, double sink, const Snow& snow, const Vec3& eye, double there = 1) {
         const size_t from = mesh.vertices.size(), under = cast.vertices.size();
-        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye));
+        // Gone sooner than the hill's own riders: a camera that swings past the other player would show the inside of them.
+        paint(body, outfit, sink, s, length(s.pos - eye), snow, rider::beforeLens(s, eye, 1.1));
         rider::thin(mesh, from, there);
         if (there < 0.5) { cast.vertices.resize(under); cast.indices.resize(under); }  // a live shadow can't thin, so it goes halfway
     }

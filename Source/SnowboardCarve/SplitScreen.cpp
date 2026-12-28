@@ -20,6 +20,7 @@ struct FSplitScreen::FWindows
 {
 	pairwindows::Memory Memory;
 	pairwindows::Was Before;
+	pairwindows::Lookout Lookout;
 
 	/** Our own window, or 0 while there is none. */
 	static uint64 Own()
@@ -226,9 +227,24 @@ void FSplitScreen::Arrange()
 		}
 		return;
 	}
+	// Notes where a long picture comes from: a change of size, or something else.
+	const double Now = FPlatformTime::Seconds(), Took = Now - ArrangedAt;
+	const uint32 Whole = Pair->whole;
+	if (Whole != WholeWas)
+	{
+		WholeWas = Whole;
+		WholeChangedAt = Now;
+		UE_LOG(LogTemp, Display, TEXT("Split screen: half %d, %s"), Half, Whole ? TEXT("one picture for both") : TEXT("two pictures again"));
+	}
+	if (Took > 0.1 && ArrangedAt > 0.0)
+	{
+		UE_LOG(LogTemp, Display, TEXT("Split screen: half %d took %.0f ms for a picture, %.2f s after the last change, laying out the window %.0f ms of it"), Half, 1000.0 * Took, Now - WholeChangedAt, 1000.0 * LayTook);
+	}
+	ArrangedAt = Now;
 	const board::Pair::Place At = Pair->place(Half - 1);
 	// Above the taskbar while they play. The second half goes below the first one while that has the whole screen.
 	pairwindows::lay(Window, At.x, At.y, At.wide, At.tall, !IsHidden() && (bFront || pairwindows::isInFront(Beside)), &Windows->Before);
+	LayTook = FPlatformTime::Seconds() - Now;
 	if (bFront && Pair->halves[2 - Half].device == board::Pair::Keys && Pair->halves[Half - 1].device != board::Pair::Keys)
 	{
 		pairwindows::bringToFront(Beside);
@@ -244,9 +260,8 @@ void FSplitScreen::ShareControls()
 		bCounted = true;
 		Looking = {};
 	}
-	if (!Looking.IsValid() && FPlatformTime::Seconds() - LookedAt > 2.0)
+	if (!Looking.IsValid() && Windows->Lookout.due(FPlatformTime::Seconds()))
 	{
-		LookedAt = FPlatformTime::Seconds();
 		Looking = UE::Tasks::Launch(UE_SOURCE_LOCATION, [] { return FDualSensePad::List(); }); // opening them takes a moment
 	}
 	if (Pair->swap != Swaps)

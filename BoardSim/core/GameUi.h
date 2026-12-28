@@ -248,12 +248,18 @@ public:
         if (m && ride.state && ride.course && screen_ != Telling) return tale_.through(board::School::closeUp(game, *ride.state, s.figures[0].pos, *ride.course, m->look, m->side, m->close), s);
         return tale_.through(game, s);
     }
+    static constexpr double headUp = 1.8;  // m from the snow to the top of a head
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
         s.course = ride.course;
         if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
         if (const board::MissionView* m = mission(ride)) {
-            for (const auto& p : m->people) s.figures.push_back({p.name, p.pos, p.vel});
+            // With two players nobody rides as the partner: that is the other player, so the camera looks for them where they really are.
+            const FriendsView::Person* other = ride.friends && ride.friends->here.size() == 1 && ride.friends->here[0].seen ? &ride.friends->here[0] : nullptr;
+            for (const auto& p : m->people) {
+                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}});
+                else s.figures.push_back({p.name, p.pos, p.vel});
+            }
             if (m->mission && !m->mission->cues.empty()) s.figures.push_back({"spot", m->spot, {}});
         }
         return s;

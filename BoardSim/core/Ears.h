@@ -58,22 +58,26 @@ public:
     }
 
 private:
-    static constexpr double fade = 0.3;    // s from one half to the other
+    static constexpr double fade = 0.15;   // s from one half to the other
+    static constexpr double stays = 2;     // s that a sound stays with one of them, however they pass each other
     static constexpr double listens = 0.06;  // s that a voice waits for the other half to say that they hear it as well
     Ears* ears_ = nullptr;
     int half_ = 1;
     double gains_[Ears::ChannelCount] = {1, 1, 1, 1, 1, 1, 1, 1};
     double waited_ = 0;
+    double kept_[Ears::ChannelCount] = {};  // s since each last changed sides
 
     // Only the first half does, so that they never disagree.
     void decide(double dt) {
         uint32_t second = ears_->second;
         for (int i = 0; i < Ears::ChannelCount; ++i) {
-            const uint32_t bit = 1u << i;
+            const uint32_t bit = 1u << i, before = second & bit;
+            if ((kept_[i] += dt) < stays) continue;
             const float mine = ears_->sides[0].loud[i], theirs = ears_->sides[1].loud[i];
             // Clearly louder, or it would go back and forth between two who ride side by side.
             if (second & bit) { if (mine > theirs * 1.2f + 0.01f || theirs <= 0) second &= ~bit; }
             else if (theirs > mine * 1.2f + 0.01f) second |= bit;
+            if ((second & bit) != before) kept_[i] = 0;
         }
         ears_->second = second;
         const uint32_t who = ears_->floor;
