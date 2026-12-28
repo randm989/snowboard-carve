@@ -178,6 +178,10 @@ int main() {
     const auto widest = [&](double aspect) { double x = 0; for (const ui::Vertex& v : menu.draw(view, aspect)) x = std::max(x, double(v.x)); return x; };
     CHECK(widest(8.0 / 9) <= 640.5, "a menu keeps inside half a screen (%.0f of 640)", widest(8.0 / 9));
     CHECK(RideCamera::lens(50.5, 16.0 / 9) > 50.49 && RideCamera::lens(50.5, 16.0 / 9) < 50.51 && RideCamera::lens(50.5, 8.0 / 9) > 55 && RideCamera::lens(50.5, 32.0 / 9) < 40, "and the lens suits the shape");
+    const int below = int(board::missions()[size_t(story)].course) + 1, before = below == 3 ? 4 : 3;
+    menu.arrive(before);
+    menu.arriveMission(story);
+    CHECK(menu.loading() == below && menu.course() == before, "a mission that starts shows the painting of its own hill, and the hill from before is kept for afterwards");
     // ---------- on to another hill ----------
     const int other = int(CourseId::TreeRun) + 1;
     friends = {};
