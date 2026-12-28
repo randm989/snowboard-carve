@@ -364,6 +364,8 @@ private:
             if (x < run + 5) { fail(p.j.line, p.name + " stands too close to the start for its run up"); return; }
             if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m");
             l_.tabletop(x - run, x, deck, landing, y, wide, high);
+            l_.tables.back().side = p.number("sideLeft", 6, 2, 25);
+            l_.tables.back().right = p.number("sideRight", 6, 2, 25);
             for (double at : {x, x + deck}) for (double s : {-1.0, 1.0}) l_.poles.push_back({at, y + s * (wide / 2 + 0.5)});
         });
         every(all, "kickers", 40, [&](Part& p) { const double x = p.x(), y = mid(x) + p.off(), run = p.number("runUp", 5, 2, 20), high = p.number("height", 0.6, 0.1, 3); if (high > run / 2.5) fail(p.j.line, p.name + ": a run up of " + say(run) + " m is too short for " + say(high) + " m"); l_.jump(x, y, run, high, p.number("width", 4, 1.5, 30)); });
@@ -379,6 +381,16 @@ private:
             q.y = mid(q.x0) + p.off();
             l_.pipes.push_back(q);
         });
+        const auto quarter = [&](Part& p, int faces) {
+            Quarter q{p.x("from"), p.x("to"), 0, faces, p.number("height", faces ? 2.4 : 1.8, 0.5, 6), p.number("steep", faces ? 55 : 38, 20, 80) / 57.29577951308232};
+            q.deck = p.number("deck", faces ? 3 : 0.6, 0.2, 20);
+            q.lean = p.number("lean", 0, -1, 1); q.grow = p.number("grow", 14, 5, 60); q.sink = p.number("sink", 16, 5, 60);
+            if (q.x1 < q.x0 + q.grow + q.sink) { fail(p.j.line, p.name + " is too short: \"grow\" and \"sink\" have to fit between \"from\" and \"to\""); return; }
+            q.y = mid((q.x0 + q.x1) / 2) + p.off();
+            l_.quarters.push_back(q);
+        };
+        every(all, "quarterPipes", 40, [&](Part& p) { const int side = p.pick("side", {"left", "right"}, -1) ? -1 : 1; quarter(p, side); });
+        every(all, "spineJumps", 40, [&](Part& p) { quarter(p, 0); });
 
         // Trees, rocks and poles.
         places(all, "trees", 1500, [&](double x, double off) { l_.tree(x, mid(x) + off); });

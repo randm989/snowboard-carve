@@ -737,6 +737,16 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 **What went wrong.** The scripted riders fell more at first. They looked only at what was under the middle of the board, so they set an edge while the nose was still on metal, and an edge on metal slides out at once.
 
+## The crossed park grows (28 December, evening)
+
+**What.** The designer called the new park great and wanted it longer and more winding, with quarter pipes, spine jumps and transfers. It went from 1.2 to 2.8 km, about two and a half minutes. The three stages stayed, and after them the run winds past three quarter pipes, two rows of rails and boxes, two spine jumps to cross from side to side, and a fourth stage whose medium jump has a long left side to land on. Quarter pipes, spine jumps and long-sided jumps are new shapes that any level file can use.
+
+**What went wrong**
+
+- A spine jump looks right at 50 degrees, as steep as a quarter pipe. But a wall you only turn on and a wall you land on are different things: at 50 most scripted riders fell on the far side, at 38 nearly none.
+- The banked turns after the last jump put half the riders into the trees, because they arrived too fast. The same turns 135 m further down were fine.
+- Scripted riders cut the corner of a line, so they seemed to climb the quarter pipes when they only reached 0.8 m of 3.4. Aimed past the lip they ride right up to it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

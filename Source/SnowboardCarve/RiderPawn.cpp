@@ -1444,6 +1444,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		LeanAim.swapped = Ui.settings.swapSticks;
 		const board::Input Given = RideInput.ForRide();
 		Helper.level = Ui.control();
+		Helper.holds = Ui.trials().on[board::Trials::Holds];
 		Sim.tune.assist = board::Helper::assistOf(Helper.level);
 		Hands = Measure ? Measure->Ride(Sim.s, StepSeconds) : Missions->plays() ? Missions->play(Sim.s, Hill, StepSeconds)
 			: Stand ? Stand->ride(Sim.s, Ground, Sim.tune, StepSeconds, Missions.Get())
