@@ -1,5 +1,6 @@
 #include "RiderPawn.h"
 
+#include "LevelFile.h"
 #include "Algo/Find.h"
 #include "AnimationRuntime.h"
 #include "Camera/CameraComponent.h"
@@ -134,6 +135,7 @@ void ARiderPawn::BeginPlay()
 
 	const FLoadTime Time(TEXT("the rider, the scenes and the settings"));
 	ReadScenes();
+	OwnLevels->Read(); // before the settings, which name the level ridden last
 	FString Saved;
 	if (!FRideFilm::IsPlay() && FPaths::FileExists(SettingsFile()) && FFileHelper::LoadFileToString(Saved, *SettingsFile()))
 	{
@@ -170,6 +172,7 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 	SettingsWriter().WaitUntilEmpty();
 	FRideFilm::Keep(MoveTemp(Kept), true);
 	Together.Reset(); // says goodbye
+	OwnLevels.Reset(); // waits for its scripted riders
 	if (Cover)
 	{
 		CoverLeft = 0.0;
@@ -242,6 +245,34 @@ void ARiderPawn::ReadScenes()
 			Line = URideSoundPlayer::HasRecording(Line->first) ? std::next(Line) : Book.recorded.erase(Line);
 		}
 		Sound->LoadScenes();
+	}
+}
+
+void ARiderPawn::TendLevels(double DeltaSeconds)
+{
+	LevelNoteLeft -= DeltaSeconds;
+	if (Shoot || FRideMeasure::IsOn() || GetHalf() == 2)
+	{
+		return; // the first half looks after the files
+	}
+	for (const int32 Number : OwnLevels->Watch(DeltaSeconds))
+	{
+		if (Number != CourseNumber || IsTogether() || Lessons.current() >= 0 || Missions->chosen())
+		{
+			continue;
+		}
+		const bool bGood = board::standing(static_cast<board::CourseId>(Number - 1));
+		LevelNote = bGood ? "Level reloaded" : "The level file has a mistake. Its report says where";
+		LevelNoteLeft = bGood ? 2.5 : 6.0;
+		if (bGood)
+		{
+			CourseNumber = 0; // so that it is built again
+			ChooseCourse(Number);
+			if (!Ui.paused())
+			{
+				Ui.arrive(Number);
+			}
+		}
 	}
 }
 
@@ -689,6 +720,11 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.advice = Coach.advice().line;
 	View.note = Spots->line();
 	View.noteStrength = Spots->strength();
+	if (LevelNoteLeft > 0.0)
+	{
+		View.note = LevelNote;
+		View.noteStrength = FMath::Min(1.0, LevelNoteLeft);
+	}
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Crew ? &CrewView : Together ? &Together->GetView() : nullptr;
 	View.camera = &Watch;
@@ -731,7 +767,7 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	{
 		StoreSettings(); // the settings themselves are read wherever they are used
 	}
-	if (Wanted.course > 0 && Wanted.course <= board::courseCount)
+	if (Wanted.course > 0 && board::standing(static_cast<board::CourseId>(Wanted.course - 1)))
 	{
 		ChooseCourse(Wanted.course);
 	}
@@ -1061,10 +1097,23 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		// Behind the film and the title stands the shortest hill. The one to be ridden is built once it is picked, behind its painting.
 		const auto Asks = [](const TCHAR* Word) { return FCString::Stristr(FCommandLine::Get(), Word) != nullptr; };
-		const bool bPicked = Asks(TEXT("-course=")) || Asks(TEXT("-lesson=")) || Asks(TEXT("-mission=")) || FParse::Param(FCommandLine::Get(), TEXT("ride"));
+		const bool bPicked = Asks(TEXT("-course=")) || Asks(TEXT("-lesson=")) || Asks(TEXT("-mission=")) || Asks(TEXT("-level=")) || FParse::Param(FCommandLine::Get(), TEXT("ride"));
 		int32 First = bPicked ? Ui.course() : static_cast<int32>(board::CourseId::BunnyHill) + 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
-		ChooseCourse(FMath::Clamp(First, 1, board::courseCount));
+		FString Level; // -level=sawmill is Levels/sawmill.json
+		if (FParse::Value(FCommandLine::Get(), TEXT("level="), Level))
+		{
+			const std::string Key = board::LevelFile::keyOf(TCHAR_TO_UTF8(*FPaths::GetBaseFilename(Level)));
+			for (const std::shared_ptr<board::OwnLevel>& Own : board::ownLevels())
+			{
+				if (Own->key == Key)
+				{
+					First = static_cast<int32>(Own->level.id) + 1;
+				}
+			}
+		}
+		const bool bShared = Together->HostsAtOnce() || Together->JoinsAtOnce() || GetHalf() != 0; // the others don't have the files
+		ChooseCourse(board::standing(static_cast<board::CourseId>(First - 1)) && !(bShared && board::isOwn(static_cast<board::CourseId>(First - 1))) ? First : 1);
 		int32 Lesson = 0; // counted from 1 here, like the courses
 		const bool bLesson = FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson);
 		if (bLesson)
@@ -1094,7 +1143,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		else if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || FCString::Stristr(FCommandLine::Get(), TEXT("-course=")))
+		else if (bLesson || FParse::Param(FCommandLine::Get(), TEXT("ride")) || Asks(TEXT("-course=")) || Asks(TEXT("-level=")))
 		{
 			Ui.startRide(CourseNumber, Lessons.current()); // past the title
 			if (GetHalf() == 2)
@@ -1154,6 +1203,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f); // after a long frame everything falls behind together, the clock and the keys included
 	DualSense.Read(DeltaSeconds);
 	MeetFriends();
+	TendLevels(DeltaSeconds);
 	RunMenus(DeltaSeconds);
 	if (const double Pitch = Ui.blip(); Pitch > 0.0)
 	{
@@ -1603,7 +1653,7 @@ bool ARiderPawn::StartFilm()
 	}
 	const board::RideLog::Start& From = Shoot->Log.start;
 	const int32 Id = static_cast<int32>(From.course);
-	if (Id < 0 || Id >= board::courseCount || board::levelOf(static_cast<board::CourseId>(Id)).id != static_cast<board::CourseId>(Id))
+	if (!board::standing(static_cast<board::CourseId>(Id)))
 	{
 		UE_LOG(LogTemp, Error, TEXT("Film: this game has no level %d"), Id);
 		return false;

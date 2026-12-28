@@ -39,6 +39,7 @@ struct TreePlace { double x, y, z, yaw, scale; int kind; };  // kinds 0 to 2 are
 // rider meets them in shade, and the carved run a low sun that shows its walls.
 inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across };
+    if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
     case CourseId::LongCarve: case CourseId::Keyhole: case CourseId::Runout: return Evening;

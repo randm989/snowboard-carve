@@ -321,7 +321,7 @@ public:
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
         put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
-        put("course", visitor_ ? own_.course : course_); put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
+        { const int at = visitor_ ? own_.course : course_; const board::OwnLevel* o = board::ownLevel(board::CourseId(at - 1)); put("course", o ? int(board::levels[0].id) + 1 : at); if (o) all += "own=" + o->key + "\n"; } put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
         for (const auto& r : visitor_ ? own_.records : records_) put(r.first, r.second);
         return all;
@@ -356,6 +356,7 @@ public:
             else if (name == "told") told_ = v > 0;
             else if (name == "met") met_ = v > 0;
             else if (name == "course") course_ = int(board::levelOf(board::CourseId(int(v) - 1)).id) + 1;  // the first level, if that one is gone
+            else if (name == "own") { for (const auto& o : board::ownLevels()) if (o->key == word && o->good()) course_ = int(o->level.id) + 1; }  // by name, for their numbers change. After "course"
             else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
             else if (name.rfind("key.", 0) == 0) { const int i = std::atoi(name.c_str() + 4); if (i >= 0 && i < actions && !word.empty()) settings.keys[i] = word; }
             else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0 || name.rfind("way.", 0) == 0) records_[name] = v;
@@ -422,6 +423,7 @@ private:
     std::vector<Row> rows_;            // where the choices were last drawn
     std::vector<Row> tabs_;            // and the parts of the runs and the lessons
     std::unique_ptr<board::Course> map_;
+    int mapMade_ = 0;                  // the Level::remade it was made from
     std::vector<Row> written_;         // where the last picture of the ride had words, which names keep clear of
 
     // The ride as last seen.
@@ -522,7 +524,7 @@ private:
 
     // Where the card at the end of a ride leads: a lesson from 0, or a course from 1.
     struct Way { int lesson = -1, course = 0, bound = 0; };
-    static const board::Level& levelOf(int course) { for (const board::Level& l : board::levels) if (int(l.id) + 1 == course) return l; return board::levels[0]; }
+    static const board::Level& levelOf(int course) { return board::levelOf(board::CourseId(course - 1)); }
     static std::string nameOf(const Way& to) { return to.lesson >= 0 ? board::Lessons::titleOf(to.lesson) : levelOf(to.course).name; }
     void take(const Way& to, Commands& out) { if (to.lesson >= 0) rideLesson(to.lesson, out, to.bound); else rideCourse(to.course, out); }
     Way afterLesson() const {
@@ -537,6 +539,10 @@ private:
         return {(lesson_ + 1) % int(board::Lessons::Count)};
     }
     Way afterLevel() const {
+        if (const int n = int(board::ownLevels().size()); board::isOwn(board::CourseId(course_ - 1))) {  // the next one of the player's own, or the same again
+            for (int i = 1; i <= n; ++i) if (const int id = board::firstOwn + (course_ - 1 - board::firstOwn + i) % n; board::standing(board::CourseId(id))) return {-1, id + 1};
+            return {-1, 1};
+        }
         int after = place();
         do after = (after + 1) % board::levelCount; while (board::levels[after].story);
         const board::Level& next = board::levels[after];
@@ -562,7 +568,7 @@ private:
     bool alone() const { return !together_ || friends_.stage == FriendsView::Alone; }
 
     int place() const { for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) return i; return 0; }
-    const board::Level& level() const { return board::levels[place()]; }
+    const board::Level& level() const { return levelOf(course_); }
     // Best times are kept apart by how much help there was, and start over when a level was remade.
     std::string timed(const board::Level& l, int help) const {
         const std::string name = l.remade ? std::string(l.key) + "#" + std::to_string(l.remade) : l.key;
@@ -576,6 +582,7 @@ private:
     // The trail map lists every way down: a number below levelCount is a level, and from there on a start on the
     // mountain (Mountain::drops), whose top stands for The Mountain itself.
     struct WayDown { int item; std::string name; board::Rating rating; };
+    static constexpr int ownItem = 1000000;  // and from here on it is one of board::ownLevels(), which have no place on the painting
     std::vector<WayDown> waysDown() const {
         std::vector<WayDown> all;
         const board::Mountain& m = board::theMountain();
@@ -590,10 +597,14 @@ private:
             all.push_back({board::levelCount + int(i), i ? drops[i].name : board::levelOf(board::CourseId::Mountain).name, known ? board::Rating(int(ground().grade(m, t))) : board::Rating::Open});
         }
         levels(true);
+        // Nobody else has the files of these, so in company they stay away. One that can't be read is listed too, to say why.
+        const auto& own = board::ownLevels();
+        if (alone()) for (size_t i = 0; i < own.size(); ++i) if (!own[i]->gone) all.push_back({ownItem + int(i), own[i]->title, own[i]->level.rating});
         return all;
     }
     // The one being ridden, or last ridden.
     int here() const {
+        if (board::isOwn(level().id)) return ownItem + int(level().id) - board::firstOwn;
         if (level().id != board::CourseId::Mountain) return place();
         const auto drops = board::theMountain().drops();
         for (size_t i = 1; i < drops.size(); ++i) if (drop_.trail >= 0 && drops[i].trail == drop_.trail) return board::levelCount + int(i);
@@ -622,7 +633,7 @@ private:
         case Skill: { for (int i = 0; i < board::Helper::LevelCount; ++i) all.push_back(board::Helper::nameOf(i)); return all; }
         case Stance: return {"Left foot", "Right foot"};
         case How: return {starting_ ? "Drop in" : "Back"};
-        case Map: for (const WayDown& w : waysDown()) if (tabFor(Map, w.rating) == group_[Map]) all.push_back(w.name); return all;
+        case Map: for (const WayDown& w : waysDown()) if (tabFor(w) == group_[Map]) all.push_back(w.name); return all;
         case Errands: for (int i : errands()) all.push_back(board::missions()[size_t(i)].title); return all;
         case Story: for (int i : parts()) all.push_back(missionStars(i) > 0 ? board::missions()[size_t(i)].title : "New mission"); return all;
         case Lessons: for (int i : inside()) all.push_back(board::Lessons::titleOf(i)); return all;
@@ -638,10 +649,11 @@ private:
     // Settings are screens of their own, because left and right change a setting there.
     struct Tab { const char* name; board::Rating rating; };
     static const std::vector<Tab>& tabsOf(Screen of) {
-        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}};
+        static const std::vector<Tab> levels = {{"Easy", board::Rating::Green}, {"Medium", board::Rating::Blue}, {"Hard", board::Rating::Black}, {"Parks", board::Rating::Park}, {"Freeride", board::Rating::Open}, {"Yours", board::Rating::Yours}};
         static const std::vector<Tab> lessons(levels.begin(), levels.begin() + 3), none;
         return of == Map ? levels : of == Lessons ? lessons : none;
     }
+    static int tabFor(const WayDown& way) { return tabFor(Map, way.item >= ownItem ? board::Rating::Yours : way.rating); }
     static bool tabbed(Screen of) { return of == Map || of == Lessons; }
     static int tabFor(Screen of, board::Rating rating) {
         if (rating == board::Rating::DoubleBlack) rating = board::Rating::Black;
@@ -651,7 +663,7 @@ private:
     }
     int tabOf(Screen of, int i) const {
         if (of == Lessons) return tabFor(of, board::Lessons::ratingOf(i));
-        for (const WayDown& w : waysDown()) if (w.item == i) return tabFor(of, w.rating);
+        for (const WayDown& w : waysDown()) if (w.item == i) return tabFor(w);
         return -1;
     }
     enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, OptionCount };
@@ -667,7 +679,7 @@ private:
     std::vector<int> inside(Screen of) const {
         if (of == Group) return optionsIn(group_[Group]);
         std::vector<int> all;
-        if (of == Map) { for (const WayDown& w : waysDown()) if (tabFor(of, w.rating) == group_[of]) all.push_back(w.item); }
+        if (of == Map) { for (const WayDown& w : waysDown()) if (tabFor(w) == group_[of]) all.push_back(w.item); }
         else for (int i = 0; i < int(board::Lessons::Count); ++i) if (tabOf(of, i) == group_[of]) all.push_back(i);
         return all;
     }
@@ -807,12 +819,14 @@ private:
             if (c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) mission_ = -1;
             if (c.act == Commands::Host || c.act == Commands::Split) lesson_ = -1;  // nobody has lessons in company
             if (c.act == Commands::Split) { ready(); if (solo_ < 0) solo_ = settings.level; split_ = false; apart_ = 0; askLevel(); }  // there is time while the other half loads
+            if ((c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) && board::isOwn(board::CourseId(course_ - 1))) out.course = course_ = int(board::levels[0].id) + 1;  // nobody else has the file
             if (c.act == Commands::Stack) { settings.stacked = !settings.stacked; out.settingsChanged = true; row_ = company()[size_t(at)].words; }
             break;
         }
         case Map: {
             const int item = inside()[size_t(at)];
             if (item < board::levelCount) { rideCourse(int(board::levels[item].id) + 1, out); break; }
+            if (item >= ownItem) { if (const int id = board::firstOwn + item - ownItem; board::standing(board::CourseId(id))) rideCourse(id + 1, out); break; }
             const auto to = board::theMountain().drops()[size_t(item - board::levelCount)];
             if (midRide()) { ready(); out.restart = true; }
             else if (!alone() && friends_.guest()) { goBack(); break; }  // the host has moved on to another hill
@@ -1725,6 +1739,7 @@ private:
         std::vector<std::pair<const WayDown*, Point>> starts;  // where the way itself is not told
         const auto drops = m.drops();
         for (const WayDown& way : all) {
+            if (way.item >= ownItem) continue;
             Stretch line{&way, {}, false, tabFor(Map, way.rating) == group_[Map], way.item == chosen};
             if (way.item < board::levelCount) for (const Map_::Spot& p : Map_::site(board::levels[way.item].id)) line.path.push_back(on(p));
             else {
@@ -1879,15 +1894,21 @@ private:
         double y = first + pitch * room + 22;
         c_.line(StrokeThin, {40, y - 18}, {236, y - 18}, 7, fade(wash, 0.7));
         const bool level_ = chosen <= board::levelCount;
+        const board::OwnLevel* own = chosen >= ownItem ? board::ownLevels()[size_t(chosen - ownItem)].get() : nullptr;
         std::string teaches, note, far, trails;
         double best = 0;
-        if (level_) {
-            const board::Level& l = chosen < board::levelCount ? board::levels[chosen] : board::levelOf(board::CourseId::Mountain);
+        if (own && !own->good()) {
+            teaches = "Can't be ridden yet";
+            note = own->wrong.front() + (own->wrong.size() > 1 ? " And " + std::to_string(own->wrong.size() - 1) + " more, see the report beside the file." : "");
+        } else if (level_ || own) {
+            const board::Level& l = own ? own->level : chosen < board::levelCount ? board::levels[chosen] : board::levelOf(board::CourseId::Mountain);
             if (c_.painting(l.key, 36, y - 8, 226, 84, rise(moved_, 0, 0.35))) y += 90;
             teaches = l.teaches;
             note = l.note;
             best = record("time.", timed(l, settings.level));
-            if (!map_ || map_->id != l.id) map_ = std::make_unique<board::Course>(l.id);
+            if (!map_ || map_->id != l.id || (own && mapMade_ != l.remade)) map_ = std::make_unique<board::Course>(l.id);
+            mapMade_ = l.remade;
+            if (own && !own->by.empty()) teaches += ", by " + own->by;
             far = std::to_string(int(map_->length + 0.5)) + " m";
             if (!map_->ways().empty()) {
                 int known = 0;
@@ -1908,10 +1929,11 @@ private:
         y += 6 + 22 * double(Canvas::wrap(Body, note, 16, 222).size());
         char t[48];
         std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : "Not ridden yet", best);
-        if (chosen < board::levelCount) far += std::string(", ") + t;
+        if (chosen < board::levelCount || (own && own->good())) far += std::string(", ") + t;
+        if (own) trails = !own->good() ? "" : own->verdict.empty() ? "Test riders are out on it now" : own->verdict;
         c_.text(Body, far, 42, y, 16, wash);
         if (!trails.empty()) c_.text(Body, trails, 42, y + 22, 16, wash);
-        if (chosen >= board::levelCount && group_[Map] == tabFor(Map, board::Rating::Open)) drawFound(42, y + (far.empty() ? 0 : 24), 16);
+        if (chosen >= board::levelCount && !own && group_[Map] == tabFor(Map, board::Rating::Open)) drawFound(42, y + (far.empty() ? 0 : 24), 16);
 
         if (riding) {
             c_.turned(Dot, you, 18, 18, 0, paper);
@@ -2147,10 +2169,11 @@ private:
         return out;
     }
 
-    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
+    static Color ratingColor(board::Rating rating) { return rating == board::Rating::Yours ? rust : rating == board::Rating::Park ? Color{0.86f, 0.45f, 0.08f, 1} : rating == board::Rating::Open ? Color{0.40f, 0.25f, 0.50f, 1} : gradeColor(Grade(int(rating))); }
     void ratingSign(board::Rating rating, Point at, double size, double strength = 1, double turn = 0) { ratingSign(rating, at, size, fade(ratingColor(rating), strength), turn); }
     void ratingSign(board::Rating rating, Point at, double size, const Color& color, double turn = 0) {
         if (rating == board::Rating::Park) c_.turned(Dot, at, size * 1.75, size * 1.05, turn, color);  // resorts mark their parks with an orange oval
+        else if (rating == board::Rating::Yours) c_.turned(Ring, at, size * 1.2, size * 1.2, turn, color);
         else if (rating == board::Rating::Open) c_.turned(Tree, at, size, size * 1.5, turn, color);
         else gradeSign(Grade(int(rating)), at, rating == board::Rating::DoubleBlack ? size * 0.85 : size, color, turn);
     }
@@ -2172,8 +2195,8 @@ private:
 
     // A level's painting over everything while it is built.
     void drawLoading(double strength) {
-        const auto l = std::find_if(std::begin(board::levels), std::end(board::levels), [&](const board::Level& one) { return int(one.id) + 1 == loading_; });
-        if (l == std::end(board::levels)) return;
+        if (!board::standing(board::CourseId(loading_ - 1))) return;
+        const board::Level* l = &levelOf(loading_);
         c_.sprite(Solid, 0, 0, c_.width, 720, fade(paper, strength));
         const bool painted = c_.painting(l->key, 60, 50, c_.width - 120, 470, strength);
         const double y = painted ? 610 : 370;

@@ -32,6 +32,7 @@
 #include "../core/Tracks.h"
 #include "../core/Voices.h"
 #include "pretend.h"
+#include "../core/LevelFile.h"
 #include <memory>
 using namespace board;
 static BoardSim sim;
@@ -893,7 +894,7 @@ EXPORT(uiStart) void uiStart(int number, int lesson) {
     for (int i = 0; i < Lessons::Count; ++i) lessons.best[i] = menu.stars(i);
     menu.canQuit = menu.canTime = false;
     menu.autoLight = 0;
-    chooseCourse(number > 0 && number <= courseCount ? number : menu.course());
+    chooseCourse(standing(CourseId(number - 1)) ? number : menu.course());
     if (lesson >= 0 && lesson < Lessons::Count) chooseLesson(lesson);
     const bool ride = number > 0 || lessons.current() >= 0;
     if (!ride && menu.lesson() >= 0) chooseLesson(menu.lesson());
@@ -907,6 +908,14 @@ EXPORT(sceneFile) const char* sceneFile(int nameLength) {
     if (name == "spoken") { scenes().readSpoken(text); return ""; }
     said = name == "cast" ? scenes().readCast(text) : scenes().read(name, text);
     if (!said.empty()) said = name + ", " + said;
+    return said.c_str();
+}
+// A level of a player's, in the same way.
+EXPORT(levelFile) const char* levelFile(int nameLength) {
+    static std::string said;
+    const OwnLevel& own = *ownLevels()[size_t(int(LevelFile::give(words.substr(0, size_t(nameLength)), words.substr(size_t(nameLength)))) - firstOwn)];
+    said.clear();
+    for (const std::string& w : own.wrong) said += own.key + ", " + w + "\n";
     return said.c_str();
 }
 EXPORT(uiScene) void uiScene(int when) { errands.stand(Scene::When(when)); if (errands.moves()) resetRide(); menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
@@ -984,7 +993,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
     bool placed = true, marked = false;
-    if (c.course > 0 && c.course <= courseCount) chooseCourse(c.course);
+    if (c.course > 0 && standing(CourseId(c.course - 1))) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);
     else if (c.mission >= 0) chooseMission(c.mission);
     else if (c.restart || (lessons.current() >= 0 && lessons.goofy != menu.settings.goofy)) resetRide();  // a lesson's edges change sides with the stance

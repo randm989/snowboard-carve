@@ -14,6 +14,7 @@
 #include "Lessons.h"
 #include "Missions.h"
 #include "LiftRide.h"
+#include "LevelFolder.h"
 #include "Lost.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
@@ -73,6 +74,8 @@ public:
 	/** Free riding on a course, counted from 1. Ends any lesson. */
 	void ChooseCourse(int32 Number);
 	void ReadScenes();
+	/** Players' own levels: one that was saved again while its hill is ridden is built anew, and the ride starts over. */
+	void TendLevels(double DeltaSeconds);
 	/** One of board::missions(), by its place there. */
 	void ChooseMission(int32 Index);
 	void ShareMission();
@@ -193,6 +196,9 @@ private:
 	double FinishTime = 0.0; // 0 until the finish
 	double RumbleWait = 0.0;
 	bool bFellBefore = false;
+	TUniquePtr<FLevelFolder> OwnLevels = MakeUnique<FLevelFolder>();
+	std::string LevelNote; // what became of a file that was just saved
+	double LevelNoteLeft = 0.0;
 	TUniquePtr<FRideTogether> Together;
 	TUniquePtr<board::LiftRide> Lift = MakeUnique<board::LiftRide>();
 	double WorldClock = 0.0;	// s from the clock that rides are timed by to the one that all computers share

@@ -648,6 +648,30 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - The ways out worked, and nobody could see them: from behind the rider a fork looked like more of the same track. Now they part where the tree run turns away, with a wide mouth, felled trees and an arrow sign in the wedge.
 - Boulders 1.5 m from the line looked right and stopped nearly everybody. Half a metre further out, riders brush past them.
 
+## Levels that players make
+
+**What.** A level is now one text file in a folder. The game shows it on the trail map, and a saved change is on the hill about a second later. There is no level editor: a guide written for a language model does that job. You say what you want to ride, it writes the file.
+
+**Why not normal mods.** Unreal's own way needs its editor, a download of many gigabytes, and a mod can hold code. Our levels had been nothing but numbers from the first day, so a file of numbers is enough, and one from a stranger can't do anything to your computer.
+
+**How it knows.** A language model can't ride. So scripted riders go down 48 times and write a report: who got down, where the others fell and what they ran into. The model reads that and tries again.
+
+**What went wrong.**
+
+- We gave the guide to a fresh model that had never seen the game, and asked for a steep, narrow run through trees. Its first version got no expert down, because our own advice on how far a run should swing was wrong for steep ones.
+- The report said that riders "ran into something". The model had to guess what. Now it names the thing.
+- To prove the format, one of our own runs was written again as a file and compared with the original at 1,233 spots. The first try was off by up to 41 cm: the file had forgotten a trail that crosses it.
+
+## One run, five times as full
+
+**What.** A copy of Top to Bottom with 100 things to ride on it in place of 20, to find out how dense a groomed run may get. It is a level file, `Levels/top-to-bottom-packed.json`, so the original is untouched.
+
+**What went wrong.**
+
+- The first version had all 100 and looked almost empty. A kicker made of snow can't be seen from above. A low sun from the side, poles beside each kicker and bigger pieces fixed that, not more pieces.
+- Boxes and logs to ride along were put near the edges, out of everybody's way. There the ground leans, and a straight rider slid off nearly all of them. The boxes went, and the few logs to ride along now lie only where the ground is level.
+- Two of those logs then lay in a bend, and most of the crashes were there. With two kickers in their place, scripted riders fall no more often than on the original.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

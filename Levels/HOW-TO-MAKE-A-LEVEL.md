@@ -1,0 +1,190 @@
+# How to make a level for Heelside
+
+A level is one text file in this folder. The game reads it, shows it on the trail map under **Yours**, and you can ride it. There's nothing to build or install, and no editor to learn. This page has everything a person or a language model (an LLM such as Claude) needs to write one.
+
+**The easy way:** give your LLM this page and `sawmill.json`, the example, and say what you want to ride: "a steep, narrow run through trees with a frozen stream across the middle". If your LLM can read and write files on your computer, point it at this folder and it can do the whole loop below by itself. If it can't, save what it writes as a file here, and paste the report back to it.
+
+**The loop:**
+
+1. Save the level as `Levels/<name>.json`. The name of the file is the level's own, so keep it once you have best times on it.
+2. Start the game, or leave it running. It looks at this folder once a second. If you're riding the level you just saved, it's rebuilt and you start over from the top.
+3. Scripted riders try it, which takes a few seconds, and the game writes `Levels/<name>.report.md`. That says what's wrong with the file, with line numbers, or who got down, where and how the others fell, and who used what you built.
+4. Read the report, change the file, save it again.
+
+`Ride.bat -level=<name>` starts the game right on it. To give a level to a friend, send them the `.json` file for their own `Levels` folder. A level is only numbers and words and can't run anything, so one from a stranger is safe to try. You can't ride your own levels together with friends online yet.
+
+## How to think about a level
+
+- `x` is **metres down the hill** from the start. The finish is at `length`.
+- `off` is **metres to the right of the middle of the run** at that `x`, as the rider sees it going down. Left is negative.
+- Angles are in **degrees**, sizes in **metres**.
+- Lay everything out as if the run went straight down. `winding` then bends the whole of it, with everything on it.
+- Wherever this page says *changes down the hill*, give one number, or a list of places `[[x, value], [x, value], ...]` with `x` going up. The game draws a smooth curve through them, and before the first and after the last place the value stays the same.
+- The file is JSON. Comments (`// like this`) and a comma after the last thing in a list are fine. Every name has to be one from this page: a slip such as `"wdith"` is reported, not ignored.
+- Words that players see can only have plain English letters, numbers and punctuation.
+
+The smallest level there is:
+
+```json
+{
+  "format": 1,
+  "name": "My First Run",
+  "length": 500
+}
+```
+
+That's 10 degrees steep, 26 m wide, groomed, with woods on both sides.
+
+## What makes a good one
+
+- **Say what the level is about in one sentence**, and let everything serve it. One idea, shown gently first, then again, then harder, beats ten ideas.
+- **Something every ten seconds.** Riders do 10 to 19 m/s, so about every 100 to 150 m there should be a change: a feature, a bend, a steeper bit, a view.
+- **Let people see it coming**, from about 40 m away. Straight-down steepness hardly shows. Trees, banks, poles, a lip with poles and the shadows of trees do.
+- **Make it wind.** Real runs rarely go straight. Swing `winding` by 15 to 40 m, hold a direction for 60 to 150 m, then turn. No two swings alike. **On steep, narrow runs swing far less**: at 18 degrees and more, and under 18 m wide, move at most about 20 m across in 120 m down, or nobody makes the turns.
+- **Straighten out for jumps, boxes, rails, gaps and arches.** Give `winding` two places with the same value, from 50 m before the lip to 40 m after the landing.
+- **Land on a slope.** Put the landing where the hill is steep, at least 12 degrees: raise `pitch` just after the lip and ease it off 30 m later.
+- **Never trap anyone.** Keep the hill going down by about 3 degrees everywhere, or slow riders get stuck in dips.
+- **Steepness by sign:** green 6 to 10 degrees, blue 10 to 16, black 18 to 27, double black 25 to 38. Pitch alone only adds speed. What makes a run hard is being narrow, winding, bumpy, tilted or icy.
+- **Width:** greens 30 to 50 m, blues 20 to 35, blacks 10 to 20. Under about 8 m riders need to be good.
+- **Length:** 400 to 600 m teaches one thing in under a minute. 1000 to 2000 m gives a flow. Over 3000 m takes longer to load.
+- **Speed:** about 10 m/s after the first hundred metres, 14 to 16 after a long stretch at 10 to 12 degrees, 17 to 20 at 18 degrees and more. Ease `pitch` off for 40 m before something that has to be hit slowly.
+- **Jumps:** start with a `height` of 0.5 to 1 m. At 12 m/s a 1 m jump flies about 10 m.
+- **How tight can turns be?** A carved turn needs a radius of about 6 m at 8 m/s, 10 m at 10 m/s, 15 m at 12 m/s, 19 m at 15 m/s and about 28 m at 19 m/s.
+- **Read the report as a comparison.** The riders are scripted. As a rough aim: the expert gets down 10 or more times of 12, the middling rider most times on a blue and some on a black, and the rider who does nothing should fall on anything but a green.
+- **Lots of falls at one place** nearly always mean one thing there is wrong: something solid in a bend, a jump that lands on the flat, a feature in the line.
+
+## Everything a file can hold
+
+Only `format`, `name` and `length` have to be there. Numbers in brackets are what's allowed. "26" after "without it" is what you get if you leave it out.
+
+### About the level
+
+| Name | What it is |
+|---|---|
+| `format` | Always `1` |
+| `name` | Up to 28 letters |
+| `author` | Up to 28 letters |
+| `about` | A few words under the name, up to 30 letters |
+| `note` | One or two sentences for the trail map, up to 110 letters |
+| `rating` | `green`, `blue`, `black`, `double black`, `park` or `freeride`. Without it: blue |
+| `light` | `morning`, `midday`, `evening`, `snowfall` or `low sun`. Without it the game picks |
+| `people` | Other riders on the hill (0 to 12). Without it: 5 |
+| `luck` | A whole number. Another one puts the trees in other places |
+
+### The shape of the hill
+
+| Name | What it is |
+|---|---|
+| `length` | Metres from the start to the finish (100 to 5000) |
+| `pitch` | How steep, in degrees (-15 to 50). *Changes down the hill.* Without it: 10 |
+| `width` | How wide the run is, from edge to edge (6 to 320). *Changes down the hill.* Without it: 26 |
+| `winding` | `{"path": [[x, off], ...]}`: how far the whole run swings to the right (up to 120 either way). It can't go further across than down: 100 m of swing needs well over 100 m of hill. Also `dig` (0 to 1, how deep the run is cut into the hillside where it crosses it; without it 0.7) and `hold` (0 to 1, how much the ground leans to hold you in the turns; without it 1) |
+| `line` | Bends only the run, not what lies beside it (-100 to 100). *Changes down the hill.* `winding` is nearly always the one you want |
+| `startOff` | Where the rider starts, metres to the right of the middle |
+| `side` | How far the hill goes on beyond the middle, each way (20 to 150). Without it, enough for the run and its woods. Set it to 60 to 100 when a river or a trail goes further out |
+
+### The sides, and how the ground lies
+
+| Name | What it is |
+|---|---|
+| `flat` | How much of the width in the middle has no bank (0 to 320). *Changes down the hill.* Without it, half the width when there are banks |
+| `bankLeft`, `bankRight` | How steeply the ground rises beyond `flat` on that side, in degrees (-20 to 65). Below 0 it falls away. *Changes down the hill.* 5 to 10 looks natural, 30 and more is a wall to ride |
+| `shoulder` | How many metres a bank goes on rising (1 to 60). Without it: 12 |
+| `tilt` | The whole run leans, in degrees (-15 to 15). Above 0 the right side is higher. *Changes down the hill.* 2 is already felt, 6 is hard |
+| `heap` | Raises or lowers the middle, in metres (-20 to 20). *Changes down the hill.* |
+| `chop` | Small lumps everywhere, metres high (0 to 0.3). *Changes down the hill.* |
+| `ground` | `{"woodsEdge": 8, "across": 0.3, "along": 0.3, "luck": 1, "clumps": true, "benches": 0}`: how ragged the edge of the woods is (0 to 20 m), how uneven the ground is across and along (0 to 1.5), whether trees stand in clumps, and flatter and steeper steps down the hill (`benches`, 0 to 1) |
+
+### Snow and trees
+
+| Name | What it is |
+|---|---|
+| `snow` | What lies on the run: `groomed`, `powder`, `medium`, `deep`, `chopped` or `ice` |
+| `snowBeside` | The same for beyond the run's edges |
+| `snowPatches` | `[{"from": 100, "to": 140, "left": -8, "right": 8, "snow": "ice", "amount": 1, "blend": 8}]`. `left` and `right` are places across the run, measured like `off`. `amount` 0 to 1 |
+| `woods` | How thick the trees beside the run are (0 to 1). *Changes down the hill.* Without it: 0.7 |
+| `glades` | Trees on the run itself (0 to 0.6). *Changes down the hill.* 0.1 is already a lot |
+| `rocks` | Boulders beside the run (0 to 0.3). *Changes down the hill.* |
+| `treeless` | `true` for a place above the trees |
+| `remote` | `true` for no lift, no huts and nobody's fences |
+| `poles` | `true` for poles along the edges of the run |
+| `trees` | Single trees: `[[x, off], ...]` |
+| `boulders` | `[{"x": 200, "off": 12, "size": 1.2}]` (0.4 to 5) |
+| `markers` | Single poles: `[[x, off], ...]` |
+| `gates` | Pairs of poles at the run's edges: `[x, x, ...]` |
+| `islands` | A stand of trees that splits the run: `[{"x": 170, "side": "left", "length": 60, "width": 14, "gap": 9}]`. `gap` is the way left open on its far side |
+| `hedges` | Rows of trees right along both edges: `[{"from": 100, "to": 200, "apart": 3.6}]` |
+
+### Bumps in the snow
+
+| Name | What it is |
+|---|---|
+| `rollers` | Waves across the whole run: `[{"x": 200, "count": 3, "spacing": 14, "height": 0.6}]`. `height` at most an eighth of `spacing` |
+| `mounds` | One smooth lump, or a hollow with a `height` below 0: `[{"x": 200, "off": 0, "length": 14, "width": 9, "height": 0.8}]` |
+| `moguls` | `[{"from": 200, "to": 300, "left": -8, "right": 8, "along": 7, "across": 4.2, "height": 0.6}]` (`height` 0.1 to 1.2) |
+| `spines` | Sharp ridges running downhill: `[{"from": 200, "to": 320, "off": -6, "height": 2, "left": 8, "right": 8, "lean": 0, "bow": 0, "luck": 0}]`. `left` and `right` are how wide each side is, `lean` how far it runs across per metre down (-0.5 to 0.5) |
+| `cliffs` | A step to drop off: `[{"x": 300, "left": -10, "right": 6, "height": 1.2, "runUp": 13}]` (`height` 0.3 to 4). Leave a way round for the careful, at least 6 m wide, and don't let an edge of the cliff end in the middle of the run, where everybody rides: its sides are solid |
+| `drops` | An open edge beside the run: `[{"from": 300, "to": 500, "side": "right", "off": 2.5, "depth": 40}]`. `off` is metres beyond the run's edge. It's at its deepest from `fullFrom` to `fullTo`. `face` (3 to 80) is how many metres across it takes to go down. Whoever goes over one deeper than 6 m is put back on the run; `"lost": true` or `false` says so yourself |
+| `gaps` | A break right across the run that has to be jumped: `[{"x": 400, "gap": 2.5, "depth": 14, "past": 22}]`. **Needs a jump with the same `x`**, as wide as the run |
+| `pitchOvers` | Short steep rolls across the run: `[x, x, ...]` |
+
+### Jumps, boxes and rails
+
+For all of them `x` is the lip, or where the box or rail begins. The run up is above it. Give each about 40 m of straight run before it.
+
+| Name | What it is |
+|---|---|
+| `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away) |
+| `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres |
+| `kickers` | A small ramp with nothing behind it: `[{"x": 200, "off": 0, "runUp": 5, "height": 0.6, "width": 4}]` |
+| `boxes` | Metal, so ride it flat: `[{"x": 200, "off": 0, "length": 9, "width": 3, "height": 0.2}]`. With `"jumpGap": 2` there is a kicker that far in front of it |
+| `rails` | `[{"x": 200, "off": 0, "length": 10, "height": 0.35, "bar": 0.4}]`. `bar` is its width (0.1 to 1). Hard. `jumpGap` as for boxes |
+| `rockBeds` | Bare rock across the snow, at most 40 m long: `[{"from": 200, "to": 212, "left": -10, "right": 10}]` |
+| `pipes` | A halfpipe: `[{"from": 300, "to": 420, "off": 0, "floor": 3.2, "radius": 6, "steep": 70}]`. `radius` is how high the walls curve, `steep` their angle at the top. `grow` and `sink` are the metres it takes to rise and to end, 25 and 30 |
+
+### Small things to ride
+
+| Name | What it is |
+|---|---|
+| `features` | `[{"kind": "log", "x": 200, "off": -4, "height": 0.5, "width": 4, "turn": 0}]`. `height` 0.1 to 1.5, `turn` in degrees. The kinds: `rock` (ride up it and off), `log` (lies across), `beam` (a log to ride along), `lip`, `knuckle`, `bank` (a side hit, at the run's edge), `hump`, `rolls` |
+| `scatter` | `{"every": 60, "luck": 1}`: the game puts such things on the run by itself, about that far apart (25 to 400), clear of everything else. `from` and `to` if not everywhere |
+| `tunnels` | A snow tunnel over the run: `[{"x": 300, "off": 0}]`, at least 40 m from the start. Give it 60 m of straight run first |
+
+### Other ways down
+
+| Name | What it is |
+|---|---|
+| `sideTrails` | A second way that leaves the run and comes back: `[{"name": "The Log Road", "hint": "Soft snow, and nobody in it.", "from": 180, "to": 420, "path": [[180, -6], [240, -34], [420, -8]], "width": 12, "snow": "medium", "sign": true}]`. `path` is where it goes, as places `[x, off]`. Take it at least 25 m out, or there are no trees between the two |
+| `treeTrails` | A tight, winding way through the trees beside the run: `[{"name": "The Needle", "hint": "Quick feet.", "from": 200, "to": 460, "path": [[200, 8], [250, 40], [400, 40], [460, 6]], "woodsFrom": 240, "woodsTo": 400, "kicker": 430, "every": 14, "sharp": 0.1, "chaos": 0.6, "exits": [320]}]`. The other names are those of `treeRun`. The order down the hill is `from`, `woodsFrom`, `woodsTo`, `kicker`, `to`. `exits` are ways back to the run |
+| `treeRun` | The run itself becomes such a way: `{"from": 120, "to": 420, "kicker": 440, "every": 14, "sharp": 0.1, "hops": 34, "room": 2.4, "chaos": 0.6, "luck": 1}`. A turn about `every` that many metres (9 to 40), `sharp` 0.02 to 0.14, a small jump every `hops` metres (0 for none), `room` is half the width of the way (1.8 to 6), `chaos` 0 to 1. **It has to be ridden slowly**: ease `pitch` to about 4 or 5 degrees from 60 m before it until it ends, or nobody gets down |
+| `crossings` | A trail that comes in on one side, crosses the run and leaves on the other: `[{"name": "Lee Side", "hint": "", "from": 200, "to": 400, "path": [[260, -30], [340, 30]], "width": 14}]` |
+
+### Things to see, and words
+
+| Name | What it is |
+|---|---|
+| `sights` | `[{"kind": "mine", "x": 262, "off": 27, "turn": 0, "size": 1, "up": 0}]`. The kinds: `balloon`, `paraglider`, `icefall`, `gondola`, `mine`, `trestle`, `rock arch`, `elk`, `water wheel`, `bent birches`. `turn` in degrees, `size` 0.4 to 3, `up` is metres above the snow (for the balloon and the paraglider). `rock arch` and `bent birches` can stand over the run (`off` 0). Put the others where the run points a few seconds earlier, not right beside the rider. Nothing over 200 m away shows |
+| `rivers` | A frozen river: `[{"path": [{"x": 200, "off": -40, "width": 9, "bank": 2.4, "depth": 1.4}, {"x": 250, "off": 0}, {"x": 290, "off": 40}]}]`, at least 3 places. `x` and `off` are its middle, `width` is the ice from bank to bank, `bank` how many metres each bank takes to go down. **To jump it**, make it narrow and shallow (`"width": 5, "bank": 1.8, "depth": 1`), let it cross almost straight, and put a jump nearly as wide as the run just above it: a river through `x` 502 and `"jumps": [{"x": 497, "width": 14, "runUp": 9, "height": 0.9, "landing": 18}]`. Riders can go through it on the ice, or jump it if there's a jump |
+| `hints` | Words that show as the rider gets there: `[{"x": 310, "name": "One jump", "hint": "Straighten out, flat base."}]`. Up to about 60 letters reads well. Talk like a friend who rides |
+
+### Ground that no hill could have
+
+| Name | What it is |
+|---|---|
+| `dynamite` | Goes off as you get near and leaves a crater: `[{"x": 300, "off": 0, "radius": 5.5, "depth": 0.6}]` |
+| `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]` |
+| `fallingTrees` | A tree that comes down across the run: `[{"x": 300, "off": 14, "shake": 0.9, "falls": 0.35}]` (seconds) |
+| `leans` | The whole hill leans over: `[{"from": 200, "to": 320, "degrees": 8}]` (-14 to 14, from 140 m on) |
+| `waves` | The hill rolls like the sea: `[{"x": 200, "length": 38, "count": 3, "height": 2}]` (from 140 m on, `height` at most a tenth of `length`) |
+| `corkscrews` | The land turns right over: `[{"from": 400, "to": 640, "turns": 1}]` (from 340 m on, at least 200 m a turn) |
+| `folds` | The land bends ahead of you, as in The Fold: `[{"begins": 100, "settles": 300, "rise": [[320, 0], [420, 60], [600, 60]]}]`. `turn`, `rise`, `bank` and `curl` are degrees, each *changes down the hill* and begins with 0 at a place after `settles`. `view` (0 to 30) widens the picture, `"skyUpright": true` keeps the sky level, `"heavy": true` keeps gravity pointing down |
+
+Moving ground needs room: two of these can't be at work at the same place.
+
+## If you're the LLM
+
+- Ask what the run should feel like and who it's for if that isn't said. Then write the whole file, not pieces of it.
+- Plan it first as a list of places down the hill, about one every 100 to 150 m, and check that each solid thing (rock, log, beam, box, arch, tree, boulder) stands on a straight bit and leaves at least 4 m of open run beside it.
+- After each change read `Levels/<name>.report.md` if you can, or ask for it. Fix everything it says is wrong at once. If riders keep falling at one `x`, look at what your file has there and in the 40 m before it.
+- Change one or two things at a time once it works, or you won't know what helped.
+- The report can't say if it's fun. Ask the person who rode it.

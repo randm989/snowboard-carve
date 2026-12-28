@@ -482,6 +482,7 @@ private:
     // ---------- where, and how many ----------
     // How hard the hill is around here, 0 to 1: beginners keep to the easy ones.
     double hardness() const {
+        if (isOwn(course.id)) { static constexpr double by[] = {0.2, 0.45, 0.85, 0.95, 0.6, 0.5}; return by[int(levelOf(course.id).rating)]; }
         switch (course.id) {
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
@@ -501,7 +502,8 @@ private:
     }
     int wanted() const {
         double n = 5;
-        switch (course.id) {
+        if (const OwnLevel* own = ownLevel(course.id)) n = own->people >= 0 ? own->people : 5;
+        else switch (course.id) {
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;

@@ -99,3 +99,6 @@ BoardSim/build/
 
 # Python
 __pycache__/
+
+# What the scripted riders say about the levels in Levels/
+Levels/*.report.md
