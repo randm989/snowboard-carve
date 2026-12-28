@@ -121,6 +121,10 @@ void ARiderPawn::BeginPlay()
 {
 	Super::BeginPlay();
 	Together = MakeUnique<FRideTogether>();
+	if (!FRideFilm::IsOn())
+	{
+		Clips = MakeUnique<FRideClips>();
+	}
 	TendControls(); // before the first PlayStation controller found is taken
 	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
 	if (Viewport && (Together->HostsAtOnce() || Together->JoinsAtOnce()))
@@ -171,6 +175,7 @@ void ARiderPawn::EndPlay(const EEndPlayReason::Type Reason)
 	}
 	SettingsWriter().WaitUntilEmpty();
 	FRideFilm::Keep(MoveTemp(Kept), true);
+	Clips.Reset(); // finishes writing first
 	Together.Reset(); // says goodbye
 	OwnLevels.Reset(); // waits for its scripted riders
 	if (Cover)
@@ -641,6 +646,16 @@ void ARiderPawn::DoWithFriends(const ui::Commands& Wanted)
 	}
 }
 
+void ARiderPawn::TendClips(double DeltaSeconds)
+{
+	if (Clips)
+	{
+		// Scenes belong to the ride, menus and the opening film don't.
+		Clips->Follow(!Ui.paused() || Ui.telling(), Ui.settings.clip, CourseNumber, GetWorld()->GetAudioDeviceRaw(), DeltaSeconds);
+		Ui.canClip = Clips->IsPossible();
+	}
+}
+
 void ARiderPawn::WatchFriends(double DeltaSeconds)
 {
 	if (!IsTogether())
@@ -679,6 +694,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 		{dualsense::Left, EKeys::Gamepad_DPad_Left, ui::Left},
 		{dualsense::Right, EKeys::Gamepad_DPad_Right, ui::Right},
 		{dualsense::Options, EKeys::Gamepad_Special_Right, ui::Options},
+		{dualsense::Create, EKeys::Gamepad_Special_Left, ui::Create},
 	};
 	ui::MenuInput In;
 	if (Shoot) // only the script plays
@@ -778,6 +794,11 @@ ui::RideView ARiderPawn::GetRideView() const
 		View.note = LevelNote;
 		View.noteStrength = FMath::Min(1.0, LevelNoteLeft);
 	}
+	if (Clips)
+	{
+		View.clip = TCHAR_TO_UTF8(*Clips->GetLine());
+		View.clipStrength = Clips->GetStrength();
+	}
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Crew ? &CrewView : Together ? &Together->GetView() : nullptr;
 	View.camera = &Watch;
@@ -860,6 +881,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	if (Wanted.saveSpot)
 	{
 		SaveSpot();
+	}
+	if (Wanted.saveClip && Clips)
+	{
+		Clips->Save(UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name));
 	}
 	DoWithFriends(Wanted);
 	if (Wanted.quit)
@@ -1259,6 +1284,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MeetFriends();
 	TendLevels(DeltaSeconds);
 	RunMenus(DeltaSeconds);
+	TendClips(DeltaSeconds);
 	Sound->Share(Together->Split.GetEars(), GetHalf());
 	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport(); Viewport && GetHalf() == 2)
 	{

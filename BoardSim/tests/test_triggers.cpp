@@ -124,7 +124,9 @@ int main() {
     CHECK(dualsense::read(in, 64, pad) && pad.leftX == 1 && pad.rightX == -1 && std::fabs(pad.l2 - 0.2) < 1e-9 && pad.r2 == 1 && pad.buttons == dualsense::Cross, "PS5 sticks, triggers and buttons");
     in[2] = 255; in[9] = 0x20;
     CHECK(dualsense::read(in, 64, pad) && pad.leftY == 1 && pad.buttons == (dualsense::Cross | dualsense::Options), "PS5 left stick down, and Options");
-    in[2] = 0; in[9] = 0xDC;
+    in[2] = 0; in[9] = 0x10;
+    CHECK(dualsense::read(in, 64, pad) && pad.buttons == (dualsense::Cross | dualsense::Create), "PS5 Create");
+    in[9] = 0xCC;
     const uint32_t up = dualsense::Up, right = dualsense::Right, down = dualsense::Down, left = dualsense::Left;
     const uint32_t ways[] = {up, up | right, right, right | down, down, down | left, left, left | up, 0};
     bool turned = true;
