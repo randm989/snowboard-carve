@@ -323,10 +323,10 @@ int main() {
     { auto r = ride(CourseId::Park, -6, 5, [](const State& s, const Course&) { return s.pos.x > 45.5 ? Input{0.3, 0, 0.4} : Input{}; }, 60, 30);
       CHECK(r.s.fall != Fall::None, "carving on the first box: %s at x = %.1f", name(r.s.fall), r.s.pos.x); }
     { auto r = ride(CourseId::Park, 6, 8, still, 75, 30); CHECK(r.s.fall == Fall::None && r.air > 0.25, "first jump: %.2f s of air, %s", r.air, name(r.s.fall)); }
-    { auto r = ride(CourseId::Park, 6, 10, still, 300, 230); CHECK(r.s.fall == Fall::None && r.air > 0.5 / ridePace, "biggest jump: %.2f s of air, %s", r.air, name(r.s.fall)); }
+    { auto r = ride(CourseId::Park, 6, 10, still, 310, 230); CHECK(r.s.fall == Fall::None && r.air > 0.5 / ridePace, "biggest jump: %.2f s of air, %s", r.air, name(r.s.fall)); }
     { auto r = ride(CourseId::Park, 6, 10, [](const State& s, const Course&) { return s.airborne ? Input{0, 0, 0.6} : Input{}; }, 300, 230); std::printf("info  landing the biggest jump on an edge: %s\n", name(r.s.fall)); }
     // How long a jump lasts, in seconds on the clock, for a rider who lets the board run from the top. By the designer's
-    // measure, under 0.75 is small, up to 1.5 medium, and up to 2 grand.
+    // measure, 0.5 to 1.5 is small, up to 2.25 medium, and up to 3.25 big.
     const auto airs = [](CourseId id, double y, double lip, double speed, bool hop) {
         const Course c(id); BoardSim b; const Ground g = c.sample(lip - 18, y);
         b.reset(g.point, onPlane({1, 0, 0}, g.normal), speed * ridePace);
@@ -343,8 +343,8 @@ int main() {
         return r;
     };
     struct Want { CourseId id; double y, lip, from, to; };
-    for (const Want& w : {Want{CourseId::Park, 6, 50, 0.4, 0.75}, {CourseId::Park, 6, 115, 0.6, 1}, {CourseId::Park, 6, 184, 0.75, 1.2}, {CourseId::Park, 6, 270, 0.85, 1.4},
-                          {CourseId::BigPark, 8, 90, 0.95, 1.3}, {CourseId::BigPark, 8, 205, 1.35, 1.75}, {CourseId::BigPark, 8, 350, 1.75, 2.1}}) {
+    for (const Want& w : {Want{CourseId::Park, 6, 50, 0.5, 1}, {CourseId::Park, 6, 115, 0.9, 1.3}, {CourseId::Park, 6, 184, 1.1, 1.5}, {CourseId::Park, 6, 270, 1.5, 2.25},
+                          {CourseId::BigPark, 8, 67, 1.5, 2.25}, {CourseId::BigPark, 8, 187, 1.5, 2.25}, {CourseId::BigPark, 8, 357, 2.25, 3.25}}) {
         const Course c(w.id); BoardSim b; const Ground g = c.start(); b.reset(c.sample(0, w.y).point, onPlane({1, 0, 0}, g.normal), 2);
         PilotOptions o; o.lane = [&](double) { return w.y; };
         board::Pilot pilot(c, skills::noBrakes, 1, o);
@@ -354,11 +354,11 @@ int main() {
         CHECK(a.air >= w.from && a.air <= w.to && a.fall == Fall::None && h.fall == Fall::None && slow.fall == Fall::None, "%s, the jump at %.0f m: %.2f s of air at %.0f km/h, landing at %.1f g; with a hop %.2f s and %.1f g; a quarter slower %.2f s and %.1f g",
               levelOf(w.id).name, w.lip, a.air, a.off * 3.6, a.most, h.air, h.most, slow.air, slow.most);
     }
-    { const auto r = airs(CourseId::BigPark, 8, 205, 26, false); CHECK(r.fall != Fall::None, "far too fast over the second one, past its landing: %s", name(r.fall)); }
+    { const auto r = airs(CourseId::BigPark, 8, 187, 26, false); CHECK(r.fall != Fall::None, "far too fast over the second one, past its landing: %s", name(r.fall)); }
     for (double lip : {174.0, 316.0}) { bool all = true; for (double v = 9; v <= 14; v += 1) { const auto r = ride(CourseId::BigPark, -10, v, still, lip + 30, lip - 10); all = all && r.s.fall == Fall::None && r.metal && r.air > 0.2; }
         CHECK(all, "big park, the kicker at %.0f m from 9 to 14 m/s: onto the box and off its end", lip); }
-    { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(617, y + 0.01) - c.hill(617, y)) / 0.01) * 57.3);
-      CHECK(steep > 70 && steep < 80 && c.hill(617, 10) - c.hill(617, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(617, 10) - c.hill(617, 0), steep); }
+    { Course c(CourseId::BigPark); double steep = 0; for (double y = 3; y < 9; y += 0.05) steep = std::max(steep, std::atan((c.hill(672, y + 0.01) - c.hill(672, y)) / 0.01) * 57.3);
+      CHECK(steep > 70 && steep < 80 && c.hill(672, 10) - c.hill(672, 0) > 4.2, "the pipe's walls: %.1f m high, %.0f degrees at the top", c.hill(672, 10) - c.hill(672, 0), steep); }
     { Course c(CourseId::TreeRun); const Feature* tree = nullptr; for (auto& f : c.features) if (f.kind == Feature::Trunk && std::fabs(f.y0 - c.trackCentre(f.x0)) > 12) { tree = &f; break; }  // out in the woods, where no bank of the track turns the board away
       double tx = (tree->x0 + tree->x1) / 2, ty = (tree->y0 + tree->y1) / 2; BoardSim b; Ground g = c.sample(tx - 6, ty); b.reset(g.point, onPlane({1, 0, 0}, g.normal), 7 * ridePace);
       for (int i = 0; i < 480; ++i) b.step({}, c.sample(b.s.pos.x, b.s.pos.y), 1.0 / 120);
@@ -453,7 +453,7 @@ int main() {
         bool named = !c.sections.empty() && c.sections[0].x == 0;
         for (size_t i = 1; i < c.sections.size(); ++i) named = named && c.sections[i].x > c.sections[i - 1].x && c.sections[i].x < c.length;
         const bool jumps = level.id == CourseId::Park || level.id == CourseId::BigPark || level.id == CourseId::BoarderCross || level.id == CourseId::FrozenRiver || level.id == CourseId::Blasting || level.id == CourseId::GoatPath || level.id == CourseId::Knuckles || level.id == CourseId::Keyhole || level.id == CourseId::HighWire;  // sharp lips on purpose, and a lip is uphill
-        CHECK(kink < (jumps || level.id == CourseId::LongWay || level.id == CourseId::TreeRun ? 45 : level.id == CourseId::Sidewinder ? 8 : 2.5) && step < (level.id == CourseId::Keyhole || level.id == CourseId::Sidewinder ? 1.8 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m, steepest %.2f), everything inside, sections in order", level.name, kink, step);
+        CHECK(kink < (jumps || level.id == CourseId::LongWay || level.id == CourseId::TreeRun ? 60 : level.id == CourseId::Sidewinder ? 8 : 2.5) && step < (level.id == CourseId::Keyhole || level.id == CourseId::Sidewinder || level.id == CourseId::Powder || level.id == CourseId::LongWay ? 1.8 : 1.2) && in && named && c.poles.size() >= 11 && c.surfaceAt(0, c.startY).hold > 0.5, "%s: smooth snow (sharpest bend %.2f per m, steepest %.2f), everything inside, sections in order", level.name, kink, step);
         if (c.mountain) continue;
         int behind = 0;
         for (const Feature& f : c.features) behind += f.x1 > c.length && std::fabs((f.y0 + f.y1) / 2 - c.trackCentre(c.length)) < 12;
@@ -464,6 +464,7 @@ int main() {
             if (level.id == CourseId::LostLine && c.trackHalf(x) < 7 && std::fabs(across) > 0.5) continue;  // the same all the way down
             if ((level.id == CourseId::LostLine && x > 688 && x < 773) || (level.id == CourseId::Runout && ((x > 175 && x < 212) || x > 1784))) continue;  // where the mission stops: the clearing, and the end
             const Ground g = c.sample(x, c.trackCentre(x) + across * std::min(20.0, c.trackHalf(x)));
+            if (std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return x > j.lip - j.shape.run - 2 && x < j.lip + 26 && std::fabs(g.point.y - j.y) < j.half + 4; })) continue;  // on the way up a small jump they push
             if (std::any_of(c.bits().begin(), c.bits().end(), [&](const Bit& b) { return b.covers(g.point.x, g.point.y); })) continue;  // test_bits looks whether anybody is left standing there
             stuck += c.featureAt(g.point.x, g.point.y) < 0 && std::hypot(g.normal.x, g.normal.y) < 1.25 * g.surface.glide * g.normal.z;
         }

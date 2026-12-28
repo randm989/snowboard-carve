@@ -146,9 +146,37 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 
 | Name | What it is |
 |---|---|
-| `features` | `[{"kind": "log", "x": 200, "off": -4, "height": 0.5, "width": 4, "turn": 0}]`. `height` 0.1 to 1.5, `turn` in degrees. The kinds: `rock` (ride up it and off), `log` (lies across), `beam` (a log to ride along), `lip`, `knuckle`, `bank` (a side hit, at the run's edge), `hump`, `rolls` |
+| `features` | `[{"kind": "log", "x": 200, "off": -4, "height": 0.5, "width": 4, "turn": 0}]`. `height` 0.1 to 1.5, `turn` in degrees. The kinds: `rock` (ride up it and off), `log` (lies across), `beam` (a log to ride along), `lip` (a small kicker), `knuckle`, `bank` (a side hit, at the run's edge), `hump`, `rolls`, `ledge` (a step of rock to drop off), `spine` (a ridge down the hill), `bowl` (a round hollow), `pillows` (soft lumps to bounce down), `stump`. Most come in several sorts, see below |
 | `scatter` | `{"every": 60, "luck": 1}`: the game puts such things on the run by itself, about that far apart (25 to 400), clear of everything else. `from` and `to` if not everywhere |
 | `tunnels` | A snow tunnel over the run: `[{"x": 300, "off": 0}]`, at least 40 m from the start. Give it 60 m of straight run first |
+
+Say which one you mean with `"sort"`. Without it you get the first. Mix them, and turn logs and beams a little, or the run looks stamped out.
+
+| Kind | Sorts |
+|---|---|
+| `rock` | `boulder`, `slab` (a long tilted plate), `twin` (two with a slot between) |
+| `log` | `fallen`, `leaning` (one end higher), `stack` (cut trunks), `sawn` (short and thick), `pair` (two, one after the other), `snapped` (a gap in the middle) |
+| `lip` | `straight`, `skewed` (throws you to one side), `step down` (the snow behind it is lower), `gap` (a hollow behind it) |
+| `beam` | `level`, `rising`, `twin`, `bowed`, `kinked`, `planks` (a footbridge) |
+| `ledge` | `straight`, `stairs`, `horseshoe` |
+| `hump` | `round`, `long`, `pair` |
+| `rolls` | `even`, `growing`, `staggered` |
+| `spine` | `straight`, `winding` |
+| `stump` | `single`, `row` |
+
+`"taller": "left"` or `"right"` picks the higher side of `leaning`, `skewed`, `staggered`, `pair` and `pillows`. Beams only work where the run goes straight and is level across.
+
+### How big a jump should be
+
+Count the seconds in the air. The report says how long riders were up.
+
+| Jump | In the air | Landing |
+|---|---|---|
+| Small | 0.5 to 1.5 s | not needed |
+| Medium | 1.5 to 2.25 s | a slope as steep as riders come down, about 30 degrees |
+| Big | 2.25 to 3.25 s | the same, and longer |
+
+A `lip` needs a `height` of 1.1 to 1.35 for half a second at the usual 10 to 13 m/s. A medium jump that works: `{"x": 288, "off": 8, "runUp": 15, "height": 2.7, "deck": 15, "landing": 46, "width": 8}` with the hill at 29 degrees from 10 to 42 m past the lip, and riders arriving at 18 m/s.
 
 ### Other ways down
 

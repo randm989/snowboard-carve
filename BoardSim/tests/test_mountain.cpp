@@ -87,7 +87,7 @@ static void places(const Course& c, Mountain& m) {
 
     const Scenery around(c);
     size_t drawn = 0, empty = 0;
-    for (int k = 0; k < Scenery::KindCount; ++k) { if (k != Scenery::Tower && k < Scenery::Station) for (const Placement& q : around.placements[k]) drawn += std::none_of(m.bits.all().begin(), m.bits.all().end(), [&](const Bit& b) { return b.kind == Bit::Rock && std::hypot(b.x - q.x, b.y - q.y) < b.half + 3; }); empty += !around.placements[k].empty() && around.shapes[k].vertices.empty(); }
+    for (int k = 0; k < Scenery::KindCount; ++k) { if (k != Scenery::Tower && k < Scenery::Station) for (const Placement& q : around.placements[k]) drawn += std::none_of(m.bits.all().begin(), m.bits.all().end(), [&](const Bit& b) { return (b.kind == Bit::Rock || b.kind == Bit::Ledge) && std::hypot(b.x - q.x, b.y - q.y) < b.half + 3; }); empty += !around.placements[k].empty() && around.shapes[k].vertices.empty(); }
     for (const Thing& t : m.things) drawn += t.kind == Thing::Tower;  // among those of the lifts
     CHECK(drawn == m.things.size() && empty == 0, "all %zu things standing there are drawn", drawn);
 

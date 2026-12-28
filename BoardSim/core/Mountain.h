@@ -417,7 +417,7 @@ public:
         for (size_t t = 0; t < trails.size(); ++t) {
             if (!trails[t].groomed) continue;
             const std::vector<Trail::Point>& p = trails[t].points;
-            BitChooser choose(unsigned(t) + 70, {1, 0.8, 1.2, 0.7, 1.2, 0.7, 0.6, 0});
+            BitChooser choose(unsigned(t) + 70, {1, 1.1, 1.3, 0.7, 1.0, 0.6, 0.5, 0});
             for (size_t i = 70; i + 32 < p.size(); ) {
                 const double x = p[i].x, y = p[i].y, wide = std::min(20.0, groomedHalf(x) - 1), way = std::atan2(p[i + 4].y - p[i - 4].y, p[i + 4].x - p[i - 4].x);
                 const double steep = (bare(p[i - 8].x, p[i - 8].y) - bare(p[i + 8].x, p[i + 8].y)) / 16;
@@ -446,10 +446,10 @@ public:
                 if (std::fabs(std::fabs((x - l.bx) * l.rx + (y - l.by) * l.ry) - Lift::apart / 2) < 1.3 && b.at(a, off) > 0.12) return false;
             }
         }
-        for (const Solid& o : solids) if (std::hypot(o.x - b.x, o.y - b.y) < 45) {  // whoever rides over a hut needs the room to land
+        for (const Solid& o : solids) if (std::hypot(o.x - b.x, o.y - b.y) < 45) {  // whoever rides over a hut needs the run up and the room to land
             double a, off;
             b.place(o.x, o.y, a, off);
-            if (a > -30 - b.before() && a < b.after() + 6 && std::fabs(off) < b.side() + 2.5) return false;
+            if (a > -30 - b.before() && a < b.after() + 26 && std::fabs(off) < b.side() + (a > 0 ? 9 : 2.5)) return false;
         }
         const auto joins = [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 34; };
         for (const Trail& t : cuts) if (joins(t.points.back())) return false;
@@ -604,7 +604,7 @@ public:
     Surface surfaceAt(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) return s->surface;
         if (trunkAt(x, y)) return surfaces::rock;
-        if (const Bit* b = bits.hard(x, y)) return b->kind == Bit::Log ? surfaces::wood : surfaces::rock;
+        if (const Bit* b = bits.hard(x, y)) return b->wooden() ? surfaces::wood : surfaces::rock;
         Surface loose = surfaces::powder;
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));

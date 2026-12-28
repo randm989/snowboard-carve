@@ -672,6 +672,17 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - Boxes and logs to ride along were put near the edges, out of everybody's way. There the ground leans, and a straight rider slid off nearly all of them. The boxes went, and the few logs to ride along now lie only where the ground is level.
 - Two of those logs then lay in a bend, and most of the crashes were there. With two kickers in their place, scripted riders fall no more often than on the original.
 
+## More kinds, and jumps by the second (2026-12-27)
+
+**What.** Five new kinds of small features (ledge, spine, bowl, pillows, stump), and up to six sorts of each kind: a log can be fallen, leaning, stacked, sawn, doubled or snapped, and lies at an angle. 35 in all, one after the other in `Levels/every-feature.json`. Every jump in the game was resized to a rule in seconds of air: small 0.5 to 1.5, medium 1.5 to 2.25, big 2.25 to 3.25. Only small ones may go without a landing.
+
+**What went wrong**
+
+- "Make the small kickers 35% bigger" and "at least half a second of air" turned out to be different asks. They gave 0.13 to 0.36 s, and because the ride is quicker than life, everything also falls faster. Half a second took kickers more than half as tall again, and steeper.
+- Taller lips stop a slow board. In deep snow riders came to rest on the ramp. Those lips stayed short, and the snow below them was scooped out for a longer drop instead.
+- The first new version of the packed run had 30 stumps among 98 pieces, because a stump fits anywhere. Placing the big pieces first, with a number for each kind, brought back the mix.
+- Slow spots in the tree runs still give only about 0.3 s.
+
 ## Two players, one cutscene (28 December)
 
 The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.

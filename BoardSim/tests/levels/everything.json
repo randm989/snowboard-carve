@@ -40,6 +40,7 @@
   "crossings": [{"name": "Across", "hint": "Look uphill.", "from": 20, "to": 130, "path": [[60, -20], [90, 0]], "width": 12, "snow": "groomed"}],
   "sights": [{"kind": "balloon", "x": 200, "off": -60, "turn": 10, "size": 1.2, "up": 20}, {"kind": "bent birches", "x": 1440, "off": 0}],
   "tunnels": [{"x": 1500, "off": -6}], "pitchOvers": [1330], "hedges": [{"from": 1300, "to": 1400, "apart": 5}],
-  "features": [{"kind": "bank", "x": 1350, "off": 10, "height": 0.6, "width": 5, "turn": 10}],
+  "features": [{"kind": "bank", "x": 1350, "off": 10, "height": 0.6, "width": 5, "turn": 10}, {"kind": "log", "sort": "leaning", "x": 1385, "off": -4, "height": 0.45, "width": 5, "turn": -20, "taller": "left"},
+    {"kind": "ledge", "sort": "stairs", "x": 1410, "off": 4, "height": 0.7, "width": 6}, {"kind": "pillows", "x": 1460, "off": -5, "height": 0.6, "width": 4}],
   "scatter": {"from": 1300, "to": 1500, "every": 50, "luck": 3}
 }

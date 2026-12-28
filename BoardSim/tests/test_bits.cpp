@@ -26,7 +26,6 @@ static void check(bool good, const char* say, ...) {
     va_end(all);
     failed += !good;
 }
-static const char* names[] = {"rock", "log", "lip", "knuckle", "hip", "hump", "rolls", "beam", "tunnel"};
 
 // One of them on an even slope.
 struct Slope {
@@ -37,7 +36,7 @@ struct Slope {
         const double e = 0.02, dx = (z(x + e, y) - z(x - e, y)) / (2 * e), dy = (z(x, y + e) - z(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         double a, off;
         bit.place(x, y, a, off);
-        const Surface s = !bit.hard(a, off) ? surfaces::groomed : bit.kind == Bit::Log ? surfaces::wood : surfaces::rock;
+        const Surface s = !bit.hard(a, off) ? surfaces::groomed : bit.wooden() ? surfaces::wood : surfaces::rock;
         return {{-dx * k, -dy * k, k}, {x, y, z(x, y)}, surfaces::lying(s, k)};
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }
@@ -65,7 +64,7 @@ static void ridden(const Bit& b) {
             stuck += s.s.fall == Fall::None && s.s.pos.x < b.after() + 12;
         }
     }
-    check(fell == 0 && stuck == 0, "%s, %.2f m high and %.1f m wide: of %d riders over it %d fell and %d got stuck", names[b.kind], b.high, 2 * b.half, all, fell, stuck);
+    check(fell == 0 && stuck == 0, "%s (%s), %.2f m high and %.1f m wide: of %d riders over it %d fell and %d got stuck", Bit::called(b.kind), Bit::forms(b.kind)[size_t(b.form)], b.high, 2 * b.half, all, fell, stuck);
 }
 
 // Metres down the run where something is or happens.
@@ -134,9 +133,42 @@ static void quiet(CourseId id) {
     check(blocked == 0, "%s: a way past each rock, log and tunnel (%d without)", level.name, blocked);
 }
 
+// Every small kicker gives at least half a second of air at the pace people come at one, and none more than a second and a half (Josh, 2026-12-27).
+static void flown(const Bit& b) {
+    double least = 9, most = 0;
+    for (double degrees : {7.0, 10.0, 14.0}) for (double v : {10.0, 12.0, 14.0}) {
+        const Slope hill{b, std::tan(degrees / 57.29578)};
+        BoardSim s;
+        const Ground g = hill.sample(-b.before() - 6, 0);
+        s.reset(g.point, onPlane({1, 0, 0}, g.normal), v);
+        double air = 0;
+        for (double t = 0; t < 5 && s.s.pos.x < 30 && s.s.fall == Fall::None; t += 1 / 120.0) { s.step({}, hill.beneath(s.s.pos), hill, 1 / 120.0); if (s.s.airborne) air = std::max(air, s.s.airTime); }
+        least = std::min(least, air);
+        most = std::max(most, air);
+    }
+    check(least > 0.45 && most < 1.5, "%s (%s), %.2f m high: %.2f to %.2f s of air", Bit::called(b.kind), Bit::forms(b.kind)[size_t(b.form)], b.high, least, most);
+}
+
 int main() {
-    for (const Bit& b : {Bit{Bit::Rock, 0, 0, 1.0, 2.2}, Bit{Bit::Rock, 0, 0, 0.7, 1.6}, Bit{Bit::Log, 0, 0, 0.44, 3}, Bit{Bit::Log, 0, 0, 0.32, 2.4, 0.25}, Bit{Bit::Lip, 0, 0, 0.75, 2}, Bit{Bit::Lip, 0, 0, 0.45, 1.6},
-                         Bit{Bit::Hip, 0, 0, 1.3, 3, -0.45, 1}, Bit{Bit::Hip, 0, 0, 0.8, 2.4, -0.35, 1}, Bit{Bit::Knuckle, 0, 0, 1.2, 12}, Bit{Bit::Hump, 0, 0, 0.9, 3}, Bit{Bit::Hump, 0, 0, 0.6, 2}, Bit{Bit::Rolls, 0, 0, 0.33, 5}}) ridden(b);
+    // The smallest and the largest that the chooser makes of every sort.
+    const auto sorts = [](Bit::Kind kind, double low, double tall, double narrow, double wide, double yaw = 0) {
+        for (int form = 0; form < int(Bit::forms(kind).size()); ++form) for (const Bit& b : {Bit{kind, 0, 0, low, narrow, yaw, 1, form}, Bit{kind, 0, 0, tall, wide, -yaw, -1, form}}) {
+            ridden(b);
+            if (kind == Bit::Lip) flown(b);
+        }
+    };
+    sorts(Bit::Rock, 0.65, 1.05, 1.6, 2.4);
+    for (int form = 0; form < 6; ++form) for (double yaw : {-0.5, 0.0, 0.5}) ridden({Bit::Log, 0, 0, form == Bit::Stack ? 0.85 : form == Bit::Sawn ? 0.65 : 0.5, form == Bit::Sawn ? 1.3 : 3.5, form == Bit::Stack || form == Bit::Pair ? 0.4 * yaw : yaw, 1, form});
+    sorts(Bit::Lip, 1.05, 1.35, 1.4, 2.6);
+    sorts(Bit::Hip, 0.8, 1.3, 2.4, 3, -0.4);
+    sorts(Bit::Knuckle, 0.5, 1.2, 12, 12);
+    sorts(Bit::Hump, 0.6, 0.95, 2, 3);
+    sorts(Bit::Rolls, 0.24, 0.34, 4.5, 6);
+    sorts(Bit::Ledge, 0.6, 1.0, 3, 5);
+    sorts(Bit::Spine, 0.7, 1.1, 1.6, 2.2, 0.15);
+    sorts(Bit::Bowl, 0.42, 0.6, 5, 7);
+    sorts(Bit::Pillows, 0.6, 0.9, 1.8, 2.4);
+    sorts(Bit::Stump, 0.45, 0.6, 0.5, 0.5);
 
     for (CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::FrozenRiver, CourseId::Gully, CourseId::Sidewinder, CourseId::HighWire, CourseId::TopToBottom, CourseId::LongWay}) quiet(id);
 
@@ -159,6 +191,7 @@ int main() {
                     s.step(Input{lean}, c.beneath(s.s.pos), c, 1 / 120.0);
                     b.place(s.s.pos.x, s.s.pos.y, a, off);
                 }
+                if (s.s.fall != Fall::None) std::printf("      %s: %s at %.0f m, off %.1f, at %.0f m/s\n", level.name, Bit::forms(b.kind)[size_t(b.form)], b.x, o, v);
                 ++tries;
                 hit += s.s.fall != Fall::None;
                 low += s.s.fall == Fall::None && (a < 2 || (std::fabs(off) < b.half && s.s.pos.z < c.height(s.s.pos.x, s.s.pos.y) - 0.05));

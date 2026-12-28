@@ -37,16 +37,20 @@ int main() {
         sim.reset(start.point, board::onPlane({1, 0, 0}, start.normal), 2 * board::ridePace);
         Animator rider(goofy);
         Vec3 head, hand;
+        int landed = -100;
         for (int i = 0; i < int(ride.seconds * 60); ++i) {
             const double t = i * dt, wave = t < ride.wait ? 0 : ride.period > 0 ? std::sin((t - ride.wait) * 6.283185307179586 / ride.period) : 1;
             const board::Input in{ride.lean * wave, wave > 0 ? ride.left * wave : ride.right * -wave, wave > 0 ? ride.right * wave : ride.left * -wave, ride.twist * wave};
+            const bool flew = sim.s.airborne;
             for (int k = 0; k < 2; ++k) sim.step(in, course.sample(sim.s.pos.x, sim.s.pos.y), course, dt / 2);
+            if (flew && !sim.s.airborne) landed = i;
             rider.update(sim.s, in, sim.tune, dt);
             holdsTogether(rider, ride.name);
             // As seen, from the board but not turned with it: a lump tips the board in one frame, and not the rider.
             const auto seen = [&](Bone b) { const Vec3& p = rider.pose[b].pos; return sim.s.heading * p.x + cross(sim.s.up, sim.s.heading) * p.y + sim.s.up * p.z; };
             if (i > 0 && sim.s.fall == board::Fall::None) {
-                check(length(seen(Head) - head) < 0.13 * board::ridePace, std::string(ride.name) + ": the head jumped");
+                // The board stops falling at once and the body doesn't, so just after a landing it may sink faster.
+                check(length(seen(Head) - head) < (i - landed < 6 ? 0.18 : 0.13) * board::ridePace, std::string(ride.name) + ": the head jumped");
                 check(length(seen(HandL) - hand) < 0.25 * board::ridePace, std::string(ride.name) + ": the hand jumped");
             }
             head = seen(Head); hand = seen(HandL);

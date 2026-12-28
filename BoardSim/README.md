@@ -151,16 +151,19 @@ No groomed run should go on for much longer than ten seconds without something s
 
 | Kind | What it is |
 |---|---|
-| Rock | a boulder the snow has drifted up against: ride up it, drop off the far side |
-| Log | a fallen tree with a drift against it, to jump |
-| Beam | a fallen tree lying down the hill, to ride along |
-| Lip | a hollow and a small kicker behind it |
+| Rock | a boulder the snow has drifted up against, a long slab, or two with a slot between: ride up, drop off the far side |
+| Log | to jump: fallen, leaning, a stack of cut trunks, sawn short, two in a row, or snapped in the middle |
+| Beam | to ride along: level, rising, twin, bowed, kinked, or a footbridge of planks |
+| Lip | a small kicker: straight, skewed, with a step down or a gap behind it |
 | Hip | a bank at the edge that throws you back toward the run |
 | Knuckle | flat, then a short steep pitch to pick up speed on (`pitchOver`) |
-| Hump, Rolls | a mound; three small waves |
+| Hump, Rolls | a mound (round, long, two); three small waves (even, growing, staggered) |
+| Ledge | a step of rock: straight, stairs, or a horseshoe |
+| Spine | a ridge down the hill, straight or winding |
+| Bowl, Pillows, Stump | a round hollow; soft lumps to bounce down; one stump or a row |
 | Tunnel | 13 m under a knoll, with a kicker at the way out (`tunnel`) |
 
-`arch` stands two bowed birches or a rock arch over the run. `Layout::breakUp` spreads the rest: never the same twice in a row, always with a way past, never where something was built already or a way parts. Call it last. The Mountain does the same for each groomed run when it is loaded (`Mountain::breakUp`).
+`arch` stands two bowed birches or a rock arch over the run. `Bit::form` is the sort, and `BitChooser` never picks the same sort of a kind twice running. `Layout::breakUp` spreads the rest: never the same kind twice in a row, always with a way past, never where something was built already or a way parts. Call it last. The Mountain does the same for each groomed run when it is loaded (`Mountain::breakUp`).
 
 - A side that falls off steeply throws whoever clips it. All sides fade over a metre or more.
 - Scripted riders ride over most of them but go round beams and tunnels (`Pilot::round_`).
@@ -293,7 +296,7 @@ A rail (`Layout::rail`, `Feature::Rail`) is a thin strip of the same metal as a 
 
 "Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 8.8 g, or a drop of about 3 m onto the flat. A landing that falls away nearly as steeply as the rider comes down keeps it well under that.
 
-Jumps are sized by how long they keep a rider up, in seconds on the clock: under 0.75 s is small, up to 1.5 s medium, up to 2 s grand. `tests/test_board.cpp` rides every one from the top and holds it to that. "Park" has 0.55, 0.8, 0.95 and 1.1 s; "Big Park" has 1.1, 1.5 and 1.8 s, and 1.5, 1.9 and 2.2 s with a hop at the lip. The faster ride makes everything fall 1.56 times as fast as in real life, so a jump here is bigger than a real one with the same time in the air. Scripted riders don't brake on the way to a big jump (`Pilot.h`), since turning across just before one is how to miss it. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. A jump let go just below it comes down on the same wall (see Jumping).
+Jumps are sized by how long they keep a rider up, in seconds on the clock: small is 0.5 to 1.5 s, medium 1.5 to 2.25 s, big 2.25 to 3.25 s. Only small ones may go without a landing. `tests/test_board.cpp` rides every one from the top and holds it to that. "Park" has 0.7, 1.1, 1.35 and 1.55 s; "Big Park" has 1.65, 1.95 and 2.4 s, and 2.0, 2.3 and 2.9 s with a hop at the lip. The faster ride makes everything fall 1.56 times as fast as in real life, so a jump here is bigger than a real one with the same time in the air. Scripted riders don't brake on the way to a big jump (`Pilot.h`), since turning across just before one is how to miss it. A flat board is swept back down a pipe wall, so holding the uphill edge is what gets a rider to the top. A jump let go just below it comes down on the same wall (see Jumping).
 
 "The Spines" (`core/levels/Spines.h`) is a face above the trees with ribs of deep snow down it, ridden over one crest and back. Each ridge is a `Rib` in `Layout.h` with its own start, end, height, lean, bends and two widths, narrow at its head and broad at its foot. Where two meet they grow together, so one that starts on another's crest splits it, and a very short one is a lump of snow. The level strews them with a seed. They have to go nearly down the fall line, because nobody stays on one that crosses the hill, and a taller one has to be wider: 5 m and 3 m more for each metre of height, to each side. `Layout::treeless` takes the trees, fences and lift away from any level, and makes the snow shader (`high` in `Look/snow.hlsl`) draw a rib by its dark and its bright side. `tests/test_spines.cpp` has a rider who links turns over the crests, and checks that they get down, and are light on top and heavy in the gullies.
 

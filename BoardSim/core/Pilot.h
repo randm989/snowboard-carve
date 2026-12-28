@@ -64,10 +64,10 @@ public:
         // It leaves logs to ride along and tunnels to others: coming onto either from the side is no way to do it.
         for (const Bit& b : c.bits()) if (b.kind == Bit::Beam || b.kind == Bit::Tunnel) {
             const bool under = b.kind == Bit::Tunnel;
-            for (double a = under ? -20 : -5; a <= (under ? 2 : Bit::beam); a += 1.5) {
+            for (double a = under ? -20 : -5; a <= (under ? 2 : b.length()); a += 1.5) {
                 double x, y;
                 b.spot(a, 0, x, y);
-                const double r = under ? b.half + 1.4 : 0.5;
+                const double r = under ? b.half + 1.4 : b.half + 0.2;
                 round_.push_back({Feature::Boulder, x - 0.75, x + 0.75, y - r, y + r, 1, surfaces::rock});
             }
         }

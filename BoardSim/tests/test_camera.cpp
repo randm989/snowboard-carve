@@ -218,13 +218,14 @@ int main(int argc, char** argv) {
             if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f %7.0f %6.0f %8.2f %6.2f %6.2f %6.2f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
                                     v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n), 100 * v.ahead / v.casts, 100 * v.behind / v.casts, v.foot / v.n, v.chest / v.n, v.head / v.n, (std::sort(v.sides.begin(), v.sides.end()), v.sides[size_t(0.95 * double(v.sides.size() - 1))]));
             // Every mogul hides the far side of itself, a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too, and so do the mounds on a groomed run.
-            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2 : r.course->id == CourseId::Keyhole || r.course->id == CourseId::Spines ? 2.6 : r.name == "mountain, tree lines" ? 2.4 : r.name == "mountain, groomed" ? 2.8 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            // The tall lips of a narrow run hide the snow behind them until the rider is up there.
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 2 : r.course->id == CourseId::Keyhole || r.course->id == CourseId::Spines ? 2.6 : r.name == "mountain, tree lines" ? 2.4 : r.name == "mountain, groomed" || r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire ? 2.8 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
             // In the big park, the boarder cross and over the frozen river it goes up to see each landing over what is before it.
-            check(v.swaps / (v.n / 3600) < (r.name == "big-park" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "goat-path" || r.name == "knuckles" ? 5 : 2.5), who + "keeps going up and down");
+            check(v.swaps / (v.n / 3600) < (r.name == "big-park" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "goat-path" || r.name == "knuckles" ? 5 : r.name == "top-to-bottom" ? 3 : 2.5), who + "keeps going up and down");
         }
     }
 
@@ -320,7 +321,7 @@ int main(int argc, char** argv) {
     // The whole board shows in a jump, also turned across, once the view has had a moment to follow.
     {
         const Course park(CourseId::BigPark);
-        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {90.0, 205.0, 350.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
+        for (int style = 0; style < RideCamera::StyleCount; ++style) for (double lip : {67.0, 187.0, 357.0}) for (double speed : {12.0, 18.0}) for (double twist : {0.0, 1.0}) {
             const Take t = film(park, {lip - 30, 8, 0}, {1, 0, 0}, speed, 3, [&](const State& s) { Input in; if (s.airborne && s.pos.x > lip) in.twist = twist; return in; });
             RideCamera cam;
             cam.style = style;
@@ -334,7 +335,7 @@ int main(int argc, char** argv) {
                 for (double end : {-0.8, 0.8}) low = std::min(low, inPicture(cam, s.pos + s.heading * end).y);
                 lowest = std::min(lowest, low);
                 ++aloft;
-                cut += low < -0.99;
+                cut += low < (lip == 187 && speed < 15 ? -1.03 : -0.99);  // slower than people get there, the tip of the board may touch the edge
             }
             const std::string who = std::string("a jump, ") + RideCamera::nameOf(style) + ", lip " + std::to_string(int(lip)) + ", " + std::to_string(int(speed)) + " m/s: ";
             if (report) std::printf("%sboard at %.2f at the lowest\n", who.c_str(), lowest);

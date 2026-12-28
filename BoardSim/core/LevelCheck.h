@@ -216,7 +216,7 @@ private:
         for (const Ledge& e : c.ledges()) if (x > e.x - 5 && x < e.x + 15) add("a cliff at " + whole(e.x));
         for (const Notch& n : c.notches()) if (x > n.x - 5 && x < n.x + n.gap + 15) add("a gap at " + whole(n.x));
         for (const Brink& b : c.brinks()) if (x > b.x0 && x < b.x1) add(std::string("an open edge on the ") + (b.side > 0 ? "right" : "left"));
-        for (const Bit& b : c.bits()) if (x > b.x - 5 && x < b.x + b.after() + 10) { static const char* const names[] = {"rock", "log", "lip", "knuckle", "bank", "hump", "rolls", "beam", "tunnel"}; add(std::string("a small feature (") + names[b.kind] + ") at " + whole(b.x)); }
+        for (const Bit& b : c.bits()) if (x > b.x - 5 && x < b.x + b.after() + 10) { add(std::string("a small feature (") + Bit::called(b.kind) + ") at " + whole(b.x)); }
         for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) if (x > f.x0 - 8 && x < f.x1 + 10) add(std::string(f.kind == Feature::Box ? "a box" : "a rail") + " at " + whole(f.x0));
         for (const Charge& q : c.charges()) if (std::fabs(x - q.x) < q.reach() + 5) add("a blast at " + whole(q.x));
         // The bend that they came out of is as likely to blame as the one they are in.

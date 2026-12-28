@@ -23,7 +23,7 @@ static void farTrees() {
 
 // Whether the rock at x, y is one of a boulder in the snow, which has its own test.
 static bool ofBit(const Course& c, double x, double y) {
-    for (const Bit& b : c.bits()) if (b.kind == Bit::Rock && std::hypot(b.x - x, b.y - y) < b.half + 3) return true;
+    for (const Bit& b : c.bits()) if ((b.kind == Bit::Rock || b.kind == Bit::Ledge) && std::hypot(b.x - x, b.y - y) < b.half + 3) return true;
     return false;
 }
 

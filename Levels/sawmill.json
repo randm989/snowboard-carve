@@ -24,7 +24,7 @@
   // The run goes straight for a while wherever there is a jump.
   "winding": {"path": [[0, 0], [50, 0], [150, 34], [260, -24], [310, -30], [400, -30], [490, 26], [585, -18], [625, -18], [700, 24], [760, 30]]},
 
-  "jumps": [{"x": 356, "off": -3, "width": 10, "runUp": 9, "height": 0.8, "landing": 14}],
+  "jumps": [{"x": 356, "off": -3, "width": 10, "runUp": 9, "height": 1.0, "landing": 14}],
   "features": [
     {"kind": "rock", "x": 120, "off": -6, "height": 0.6, "width": 4},
     {"kind": "beam", "x": 330, "off": 7, "height": 0.4},

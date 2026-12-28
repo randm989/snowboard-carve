@@ -458,6 +458,7 @@ struct Layout {
         for (const Bit& o : bits) if (from < o.x + o.after() + 12 && to > o.x - o.before() - 12) return false;
         for (const Way& w : ways) for (double x : {from, b.x, to}) if (x > w.x0 && x < w.x1 && std::fabs(w.line(x) - b.y) < w.half(x) + b.side() + 1) return false;
         for (const Way& w : ways) if (to > w.x0 - 42 && from < w.x0 + 8) return false;  // whoever turns off there is looking for the way in
+        if (b.kind == Bit::Beam) for (double x = b.x - 8; x < b.x + 16; x += 4) if (std::fabs(std::atan((line(x + 2) - line(x - 2)) / 4) - b.yaw) > 0.22) return false;  // only where the run goes the same way as the log
         for (const Way& w : cuts) if (from < w.x1 + 22 && to > w.x1 - 22) return false;  // where a tree run comes back
         for (const Notch& n : notches) if (from < n.x + n.gap + 30 && to > n.x - 40) return false;
         for (const Brink& e : brinks) if (to > e.x0 && from < e.x1 && e.side * off + b.side() > half(b.x) - (e.lost ? 2.5 : 1)) return false;  // nobody is sent over an edge
