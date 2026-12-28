@@ -698,6 +698,25 @@ The split screen is two copies of the game side by side, which was quick to buil
 - Real wide boards differ by a centimetre or two. Put in as it is, nobody would feel that. The time from edge to edge was made to grow much faster than the width.
 - The soft board was meant to forgive a wrong edge, and the first measurement said it hardly did. What helps is how far the edge slides before it digs in, so that and the bite now both follow from how easily the board twists. It is still only about a tenth more forgiving.
 
+## Practicing one spot (28 December)
+
+**What.** Put a start anywhere on a run, pick a speed, and try the same few seconds again and again, with one press to go back. After a fall the game offers the spot three seconds before it, at the speed the rider had there.
+
+**Why.** Learning a movement takes many tries at the same place, and riding down to it each time costs most of them. Other physics-first snow games let you place a start too. Rewinding was left out on purpose, because it takes the weight out of a fall.
+
+**How.** It is mostly older parts: the start is placed by moving the real rider about while the real ride waits, and then it becomes a saved spot. So every try begins the same to the last bit, snow included.
+
+## A button that saves what just happened (28 December)
+
+**What.** One press saves the last 30 seconds of the ride as a video, with sound. A good fall or a lucky landing is over before anybody thinks of recording it, so the game always keeps the last half minute in memory, already encoded by the part of the graphics chip that exists for video.
+
+**Why not the ride recorder.** The game already keeps every ride as numbers and can film it again from any camera. That looks better, but takes minutes, has no sound and leaves out friends. A clip to send around has to be there at once and show what the player saw.
+
+**What to watch for**
+
+- A clip saved from the pause menu must not be half a minute of pause menu. So clips have a clock of their own, which stands still in menus.
+- Sound arrives in blocks whose times wobble by some milliseconds. Placed by those times they crackle, so they are laid end to end and only moved when they are clearly off.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

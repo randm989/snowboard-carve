@@ -12,6 +12,8 @@ public class SnowboardCarve : ModuleRules
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
 			PublicSystemLibraries.AddRange(new string[] { "hid.lib", "cfgmgr32.lib", "xinput.lib" }); // PS5 and Xbox controllers
+			PublicSystemLibraries.AddRange(new string[] { "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib" }); // clips
+			PublicDelayLoadDLLs.AddRange(new string[] { "mfplat.dll", "mfreadwrite.dll" }); // some Windows editions lack them, and the game should still start there
 			PrivateDependencyModuleNames.Add("SteamShared"); // riding with friends
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}

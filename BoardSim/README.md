@@ -174,6 +174,15 @@ No groomed run should go on for much longer than ten seconds without something s
 
 `core/Scenery.h` reads a course and lists what stands beside it: trees, rocks, fences, marker poles, shrubs and a moving chairlift, plus the land that rises beyond the hill's edges and drops away past the finish. Nothing stands on the run and nothing changes the ride. The shapes are made in code, with a grey for each corner that the ink pass turns to ink or paper. The browser page and Unreal draw the same lists. `casters()` gives the shadow map what throws a long shadow. `tests/test_scenery.cpp` checks it.
 
+## Saving a clip
+
+Create on a PlayStation controller, View on an Xbox one or G saves the last 30 seconds as a video in `Videos\Heelside\Clips`, sound included. Settings, Graphics, Clips makes that 15 or 60 seconds, or turns it off. It works during a ride, after a fall and from the pause menu; menus are not in the video.
+
+- `core/Clips.h` decides which encoded pictures are kept, lines the sound up with them and turns the picture into a video's colours. `core/GameUi.h` has the button and the setting. Tests: `test_clips`.
+- `Source/SnowboardCarve/ClipWindows.h` encodes on the graphics chip's own video encoder, through Media Foundation, and writes the .mp4. Without such a chip the processor does it at 30 pictures a second. GitHub runs it on a real Windows (`.github/clip-check.cpp`) and looks at the file (`clip-look.py`).
+- `RideClips.cpp` copies the window's finished picture off the graphics card without waiting for it. `ride.Clips=0` stops that, `Measure.bat` measures what it costs, and `-saveclip=20` presses the button by itself after 20 seconds.
+- A clip is the ride as the player saw it. For another camera or slow motion, film the kept ride instead (`Film/README.md`).
+
 ## Riding the lift
 
 Glide between the ropes at the bottom of a chairlift, at any speed you could stop from, and it takes you up. Nobody has to stop first and nothing on screen says so. Cross or Space skips to the top once you sit; the lean and twist sticks look round. A ride that begins at the top of a lift sets no best time. Lessons leave the lift out.
@@ -330,6 +339,7 @@ Or one by one:
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_space.cpp -o test_space && ./test_space
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_lessons.cpp -o test_lessons && ./test_lessons
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_spots.cpp -o test_spots && ./test_spots
+    g++ -std=c++20 -O2 -IBoardSim/core -IBoardSim/tests BoardSim/tests/test_practice.cpp -o test_practice && ./test_practice
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_coach.cpp -o test_coach && ./test_coach
     g++ -std=c++20 -O2 -IBoardSim/core BoardSim/tests/test_scenery.cpp -o test_scenery && ./test_scenery
 
@@ -592,6 +602,14 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 `core/SavedSpot.h` lets the player save a spot while balanced and go back to it after a fall. Everything returns as it was: the ride, the snow, the pose, the clock and any lesson. Without a spot of the player's own, the ride keeps up to three by itself, each from a calm moment that the rider then stayed up for. After three returns to one of those it gives an earlier one, in case the spot was the problem. Lessons keep none by themselves, because they are short.
 
 For the first moments after a return the saved hands ride on and then give way to the player's, so a stick still held from the fall is not a second fall. `stuck()` is true when the rider has come to rest where the hill pulls less than the snow holds. `tests/test_spots.cpp` checks all of this and sends scripted learners down every level.
+
+## Practicing one spot
+
+`core/Practice.h` places a start anywhere on a run, with a speed and a direction, to be ridden again and again. It opens from the pause menu, or with d-pad down or Tab after a fall, and first offers the spot three seconds before the fall, at the speed and direction the rider had there. The left stick or W, A, S and D move it, and up, down, left and right set speed and aim. Moved along a line that was just ridden, it takes over the speed from there until the player chooses one. A spot in a tree, over a gap or on a cliff is refused.
+
+The rider is drawn at the start while it is placed, and the real ride waits in `SavedSpots::hold`. Once they drop in, the start is a saved spot (`plant`), so every try has the same snow, clock and first moment. In practice one press of Circle, B or R goes back at once, standing or down. Nobody else is on the hill, dynamite is set again for each try, and no best time counts. Restarting from the top, or picking another ride, ends it.
+
+It is offered when riding alone, outside lessons and missions, and not on hills with tunnels or paths in the air, where a spot on the map has no one height. `Commands::practice` tells the host what to do; the top of `Practice.h` lists it. `tests/test_practice.cpp` moves a start down every hill and goes through the menus.
 
 ## The ink look
 

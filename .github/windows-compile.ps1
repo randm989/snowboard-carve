@@ -28,6 +28,9 @@ foreach ($test in Get-ChildItem BoardSim/tests/test_*.cpp) {
 $pair = "$env:RUNNER_TEMP\pair.cpp"
 "#include `"$PWD\Source\SnowboardCarve\PairWindows.h`"" | Set-Content $pair
 Compile 'Source/SnowboardCarve/PairWindows.h' $pair $strict
+$clip = "$env:RUNNER_TEMP\clip.cpp"
+"#include `"$PWD\Source\SnowboardCarve\ClipWindows.h`"" | Set-Content $clip
+Compile 'Source/SnowboardCarve/ClipWindows.h' $clip $strict
 
 # The program that plays the film while the game loads, compiled as Ride.bat does it.
 $net = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"

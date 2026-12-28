@@ -18,6 +18,7 @@
 #include "Lost.h"
 #include "LightLevel.h"
 #include "RideCamera.h"
+#include "RideClips.h"
 #include "RideFilm.h"
 #include "RideMeasure.h"
 #include "RiderPose.h"
@@ -92,6 +93,8 @@ public:
 	void SaveSpot();
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
 	void ReturnToSpot();
+	/** Placing the start of a practice and riding from it: one of ui::Commands::Practice. See core/Practice.h. */
+	void PracticeSpot(int32 Wanted);
 	/** What to say about saved spots, and how strongly. */
 	const board::SavedSpots& GetSpots() const { return *Spots; }
 	const UOpeningFilm& GetFilm() const { return *Film; }
@@ -109,6 +112,8 @@ private:
 	/** Friends' news, and a new hill if the host has picked one. */
 	void MeetFriends();
 	void DoWithFriends(const ui::Commands& Wanted);
+	/** Keeps the last seconds for a clip while there is something to see. */
+	void TendClips(double DeltaSeconds);
 	bool IsTogether() const;
 	/** 0 with the whole screen, else which half of a split one this is. */
 	int32 GetHalf() const { return Together ? Together->Split.GetHalf() : 0; }
@@ -185,6 +190,7 @@ private:
 	double Accumulator = 0.0;
 	TUniquePtr<board::RideLog> Kept; // this ride, step by step
 	TUniquePtr<FRideFilm> Shoot;	 // only with -film=
+	TUniquePtr<FRideClips> Clips;	 // not while filming
 	TUniquePtr<board::FilmFriends> Crew; // who rides along in a filmed ride
 	mutable ui::FriendsView CrewView;
 	TUniquePtr<board::StandIn> Stand; // plays, when a film says so
