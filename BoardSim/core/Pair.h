@@ -6,6 +6,7 @@
 // stand. Whoever hosts gives Together a Junction, which has the partner and the far friends behind one Link; when
 // the first is a guest of somebody far off, the Junction carries the partner's packets there too. Standard C++17.
 #pragma once
+#include "Ears.h"
 #include "Wire.h"
 #include <atomic>
 #include <cstring>
@@ -15,7 +16,7 @@ namespace board {
 
 // Lies in the shared memory, so it is plain numbers only. Fresh memory is all zeros.
 struct Pair {
-    static constexpr uint32_t mark = 0x48500001;           // raise it when anything here changes
+    static constexpr uint32_t mark = 0x48500002;           // raise it when anything here changes
     static constexpr uint64_t partner = uint64_t(1) << 63; // the address of the other half
     static constexpr uint32_t room = 1u << 20;             // bytes on their way to one half
     enum Device : int32_t { Nothing = -2, Keys = -1 };     // or a controller, counted from 0
@@ -75,14 +76,17 @@ struct Pair {
     std::atomic<uint32_t> far;         // the first half is a guest of somebody far off, and so is the second
     std::atomic<uint32_t> swap;        // goes up when the second half wants the other controls
     std::atomic<uint32_t> over;        // either wants to end it
+    std::atomic<uint32_t> whole;       // both only watch, so the first half has all of the screen
+    Ears ears;
 
-    void begin() { stacked = shown = far = swap = over = 0; halves[0].device = halves[1].device = Nothing; made.store(mark, std::memory_order_release); }
+    void begin() { stacked = shown = far = swap = over = whole = 0; halves[0].device = halves[1].device = Nothing; made.store(mark, std::memory_order_release); }
     bool good() const { return made.load(std::memory_order_acquire) == mark; }
 
     struct Place { int x, y, wide, tall; };
     // Where a half goes. An odd pixel goes to the second, so that no line of the desktop shows between them.
     Place place(int half) const {
         const int w = wide, h = tall;
+        if (whole && !half) return {x, y, w, h};
         if (stacked) return half ? Place{x, y + h / 2, w, h - h / 2} : Place{x, y, w, h / 2};
         return half ? Place{x + w / 2, y, w - w / 2, h} : Place{x, y, w / 2, h};
     }

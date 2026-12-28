@@ -865,7 +865,7 @@ static ui::RideView rideView() {
     v.stick = &stick;
     v.camera = &camera;
     v.spot = spots.any();
-    v.lifted = lift.on(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), lost.fade());
+    v.lifted = lift.on(); v.idle = errands.idle(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), lost.fade());
     // Scripted friends stand in for real ones, to try the menu with.
     static ui::FriendsView friends;
     if (friendCount) {
@@ -880,7 +880,7 @@ static ui::RideView rideView() {
             friends.here.push_back(p);
         }
         friends.color = scarfWorn;
-        friends.half = shareOf; friends.homely = shareOf == 1; friends.canSplit = friends.canSwap = true;
+        friends.half = shareOf; friends.stacked = menu.settings.stacked; friends.homely = shareOf == 1; friends.canSplit = friends.canSwap = true;
         if (shareOf) for (auto& p : friends.here) p.name = shareOf == 1 ? "Player 2" : "Player 1";
         if (shareOf) {}
         else if (pretend) friends.around = {{90, "Eli"}, {91, "Fay", true}}; else friends.asking = {{92, "Gus"}};
@@ -995,6 +995,11 @@ EXPORT(uiMouse) void uiMouse(double x, double y, int click) { menuIn.mouseX = x;
 EXPORT(uiStep) double* uiStep(double dt) {
     const bool down = sim.s.fall != Fall::None;
     if (down && !menu.paused() && std::find(menuIn.keys.begin(), menuIn.keys.end(), "V") != menuIn.keys.end()) looking = !looking;
+    if (shareOf) {  // the made-up other player goes along with everything, but never holds a button
+        menu.duet.on = errands.chosen();
+        menu.duet.theirs = menu.duet.mine;
+        menu.duet.theirs.holds = false; menu.duet.theirs.talk = 0; menu.duet.theirs.rides = menu.duet.theirs.same = true;
+    }
     const ui::Commands c = menu.update(menuIn, rideView(), dt);
     menuIn.keys.clear(); menuIn.pressed = 0; menuIn.click = false;
     if (menu.paused() && !lift.on()) lift.clock += dt;  // the chairs behind the menus keep going, unless somebody sits in one

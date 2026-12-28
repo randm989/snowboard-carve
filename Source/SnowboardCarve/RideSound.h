@@ -3,6 +3,7 @@
 #include "Ambience.h"
 #include "Components/ActorComponent.h"
 #include "CoreMinimal.h"
+#include "Ears.h"
 #include "Engine/DeveloperSettings.h"
 #include "Music.h"
 #include "SoundFeel.h"
@@ -135,6 +136,8 @@ public:
 	void Touch(const board::Touching& Touching) { Feel.touch(Touching); }
 	/** After each step of the simulation. Rut is board::Snow::jolt. */
 	void Step(const board::State& State, const board::Surface& Under, double Rut, double DeltaSeconds);
+	/** Once a frame: what is heard of the mountain and of other people is played by one half of a split screen only. Null without one. */
+	void Share(board::Ears* Ears, int32 Half) { Listener.share(Ears, Half); }
 	/** Everybody else on the hill, before each Play. */
 	void Hear(std::vector<board::Other> Others);
 	/** A gust over the rider, and trees near them that it shakes, 0 to 1. */
@@ -163,6 +166,7 @@ public:
 	float GetVolume() const { return GetDefault<URideSound>()->Volume * Loudness; }
 
 	float Loudness = 1.0f; // 0..1, on top of URideSound::Volume
+	bool bToldBeside = false; // the other half of a split screen plays a line of a scene now
 
 private:
 	void OpenSpace();
@@ -178,6 +182,8 @@ private:
 	TUniquePtr<board::Ambience> Around;
 	const AScenery* Scenery = nullptr;
 	board::Music Tunes;
+	board::Listener Listener;
+	bool bAsking[board::Voices::slotCount] = {}; // a new line that waits to be let in
 	int32 TunePlaying = 0; // board::Music::serial of the one in Tune
 
 	UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; // in the order of SoundFeel::Loop

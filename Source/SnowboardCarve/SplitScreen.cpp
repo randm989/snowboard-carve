@@ -227,7 +227,8 @@ void FSplitScreen::Arrange()
 		return;
 	}
 	const board::Pair::Place At = Pair->place(Half - 1);
-	pairwindows::lay(Window, At.x, At.y, At.wide, At.tall, bFront || pairwindows::isInFront(Beside), &Windows->Before); // above the taskbar while they play
+	// Above the taskbar while they play. The second half goes below the first one while that has the whole screen.
+	pairwindows::lay(Window, At.x, At.y, At.wide, At.tall, !IsHidden() && (bFront || pairwindows::isInFront(Beside)), &Windows->Before);
 	if (bFront && Pair->halves[2 - Half].device == board::Pair::Keys && Pair->halves[Half - 1].device != board::Pair::Keys)
 	{
 		pairwindows::bringToFront(Beside);
@@ -267,6 +268,18 @@ void FSplitScreen::SwapControls()
 	}
 }
 
+void FSplitScreen::SetWhole(bool bWanted)
+{
+	if (Half != 1 || !bShown)
+	{
+		return;
+	}
+	// From one scene to the next there may be a moment in between, and the windows should not jump about for that.
+	const double Now = FPlatformTime::Seconds();
+	WholeAt = bWanted ? Now : WholeAt;
+	Pair->whole = Now - WholeAt < 0.3 ? 1 : 0;
+}
+
 void FSplitScreen::SetReady()
 {
 	if (Half == 2)
@@ -286,5 +299,6 @@ void FSplitScreen::End() {}
 FSplitScreen::ENews FSplitScreen::Update(bool) { return ENews::None; }
 void FSplitScreen::SetReady() {}
 void FSplitScreen::SwapControls() {}
+void FSplitScreen::SetWhole(bool) {}
 
 #endif

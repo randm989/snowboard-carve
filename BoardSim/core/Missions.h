@@ -125,6 +125,8 @@ public:
         hands_->halt = chased() && s.pos.x > foot() - 7;
         return s.fall == Fall::None ? (*hands_)(s, dt) : Input{};
     }
+    // There is nothing for the player to do but watch, until it says otherwise.
+    bool idle() const { return running() && (stage_ == Chair || view_.welcome || plays()); }
     // On their feet there: the board stays outside, and this is how they hold themselves, for the player's Animator.
     bool afoot() const { return stage_ == Found && view_.active; }
     rider::Figure manner() const { if (afoot()) return cabin_.manner;

@@ -156,6 +156,21 @@ void URideSoundPlayer::BeginPlay()
 void URideSoundPlayer::Speak(const board::Voices& Talk, bool bInMenu)
 {
 	const bool bHush = Talk.stopped != Stopped;
+	// Two halves of a screen may both hear the same people. The nearer one has them speak, and the other drops the line.
+	double Away = 1e9;
+	bool bTalks = false;
+	for (int32 Index = 0; Index < board::Voices::slotCount; ++Index)
+	{
+		const board::Voices::Slot& Slot = Talk.slots[Index];
+		bAsking[Index] = (bAsking[Index] || Slot.serial != Spoken[Index]) && Slot.left > 0.0 && !bHush && !bInMenu;
+		if (bAsking[Index] || (Speaking[Index].IsValid() && Speaking[Index]->IsPlaying() && !bHush && !bInMenu))
+		{
+			bTalks = true;
+			Away = FMath::Min(Away, Slot.away);
+		}
+	}
+	Listener.ask(bTalks, Away);
+	const board::Listener::Floor Floor = Listener.floor();
 	Stopped = Talk.stopped;
 	const float Volume = bInMenu ? 0.0f : GetVolume() * GetDefault<URideSound>()->Talk * static_cast<float>(board::Voices::gain);
 	for (int32 Index = 0; Index < board::Voices::slotCount; ++Index)
@@ -169,7 +184,9 @@ void URideSoundPlayer::Speak(const board::Voices& Talk, bool bInMenu)
 			Speaking[Index].Reset();
 		}
 		const float Loud = static_cast<float>(Slot.loud) * Volume;
-		if (bNew && !bHush && Loud > 0.0f)
+		const bool bStarts = bAsking[Index] && Floor == board::Listener::Mine;
+		bAsking[Index] = bAsking[Index] && Floor == board::Listener::Wait;
+		if (bStarts && Loud > 0.0f)
 		{
 			if (USoundBase* Line = Cast<USoundBase>(Recording(Slot.line, Slot.voice).ResolveObject()))
 			{
@@ -294,17 +311,20 @@ void URideSoundPlayer::Play(const board::State& State, double Music, bool bInMen
 {
 	const FTimedWork Timed(EWork::Sound);
 	// While a line of a scene is heard, the hill and the wind make room for it. What the board tells the rider stays as it is.
-	const bool bTold = Telling.IsValid() && Telling->IsPlaying() && !bInMenu;
+	const bool bTold = (bToldBeside || (Telling.IsValid() && Telling->IsPlaying())) && !bInMenu;
 	MakesRoom = FMath::Lerp(bTold ? 1.0f : 0.0f, MakesRoom, FMath::Exp(-static_cast<float>(DeltaSeconds) / (bTold ? 0.12f : 0.5f)));
+	Listener.hear(board::Ears::Wind, bInMenu ? 0.0 : Feel.level[board::SoundFeel::Wind]);
+	Listener.hear(board::Ears::Rush, bInMenu ? 0.0 : Feel.level[board::SoundFeel::Rush]);
 	PlayAround(State, bInMenu, DeltaSeconds);
 	PlayMusic(State, Music, bInMenu, bWait, DeltaSeconds);
 	const float Volume = bInMenu ? 0.0f : GetVolume();
+	const auto OwnPart = [this](int32 Of) { return static_cast<float>(Of == board::SoundFeel::Wind ? Listener.gain(board::Ears::Wind) : Of == board::SoundFeel::Rush ? Listener.gain(board::Ears::Rush) : 1.0); };
 	for (int32 Index = 0; Index < Loops.Num(); ++Index)
 	{
 		if (UAudioComponent* Loop = Loops[Index])
 		{
 			const bool bAir = Index == board::SoundFeel::Wind || Index == board::SoundFeel::Rush;
-			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * (bAir ? 1.0f - 0.5f * MakesRoom : 1.0f) * Volume);
+			Loop->SetVolumeMultiplier(static_cast<float>(Feel.level[Index]) * Gains[Index] * (bAir ? 1.0f - 0.5f * MakesRoom : 1.0f) * OwnPart(Index) * Volume);
 			Loop->SetPitchMultiplier(static_cast<float>(bAir ? Feel.windPitch : Feel.pitch));
 			const float Share = Around ? static_cast<float>(Around->space.send(static_cast<board::SoundFeel::Loop>(Index))) : 0.0f;
 			if (FMath::Abs(Share - Shares[Index]) > 0.01f)
@@ -435,11 +455,24 @@ void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, doubl
 	{
 		Answers->Follow(Around->space);
 	}
+	static_assert(board::Ears::Breeze == int(board::Ambience::Breeze) && board::Ears::Pines == int(board::Ambience::Pines) && board::Ears::Lift == int(board::Ambience::Lift) && board::Ears::Quake == int(board::Ambience::Quake), "a channel for each bed");
+	double Riders = 0.0;
+	for (const board::Ambience::Passing& Rider : Around->passing)
+	{
+		Riders = FMath::Max(Riders, Rider.loud);
+	}
+	for (int32 Index = 0; Index < board::Ambience::BedCount; ++Index)
+	{
+		Listener.hear(Index, Around->level[Index]);
+	}
+	Listener.hear(board::Ears::Others, Riders);
+	Listener.hear(board::Ears::Engines, FMath::Max(Around->engines.loud, Around->treads.loud));
+	Listener.update(DeltaSeconds);
 	for (int32 Index = 0; Index < Beds.Num(); ++Index)
 	{
 		if (UAudioComponent* Bed = Beds[Index])
 		{
-			Bed->SetVolumeMultiplier(static_cast<float>(Around->level[Index] * board::Ambience::gain(static_cast<board::Ambience::Bed>(Index))) * Volume);
+			Bed->SetVolumeMultiplier(static_cast<float>(Around->level[Index] * board::Ambience::gain(static_cast<board::Ambience::Bed>(Index)) * Listener.gain(Index)) * Volume);
 			Bed->SetLowPassFilterEnabled(true);
 			Bed->SetLowPassFilterFrequency(static_cast<float>(Around->cutoff));
 			if (Index == board::Ambience::Lift)
@@ -455,7 +488,7 @@ void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, doubl
 			const int32 Cat = Index - board::Ambience::passers; // below 0 is a rider
 			const board::Ambience::Passing& Rider = Cat < 0 ? Around->passing[Index] : Cat == 0 ? Around->engines : Around->treads;
 			const double Gain = Cat < 0 ? board::Ambience::passingGain : Cat == 0 ? board::Ambience::engineGain : board::Ambience::treadGain;
-			Loop->SetVolumeMultiplier(static_cast<float>(Rider.loud * Gain) * Volume);
+			Loop->SetVolumeMultiplier(static_cast<float>(Rider.loud * Gain * Listener.gain(Cat < 0 ? board::Ears::Others : board::Ears::Engines)) * Volume);
 			Loop->SetPitchMultiplier(static_cast<float>(Rider.pitch));
 			Loop->SetLowPassFilterFrequency(static_cast<float>(Rider.cutoff));
 			Loop->SetWorldLocation(Beside(Rider.pan));
@@ -464,7 +497,9 @@ void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, doubl
 	for (const board::Ambience::Heard& Heard : Around->heard)
 	{
 		const float Loud = static_cast<float>(Heard.loud * board::Ambience::gain(Heard.what)) * Volume;
-		if (Voices[Heard.what] && Loud > 0.0f)
+		const int32 Channel = Heard.what == board::Ambience::Boom ? board::Ears::Quake : Heard.what == board::Ambience::Tumbled || Heard.what == board::Ambience::Thumped ? board::Ears::Others
+			: Heard.what == board::Ambience::Clack ? board::Ears::Lift : board::Ears::Breeze;
+		if (Voices[Heard.what] && Loud > 0.0f && Listener.owns(Channel))
 		{
 			UAudioComponent* Voice = UGameplayStatics::SpawnSoundAtLocation(this, Voices[Heard.what], Beside(Heard.pan), FRotator::ZeroRotator, Loud, static_cast<float>(Heard.pitch), 0.0f, Sideways);
 			if (Voice)

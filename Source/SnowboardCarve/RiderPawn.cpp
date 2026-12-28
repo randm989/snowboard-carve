@@ -313,17 +313,31 @@ void ARiderPawn::ShareMission()
 		ChooseCourse(CourseNumber); // it has room for two
 		Ui.arrive(CourseNumber);
 	}
-	if (!Missions->duo)
-	{
-		return;
-	}
-	if (!IsTogether() || Session.people().size() != 2)
+	if (Missions->duo && (!IsTogether() || Session.people().size() != 2))
 	{
 		Missions->duo = false; // the other one has gone, and it goes on alone
+	}
+	board::Duet& Duet = Ui.duet;
+	Duet.on = Missions->duo && Missions->chosen();
+	if (!Duet.on)
+	{
+		Duet.theirs = {};
+		Together->Split.SetWhole(false);
 		return;
 	}
-	Session.share(Missions->packed());
-	Missions->hear(Session.heard());
+	// The mission's own bytes, and behind them what goes on in its scenes.
+	board::Bytes Mine = Missions->packed(), Theirs = Session.heard(), Scenes;
+	const std::vector<uint8_t> Told = Duet.packed();
+	Mine.insert(Mine.end(), Told.begin(), Told.end());
+	Session.share(Mine);
+	if (Theirs.size() > board::Duet::size)
+	{
+		Scenes.assign(Theirs.end() - board::Duet::size, Theirs.end());
+		Theirs.resize(Theirs.size() - board::Duet::size);
+	}
+	Missions->hear(Theirs);
+	Duet.hear(Scenes);
+	Together->Split.SetWhole(Duet.mine.idle && Duet.theirs.idle);
 }
 
 void ARiderPawn::NextLesson()
@@ -703,6 +717,7 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	const auto IsDown = [&](ui::Action Action) { return Player->IsInputKeyDown(FKey(FName(UTF8_TO_TCHAR(Ui.settings.keys[static_cast<int32>(Action)].c_str())))); };
 	In.holding = IsDown(ui::Action::Restart);
 	In.jumping = IsDown(ui::Action::Jump);
+	In.leaving = Player->IsInputKeyDown(EKeys::Escape) || Player->IsInputKeyDown(EKeys::BackSpace);
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = !GetHalf() && Player->WasInputKeyJustPressed(Match.Key);
@@ -769,6 +784,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.spot = Spots->any();
 	View.found = FoundTrail;
 	View.lifted = Lift->on();
+	View.idle = Missions->idle();
 	View.skip = Lift->hint();
 	View.cover = FMath::Max(Lift->fade(), Lost.fade());
 	return View;
@@ -1243,6 +1259,12 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	MeetFriends();
 	TendLevels(DeltaSeconds);
 	RunMenus(DeltaSeconds);
+	Sound->Share(Together->Split.GetEars(), GetHalf());
+	if (UGameViewportClient* Viewport = GetWorld()->GetGameViewport(); Viewport && GetHalf() == 2)
+	{
+		Viewport->bDisableWorldRendering = Together->Split.IsHidden(); // the other half needs the graphics card
+	}
+	Sound->bToldBeside = Ui.hushed() && Ui.aloud();
 	if (const double Pitch = Ui.blip(); Pitch > 0.0)
 	{
 		Sound->PlayLetter(Pitch);
@@ -1559,7 +1581,9 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		SendFeel(DeltaSeconds);
 	}
-	Sound->Hear(Course->GetRiders()->GetNearby(GetCompany()));
+	// The other half of the screen plays its own rider's board already.
+	const bool bPair = GetHalf() && Together->Session.people().size() <= 2;
+	Sound->Hear(Course->GetRiders()->GetNearby(bPair ? nullptr : GetCompany()));
 	Sound->HearEngines(board::engines(Course->GetRiders()->GetGroomer(), State.pos));
 	Sound->Play(State, GetMusic(), Ui.paused(), Film->IsOut() || bFilmAhead || Shoot != nullptr, DeltaSeconds);
 	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
