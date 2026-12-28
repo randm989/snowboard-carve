@@ -39,7 +39,7 @@ inline Layout catTrack() {
     l.crossing("upper", "The Upper Road", "Crosses back over halfway. Look uphill first.", 60, 405, {{150, -20}, {245, 0}, {325, 24}}, 6);
     l.arch(Sight::Bent, 131, 0, 1);
     l.pitchOver(225, 1.0);
-    l.breakUp(45, l.length - 30, 50, 24, {});
+    l.breakUp(45, l.length - 30, 50, 14, {});
     return l;
 }
 
