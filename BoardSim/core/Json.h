@@ -17,9 +17,10 @@ struct Json {
     double number = 0;
     std::string text;
     std::vector<Json> list;
-    std::vector<std::pair<std::string, Json>> table;  // in the order of the file
+    std::vector<Json> table;  // in the order of the file
+    std::string key;          // of one that is in a table
 
-    const Json* find(const std::string& key) const { for (const auto& one : table) if (one.first == key) return &one.second; return nullptr; }
+    const Json* find(const std::string& name) const { for (const Json& one : table) if (one.key == name) return &one; return nullptr; }
     const char* kindName() const { static const char* const names[] = {"null", "true or false", "a number", "text", "a list [ ]", "a table { }"}; return names[kind]; }
 
     // Fills `to`, or says what is wrong, with the line.
@@ -112,7 +113,7 @@ private:
                 }
                 Json one;
                 if (!value(one, deep + 1)) return false;
-                if (named) to.table.emplace_back(std::move(key), std::move(one)); else to.list.push_back(std::move(one));
+                if (named) { one.key = std::move(key); to.table.push_back(std::move(one)); } else to.list.push_back(std::move(one));
                 if (!gap()) return false;
                 if (at < s.size() && s[at] == ',') ++at;
                 else if (at < s.size() && s[at] != close) return fail(std::string("expected a ',' or a '") + close + "' here");

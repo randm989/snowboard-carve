@@ -167,13 +167,13 @@ private:
             return all[pick(key, {"groomed", "powder", "medium", "deep", "chopped", "ice"}, 0)];
         }
         void done() {
-            for (const auto& one : j.table) {
-                if (known.count(one.first)) continue;
-                std::string what = (name.empty() ? "there is no" : name + " has no") + std::string(" \"") + one.first.substr(0, 40) + "\"";
-                size_t least = 1 + one.first.size() / 3;
-                std::string near;
-                for (const std::string& k : known) if (const size_t d = apart(k, one.first); d < least || (d == least && (near.empty() || k.size() == one.first.size()))) { least = d; near = k; }
-                f.fail(one.second.line, what + (near.empty() ? " here" : ". Do you mean \"" + near + "\"?"));
+            for (const Json& one : j.table) {
+                if (known.count(one.key)) continue;
+                std::string what = (name.empty() ? "there is no" : name + " has no") + std::string(" \"") + one.key.substr(0, 40) + "\"";
+                size_t least = 1 + one.key.size() / 3;
+                std::string like;
+                for (const std::string& k : known) if (const size_t d = apart(k, one.key); d < least || (d == least && (like.empty() || k.size() == one.key.size()))) { least = d; like = k; }
+                f.fail(one.line, what + (like.empty() ? " here" : ". Do you mean \"" + like + "\"?"));
             }
         }
     };
