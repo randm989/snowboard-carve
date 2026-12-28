@@ -288,8 +288,7 @@ namespace clipwindows
 			ComPtr<ICodecAPI> Codec;
 			if (SUCCEEDED(Transform.As(&Codec))) // wishes, and each encoder knows only some of them
 			{
-				VARIANT Value;
-				VariantInit(&Value);
+				VARIANT Value{};
 				const auto Wish = [&](const GUID& What, ULONG Number) { Value.vt = VT_UI4; Value.ulVal = Number; Codec->SetValue(&What, &Value); };
 				Wish(CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_CBR);
 				Wish(CODECAPI_AVEncCommonMeanBitRate, bitrate(Size, Fps));

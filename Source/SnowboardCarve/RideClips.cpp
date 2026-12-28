@@ -104,12 +104,12 @@ struct FRideClips::FTape : public ISubmixBufferListener
 		{
 			return;
 		}
-		const double Seconds = FPlatformTime::Seconds(), Length = 1.0 / FMath::Max(1, Recorder.getFps() > 0 ? Recorder.getFps() : 60);
-		if (Seconds < Due - 0.003)
+		const double Clock = FPlatformTime::Seconds(), Length = 1.0 / FMath::Max(1, Recorder.getFps() > 0 ? Recorder.getFps() : 60);
+		if (Clock < Due - 0.003)
 		{
 			return;
 		}
-		Due = FMath::Max(Due + Length, Seconds);
+		Due = FMath::Max(Due + Length, Clock);
 		clips::Pixels Pixels;
 		if (!FindPixels(Picture->GetFormat(), Pixels))
 		{
@@ -269,7 +269,7 @@ void FRideClips::Follow(bool bRiding, int32 InSeconds, int32 InHill, FAudioDevic
 	{
 		const int32 Long = FMath::Min(FMath::RoundToInt32(Told), Seconds);
 		Say(Told > 0.0 ? FString::Printf(TEXT("Saved the last %d seconds"), Long) : Told < 0.0 ? FString(TEXT("Couldn't save the clip")) : FString(TEXT("Nothing to save yet")));
-		UE_LOG(LogTemp, Display, TEXT("Clip: %s (%s, %d pictures a second)"), *Line, Tape->Recorder.getName().c_str(), Tape->Recorder.getFps());
+		UE_LOG(LogTemp, Display, TEXT("Clip: %s (%s, %d pictures a second)"), *Line, WCHAR_TO_TCHAR(Tape->Recorder.getName().c_str()), Tape->Recorder.getFps());
 	}
 	const int32 Wanted = CVarClips.GetValueOnGameThread() > 0 ? InSeconds : 0;
 	if (InHill != Hill || Wanted != Seconds)
@@ -318,7 +318,7 @@ void FRideClips::Save(const FString& Level)
 		Say(TEXT("Clips are off. Turn them on in Settings."));
 		return;
 	}
-	const FString Videos = Tape->Recorder.getFps() >= 0 ? FString(clipwindows::videosFolder().c_str()) : FString();
+	const FString Videos = Tape->Recorder.getFps() >= 0 ? FString(WCHAR_TO_TCHAR(clipwindows::videosFolder().c_str())) : FString();
 	const FString Folder = (Videos.IsEmpty() ? FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()) : Videos) / TEXT("Heelside/Clips");
 	IFileManager::Get().MakeDirectory(*Folder, true);
 	FString File = Folder / FString::Printf(TEXT("%s %s.mp4"), *FDateTime::Now().ToString(TEXT("%Y-%m-%d %H.%M.%S")), *FPaths::MakeValidFileName(Level));
