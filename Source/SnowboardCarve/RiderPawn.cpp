@@ -1438,7 +1438,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Missions->act = Ui.act();
 		// A player in the middle of a lesson has slower time than everybody else.
 		const double Slow = Missions->slow(), OwnSeconds = Slow * StepSeconds;
-		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it
+		const board::Ground Ground = Course->GetSnow()->GetSnow().under(Hill.beneath(Sim.s), Sim.s, Sim.tune, OwnSeconds); // with the tracks in it
 		// The stick's up and down has a wide dead zone, the keys none.
 		LeanAim.onScreen = Ui.settings.screenLean;
 		LeanAim.swapped = Ui.settings.swapSticks;
@@ -1589,7 +1589,7 @@ bool ARiderPawn::StepLift(double Now)
 		Hands = board::Input();
 	}
 	board::Snow& Snow = Course->GetSnow()->GetSnow();
-	const board::Ground Ground = Snow.under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, StepSeconds);
+	const board::Ground Ground = Snow.under(Hill.beneath(Sim.s), Sim.s, Sim.tune, StepSeconds);
 	Together->Session.ride(Sim.s, Hands, Ui.settings.goofy, Now);
 	Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, StepSeconds);
 	const double LeanRate = Sim.s.leanRate;
@@ -1963,7 +1963,7 @@ void ARiderPawn::TickFilm()
 			Watch.restart(Sim.s, Sim.s.vel, Hill);
 		}
 		Course->StepBlasts(Sim.s, Snow, Length);
-		const board::Ground Ground = Snow.under(Hill.beneath(Sim.s.pos), Sim.s, Sim.tune, Length);
+		const board::Ground Ground = Snow.under(Hill.beneath(Sim.s), Sim.s, Sim.tune, Length);
 		Course->GetSnow()->Step(Sim.s, Sim.tune, Ground, Hill, Length);
 		// The others think at the pace of whole steps.
 		for (OthersLate += Length; OthersLate >= StepSeconds; OthersLate -= StepSeconds)
@@ -1998,7 +1998,7 @@ void ARiderPawn::SendFeel(double DeltaSeconds)
 	const board::State& State = Sim.s;
 	const bool bUp = State.fall == board::Fall::None, bHard = bUp && State.catching;
 	Feel.pastLean = Ui.trials().on[board::Trials::Triggers];
-	Feel.update(State, Hands, Course->GetCourse()->beneath(State.pos).surface, Sim.tune, DeltaSeconds);
+	Feel.update(State, Hands, Course->GetCourse()->beneath(State).surface, Sim.tune, DeltaSeconds);
 	Motors.update(State, Course->GetSnow()->GetSnow().jolt, Sound->GetShaking(), Course->GetBlasts().thump, DeltaSeconds);
 	const double Rumble = Motors.light * Ui.settings.rumble;
 	board::TriggerForce Left = Feel.left, Right = Feel.right;

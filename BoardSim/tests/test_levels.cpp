@@ -135,6 +135,32 @@ static OnRail rail(const Course& c, const Feature& f, double off, bool edge, boo
     out.fall = b.s.fall;
     return out;
 }
+// Drifting off a rail or a box with the board turned across it. The metal has to carry it for as long as any of the board lies
+// over it, and no part of the board may be under the top of it. How far off the middle bar's edge they get, and how deep it goes.
+struct Across { double out = 0, under = 0; };
+static Across across(const Course& c, const Feature& f, double turn) {
+    Across most;
+    for (double way : {-1.0, 1.0}) {
+        const double middle = (f.y0 + f.y1) / 2;
+        const Ground at = c.sample(f.x0 + 0.5, middle + way * (f.metalHalf() - 0.1));
+        BoardSim b;
+        b.reset(at.point, onPlane({1, 0.1 * way, 0}, at.normal), 6 * ridePace);
+        for (double t = 0; t < 3 && b.s.fall == Fall::None && b.s.pos.x < f.x1 - 1; t += DT) {
+            Input in;
+            in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+            in.twist = turn * way;
+            b.step(in, c.beneath(b.s), c, DT);
+            const double top = c.hill(b.s.pos.x, b.s.pos.y) + f.height;
+            if (b.s.pos.z < top - 0.2) break;  // off it, down beside it
+            if (!b.s.airborne && b.s.pos.z > top - 0.12) most.out = std::max(most.out, std::fabs(b.s.pos.y - middle) - f.metalHalf());
+            for (double r = -Feature::baseReach; r < Feature::baseReach + 0.01; r += 0.1) {
+                const Vec3 p = b.s.pos + b.s.heading * r;
+                if (p.x > f.x0 && p.x < f.x1 && std::fabs(p.y - middle) < f.metalHalf()) most.under = std::max(most.under, c.hill(p.x, p.y) + f.height - p.z);
+            }
+        }
+    }
+    return most;
+}
 static int rails() {
     int bad = 0;
     for (CourseId id : {CourseId::Park, CourseId::BigPark}) {
@@ -146,6 +172,12 @@ static int rails() {
             const OnRail flat = rail(c, f, 0, false, false), side = rail(c, f, 0, false, true), edged = rail(c, f, 0, true, false), wide = rail(c, f, (f.y1 - f.y0) / 2 - 0.02, false, false);
             const bool ok = flat.share > 0.8 && flat.fall == Fall::None && side.share > 0.5 && side.fall == Fall::None && edged.fall != Fall::None && wide.share < 0.5;
             std::printf("%s  the rail at %.0f m: straight %.0f%%, sideways %.0f%%, on an edge a fall (%s), off centre %.0f%%\n", ok ? "pass" : "FAIL", f.x0, 100 * flat.share, 100 * side.share, falls[int(edged.fall)], 100 * wide.share);
+            bad += !ok;
+        }
+        for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) {
+            const Across held = across(c, f, 1);
+            const bool ok = held.out > 0.3 && held.under < 0.08;
+            std::printf("%s  turned across the %s at %.0f m: carried until %.2f m past its edge, the board at most %.0f cm into it\n", ok ? "pass" : "FAIL", f.kind == Feature::Box ? "box" : "rail", f.x0, held.out, 100 * held.under);
             bad += !ok;
         }
         if (count < 2) { ++bad; std::printf("FAIL  %d rails\n", count); }

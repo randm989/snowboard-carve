@@ -21,6 +21,9 @@ struct Feature {
     int snap = -1;   // of a tree that folds and its crown, which of Layout::snaps
     bool young = false;  // of a tree: a sapling, as they stand along the edges of a run
     bool drawn = true;   // or something else is there to be seen, see Sight
+    // Of the board lying on it, from its middle: to an edge, to the end of the base, and to about where the feet stand.
+    static constexpr double baseHalf = 0.13, baseReach = 0.7, feetReach = 0.26;
+    double metalHalf() const { return kind == Rail ? bar / 2 : (y1 - y0) / 2; }
     bool ridden() const { return kind == Ramp || kind == Lead || kind == Box || kind == Rail; }  // rather than something to stay clear of
 };
 
@@ -661,10 +664,9 @@ struct Layout {
     // A rail, from the same place as a box. The board rests on it for as long as any of the base is over the metal, and
     // past the metal's own edge it starts to tip off. `gap` metres of air before it make it one to hop or fly onto.
     void rail(double x, double y, double len, double h, double bar, double gap = 0) {
-        constexpr double board = 0.26;
         if (gap > 0) jump(x, y, 5, h + 0.05, 2);
         else features.push_back({Feature::Lead, x - 6, x, y - 0.9, y + 0.9, h + 0.02, surfaces::groomed});
-        const double from = x + std::max(gap, 0.15), reach = (bar + board) / 2;
+        const double from = x + std::max(gap, 0.15), reach = bar / 2 + Feature::baseHalf;
         features.push_back({Feature::Rail, from, from + len, y - reach, y + reach, h, surfaces::metal, bar});
     }
     // A bed of low bare rock. A board can cross one stone at speed, but drags to a stop over

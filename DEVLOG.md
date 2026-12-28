@@ -729,6 +729,14 @@ The split screen is two copies of the game side by side, which was quick to buil
 - The ridges could hardly be seen: white snow, low light. Making them taller showed them, but it also steered the rider without edges onto all three jumps and tripped riders crossing over. They went back to their old shape, with an arrow of poles where each begins and more along the top.
 - Riding all three big ones in a row costs speed on the long crossings, so the last two give about 1.9 s in place of 2.3.
 
+## Rails that hold the whole board (28 December)
+
+**What.** The designer liked the rails but fell off a bit early, and saw the nose of the board pass straight through one. The guess was that only the feet were touching it. It was less than that: a single point under the middle of the board. Turned across a rail, the board has most of its length to either side of that point, and none of it counted.
+
+**How.** Metal now carries the board for as long as any of its base lies over it. With the rail between the feet the board lies level. Further out it tips and slides off. The same rule holds for boxes. Snow still works as before, because snow gives way under the ends of a board and metal doesn't. A scripted rider turned across a rail now rides 40 to 75% of it, up from 25 to 55%, and no part of the board goes through.
+
+**What went wrong.** The scripted riders fell more at first. They looked only at what was under the middle of the board, so they set an edge while the nose was still on metal, and an edge on metal slides out at once.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

@@ -328,7 +328,7 @@ static bool onLift(const Input& asked) {
     hands = lift.hands();
     if (lift.jumped()) { snow.reset(sim.s.pos); life->restored(); riders->restored(sim.s); facing = sim.s.vel; camera.restart(sim.s, facing, *course); }
     if (lift.arrived()) { clock_ = finish = 0; partway = true; facing = sim.s.vel; stick.reset(facing); helper.reset(); hands = {}; }
-    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, 1.0 / 120);
+    const Ground g = snow.under(course->beneath(sim.s), sim.s, sim.tune, 1.0 / 120);
     snow.step(sim.s, sim.tune, g, *course, 1.0 / 120);
     riders->step(sim.s, sim.tune, g, snow, 1.0 / 120);
     riders->nudge = 0;
@@ -389,7 +389,7 @@ EXPORT(step) void step(double lean, double left, double right, double twist, dou
     errands.act = menu.act();
     const double slow = errands.slow(), mine = slow / 120;  // a player in the middle of a lesson has slower time than everybody else
     blasts.step(*course, sim.s, snow, 1.0 / 120);
-    const Ground g = snow.under(course->beneath(sim.s.pos), sim.s, sim.tune, mine);
+    const Ground g = snow.under(course->beneath(sim.s), sim.s, sim.tune, mine);
     // The stick's up and down has a wide dead zone, the keys none.
     stick.onScreen = menu.settings.screenLean;
     stick.swapped = menu.settings.swapSticks;
@@ -1076,7 +1076,7 @@ EXPORT(padReport) uint8_t* padReport(int riding, double dt) {
     const State& s = sim.s;
     if (!riding) { feel.reset(); motors.reset(); shake = 0; wasUp = s.fall == Fall::None; dualsense::write({}, {}, 0, 0, report); return report; }
     feel.pastLean = menu.trials().on[Trials::Triggers];
-    feel.update(s, hands, course->beneath(s.pos).surface, sim.tune, dt);
+    feel.update(s, hands, course->beneath(s).surface, sim.tune, dt);
     const bool up = s.fall == Fall::None;
     motors.update(s, snow.jolt, air->shaking, blasts.thump, dt);
     shake = wasUp && !up ? 0.35 : shake - dt;

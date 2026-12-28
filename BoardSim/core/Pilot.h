@@ -157,6 +157,7 @@ private:
         ice_ = c_.iceAt(x_, y_);
         // Metal, a take-off or the air: whatever it was doing, it stops and stands still.
         quiet_ = metal_ = s.airborne;
+        if (!s.airborne && !c_.mountain && c_.resting(Ground{}, s).surface.hold <= 0) quiet_ = metal_ = true;  // also with only an end of the board on it
         for (double t : {0.0, 0.15, 0.3}) {
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
             if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;

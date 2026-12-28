@@ -610,6 +610,7 @@ public:
         return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
+    const Ground& resting(const Ground& g, const State&) const { return g; }  // see Course::resting; there is no metal up here
     Ground sample(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) {
             const double k = 1 / std::sqrt(1 + s->slope * s->slope);
