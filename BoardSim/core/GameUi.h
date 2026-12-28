@@ -2492,7 +2492,7 @@ private:
         const bool in = f.stage == FriendsView::Hosting || f.stage == FriendsView::Joined;
         const bool whole = f.half == 0 || !(f.homely || f.half == 2);  // or nobody but the two on this screen
         const std::string state = !whole ? "Split screen" : !f.ready && !in ? "Can't connect yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding together" : "Riding solo";
-        const std::string about = f.waking ? "The other half is loading. Go ahead and ride, it'll show up when it's ready." : !whole ? "You two share the same hill and snow. " + std::string(f.half == 2 ? "Player 1 picks the hill." : "You pick the hill.") : !f.ready && !in ? "" : f.stage == FriendsView::Joining ? "Give it a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you invite can join. You pick the hill, and the session ends when you leave."
+        const std::string about = f.waking ? "The other half is loading. Go ahead and ride, it'll show up when it's ready." : !whole ? "You two share the same hill and snow. " + std::string(f.half == 2 ? "Player 1 picks the hill." : "You pick the hill.") : !f.ready && !in ? "" : f.stage == FriendsView::Joining ? "Give it a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you invite can join. You pick the hill. If you leave, someone else takes over as host."
             : f.stage == FriendsView::Joined ? "The host picks the hill. You all leave tracks in the same snow." : "Invite friends to ride, or join someone's session. You all share the same hill and snow.";
         sheet(x, 140, w, 420);
         c_.text(ui::Title, state, x + 40, 206, 44, ink);
