@@ -18,6 +18,7 @@
 #include "RenderingThread.h"
 #include "Rendering/SlateRenderer.h"
 #include "RHIGPUReadback.h"
+#include "Slate/SlateViewportProvider.h"
 #include "Sound/SoundSubmix.h"
 #include "Widgets/SWindow.h"
 
@@ -96,9 +97,10 @@ struct FRideClips::FTape : public ISubmixBufferListener
 	}
 
 	/** On the render thread, with the window's picture finished and about to be shown. */
-	void Look(SWindow& Shot, const FTextureRHIRef& Picture)
+	void Look(SWindow& Shot, ISlateViewportProvider& From)
 	{
 		Pass(false);
+		FRHITexture* const Picture = From.GetBackBufferResource();
 		if (!bOn || &Shot != Window || !Picture)
 		{
 			return;
