@@ -148,6 +148,8 @@ struct Tuning {
     double sidecut = 9.0;         // m; smaller turns tighter
     double edgeDrag = 0.05;       // extra friction along a buried edge
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
+    double calm = 0;              // how much more of that is left at speed, as a share, where a stiff board lies still and a soft one shakes
+    double calmFrom = 8, calmTo = 16;  // m/s: none of it up to the first speed, all from the second
     double catchGrip = 2.5;       // grip of an edge that leads the slide, in g
     double catchDigs = 0.50;      // m of sliding sideways before a leading edge has dug in and trips the board with all of it.
     double catchLight = 0.10;     // share of that at first, so a new edge set while the board still drifts only drags a little
@@ -374,6 +376,11 @@ public:
 
     // How much of the grace after a jolt the rider gets, 0 to 1. One who does nothing at all isn't trying to stay up.
     double eased() const { return tune.grace * smooth(s.grace) * std::max(s.braced, tune.assist); }
+
+    // Sideways grip of an edge on the far side of a slide, in groomed snow, in g.
+    static double edgeHolds(const Tuning& tune, double tilt, double skid, double speed) {
+        return tune.edgeGrip * std::sin(tilt) * (1 - skid * (1 - tune.skidGrip)) * (1 + tune.calm * smooth((speed - tune.calmFrom) / (tune.calmTo - tune.calmFrom)));
+    }
 
     // Riding away from the natural direction.
     bool ridingSwitch() const { return s.travel < 0; }
@@ -704,7 +711,7 @@ private:
         // edge, and trips when it slides toward it.
         const bool leading = vLat * s.edge > 0;
         s.dug = leading ? std::min(1.0, s.dug + std::fabs(vLat) / tune.catchDigs * dt) : 0;
-        const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) * (tune.catchLight + (1 - tune.catchLight) * smooth(s.dug)) : tune.edgeGrip * std::sin(tilt) * (1 - s.skid * (1 - tune.skidGrip));
+        const double bite = leading ? tune.catchGrip * smooth(tilt / tune.catchAngle) * (tune.catchLight + (1 - tune.catchLight) * smooth(s.dug)) : edgeHolds(tune, tilt, s.skid, speed);
         // Snow heaps up against the side that leads. It arrives as fast as the board slides and
         // spills away in its own time, so a slow slide carries a small heap for ever and a fast
         // one is buried. Shoving the heap along also takes more force the faster it has to move.

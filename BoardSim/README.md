@@ -369,6 +369,15 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, for the faster ride the same (`ridePace` stays), and for the triggers `TriggerFeel::pastLean` with `edges()`.
 
+## Boards
+
+`core/Boards.h` holds the boards a player can pick, each as five things one could measure on it: the curve of its edge, its width, how stiff it is from nose to tail and against being twisted, and the area of its base. `Boards::fit` turns those into the numbers in `Tuning` with the same sums for every board. The all-mountain board is what the rest are measured against, so it comes out exactly as the ride was before there were any others. `tests/test_boards.cpp` checks that to the last bit, and how the others differ.
+
+- **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
+- **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
+- **With friends** everybody rides their own. The others can't see which it is: neither the board that is drawn nor its messages say so yet.
+- `Trials::apply` calls `fit` after the switches, before each step. A scripted rider has to be told the board's edge in `PilotOptions::sidecut`.
+
 ## Browser page
 
     npm install --no-save three@0.188.0 esbuild

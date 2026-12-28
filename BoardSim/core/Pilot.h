@@ -39,6 +39,7 @@ struct PilotOptions {
     bool handsOff = false;               // touches nothing
     double quickFeet = Tuning{}.quickFeet;  // of the ride it is given, as it knows its own feet
     double pace = Tuning{}.pace;         // of the ride it is given
+    double sidecut = Tuning{}.sidecut;   // of the board it is on
     double speed = 0;                    // instead of the skill's own, m/s
     std::function<double(double)> middle, wide;  // the run at x and half its width, instead of the course's line
 };
@@ -234,7 +235,7 @@ private:
         first_ = size_t(std::lower_bound(things_.begin(), things_.end(), x_ - longest_ - 2, [](const Feature* f, double at) { return f->x0 < at; }) - things_.begin());
         // Lining up for a jump or a box, it looks further ahead, to come in straight and calm.
         aim_ = std::max(4.0, v_ * k_.look * 0.85 * (taking_ ? 1.4 : 1));
-        most_ = std::min({trees_ > 10 ? 0.06 : 1.0, std::tan(k_.maxEdge) / 9, k_.lateral * g / std::max(4.0, v_ * v_)});
+        most_ = std::min({trees_ > 10 ? 0.06 : 1.0, std::tan(k_.maxEdge) / o_.sidecut, k_.lateral * g / std::max(4.0, v_ * v_)});
         const double reach = clamp(v_ * k_.look * 3.9, 12, 42);
         Path path = ride(0, reach);
         if (path.hit < 1e8 || path.near < 1.0) {
@@ -290,7 +291,7 @@ private:
 
     static double smooth(double t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     // How fast an edge turns the board, rad/s. A nearly flat board also swings down the hill by itself.
-    double turnOf(double edge) const { return v_ * std::tan(edge) / 9 + 4 * sideHill_ * (1 - smooth(std::fabs(edge) / 0.35)); }
+    double turnOf(double edge) const { return v_ * std::tan(edge) / o_.sidecut + 4 * sideHill_ * (1 - smooth(std::fabs(edge) / 0.35)); }
     double edgeFor(double rate) const {
         double best = 0, off = 1e9;
         for (int i = -20; i <= 20; ++i) {

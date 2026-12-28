@@ -212,6 +212,12 @@ if (asked('menus')) {
   await press(page, 'Enter', 5); check(await trials() === '0111', 'Settings switches a new change off, from the pause menu'); await shot(page, 'new-changes');
   await press(page, 'Enter', 5); check(await trials() === '1111', 'and on again'); await press(page, 'Escape');
   await press(page, 'Escape'); s = await press(page, 'Escape'); check(!s.paused, 'and leads back to the ride');
+  // Another board, and back to the first one, which the rest of this walk rides.
+  await press(page, 'Escape'); await down(page, 7); await press(page, 'Enter', 40); await shot(page, 'boards');
+  for (const name of ['soft', 'stiff', 'wide']) { await press(page, 'ArrowDown', 30); await shot(page, 'board-' + name); }
+  await press(page, 'Enter'); check((await saved(page)).includes('board=3'), 'the pause menu changes the board'); await shot(page, 'pause-board');
+  await press(page, 'Enter'); await down(page, 1); await press(page, 'Enter'); check((await saved(page)).includes('board=0'), 'and changes it back');
+  s = await press(page, 'Escape'); check(!s.paused, 'and the ride goes on');
   // Another level from the pause menu, which the title then offers first.
   await press(page, 'Escape'); await down(page, 4); await press(page, 'Enter'); for (let i = 0; i < 3; i++) await press(page, 'ArrowRight'); s = await press(page, 'Enter', 60);
   check(!s.paused && s.course === 2, 'the trail map goes to the park'); await shot(page, 'ride-park');

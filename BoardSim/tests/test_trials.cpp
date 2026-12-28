@@ -127,7 +127,7 @@ int main() {
     step(ui::Triangle);
     CHECK(menu.trials().off() == out && menu.save() == kept && !menu.paused(), "no key or button changes a setting while riding");
     step(ui::Options);
-    step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, and Settings above them
+    step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Up); step(ui::Cross);  // round to Main menu, How to ride, the board, and Settings above them
     step(ui::Up); step(ui::Up); step(ui::Cross);                // Back, and New features above it
     step(ui::Down); step(ui::Cross);
     CHECK(menu.paused() && menu.trials().on[Trials::Weight] && !menu.trials().on[Trials::Falls], "Settings switches the second, from the pause menu");

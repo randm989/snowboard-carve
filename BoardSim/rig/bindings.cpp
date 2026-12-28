@@ -344,7 +344,7 @@ EXPORT(stickFeet) double stickFeet(double x, double y) { return StickLean::feet(
 static bool handLeft = false, handRight = false;  // held out by the player
 EXPORT(hands) void setHands(int left, int right) { handLeft = left != 0; handRight = right != 0; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
-    menu.trials().apply(sim, stick, snow, animator);
+    menu.trials().apply(sim, stick, snow, animator, menu.board());
     spots.pushes = menu.trials().on[Trials::Push];
     if (lessons.current() < 0 && (!errands.chosen() || lift.on()) && onLift({lean, left, right, twist, fore, false})) {
         if (errands.chosen()) errands.update(sim.s, *riders, *course, 1.0 / 120);

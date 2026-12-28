@@ -9,6 +9,7 @@
 // They are not saved, and in company they are as they start, so that everybody rides the same.
 #pragma once
 #include "BoardSim.h"
+#include "Boards.h"
 #include "StickLean.h"
 
 namespace board {
@@ -44,8 +45,9 @@ struct Trials {
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
     // so whoever plays TriggerFeel sets its pastLean.
-    template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator) const {
+    template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator, int board = Boards::AllMountain) const {
         ride(sim.tune);
+        Boards::fit(sim.tune, board);
         stick.keepsFront = on[Weight];
         stick.feetApart = on[Feet];
         animator.looseAtOnce = on[Falls];

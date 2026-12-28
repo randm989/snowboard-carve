@@ -687,6 +687,17 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 
 The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.
 
+## Boards that ride differently (28 December)
+
+**What.** Three boards beside the one everybody has been riding: soft, stiff and wide. Each is only what you could measure on a real one (edge curve, width, two kinds of stiffness, base area), and one set of sums turns that into how it rides.
+
+**Why.** Swapping boards is a cheap way to feel what an edge does. The designer had already approved the first board, so a test compares it with the ride from before to the last bit.
+
+**What went wrong.**
+
+- Real wide boards differ by a centimetre or two. Put in as it is, nobody would feel that. The time from edge to edge was made to grow much faster than the width.
+- The soft board was meant to forgive a wrong edge, and the first measurement said it hardly did. What helps is how far the edge slides before it digs in, so that and the bite now both follow from how easily the board twists. It is still only about a tenth more forgiving.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

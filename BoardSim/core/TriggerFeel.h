@@ -89,7 +89,7 @@ public:
         const double perch = tune.halfWidth * std::min(1.0, tilt / 0.06) * (1 - cut);
         // The edge on the far side of a slide holds. At once it pushes with the slide there is, and then the turn that it
         // makes, and the hill below, ask for as much as it can give.
-        const double grip = under.scrape + under.hold * tune.edgeGrip * std::sin(tilt) * (1 - s.skid * (1 - tune.skidGrip));
+        const double grip = under.scrape + under.hold * BoardSim::edgeHolds(tune, tilt, s.skid, length(s.vel));
         const Vec3 right = cross(s.up, s.heading);
         const double uphill = tune.gravity * dot(onPlane({0, 0, 1}, s.up), right) * way;
         const double turn = along * along * std::tan(tilt) / tune.sidecut * (1 - s.skid) + uphill;

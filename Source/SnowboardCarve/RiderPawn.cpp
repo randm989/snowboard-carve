@@ -1335,7 +1335,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		Accumulator -= StepSeconds;
 		PreviousPosition = ToUnreal(Sim.s.pos);
 		const board::Course& Hill = *Course->GetCourse();
-		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator);
+		Ui.trials().apply(Sim, LeanAim, Course->GetSnow()->GetSnow(), Animator, Ui.board());
 		Spots->pushes = Ui.trials().on[board::Trials::Push];
 		if (StepLift(Now - Accumulator))
 		{
