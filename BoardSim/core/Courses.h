@@ -413,6 +413,7 @@ public:
         for (const Table& t : l_.tables) z += stands(t, x, y);
         for (const FlowJump& j : l_.jumps) z += stands(j, x, y);
         for (const Pipe& p : l_.pipes) z += stands(p, x, y);
+        for (const Quarter& q : l_.quarters) z += q.at(x, y - l_.route(x));
         const double heap = l_.heaped(x);
         if (heap != 0) z += heap;
         if (!l_.heaves.empty()) z += heaved(x, y);
@@ -625,6 +626,7 @@ public:
 
     // How strongly to draw snow that others have packed, 0..1.
     double wornAt(double x, double y) const { return mountain ? mountain->shown(x, y) : std::max(dugAt(x, y).packed, troughAt(x, y)); }
+    const std::vector<Quarter>& quarters() const { return l_.quarters; }
     const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
@@ -827,7 +829,7 @@ private:
     static double stands(const Table& t, double x, double y) {
         if (x <= t.x0 || x >= t.foot) return 0;
         const double u = (x - t.x0) / (t.lip - t.x0), along = u < 1 ? u * u : 1 - ease((x - t.knuckle) / (t.foot - t.knuckle));
-        return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / t.side));
+        return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / (y > t.y && t.right > 0 ? t.right : t.side)));
     }
     static double stands(const FlowJump& j, double x, double y) {
         const double past = x - j.lip;
@@ -916,6 +918,7 @@ private:
         for (const FlowJump& j : l_.jumps) built.push_back({j.lip - 34, j.lip + j.shape.gap + j.shape.back() + 26});
         for (const Table& t : l_.tables) built.push_back({t.x0 - 24, t.foot + 24});
         for (const Pipe& p : l_.pipes) built.push_back({p.x0 - 20, p.x1 + 20});
+        for (const Quarter& q : l_.quarters) built.push_back({q.x0 - 20, q.x1 + 20});
         for (const Charge& c : l_.charges) built.push_back({c.x - c.reach() - 20, std::max(c.x, c.through) + c.reach() + 20});
         for (const Feature& f : l_.features) if (f.ridden()) built.push_back({f.x0 - 22, f.x1 + 14});
         for (const auto& r : l_.rivers) for (const RiverNode& at : r) if (std::fabs(at.y - l_.line(at.x)) < l_.half(at.x) + 8) built.push_back({at.x - 22, at.x + 22});
