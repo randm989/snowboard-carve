@@ -48,6 +48,7 @@ struct Input {
     // board lies, and how far it is pushed forward, 0 to 1. StickLean fills them in; without them nobody ever pushes.
     Vec3 toward{0, 0, 0};
     double ahead = 0;
+    int leads = 0;  // the end, 1 the nose and -1 the tail, that they have just brought round to lead on purpose. See SideHold.h
 };
 
 // What the board is touching. `hold` is how well an edge can sink in and push against it:
@@ -693,8 +694,10 @@ private:
         // The end of the board that leads decides which way left and right are for the rider.
         // It changes only once the board is clearly running that way, not while it is sideways
         // in a stop, and waits for a neutral lean so a held stick never reverses its meaning.
+        // Unless they brought the other end round on purpose, which is as clear as it gets.
         const int leadingEnd = vLong > 0 ? 1 : -1;
         if (std::fabs(vLong) > std::max(1.5, 0.7 * speed) && std::fabs(in.lean) < 0.15) s.travel = leadingEnd;
+        if (in.leads) s.travel = in.leads;
 
         // Feet.
         moveFeet(in, real);

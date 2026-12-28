@@ -3,7 +3,7 @@
 // There are three levels of control (Josh, 2026-12-24):
 //     Beginner  the player twists the board, with either stick. Lean and edges look after themselves.
 //     Medium    the player twists and leans, side to side and forward and back, and presses either foot. Edges look after themselves.
-//     Expert    the player does all of it, and nothing here touches their hands.
+//     Expert    the player does all of it. Only a twist stops where the board lies across, see SideHold.h.
 //
 // It only ever moves the sticks and triggers that a player has, so the ride is the same for everybody and a tree, a
 // fall from too high or a landing on the side still ends it. The edge follows the turn that is asked for and never the
@@ -13,6 +13,7 @@
 //     in = helper.help(asked, in, sim.s, ground, sim.tune, dt);   each step, after StickLean::aim, with what it was given
 #pragma once
 #include "BoardSim.h"
+#include "SideHold.h"
 
 namespace board {
 
@@ -22,6 +23,7 @@ public:
     static const char* nameOf(int level) { static const char* const names[] = {"Beginner", "Medium", "Expert"}; return names[level]; }
 
     int level = Expert;
+    bool holds = true;  // a stick to the side holds the board across, and rolled on brings the other end round; see Trials.h
     bool leans() const { return level >= Medium; }   // the player does
     bool edges() const { return level >= Expert; }
 
@@ -29,14 +31,21 @@ public:
     // that comes with it is for everybody, so a really bad landing can still go wrong.
     static double assistOf(int level) { static const double all[] = {1.0, 0.8, 0.0}; return all[level]; }
 
-    void reset() { edge_ = lean_ = 0; }
+    void reset() { edge_ = lean_ = 0; side_.reset(); }
 
     // `raw` is what the player's hands ask for and `aimed` the same after StickLean. A beginner has nothing else
     // to do with their hands, so what leans for others turns as well, whichever they try first.
     Input help(const Input& raw, const Input& aimed, const State& s, const Ground& ground, const Tuning& tune, double dt) {
-        if (edges()) return aimed;
+        const Vec3 path = SideHold::path(s, ground, tune.pace), down = onPlane(ground.down, s.up);
+        double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
+        if (holds) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
+        else side_.reset();
         Input in = aimed;
-        const double turn = clamp(raw.twist + (leans() ? 0 : raw.lean), -1, 1);
+        if (!s.airborne) in.leads = side_.leads(s, path);
+        if (edges()) {
+            if (side_.end() && !s.airborne && !raw.jump && s.coil <= 0) holdSide(in, s, path, down, tune);
+            return in;
+        }
         in.left = in.right = 0;  // nothing of theirs to press an edge with
         if (!leans()) in.lean = in.fore = in.feet = 0;
         if (!leans()) in.twist = raw.jump ? 0 : turn;  // no winding up: a spin that comes up short needs a body to save it
@@ -46,11 +55,14 @@ public:
         const double g = tune.gravity, way = s.travel, speed = length(s.vel) / tune.pace;
         const Vec3 lead = s.heading * way, aside = cross(s.up, lead);
         const double slide = dot(s.vel, aside) / tune.pace;  // positive to the rider's right
-        const Vec3 down = onPlane(ground.down, s.up);
-        // At a crawl the board is turned against the hill, as there is hardly a way it is going.
-        const double slow = 1 - smooth((speed - 0.5) / 2);
-        const Vec3 path = s.vel * (1 / tune.pace) + down * (6 * slow);
-        const double across = length(path) > 0.05 ? std::atan2(-dot(path, aside), dot(path, lead)) : 0;  // how far the board points to the right of that
+        const double across = SideHold::angle(s, path, s.travel);  // how far the board points to the right of the way it goes
+        const bool rolls = side_.rolling() && !s.airborne;
+        double goes = 0;  // where the end that leads now is to point while the stick is rolled round
+        if (rolls) {
+            goes = std::remainder(across + side_.left(turn, s, path), 6.283185307);
+            turn = std::sin(goes);  // braking for as long as the board lies across
+            in.feet = 0;
+        }
 
         // A little stick carves. From there on it turns the board across its path, up to a full stop.
         // Down for a jump the board can't be twisted, so nothing gets ready for a turn that won't come.
@@ -61,7 +73,7 @@ public:
         const double hold = std::min(1.0, std::max(0.0, ground.surface.hold));
         // A body goes into a turn before the board comes round, or it is thrown out of it. Who leans for themselves has to know that.
         const double body = s.lean * way, into = leans() ? 1 : clamp((body * side + 0.02) / 0.2, 0, 1) * smooth((across * side + 0.3) / 0.2);
-        const double goal = side * brake * mostAcross * into;
+        const double goal = rolls ? goes : side * brake * SideHold::most * into;
 
         // In a carve the edge is the one inside the turn, no deeper than a body can lean against.
         const double carve = std::min(std::atan(tune.sidecut * 0.6 * g / std::max(speed * speed, 1.0)), mostEdge) * smooth(much / 0.75);
@@ -72,15 +84,15 @@ public:
             const double off = std::fabs(across) < 1.57 ? -across : std::copysign(3.14159265, across) - across;
             in.twist = clamp((s.shifty + off) / tune.airTwist, -1, 1);
         } else if (!s.airborne && !crouched) {
-            const double off = goal - across;
+            const double off = std::remainder(goal - across, 6.283185307);
             const double swing = leans() ? 1.7 * (1 + front) : 2.5;  // rad/s; a player who leans needs time for it, less over the front foot
             const double bends = speed > 1 ? s.sideForce * way * g / speed : 0;  // the path itself is turning
-            const double want = clamp(3 * off, -swing, swing) * smooth(std::max(brake, (std::fabs(off) - 0.06) / 0.15));
+            const double want = clamp(3 * off, -swing, swing) * smooth(std::max(rolls ? 1 : brake, (std::fabs(off) - 0.06) / 0.15));
             in.twist = clamp(want / tune.twistRate * 1.3 + 0.3 * (want + bends * brake - s.yawRate / tune.pace) * std::min(1.0, std::fabs(want)), -1, 1);
             // The feet start a carve too, all the more on snow that leans the other way and would never let the edge in.
             // An edge hardly turns a slow board, so there they do most of it.
             const double bend = side * std::max(speed * std::tan(carve) / tune.sidecut, 1.2 * smooth(much / 0.6) * (1 - smooth((speed - 2) / 5)));
-            if (much > 0.02 && across * side < 0.3) in.twist = clamp(in.twist + (1 - brake) * clamp(0.5 * turn + 1.5 * (bend - s.yawRate / tune.pace), -1, 1), -1, 1);
+            if (!rolls && much > 0.02 && across * side < 0.3) in.twist = clamp(in.twist + (1 - brake) * clamp(0.5 * turn + 1.5 * (bend - s.yawRate / tune.pace), -1, 1), -1, 1);
             in.twist *= 1 - 0.75 * front * (1 - brake);  // a tail without weight swings at a touch
         }
 
@@ -130,8 +142,27 @@ public:
     }
 
 private:
-    static constexpr double mostAcross = 1.4, mostEdge = 0.5;  // rad
+    static constexpr double mostEdge = 0.5;  // rad
     static constexpr double falls = 0.3;  // how far ahead of the body the edge gets under it, s: what a body on its feet takes to go over
+    SideHold side_;
+
+    // The twist of a player who does everything themselves. It is all theirs until the board is nearly across, where
+    // the legs stop it and keep it there. While the stick is rolled round they turn it to where the stick points.
+    void holdSide(Input& in, const State& s, const Vec3& path, const Vec3& down, const Tuning& tune) const {
+        double left = side_.left(in.twist, s, path);
+        if (!side_.rolling() && length(down) > 0.05) {
+            // An edge pressed all the while bends the path uphill. Turned across that as well, the nose would swing far
+            // up the hill, so it stops short: across the hill, or far enough across the path to brake.
+            const double way = in.twist < 0 ? -1 : 1, lies = SideHold::beyond(SideHold::angle(s, down, side_.end()), way);
+            left = way * std::min(left * way, std::max(1.75 - lies, std::min(2.5 - lies, left * way - (SideHold::most - 0.95))));
+        }
+        const double turns = s.yawRate / tune.pace, most = side_.rolling() ? 2.5 : tune.twistRate;
+        const double want = clamp(6 * (left - 0.04 * turns), -most, most);  // rad/s
+        const double needs = clamp(want / tune.twistRate * 1.3 + 0.3 * (want - turns), -1, 1);
+        if (side_.rolling()) { in.twist = needs; in.feet = 0; }
+        else if (std::fabs(in.twist) > 0.2) in.twist = in.twist > 0 ? std::min(in.twist, needs) : std::max(in.twist, needs);
+    }
+
     double edge_ = 0, lean_ = 0;  // where they are now, to the rider's right
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }

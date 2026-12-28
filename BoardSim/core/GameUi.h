@@ -2367,6 +2367,10 @@ private:
         const std::string mine = control() == board::Helper::Beginner ? (pad_ ? "Either stick steers    " : "") : control() == board::Helper::Medium ? (!pad_ ? "Lean forward or back [W] [S]    Front or back foot [I] [K]    " : "Lean forward or back " + leanKeys() + "    Press a foot " + twistKeys() + ", up or down    ")
             : left + " [" + footKey(false) + "]    " + right + " [" + footKey(true) + "]    Twist the board " + twistKeys() + (!pad_ ? "    Front or back foot [I] [K]" : ", up or down presses a foot") + "    ";
         rich(layout(mine + rest, 19, w), c_.width / 2, 594, 19, ink, Align::Centre);
+        if (trials().on[board::Trials::Holds]) {
+            const bool simple = control() == board::Helper::Beginner;
+            rich(layout("To ride switch, " + (pad_ ? "hold " + twistKeys() + " to the side until you're sliding sideways, then roll it around to the bottom" : std::string("hold ") + (simple ? "[D]" : "[E]") + " until you're sliding sideways, add " + (simple ? "[S]" : "[K]") + ", then let go of " + (simple ? "[D]" : "[E]")), 19, w), c_.width / 2, 662, 19, ink, Align::Centre);
+        }
         rich(layout("Your hands [" + handKey(false) + "] [" + handKey(true) + "]    Drag the low one in a carve, or grab the board in the air", 19, w), c_.width / 2, 628, 19, ink, Align::Centre);
     }
 
@@ -2732,8 +2736,8 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 22;
-        list(words, 100, 182, pitch, 22, 420);
+        constexpr double pitch = 21;
+        list(words, 100, 182, pitch, 21, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
