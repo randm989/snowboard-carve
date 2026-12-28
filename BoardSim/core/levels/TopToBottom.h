@@ -39,7 +39,7 @@ inline Layout topToBottom() {
     l.tunnel(832, 7);
     l.arch(Sight::Bent, 588, 0, 1);
     l.arch(Sight::Arch, 1102, 0, 0.8);
-    l.breakUp(45, l.length - 40, 60, 19, {});
+    l.breakUp(45, l.length - 40, 60, 62, {});
     return l;
 }
 
