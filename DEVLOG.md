@@ -669,7 +669,8 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 **What went wrong.**
 
 - The first version had all 100 and looked almost empty. A kicker made of snow can't be seen from above. A low sun from the side, poles beside each kicker and bigger pieces fixed that, not more pieces.
-- Boxes and logs to ride along were put near the edges, out of everybody's way. There the ground leans, and a straight rider slid off nearly all of them. The boxes went, and the logs now lie only where the ground is level.
+- Boxes and logs to ride along were put near the edges, out of everybody's way. There the ground leans, and a straight rider slid off nearly all of them. The boxes went, and the few logs to ride along now lie only where the ground is level.
+- Two of those logs then lay in a bend, and most of the crashes were there. With two kickers in their place, scripted riders fall no more often than on the original.
 
 ## Being worked on
 
