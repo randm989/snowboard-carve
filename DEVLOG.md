@@ -717,6 +717,16 @@ The split screen is two copies of the game side by side, which was quick to buil
 - A clip saved from the pause menu must not be half a minute of pause menu. So clips have a clock of their own, which stands still in menus.
 - Sound arrives in blocks whose times wobble by some milliseconds. Placed by those times they crackle, so they are laid end to end and only moved when they are clearly off.
 
+## A park where you have to turn (28 December)
+
+**What.** A second Big Park, `Levels/big-park-two.json`, to ride beside the first. A look at how parks in other games are laid out showed what ours lacked: every jump stood on one straight line, and a scripted rider who never uses an edge got down the old Big Park 20 times out of 20. In the new one no jump lies straight below one in the stage above. A ridge after the first two landings splits the way between a medium and a big jump, three banked turns fill what was an empty stretch before the pipe, and a straight lane of small jumps runs down the left. In 40 rides on each line, the rider without edges never hit all three jumps, and the expert always did.
+
+**What went wrong**
+
+- Taller big jumps gave less air, not more: the climb ate the speed. The air comes from the hill dropping away under you, so the big ones now stand further down, where it starts to fall.
+- With a faster run-in, everybody flew past the landings. A script then tried many versions to find sizes that work for both the medium and the big jump on one shared landing slope.
+- Riding all three big ones in a row costs speed on the long crossings, so the last two give about 1.9 s in place of 2.3.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

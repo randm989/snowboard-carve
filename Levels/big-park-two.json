@@ -1,0 +1,71 @@
+{
+  // A second Big Park, to ride beside the first one. What it tries: no jump lies straight below one in the stage above, so there is a
+  // turn between any two; a ridge under each landing sends you left or right to jumps of different sizes; three banked turns fill the
+  // stretch before the pipe; and a straight, easy lane runs all the way down the left. How the sizes were found: see DEVLOG.md.
+  "format": 1,
+  "name": "Big Park, Crossed",
+  "author": "Heelside",
+  "about": "Carving from jump to jump",
+  "note": "Every landing gives you a choice, and every jump takes a turn to reach. The easy lane is on the left.",
+  "rating": "park",
+  "light": "low sun",
+  "people": 4,
+
+  "length": 1164,
+  "side": 68,
+  "pitch": [[0, 15], [74, 15], [87, 11.5], [100, 11.5], [111, 33], [152, 33], [174, 8], [213, 4], [239, 9.1], [296, 9.1], [312, 8.1], [328.4, 34], [360, 34], [382, 8], [425, 4], [451, 9.1], [508, 9.1], [524, 8.1], [540.4, 35], [596, 35], [618, 8], [636, 5], [708, 5.5], [738, 8.5], [930, 8.5], [966, 6], [1000, 14], [1092, 14], [1124, 7]],
+  // The middle of the run goes from one medium jump to the next, then from bank to bank.
+  "line": [[0, 0], [599, 0], [738, 13], [824, -13], [910, 13], [968, 0], [1164, 0]],
+  "width": [[0, 56], [80, 64], [594, 64], [718, 22], [930, 20], [968, 22], [1164, 26]],
+  "flat": [[0, 60], [584, 60], [698, 6], [930, 6], [966, 16]],
+  "bankLeft": [[0, 6], [792, 6], [814, 36], [836, 36], [858, 6]],
+  "bankRight": [[0, 6], [706, 6], [728, 36], [750, 36], [772, 6], [878, 6], [900, 36], [922, 36], [944, 6]],
+  "shoulder": 3,
+  "woods": 0.5,
+  "ground": {"woodsEdge": 9, "across": 0, "along": 0, "luck": 2.2, "clumps": true},
+
+  // Three stages. The first three are the medium jumps, the others are the big ones.
+  "tabletops": [
+    {"x": 90.9, "off": -6, "runUp": 12.8, "height": 3.1, "deck": 11.0, "landing": 24, "width": 9},
+    {"x": 302.9, "off": 6, "runUp": 15, "height": 3.1, "deck": 15.0, "landing": 32, "width": 9},
+    {"x": 514.9, "off": -6, "runUp": 15, "height": 3.1, "deck": 15.0, "landing": 32, "width": 9},
+    {"x": 100.3, "off": 18, "runUp": 14.3, "height": 5.0, "deck": 14.2, "landing": 30, "width": 11},
+    {"x": 312.3, "off": -18, "runUp": 15, "height": 5.0, "deck": 18.2, "landing": 42, "width": 12},
+    {"x": 524.3, "off": 18, "runUp": 15, "height": 5.0, "deck": 18.2, "landing": 42, "width": 12}
+  ],
+  // The ridges to go left or right of.
+  "spines": [
+    {"from": 158, "to": 250, "off": -6.0, "height": 1.5, "left": 6, "right": 6, "luck": 0},
+    {"from": 370, "to": 462, "off": 6.0, "height": 1.5, "left": 6, "right": 6, "luck": 1}
+  ],
+  // Small jumps, all of them on the easy lane.
+  "jumps": [
+    {"x": 86, "off": -42.0, "width": 6, "runUp": 9, "height": 1.2, "landing": 22},
+    {"x": 298, "off": -42.0, "width": 6, "runUp": 9, "height": 1.2, "landing": 22},
+    {"x": 510, "off": -42.0, "width": 6, "runUp": 9, "height": 1.2, "landing": 22},
+    {"x": 195, "off": -42.0, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 404, "off": -42.0, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 624, "off": -43.1, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 704, "off": -53.0, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 784, "off": -40.6, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 864, "off": -40.6, "width": 6, "runUp": 9, "height": 0.9, "landing": 15},
+    {"x": 954, "off": -43.9, "width": 6, "runUp": 9, "height": 0.9, "landing": 15}
+  ],
+  "rails": [
+    {"x": 308, "off": 20.0, "length": 12, "height": 0.4, "bar": 0.6}
+  ],
+  "pipes": [
+    {"from": 976, "to": 1124, "off": 0, "floor": 3.2, "radius": 6, "steep": 72, "grow": 25, "sink": 30}
+  ],
+  "sideTrails": [
+    {"name": "The Easy Lane", "hint": "Straight down, small jumps.", "from": 30, "to": 1154, "path": [[30, -20], [56, -42.0], [68, -42.0], [80, -42.0], [92, -42.0], [104, -42.0], [116, -42.0], [128, -42.0], [140, -42.0], [152, -42.0], [164, -42.0], [176, -42.0], [188, -42.0], [200, -42.0], [212, -42.0], [224, -42.0], [236, -42.0], [248, -42.0], [260, -42.0], [272, -42.0], [284, -42.0], [296, -42.0], [308, -42.0], [320, -42.0], [332, -42.0], [344, -42.0], [356, -42.0], [368, -42.0], [380, -42.0], [392, -42.0], [404, -42.0], [416, -42.0], [428, -42.0], [440, -42.0], [452, -42.0], [464, -42.0], [476, -42.0], [488, -42.0], [500, -42.0], [512, -42.0], [524, -42.0], [536, -42.0], [548, -42.0], [560, -42.0], [572, -42.0], [584, -42.0], [596, -42.0], [608, -42.2], [620, -42.8], [632, -43.9], [644, -45.2], [656, -46.8], [668, -48.4], [680, -50.1], [692, -51.7], [704, -53.0], [716, -54.1], [728, -54.8], [740, -55.0], [752, -53.2], [764, -49.3], [776, -44.3], [788, -38.9], [800, -33.9], [812, -30.4], [824, -29.0], [836, -30.4], [848, -33.9], [860, -38.9], [872, -44.3], [884, -49.3], [896, -53.2], [908, -55.0], [920, -54.0], [932, -50.8], [944, -46.8], [956, -43.4], [968, -42.0], [980, -42.0], [992, -42.0], [1004, -42.0], [1016, -42.0], [1028, -42.0], [1040, -42.0], [1052, -42.0], [1064, -42.0], [1076, -42.0], [1088, -42.0], [1100, -42.0], [1112, -42.0], [1124, -42.0], [1136, -42.0], [1148, -42.0]], "width": 13}
+  ],
+  "markers": [[724, -4.5], [738, -4.5], [752, -4.5], [810, 4.5], [824, 4.5], [838, 4.5], [896, -4.5], [910, -4.5], [924, -4.5]],
+  "hints": [
+    {"x": 0, "name": "Pick a size", "hint": "Medium's just left of you, big's on the right. Easy lane's far left."},
+    {"x": 148, "name": "Left or right", "hint": "Left of the ridge is the big one. Right is medium, or the rail."},
+    {"x": 374, "name": "Left or right", "hint": "Medium's left now, big's right. Start your turn early."},
+    {"x": 590, "name": "The banks", "hint": "Right, left, right. Hold your edge and let the wall turn you."},
+    {"x": 946, "name": "The pipe", "hint": "Cross the flat bottom, ride up, turn on the wall."}
+  ]
+}
