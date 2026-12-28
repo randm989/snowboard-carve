@@ -126,7 +126,7 @@ int main(int argc, char**) {
         ui::GameUi menu;
         menu.load(saved);
         menu.startRide(1);
-        for (const char* key : {"Escape", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Enter", "Down", "Down", "Down", "Right"}) {
+        for (const char* key : {"Escape", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Enter", "Down", "Down", "Down", "Right"}) {
             ui::MenuInput in;
             in.keys = {key};
             menu.update(in, view, 1.0 / 60);

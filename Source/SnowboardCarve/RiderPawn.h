@@ -92,6 +92,8 @@ public:
 	void SaveSpot();
 	/** Back to the saved spot, or one the ride kept by itself. From the top if there is none. */
 	void ReturnToSpot();
+	/** Placing the start of a practice and riding from it: one of ui::Commands::Practice. See core/Practice.h. */
+	void PracticeSpot(int32 Wanted);
 	/** What to say about saved spots, and how strongly. */
 	const board::SavedSpots& GetSpots() const { return *Spots; }
 	const UOpeningFilm& GetFilm() const { return *Film; }

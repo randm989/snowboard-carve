@@ -162,8 +162,41 @@ static void resetRide() {
 static void chooseCourse(int number) { lessons.leave(); errands.leave(); raise(CourseId(number - 1), slope); resetRide(); }
 static void chooseLesson(int i) { errands.leave(); lessons.choose(i); resetRide(); }
 static void chooseMission(int i) { lessons.leave(); errands.choose(i); resetRide(); }
+static bool planting = false;  // the start of a practice is saved as the ride goes off, when the snow under it is as it will be
+// Placing the start of a practice, and riding from it. True when the rider was put there to ride.
+static bool practice(int wanted) {
+    Practice& p = menu.practice();
+    if (wanted == ui::Commands::Pick) { spots.hold(wholeRide()); animator.reset(); }
+    if (wanted == ui::Commands::Pick || wanted == ui::Commands::Place) {
+        if (p.stand(sim, *course)) { facing = sim.s.heading; cameraRestart(); }
+        return false;
+    }
+    spots.release(wholeRide());
+    facing = length(sim.s.vel) > 1 ? onPlane(sim.s.vel, sim.s.up) : onPlane({1, 0, 0}, sim.s.up);
+    cameraRestart();
+    if (wanted == ui::Commands::Cancel) return false;
+    const LessonStart from = p.start(*course);
+    blasts.reset(*course);
+    place(from.x, from.y, from.heading, from.speed);
+    facing = sim.s.heading;
+    partway = true;
+    sound.reset();
+    coach.reset();
+    animator.reset();
+    life->reset(sim.s);
+    riders->reset(sim.s, true); voices.reset();
+    spots.clear();
+    planting = true;
+    clock_ = finish = 0;
+    hands = {};
+    advice.clear();
+    scripted = nullptr;
+    ghosts.begin(*course, false);
+    return true;
+}
 static void returnToSpot() {
     if (errands.chosen() || !spots.goBack(wholeRide())) { resetRide(); return; }
+    if (menu.practicing()) blasts.reset(*course);  // the same hill for every try
     lift.cancel();
     lost.clear();
     const Ground g = course->beneath(sim.s.pos);
@@ -345,6 +378,7 @@ static bool handLeft = false, handRight = false;  // held out by the player
 EXPORT(hands) void setHands(int left, int right) { handLeft = left != 0; handRight = right != 0; }
 EXPORT(step) void step(double lean, double left, double right, double twist, double fore, double feet) {
     menu.trials().apply(sim, stick, snow, animator);
+    if (planting) { planting = false; if (menu.practicing()) spots.plant(wholeRide()); }
     spots.pushes = menu.trials().on[Trials::Push];
     if (lessons.current() < 0 && (!errands.chosen() || lift.on()) && onLift({lean, left, right, twist, fore, false})) {
         if (errands.chosen()) errands.update(sim.s, *riders, *course, 1.0 / 120);
@@ -927,7 +961,7 @@ EXPORT(levelFile) const char* levelFile(int nameLength) {
     return said.c_str();
 }
 EXPORT(uiScene) void uiScene(int when) { errands.stand(Scene::When(when)); if (errands.moves()) resetRide(); menu.startScene(Scene::When(when)); }  // one scene of the mission that stands ready
-EXPORT(telling) int telling() { return menu.telling(); }  // a scene has the screen: hold the ride still, but go on drawing
+EXPORT(telling) int telling() { return menu.telling() || menu.placing(); }  // a scene has the screen, or a start is being placed: hold the ride still, but go on drawing
 EXPORT(pace) double pace() { return menu.pace(); }        // how fast the ride's time goes, below 1 as a scene hands over
 EXPORT(blip) double blip() { return menu.blip(); }        // the pitch of a letter's sound to play now, or 0
 // The recording of a scene's words to be heard now, or nothing. When the number changes, whatever plays stops and this one starts.
@@ -979,6 +1013,7 @@ EXPORT(uiSave) const char* uiSave() { words = menu.save(); return words.c_str();
 EXPORT(uiKey) void uiKey() { menuIn.keys.push_back(words); }
 EXPORT(uiHold) void uiHold(int down) { menuIn.holding = down != 0; }  // the key for getting up
 EXPORT(uiHoldJump) void uiHoldJump(int down) { menuIn.jumping = down != 0; }
+EXPORT(uiKeys) void uiKeys(double x, double y) { menuIn.keysX = x; menuIn.keysY = y; }  // W, A, S and D held, right and down positive
 EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, double y, double trigger) {
     menuIn.trigger = trigger;
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
@@ -1013,6 +1048,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     else if (c.back) returnToSpot();
     else if (errands.moves()) resetRide();
     else if (c.getUp) { rise(); placed = false; }
+    else if (c.practice) placed = practice(c.practice);
     else if (c.friends == ui::Commands::GoTo) {
         Vec3 at, way;
         double speed = 0;

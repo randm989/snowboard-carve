@@ -430,7 +430,7 @@ void ARiderPawn::StartFrom(const board::LessonStart& From)
 	Course->GetSnow()->Restart(Sim.s);
 	Course->GetLife()->Restart(Sim.s);
 	const bool bMission = Missions->chosen();
-	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission && Course->GetCourse()->charges().empty()); // a ghost would ride another ground
+	Course->GetRiders()->Restart(Sim.s, Lessons.current() >= 0 || IsTogether() || Ui.practicing() || (bMission && !Missions->crowd()), Lessons.current() < 0 && !bPartWay && !bMission && Course->GetCourse()->charges().empty()); // a ghost would ride another ground
 	if (bMission && Course->GetRiders()->GetPeople())
 	{
 		Missions->begin(*Course->GetRiders()->GetPeople(), *Course->GetCourse(), Sim.s);
@@ -718,6 +718,8 @@ ui::MenuInput ARiderPawn::ReadMenuInput()
 	In.holding = IsDown(ui::Action::Restart);
 	In.jumping = IsDown(ui::Action::Jump);
 	In.leaving = Player->IsInputKeyDown(EKeys::Escape) || Player->IsInputKeyDown(EKeys::BackSpace);
+	In.keysX = (Player->IsInputKeyDown(EKeys::D) ? 1.0 : 0.0) - (Player->IsInputKeyDown(EKeys::A) ? 1.0 : 0.0);
+	In.keysY = (Player->IsInputKeyDown(EKeys::S) ? 1.0 : 0.0) - (Player->IsInputKeyDown(EKeys::W) ? 1.0 : 0.0);
 	for (const FMatch& Match : Buttons)
 	{
 		const bool bOther = !GetHalf() && Player->WasInputKeyJustPressed(Match.Key);
@@ -853,6 +855,10 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 		}
 		Sim.s.rising = true; // the Animator gets the rider up, and says when in holdBack
 	}
+	if (Wanted.practice != ui::Commands::None)
+	{
+		PracticeSpot(Wanted.practice);
+	}
 	if (Wanted.skip)
 	{
 		Lift->skip();
@@ -966,6 +972,48 @@ void ARiderPawn::SaveSpot()
 	}
 }
 
+void ARiderPawn::PracticeSpot(int32 Wanted)
+{
+	const board::Course& Hill = *Course->GetCourse();
+	const auto Look = [&]
+	{
+		PreviousPosition = ToUnreal(Sim.s.pos);
+		Up = ToUnreal(Sim.s.up);
+		Watch.style = Ui.settings.camera;
+		Watch.goofy = Ui.settings.goofy;
+		const bool bGoes = board::length(Sim.s.vel) > 1.0;
+		Watch.restart(Sim.s, Ui.placing() ? Sim.s.heading : board::onPlane(bGoes ? Sim.s.vel : board::Vec3{1, 0, 0}, Sim.s.up), Hill);
+	};
+	if (Wanted == ui::Commands::Pick)
+	{
+		Spots->hold(GetWholeRide());
+		Animator.reset();
+	}
+	if (Wanted == ui::Commands::Pick || Wanted == ui::Commands::Place)
+	{
+		if (Ui.practice().stand(Sim, Hill))
+		{
+			Look();
+		}
+		return;
+	}
+	Spots->release(GetWholeRide()); // first, so that the last ride is pressed into the snow as it was
+	Course->GetSnow()->Restored();
+	Look();
+	if (Wanted == ui::Commands::Drop)
+	{
+		bPartWay = true;
+		StartFrom(Ui.practice().start(Hill));
+		Spots->plant(GetWholeRide());
+		const board::Vec3 Place = Spots->place();
+		Course->ShowMarks(Lessons, &Place);
+	}
+	else
+	{
+		Pose(StepSeconds, 1.0); // the pause menu has the ride behind it again
+	}
+}
+
 void ARiderPawn::PutBack()
 {
 	const board::Course& Hill = *Course->GetCourse();
@@ -996,6 +1044,10 @@ void ARiderPawn::ReturnToSpot()
 	{
 		ResetRide();
 		return;
+	}
+	if (Ui.practicing())
+	{
+		Course->RearmBlasts(false); // the same hill for every try
 	}
 	Lift->cancel();
 	Lost.clear();
@@ -1295,6 +1347,10 @@ void ARiderPawn::Tick(float DeltaSeconds)
 	{
 		TendLight();
 		HoldStill(DeltaSeconds);
+		if (Ui.placing())
+		{
+			Pose(DeltaSeconds, 1.0); // where the start of a practice would be
+		}
 		if (Ui.telling()) // the ride stands still, but everybody breathes and looks about, and the camera has its own way
 		{
 			Pose(DeltaSeconds, 1.0);
@@ -1578,7 +1634,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	}
 	ShowLift(Blend);
 	Course->GetRiders()->PoseBeside(*Lift, Sim.tune, DeltaSeconds);
-	if (!Shoot && !Ui.telling())
+	if (!Shoot && !Ui.telling() && !Ui.placing())
 	{
 		SendFeel(DeltaSeconds);
 	}

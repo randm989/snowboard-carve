@@ -77,6 +77,18 @@ public:
         return true;
     }
 
+    // For practicing one spot (Practice.h). The ride waits in the place of a spot that was not proven yet, while the player looks about.
+    void hold(const WholeRide& now) { pending_ = false; keep(next_, now, {}); }
+    void release(const WholeRide& now) { put(now, next_); }
+    // The start of a practice, which every return leads back to.
+    void plant(const WholeRide& now) {
+        clear();
+        keep(mine_, now, {});
+        chosen_ = true;
+        hands_ = {};
+        easing_ = tune.handOver;  // the first try begins like all the others
+    }
+
     bool goBack(const WholeRide& now) {
         if (!chosen_) {
             // A spot that keeps ending badly may be the problem, so step back past it.
@@ -85,17 +97,7 @@ public:
             ++tries_;
         }
         const Moment& then = chosen_ ? mine_ : spots_[size_t(own_ - 1)];
-        now.state = then.state;
-        now.snow = then.snow;
-        now.snow.dirtyFrom = 0;
-        now.snow.dirtyTo = Snow::size - 1;
-        now.lessons.resume(then.lessons);
-        const bool goofy = now.animator.goofy;
-        const double rate = now.animator.posesPerSecond;
-        now.animator = then.animator;
-        now.animator.goofy = goofy;
-        now.animator.posesPerSecond = rate;
-        now.time = then.time;
+        put(now, then);
         hands_ = then.hands;
         easing_ = tune.handOver;
         pending_ = false;
@@ -189,6 +191,20 @@ private:
         m.animator = now.animator;
         m.time = now.time;
         m.hands = in;
+    }
+
+    static void put(const WholeRide& now, const Moment& then) {
+        now.state = then.state;
+        now.snow = then.snow;
+        now.snow.dirtyFrom = 0;
+        now.snow.dirtyTo = Snow::size - 1;
+        now.lessons.resume(then.lessons);
+        const bool goofy = now.animator.goofy;
+        const double rate = now.animator.posesPerSecond;
+        now.animator = then.animator;
+        now.animator.goofy = goofy;
+        now.animator.posesPerSecond = rate;
+        now.time = then.time;
     }
 
     Moment mine_, next_;

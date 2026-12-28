@@ -687,6 +687,14 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 
 The split screen is two copies of the game side by side, which was quick to build and gives each player their own menus and pace. In the campaign that backfired: both copies played the same voices a moment apart, showed the same text box twice, and one player could skip a cutscene that the other was still watching. Now the copies tell each other where they are in a scene. The first one grows over the whole screen while both only watch, both have to hold the button to skip, and talk during a ride sits in one box across the seam. Each copy draws the whole box and the edge of its window cuts off the rest. Sounds of the mountain and of other people come from whichever player is closer to them.
 
+## Practicing one spot (28 December)
+
+**What.** Put a start anywhere on a run, pick a speed, and try the same few seconds again and again, with one press to go back. After a fall the game offers the spot three seconds before it, at the speed the rider had there.
+
+**Why.** Learning a movement takes many tries at the same place, and riding down to it each time costs most of them. Other physics-first snow games let you place a start too. Rewinding was left out on purpose, because it takes the weight out of a fall.
+
+**How.** It is mostly older parts: the start is placed by moving the real rider about while the real ride waits, and then it becomes a saved spot. So every try begins the same to the last bit, snow included.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

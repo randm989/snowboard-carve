@@ -664,6 +664,7 @@ function advance(dt) {
   findPad(); sim.device(device());
   sim.uiFilmLeft(film.currentTime > 0 && film.duration ? film.duration - film.currentTime : -1);
   ui.hold(keys.has(ui.settings.keys[6]), keys.has(ui.settings.keys[9]));
+  sim.uiKeys(keys.has('D') - keys.has('A'), keys.has('S') - keys.has('W'));
   const now = ui.step(pad, dt), own = runFilm();
   paused = now.paused;
   if (now.settingsChanged) applySettings();
