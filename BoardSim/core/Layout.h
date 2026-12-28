@@ -152,13 +152,35 @@ struct Ledge {
 };
 // A tabletop jump built into the hill: a curved run up from x0 to the lip, a flat deck, then a
 // landing that falls away from the knuckle to the foot, where it is the hill again.
-struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6; };
+// `right` above 0 is how far its right side takes to come down, where `side` is then only the left one. A long side is a landing: a hip.
+struct Table { double x0, lip, knuckle, foot, y, half, height, side = 6, right = 0; };
 // A jump with a downhill landing, for a run that flows: see Rise.h. It is part of the hill, `half` its width at the lip. The landing is wider.
 struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
 struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
+// A curved wall of snow running down the hill, `steep` (rad) at its lip. With one face it is a quarter pipe: ride up it, turn, and come
+// down again. With two it is a spine jump: ride up one face, fly over the top and land on the other. It bends with a winding run.
+struct Quarter {
+    double x0, x1, y;                 // where it starts and has gone again, and its lip (or its crest) halfway, from Layout::route
+    int faces = 0;                    // the side of the lip that is ridden: -1 the left one, 1 the right one, 0 both
+    double height = 2.4, steep = 1.0; // of the face
+    double deck = 3, back = 9;        // how wide it is on top, and how far it takes to come down behind
+    double lean = 0;                  // how far aside it goes for each metre down
+    double grow = 14, sink = 16;      // m it takes to rise and to end
+    double at(double x, double v) const {
+        if (x <= x0 || x >= x1) return 0;
+        const double turned = steep * ease((x - x0) / grow) * ease((x1 - x) / sink), radius = height / (1 - std::cos(steep));
+        const double top = radius * (1 - std::cos(turned)), wide = radius * std::sin(turned);
+        const double off = (v - y - lean * (x - (x0 + x1) / 2)) / std::sqrt(1 + lean * lean);
+        const double down = faces ? off * faces : std::fabs(off) - deck / 2;  // m down the face from its lip
+        if (down < 0) return faces ? top * (1 - ease((-down - deck) / back)) : top;
+        return down < wide ? radius - std::sqrt(radius * radius - (wide - down) * (wide - down)) : 0;
+    }
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
+};
 // Something to tell the rider when they pass x.
 // `steer` takes the place of a hint about edges for a player whose edges look after themselves (Helper.h).
 struct Section { double x; const char* name; const char* hint; const char* steer = nullptr; };
@@ -339,6 +361,7 @@ struct Layout {
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
     std::vector<Pipe> pipes;
+    std::vector<Quarter> quarters;
     std::vector<std::vector<RiverNode>> rivers;  // frozen, and sunk into the hill: see River.h. `wander` leaves them where they are
     std::vector<Feature> features;
     std::vector<Section> sections;
@@ -414,6 +437,7 @@ struct Layout {
         for (const FlowJump& j : jumps) built.push_back({j.lip - 34 - room, j.lip + j.shape.gap + j.shape.back() + 26 + room});
         for (const Table& t : tables) built.push_back({t.x0 - 24 - room, t.foot + 24 + room});
         for (const Pipe& p : pipes) if (room > 0 || std::fabs(p.y - line(p.x0)) < half(p.x0) + p.floor + 20) built.push_back({p.x0 - 20 - room, p.x1 + 20 + room});
+        for (const Quarter& q : quarters) built.push_back({q.x0 - 20 - room, q.x1 + 20 + room});
         for (const Charge& c : charges) built.push_back({c.x - c.reach() - 20 - room, std::max(c.x, c.through) + c.reach() + 20 + room});
         for (const Feature& f : features) if (f.ridden()) built.push_back({f.x0 - 22 - room, f.x1 + 14 + room});
         for (const auto& r : rivers) for (const RiverNode& at : r) if (room > 0 || std::fabs(at.y - line(at.x)) < half(at.x) + 9) built.push_back({at.x - 22 - room, at.x + 22 + room});

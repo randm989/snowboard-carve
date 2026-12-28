@@ -135,10 +135,12 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 | Name | What it is |
 |---|---|
 | `jumps` | A jump that lands on a slope: `[{"x": 356, "off": 0, "width": 8, "runUp": 8, "height": 0.8, "landing": 15}]`. `height` 0.1 to 3 and at most a quarter of `runUp`, `landing` in degrees (4 to 40). Also `crest` (how round the top is, 0.1 to 3), `foot` (how round the bottom is), `gap` (a hole behind the lip, 0 to 15), `scoop` (a dip before the run up, 0 to 2), `poles` (`false` takes them away) |
-| `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres |
+| `tabletops` | A park jump with a flat deck: `[{"x": 300, "off": 0, "runUp": 12, "height": 2, "deck": 7, "landing": 18, "width": 7}]`. Here `landing` is its length in metres. `sideLeft` and `sideRight` (2 to 25, without them 6) are how far its sides take to come down: make one 12 or so and you have a hip, to land on sideways |
 | `kickers` | A small ramp with nothing behind it: `[{"x": 200, "off": 0, "runUp": 5, "height": 0.6, "width": 4}]` |
 | `boxes` | Metal, so ride it flat: `[{"x": 200, "off": 0, "length": 9, "width": 3, "height": 0.2}]`. With `"jumpGap": 2` there is a kicker that far in front of it |
 | `rails` | `[{"x": 200, "off": 0, "length": 10, "height": 0.35, "bar": 0.4}]`. `bar` is its width (0.1 to 1). Hard. `jumpGap` as for boxes |
+| `quarterPipes` | One curved wall running down the hill, to ride up, turn on and come down again: `[{"from": 300, "to": 366, "off": 13, "side": "right", "height": 3.4, "steep": 52}]`. `side` is the side of the run it stands on, `off` its lip, `steep` its angle there. Also `deck` (how wide it is on top), `lean` (how far it runs across per metre down, -1 to 1), `grow` and `sink` (the metres it takes to rise and to end, 14 and 16). It follows a winding run. Put the next one on the other side, about 90 m on |
+| `spineJumps` | The same with a face on both sides: ride up one, fly over the top and land on the other. `[{"from": 300, "to": 380, "off": -5, "height": 1.8, "steep": 38}]`. Steeper than about 40 degrees, most riders fall on the landing. Leave 8 m of run on both sides |
 | `rockBeds` | Bare rock across the snow, at most 40 m long: `[{"from": 200, "to": 212, "left": -10, "right": 10}]` |
 | `pipes` | A halfpipe: `[{"from": 300, "to": 420, "off": 0, "floor": 3.2, "radius": 6, "steep": 70}]`. `radius` is how high the walls curve, `steep` their angle at the top. `grow` and `sink` are the metres it takes to rise and to end, 25 and 30 |
 

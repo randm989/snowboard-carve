@@ -118,6 +118,7 @@ private:
         const auto flat = [](double v) { return [v](double) { return v; }; };
         for (const FlowJump& j : c.jumps()) count("the jump at " + whole(j.lip), j.lip - 2, j.lip + 1, flat(j.y), flat(j.half));
         for (const Table& t : c.tables()) count("the tabletop at " + whole(t.lip), t.lip - 2, t.lip + 1, flat(t.y), flat(t.half));
+        for (const Quarter& q : c.quarters()) count((q.faces ? "the quarter pipe at " : "the spine jump at ") + whole(q.x0), q.x0 + q.grow, q.x1 - q.sink, [&](double x) { return q.y + c.route(x) + q.lean * (x - (q.x0 + q.x1) / 2) + q.faces * 1.5; }, flat(q.faces ? 2.5 : 1.0));
         for (const Ledge& e : c.ledges()) count("the cliff at " + whole(e.x), e.x - 1, e.x + 2, flat((e.y0 + e.y1) / 2), flat((e.y1 - e.y0) / 2 - 1));
         for (const Feature& f : c.features) if (f.kind == Feature::Box || f.kind == Feature::Rail) count(std::string(f.kind == Feature::Box ? "the box at " : "the rail at ") + whole(f.x0), f.x0, f.x1, flat((f.y0 + f.y1) / 2), flat((f.y1 - f.y0) / 2));
         for (const Way& w : c.ways()) count(std::string(w.name), (w.x0 + w.x1) / 2 - 5, (w.x0 + w.x1) / 2 + 5, w.line, w.half);
@@ -213,6 +214,7 @@ private:
         const auto add = [&](const std::string& what) { if (s.size() < 160) s += (s.empty() ? "" : ", ") + what; };
         for (const FlowJump& j : c.jumps()) if (x > j.lip - j.shape.run && x < j.lip + j.shape.back() + 15) add("a jump at " + whole(j.lip));
         for (const Table& t : c.tables()) if (x > t.x0 && x < t.foot + 20) add("a tabletop at " + whole(t.lip));
+        for (const Quarter& q : c.quarters()) if (x > q.x0 && x < q.x1 + 10) add((q.faces ? "a quarter pipe at " : "a spine jump at ") + whole(q.x0));
         for (const Ledge& e : c.ledges()) if (x > e.x - 5 && x < e.x + 15) add("a cliff at " + whole(e.x));
         for (const Notch& n : c.notches()) if (x > n.x - 5 && x < n.x + n.gap + 15) add("a gap at " + whole(n.x));
         for (const Brink& b : c.brinks()) if (x > b.x0 && x < b.x1) add(std::string("an open edge on the ") + (b.side > 0 ? "right" : "left"));
