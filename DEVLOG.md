@@ -694,7 +694,7 @@ The split screen is two copies of the game side by side, which was quick to buil
 **What went wrong**
 
 - Taller big jumps gave less air, not more: the climb ate the speed. The air comes from the hill dropping away under you, so the big ones now stand further down, where it starts to fall.
-- With a faster run-in, everybody flew past the landings. About a thousand versions were tried by script to find sizes that work for both the medium and the big jump on one shared landing slope.
+- With a faster run-in, everybody flew past the landings. A script then tried many versions to find sizes that work for both the medium and the big jump on one shared landing slope.
 - Riding all three big ones in a row costs speed on the long crossings, so the last two give about 1.9 s in place of 2.3.
 
 ## Being worked on
