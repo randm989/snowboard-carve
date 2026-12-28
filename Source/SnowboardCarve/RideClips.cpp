@@ -74,7 +74,6 @@ namespace
 /** What the render thread, the sound's thread and the game share. */
 struct FRideClips::FTape : public ISubmixBufferListener
 {
-	clipwindows::Recorder Recorder;
 	std::atomic<bool> bOn{false};
 	std::atomic<double> Skipped{0.0}; // s of menus and the like, which the clip's own clock leaves out
 	std::atomic<const SWindow*> Window{nullptr};
@@ -213,6 +212,9 @@ private:
 	FCopy Copies[6];
 	uint64 Turns = 0;
 	double Due = 0.0;
+
+public:
+	clipwindows::Recorder Recorder; // last, so that it goes first: it may still be telling how a clip went
 };
 
 FRideClips::FRideClips()
@@ -239,7 +241,7 @@ FRideClips::~FRideClips()
 	{
 		FSlateApplication::Get().GetRenderer()->OnBackBufferReadyToPresent().Remove(Shutter);
 	}
-	if (FAudioDevice* Device = HeardOn && GEngine ? GEngine->GetAudioDeviceManager()->GetAudioDeviceRaw(HeardOn) : nullptr)
+	if (FAudioDevice* Device = HeardOn && GEngine && GEngine->GetAudioDeviceManager() ? GEngine->GetAudioDeviceManager()->GetAudioDeviceRaw(HeardOn) : nullptr)
 	{
 		Device->UnregisterSubmixBufferListener(Tape.ToSharedRef(), Device->GetMainSubmixObject());
 	}
