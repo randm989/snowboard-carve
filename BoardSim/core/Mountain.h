@@ -446,10 +446,10 @@ public:
                 if (std::fabs(std::fabs((x - l.bx) * l.rx + (y - l.by) * l.ry) - Lift::apart / 2) < 1.3 && b.at(a, off) > 0.12) return false;
             }
         }
-        for (const Solid& o : solids) if (std::hypot(o.x - b.x, o.y - b.y) < 45) {  // whoever rides over a hut needs the room to land
+        for (const Solid& o : solids) if (std::hypot(o.x - b.x, o.y - b.y) < 45) {  // whoever rides over a hut needs the run up and the room to land
             double a, off;
             b.place(o.x, o.y, a, off);
-            if (a > -30 - b.before() && a < b.after() + 6 && std::fabs(off) < b.side() + 2.5) return false;
+            if (a > -30 - b.before() && a < b.after() + 26 && std::fabs(off) < b.side() + (a > 0 ? 9 : 2.5)) return false;
         }
         const auto joins = [&](const Trail::Point& p) { return std::hypot(p.x - b.x, p.y - b.y) < 34; };
         for (const Trail& t : cuts) if (joins(t.points.back())) return false;
