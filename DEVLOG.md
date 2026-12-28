@@ -662,6 +662,16 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - The report said that riders "ran into something". The model had to guess what. Now it names the thing.
 - To prove the format, one of our own runs was written again as a file and compared with the original at 1,233 spots. The first try was off by up to 41 cm: the file had forgotten a trail that crosses it.
 
+## One run, five times as full
+
+**What.** A copy of Top to Bottom with 100 things to ride on it in place of 20, to find out how dense a groomed run may get. It is a level file, `Levels/top-to-bottom-packed.json`, so the original is untouched.
+
+**What went wrong.**
+
+- The first version had all 100 and looked almost empty. A kicker made of snow can't be seen from above. A low sun from the side, poles beside each kicker and bigger pieces fixed that, not more pieces.
+- Boxes and logs to ride along were put near the edges, out of everybody's way. There the ground leans, and a straight rider slid off nearly all of them. The boxes went, and the few logs to ride along now lie only where the ground is level.
+- Two of those logs then lay in a bend, and most of the crashes were there. With two kickers in their place, scripted riders fall no more often than on the original.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
