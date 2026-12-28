@@ -693,7 +693,7 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 **Why not the ride recorder.** The game already keeps every ride as numbers and can film it again from any camera. That looks better, but takes minutes, has no sound and leaves out friends. A clip to send around has to be there at once and show what the player saw.
 
-**What went wrong**
+**What to watch for**
 
 - A clip saved from the pause menu must not be half a minute of pause menu. So clips have a clock of their own, which stands still in menus.
 - Sound arrives in blocks whose times wobble by some milliseconds. Placed by those times they crackle, so they are laid end to end and only moved when they are clearly off.
