@@ -223,6 +223,7 @@ public:
     // What the first choice on the title rides, so the host can have it standing behind: a course
     // from 1, and a lesson from 0 or -1 for none.
     int course() const { return course_; }
+    int loading() const { return loading_; }  // whose painting covers the ride, or 0
     int lesson() const { return lesson_; }
     int mission() const { return mission_; }  // the one being ridden, or -1
     // People move on ones: smoothly, a pose for every picture. In a mission that says so, the story decides.
@@ -292,7 +293,7 @@ public:
     void arrive(int course) { drop_ = course == int(board::CourseId::Mountain) + 1 ? nextDrop_ : board::Mountain::Drop{"", -1, 0}; nextDrop_ = {"", -1, 0}; const Screen was = screen_; startRide(course); if (ask_ == Newcomer && (was == Skill || was == Stance)) show(was); veil_ = 1.3; loading_ = course; riding_ = 4.5; }
 
     // The same for a mission that the host has picked for the two of them.
-    void arriveMission(int i) { arrive(course_); mission_ = i; if (ask_ != Newcomer) openMission(); }  // or once they have said how they ride
+    void arriveMission(int i) { arrive(course_); mission_ = i; loading_ = int(missionNow().course) + 1; if (ask_ != Newcomer) openMission(); }  // or once they have said how they ride
 
     // Triangles for a window of this shape (width / height), in 720-high units.
     const std::vector<Vertex>& draw(const RideView& ride, double aspect) {
@@ -2484,8 +2485,8 @@ private:
         const double x = 600, w = c_.width - x - 60;
         const bool in = f.stage == FriendsView::Hosting || f.stage == FriendsView::Joined;
         const bool whole = f.half == 0 || !(f.homely || f.half == 2);  // or nobody but the two on this screen
-        const std::string state = !whole ? "Split screen" : !f.ready ? "Can't connect yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding together" : "Riding solo";
-        const std::string about = f.waking ? "The other half is loading. Go ahead and ride, it'll show up when it's ready." : !whole ? "You two share the same hill and snow. " + std::string(f.half == 2 ? "Player 1 picks the hill." : "You pick the hill.") : !f.ready ? "" : f.stage == FriendsView::Joining ? "Give it a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you invite can join. You pick the hill, and the session ends when you leave."
+        const std::string state = !whole ? "Split screen" : !f.ready && !in ? "Can't connect yet" : f.stage == FriendsView::Joining ? "Waiting for an answer" : f.stage == FriendsView::Hosting ? "Your hill is open" : f.stage == FriendsView::Joined ? "Riding together" : "Riding solo";
+        const std::string about = f.waking ? "The other half is loading. Go ahead and ride, it'll show up when it's ready." : !whole ? "You two share the same hill and snow. " + std::string(f.half == 2 ? "Player 1 picks the hill." : "You pick the hill.") : !f.ready && !in ? "" : f.stage == FriendsView::Joining ? "Give it a few seconds." : f.stage == FriendsView::Hosting ? "Only friends you invite can join. You pick the hill, and the session ends when you leave."
             : f.stage == FriendsView::Joined ? "The host picks the hill. You all leave tracks in the same snow." : "Invite friends to ride, or join someone's session. You all share the same hill and snow.";
         sheet(x, 140, w, 420);
         c_.text(ui::Title, state, x + 40, 206, 44, ink);
