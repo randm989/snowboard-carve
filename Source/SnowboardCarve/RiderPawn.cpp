@@ -890,7 +890,8 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	}
 	if (Wanted.saveClip && Clips)
 	{
-		Clips->Save(UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name));
+		const FString Level = UTF8_TO_TCHAR(board::levelOf(static_cast<board::CourseId>(CourseNumber - 1)).name);
+		Clips->Save(GetHalf() ? FString::Printf(TEXT("%s, player %d"), *Level, GetHalf()) : Level); // two players may press in the same second
 	}
 	DoWithFriends(Wanted);
 	if (Wanted.quit)
