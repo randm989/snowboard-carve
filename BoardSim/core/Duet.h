@@ -36,7 +36,7 @@ struct Duet {
     std::vector<uint8_t> packed() const {
         const Word& w = mine;
         return {uint8_t(w.scene & 255), uint8_t(w.scene >> 8), uint8_t(std::min(w.line, 255)), uint8_t(std::min(w.read, 255)), uint8_t(w.talk & 255), uint8_t(w.talk >> 8), uint8_t(w.foot),
-                uint8_t(w.holds | w.skips << 1 | w.alone << 2 | w.idle << 3 | w.rides << 4 | w.same << 5)};
+                uint8_t(int(w.holds) + 2 * int(w.skips) + 4 * int(w.alone) + 8 * int(w.idle) + 16 * int(w.rides) + 32 * int(w.same))};
     }
     void hear(const std::vector<uint8_t>& b) {
         if (b.size() != size) { theirs = {}; return; }
