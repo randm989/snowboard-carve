@@ -39,7 +39,7 @@ inline Layout longCarve() {
     l.wander({{0, 0}, {40, 0}, {150, 34}, {205, 40}, {355, -42}, {425, -30}, {505, 18}, {560, 40}});
     l.crossing("crossover", "The Crossover", "Cuts back across the run. Look uphill before you cross.", 75, 420, {{165, -22}, {262, 0}, {345, 22}});
     l.arch(Sight::Bent, 194, 0, 1.1);
-    l.breakUp(48, l.length - 30, 58, 20, {});
+    l.breakUp(48, l.length - 30, 58, 26, {});
     return l;
 }
 
