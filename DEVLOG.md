@@ -681,7 +681,7 @@ Our tree runs were long quiet rides through the woods, up to five minutes and hu
 - "Make the small kickers 35% bigger" and "at least half a second of air" turned out to be different asks. They gave 0.13 to 0.36 s, and because the ride is quicker than life, everything also falls faster. Half a second took kickers more than half as tall again, and steeper.
 - Taller lips stop a slow board. In deep snow riders came to rest on the ramp. Those lips stayed short, and the snow below them was scooped out for a longer drop instead.
 - The first new version of the packed run had 30 stumps among 98 pieces, because a stump fits anywhere. Placing the big pieces first, with a number for each kind, brought back the mix.
-- Slow spots in the tree runs still give only about 0.3 s. A kicker that did better there threw riders into the trees.
+- Slow spots in the tree runs still give only about 0.3 s.
 
 ## Being worked on
 
