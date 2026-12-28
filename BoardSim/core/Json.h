@@ -103,17 +103,17 @@ private:
                 if (!gap()) return false;
                 if (at >= s.size()) return fail(std::string("the file ends before the '") + (named ? '{' : '[') + "' of line " + std::to_string(opened) + " is closed");
                 if (s[at] == close) { ++at; return true; }
-                std::string key;
+                std::string title;
                 if (named) {
                     if (s[at] != '"') return fail("expected a name in \"quotes\" here");
-                    if (!quoted(key) || !gap()) return false;
-                    if (at >= s.size() || s[at] != ':') return fail("expected a ':' after \"" + key.substr(0, 40) + "\"");
+                    if (!quoted(title) || !gap()) return false;
+                    if (at >= s.size() || s[at] != ':') return fail("expected a ':' after \"" + title.substr(0, 40) + "\"");
                     ++at;
-                    if (to.find(key)) return fail("\"" + key.substr(0, 40) + "\" is there twice");
+                    if (to.find(title)) return fail("\"" + title.substr(0, 40) + "\" is there twice");
                 }
                 Json one;
                 if (!value(one, deep + 1)) return false;
-                if (named) { one.key = std::move(key); to.table.push_back(std::move(one)); } else to.list.push_back(std::move(one));
+                if (named) { one.key = std::move(title); to.table.push_back(std::move(one)); } else to.list.push_back(std::move(one));
                 if (!gap()) return false;
                 if (at < s.size() && s[at] == ',') ++at;
                 else if (at < s.size() && s[at] != close) return fail(std::string("expected a ',' or a '") + close + "' here");
