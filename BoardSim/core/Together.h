@@ -172,14 +172,15 @@ public:
     // After each step of the ride.
     void ride(const State& s, const Input& in, bool goofy, double now) {
         if (!together()) return;
-        const Bytes b = voice_.step(s, in, goofy, now);
-        // A guest's own go to the host both ways, who passes these on.
-        if (!b.empty()) tell(uint8_t(me_), b, stage_ == Hosting ? close : 0);
+        say(s, in, goofy, now);
         if (snow_) snow_->note(s);
-        const auto beside = close ? peers_.find(close) : peers_.end();
-        if (beside == peers_.end() || !beside->second.in) return;
-        const Bytes q = quick_.step(s, in, goofy, now);
-        if (!q.empty()) beside->second.wire.send(loose(uint8_t(me_), q, true));
+    }
+    // Instead of it, once a frame, while a scene holds the ride: the others go on seeing them where they stand. Someone who says
+    // nothing fades from the hill, and would come back right after the scene, when a camera may be swinging past.
+    void stand(State s, bool goofy, double now) {
+        if (!together()) return;
+        s.vel = {};
+        say(s, {}, goofy, now);
     }
 
     // ---------- once a frame, also behind a menu ----------
@@ -268,6 +269,15 @@ public:
     }
 
 private:
+    void say(const State& s, const Input& in, bool goofy, double now) {
+        const Bytes b = voice_.step(s, in, goofy, now);
+        // A guest's own go to the host both ways, who passes these on.
+        if (!b.empty()) tell(uint8_t(me_), b, stage_ == Hosting ? close : 0);
+        const auto beside = close ? peers_.find(close) : peers_.end();
+        if (beside == peers_.end() || !beside->second.in) return;
+        const Bytes q = quick_.step(s, in, goofy, now);
+        if (!q.empty()) beside->second.wire.send(loose(uint8_t(me_), q, true));
+    }
     enum Kind : uint8_t { Who = 1, Here, Hello, Welcome, Full, Old, Bye, Data, Back, Took, Still, Elsewhere };
     enum Sure : uint8_t { People = 1, Hill, SnowPart, SnowWhole, Shared, Proposed = 10, Ready };
     static constexpr uint16_t mark = 0x4353;

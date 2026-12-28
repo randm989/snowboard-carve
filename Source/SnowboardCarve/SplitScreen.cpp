@@ -238,7 +238,7 @@ void FSplitScreen::Arrange()
 	}
 	if (Took > 0.1 && ArrangedAt > 0.0)
 	{
-		UE_LOG(LogTemp, Display, TEXT("Split screen: half %d took %.0f ms for a picture, %.2f s after the last change, laying out the window %.0f ms of it"), Half, 1000.0 * Took, Now - WholeChangedAt, 1000.0 * LayTook);
+		UE_LOG(LogTemp, Display, TEXT("Split screen: half %d took %.0f ms for a picture, %.2f s after the last change (-1: none yet), laying out the window %.0f ms of it"), Half, 1000.0 * Took, WholeChangedAt > 0.0 ? Now - WholeChangedAt : -1.0, 1000.0 * LayTook);
 	}
 	ArrangedAt = Now;
 	const board::Pair::Place At = Pair->place(Half - 1);

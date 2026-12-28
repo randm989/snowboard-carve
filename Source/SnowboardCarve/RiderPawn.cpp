@@ -1298,6 +1298,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		if (Ui.telling()) // the ride stands still, but everybody breathes and looks about, and the camera has its own way
 		{
 			Pose(DeltaSeconds, 1.0);
+			Together->Session.stand(Sim.s, Ui.settings.goofy, FPlatformTime::Seconds());
 		}
 		WatchFriends(DeltaSeconds);
 		return;

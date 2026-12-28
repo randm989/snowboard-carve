@@ -108,6 +108,17 @@ static void alone(int hill) {
     for (int i = 0; i < 30 && !(a.resting && b.resting && a.with.settled() && b.with.settled()); ++i) run(10);
     run(2);
     CHECK(a.with.pressed() == b.with.pressed() && a.digest() == b.digest(), "and the snow is the same to the last bit (%u rides)", a.with.pressed());
+    // A scene begins where neither has been yet, and nobody rides for a while. The camera has to know where the other one stands.
+    const Friend& other = a.with.company.members().at(b.with.me()).ride;
+    run(5);
+    CHECK(other.strength() == 0, "who says nothing is gone");
+    a.start(); b.start();
+    a.watching = b.watching = true;
+    run(1);
+    double least = 1, far = 0;
+    for (int i = 0; i < 100; ++i) { run(0.1); least = std::min(least, other.strength()); far = std::max(far, length(other.state().pos - b.sim.s.pos)); }
+    CHECK(least == 1 && far < 0.3, "in a scene each stands where they are, whole (%.2f), %.2f m off at most", least, far);
+    a.watching = b.watching = false;
     a.with.leave();
     run(0.2);
     CHECK(b.with.stage() == Together::Alone, "when the first stops, the second knows at once");

@@ -84,7 +84,7 @@ struct Machine {
     std::map<int, Vec3> seen, went;
     std::map<int, std::array<double, 3>> steps;  // how much each of the last steps differed from the one before
     std::map<int, bool> struck;
-    bool resting = false, paused = false;
+    bool resting = false, paused = false, watching = false;  // watching: a scene holds the ride
     double pressing = 0;  // ms, the longest
     double shifted = 0;   // m, the most that other people's snow moved the ground within 30 m of a player who rode
     double longest = 1e9, ridden = 0;  // s that a ride may take, and what this one has
@@ -146,6 +146,7 @@ struct Machine {
             go(with.course());
             with.standing(*course);
         }
+        if (watching) with.stand(sim.s, false, now);
         if (course && !resting && !paused) {
             const Input in = number == mountain ? guide.ride(sim.s, sim.tune, dt) : (*pilot)(sim.s, dt);
             const Ground g = snow->under(ground(sim.s.pos.x, sim.s.pos.y), sim.s, sim.tune, dt);
