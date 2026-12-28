@@ -725,6 +725,7 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 - Taller big jumps gave less air, not more: the climb ate the speed. The air comes from the hill dropping away under you, so the big ones now stand further down, where it starts to fall.
 - With a faster run-in, everybody flew past the landings. A script then tried many versions to find sizes that work for both the medium and the big jump on one shared landing slope.
+- The ridges could hardly be seen: white snow, low light. Making them taller showed them, but it also steered the rider without edges onto all three jumps and tripped riders crossing over. They went back to their old shape, with an arrow of poles where each begins and more along the top.
 - Riding all three big ones in a row costs speed on the long crossings, so the last two give about 1.9 s in place of 2.3.
 
 ## Being worked on
