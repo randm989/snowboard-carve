@@ -43,7 +43,9 @@ inline Layout sidewinder() {
     // Low rollers where the coils let go, to pump over.
     l.rollers = {{2116, 3, 22, 0.35}};
     // The face: the storm's snow on the left, with what lies under it showing.
-    l.patches = {{2278, 2755, -62, -4, mix(surfaces::medium, surfaces::deep, 0.1), 1, 5}};
+    l.patches = {{2278, 2755, -62, -4, mix(surfaces::medium, surfaces::deep, 0.1), 1, 5},
+                 // Nobody has combed the top of it yet, so everybody comes through some.
+                 {2284, 2372, -62, 62, mix(surfaces::medium, surfaces::deep, 0.1), 1, 6}};
     for (auto [px, py, wide, high] : {std::array{2315.0, -16.0, 9.0, 1.1}, {2332, -31, 8, 1.3}, {2358, -12, 7, 0.9}, {2378, -26, 10, 1.6}, {2403, -38, 8, 1.2}, {2420, -15, 8, 1.2}, {2445, -29, 9, 1.4}, {2472, -11, 7, 0.8},
                                       {2490, -36, 10, 1.6}, {2514, -21, 9, 1.3}, {2540, -9, 6, 0.8}, {2556, -32, 9, 1.4}, {2586, -17, 9, 1.2}, {2614, -37, 9, 1.3}, {2632, -24, 8, 1.0}, {2664, -13, 8, 0.9}})
         l.mounds.push_back({px, py, 1.5 * wide, wide, high});
@@ -61,7 +63,7 @@ inline Layout sidewinder() {
                   {1340, "The junction", "Trees left, pow right, or stay in the coils."},
                   {1410, "The sidewinder", "Quick turns. Let each bank send you to the next one."},
                   {2100, "The rollers", "Loosen up. The face is next."},
-                  {2270, "The face", "Groomed on the right, storm snow on the left."},
+                  {2270, "The face", "Deep up top, then groomed on the right."},
                   {2740, "Runout", "Let it run."}};
     // Out over the drop, on both sides of the hill in turn.
     l.sights = {{Sight::Glider, 335, 60, 0.7, 1, 52}, {Sight::Glider, 425, 48, -0.5, 1.5, 51}, {Sight::Glider, 890, -72, -0.4, 1.3, 56}};
@@ -70,7 +72,8 @@ inline Layout sidewinder() {
     l.arch(Sight::Bent, 560, 0, 1.1);
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
-    l.breakUp(50, l.length - 45, 66, 7, {});
+    l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
+    l.breakUp(2388, l.length - 45, 66, 7, {});
     return l;
 }
 

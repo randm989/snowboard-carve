@@ -49,7 +49,7 @@ inline Layout easyStreet() {
     // What the roof of it stands on.
     const auto pillar = [&](double s, double off, double r) { l.features.push_back({Feature::Boulder, x(s) - r, x(s) + r, off - r, off + r, 5, surfaces::rock}); l.features.back().drawn = false; };
     pillar(1950, -5.6, 0.9);
-    pillar(2005, 5.4, 0.8);
+    pillar(2005, 6.1, 0.8);
     pillar(2070, -5.2, 0.9);
     pillar(2106, 5.6, 0.8);
 

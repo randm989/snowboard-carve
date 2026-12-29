@@ -22,6 +22,7 @@
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/Pupil.h"
+#include "../core/StandIn.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
 #include "../core/Caked.h"
@@ -553,7 +554,7 @@ EXPORT(cabin) const double* cabinNow() {
     return out;
 }
 EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.turned = 0.3; }  // for pictures
-EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.pace({x, y, z}); }  // how fast the snow's time goes there
+EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.flow({x, y, z}, false, true); }  // how fast the snow's time goes there, below 0 where it rises
 EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
@@ -711,6 +712,12 @@ EXPORT(cakedWhere) const float* cakedWhere() {
         std::copy(std::begin(v), std::end(v), where + i * 4);
     }
     return where;
+}
+EXPORT(deck) int deck() { return sim.s.board; }  // which of Boards.h
+EXPORT(stretch) const double* stretch() {  // of each bone: along, across and up, against the model
+    static double out[rider::BoneCount * 3];
+    for (int i = 0; i < rider::BoneCount; ++i) { const Vec3 v = animator.stretch(i); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+    return out;
 }
 EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
@@ -987,6 +994,13 @@ EXPORT(rideMission) void rideMission() {
             const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key(), errands.school.way());
             return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120);
         };
+        return;
+    }
+    if (errands.chosen() && !errands.mission().teaches.empty()) {  // does as it is told on the way
+        StandIn::Way way;
+        way.level = menu.control(); way.goofy = menu.settings.goofy; way.speed = 9;
+        auto one = std::make_shared<StandIn>(*course, way);
+        scripted = [one] { return one->ride(sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120, &errands); };
         return;
     }
     if (!course->mountain || !errands.chosen()) { rideItself(0); return; }

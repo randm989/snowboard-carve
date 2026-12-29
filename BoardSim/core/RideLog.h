@@ -133,18 +133,24 @@ public:
         way("up.x", "up.y", "up.z", s.up);
         way("rolling.x", "rolling.y", "rolling.z", s.rolling);
         way("used.x", "used.y", "used.z", s.used);
+        way("arms.x", "arms.y", "arms.z", s.arms);
+        way("over.x", "over.y", "over.z", s.over);
+        way("flip.x", "flip.y", "flip.z", s.flip);
+        way("leant.x", "leant.y", "leant.z", s.leant);
+        way("bow.x", "bow.y", "bow.z", s.bow);
+        way("swung.x", "swung.y", "swung.z", s.swung);
 #define ONE(name) use(#name, s.name);
         ONE(airborne) ONE(airTime) ONE(load) ONE(yawRate) ONE(edge) ONE(lean) ONE(leanRate) ONE(leanTarget) ONE(pitch) ONE(pitchRate) ONE(pitchTarget)
         ONE(feet) ONE(press) ONE(upright) ONE(noseSink) ONE(tailSink) ONE(braced) ONE(low) ONE(sideUsual) ONE(coil) ONE(spring) ONE(wind) ONE(spin)
-        ONE(spent) ONE(shifty) ONE(leanGoes) ONE(pitchGoes) ONE(feetGoes) ONE(twistGoes) ONE(shiftyGoes) ONE(twist) ONE(tuck) ONE(armsFore) ONE(armsSide) ONE(handLeft) ONE(handRight) ONE(handDown) ONE(overFore) ONE(overSide) ONE(hopped) ONE(spun) ONE(travel)
+        ONE(spent) ONE(shifty) ONE(leanGoes) ONE(pitchGoes) ONE(feetGoes) ONE(twistGoes) ONE(shiftyGoes) ONE(twist) ONE(tuck) ONE(handLeft) ONE(handRight) ONE(handDown) ONE(flipped) ONE(hopped) ONE(spun) ONE(travel)
         { int fall = int(s.fall); use("fall", fall); s.fall = Fall(fall); }
         ONE(pushes) ONE(foot) ONE(strides) ONE(stalled) ONE(rising) ONE(helped) ONE(grace) ONE(steady) ONE(rut) ONE(sideForce) ONE(balancedLean) ONE(strain) ONE(slip) ONE(dug) ONE(slipAngle) ONE(pile) ONE(skid) ONE(catching)
-        ONE(push) ONE(catchImpulse) ONE(sink) ONE(plunge) ONE(lift) ONE(trim) ONE(buried) ONE(nosePush) ONE(foreStrain) ONE(seated) ONE(chair) ONE(seatSide)
+        ONE(push) ONE(catchImpulse) ONE(sink) ONE(plunge) ONE(lift) ONE(trim) ONE(buried) ONE(nosePush) ONE(foreStrain) ONE(seated) ONE(chair) ONE(seatSide) ONE(board)
 #undef ONE
         use("in.lean", in.lean); use("in.left", in.left); use("in.right", in.right); use("in.twist", in.twist); use("in.fore", in.fore); use("in.jump", in.jump); use("in.feet", in.feet); use("in.handLeft", in.handLeft); use("in.handRight", in.handRight);
         use("ground", ground);
     }
-    static constexpr size_t numbers = 101;  // of them
+    static constexpr size_t numbers = 117;  // of them
 
 private:
     using Row = std::array<float, numbers>;

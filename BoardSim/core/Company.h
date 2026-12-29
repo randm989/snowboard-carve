@@ -124,7 +124,9 @@ public:
             m.body.guest = true;
             m.body.scarf = away < 65;  // further off its ends are too small to see
             m.body.goofy = m.ride.moment().goofy;
-            m.body.update(s, {0, 0, 0, m.ride.moment().twist}, tuning_, dt, false, &course);
+            Tuning theirs = tuning_;
+            Boards::fit(theirs, s.board);  // a wide board on its edge holds them higher
+            m.body.update(s, {0, 0, 0, m.ride.moment().twist}, theirs, dt, false, &course);
             rider::tumble(m.body, s, course, snow, dt, m.sink, m.limbs);
             const rider::BonePose& skull = m.body.pose[rider::Head];
             const Vec3 top = skull.pos + skull.turn * Vec3{0, 0, 0.3};
