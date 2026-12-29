@@ -1519,7 +1519,7 @@ private:
         std::vector<Plate> all;
         for (const auto& p : m ? cast : friends_.here) {
             if (!p.seen || p.there < 0.05) continue;
-            const Vec3 to = p.head - cam.eye;
+            const Vec3 to = (ride.course ? ride.course->fold.seen(p.head) : p.head) - cam.eye;  // on land that folds they may be overhead
             const double x = dot(to, right), y = dot(to, up), z = dot(to, ahead);
             Plate a{&p, board::length(to), w / 2 + big * x / std::max(0.1, z), 360 - big * y / std::max(0.1, z), 0, false};
             if (z < 0.1 || a.x < 0 || a.x > w || a.y < 0 || a.y > 720) {

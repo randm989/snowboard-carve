@@ -71,8 +71,8 @@ inline Layout valleyRoad() {
     wall.rise = Curve::through({{a, 0}, {a + 40, 9}, {a + 80, 27}, {a + 160, 72}, {a + 200, 91}, {a + 250, 100}});
     // It folds back over the rider and levels out above the way they came, low enough to know somebody up there.
     Fold ceiling{a + 210, b - 30};
-    ceiling.rise = Curve::through({{b, 0}, {b + 20, 12}, {b + 118, 180}, {b + 143, 201}, {b + 316, 201}, {b + 360, 180}});
-    ceiling.view = {{a + 290, 0}, {a + 430, 16}, {b - 30, 16}, {b + 30, 4}, {b + 118, 4}, {b + 230, 16}, {b + 400, 16}, {b + 480, 0}};
+    ceiling.rise = Curve::through({{b, 0}, {b + 12, 10}, {b + 80, 180}, {b + 96, 200}, {b + 316, 200}, {b + 360, 180}});
+    ceiling.view = {{a + 290, 0}, {a + 430, 16}, {b - 30, 16}, {b + 30, 4}, {b + 84, 4}, {b + 200, 16}, {b + 400, 16}, {b + 480, 0}};
     l.folds = {wall, ceiling};
     l.sights = {{Sight::Lot, a + 118, 38, 0, 1, 0, -0.40}, {Sight::Lot, b + 215, -38, 3.14159265358979, 1, 0, 0.24}};
     l.sections = {{0, "The Valley Road", "The long way off the mountain. It gets steep in a hurry."},

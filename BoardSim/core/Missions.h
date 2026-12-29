@@ -712,7 +712,7 @@ private:
         if (follows() && stage_ == Hill && !keepTo(s, course, dt)) { tell(s, riders); fail(Setback::OffTrack); return; }
         if (mission_.overAt > 0 && s.pos.x > mission_.overAt && overhead_ < 0) {
             overhead_ = 0;
-            for (size_t k = 0; k < mission_.over.size(); ++k) riders.catchUp(ids_[size_t(mission_.over[k])], mission_.overTo - 14 * double(k), length(s.vel));
+            for (size_t k = 0; k < mission_.over.size(); ++k) riders.catchUp(ids_[size_t(mission_.over[k])], mission_.overTo - 9 * double(k), 4);
         }
         const double length_ = course.length;
         if (s.pos.x > length_) over_ = true;
@@ -738,7 +738,9 @@ private:
             const Riders::Person* who = riders.person(ids_[i]);
             if (!p || !who) continue;
             const Cast& c = mission_.cast[i];
-            if (overhead_ >= 0 && std::count(mission_.over.begin(), mission_.over.end(), int(i))) { p->halt = false; p->pace = 1; p->edge = 0; p->speed = std::min(c.speed, std::max(6.0, theirs)); continue; }  // until the end, on the other side of the fold
+            // On the other side of the fold they take it slowly, or they'd be out of the picture before the player looked up.
+            p->above = overhead_ >= 0 && s.pos.x < mission_.overAt + 175 && std::count(mission_.over.begin(), mission_.over.end(), int(i));
+            if (p->above) { p->halt = false; p->pace = 1; p->edge = 0; p->speed = 2.6; continue; }
             if (seeks && c.does == Cast::Teaches && slowest > slipsAt) { slipAway(i, slowest, s.pos.x, riders); continue; }
             if (p->waits) { p->waits = follows() ? s.pos.x < c.from.at - c.lead && view_.time < 20 : view_.time < (c.does == Cast::Teaches ? 0.0 : 0.25 * double(i)); continue; }
             const double x = who->sim.s.pos.x;

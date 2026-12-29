@@ -65,6 +65,7 @@ struct Part {
     const std::vector<float>* behind = nullptr;  // y at each metre of x, for somebody who rides in that track
     double edge = 0;       // m to the right of the middle to pull over to, or 0. Unlike `aside` it is taken up at once
     bool lies = false;     // stays down after a fall, and `eyes` are for whoever is down or stands
+    bool above = false;    // rides on land that hangs over the player, and should be seen there
     bool gazes = false;    // looks at `eyes`, whoever comes by
     Vec3 eyes;
     Vec3 faces;            // or stands with their chest that way, at once, for a scene
@@ -396,6 +397,12 @@ public:
                 if (away < 15) stand(p.animator, p.outfit, p.sink, s, 0);  // just out of the picture, but its shadow may reach in
             }
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
+            else if (p.part && p.part->above && away > 35) {  // larger than life, as somebody that far up is a speck
+                rider::Outfit wears = p.outfit;
+                wears.tall *= 1 + 0.9 * smooth((away - 35) / 25);
+                paint(p.animator, wears, p.sink, s, away, snow);
+                p.drawn.clear();
+            }
             else again(p, s, away, snow);
         }
         if (fading_) {
@@ -411,7 +418,7 @@ public:
         // Those overhead only glide, and small dark figures are easy to miss, so each trails a cloud of snow.
         if (above_ > 0 && dt > 0) for (auto& p : people_) {
             const State& s = p->sim.s;
-            if (p->gliding && p->doing == Doing::Ride && hangs(s.pos, 20) && p->random() < 9 * dt)
+            if (const bool cast_ = p->part && p->part->above; (p->gliding || cast_) && p->doing == Doing::Ride && hangs(s.pos, 20) && p->random() < (cast_ ? 34 : 9) * dt)
                 snow.plume(s.pos + s.up * 0.3 - s.vel * 0.05, s.vel * 0.3 + s.up * p->random(1.2, 2.8) + Vec3{0, p->random(-1.5, 1.5), 0}, 0.002);
         }
         // Whoever was let go in plain sight rides on a little and thins away.

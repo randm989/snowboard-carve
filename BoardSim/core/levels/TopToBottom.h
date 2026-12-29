@@ -21,16 +21,18 @@ inline Layout topToBottom() {
     // It fell by itself in the glade. Under a gun that blew all night right across the run it is ice.
     l.patches = {{810, 955, -45, 45, surfaces::powder}, {1048, 1078, -45, 45, surfaces::ice(), 0.55}};
     // A whale: long, round, and never quite even, for the wind shifts while it grows. The gun that made it stands beside the run and still blows at it.
+    // A gun is half as large again as a real one, stands close by, and blows across and a little down the hill, so that whoever comes sees it from the side.
+    const auto stand = [&](double x, int side) { l.sights.push_back({Sight::Gun, x, side * (l.half(x) + 4.0), side * -1.3, 1.5}); };
     const auto whale = [&](double x, double off, double high, double long_, double wide, int gun) {
         const double y = l.line(x) + off;
         l.mounds.push_back({x, y, long_, wide, high});
         l.mounds.push_back({x + 0.45 * long_, y - 0.3 * wide * gun, 0.6 * long_, 0.65 * wide, 0.22 * high});
-        if (gun) l.sights.push_back({Sight::Gun, x - 5, gun * (l.half(x - 5) + 4.5), gun > 0 ? -1.75 : 1.75});
+        if (gun) stand(x - 5, gun);
     };
     // One to fly off, in the middle of the run. Its back goes on down for a long way, so whoever comes over it lands softly.
     const auto launch = [&](double x, double high, int gun) {
         l.jumps.push_back({x, l.line(x), 1.2, {12, high, 0.16, 0.22, 6}, 11.5});
-        l.sights.push_back({Sight::Gun, x - 5, gun * (l.half(x - 5) + 4.5), gun > 0 ? -1.75 : 1.75});
+        stand(x - 5, gun);
     };
     // The first one lies alone in the open. Then four to go round, or over.
     whale(98, 9, 1.35, 13, 7, 1);
@@ -48,7 +50,7 @@ inline Layout topToBottom() {
     launch(1296, 2.5, 1);
     launch(1345, 2.6, -1);
     launch(1394, 2.8, 1);
-    l.sights.push_back({Sight::Gun, 1058, l.half(1058) + 9, -1.6});
+    stand(1058, 1);
     // Loose trees either side of the way through the glade.
     for (auto [x, y] : {std::pair{834.0, 5.0}, {850, -13}, {863, 5}, {876, -14}, {888, 13}, {901, -5}, {916, 11}, {932, -14}}) l.tree(x, y);
     for (double x : {65.0, 135.0, 180.0, 392.0, 430.0, 510.0, 735.0, 815.0, 985.0, 1044.0, 1125.0, 1285.0, 1470.0, 1530.0}) l.gate(x);

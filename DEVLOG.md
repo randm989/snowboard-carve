@@ -868,6 +868,12 @@ There's a goat by every cliff, standing at the end where the way round is. You c
 
 The moguls under the chairlift also turned out to lift the camera to a different height at 30 and at 120 frames a second, because one bump in view for a single frame was enough. Now it has to stay in view a little longer, which made the camera steadier on several other runs too.
 
+## Snow you can see the grain of (29 December)
+
+**What.** Packed snow now has a fine grain, a few centimetres wide, with a lit side and a shaded side that turn with the sun. Powder stays smooth, so you can tell the two apart by eye. Trees and rocks have a soft shade where they meet the snow, and a rider's shadow is sharp at the feet and soft at the head. None of it changes the ride.
+
+**What went wrong.** The first grain was twice the size and twice as strong, and a groomed run looked like orange peel. The usual way to get shade in corners, ambient occlusion, was tried next to our own: it also darkened the rider and left specks under the board. So the shade is painted into the snow instead, from a map that was already there.
+
 ## Where a frame's time goes
 
 **What.** The game ran at about 80 frames a second on a laptop, with drops to 36. The designer suspected trees, trails in the snow and the other riders, and asked for measurements before fixing anything by feel. Afterwards two long runs went from 86 and 78 frames a second to 110 and 109, and the slowest hundredth from about 40 to 86.

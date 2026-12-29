@@ -105,6 +105,7 @@ public:
         const auto world = [&](const Vec3& v) { return s.heading * v.x + right * v.y + s.up * v.z; };
         facing_ = world(front);
         mouth_ = s.pos + world(head.pos) + facing_ * 0.15 + s.up * 0.06;
+        held_ = a.panel.on;
     }
 
     // Once a frame, after the ride and the snow have moved.
@@ -279,6 +280,7 @@ private:
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
     double rushWait_ = 0, gunWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    bool held_ = false;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -1131,7 +1133,7 @@ private:
         }
         for (gunWait_ += 70 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
             const double y = course.acrossAt(*g), c = std::cos(g->yaw), d = std::sin(g->yaw);
-            const Vec3 mouth{g->x + 0.9 * c, y + 0.9 * d, ground(g->x, y) + 3.05};
+            const Vec3 mouth{g->x + 1.18 * g->scale * c, y + 1.18 * g->scale * d, ground(g->x, y) + 3.9 * g->scale};
             const double out = random(0.2, 9);  // it is a long cloud already, wherever the rider comes upon it
             snow.sift(mouth + Vec3{c * out + random(-0.1, 0.1) * out, d * out + random(-0.1, 0.1) * out, (0.36 - 0.02 * out) * out + random(-0.09, 0.09) * out}, Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)}, random(1.5e-5, 9e-5));
         }
@@ -1141,6 +1143,7 @@ private:
     // Slow at rest, and faster for a while after working hard or falling. Riding leaves it behind: seen
     // from the back it would drift over the hat and scarf. So it stops early, and goes ahead of a rider who sets off.
     void puff(const State& s, Snow& snow, double dt) {
+        if (held_) return;  // in a scene they hold still, and from the front it would hide their face
         const double work = s.fall != Fall::None ? 1 : clamp(length(s.vel) / 16 + 0.5 * std::min(1.0, s.strain), 0, 1);
         effort_ += (work - effort_) * (1 - std::exp(-dt / (work > effort_ ? 5.0 : 14.0)));
         const double every = 3.6 - 1.9 * effort_, out = 0.75, before = breath_;

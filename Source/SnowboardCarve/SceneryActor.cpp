@@ -136,6 +136,9 @@ AScenery::AScenery()
 	Sun->SetDynamicShadowDistanceMovableLight(6000.0f);
 	Sun->SetDynamicShadowCascades(2);
 	Sun->SetCascadeDistributionExponent(2.5f);
+	// How wide the sun looks, in degrees. Shadows are sharp at the feet and softer the further they fall. The real sun is half a degree
+	// across, which would not show; r.Shadow.FilterMethod in DefaultEngine.ini makes the plain shadow maps take notice of it.
+	Sun->LightSourceAngle = 2.5f;
 
 	Sky = CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
 	Sky->SetupAttachment(RootComponent);
@@ -329,12 +332,18 @@ void AScenery::SendShade()
 	bShadeOld = false;
 	Map = Around->shadows(Day, 110.0, board::lightLevels[LightLevel].shadeCell);
 	int32 Wide = Map.columns, High = Map.rows;
-	Shade = UTexture2D::CreateTransient(Wide, High, PF_G8);
+	Shade = UTexture2D::CreateTransient(Wide, High, PF_R8G8);
 	Shade->SRGB = false;
 	Shade->Filter = TF_Trilinear;
 	Shade->AddressX = Shade->AddressY = TA_Clamp;
 	Shade->NeverStream = true;
-	TArray<uint8> Level(Map.light.data(), static_cast<int32>(Map.light.size()));
+	TArray<uint8> Level; // red is the sun, green the sky
+	Level.SetNumUninitialized(static_cast<int32>(Map.light.size()) * 2);
+	for (int32 Cell = 0; Cell < static_cast<int32>(Map.light.size()); ++Cell)
+	{
+		Level[2 * Cell] = Map.light[static_cast<size_t>(Cell)];
+		Level[2 * Cell + 1] = Map.open[static_cast<size_t>(Cell)];
+	}
 	FTexturePlatformData* Data = Shade->GetPlatformData();
 	const auto Fill = [&Level](FTexture2DMipMap& Mip)
 	{
@@ -347,13 +356,16 @@ void AScenery::SendShade()
 	{
 		const int32 W = FMath::Max(1, Wide / 2), H = FMath::Max(1, High / 2);
 		TArray<uint8> Half;
-		Half.SetNumUninitialized(W * H);
+		Half.SetNumUninitialized(W * H * 2);
 		for (int32 J = 0; J < H; ++J)
 		{
 			for (int32 I = 0; I < W; ++I)
 			{
 				const int32 I0 = FMath::Min(I * 2, Wide - 1), I1 = FMath::Min(I * 2 + 1, Wide - 1), J0 = FMath::Min(J * 2, High - 1) * Wide, J1 = FMath::Min(J * 2 + 1, High - 1) * Wide;
-				Half[J * W + I] = static_cast<uint8>((Level[J0 + I0] + Level[J0 + I1] + Level[J1 + I0] + Level[J1 + I1] + 2) / 4);
+				for (int32 C = 0; C < 2; ++C)
+				{
+					Half[(J * W + I) * 2 + C] = static_cast<uint8>((Level[(J0 + I0) * 2 + C] + Level[(J0 + I1) * 2 + C] + Level[(J1 + I0) * 2 + C] + Level[(J1 + I1) * 2 + C] + 2) / 4);
+				}
 			}
 		}
 		Level = MoveTemp(Half);
@@ -608,7 +620,7 @@ UProceduralMeshComponent* AScenery::AddSurface(const board::Shape& Shape, UMater
 		Points.Add(ToWorld(Vertex.x, Vertex.y, Vertex.z));
 		Normals.Add(FVector(Vertex.nx, Vertex.ny, Vertex.nz));
 		const uint8 Tone = static_cast<uint8>(255.0f * Vertex.tone);
-		Colors.Add(bSnow ? FColor::Black : FColor(Tone, Tone, Tone)); // the snow material reads ice in red
+		Colors.Add(bSnow ? FColor(0, 0, 0, 0) : FColor(Tone, Tone, Tone)); // the snow material reads ice in red, and in alpha how firm it is: nobody has packed this
 	}
 	Triangles.Reserve(static_cast<int32>(Shape.indices.size()));
 	for (const unsigned Index : Shape.indices)
