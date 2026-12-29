@@ -73,6 +73,11 @@ struct Slipper {
         if (shelf) press = 0.12 + 0.10 * std::max(0.0, length(s.vel) - 3.5);
         press = clamp(press + 0.1 * wobble[1], 0.10, 1.0);  // all of it, on the steepest
 
+        // Snow this soft stops a board that lies across the hill. So let an end run, off the edge, until it goes again.
+        if (c.surfaceAt(x, s.pos.y).depth > 0.24) {
+            press = clamp(press - 0.25 * clamp((want - down) / want, 0, 1), 0.04, 1.0);
+            if (down < 0.6 * want) point = std::copysign(1.0 * clamp(1.2 - down / want, 0, 1), side * s.travel * off < 0 && std::fabs(off) > 1.5 ? -side * s.travel : side * s.travel) * 1.0;
+        }
         const double turn = clamp(1.6 * (point - nose(s)) + 0.25 * side * s.yawRate, -1, 1);
         thumb(side > 0 ? in.right : in.left, press, 2.5);
         thumb(in.twist, -side * turn, 5);
@@ -183,6 +188,6 @@ int main(int argc, char** argv) {
     const bool ok = done >= 0.8 * starts;
     std::printf("%s  the sideslipper finishes %d of %d, %.0f s on average, %.0f s at most\n", ok ? "ok   " : "FAIL ", done, starts, time / std::max(1, done), slowest);
     bool all = ok;
-    for (CourseId id : {CourseId::GoatPath, CourseId::Knuckles, CourseId::Keyhole}) { all = careful(levelOf(id), 24, false) && all; all = drops(levelOf(id)) && all; }
+    for (CourseId id : {CourseId::GoatPath, CourseId::Knuckles, CourseId::DeepWoods, CourseId::Keyhole}) { all = careful(levelOf(id), 24, false) && all; all = drops(levelOf(id)) && all; }
     return all ? 0 : 1;
 }

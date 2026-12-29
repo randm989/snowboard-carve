@@ -44,7 +44,7 @@ That's 10 degrees steep, 26 m wide, groomed, with woods on both sides.
 - **Straighten out for jumps, boxes, rails, gaps and arches.** Give `winding` two places with the same value, from 50 m before the lip to 40 m after the landing.
 - **Land on a slope.** Put the landing where the hill is steep, at least 12 degrees: raise `pitch` just after the lip and ease it off 30 m later.
 - **Never trap anyone.** Keep the hill going down by about 3 degrees everywhere, or slow riders get stuck in dips.
-- **Steepness by sign:** green 6 to 10 degrees, blue 10 to 16, black 18 to 27, double black 25 to 38. Pitch alone only adds speed. What makes a run hard is being narrow, winding, bumpy, tilted or icy.
+- **Steepness by sign:** green 6 to 10 degrees, blue 10 to 16, black 28 to 33 in its steep parts with breathers between them, double black 34 to 40. Black also has to be hard to ride, and a double black dangerous: give it a gap that has to be jumped. Pitch alone only adds speed. What makes a run hard is being narrow, winding, bumpy, tilted or icy.
 - **Width:** greens 30 to 50 m, blues 20 to 35, blacks 10 to 20. Under about 8 m riders need to be good.
 - **Length:** 400 to 600 m teaches one thing in under a minute. 1000 to 2000 m gives a flow. Over 3000 m takes longer to load.
 - **Speed:** about 10 m/s after the first hundred metres, 14 to 16 after a long stretch at 10 to 12 degrees, 17 to 20 at 18 degrees and more. Ease `pitch` off for 40 m before something that has to be hit slowly.

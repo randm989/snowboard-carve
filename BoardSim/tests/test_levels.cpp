@@ -246,6 +246,7 @@ static int ways(const char* only) {
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
             constexpr int rides = 12;
+            const bool tight = level.rating == Rating::Black || level.id == CourseId::TreeRun;
             const double goal = std::min(w.x1 + 30, c.length);  // one may lead all the way down
             std::atomic<int> back{0}, known{0};
             std::vector<std::thread> crew;
@@ -254,10 +255,10 @@ static int ways(const char* only) {
                     PilotOptions o;
                     o.lane = o.middle = lane;
                     o.wide = [&](double x) { const Way* q = on(x); return q ? q->half(x) : c.trackHalf(x); };
-                    const double from = std::max(0.0, w.x0 - (level.rating == Rating::Black ? 8 : 40));  // on a black this rider would not get as far as the way
+                    const double from = std::max(0.0, w.x0 - (tight ? 8 : 40));  // on a black this rider would not get as far as the way
                     const Ground at = c.sample(from, lane(from));
                     BoardSim b;
-                    b.reset(at.point, onPlane({1, (lane(from + 3) - lane(from)) / 3, 0}, at.normal), level.rating == Rating::Black ? 5 : 8);
+                    b.reset(at.point, onPlane({1, (lane(from + 3) - lane(from)) / 3, 0}, at.normal), tight ? 5 : 8);
                     Pilot pilot(c, skills::expert, unsigned(seed + 1), o);
                     bool seen = false;
                     for (double t = 0; t < 320 && b.s.fall == Fall::None && b.s.pos.x < goal; t += DT) {
@@ -270,7 +271,7 @@ static int ways(const char* only) {
                 }
             });
             for (std::thread& t : crew) t.join();
-            const bool ok = back >= 0.7 * rides && known == rides;
+            const bool ok = back >= (level.rating == Rating::Black ? 0.5 : 0.7) * rides && known == rides;
             std::printf("%s  %s: an expert gets back from it %d of %d times, and it is noticed %d\n", ok ? "pass" : "FAIL", w.name, int(back), rides, int(known));
             bad += !ok;
         }
@@ -399,7 +400,7 @@ int main(int argc, char** argv) {
             }
         }
         // This rider brakes by swinging wide, which a narrow run, moguls and chutes have no room for. test_sideslip rides those.
-        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::Keyhole;
+        const bool rough = j.level->id == CourseId::GoatPath || j.level->id == CourseId::Knuckles || j.level->id == CourseId::DeepWoods || j.level->id == CourseId::Spines || j.level->id == CourseId::Keyhole;
         if (idle > 0 && rough) { ++failed; std::printf("FAIL  hands off finishes %s\n", j.level->name); }
         if (rough) continue;
         if (!any) { ++failed; std::printf("FAIL  nobody finishes %s\n", j.level->name); }

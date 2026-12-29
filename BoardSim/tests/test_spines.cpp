@@ -143,7 +143,8 @@ int main(int argc, char** argv) {
         double t = 0, top = 0, least = 0, most = 0, air = 0, crossed = 0;
         for (int i = 0; i < rides; ++i) {
             const Run& r = runs[w * rides + size_t(i)];
-            done += r.done; top += r.top / rides; crossed += double(r.crossed) / rides; least += r.least / rides; most += r.most / rides; air += r.air / rides;
+            done += r.done; top += r.top / rides; crossed += double(r.crossed) / rides; least += std::min(1.0, r.least) / rides;  // one that never got onto a ridge weighed what it always does
+            most += r.most / rides; air += r.air / rides;
             if (r.done) t += r.t;
             else if (r.lost) ++gone;
             else { ++kinds[int(r.s.fall)]; ++where[std::min(3, int(r.s.pos.x / 295))]; }

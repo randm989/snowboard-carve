@@ -10,7 +10,7 @@ inline Layout powder() {
     Layout l;
     l.length = 610;
     l.wild = {13, 1.0, 0.8, 6.3};
-    l.pitch = {{0, 9}, {50, 13}, {180, 16}, {225, 25}, {320, 27}, {400, 31}, {520, 31}, {565, 20}, {610, 9}};
+    l.pitch = {{0, 9}, {50, 13}, {220, 15}, {380, 17}, {490, 18}, {560, 13}, {610, 9}};
     l.line = {{0, 0}, {165, 0}, {246, 13}, {315, 0}};
     l.half = {{0, 15}, {165, 15}, {240, 10.5}, {300, 15}, {350, 26}};
     // A grove on the inside of the bend, spread out so that its tree wells do not run together. The

@@ -74,7 +74,7 @@ public:
                 {CourseId::Gully, {{690, 300}, {699, 320}, {701, 342}, {709, 363}, {736, 375}, {753, 391}, {749, 416}, {748, 440}}},
                 {CourseId::BoarderCross, {{905, 470}, {938, 492}, {906, 520}, {942, 548}, {908, 578}, {944, 606}, {912, 634}, {930, 668}}},
                 {CourseId::TreeRun, {{396, 196}, {382, 232}, {402, 266}, {384, 300}, {404, 334}, {390, 372}}},
-                {CourseId::Powder, {{916, 178}, {911, 199}, {907, 221}, {907, 244}, {911, 267}, {906, 289}, {901, 310}, {883, 327}, {866, 345}}},
+                {CourseId::DeepWoods, {{916, 178}, {911, 199}, {907, 221}, {907, 244}, {911, 267}, {906, 289}, {901, 310}, {883, 327}, {866, 345}}},
                 {CourseId::TopToBottom, {{668, 124}, {670, 146}, {669, 169}, {664, 192}, {660, 214}, {661, 237}, {664, 259}, {674, 281}, {679, 303}, {687, 325}, {697, 347}, {703, 369}, {700, 392}, {692, 415}, {685, 438}, {684, 460}, {685, 482}, {687, 505}, {690, 527}, {701, 549}, {713, 571}, {713, 593}, {704, 616}, {698, 639}, {697, 661}, {696, 684}}},
                 {CourseId::LongWay, {{818, 330}, {838, 365}, {812, 402}, {842, 440}, {816, 478}, {840, 520}, {806, 560}, {830, 600}, {796, 640}, {802, 682}}},
                 {CourseId::Sidewinder, {{584, 366}, {596, 396}, {580, 428}, {602, 460}, {582, 492}, {604, 524}, {586, 556}, {598, 590}, {594, 634}}},
@@ -101,9 +101,8 @@ public:
         return none;
     }
 
-    // How hard a way down is, as resorts sign it. The slopes are much alike here, so between the trees it is the turns that
-    // count: a groomed run is easy or a little harder, an open line harder, a carved one through the woods hard, and the
-    // steep ones of those hardest.
+    // How hard a way down is, by the same rule as the levels (README, "What the signs mean"). Black is only for what is steep and
+    // hard to ride at once: a line through the woods on a mellow slope is blue however tight it is, and so is a steep groomed run.
     enum class Grade { Easy, Middling, Hard, Hardest };
     Grade grade(const Mountain& m, int trail) const {
         if (grades_.size() != m.trails.size()) {
@@ -129,20 +128,13 @@ private:
     static Grade gradeOf(const Mountain& m, const Trail& t) {
         const std::vector<Trail::Point>& p = t.points;
         std::vector<double> steep;
-        double turned = 0, way = 0, last = 0;
-        for (size_t i = 0; i + 30 < p.size(); i += 10) {
+        for (size_t i = 0; i + 30 < p.size(); i += 10)
             steep.push_back((m.bare(p[i].x, p[i].y) - m.bare(p[i + 30].x, p[i + 30].y)) / std::max(1.0, std::hypot(p[i + 30].x - p[i].x, p[i + 30].y - p[i].y)));
-            const double a = std::atan2(p[i + 10].y - p[i].y, p[i + 10].x - p[i].x);
-            if (i) turned += std::fabs(std::remainder(a - last, 6.283185307));
-            last = a;
-            way += 10;
-        }
         if (steep.empty()) return Grade::Easy;
         std::sort(steep.begin(), steep.end());
-        const double most = steep[steep.size() * 9 / 10], turns = turned / way * 100;  // the steepest tenth, and radians in 100 m
+        const double most = steep[steep.size() * 9 / 10];  // the steepest tenth, rise over run
         if (t.groomed) return most < 0.196 ? Grade::Easy : Grade::Middling;
-        if (turns < 1.72 && most < 0.215) return Grade::Middling;
-        return most > 0.217 && turns > 2.05 ? Grade::Hardest : Grade::Hard;
+        return most > 0.62 ? Grade::Hardest : most > 0.42 ? Grade::Hard : Grade::Middling;  // 32 and 23 degrees
     }
 
     int nx_ = 0, ny_ = 0;
