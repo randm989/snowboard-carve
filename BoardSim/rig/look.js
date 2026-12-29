@@ -64,6 +64,7 @@ export class Look {
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(side * side * 3), 3));
     geo.setAttribute('ice', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('worn', new THREE.BufferAttribute(new Float32Array(side * side), 1));
+    geo.setAttribute('firm', new THREE.BufferAttribute(new Float32Array(side * side), 1));
     geo.setAttribute('bed', new THREE.BufferAttribute(new Float32Array(side * side * 4), 4));
     for (let i = 0; i < side - 1; i++) for (let j = 0; j < side - 1; j++) { const a = i * side + j; index.push(a, a + 1, a + side, a + 1, a + side + 1, a + side); }
     geo.setIndex(index); this.side = side;
@@ -140,12 +141,13 @@ export class Look {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.shared);
-      s.vertexShader = `attribute float ice, worn; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
+      s.vertexShader = `attribute float ice, worn, firm; attribute vec4 bed; varying vec4 vBed; varying float vIce, vWorn, vFirm; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track; uniform vec2 middle;\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vXY = vec2(-position.z, position.x); vIce = ice; vWorn = worn; vFirm = firm; vBed = bed; vUp = vec3(-normal.z, normal.x, normal.y);
         ${fine ? `vec2 out_ = abs(vXY - middle); transformed.y += textureLod(track, vXY / ${REACH.toFixed(2)}, 0.0).r * smoothstep(3.4, 2.4, max(out_.x, out_.y));` : ''}`);
-      s.fragmentShader = `varying float vIce, vWorn; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
-        #define SHADE(u) texture2D(shade, u).r
+      s.fragmentShader = `varying float vIce, vWorn, vFirm; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
+        #define SHADE(u) texture2D(shade, u).rg
         #define WASH(u) texture2D(noise, u)
+        #define GRIT(u, x, y) textureGrad(noise, u, x, y).b
         #define BARE(u) textureLod(noise, u, 0.0)
         #define TRACK(u) textureLod(track, u, 0.0).rg
         #define BRISTLES(u, x, y) textureGrad(bristles, u, x, y).r
@@ -155,15 +157,16 @@ export class Look {
         ${wornSource}
         ${groomSource}\n` + s.fragmentShader
         .replace('void main() {', `void main() { ${fine ? '' : IN_HOLE}`)
-        .replace('#include <opaque_fragment>', `float open = StandingLight(0.0, vXY, shadeFrame), low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit;
+        .replace('#include <opaque_fragment>', `vec2 standing = StandingLight(0.0, vXY, shadeFrame); float open = standing.x, low = LowSun(0.0, vXY, normalize(vUp), centre, toSun, steps), lit;
           { // live shadows reach 34 m, so further out they thin away and none springs up whole as the rider comes near
             float full = max(0.0, dot(geometryNormal, directionalLights[0].direction)) * directionalLights[0].color.r * RECIPROCAL_PI * diffuseColor.r;
             float direct = mix(reflectedLight.directDiffuse.r, full, smoothstep(22.0, 33.0, distance(vXY, centre)));
             lit = (direct * open * low + reflectedLight.indirectDiffuse.r) / 0.98;
           }
-          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, high, board);
+          float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), vFirm, toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
           /* waves */
+          value = Footed(value, standing);
           float tone = InShade(value, open, high) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
           outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
@@ -216,9 +219,9 @@ export class Look {
     this.flakes.material.uniforms.snowfall.value = day.snowfall; this.flakes.visible = day.snowfall > 0;
   }
 
-  // The standing shadows: a byte a cell, and columns, rows, corner x and y, and cell size.
+  // The standing shadows: two bytes a cell, for the sun and for the sky, and columns, rows, corner x and y, and cell size.
   setShade(cells, [columns, rows, x, y, cell]) {
-    const t = new THREE.DataTexture(cells, columns, rows, THREE.RedFormat, THREE.UnsignedByteType);
+    const t = new THREE.DataTexture(cells, columns, rows, THREE.RGFormat, THREE.UnsignedByteType);
     t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.unpackAlignment = 1; t.needsUpdate = true;
     this.shared.shade.value?.dispose(); this.shared.shade.value = t;
     this.shared.shadeFrame.value.set(x, y, 1 / (columns * cell), 1 / (rows * cell));
@@ -262,7 +265,7 @@ export class Look {
     this.lean();
   }
   lay(mx, my) {
-    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn;
+    const { sim, side } = this, geo = this.patch.geometry, p = geo.attributes.position, ice = geo.attributes.ice, worn = geo.attributes.worn, firm = geo.attributes.firm;
     const iced = this.onMountain && sim.groundIce(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), icy = iced ? new Float32Array(sim.memory.buffer, iced, side * side).slice() : null;
     const at = this.onMountain ? sim.ground(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0; // one call is much quicker than one a spot
     const all = at ? new Float32Array(sim.memory.buffer, at, side * side * 2) : null;
@@ -270,6 +273,7 @@ export class Look {
       const x = mx - PATCH / 2 + i * FINE, y = my - PATCH / 2 + j * FINE, k = i * side + j;
       p.setXYZ(k, y, all ? all[k * 2] : sim.snowTop(x, y), -x); ice.setX(k, all ? icy ? icy[k] : 0 : sim.ice(x, y)); worn.setX(k, all ? all[k * 2 + 1] : sim.wornAt(x, y));
     }
+    firm.array.set(new Float32Array(sim.memory.buffer, sim.firmness(mx - PATCH / 2, my - PATCH / 2, FINE, side, side), side * side)); firm.needsUpdate = true;
     const bed = this.onMountain ? sim.beds(mx - PATCH / 2, my - PATCH / 2, FINE, side, side) : 0, beds = geo.attributes.bed;
     if (bed) beds.array.set(new Float32Array(sim.memory.buffer, bed, side * side * 4)); else beds.array.fill(0);
     beds.needsUpdate = true;

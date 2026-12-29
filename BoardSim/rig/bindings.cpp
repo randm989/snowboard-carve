@@ -562,6 +562,13 @@ EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, 
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }
 EXPORT(ice) double ice(double x, double y) { return course->iceAt(x, y); }
+EXPORT(firmAt) double firmAt(double x, double y) { return course->firmAt(x, y); }
+EXPORT(firmness) const float* firmness(double x0, double y0, double step, int nx, int ny) {  // the same for many spots at once
+    static std::vector<float> firm;
+    firm.resize(size_t(nx) * size_t(ny));
+    for (int i = 0; i < nx; ++i) for (int j = 0; j < ny; ++j) firm[size_t(i) * size_t(ny) + size_t(j)] = float(course->firmAt(x0 + i * step, y0 + j * step));
+    return firm.data();
+}
 EXPORT(centre) double centre(double x) { return course->trackCentre(x); }
 EXPORT(half) double half(double x) { return course->trackHalf(x); }
 EXPORT(poleCount) int poleCount() { return int(course->poles.size()); }
@@ -1191,7 +1198,12 @@ EXPORT(beckon) const double* beckoning(double dt) {
     return out;
 }
 EXPORT(onRider) double onRider() { return day.onRider(shade.at(sim.s.pos.x, sim.s.pos.y)); }
-EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(day, 110, lightLevels[menu.lightLevel()].shadeCell); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day); return shade.light.data(); }
+EXPORT(shade) const unsigned char* shadeOf(int light) { day = daylights[light]; shade = scenery->shadows(day, 110, lightLevels[menu.lightLevel()].shadeCell); life->setLight(day, &shade); riders->setLight(day, &shade); air->setLight(day);
+    static std::vector<unsigned char> both;  // the sun and the sky, in turns
+    both.resize(shade.light.size() * 2);
+    for (size_t i = 0; i < shade.light.size(); ++i) { both[2 * i] = shade.light[i]; both[2 * i + 1] = shade.open[i]; }
+    return both.data();
+}
 // Birds, falling snow and the rest of core/Life.h. Call once a frame, after pose().
 EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);

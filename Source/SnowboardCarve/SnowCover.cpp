@@ -373,8 +373,8 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			const double Heaved = Course.swell.high != 0.0 ? Course.swell.at(X, Y) : 0.0;
 			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved) * 100.0;
-			// Blue is packed snow, as on the mountain's own tiles.
-			Colors[Point] = FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y)));
+			// Blue is packed snow, as on the mountain's own tiles, and alpha is how firm it is.
+			Colors[Point] = FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y)), static_cast<uint8>(255.0 * Course.firmAt(X, Y)));
 			if (Course.mountain)
 			{
 				Beds.Set(Point, X, Y);

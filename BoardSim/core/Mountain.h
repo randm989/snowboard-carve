@@ -621,6 +621,7 @@ public:
         if (const Solid* s = solidAt(x, y)) return s->at(x, y);
         return hill(x, y) + (trunkAt(x, y) ? 6 : 0);
     }
+    double firmAt(double x, double y) const { return surfaces::firmness(surfaceAt(x, y)); }  // see Course::firmAt
     Surface surfaceAt(double x, double y) const {
         if (const Solid* s = solidAt(x, y)) return s->surface;
         if (trunkAt(x, y)) return surfaces::rock;

@@ -96,7 +96,7 @@ namespace
 				const double X = X0 + I * Cell, Y = Y0 + J * Cell;
 				Sheet->Points.Emplace(I * Cell * 100.0, J * Cell * 100.0, (Hill(X, Y) - Z0) * 100.0);
 				Sheet->Normals.Add(FVector((Hill(X - E, Y) - Hill(X + E, Y)) / (2 * E), (Hill(X, Y - E) - Hill(X, Y + E)) / (2 * E), 1.0).GetSafeNormal());
-				Sheet->Colors.Add(FColor(static_cast<uint8>(255.0 * Mountain.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y))));
+				Sheet->Colors.Add(FColor(static_cast<uint8>(255.0 * Mountain.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Mountain.shown(X, Y)), static_cast<uint8>(255.0 * Mountain.firmAt(X, Y))));
 				Sheet->Beds.Add(X, Y);
 				if (I < Grid && J < Grid)
 				{

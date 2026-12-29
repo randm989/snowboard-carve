@@ -706,6 +706,11 @@ public:
         }
         return 0;
     }
+    // How firm the snow is, 0..1, for drawing: 1 is groomed, packed or cut up, 0 is soft powder. Look/snow.hlsl roughens what is firm.
+    double firmAt(double x, double y) const {
+        if (mountain) return mountain->firmAt(x, y);
+        return surfaces::firmness(snowAt(x, y));
+    }
     // How icy the hill is, 0..1, for drawing.
     double iceAt(double x, double y) const {
         if (mountain) return mountain->iceAt(x, y);

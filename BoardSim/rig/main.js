@@ -43,7 +43,26 @@ function read() {
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+// Live shadows are sharp where something stands and softer the further they fall, as from a sun SUN_WIDE degrees across. Unreal has this built
+// in (AScenery, r.Shadow.FilterMethod). First how far off whatever is in the way hangs, then the shadow over a circle that grows with it.
+renderer.shadowMap.type = THREE.BasicShadowMap;
+const SHADOW_REACH = 34, SHADOW_DEEP = 89, SUN_WIDE = 2.5;
+{
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, at = chunk.lastIndexOf('float getShadow( sampler2D'), hard = 'shadow = step( shadowCoord.z, depth );';
+  if (at < 0 || chunk.indexOf(hard, at) < 0) console.warn('three.js draws its shadows in another way now, so they stay hard');
+  else THREE.ShaderChunk.shadowmap_pars_fragment = chunk.slice(0, at) + chunk.slice(at).replace(hard, `
+    const float spread = ${(Math.tan(SUN_WIDE / 2 * Math.PI / 180) * SHADOW_DEEP / (2 * SHADOW_REACH)).toFixed(5)}, texel = 1.0 / 4096.0;
+    float turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), gap = 0.0, found = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 2.39996 + turn; vec2 off = vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 12.0) * 12.0 * texel;
+      float up = shadowCoord.z - textureLod(shadowMap, shadowCoord.xy + off, 0.0).r; if (up > 0.0004) { gap += up; found += 1.0; }
+    }
+    if (found > 0.0) {
+      float wide = clamp(gap / found * spread, 1.2 * texel, 30.0 * texel), lit = 0.0;
+      for (int i = 0; i < 20; i++) { float a = float(i) * 2.39996 + turn; lit += step(shadowCoord.z - 0.0002, textureLod(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * wide, 0.0).r); }
+      shadow = lit / 20.0;
+    }`);
+}
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the ink pass works in display colours
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -54,8 +73,8 @@ const sky = new THREE.AmbientLight(0xffffff), toSun = new THREE.Vector3(); scene
 const sun = new THREE.DirectionalLight(0xffffff);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, // so animals beside the run have one too
-  near: 1, far: 90 });
+Object.assign(sun.shadow.camera, { left: -SHADOW_REACH, right: SHADOW_REACH, top: SHADOW_REACH, bottom: -SHADOW_REACH, // so animals beside the run have one too
+  near: 1, far: 1 + SHADOW_DEEP });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 kept.forEach((model, i) => { if (!model) return; const b = Uint8Array.from(atob(model), c => c.charCodeAt(0)), at = sim.room(b.length); new Uint8Array(sim.memory.buffer).set(b, at); if (!sim.giveModel(i, at, b.length)) console.warn('model', i, 'could not be used'); });
@@ -89,7 +108,7 @@ const bulbInk = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
 function shadows() { // of the land and the trees, which never move
   shadedAt = sim.lightLevel();
   const from = sim.shade(lightId), size = Array.from(doubles(sim.shadeSize(), 5));
-  look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1]).slice(), size);
+  look.setShade(new Uint8Array(sim.memory.buffer, from, size[0] * size[1] * 2).slice(), size);
 }
 function shine(at) {
   const [x, y, z, , facing, shade, mist, wash, snowfall, night, ...painted] = doubles(at, 15), fall = painted.pop(), turned = painted.pop();
@@ -221,12 +240,12 @@ function rail(i) {
 }
 function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   const nx = Math.max(2, Math.ceil((x1 - x0) / step)), ny = Math.max(2, Math.ceil((y1 - y0) / step));
-  const pos = [], ice = [], worn = [], idx = [], rim = skirt ? 1 : 0;
+  const pos = [], ice = [], worn = [], firm = [], idx = [], rim = skirt ? 1 : 0;
   for (let i = -rim; i <= nx + rim; i++) for (let j = -rim; j <= ny + rim; j++) {
     const ci = Math.max(0, Math.min(nx, i)), cj = Math.max(0, Math.min(ny, j)), side = ci !== i || cj !== j;
     const x = x0 + (x1 - x0) * ci / nx, y = y0 + (y1 - y0) * cj / ny;
     pos.push(...conv(x, y, side ? sim.hill(x, y) - 0.1 : heightAt(x, y)).toArray()); // the rim drops to the snow
-    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); worn.push(material === snowMat ? sim.wornAt(x, y) : 0); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
+    ice.push(skirt && !(material === snowMat && i > 0 && i < nx && j > 0 && j < ny) ? -1 : sim.ice(x, y)); worn.push(material === snowMat ? sim.wornAt(x, y) : 0); firm.push(skirt ? 1 : sim.firmAt(x, y)); // below 0 stays where the fine patch lies: all of a shape on the hill, but only the rim of a jump
   }
   const row = ny + 1 + 2 * rim;
   for (let i = 0; i < nx + 2 * rim; i++) for (let j = 0; j < row - 1; j++) { const a = i * row + j; idx.push(a, a + 1, a + row, a + 1, a + row + 1, a + row); }
@@ -234,6 +253,7 @@ function sheet(x0, x1, y0, y1, step, heightAt, material, skirt, toneAt) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('ice', new THREE.Float32BufferAttribute(ice, 1));
   geo.setAttribute('worn', new THREE.Float32BufferAttribute(worn, 1));
+  geo.setAttribute('firm', new THREE.Float32BufferAttribute(firm, 1));
   geo.setIndex(idx);
   if (skirt) geo = geo.toNonIndexed(); // crisp edges
   geo.computeVertexNormals();

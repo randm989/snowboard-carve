@@ -175,6 +175,7 @@ export class MountainView {
     const step = size / CELLS, side = CELLS + 3; // one spot more all round, for slopes and the rim
     const iced = this.sim.groundIce(tx - step, ty - step, step, side, side), ice = iced ? floats(this.sim, iced, side * side).slice() : new Float32Array(side * side);
     const lies = this.sim.beds(tx - step, ty - step, step, side, side), bed = lies ? floats(this.sim, lies, side * side * 4).slice() : new Float32Array(side * side * 4);
+    const firm = floats(this.sim, this.sim.firmness(tx - step, ty - step, step, side, side), side * side).slice();
     const g = floats(this.sim, this.sim.ground(tx - step, ty - step, step, side, side), side * side * 2);
     const pos = new Float32Array(side * side * 3), nor = new Float32Array(side * side * 3), worn = new Float32Array(side * side), last = side - 1;
     for (let i = 0; i < side; i++) for (let j = 0; j < side; j++) {
@@ -186,7 +187,7 @@ export class MountainView {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    geo.setAttribute('worn', new THREE.BufferAttribute(worn, 1)); geo.setAttribute('ice', new THREE.BufferAttribute(ice, 1));
+    geo.setAttribute('worn', new THREE.BufferAttribute(worn, 1)); geo.setAttribute('ice', new THREE.BufferAttribute(ice, 1)); geo.setAttribute('firm', new THREE.BufferAttribute(firm, 1));
     geo.setAttribute('bed', new THREE.BufferAttribute(bed, 4));
     geo.setIndex(this.index);
     const mesh = new THREE.Mesh(geo, this.snow); mesh.receiveShadow = true; mesh.userData = { x: tx, y: ty, size, used: this.frame };
