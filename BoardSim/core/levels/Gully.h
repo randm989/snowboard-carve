@@ -67,7 +67,7 @@ inline Layout gully() {
                   {508, "High banks", "Higher banks, shorter bridges. Start each turn before the top.", "Higher banks, shorter bridges. Turn just before the top."},
                   {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
     // A way past the high banks, through an arch in the rock.
-    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 5}, {545, 4.5}, {740, 4.5}, {795, 6}}});
+    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
     l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 837, floor(837) - 21 - l.line(837), 0.25, 0.75}};
     l.arch(Sight::Bent, 52, 0, 1.4);
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
