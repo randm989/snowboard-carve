@@ -30,10 +30,10 @@
   "crossings": [{"name": "Lodge Road", "hint": "Crosses the gully. Look uphill before you go.", "from": 470, "to": 1010, "path": [[570, -12], [668, -10], [770, -18], [900, -18]]}],
 
   "jumps": [
-    {"x": 205, "off": 0, "width": 12, "runUp": 14, "height": 1.7, "landing": 24},
-    {"x": 755, "off": 3, "width": 6, "runUp": 13, "height": 1.75, "landing": 24},
-    {"x": 1010, "off": -1, "width": 9, "runUp": 13, "height": 1.75, "landing": 24},
-    {"x": 1218, "off": 0, "width": 9, "runUp": 14, "height": 1.7, "landing": 24}
+    {"x": 205, "off": 0, "width": 12, "runUp": 10.5, "height": 1.7, "landing": 24},
+    {"x": 755, "off": 3, "width": 6, "runUp": 10.5, "height": 1.75, "landing": 24},
+    {"x": 1010, "off": -1, "width": 9, "runUp": 10.5, "height": 1.75, "landing": 24},
+    {"x": 1218, "off": 0, "width": 9, "runUp": 10.5, "height": 1.7, "landing": 24}
   ],
   "tabletops": [
     {"x": 288.0, "off": 8, "width": 8, "runUp": 15.0, "height": 2.7, "deck": 15.0, "landing": 46.0}
