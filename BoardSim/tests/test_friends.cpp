@@ -107,6 +107,18 @@ static void inTracks() {
     m.s.pos.z = -1200;
     m.s.rut = 0.12;
     CHECK(std::fabs(Moment::unpack(m.pack().data()).s.pos.z + 1200) < 0.006, "also far down a big mountain");
+    bool kept = true;
+    for (int board = 0; board < Boards::Count; ++board)
+        for (double y : {-2900.0, -0.004, 0.0, 41.27, 2900.0}) {
+            m.s.board = board; m.s.pos.y = y;
+            const State back = Moment::unpack(m.pack().data()).s;
+            kept = kept && back.board == board && std::fabs(back.pos.y - y) < 0.006;
+        }
+    CHECK(kept, "which board they ride comes across, on either side of the hill");
+    static_assert(Boards::Count <= 4, "a fifth board needs more room in Moment");
+    m.s.board = 0; m.s.pos.y = -41.27;
+    const Moment::Bytes b = m.pack();
+    CHECK((b[7] | b[8] << 8 | b[9] << 16) == (-4127 & 0xffffff), "and a ride from before there were any reads as the first board");
 }
 
 // A flip, told in packets: upside down it stays upside down, and between two packets it turns the short way.

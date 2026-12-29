@@ -711,6 +711,12 @@ EXPORT(cakedWhere) const float* cakedWhere() {
     }
     return where;
 }
+EXPORT(deck) int deck() { return sim.s.board; }  // which of Boards.h
+EXPORT(stretch) const double* stretch() {  // of each bone: along, across and up, against the model
+    static double out[rider::BoneCount * 3];
+    for (int i = 0; i < rider::BoneCount; ++i) { const Vec3 v = animator.stretch(i); out[i * 3] = v.x; out[i * 3 + 1] = v.y; out[i * 3 + 2] = v.z; }
+    return out;
+}
 EXPORT(cakedOn) const float* cakedOn() { return caked.on.data(); }
 // ---------- the open mountain ----------
 static std::vector<uint8_t> given;
