@@ -2438,11 +2438,12 @@ private:
                 for (int i = 0; i < scarfPoints; ++i) { p[i] = knot + unit(hang) * (piece * i); v[i] = {}; }
             }
             // The snow, rock or box under each piece, above or below the snow under the board. A trunk is not under it.
+            const bool tipped = up.z < 0.3;  // over in a flip, up from the board is down into the snow
             Vec3 facing[scarfPoints];  // the way out of it
             double floor[scarfPoints];
             for (int i = 0; i < scarfPoints; ++i) {
-                facing[i] = up;
-                floor[i] = sunk;
+                facing[i] = tipped ? Vec3{0, 0, 1} : up;
+                floor[i] = tipped ? -1e3 : sunk;
                 if (!course) continue;
                 if (!course->paths.empty()) {  // the snow there may face another way than the snow under the board
                     const board::Ground g = course->under(p[i]);
@@ -2451,7 +2452,7 @@ private:
                     continue;
                 }
                 const double z = course->height(p[i].x, p[i].y), hill = course->hill(p[i].x, p[i].y);
-                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, up) + sunk;
+                floor[i] = dot(Vec3{p[i].x, p[i].y, z > hill + 2 ? hill : z} - s.pos, facing[i]) + sunk;
             }
             const int steps = 1 + int(dt * 240);
             const double h = std::max(1e-5, dt / steps);  // never nothing, also when no time has passed

@@ -15,7 +15,7 @@ import bell from '../../Sound/bell.wav'; import clack from '../../Sound/clack.wa
 import sift from '../../Sound/sift.wav'; import tumbled from '../../Sound/tumbled.wav'; import thumped from '../../Sound/thumped.wav'; import passing from '../../Sound/passing.wav'; import engine from '../../Sound/engine.wav'; import treads from '../../Sound/treads.wav';
 import recorded from 'voices'; import tunes from 'tunes';
 import blip from '../../Sound/blip.wav';
-import quake from '../../Sound/quake.wav'; import boom from '../../Sound/boom.wav';
+import quake from '../../Sound/quake.wav'; import hum from '../../Sound/hum.wav'; import boom from '../../Sound/boom.wav';
 import snapped from '../../Sound/snapped.wav'; import flutter from '../../Sound/flutter.wav'; import flump from '../../Sound/flump.wav'; import call from '../../Sound/call.wav';
 
 // In the order of SoundFeel::Loop. `gain` balances the loops against each other.
@@ -27,7 +27,7 @@ const LOOPS = [
   { name: 'Body sliding', url: dragging, gain: 0.9 }, { name: 'Sinking in', url: sinking, gain: 0.8 }, { name: 'Tail swinging', url: sweeping, gain: 0.7 }, { name: 'Wind at speed', url: rush, gain: 0.3, air: true }];
 // In the order of SoundFeel::Hit, Life::Sound, Ambience::Bed and Ambience::Voice.
 const HITS = [caught, landed, puffed, clapped, washed, thrown, slammed, crumpled, knocked, crossed, patted, knelt, setdown], LIFE = [flutter, flump, call, blast, snapped];
-const BEDS = [breeze, pines, lift, quake], VOICES = [rumble, creak, peck, bell, clack, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
+const BEDS = [breeze, pines, lift, quake, hum], VOICES = [rumble, creak, peck, bell, clack, sift, tumbled, thumped, boom], PASSERS = [passing, passing, passing, engine, treads]; // the last two are the snowcats
 const $ = id => document.getElementById(id);
 let ctx, master, space, halls, echoes, hits = [], small = [], voices = [], beds = [], near = [], said = [], stopped = 0, dull, spoken, loudness = 0.8;
 

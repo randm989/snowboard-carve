@@ -88,6 +88,8 @@ public:
 	/** Land that changes its shape: the ground shaking for as long as it lasts, looped, and the blow it begins with. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Quake;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Boom;
+	/** What is in a pocket, heard more clearly near old tracks. Looped. */
+	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Hum;
 	/** Far-off sounds: snow sliding, a trunk creaking, a woodpecker, a bell, and a chair passing a tower. */
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Rumble;
 	UPROPERTY(Config, EditAnywhere, Category = "The mountain") TSoftObjectPtr<USoundBase> Creak;

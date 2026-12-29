@@ -701,7 +701,7 @@ private:
         // The shoulders come round again over a board that the snow holds.
         s.shifty *= std::exp(-real / 0.15);
         s.shiftyGoes = 0;
-        s.arms = {};
+        s.arms = s.over = s.leant = {};  // riders who hop by themselves (Riders.h) take off without leaveGround
 
         standOn(n, ground.bends, real);
         if (fresh) { s.grace = 0; s.used = s.up; }
@@ -1043,6 +1043,8 @@ private:
         s.yawRate += s.spin;
         s.hopped = s.spring > 0;
         if (s.hopped) aimAlongWall(s.spring - s.plunge);
+        // Players let go right at the lip. Half a flip would only drop them on their heads, so what is left of one comes out here.
+        if (s.spring > 0) { s.flip = s.flip - cross(s.up, s.bow) * (tune.flipBack * tune.flipSpin); s.bow = {}; }
         s.spun = s.flipped = 0;
         const Vec3 right = cross(s.up, s.heading);
         s.over = right * clamp(tune.lipTip * (s.pitch - s.upright), -tune.lipMost, tune.lipMost)

@@ -203,7 +203,8 @@ inline Mission easyMoney() {
     m.outing = m.story = true;
     m.lift = 235;
     m.ones = 1;
-    m.omens.trips = {{420, 0}, {550, 2}, {680, 3}, {690, 4}};
+    m.grabs = true;
+    m.omens.trips = {{500, 0}, {630, 2}, {760, 3}, {770, 4}};
     m.odd = {"rook", "isa", "bram", "pip", "light", "trees", "waves", "under", "out"};
     m.acts = {"glow"};
     m.cues = {"in", "lit"};
@@ -212,6 +213,33 @@ inline Mission easyMoney() {
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.96, 17, 1.5, 3, false, Manner::Showy, 1, 18},
               {"Bram", Cast::Joins, {10.5, 5.6}, 0.92, 17, 0, 4, false, Manner::Worrier, 0, 14},
               {"Pip", Cast::Joins, {10.0, -6.2}, 0.92, 17, 0, 6, false, Manner::Learner, 1, 9}};
+    return m;
+}
+
+// First chair the next morning, after a night of snow. Nobody has been down yet, and there is a track. They follow it, and the ones
+// that come to join it, down a run that is steeper and tighter than anything before, to where all of them end.
+inline Mission somebody() {
+    Mission m;
+    m.key = "somebody"; m.title = "Somebody Was Here"; m.kind = "Follow the tracks"; m.rating = Rating::Black;
+    m.who = "Isa, at the top";
+    m.before = "First chair, fresh snow, nobody's been down yet. So who made that?";
+    m.goal = "Follow the tracks down.";
+    m.after = "Leave it. Let's get breakfast.";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::OldTracks;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.follow.wide = 8; m.follow.around = "the-long-way-round";
+    m.odd = {"light", "trees", "leans", "strayed", "strayed-again", "back"};
+    m.cues = {"in"};
+    m.cast = {{"Rook", Cast::Joins, {10.5, 3.4}, 0.97, 18, 0.5, 1, false, Manner::Keen, 0, -13},
+              {"Partner", Cast::Learns, {5.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1, -7},
+              {"Isa", Cast::Joins, {12.0, -3.6}, 0.98, 18, 0.5, 3, false, Manner::Showy, 1, -19},
+              {"Bram", Cast::Joins, {8.5, 5.8}, 0.95, 17, 0, 4, false, Manner::Worrier, 0, -25},
+              {"Pip", Cast::Joins, {8.5, -6.0}, 0.95, 17, 0, 6, false, Manner::Learner, 1, -31}};
     return m;
 }
 
@@ -272,7 +300,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), offTheMountain(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), somebody(), offTheMountain(), goodRiddance()};
     return all;
 }
 
