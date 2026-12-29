@@ -102,7 +102,7 @@ inline Layout bigParkTwo() {
     // A lip on the easy lane beside every bend.
     for (auto [x, y] : {std::pair{750.0, -57.6}, {880.0, -26.4}, {1010.0, -57.6}, {1163.0, -36.6}, {1255.0, -47.4}, {1347.0, -36.6}, {1675.0, -54}, {2290.0, -28.8}, {2415.0, -55.2}, {2540.0, -28.8}}) {
         const double way = std::atan((l.line(x + 2) - l.line(x - 2)) / 4);
-        l.bits.push_back({Bit::Lip, x, l.line(x) + y / std::cos(way), 0.6, 2.5, way, -1, 0});
+        l.bits.push_back({Bit::Lip, x, l.line(x) + y / std::cos(way), 1.0, 2.5, way, -1, 0});
     }
     return l;
 }
