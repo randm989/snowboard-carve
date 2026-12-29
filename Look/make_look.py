@@ -107,10 +107,12 @@ INK = """
 #undef NOISE
 #undef SCENE
 #undef DEPTH
+#undef HERO
 #define TEX Texture2D noiseT, SamplerState noiseS
 #define TEXARGS noiseT, noiseS
 #define NOISE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define SCENE(u) Scene(u)
+#define HERO(u) (Marked(u, 3.0) ? 1.0 : 0.0)
 #define DEPTH(u) Depth(u)
 struct FInk
 {
@@ -118,7 +120,7 @@ struct FInk
 	float Depth(float2 u) { u = clamp(u, 0.0005, 0.9995); return min(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_SceneDepth), PPI_SceneDepth, false).r / 100.0, 6000.0); }
 	// Where there is nothing, there is bare paper.
 	float3 Scene(float2 u) { u = clamp(u, 0.0005, 0.9995); return Depth(u) > 5900.0 ? float3(0.8, 0.8, 0.8) : SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_PostProcessInput0), PPI_PostProcessInput0, true).rgb * gain; }
-	bool Marked(float2 u, float Mark) { return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
+	bool Marked(float2 u, float Mark) { u = clamp(u, 0.0005, 0.9995); return abs(SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomStencil), PPI_CustomStencil, false).r - Mark) < 0.5 && SceneTextureLookup(ViewportUVToSceneTextureUV(u, PPI_CustomDepth), PPI_CustomDepth, false).r / 100.0 < Depth(u) + 0.004; }
 """ + text("sky.hlsl") + text("ink.hlsl") + text("real.hlsl") + """
 };
 FInk K;
@@ -128,8 +130,11 @@ float2 at = GetViewportUV(Parameters);
 if (Check > 0.5) { return K.Scene(at); }
 // The way this pixel looks, from its place on the screen. The world's axes are the simulation's.
 float3 dir = normalize(mul(float4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 1.0, 0.0), View.ScreenToTranslatedWorld).xyz);
+// Whether the player's rider is anywhere near this pixel: their middle, and how far round it they can reach.
+float3 toRider = Rider.xyz - Eye / 100.0;
+float close = Rider.w > 0.0 && length(toRider - dir * max(dot(toRider, dir), 0.0)) < Rider.w ? 1.0 : 0.0;
 dir += 2.0 * cross(Lies.xyz, cross(Lies.xyz, dir) + Lies.w * dir); // the sky stays where it is when the land leans
-float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon);
+float3 drawn = K.Ink(Noise, NoiseSampler, at, View.ViewSizeAndInvSize.zw, Seconds, dir, ToSun, Mist, Wash, Night, Turned, Fall, View.ViewForward, float4(Place, PlaceSize), Beckon, Fresh, close);
 // The stone in the cabin, and what it stands on: not ink while they are what they are (BoardSim/core/Gem.h). Nowhere else.
 [branch] if (Stone.w > 0.0 || Room.x > 0.0 || Stand.w > 0.0 || Room.w > 0.0)
 {
@@ -160,6 +165,9 @@ out = shader(ink, INK, F3,
              Place=node(ink, "VectorParameter", parameter_name="Place", default_value=unreal.LinearColor(0, 0, 0, 0)),
              PlaceSize=node(ink, "ScalarParameter", parameter_name="PlaceSize", default_value=1.0),
              Beckon=node(ink, "ScalarParameter", parameter_name="Beckon", default_value=0.0),
+             # 1 for the look that Trials::Look switches, and the player's rider in metres with how far they reach. AScenery sets both.
+             Fresh=node(ink, "ScalarParameter", parameter_name="Fresh", default_value=1.0),
+             Rider=(node(ink, "VectorParameter", parameter_name="Rider", default_value=unreal.LinearColor(0, 0, 0, 0)), "RGBA"),
              # The stone and how strongly it shines, where its stand is not ink and how far round, and who stands in the light, all in
              # metres. Room: how dark it is in there, the way the front of the cabin looks, and 1 while the stone can be seen. AScenery sets them.
              Eye=node(ink, "CameraPositionWS"),

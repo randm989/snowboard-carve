@@ -2751,7 +2751,7 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 21;
+        constexpr double pitch = 20;
         list(words, 100, 182, pitch, 21, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
