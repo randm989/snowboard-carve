@@ -140,7 +140,20 @@ Ours leaned 1.6 to 3.4 degrees before and lean 1.7 to 3.5 now, still less than h
 
 **Frozen rivers.** `Layout::rivers` sinks a river into the hill (`core/River.h`, `core/levels/FrozenRiver.h`). Each is a list of places its middle passes, with half the width of the ice, how far the banks reach and how deep the ice lies: a bank of 3 m is a wall, one of 11 or more a ramp to ride. The ice is the same mix of snow and metal as anywhere else, and a `Patch` of snow lies on top of it. The river is cut out after everything else, so a jump simply ends at its bank. Its bed keeps half of the hill's slope from side to side. Let it cross aslant with the ramp at the lower end, or whoever drops in under a kicker has no way out; `test_river` looks for that and rides every ramp.
 
-**What the signs mean.** As at a resort, a groomed run is never black, however steep (Josh, 2026-12-25). Black is for snow no machine has touched: narrow, winding, with rocks, trees, moguls and cliffs that can be ridden round. Double black has a chute, and a drop with no way round. `Layout::cliff` stands a band of rock across part of a run with a boulder at each end to show it from above, `Layout::boulder` is one solid rock, `Layout::moguls` a field of bumps, and `Layout::hem` plants trees close along both sides of the line. Scenery draws the rock. The usual scripted rider brakes by swinging wide, for which such runs have no room, so `test_sideslip` rides them instead: carefully, on the uphill edge, and once straight off every cliff.
+**What the signs mean.** Josh's rule (2026-12-28):
+
+| Sign | Slope | Riding |
+|---|---|---|
+| Green | mellow | anything on it is safe to explore |
+| Blue | steeper | easy ground, and what stands on it is there for fun |
+| Black | 28 to 33 degrees in its steep parts, with a breather between them | steep and hard at once: never groomed, narrow, winding, with rocks, trees, moguls and cliffs that can be ridden round |
+| Double black | 34 to 40 degrees | steep, hard and dangerous: a crack across the whole run (`Layout::notches`) that has to be jumped, and chutes or ridges that take real skill |
+
+So a groomed run is never black, however steep, and a mellow line through the trees isn't either, however tight. On The Mountain `TrailMap::grade` goes by the same slopes. The degrees are from what ski magazines call black (28 to 33) and double black (from 34, and 39 to 45 for the hardest).
+
+A crack needs three things to be fair: a run up that eases off to 18 to 20 degrees, a landing of 31 to 37 degrees that starts at the far edge and eases out after 20 m, and firm snow there. With a sharper break in the slope everybody lands leaning too far back and falls 20 m later. `tests/test_lost.cpp` rides each one from a standstill to flat out.
+
+`Layout::cliff` stands a band of rock across part of a run with a boulder at each end to show it from above, `Layout::boulder` is one solid rock, `Layout::moguls` a field of bumps, and `Layout::hem` plants trees close along both sides of the line. Scenery draws the rock. The usual scripted rider brakes by swinging wide, for which such runs have no room, so `test_sideslip` rides them instead: carefully, on the uphill edge, and once straight off every cliff.
 
 Each level should need the movement it teaches. `tests/test_levels.cpp` sends scripted riders (`tests/Pilot.h`) down each one and fails if the expert cannot finish or a rider who does nothing can; Bunny Hill is the exception, as a place to glide. Give it a level's key for a closer look. `tests/test_sideslip.cpp` rides Falling Leaf entirely sideways. `test_board` checks that nobody can get stuck on the line.
 
@@ -331,7 +344,7 @@ Jumps are sized by how long they keep a rider up, in seconds on the clock: small
 
 Only the shapes are impossible: every stunt has to be rideable by somebody who doesn't know it. The loop follows a long plunge and holds from about 119 to 148 km/h at its foot, which is what the plunge gives, with hands off, leaning forward or leaning back. Stray edges are what throws people off. Its curve is gentler below, where a rider is fast, and tighter over the top, but nowhere tighter than about 4.5 m: an earlier one had 2.2 m there, and the nose of a 1.5 m board dug in. On paths (`Ground::bends`), snow that keeps on turning takes the rider's body round with it, and feet that are pressed hard hold more (`carryTime` to `pressFrom` in `Tuning`). Other levels ride without this, to the last bit. The loop lies in one plane and passes through its own snow (`Path::loopFrom` to `loopTo`): whoever rides one part does not meet the other. The piece they go through is not drawn while they pass (`Paths::passing`), as it would hide them. Tracks are not kept around the loop, because their map is seen from above. `core/PathRider.h` is a scripted rider for paths, and `tests/test_paths.cpp` holds all of this in place. On this level tracks are only drawn, not cut, and nobody else rides.
 
-"Bottomless" (`core/levels/Powder.h`) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
+The hill of the two powder lessons (`core/levels/Powder.h`, which rests) has lips to drop off into medium snow and then gets deep. On the mountain, `gatherSnow()` lays medium snow off the groomed runs and the worn lines, with deep pockets away from them.
 
 ## Not modelled yet
 
@@ -574,6 +587,8 @@ It keeps close to whoever it is after: faster while it is far off, slower when i
 
 `tests/test_slide.cpp` rides it with every skill, with a fall, and doing nothing.
 
+An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (`Charge` with `across` above 1), or a fall while the land stands on end, starts it over. `over`, `overAt` and `overTo` put some of the group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
+
 ## Scenes
 
 Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. Lines that `Sound/make_voices.py` has recorded are heard: it leaves their lengths and mouths in `data/private/spoken.txt`, which a host gives to `SceneBook::readSpoken`, and then plays `voiceClip` whenever `voiceSerial` changes. The words keep up with the voice, and nobody else on the hill starts talking meanwhile. A line whose words, mood or speaker changed has no recording until that script is run again, and is only written, with the letter sound. `tests/test_scenes.cpp` checks every file there.
@@ -612,6 +627,14 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 - With friends, everything has gone off and every tree lies already, as with dynamite.
 
 `tests/test_restless.cpp` checks all of that and rides the run.
+
+## Old tracks to follow
+
+`Layout::traces` lists tracks that were there before anybody came down today: how far each keeps to the side of the run's middle, where it comes in from the woods and ends, and whether skis or a board left it. They are real dents, laid when a mission starts, so a board feels them. "First Chair" (`core/levels/OldTracks.h`) has five.
+
+A mission with `follow.wide` above 0 asks the player to stay that close to one of them (`core/Following.h`). Away from all of them for `calls` seconds somebody says so, and after `loses` it starts again. `follow.around` names a way that is fine to take instead. The group rides behind the player there, so that the only tracks ahead are the old ones. `Gem::hum`, from 0 to 1, is how well the player follows, and the sound bed `hum` goes by it.
+
+The first version of the run was as narrow on its steep pitches as between them, and hardly a scripted rider got down. Pitches are 20 m wide now, stay wide for 70 m after they end, and only the benches between them are tight.
 
 ## Saved spots
 

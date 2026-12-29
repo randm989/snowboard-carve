@@ -43,7 +43,7 @@ inline Mission hotSoup() {
     m.goal = "Get the soup down without falling.";
     m.after = "Still hot! Tell Ana we owe her.";
     m.lost = "The soup's in the snow.";
-    m.course = CourseId::Ricochet;
+    m.course = CourseId::Gully;
     m.falls = 0; m.fragile = "soup";
     return m;
 }
@@ -64,7 +64,7 @@ inline Mission loserBuys() {
 
 inline Mission oldLine() {
     Mission m;
-    m.key = "the-old-line"; m.title = "The Old Line"; m.kind = "Follow a local"; m.rating = Rating::Black;
+    m.key = "the-old-line"; m.title = "The Old Line"; m.kind = "Follow a local"; m.rating = Rating::Blue;
     m.who = "Juno, by the trees";
     m.before = "My grandpa cut this line. It's not on the map and I'm not explaining it. Stay in my track and watch where I look.";
     m.goal = "Stay close to Juno, right in the same track.";
@@ -97,7 +97,7 @@ inline Mission firstDay() {
 
 inline Mission lastSweep() {
     Mission m;
-    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find a lost rider"; m.rating = Rating::Black;
+    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find a lost rider"; m.rating = Rating::Blue;
     m.who = "Patrol, on the radio";
     m.before = "We're one rider short. Someone dipped into the trees above you and hasn't come out. Follow the tracks before we lose the light.";
     m.goal = "Follow the tracks to the lost rider before it gets dark.";
@@ -243,6 +243,33 @@ inline Mission somebody() {
     return m;
 }
 
+// The fourth day, around noon. They have a buyer, and he waits where the road begins.
+inline Mission offTheMountain() {
+    Mission m;
+    m.key = "off-the-mountain"; m.title = "Off the Mountain"; m.kind = "Ride with the group"; m.rating = Rating::Black;
+    m.who = "Rook, at the top";
+    m.before = "The guy's parked where the road starts. One black run, straight down, and we're done with this.";
+    m.goal = "Get down to the valley road. Clear every hole and stay on the wall.";
+    m.after = "Can we go? Can we just go?";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::ValleyRoad;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.deadly = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.overAt = 1735; m.overTo = 2060; m.over = {4, 3};
+    m.loops = 122;
+    m.odd = {"light"};
+    m.cues = {"in"};
+    m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
+              {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.96, 17, 0, 4, false, Manner::Worrier, 0, 34},
+              {"Pip", Cast::Joins, {10.0, -6.2}, 0.96, 17, 0, 6, false, Manner::Learner, 1, 29}};
+    return m;
+}
+
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
@@ -273,7 +300,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), somebody(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), somebody(), offTheMountain(), goodRiddance()};
     return all;
 }
 
