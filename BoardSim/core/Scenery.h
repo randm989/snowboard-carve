@@ -1195,6 +1195,19 @@ public:
         for (double x : {1.75, 3.25}) { bar(house, {x, -1.4, 0.1}, {x, -1.4, 1.15}, 0.035, 0.035, 0.05, 4); bar(house, {x, -1.4, 1.15}, {x, -0.05, 1.95}, 0.035, 0.035, 0.05, 4); }
         box(house, {-3.0, 4.0, 9.5}, {-1.9, 5.0, 11.3}, 0.28, 0.95);  // a chimney
 
+        // Where the wind has swept a creek: clear ice, black from the water under it, with white cracks. It lies on the ice and `tilt` takes it down with the hill.
+        Shape& clear = of(Sight::BlackIce);
+        const auto shore = [](int i, double k) { const double t = i * 2 * pi / 12, r = k * (1 + 0.16 * std::sin(3 * t + 1) + 0.09 * std::sin(5 * t)); return Vec3{1.75 * r * std::cos(t), 1.0 * r * std::sin(t), 0.02}; };
+        for (int i = 0; i < 12; ++i) {
+            face(clear, {0, 0, 0.02}, shore(i, 1), shore(i + 1, 1), {0, 0, 1}, 0.05);
+            quad(clear, shore(i, 1), shore(i + 1, 1), shore(i + 1, 1.12) - Vec3{0, 0, 0.03}, shore(i, 1.12) - Vec3{0, 0, 0.03}, {0, 0, 1}, 0.42);
+        }
+        const double cracks[][4] = {{-1.5, 0.1, -0.3, -0.35}, {-0.3, -0.35, 0.5, 0.05}, {0.5, 0.05, 1.5, -0.1}, {-0.3, -0.35, 0.1, -0.85}, {0.5, 0.05, 0.3, 0.8}, {-0.9, -0.1, -0.7, 0.7}};
+        for (const auto& k : cracks) {
+            const Vec3 a{k[0], k[1], 0.035}, b{k[2], k[3], 0.035}, w = Vec3{-(b.y - a.y), b.x - a.x, 0} * (0.022 / std::hypot(b.x - a.x, b.y - a.y));
+            quad(clear, a - w, b - w * 0.4, b + w * 0.4, a + w, {0, 0, 1}, 0.8);
+        }
+
         // A channel buoy, as it floats: a drum, a cage on it, and a lamp. Its foot is under the snow.
         Shape& buoy = of(Sight::Buoy);
         bar(buoy, {0, 0, -0.5}, {0, 0, 0.75}, 0.85, 0.95, 0.10, 10);

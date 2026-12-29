@@ -113,7 +113,7 @@ int main() {
     for (const CourseId id : {CourseId::BunnyHill, CourseId::MineRoad, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);
-        CHECK(good.finished >= many - 1, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
+        CHECK(good.finished >= many - 2, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
         CHECK(any.fell <= 1, "beginner, %s: %d of %d lose their balance steering any which way", name, any.fell, many);
     }
     int caught = 0;

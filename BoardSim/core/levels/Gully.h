@@ -40,6 +40,7 @@ inline Layout gully() {
     l.shoulder = 9;
     l.woods = 1.0;
     // The creek, from bridge to bridge. Each stretch comes out from under the snow and goes back under it.
+    std::vector<Sight> ice;
     const auto creek = [&](double x0, double x1, double half, double deep, double aside, bool rock) {
         std::vector<RiverNode> bed;
         const int n = std::max(4, int((x1 - x0) / 5));
@@ -48,6 +49,11 @@ inline Layout gully() {
             bed.push_back({x, floor(x) + aside + 0.7 * std::sin(x / 7.3), 0.35 + (half - 0.35) * out, 2.2, 0.1 + (deep - 0.1) * out});
         }
         l.rivers.push_back(bed);
+        // In the shade of the ravine the ice is hardly darker than the snow. Swept clear it is black, and shows from far up the hill.
+        for (int i = 1; i < n; i += half > 2 ? 2 : 1) {
+            const double x = bed[size_t(i)].x, y = bed[size_t(i)].y, next = bed[size_t(i) + 1].y - bed[size_t(i) - 1].y;
+            ice.push_back({Sight::BlackIce, x, y - l.line(x), std::atan(next / (2 * (x1 - x0) / n)), (half > 2 ? 2.2 : 1.15) * (0.9 + 0.12 * std::sin(x)), 0.04, -l.pitch(x) / 57.29577951308232});
+        }
         // Where the run only goes past it, a boulder lies at its edge.
         const double middle = (x0 + x1) / 2;
         if (rock) l.boulder(middle, floor(middle) + aside + half + 0.7 * std::sin(middle / 7.3), 0.5 + 0.15 * std::fabs(std::sin(middle)));
@@ -58,7 +64,7 @@ inline Layout gully() {
         const double bridge = i < 6 ? 10 : 9.5;  // half as long as it is
         creek(before + bridge, after - bridge, 1.5, 0.45, 0, false);
     }
-    creek(404, 486, 3.2, 0.6, -6.5, true);
+    creek(404, 486, 3, 0.6, -3, true);
     // The step at the end. The creek freezes over it on the left, and a rider can go down past its right end.
     l.ledges.push_back({835, floor(835) - 13, floor(835) + 5, 1.2, 13});
     l.sections = {{0, "Down to the creek", "The creek's half frozen. Look for where the snow goes across it."},
@@ -69,6 +75,7 @@ inline Layout gully() {
     // A way past the high banks, through an arch in the rock.
     l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
     l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
+    l.sights.insert(l.sights.end(), ice.begin(), ice.end());
     l.arch(Sight::Bent, 52, 0, 1.4);
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
     l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
