@@ -77,7 +77,7 @@ inline constexpr Level levels[] = {
     {CourseId::MineRoad, "mine-road", "The Mine Road", "Hairpins and quiet feet", "An old road, shallow and narrow, back and forth across the hill. Little kickers all along its uphill side.", levels_::mineRoad, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
-    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "Narrow, and never straight for long. Every wall throws you at the next thing to jump.", levels_::ricochet, Rating::Blue},
+    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 1},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 1},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
@@ -93,7 +93,7 @@ inline constexpr Level levels[] = {
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two very steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black, false, 1},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
-    {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of mellow turns, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue},
+    {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of turns down the valley where the elk spend the winter, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue, false, 1},
     {CourseId::Mountain, "mountain", "The Mountain", "Finding your own lines", "A valley, a powder bowl and a forest of giants. Follow the tracks into the trees.", levels_::openMountain, Rating::Open},
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
@@ -1124,6 +1124,8 @@ private:
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
             case Sight::Gun: solid(0, 0, 0.8, 2.6); break;
+            case Sight::Boards: for (double a : {-2.2, -1.1, 0.0, 1.1, 2.2}) solid(a, 0, 0.55, 1.7); break;
+            case Sight::Sled: for (double a : {-0.9, 0.2, 1.0}) solid(a, 0, 0.5, 0.8); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::OldTree: solid(0, 0, 0.6, 8); break;
