@@ -51,7 +51,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, MapBoard, Clock, StoneMan, BigBoard, Mast, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, MapBoard, Clock, StoneMan, BigBoard, Mast, BlankSign, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -675,7 +675,7 @@ public:
     }
 
     // ---------- things at the mountain's places ----------
-    static_assert(int(Mast) - int(OldChair) == int(Thing::Mast) - int(Thing::OldChair));
+    static_assert(int(BlankSign) - int(OldChair) == int(Thing::BlankSign) - int(Thing::OldChair));
     static Kind kindOf(Thing::Kind k) {
         if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
         return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
@@ -1354,6 +1354,12 @@ public:
             bar(board_, {-0.15, a + wave, 3.0 - 0.38 * k}, {-0.15, b - wave, 2.62 - 0.38 * k}, 0.035, 0.035, 0.9, 4);
         }
         cap(board_, -0.55, 0.55, -2.6, 2.6, 3.95, 3.95, 0.35);
+
+        Shape& blank = shapes[BlankSign];  // a wide board on two posts with nothing on it: the words float over it
+        for (double y : {-0.95, 0.95}) bar(blank, {0, y, -0.8}, {0, y, 2.35}, 0.08, 0.075, 0.10, 6);
+        box(blank, {-0.09, -1.3, 1.15}, {0.03, 1.3, 2.25}, 0.62, 0.8);
+        for (double z : {1.15, 2.25}) bar(blank, {-0.08, -1.34, z}, {-0.08, 1.34, z}, 0.045, 0.045, 0.10, 4);
+        for (double y : {-1.32, 1.32}) bar(blank, {-0.08, y, 1.12}, {-0.08, y, 2.28}, 0.045, 0.045, 0.10, 4);
 
         Shape& clock = shapes[Clock];  // on a tall post, with a face to each side
         bar(clock, {0, 0, -0.8}, {0, 0, 5.0}, 0.17, 0.12, 0.08, 8);

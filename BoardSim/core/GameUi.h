@@ -1413,7 +1413,10 @@ private:
         const board::LessonView* l = lesson(ride);
         const board::MissionView* m = mission(ride);
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
-        if (settings.view != Settings::Nothing && !tale_.settling() && !night_ && !(m && m->close > 0.2)) drawNames(ride);
+        if (settings.view != Settings::Nothing && !tale_.settling() && !night_ && !(m && m->close > 0.2)) {
+            if (!l && !ride.lifted) drawGuides(ride);
+            drawNames(ride);
+        }
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
@@ -1501,6 +1504,44 @@ private:
         double x = r.x + size;
         if (arrow) { c_.turned(Arrow, {x + size * 0.3, drop(x + size * 0.3)}, size * 1.1, size * 1.1, *arrow, letters); x += size; }
         c_.textTurned(Body, name, {x, drop(x) + size * 0.32}, size, std::atan(slant), letters);
+    }
+
+    // Over the blank sign at a junction on the mountain: the runs that lead on, one below the other, each with an arrow, its sign and its
+    // name. They stand in the air there and grow as the rider comes, but are never too small to read.
+    void drawGuides(const RideView& ride) {
+        if (!ride.camera || !ride.state || !ride.course || !ride.course->mountain) return;
+        using board::Vec3;
+        const board::Mountain& m = *ride.course->mountain;
+        const board::RideCamera& cam = *ride.camera;
+        const Vec3 ahead = (cam.target - cam.eye) * (1 / std::max(1e-9, board::length(cam.target - cam.eye)));
+        const Vec3 side = cross(Vec3{0, 0, 1}, ahead), right = side * (1 / std::max(1e-9, board::length(side))), up = cross(ahead, right);
+        const double w = c_.width, big = 360 / std::tan(board::RideCamera::lens(cam.fov, w / 720) * 3.14159265 / 360);
+        for (const board::Mountain::Guide& g : m.guides) {
+            const Vec3 to = Vec3{g.x, g.y, g.z + 0.7} - cam.eye;
+            const double z = dot(to, ahead), away = std::hypot(to.x, to.y);
+            // From 150 m away until it is beside the rider, and only for those on the groomed snow above it, not in the woods.
+            const double show = (1 - rise(away, 125, 150)) * rise(z, 5, 9) * rise(m.groomed(ride.state->pos.x, ride.state->pos.y), 0.05, 0.5);
+            if (show < 0.02) continue;
+            const double size = std::max(35.0, std::min(58.0, 1.4 * big / z)), h = size * 1.32;
+            double wide = 0;
+            for (const auto& o : g.runs) wide = std::max(wide, Canvas::textWidth(Body, m.trails[size_t(o.trail)].name, size));
+            wide += size * 2.9;
+            const double x = w / 2 + big * dot(to, right) / z, foot = 360 - big * dot(to, up) / z;
+            if (x + wide / 2 < 0 || x - wide / 2 > w || foot < 0 || foot > 760) continue;
+            const double left = std::max(12.0, std::min(w - 12 - wide, x - wide / 2)), top = std::max(12.0, foot - h * double(g.runs.size()));
+            for (size_t i = 0; i < g.runs.size(); ++i) {
+                const board::Trail& t = m.trails[size_t(g.runs[i].trail)];
+                const double y = top + h * (double(i) + 0.5), long_ = Canvas::textWidth(Body, t.name, size) + size * 2.9;
+                const Vec3 way{g.runs[i].fx, g.runs[i].fy, 0};
+                c_.sprite(Strip, left - size * 0.35, y - h * 0.56, long_ + size * 0.7, h * 1.12, fade({0.945f, 0.915f, 0.855f, 1}, 0.86 * show));
+                const double turn = std::atan2(-(way.x * ahead.x + way.y * ahead.y) / std::max(1e-6, std::hypot(ahead.x, ahead.y)), dot(way, right)), c = 0.4 * size * std::cos(turn), s = 0.4 * size * std::sin(turn);
+                const Point at{left + size * 0.62, y};
+                c_.line(StrokeBody, {at.x - c, at.y - s}, {at.x + 0.8 * c, at.y + 0.8 * s}, size * 0.24, fade(ink, show));
+                c_.turned(Arrow, {at.x + 0.75 * c, at.y + 0.75 * s}, size * 0.9, size * 0.9, turn, fade(ink, show));
+                ratingSign(board::Rating(int(ground().grade(m, g.runs[i].trail))), {left + size * 1.65, y}, size * 0.72, show);
+                c_.text(Body, t.name, left + size * 2.3, y + size * 0.32, size, fade(ink, show));
+            }
+        }
     }
 
     void drawNames(const RideView& ride, bool outside = true) {

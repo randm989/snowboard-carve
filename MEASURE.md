@@ -11,7 +11,7 @@ How to read it:
 
 - The savings don't add up to the whole. Without trees the snow behind them has to be painted, so hiding something can even cost time.
 - `past 120 m` is the most that a simpler far shape, such as a flat picture of a tree, could ever save. `fine ground past 100 m` starts the rough ground sooner, as `ATestCourse::RoughFrom` would.
-- `snow painted plain` keeps the ground's shape and leaves out only the brushwork of `Look/snow.hlsl`.
+- `snow painted plain` keeps the ground's shape and leaves out only the brushwork of `Look/snow.hlsl`. `grain of packed snow` and `shade at the feet` are two parts of that brushwork, switched off in the shader. Weigh a new part of the paint like this, in one run: the chip's speed drifts too much to compare with a table from another day.
 - `r.ScreenPercentage=50` draws a quarter of the pixels. If that saves a lot, the time goes to painting pixels, and fewer triangles won't help much.
 - The engine's own list of its passes is in the log, once for each spot, after `Measure: spot`.
 - Some of the engine's settings can only be set as it starts. Compare those with two short runs each way, in turn, with `set "MEASURE_MORE=-measurequick -dpcvars=r.VelocityOutputPass=0"` before `Measure.bat`, and without the last part for the usual picture. `-fulltrees` in the same place draws every tree with its model, as before the plain far ones (`AScenery::AddTrees`). `-measurequick` takes only the ink out. The ink always costs the same, so if its time differs between two runs, the graphics chip was running at another speed and the rest has to be scaled by it.

@@ -69,7 +69,7 @@ inline Layout ricochet() {
         l.sights.push_back({Sight::Boards, x(s), side * (l.half(x(s)) + 2.6), road.heads(s) + (side < 0 ? 3.14159265358979 : 0), 1, 0, side * -0.2});
     }
     l.sights.push_back({Sight::Trestle, x(1240), 0, road.heads(1240)});
-    l.sights.push_back({Sight::Sled, x(1168), l.half(x(1168)) + 3.4, road.heads(1168) + 1.4, 1.9, 0.25, 0.12});
+    l.sights.push_back({Sight::Sled, x(1190), l.half(x(1190)) + 3.0, road.heads(1190) + 1.4, 1.9, 0.25, 0.12});
     return l;
 }
 
