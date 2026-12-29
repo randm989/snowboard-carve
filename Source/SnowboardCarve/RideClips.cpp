@@ -127,12 +127,18 @@ struct FRideClips::FTape : public ISubmixBufferListener
 		{
 			return; // everybody is behind, so this picture is left out
 		}
+		const FIntPoint Size(static_cast<int32>(Picture->GetSizeX()), static_cast<int32>(Picture->GetSizeY()));
+		if (Free->Memory && (Free->Size != Size || Free->Shot.pixels != Pixels))
+		{
+			Free->Memory.Reset(); // it keeps the size of its first picture, and one that doesn't fit takes the game down
+		}
+		Free->Size = Size;
 		if (!Free->Memory)
 		{
 			Free->Memory = MakeUnique<FRHIGPUTextureReadback>(TEXT("Ride clip"));
 		}
-		Free->Shot.width = static_cast<int>(Picture->GetSizeX());
-		Free->Shot.height = static_cast<int>(Picture->GetSizeY());
+		Free->Shot.width = Size.X;
+		Free->Shot.height = Size.Y;
 		Free->Shot.pixels = Pixels;
 		Free->Shot.time = Now();
 		Free->Stage = EStage::Copying;
@@ -206,6 +212,7 @@ private:
 	struct FCopy
 	{
 		TUniquePtr<FRHIGPUTextureReadback> Memory;
+		FIntPoint Size = FIntPoint::ZeroValue;
 		clips::Shot Shot;
 		std::shared_ptr<std::atomic<bool>> Done;
 		uint64 Turn = 0;
