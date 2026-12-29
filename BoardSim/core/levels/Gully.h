@@ -25,7 +25,7 @@ inline Layout gully() {
     l.sights = {{Sight::Arch, 325, 7 - l.line(325)}};
     l.arch(Sight::Bent, 152, 0, 1);
     l.pitchOver(200);
-    l.breakUp(40, l.length - 30, 52, 5, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
+    l.breakUp(40, l.length - 30, 52, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     return l;
 }
 

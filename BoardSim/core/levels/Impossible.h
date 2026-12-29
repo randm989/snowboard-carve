@@ -28,7 +28,7 @@ inline Layout impossible() {
     Path tunnel;
     tunnel.from = {316, 8, 0.02};
     tunnel.length = 130;
-    tunnel.pitch = {{0, 8}, {12, 8}, {32, 30}, {69, 30}, {94, -5}, {114, -10}, {130, -7}};
+    tunnel.pitch = {{0, 8}, {12, 8}, {32, 30}, {69, 30}, {94, -3}, {114, -12}, {130, -19}};
     tunnel.turn = {{0, 0}, {30, 0}, {65, -28}, {105, 0}};
     tunnel.roll = {{0, 0}, {35, 0}, {48, -14}, {65, 0}};
     tunnel.flat = {{0, 5}, {25, 2}};
