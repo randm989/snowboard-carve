@@ -409,8 +409,9 @@ public:
     }
 
     // The same on a hill that can be asked its height anywhere, so that the nose and a fallen
-    // body meet what stands in their way, and not only the middle of the board.
-    template <class Hill> void step(const Input& in, const Ground& g, const Hill& hill, double dt) {
+    // body meet what stands in their way, and not only the middle of the board. On metal the whole base carries it.
+    template <class Hill> void step(const Input& in, const Ground& middle, const Hill& hill, double dt) {
+        const Ground g = hill.resting(middle, s);
         if (pushAlong(in, g, [&](const Vec3& at) { return hill.beneath(at); }, [&](const Vec3& way) { return roomAhead(hill, g, way, tune.pushRoom) >= tune.pushRoom; }, dt)) {
             if (s.airborne || length(s.vel) <= 0) return;
             if (const double room = roomAhead(hill, g, s.heading, tune.noseReach); room < tune.noseReach) {  // up to a trunk and no further

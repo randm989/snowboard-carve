@@ -666,6 +666,34 @@ public:
         return g;
     }
     Ground start() const { return sample(0, startY); }
+    Ground beneath(const State& s) const { return resting(beneath(s.pos), s); }
+    // What the whole board rests on, where `g` is under its middle. Snow gives way under the ends, and metal doesn't: a box or
+    // a rail carries the board for as long as any of the base lies over it. With the bar between the feet it lies level. Past
+    // them it tips, more the further out the bar is, and slides off. Only from above: beside a rail there is just the snow.
+    Ground resting(const Ground& g, const State& s) const {
+        const double x = s.pos.x, y = s.pos.y;
+        if (mountain || overlaps() || s.fall != Fall::None || x < 0 || bin(x) >= bins_.size()) return g;
+        const double across = std::fabs(s.heading.y), base = Feature::baseHalf * std::fabs(s.heading.x) + Feature::baseReach * across, feet = Feature::feetReach * across;
+        const Feature* on = nullptr;
+        double best = 1e9;
+        for (int i : bins_[bin(x)]) {
+            const Feature& f = features[size_t(i)];
+            if ((f.kind != Feature::Box && f.kind != Feature::Rail) || x < f.x0 || x > f.x1) continue;
+            const double out = std::fabs(y - (f.y0 + f.y1) / 2) - f.metalHalf();
+            if (out < base && out < best) { best = out; on = &f; }
+        }
+        if (!on) return g;
+        const double off = std::max(0.0, best - feet), z = bare(x, y) + on->height - 0.5 * off * off, e = 0.02;
+        if (s.pos.z < z - 0.12) return g;
+        const double dx = (bare(x + e, y) - bare(x - e, y)) / (2 * e), dy = (bare(x, y + e) - bare(x, y - e)) / (2 * e) + (y > (on->y0 + on->y1) / 2 ? -off : off);
+        const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
+        Ground held = g;
+        held.normal = {-dx * k, -dy * k, k};
+        held.point = {x, y, z};
+        held.surface = surfaces::lying(on->surface, k);
+        held.rut = 0;
+        return held;
+    }
 
 private:
     static constexpr double pi = 3.14159265358979;
