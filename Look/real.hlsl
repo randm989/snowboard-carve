@@ -242,12 +242,16 @@ float3 Shine(TEX, float2 uv, float2 pixel, float3 inked, float3 picture, float k
 				light = light * spill.x * 5.0 + float3(0.25, 0.62, 1.6) * spill.y * gem.w * 1.6;
 			}
 		}
+		// By day only what is as pale as snow turns blue. Clothes and faces get a sheen and keep their colour: the scarf says who it is.
+		float least = min(result.r, min(result.g, result.b)), most = max(result.r, max(result.g, result.b));
+		float pale = dim > 0.0 ? 1.0 : smoothstep(0.34, 0.5, least) * smoothstep(0.55, 0.4, 1.0 - least / max(most, 0.001));
+		light *= lerp(0.4, 1.0, pale);
 		// Paint that light falls on, and a little that hangs in the air of the room.
 		float3 paint = result * (1.0 - dim) + (result * 0.86 + 0.05) * light;
 		float lit = saturate(gem.w * 3.0);
 		result = dim > 0.0 ? lerp(result * (1.0 - dim), 1.0 - exp(-1.25 * paint), lit) : 1.0 - (1.0 - saturate(result)) * exp(-1.25 * (result * 0.86 + 0.12) * light);
 		// Snow is near white already, so blue on it has to take the other colours away.
-		if (dim <= 0.0) result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b);
+		if (dim <= 0.0) result *= 1.0 - float3(0.55, 0.22, 0.0) * saturate(light.b) * pale;
 	}
 	if (solid > 0.0)
 	{
