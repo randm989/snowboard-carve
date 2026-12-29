@@ -184,7 +184,7 @@ Works, but no page for players mentions it yet: it stays hidden until every mech
 - The board rides the triangles themselves: `Course::beneath(State)` looks along the board's own up, so a loop or a ceiling needs nothing special. `Ground::apart` says that something isn't the hill, and so keeps no tracks.
 - Whatever asks for a height by x and y alone still gets the hill. Ask `Course::under(point)`, or `Course::spatial()` for whether that matters.
 - `tests/test_meshes.cpp` rides a loop into a tunnel, made by `tests/LoopPiece.h`. `test_meshes write Levels` puts that level and its model where the game finds them: `Ride.bat -level=test-piece`. `tests/stress_meshes.cpp` tries extremes: rails, all surfaces, low roofs, hard landings, broken files, cost.
-- Missing: other riders don't see the pieces, a blast makes no crater in them, coarse models get no warning, and they can't move or vanish.
+- Missing: a blast makes no crater in them, and they can't move or vanish. Other riders keep clear of what they can't ride (`Course::walls`), but don't ride loops.
 
 ## Something every ten seconds
 

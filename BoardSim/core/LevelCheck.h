@@ -226,6 +226,22 @@ private:
         for (const std::string& n : notes) report += "- " + n + "\n";
     }
 
+    // Where the faces along a line turn most at once, and by how many degrees.
+    static std::pair<double, double> kink(const Course& c, const Guide& guide, size_t i) {
+        std::pair<double, double> worst{0, 0};
+        Vec3 was{};
+        for (double at = 0; at < guide.lengthOf(i); at += 0.1) {
+            Vec3 on, along, right, up;
+            guide.frameAt(i, at, on, along, right, up);
+            const Meshes::Hit h = c.models.ray(on + up * 0.5, up * -1.0, 1);
+            const Vec3 n = h.tri >= 0 ? c.models.skin()[size_t(h.tri)].n : Vec3{};
+            if (dot(n, up) < 0.5) continue;  // the edge it starts at
+            if (length(n) > 0.5 && length(was) > 0.5) if (const double turn = std::acos(std::min(1.0, dot(n, was))) * 57.29578; turn > worst.second) worst = {at, turn};
+            was = n;
+        }
+        return worst;
+    }
+
     // What to know about the pieces, and who rode the lines in them.
     static std::string pieces(const OwnLevel& own, const Course& c, const Guide& guide, const std::vector<Who>& all) {
         std::string s;
@@ -235,13 +251,14 @@ private:
             s += "- " + m.file + ": " + std::to_string(m.shape->skin.size()) + " triangles" + (m.shape->closed ? "" : ". It has open edges, so its faces can only be ridden from the side they face") + ".\n";
             for (const std::string& n : m.shape->notes) s += "- " + m.file + ": " + n + ".\n";
         }
-        if (guide.count() == 0) s += "- None of them has a line in it, so the riders steer as if they weren't there. Draw the way through as a line of edges in the model, and they follow it.\n";
+        if (guide.count() == 0) s += "- None of them has a line in it, so the riders only steer round them. Draw the way through as a line of edges in the model, and they follow it.\n";
         for (size_t i = 0; i < guide.count(); ++i) {
             const Vec3 from = guide.pointAt(i, 0, 0);
             int came = 0, over = 0;
             for (const Who& w : all) for (const Run& r : w.runs) if (r.took[i]) { ++came; over += r.took[i] == 2; }
             s += "- The line that starts at x " + whole(from.x) + ", " + whole(guide.lengthOf(i)) + " m long: " + std::to_string(over) + " of the " + std::to_string(came) + " who took it got to its end.\n";
             if (guide.loose(i) >= 0) s += "- That line hangs in the air from " + whole(guide.loose(i)) + " m on. It has to lie on what is ridden.\n";
+            if (const auto [at, turn] = kink(c, guide, i); turn > 30) s += "- " + whole(at) + " m along it the surface turns by " + whole(turn) + " degrees from one face to the next, which can throw a rider. Shorter faces make a curve smooth.\n";
             for (double at = 0; at < guide.lengthOf(i); at += 0.5) {
                 Vec3 on, along, right, up;
                 guide.frameAt(i, at, on, along, right, up);
