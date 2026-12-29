@@ -844,6 +844,12 @@ A new run starts as a quiet blue through the woods. Below the trees the snow sta
 - One of our tests found a sharp crease right across the run, everywhere the waves change sides. It didn't show in the pictures.
 - A wave needs a steep hill under it, about 15 degrees. On less, whoever stops in a trough stays there.
 
+## Moguls under the chairlift (29 December)
+
+**What.** Knuckles, a steep run with two fields of moguls, got a theme: it's the run everybody can see from the lift. The cable now goes right over the bumps, the towers stand among them, and the run bends in an S underneath. The steepness and the moguls didn't change.
+
+**What went wrong.** A tower 6 m from the line sounds like plenty, but riders on moguls use the whole width and kept getting stuck behind it, so each tower now looks for a spot at least 7.5 m away. The chairs first hung low enough to hit a rider's head. And the bend had two jobs: with a gentle one, a rider who just pointed the board straight still got nearly all the way down.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
