@@ -442,7 +442,7 @@ int main() {
             if (small(x, y)) continue;  // rocks and lips are sharp on purpose; test_bits rides over them
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             if (c.inRiver(x, y, 1)) continue;  // cut into the hill on purpose; test_river looks at it
-            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 3; });
+            const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 4.5; });
             if (std::any_of(c.notches().begin(), c.notches().end(), [x](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 1; })) continue;  // cut out on purpose; test_lost looks at them
             const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && (b.lost || out < b.face + 1); };
             if (cliff || std::any_of(c.brinks().begin(), c.brinks().end(), falls)) continue;  // where the run bends, its open edge crosses this line

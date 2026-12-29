@@ -122,7 +122,7 @@ static Told ride(const Pace& way, int at) {
 
 int main(int argc, char**) {
     int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].omens.any()) at = i;
+    for (int i = 0; i < Missions::count(); ++i) if (!missions()[size_t(i)].omens.trips.empty()) at = i;
     CHECK(at >= 0, "there is a mission on which the hill does odd things");
     if (at < 0) return 1;
     const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 30 s", 9, 1455, 30, 8}, {"steady too", 10, 0, 0, 11}, {"flat out", 18, 0, 0, 12}};

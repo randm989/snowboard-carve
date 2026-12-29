@@ -39,6 +39,7 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 | --- | --- | --- |
 | `sidewinder`, after | `heave`: the snow moves. `down`: both have fallen and it lies still again | |
 | `clearing`, amid | `dark`: the light has gone out. `falls`: the snow falls as ever again | `in`: everybody is in the room. `reach`: the player's hand is on what is there. `lift`: it is in the hand. `out`: outside again. `thaw`: the snow starts to move |
+| `off-the-mountain`, after | `in`: everybody stands there. `on=spot` is where the tracks stop | |
 | `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
 | `good-riddance`, after | `in`: the two have stopped with the others. `lit`: the light is on | `glow`: it comes on in player 1's jacket |
 
