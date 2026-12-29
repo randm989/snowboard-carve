@@ -4,8 +4,11 @@
 //   test_outing talk     and where everybody is, every 15 s
 #include "../core/Missions.h"
 #include "../core/Pilot.h"
+#include "../core/StandIn.h"
+#include <map>
 #include <cstdio>
 #include <memory>
+#include <set>
 #include <thread>
 #include <vector>
 using namespace board;
@@ -14,11 +17,15 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok_ = (c); if (!ok_) ++failed; std::printf("%s  ", ok_ ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120;
 
-struct Pace { const char* name; double speed, stopAt, stopFor; unsigned seed; };
+// `level`: somebody who does what the teacher says, with that much to do. -1 is somebody who rides past all of it.
+struct Pace { const char* name; double speed, stopAt, stopFor; unsigned seed; int level = -1; bool goofy = false; };
 struct Told {
     bool ended = false, passed = false, failed = false, rose = false, still = false, mateFell = false, iFell = false, glanced = false, early = false;
     double time = 0, ahead = 0, behind = 0, alone = 0, off = 0, apart = 0;
-    int waited = 0, stood = 0, falls = 0;
+    int waited = 0, stood = 0, falls = 0, taughtFalls = 0;
+    std::map<std::string, double> began;  // where each move came up, m down the run
+    std::set<std::string> done;           // and what was learned
+    double slow = 0, longest = 0;
 };
 
 static Told ride(const Pace& way, int at, bool talk) {
@@ -30,6 +37,10 @@ static Told ride(const Pace& way, int at, bool talk) {
     BoardSim me;
     Snow snow;
     std::unique_ptr<Pilot> pilot;
+    std::unique_ptr<StandIn> hand;
+    StickLean stick;
+    const int level = way.level < 0 ? int(Helper::Expert) : way.level;
+    m.school.level = level; m.school.goofy = way.goofy; m.school.stick = &stick;
     const auto put = [&] {
         const LessonStart from = m.start();
         const Ground g = c.sample(from.x, from.y);
@@ -40,6 +51,9 @@ static Told ride(const Pace& way, int at, bool talk) {
         PilotOptions o;
         o.speed = way.speed;
         pilot = std::make_unique<Pilot>(c, skills::intermediate, way.seed, o);
+        StandIn::Way does;
+        does.level = level; does.seed = way.seed; does.speed = way.speed; does.goofy = way.goofy;
+        if (way.level >= 0) hand = std::make_unique<StandIn>(c, does);
     };
     put();
     for (int i = 0; i < 240; ++i) m.update(me.s, riders, c, DT);
@@ -47,15 +61,25 @@ static Told ride(const Pace& way, int at, bool talk) {
     put();  // a restart, soon after the start
     CHECK(waited > 1 && m.view().time == 0, "a restart after %.1f s starts the clock over, and with it what they tell", waited);
     bool last = false;
-    double stood = 0, after = 0, say = 0;
+    double stood = 0, after = 0, say = 0, slowFor = 0;
     for (double t = 0; t < 900 && after < 6; t += DT) {
         if (m.moves()) { put(); last = true; told.time = t; }
         pilot->halt = way.stopFor > 0 && me.s.pos.x > way.stopAt && stood < way.stopFor;
         if (pilot->halt) stood += DT;
-        const Input in = m.plays() ? m.play(me.s, c, DT) : (*pilot)(me.s, DT);
-        m.prepare(me.tune, me.s);
         const Ground g = c.beneath(me.s.pos);
-        me.step(in, g, c, DT);
+        const std::string key = m.school.key();
+        if (!key.empty() && !told.began.count(key)) told.began[key] = me.s.pos.x;
+        if (*m.school.said() && key.empty()) told.done.insert(m.school.said());
+        const double slow = m.slow();
+        slowFor = slow < 0.5 ? slowFor + DT : 0;
+        told.longest = std::max(told.longest, slowFor);
+        told.slow += slow < 0.5 ? DT : 0;
+        me.tune.assist = Helper::assistOf(level);
+        const Input in = m.plays() ? m.play(me.s, c, DT) : hand ? hand->ride(me.s, g, me.tune, DT, &m) : (*pilot)(me.s, DT);
+        m.prepare(me.tune, me.s);
+        const bool stood_ = me.s.fall == Fall::None;
+        me.step(in, g, c, slow * DT);
+        if (stood_ && me.s.fall != Fall::None) { if (talk) std::printf("      %s falls (%d) at %.0f in '%s'\n", way.name, int(me.s.fall), me.s.pos.x, key.c_str()); told.taughtFalls += !key.empty(); }
         riders.step(me.s, me.tune, g, snow, DT);
         if (!last && me.s.fall != Fall::None && length(me.s.vel) < 0.3) {
             const Ground up = c.sample(me.s.pos.x, me.s.pos.y);
@@ -142,7 +166,9 @@ int main(int argc, char**) {
     for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing && !missions()[size_t(i)].finds) at = i;
     CHECK(at >= 0, "there is a run that is taken together");
     if (at < 0) return 1;
-    const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1500, 40, 8}};
+    const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1500, 40, 8},
+        {"beginner", 8, 0, 0, 9, Helper::Beginner}, {"medium", 8, 0, 0, 10, Helper::Medium}, {"expert", 8, 0, 0, 11, Helper::Expert},
+        {"beginner goofy", 10, 0, 0, 12, Helper::Beginner, true}, {"medium goofy", 10, 0, 0, 13, Helper::Medium, true}, {"expert goofy", 10, 0, 0, 14, Helper::Expert, true}};
     std::vector<Told> all(ways.size());
     std::vector<std::thread> riding;
     for (size_t i = 0; i < ways.size(); ++i) riding.emplace_back([&, i] { all[i] = ride(ways[i], at, argc > 1); });
@@ -151,6 +177,17 @@ int main(int argc, char**) {
         const Told& t = all[i];
         const char* n = ways[i].name;
         std::printf("--- %s: %.0f s, group %.0f m ahead and %.0f m behind at most, waited %d times, %d falls\n", n, t.time, t.ahead, t.behind, t.waited, t.falls);
+        std::string where;
+        for (const auto& [key, x] : t.began) where += " " + key + " " + std::to_string(int(x));
+        std::printf("      taught:%s; learned:", where.c_str());
+        for (const std::string& d : t.done) std::printf(" %s", d.c_str());
+        std::printf("; %.0f s slowed, %.1f s at most, %d falls in it\n", t.slow, t.longest, t.taughtFalls);
+        CHECK(t.longest < 11, "%s: nobody is slowed for long (%.1f s)", n, t.longest);
+        if (ways[i].level >= 0) {
+            CHECK(t.done.count("hopped") && !t.taughtFalls, "%s: learns to hop, and falls over nothing that is taught", n);
+            const bool leans = ways[i].level >= Helper::Medium;
+            CHECK(leans == (t.done.count("flicked") > 0) && leans == (t.done.count("floated") > 0), "%s: %s", n, leans ? "and the quick turn, and to sit back in deep snow" : "and is asked for no more than a beginner has");
+        }
         CHECK(t.ended && !t.failed, "%s: comes to the last scene, and nothing can be lost", n);
         CHECK(t.alone < 0.12 * t.time, "%s: hardly ever alone (%.0f s with nobody within 60 m)", n, t.alone);
         CHECK(t.ahead < 200, "%s: nobody gets away (%.0f m)", n, t.ahead);

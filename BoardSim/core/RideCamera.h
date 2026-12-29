@@ -116,7 +116,8 @@ public:
 
     // Once a picture. `pos` is the board as drawn, which may lie between two steps of the ride, and
     // `body` how far a fallen rider lies from it.
-    void update(const State& s, const Vec3& pos, const Vec3& body, const Course& course, double dt) {
+    void update(const State& s, const Vec3& board, const Vec3& body, const Course& course, double dt) {
+        const Vec3 pos = board - s.swung;  // in a flip the board goes round the rider, and the view stays with the rider
         if (style != style_) { wasEye_ = eye - pos; wasTarget_ = target - pos; wasFov_ = fov; wasRoll_ = roll; blend_ = 0; style_ = style; }
         // A rider who starts to get up is put where the body lies. The body has not moved, so neither does the view.
         if (s.rising) { asideX_.at -= pos.x - from_.x; asideY_.at -= pos.y - from_.y; }

@@ -697,6 +697,9 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 - Real wide boards differ by a centimetre or two. Put in as it is, nobody would feel that. The time from edge to edge was made to grow much faster than the width.
 - The soft board was meant to forgive a wrong edge, and the first measurement said it hardly did. What helps is how far the edge slides before it digs in, so that and the bite now both follow from how easily the board twists. It is still only about a tenth more forgiving.
+- All four looked exactly the same. The designer tried them and could feel the difference but not see it. We had listed that as unfinished and shipped it anyway, and it was the first thing noticed.
+
+**Telling them apart.** The soft board is pale with drops of ink, the stiff one black with a stripe from end to end, and the wide one has bare ends with a dark band. The wide one is also longer and wider, by exactly as much as its ride says. All of it is painted in the shader, so there is still one model. Friends see which board you're on.
 
 ## Practicing one spot (28 December)
 
@@ -769,13 +772,14 @@ The first try in the real game found another one. A rider who slipped off a rail
 
 **What.** The designer likes groomed runs best when they are narrow, turn a lot and are full of small obstacles, and asked to cull the straightest ones. Three went: Falling Leaf, Long Carve and Cat Track. Two came. The Mine Road is a green run laid out like a mountain road, shallow, with eight hairpins and little kickers all along its uphill side. Ricochet is a narrow blue run that never keeps one direction for more than about 180 metres. Both borrow their steepness and shape from real runs, measured from open maps and elevation data. Two wide old runs got narrower, and the straightest groomed run on the big mountain now swings back and forth.
 
-**How it was chosen.** For every run we measured the longest straight line that never leaves it, as a share of the run. The old ones came to 93, 43 and 38%, the new ones to 11 and 13%.
+**How it was chosen.** For every run we measured the longest straight line that never leaves it, as a share of the run. The old ones came to 93, 43 and 38%, the new ones to 13 and 12%.
 
 **What went wrong**
 
 - The first hairpins threw most scripted riders into the trees. Real mountain roads ease off before a hairpin, so ours do now, with a wider bend and a wall of snow on the outside.
 - Deleting the straight run on the big mountain looked easy, until a test said that four hidden places were then up to 770 metres from any run. It had to stay and learn to wind instead.
 - The first winding version of it crossed the hillside so flat that riders stopped, 11 times in one ride. The path finder now pays a lot more for flat stretches.
+- Ricochet first came out at 9 degrees, no steeper than an easy run, because every steeper version threw riders into the trees. Softer bends, a steep stretch between each and easing off before the next made 11.5 work. Then half the crashes turned out to be into the legs of two wooden arches put there for looks.
 
 ## Kickers that kick (28 December, night)
 
@@ -786,6 +790,14 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The tunnel's kicker had never thrown anybody. Its top was rounded off, so at the very end it was level, and measured rides showed no air at all. Every test passed, because the tests only asked whether people got through.
 - A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
 - On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
+
+## Leaning in a spin, and flips (28 December, night)
+
+**What.** The designer said it was too hard to correct the pitch while spinning, and wanted to wind up front flips and backflips like spins, without a flat spin turning into a rodeo by accident.
+
+**How.** Leaning in the air now tips the rider the way the stick points on the screen. A flip is wound up by pushing the stick all the way up or down while the jump button is held. In the air, leaning with the flip curls the body up and speeds it along, and leaning against it stretches the body out and slows it down. That is how a flip gets landed.
+
+**What went wrong.** The complaint was more right than it sounded. A lean used to turn round with the board, so in a full spin, leaning forward for a whole second tipped the rider by exactly 0 degrees: every bit of it was undone half a turn later. And a flip has to go round the middle of the body. Turned about the board, as small corrections were until now, the rider would have been swung through the air on the end of it. Doing it right moves the board up and down by a metre and a half, so the camera has to be told to follow the rider.
 
 ## Being worked on
 

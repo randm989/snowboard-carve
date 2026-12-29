@@ -107,10 +107,43 @@ static void inTracks() {
     m.s.pos.z = -1200;
     m.s.rut = 0.12;
     CHECK(std::fabs(Moment::unpack(m.pack().data()).s.pos.z + 1200) < 0.006, "also far down a big mountain");
+    bool kept = true;
+    for (int board = 0; board < Boards::Count; ++board)
+        for (double y : {-2900.0, -0.004, 0.0, 41.27, 2900.0}) {
+            m.s.board = board; m.s.pos.y = y;
+            const State back = Moment::unpack(m.pack().data()).s;
+            kept = kept && back.board == board && std::fabs(back.pos.y - y) < 0.006;
+        }
+    CHECK(kept, "which board they ride comes across, on either side of the hill");
+    static_assert(Boards::Count <= 4, "a fifth board needs more room in Moment");
+    m.s.board = 0; m.s.pos.y = -41.27;
+    const Moment::Bytes b = m.pack();
+    CHECK((b[7] | b[8] << 8 | b[9] << 16) == (-4127 & 0xffffff), "and a ride from before there were any reads as the first board");
+}
+
+// A flip, told in packets: upside down it stays upside down, and between two packets it turns the short way.
+static void inFlips() {
+    double worst = 0, between = 0;
+    const auto at = [](double turned, double yaw, uint32_t tick) {
+        Moment m; m.tick = tick; m.s.airborne = true; m.s.pos = {120, -35.5, 8}; m.s.vel = {12, 0, 1};
+        const Vec3 ahead{std::cos(yaw), std::sin(yaw), 0}, up{0, 0, 1};
+        m.s.up = up * std::cos(turned) + ahead * std::sin(turned); m.s.heading = ahead * std::cos(turned) - up * std::sin(turned);
+        return m;
+    };
+    const auto off = [](const State& a, const State& b) { return std::max(std::acos(std::min(1.0, dot(a.up, b.up))), std::acos(std::min(1.0, dot(a.heading, b.heading)))) * 57.3; };
+    bool there = true;
+    for (int i = 0; i < 72; ++i) {
+        const Moment one = at(i * 0.0873, 0.4, 0), two = at(i * 0.0873 + 0.35, 0.4, 8), half = at(i * 0.0873 + 0.175, 0.4, 4);
+        const Moment a = Moment::unpack(one.pack().data()), b = Moment::unpack(two.pack().data());
+        worst = std::max(worst, off(a.s, one.s)); between = std::max(between, off(Moment::between(a, b, 4).s, half.s));
+        there = there && std::fabs(a.s.pos.y + 35.5) < 0.01;
+    }
+    CHECK(worst < 13 && between < 13 && there, "a friend's flip is drawn within %.0f degrees, and %.0f between packets", worst, between);
 }
 
 int main() {
     inTracks();
+    inFlips();
     FILE* f = std::fopen("BoardSim/data/mountain.bin", "rb");
     file.resize(1 << 25);
     file.resize(f ? std::fread(file.data(), 1, file.size(), f) : 0);

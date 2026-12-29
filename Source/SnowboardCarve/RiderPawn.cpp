@@ -1629,7 +1629,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 
 	// Everything from edge angle to fall is in the pose. The snow only decides how deep it all sits.
 	Figure->SetRelativeLocation(FVector(0.0, 0.0, -Course->GetSnow()->GetSink() * ToCentimetres));
-	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), GetScarf());
+	Course->GetScenery()->ShadeRider(Figure, FVector(Sim.s.pos.x, Sim.s.pos.y, Sim.s.pos.z), GetScarf(), Sim.s.board);
 	TOptional<FTimedWork> Timed(InPlace, EWork::Pose);
 	Animator.goofy = Ui.settings.goofy;
 	const bool bOnes = IsReplay() ? !Shoot->Script.twos : Ui.ones(Missions->view()); // a film says so itself
@@ -1659,7 +1659,10 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	{
 		const rider::BonePose& Bone = Animator.pose[Index];
 		const FQuat Turn = FQuat(Bone.turn.x, Bone.turn.y, Bone.turn.z, Bone.turn.w).GetNormalized(); // Unreal closes the game over one that is not
-		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres), EBoneSpaces::ComponentSpace);
+		// A longer or wider board is the same model, stretched. Its bones stand along the axes at rest, whichever way each of them points.
+		const board::Vec3 Size = Animator.stretch(Index);
+		const FVector Stretch = Rest[Index].UnrotateVector(FVector(Size.x, Size.y, Size.z)).GetAbs();
+		Figure->SetBoneTransformByName(rider::bones[Index].name, FTransform(Turn * Rest[Index], ToUnreal(Bone.pos) * ToCentimetres, Size.x == 1.0 && Size.y == 1.0 ? FVector::OneVector : Stretch), EBoneSpaces::ComponentSpace);
 	}
 
 	Timed.Reset();

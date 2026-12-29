@@ -4,6 +4,7 @@
 #include "../core/Courses.h"
 #include "../core/GameUi.h"
 #include "../core/RiderPose.h"
+#include "../core/StickLean.h"
 #include "rides.h"
 #include <cstdio>
 using namespace board;
@@ -181,6 +182,77 @@ int main() {
     CHECK(step(ui::Cross, ui::Cross).restart && !menu.jumping(), "but a press after it does");
 
     std::printf(failed ? "\n%d FAILED\n" : "\nall passed\n", failed);
+    {   // Flips, off a lip onto a steeper landing, through the stick as a player holds it.
+        struct Flip { double air = 0, flipped = 0, spun = 0, tilt = 0, jolt = 0; bool sound = true, landed = false; Fall fall = Fall::None; };
+        const double before = 0.15, below = 0.6;
+        const auto tilted = [](double a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
+        // `wind` is the stick while the button is held, right and up. In the air it is let go, unless `aims`: then it hurries
+        // the flip along or holds it back to be round by the landing, which starts `drop` under the lip.
+        const auto flip = [&](double drop, double right, double up, bool aims, double back = 1) {
+            const Vec3 down{std::cos(before), 0, -std::sin(before)}, to = tilted(below);
+            const double lip = 14.8, edge = -std::tan(before) * lip - drop;
+            BoardSim b; b.tune.flipBack = back;
+            b.reset({}, down, 14);
+            StickLean stick; stick.reset(down); rider::Animator body; Flip f;
+            Vec3 middle;
+            int after = 0;
+            for (int i = 0; i < 120 * 6 && b.s.fall == Fall::None && after < 120; ++i) {
+                Input hand; hand.jump = i >= 24 && i < 84;
+                if (hand.jump) hand.lean = right, hand.fore = up;
+                else if (aims && b.s.airborne && b.s.airTime > 0.2) {
+                    const double height = dot(b.s.pos + b.s.up * b.tune.flipAbout - to * b.tune.flipAbout - Vec3{lip, 0, edge}, to), sinks = -dot(b.s.vel, to), pull = 9.81 * 1.5625 * std::cos(below);
+                    const double left = (-sinks + std::sqrt(sinks * sinks + 2 * pull * std::max(0.0, height))) / pull;
+                    const double way = up * back > 0 ? -1 : 1, whole = 6.2832 + way * (below - before);
+                    hand.fore = way * std::max(-1.0, std::min(1.0, ((whole - b.s.flipped) / std::max(0.05, left) - 5) / 2.5));
+                }
+                const Input in = stick.aim(hand, b.s, 0.185, DT);
+                const bool past = b.s.pos.x > lip, was = b.s.airborne;
+                Ground g; g.normal = past ? to : tilted(before);
+                g.point = {b.s.pos.x, b.s.pos.y, past ? edge - std::tan(below) * (b.s.pos.x - lip) : -std::tan(before) * b.s.pos.x};
+                const Vec3 stood = b.s.up;
+                b.step(in, g, DT);
+                if (i % 2) { body.update(b.s, in, b.tune, 2 * DT); for (const auto& bone : body.pose) f.sound = f.sound && std::isfinite(length(bone.pos)) && length(bone.pos) < 3; }
+                if (b.s.flips()) {
+                    const Vec3 now = b.s.pos + b.s.up * b.tune.flipAbout;
+                    if (was && b.s.airTime > 0.05) f.jolt = std::max(f.jolt, length((now - middle) * (1 / DT) - b.s.vel));
+                    middle = now;
+                }
+                if (b.s.airborne && !f.landed) f.air = b.s.airTime, f.flipped = b.s.flipped * degrees, f.spun = b.s.spun * degrees;
+                if (was && !b.s.airborne && b.s.airTime > 0.3) f.landed = true, f.tilt = std::acos(std::min(1.0, dot(stood, to))) * degrees;
+                after += f.landed;
+            }
+            f.fall = b.s.fall;
+            return f;
+        };
+        for (double up : {1.0, -1.0}) {
+            const char* name = up > 0 ? "a backflip, wound up with the stick away," : "a front flip, wound up with the stick back,";
+            int lands = 0, all = 0; double least = 9, most = 0, tilt = 0, jolt = 0; bool sound = true;
+            for (double drop : {0.5, 1.0, 1.5, 2.0, 2.5, 3.0}) { const Flip f = flip(drop, 0, up, true); ++all; lands += f.landed && f.fall == Fall::None; least = std::min(least, f.air); most = std::max(most, f.air); tilt = std::max(tilt, f.tilt); jolt = std::max(jolt, f.jolt); sound = sound && f.sound && std::fabs(f.spun) < 2; }
+            CHECK(lands == all && sound, "%s lands %d of %d with %.1f to %.1f s of air, steered by leaning, within %.0f degrees, and never turns to the side", name, lands, all, least, most, tilt);
+            CHECK(jolt < 0.1, "      and the middle of the body flies as if nothing turned");
+            const Flip free = flip(3, 0, up, false);
+            CHECK(free.fall != Fall::None && free.flipped > 440, "      wound up all the way with nothing done about it, that is too much for %.1f s: %.0f degrees", free.air, free.flipped);
+        }
+        const Flip turned = flip(1, 0, 1, true, -1);
+        CHECK(turned.landed && turned.fall == Fall::None && turned.flipped > 370, "switched, it goes the way the stick was pushed");
+        for (const auto& [right, up] : {std::pair{1.0, 0.0}, {1.0, 0.4}, {0.9, 0.55}, {0.0, 0.6}}) { const Flip f = flip(1, right, up, false); CHECK(f.flipped == 0 && (std::fabs(f.spun) > 300) == (right > 0), "stick at %.2f to the side and %.2f up: no flip, %.0f degrees of spin", right, up, f.spun); }
+        { const Flip f = flip(1, 0.4, 0.9, true); CHECK(f.fall == Fall::None && f.flipped > 300 && std::fabs(f.spun) < 2, "a flip with a stray 0.4 to the side doesn't spin"); }
+        { const Flip f = flip(1, 0.8, 0.8, true); CHECK(f.flipped > 300 && std::fabs(f.spun) > 300, "into the corner it is both"); }
+    }
+    {   // Leaning in the air is a way on the screen, however fast the rider spins.
+        double fore[3], aside[3];
+        for (int k = 0; k < 3; ++k) {
+            BoardSim b; b.reset({}, {1, 0, 0}, 12); StickLean stick; stick.reset({1, 0, 0});
+            while (b.s.pos.x < 40 && !(b.s.airborne && b.s.airTime > 1)) {
+                Input hand; hand.jump = b.s.pos.x > 2 && b.s.pos.x < 8;
+                if (hand.jump) hand.lean = 0.5 * k; else if (b.s.airborne) hand.fore = 1;
+                Ground g; g.point = {b.s.pos.x, b.s.pos.y, b.s.pos.x > 8.5 ? -40.0 : 0.0};
+                b.step(stick.aim(hand, b.s, 0.185, DT), g, DT);
+            }
+            fore[k] = std::atan2(b.s.up.x, b.s.up.z) * degrees; aside[k] = std::asin(b.s.up.y) * degrees;
+        }
+        CHECK(fore[0] > 20 && std::fabs(fore[1] - fore[0]) < 2 && std::fabs(fore[2] - fore[0]) < 2 && std::fabs(aside[2]) < 2, "leaning forward for a second tips them %.0f degrees forward, %.0f in a slow spin and %.0f in a fast one, and %.0f to the side", fore[0], fore[1], fore[2], aside[2]);
+    }
     {   // Moving in the air.
         const auto leans = [](double fore) { return [fore](const State&) { Input in; in.fore = fore; return in; }; };
         const Kick old = kick(14, false, leans(0.4)), still = kick(14, true, leans(0)), slight = kick(14, true, leans(0.4)), back = kick(14, true, leans(-1));

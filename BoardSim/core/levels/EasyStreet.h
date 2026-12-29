@@ -16,11 +16,11 @@ inline Layout easyStreet() {
     l.side = 40;
     const auto x = [&](double along) { return road.x(along); };
     const double lip = x(392);
-    l.pitch = {{0, 8}, {x(60), 9.5}, {x(240), 9}, {lip - 40, 11}, {lip - 9, 13}, {lip + 2, 20}, {lip + 22, 18}, {lip + 62, 10.5}, {x(540), 10}, {x(650), 14}, {x(750), 10.5}, {x(1100), 11}, {x(1190), 9.5}, {x(1430), 9.5}, {x(1495), 11.5}, {x(1625), 11.5}, {x(1710), 9}, {x(1800), 9.5}, {x(1840), 10}, {x(1890), 8.5}, {x(1950), 10}, {x(2110), 10.5},
-               {x(2160), 14.5}, {x(2260), 17}, {x(2360), 16}, {x(2430), 10}, {x(2480), 9}, {l.length, 6.5}};
+    l.pitch = {{0, 8}, {x(60), 9.5}, {x(240), 9}, {lip - 40, 11}, {lip - 9, 13}, {lip + 2, 20}, {lip + 22, 18}, {lip + 62, 10.5}, {x(540), 10}, {x(650), 14}, {x(750), 10.5}, {x(1100), 11}, {x(1190), 9.5}, {x(1430), 9.5}, {x(1495), 11.5}, {x(1625), 11.5}, {x(1700), 8}, {x(1738), 8.5}, {x(1765), 11.8}, {x(1812), 11.5}, {x(1842), 8.5}, {x(1890), 8.5}, {x(1950), 10}, {x(2110), 10.5},
+               {x(2160), 14.5}, {x(2260), 16}, {x(2360), 14.5}, {x(2430), 10}, {x(2480), 9}, {l.length, 6.5}};
     std::vector<Curve::Key> half, left, right;
-    const Curve wide{{x(0), 13}, {x(60), 7.6}, {x(690), 7.6}, {x(750), 9.5}, {x(1090), 9.5}, {x(1160), 7.6}, {x(1430), 7.6}, {x(1495), 11}, {x(1635), 11}, {x(1680), 8}, {x(1770), 8}, {x(1815), 14.5}, {x(1842), 14.5}, {x(1872), 10.5}, {x(1925), 8.2}, {x(2110), 8.2},
-                     {x(2160), 8.5}, {x(2480), 8}, {x(2550), 14}};
+    const Curve wide{{x(0), 13}, {x(60), 7.6}, {x(690), 7.6}, {x(750), 9.5}, {x(1090), 9.5}, {x(1150), 10}, {x(1370), 10}, {x(1430), 8}, {x(1495), 11}, {x(1635), 11}, {x(1680), 8}, {x(1770), 8}, {x(1815), 14.5}, {x(1842), 14.5}, {x(1872), 10.5}, {x(1925), 9.6}, {x(2110), 9.2},
+                     {x(2160), 11.5}, {x(2400), 11.5}, {x(2480), 8}, {x(2550), 14}};
     for (double s = 0; s <= road.length(); s += 6) {
         if (!half.empty() && x(s) < half.back().x + 0.5) continue;
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
@@ -37,31 +37,30 @@ inline Layout easyStreet() {
     l.beside = surfaces::medium;
     l.sections = {{0, "Easy Street", "One long blue, all the way down."}};
 
-    const auto tree = [&](double s, double side, double shake, double folds) { l.snaps.push_back({x(s), side * (wide(x(s)) + 0.8), -side, shake, folds}); };
-    tree(1182, 1, 1.0, 0.32);
+    const auto tree = [&](double s, double side, double shake, double folds, double back = 0.8) { l.snaps.push_back({x(s), side * (wide(x(s)) + back), -side, shake, folds}); };
+    tree(1182, 1, 1.0, 0.32, 3.0);
     tree(1324, -1, 0.9, 0.30);
     tree(1356, 1, 0.9, 0.28);
     l.waves(x(1505), 5, 24, 1.15, 85);
     l.hollow(x(1842), x(2130));
     // The first gap of the campaign, small, at the end of a straight and down a short steep pitch, so an ordinary speed is enough.
-    l.flowJump(lip, 0, 13, {10.5, 1.4, 0.48, 0.45, 3});
-    l.notches = {{lip + 0.5, 2.3, 14, 6}};
+    l.flowJump(lip, 0, 13, {10.5, 1.2, 0.45, 0.42, 3});
+    l.notches = {{lip + 0.5, 2.0, 14, 6}};
     // What the roof of it stands on.
     const auto pillar = [&](double s, double off, double r) { l.features.push_back({Feature::Boulder, x(s) - r, x(s) + r, off - r, off + r, 5, surfaces::rock}); l.features.back().drawn = false; };
-    pillar(1950, -3.4, 0.9);
-    pillar(1988, 3.2, 0.8);
-    pillar(2032, 4.0, 0.8);
-    pillar(2062, -3.6, 0.9);
-    pillar(2100, 0.4, 0.8);
+    pillar(1950, -5.6, 0.9);
+    pillar(2005, 6.1, 0.8);
+    pillar(2070, -5.2, 0.9);
+    pillar(2106, 5.6, 0.8);
 
     l.wander(road.line, 0.8, 1, 1);
     const BitMix of{1, 1.2, 2.2, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4};
     l.breakUp(25, lip - 45, 25, 14, of);
-    l.breakUp(lip + 60, x(730), 25, 9, of);
+    l.breakUp(lip + 60, x(730), 25, 10, of);
     l.breakUp(x(730), x(1090), 48, 3, {0.6, 0.8, 0.8, 0, 0.6, 0.8, 0.8, 0, 0.7, 0.4, 0.4, 0.4, 0.4, 0.4});  // room for the others to come to grief on their own
     l.breakUp(x(1120), x(1455), 34, 8, of);
     l.breakUp(x(1645), x(1800), 30, 5, of);
-    l.breakUp(x(2260), l.length - 40, 28, 12, of);
+    l.breakUp(x(2260), l.length - 40, 28, 11, of);
     return l;
 }
 
