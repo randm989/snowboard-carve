@@ -1139,7 +1139,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && (m->setback == board::Setback::Gap ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->setback == board::Setback::Gap || m->setback == board::Setback::Dropped ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -1195,6 +1195,7 @@ private:
                    : "[W] [A] [S] [D] move    [Up] [Down] speed    [Left] [Right] aim    [Enter] drop in    [Escape] back", c_.width / 2, 680, 18, c_.width - 90, rise(since_, 0, 0.25));
     }
 
+    static constexpr double quiet = 2.2;  // s in which nobody has a word for what has just happened
     // Scenes on the way and at the end. True when one has just taken the screen.
     bool runScenes(const board::MissionView& m, const board::State& s, double dt) {
         const bool over = m.passed || m.failed;
@@ -1215,7 +1216,7 @@ private:
                 for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); say(one); }
             }
             for (const board::Scene& one : board::scenes().all)
-                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.odd >= 0 ? size_t(one.odd) < m.odd.size() && m.odd[size_t(one.odd)] >= quiet : one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
             if (seam()) shareTalk();
             radio_.update(dt);
             return false;

@@ -69,7 +69,7 @@ struct Mission {
     // A class (School.h): everybody rides down as often as it takes until the player and whoever Learns know it all, and meets
     // at the bottom. Nothing below has to be set for that.
     bool school = false;
-    double lift = 0;              // begins in a chair, this many metres before the top, beside whoever Learns
+    double lift = 0;              // begins in a chair, this many metres before the top, beside whoever Learns. On an outing the others are in the next ones
     bool story = false;           // part of the campaign
     int ones = 0;                 // how people move: 0 as the player has it in Settings, 1 everybody on ones, 2 everybody on twos
 
@@ -82,6 +82,25 @@ struct Mission {
     // An outing that finds the cabin of its course: the ride stops there for its scene amid (AtCabin.h) and goes on from there,
     // without whoever Teaches, who got away from them in the trees and waits at the end.
     bool finds = false;
+    // An outing on which the hill does odd things, one after another. First the snow heaves up under one of the cast, for a second, and
+    // throws them. Later player 1's jacket lights up, and every time it does the run is about to change: where its trees fold, its
+    // waves rise and its cavern opens is read from its Layout. At the end everybody stands together, as after an avalanche.
+    struct Omens {
+        struct Trip { double at; int who; };  // m down the run, and which of the cast
+        std::vector<Trip> trips;
+        bool glows = false;   // the light in the jacket before everything in the level that changes: see lightUp in Missions.h. With trips it always does
+        bool any() const { return glows || !trips.empty(); }
+    } omens;
+    // On an outing: a hole that isn't cleared, or a fall while the land holds them on end or upside down, and it starts again from the top.
+    bool deadly = false;
+    // These of the cast turn up on the land overhead, at `overTo`, m down the run, when the player gets to `overAt`, and ride there.
+    double overAt = 0, overTo = 0;
+    std::vector<int> over;
+    // An outing that ends where it began: everybody stands at the top again in fresh snow, and the tracks they made when they set off
+    // go down from there and stop here, m down the run. 0 is an ordinary end at the bottom.
+    double loops = 0;
+    // What happens there, in order, for `scene during odd=<word>`: a word for each trip, then the first light, the trees, the waves, the way down, and out again.
+    std::vector<const char*> odd;
     // What its live scenes can ask of it, with a line `act <word>`, and what they can wait for, with `wait <word>`: the first of
     // `cues` is MissionView::cue at 1, and so on. Whatever carries them out is in Missions.h.
     std::vector<const char*> acts, cues;

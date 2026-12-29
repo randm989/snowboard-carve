@@ -88,6 +88,7 @@ private:
     }
     // How far a path has closed over the rider, looking some way ahead and back, so that the mouth is heard coming.
     static double roofed(const Course& c, const Vec3& at) {
+        if (c.cavern().any()) return c.inside(at);
         if (c.paths.empty()) return 0;
         const Paths::Spot on = c.paths.nearest(at);
         if (on.path < 0) return 0;

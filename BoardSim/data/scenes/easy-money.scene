@@ -1,0 +1,175 @@
+# The way home, the same day as Losing Walt. Every line is a placeholder until there is a script.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# They are happy about it until the hill starts. Whatever is strange the player sees first, and `odd=` leaves it a moment of quiet.
+# While they ride nobody says a word about the light. They only work it out at the bottom, and decide nothing.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
+# On the way up, over the ride.
+scene during lesson=chair
+Rook (grin): So I made a call. We've got a buyer.
+Isa: You called somebody? From the lift line?
+Rook: I said I've got something blue. The guy says, how blue. I said, sir.
+Isa (happy): And? How much?
+Rook (grin): He got really quiet. That's how you know.
+Isa (happy): I'm getting a truck. Red. Heated seats.
+Rook: New boards for everybody. I said it, and I meant it.
+Pip (happy): Mine's a rental! I'd get to keep one?
+Bram: I could use a helmet that fits.
+Isa: Dream bigger, Bram.
+Bram (happy): Two helmets.
+Pip: Isn't Walt coming?
+Rook: Patrol grabbed him to help close up. We've got the front way to ourselves.
+Bram (worried): So when do we tell him?
+Rook (grin): When he's sitting in my truck.
+Isa (annoyed): My truck.
+
+scene before
+fade in over=0.8
+shot on=Rook ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
+move over=7 around=140 away=8.5
+title Easy Money
+wait 4
+shot on=Rook around=15 up=2 away=3.6 y=0.05
+Rook (grin): One long blue, all the way to the parking lot. Then we get paid.
+shot on=Isa around=-15 up=2 away=3.6 y=0.05
+Isa (happy): Last one down rides in the back of the truck.
+shot on=Bram around=15 up=2 away=3.6 y=0.05
+Bram: There isn't a truck yet.
+shot on=Rook around=15 up=2 away=3.6 y=0.05
+pose Rook is=points look=rider
+Rook: You two still have it? Good. Zip up. And nobody fall on it.
+shot around=150 up=7 away=5 y=0.1
+move over=5 around=135 away=4.4
+pose Rook is=thumbs look=rider
+Rook (grin): Let's go get rich.
+
+# On the way, by how far down they are.
+scene during at=80
+Isa (happy): Easy Street! Best name on the mountain!
+Rook (grin): It's a sign!
+Bram: It's literally a sign.
+
+scene during at=205
+Pip: Is a truck a lot more than a snowboard?
+Isa: A little more, Pip.
+
+scene during at=325
+Rook: New boots, too. New everything.
+Bram: What about rent?
+Rook (grin): New rent.
+
+# The snow comes up under one of them, and lies flat again before anybody gets there.
+scene during odd=rook
+Isa (happy): Smooth, Rook!
+Rook (annoyed): The snow came up! It came up at me!
+Isa: That's called falling.
+
+scene during odd=isa
+Rook (grin): That's called falling, Isa!
+Isa (annoyed): No. Nope. That was flat, and then it wasn't.
+
+scene during odd=pip
+Pip (worried): Something pushed me! From underneath!
+Bram (worried): Snow doesn't do that. That's not a thing snow does.
+Rook: Okay, so that's not normal.
+Isa (annoyed): None of that was normal. Everybody stay close.
+
+# The light comes on for the first time after this. Nobody says anything about it.
+scene during odd=trees
+Pip (worried): Trees can bend, right?
+Bram (worried): Not like that, Pip!
+
+scene during odd=waves
+Rook (annoyed): This part's flat! It's always been flat!
+Isa: Bend your knees and keep going!
+
+scene during odd=under
+Pip (worried): Are we inside the hill?
+Isa: Don't stop! Find some daylight and ride at it!
+Bram (worried): I would like to be outside the hill!
+
+scene during odd=out
+Rook: Is everybody out? Count!
+Bram (worried): Six! I've got six!
+Isa: Straight down. Nobody stops till the bottom.
+
+# When the player goes down.
+scene during fell=1
+Isa: You okay? Is it okay?
+
+scene during fell=3
+Rook (annoyed): Careful! That's a truck you're landing on!
+
+scene during fell=5
+Pip: You can have my helmet. After Bram gets his two.
+
+# Each time they've pulled over because the two are far behind.
+scene during waiting=1
+Isa: Hold up. Let them catch up.
+
+scene during waiting=2
+Rook: They've got the goods. We wait.
+
+# Down, and all in one piece. They put it together a bit at a time, and then it comes on again.
+scene after live=yes
+fade in over=0.7
+shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
+pose Isa is=shades look=self
+pose Rook is=scratches look=self
+pose Bram is=clasps look=self
+pose Pip is=huddles look=self
+wait in
+wait 2.2
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=shades look=self
+Isa: I've ridden this run since I was five. There's no cave under it.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=shrugs look=Isa
+Rook: Old mine. This place is full of old mines.
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=crossed look=Rook
+Isa (annoyed): And the trees?
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=scratches look=self
+Rook: Wind.
+shot on=Pip around=-10 up=2 away=3.4 y=0.05
+pose Pip is=clasps look=rider
+Pip (worried): Your jacket lit up. Before the trees.
+shot on=rider around=112 up=5 away=4 fov=42 aim=1 y=0
+pose rider is=stands look=self
+wait 2
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=counts look=rider
+Bram: And before the bumps. And then it went dark again.
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=stands look=rider
+Isa: And before the hole.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=holds-back look=Isa
+Rook (annoyed): So it lights up. Lots of things light up.
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=holds-back look=Rook
+Bram (worried): Every time, Rook. It lights up, and then something happens. Every single time.
+# Nobody says a word for a moment.
+pose Pip is=peers look=rider
+pose Isa is=stands look=rider
+pose Bram is=holds-back look=rider
+pose Rook is=stands look=rider
+shot on=rider around=112 up=5 away=5 fov=42 aim=1 y=0
+move over=7 away=3 around=104
+wait 1.8
+act glow
+wait lit
+wait 2.4
+shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
+move over=6 away=7
+wait 1.6
+shot on=Pip around=-10 up=2 away=3.4 y=0.05
+Pip (worried): Nobody move.
+shot on=rider around=112 up=14 away=2.6 fov=40 aim=1.15 y=0
+move over=7 away=2 around=102
+wait 2.6
+fade black over=2.4
+wait 3

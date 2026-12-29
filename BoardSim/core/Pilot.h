@@ -275,6 +275,8 @@ private:
         // Lined up with a big jump it lets the board run: slower, it only comes down on the deck.
         for (const Table& t : c_.tables())
             if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        // And at a hole right across the way: a board turned to brake on the wave before it goes into it.
+        for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // Nor does anybody brake in front of a gap.
         if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
