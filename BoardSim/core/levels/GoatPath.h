@@ -61,7 +61,7 @@ inline Layout goatPath() {
     const auto goat = [&](double x, double y, double turn, double size) { l.sights.push_back({Sight::Goat, x, y - l.line(x), turn, size}); };
     for (size_t i : perches) { const Feature& f = l.features[i]; goat((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, 1.6 + 0.5 * std::sin(3.0 * double(i)), 1.4); }
     // By each cliff, on the rock at the end where the way round is.
-    for (size_t i = 0; i < l.ledges.size(); ++i) { const Ledge& e = l.ledges[i]; const double y = e.y1 + 0.2; goat(e.lip(e.y1) - 0.5, y, i % 2 ? 1.8 : -1.3, 1.6); }
+    for (size_t i = 0; i < l.ledges.size(); ++i) { const Ledge& e = l.ledges[i]; const double y = e.y1 + 0.2; goat(e.lip(e.y1) - 0.5, y, i % 2 ? 1.8 : -1.3, 2.1); }
     return l;
 }
 
