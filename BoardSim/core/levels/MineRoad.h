@@ -55,8 +55,7 @@ inline Layout mineRoad() {
     kicker(120);
     put(Bit::Log, 250, -0.3, 0.4, 1.6);
     kicker(292, Bit::Skewed);
-    put(Bit::Hump, 366, 0.1, 0.5, 1.7);
-    kicker(400);
+    put(Bit::Hump, 400, 0.4, 0.6, 1.7);
     put(Bit::Hip, 455, 0.8, 0.8, 2.3, 0, -0.35);
     kicker(510, Bit::StepDown);
     put(Bit::Rolls, 556, 0, 0.26, 3.2, 1);
@@ -83,7 +82,7 @@ inline Layout mineRoad() {
         l.crossing(key, name, hint, x0, x1, {{x0 + 0.3 * (x1 - x0), y + 4}, {x0 + 0.7 * (x1 - x0), y - 3}}, 4.5).snow = surfaces::powder;
     };
     cut("impatient", "The Impatient Way", "Steep, soft and straight. Skips the whole bend.", 452, 640);
-    cut("mule", "Mule Cut", "Drops to the next leg. Slow down before you land on the road.", 1000, 1130);
+    cut("mule", "Mule Cut", "Drops to the next leg. Slow down before you land on the road.", 980, 1130);
     // The road goes past what it was built for, and later through a clearing.
     l.sights = {{Sight::Mine, x(196), 21, -1.2}, {Sight::Elk, x(1120) + 1, 22, -2.2}, {Sight::Elk, x(1120) + 6, 27, 2.9, 0.9}, {Sight::Elk, x(1120) - 5, 28, -1.4, 0.95}};
     return l;
