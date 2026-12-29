@@ -2402,7 +2402,8 @@ private:
     // ---------- scarf ----------
     // Two tails of points in the world, so speed, turns and falls trail them by themselves.
     void hangScarf(const board::State& s, const board::Course* course, double dt) {
-        const Vec3 fwd = s.heading, up = s.up, right = cross(up, fwd);
+        // Square to each other, or the knot would come out beside the neck: somebody who waits on a slope may point a little into it.
+        const Vec3 fwd = s.heading, right = unit(cross(s.up, fwd)), up = cross(fwd, right);
         const auto out = [&](const Vec3& p) { return s.pos + fwd * p.x + right * p.y + up * p.z; };
         const auto in = [&](const Vec3& v) { return Vec3{dot(v, fwd), dot(v, right), dot(v, up)}; };
         const BonePose chest = pose[Spine3], neck = pose[Neck];
