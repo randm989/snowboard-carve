@@ -125,11 +125,16 @@ private:
 
     double middle(double x) const { return o_.middle ? o_.middle(x) : c_.trackCentre(x); }
     double wide(double x) const { return o_.wide ? o_.wide(x) : c_.trackHalf(x); }
+    // Whether a gap in the snow is less than `before` ahead, or less than `after` behind.
+    bool leaping(double x, double before, double after) const {
+        for (const Notch& n : c_.notches()) if (x > n.x - before && x < n.x + n.gap + after) return true;
+        return false;
+    }
     double lane(double x) const {
         if (o_.lane) return o_.lane(x);
         const double mid = middle(x), half = wide(x);
         const double bends = std::fabs(middle(x + 25) - mid) + std::fabs(middle(x - 25) - mid);
-        const double room = trees_ > 10 ? 0 : clamp((half - 10) / 10, 0, 1) * clamp(1 - bends / 2, 0, 1) * clamp(x / 30, 0, 1);
+        const double room = trees_ > 10 ? 0 : clamp((half - 10) / 10, 0, 1) * clamp(1 - bends / 2, 0, 1) * clamp(x / 30, 0, 1) * (leaping(x, 60, 40) ? 0 : 1);
         return mid + room * k_.weave * std::sin(x * 6.28 / 60 + phase_);
     }
 
@@ -158,6 +163,7 @@ private:
         // Metal, a take-off or the air: whatever it was doing, it stops and stands still.
         quiet_ = metal_ = s.airborne;
         if (!s.airborne && !c_.mountain && c_.resting(Ground{}, s).surface.hold <= 0) quiet_ = metal_ = true;  // also with only an end of the board on it
+        quiet_ |= leaping(x_, 6, 12);  // over a gap, and until the board has settled
         for (double t : {0.0, 0.15, 0.3}) {
             const int f = c_.featureAt(x_ + s.vel.x * t, y_ + s.vel.y * t);
             if (f >= 0 && c_.features[size_t(f)].ridden()) quiet_ = true;
@@ -271,6 +277,8 @@ private:
             if (k_.speed > 7 && t.height > 2 && x_ > t.x0 - 100 && x_ < t.foot && std::fabs(y_ - t.y) < t.half + 1 && std::fabs(lane(t.lip) - t.y) < t.half) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // And at a hole right across the way: a board turned to brake on the wave before it goes into it.
         for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        // Nor does anybody brake in front of a gap.
+        if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
         const Feature* kicker = nullptr;
         if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {

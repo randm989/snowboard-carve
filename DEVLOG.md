@@ -487,6 +487,13 @@ The designer, who rides, pointed out that nearly every run signed black was a bl
 - That one kept hitting the same few rocks, in the same places. Moving those was better than making the runs easier.
 - The first version rode like a black but looked like a blue: thin trees and moguls you could hardly see. Trees now stand close along the edges, the troughs between moguls are scraped darker, and every cliff has a rock at each end, because from above a cliff is invisible.
 
+**Second round.** After riding them, the designer said the blacks were still not nearly steep enough, and gave a rule for all four signs: green is mellow and safe, blue is steep but easy ground, black is steep and difficult at once, double black is also dangerous, with gaps that must be jumped.
+
+- Measuring settled it. One "black" tree run lay at 5 degrees, and the rest averaged 16 to 23. Ski magazines call 28 to 33 degrees a classic black and 34 and up double black. The steep parts now are that steep. Runs that were only narrow became blue, among them every tree line on the open mountain.
+- Both double blacks got a crack across the whole run. Every scripted rider cleared the first version and then fell 20 m further down. The run up was much flatter than the landing, so they came down leaning too far back. A smaller change of slope at the lip fixed it.
+- The scripted riders had to get better too. They braked sideways right in front of the crack, as nobody would.
+- Deep snow hides a well around each tree. With trees seven metres apart, the wells were what caught people, not the trunks.
+
 ## The campaign's second mission
 
 The instructor takes everybody down a long green run and tells the two riders to go at their own pace. The others chat on the way, about odd things on the mountain and a blue glow that nobody else has seen. At the very end the snow rises under the two of them, throws them both, and lies down again before anybody turns round.

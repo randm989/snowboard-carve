@@ -64,7 +64,7 @@ inline Mission loserBuys() {
 
 inline Mission oldLine() {
     Mission m;
-    m.key = "the-old-line"; m.title = "The Old Line"; m.kind = "Follow a local"; m.rating = Rating::Black;
+    m.key = "the-old-line"; m.title = "The Old Line"; m.kind = "Follow a local"; m.rating = Rating::Blue;
     m.who = "Juno, by the trees";
     m.before = "My grandpa cut this line. It's not on the map and I'm not explaining it. Stay in my track and watch where I look.";
     m.goal = "Stay close to Juno, right in the same track.";
@@ -97,7 +97,7 @@ inline Mission firstDay() {
 
 inline Mission lastSweep() {
     Mission m;
-    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find a lost rider"; m.rating = Rating::Black;
+    m.key = "last-sweep"; m.title = "Last Sweep"; m.kind = "Find a lost rider"; m.rating = Rating::Blue;
     m.who = "Patrol, on the radio";
     m.before = "We're one rider short. Someone dipped into the trees above you and hasn't come out. Follow the tracks before we lose the light.";
     m.goal = "Follow the tracks to the lost rider before it gets dark.";
