@@ -29,7 +29,7 @@ inline Layout highWire() {
     l.woods = {{0, 0.6}, {120, 0.45}, {400, 0.3}, {1200, 0.35}, {1420, 0.6}, {1640, 0.35}};
 
     // The gaps: each at the end of a straight, down a pitch that is steep enough to be over it at an ordinary speed.
-    const Rise over{14, 1.45, 0.5, 0.5, 3};
+    const Rise over{10.5, 1.45, 0.5, 0.5, 3};
     l.flowJump(605, 0, 13, over);
     l.flowJump(1023, 0, 13, over);
     l.notches = {{605, 2.4}, {1023, 3.0}};
@@ -53,7 +53,7 @@ inline Layout highWire() {
     // And along the cliff, on the outside of its bends: the last thing before the drop.
     for (auto [x, out, size] : {std::array{182.0, 2.1, 1.0}, {318, 1.9, 1.2}, {324, 2.1, 0.8}, {883, 2.0, 1.4}, {889, 1.8, 0.8}, {1190, 2.0, 1.3}})
         l.boulder(x, l.line(x) - l.half(x) - out, size);
-    l.breakUp(60, l.length - 40, 82, 29, {0, 0, 1, 0, 0.4, 1, 0.6, 0, 0.7});  // small ones: it is narrow, and there is a cliff
+    l.breakUp(60, l.length - 40, 82, 15, {0, 0, 1, 0, 0.4, 1, 0.6, 0, 0.7});  // small ones: it is narrow, and there is a cliff
     return l;
 }
 

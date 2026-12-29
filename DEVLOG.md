@@ -749,6 +749,16 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The banked turns after the last jump put half the riders into the trees, because they arrived too fast. The same turns 135 m further down were fine.
 - Scripted riders cut the corner of a line, so they seemed to climb the quarter pipes when they only reached 0.8 m of 3.4. Aimed past the lip they ride right up to it.
 
+## Kickers that kick (28 December, night)
+
+**What.** The designer wanted lips that throw you up more, above all the one behind the short snow tunnels. Those now give about 0.75 to 1 second of air and send you up at about 20 degrees. The dynamite tunnel sends you up at 20 degrees instead of 5. Small lips, side banks and the snow against logs, rocks and ledges got steeper ends, too.
+
+**What went wrong**
+
+- The tunnel's kicker had never thrown anybody. Its top was rounded off, so at the very end it was level, and measured rides showed no air at all. Every test passed, because the tests only asked whether people got through.
+- A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
+- On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
