@@ -50,6 +50,33 @@ template <class HandT, class GoodT> static int count(int level, bool holds, doub
     return n;
 }
 
+// Stops on a real run, where a bank turns the board uphill and lets them slide back. How many end up across the hill, the same end leading.
+static int stops(int level) {
+    const Course c(CourseId::LongCarve);
+    int good = 0;
+    for (const double x : {100.0, 150.0, 200.0, 260.0, 320.0}) for (const double y : {-6.0, -3.0, 0.0, 3.0, 6.0}) for (const double speed : {5.0, 9.0}) for (const int side : {1, -1}) {
+        BoardSim b;
+        b.tune.assist = Helper::assistOf(level);
+        const Ground at = c.sample(x, c.trackCentre(x) + y);
+        b.reset(at.point, onPlane({1, 0, 0}, at.normal), speed);
+        Helper h;
+        h.level = level;
+        double lean = 0, off = 0;
+        for (double t = 0; t < 12 && b.s.fall == Fall::None; t += DT) {
+            Input raw;
+            raw.twist = t > 0.3 ? side : 0;
+            lean += std::max(-4 * DT, std::min(4 * DT, b.s.balancedLean * b.s.travel / b.tune.maxLean - lean));
+            if (level > Helper::Beginner) raw.lean = lean;
+            if (level == Helper::Expert && t > 0.4) (side > 0 ? raw.right : raw.left) = 0.45;
+            const Ground g = c.sample(b.s.pos.x, b.s.pos.y);
+            b.step(h.help(raw, raw, b.s, g, b.tune, DT), g, c, DT);
+            off = side * SideHold::angle(b.s, onPlane(g.down, b.s.up), 1);
+        }
+        good += b.s.fall == Fall::None && b.s.travel == 1 && std::fabs(off - 1.4) < 1.05;
+    }
+    return good;
+}
+
 int main() {
     const auto pushed = [](double t) { return t < 0.3 ? 0.0 : 1.0; };
     const auto held = [&](double t, double) { return Stick{pi / 2, pushed(t)}; };
@@ -61,6 +88,8 @@ int main() {
         const int stays = count(level, true, 8, held, across), turns = count(level, true, 8, rolled, round);
         CHECK(stays >= 44, "%s: held to the side, the board stays across, %d of 48", name, stays);
         CHECK(turns >= 47, "%s: rolled on to down and let go, they ride switch, %d of 48", name, turns);
+        const int banked = stops(level);
+        CHECK(banked >= 94, "%s: on Long Carve, banks and all, %d of 100 stop across the hill", name, banked);
         const int more = count(level, true, 14, [&](double t, double) {  // round, let go, and round again
             const double u = t < 7 ? t : t - 7;
             return Stick{std::min(pi, pi / 2 + std::max(0.0, u - 3) * 3), u < 5.5 ? pushed(u) : 0};

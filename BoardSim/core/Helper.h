@@ -41,7 +41,7 @@ public:
         if (holds) side_.follow(turn, clamp(raw.feet + (leans() ? 0 : raw.fore), -1, 1), s, path, down, dt);
         else side_.reset();
         Input in = aimed;
-        if (!s.airborne) in.leads = side_.leads(s, path);
+        if (!s.airborne) in.leads = side_.leads(turn, s, path);
         if (edges()) {
             if (side_.end() && !s.airborne && !raw.jump && s.coil <= 0) holdSide(in, s, path, down, tune);
             return in;
@@ -73,7 +73,9 @@ public:
         const double hold = std::min(1.0, std::max(0.0, ground.surface.hold));
         // A body goes into a turn before the board comes round, or it is thrown out of it. Who leans for themselves has to know that.
         const double body = s.lean * way, into = leans() ? 1 : clamp((body * side + 0.02) / 0.2, 0, 1) * smooth((across * side + 0.3) / 0.2);
-        const double goal = rolls ? goes : side * brake * SideHold::most * into;
+        double goal = rolls ? goes : side * brake * SideHold::most * into;
+        // Coming to a stop on a bank they would end up pointing up it, and slide back.
+        if (side_.end() && !rolls && speed < 5) goal = side * std::min(goal * side, SideHold::beyond(across, side) + side_.leftOn(side, s, path, down) * side);
 
         // In a carve the edge is the one inside the turn, no deeper than a body can lean against.
         const double carve = std::min(std::atan(tune.sidecut * 0.6 * g / std::max(speed * speed, 1.0)), mostEdge) * smooth(much / 0.75);
@@ -149,13 +151,7 @@ private:
     // The twist of a player who does everything themselves. It is all theirs until the board is nearly across, where
     // the legs stop it and keep it there. While the stick is rolled round they turn it to where the stick points.
     void holdSide(Input& in, const State& s, const Vec3& path, const Vec3& down, const Tuning& tune) const {
-        double left = side_.left(in.twist, s, path);
-        if (!side_.rolling() && length(down) > 0.05) {
-            // An edge pressed all the while bends the path uphill. Turned across that as well, the nose would swing far
-            // up the hill, so it stops short: across the hill, or far enough across the path to brake.
-            const double way = in.twist < 0 ? -1 : 1, lies = SideHold::beyond(SideHold::angle(s, down, side_.end()), way);
-            left = way * std::min(left * way, std::max(1.75 - lies, std::min(2.5 - lies, left * way - (SideHold::most - 0.95))));
-        }
+        const double left = side_.leftOn(in.twist, s, path, down);
         const double turns = s.yawRate / tune.pace, most = side_.rolling() ? 2.5 : tune.twistRate;
         const double want = clamp(6 * (left - 0.04 * turns), -most, most);  // rad/s
         const double needs = clamp(want / tune.twistRate * 1.3 + 0.3 * (want - turns), -1, 1);
