@@ -844,6 +844,14 @@ A new run starts as a quiet blue through the woods. Below the trees the snow sta
 - One of our tests found a sharp crease right across the run, everywhere the waves change sides. It didn't show in the pictures.
 - A wave needs a steep hill under it, about 15 degrees. On less, whoever stops in a trough stays there.
 
+## A mountain that isn't level (29 December)
+
+"Restless Ground" was a sampler: every trick the ground can do, one after another. It showed what was possible, but nobody could say what the run was about. "Lopsided" takes its place with a single idea. The mountain tips to one side, then the other, further every time, and then it goes all the way.
+
+- The leans were climbs at first. One side of the run rose, the middle came up with it, and whoever was slow stopped there. Now the run tips about its middle, one side down as far as the other goes up.
+- The steeper leans come where the run bends, so the high side is a bank to turn on.
+- With all of that fixed, every scripted rider who used their edges got down, beginners too. So the second half got steeper and leans more.
+
 ## Moguls under the chairlift (29 December)
 
 **What.** Knuckles, a steep run with two fields of moguls, got a theme: it's the run everybody can see from the lift. The cable now goes right over the bumps, the towers stand among them, and the run bends in an S underneath. The steepness and the moguls didn't change.

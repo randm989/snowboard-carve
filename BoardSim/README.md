@@ -622,11 +622,11 @@ Missions can have people talking before, during and after, in text boxes with th
 
 ## Ground that won't lie still
 
-Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`) has each of them, to try and to copy from. "Groundswell" (`core/levels/Groundswell.h`) is a whole run made of one of them. It is a run for after the story (`isZany` in `Courses.h`): the trail map leaves it out until the last mission is done, or until Settings > Riding > "Zany runs" says "Open now". The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
+Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`, now in the `resting` list) has each of them, to copy from. "Groundswell" (`core/levels/Groundswell.h`) is a whole run made of one of them, and "Lopsided" (`core/levels/Lopsided.h`) of two, the leans and the corkscrew. Both are runs for after the story (`isZany` in `Courses.h`): the trail map leaves them out until the last mission is done, or until Settings > Riding > "Zany runs" says "Open now". The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
 
 | Call | What it does |
 |---|---|
-| `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty |
+| `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty. The middle comes up too, so a steep one is a climb at first: `tips` in `Lopsided.h` leans about the middle instead |
 | `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 2.7 m high throws a fast rider and lets a slow one soak it up. It takes a slope of 15 degrees, or a rider who stops in a trough stays there |
 | `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
 | `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |
