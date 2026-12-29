@@ -157,6 +157,8 @@ So a groomed run is never black, however steep, and a mellow line through the tr
 
 A crack needs three things to be fair: a run up that eases off to 18 to 20 degrees, a landing of 31 to 37 degrees that starts at the far edge and eases out after 20 m, and firm snow there. With a sharper break in the slope everybody lands leaning too far back and falls 20 m later. `tests/test_lost.cpp` rides each one from a standstill to flat out.
 
+`Layout::pillows` are boulders under more than a metre of powder, for steep ungroomed ground (Bottomless has the stack). Nothing in the ride knows of them: `Surface::depth` is that deep on top, so the nose dives unless the rider sits right back, for the second it takes. The boulder drops off under a round brow, and the next one below is what they land on. `tests/test_pillows.cpp` checks all that. Leave a way round, and keep trunks off them.
+
 `Layout::cliff` stands a band of rock across part of a run with a boulder at each end to show it from above, `Layout::boulder` is one solid rock, `Layout::moguls` a field of bumps, and `Layout::hem` plants trees close along both sides of the line. Scenery draws the rock. The usual scripted rider brakes by swinging wide, for which such runs have no room, so `test_sideslip` rides them instead: carefully, on the uphill edge, and once straight off every cliff.
 
 Each level should need the movement it teaches. `tests/test_levels.cpp` sends scripted riders (`tests/Pilot.h`) down each one and fails if the expert cannot finish or a rider who does nothing can; Bunny Hill is the exception, as a place to glide. Give it a level's key for a closer look. `tests/test_sideslip.cpp` rides Falling Leaf entirely sideways. `test_board` checks that nobody can get stuck on the line.

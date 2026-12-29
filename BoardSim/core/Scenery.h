@@ -1732,6 +1732,12 @@ public:
                 if (tall > 0.35) placements[kind].push_back({x, y, foot - 0.05, 2 * pi * chance(i, 965), size, 0});
                 y += std::max(0.5, 1.1 * size);
             }
+        // Under the brow of a tall pillow the snow has a gap, where the boulder shows. It says from far off that there is a drop.
+        for (const Pillow& p : course.pillows()) for (double v = -0.75 * p.half; p.high > 1.55 && v < 0.8 * p.half; v += 1.3) {
+            if (chance(++i, 966) < 0.3) continue;
+            const double size = 0.24 * p.high * (0.8 + 0.5 * chance(i, 967)), x = p.brow(v) + 0.72 * p.face(), y = p.y + v + 0.5 * chance(i, 968);
+            placements[chance(i, 969) < 0.5 ? RockSplit : RockLow].push_back({x, y, land(x + 0.3, y) - 0.25 * size, 2 * pi * chance(i, 970), size, 0});
+        }
     }
 
     // Tries a spot in every cell of a grid. Clumps come from a slow noise, and the woods thicken away from the run.

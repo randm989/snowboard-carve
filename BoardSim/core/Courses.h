@@ -472,6 +472,7 @@ public:
         }
         for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x));
         if (!l_.ribs.empty()) z += Rib::all(l_.ribs, x, y - l_.route(x));
+        if (!l_.pillows.empty()) z += Pillow::all(l_.pillows, x, y).up;
         for (const Ledge& e : l_.ledges) z += stands(e, x, y);
         if (!bits_.empty()) z += bits_.height(x, y);
         for (const Table& t : l_.tables) z += stands(t, x, y);
@@ -575,6 +576,7 @@ public:
     const std::vector<Layout::Arrow>& arrows() const { return l_.arrows; }  // at the ways out of a tree run
     const std::vector<Piece>& pieces() const { return l_.pieces; }  // what goes up and down along it
     const std::vector<Ledge>& ledges() const { return l_.ledges; }
+    const std::vector<Pillow>& pillows() const { return l_.pillows; }
     // Steepness along the line without banks and bumps, degrees.
     double pitchAt(double x) const { return std::atan(fallAt(x)) * 57.29578; }
 
@@ -662,6 +664,7 @@ public:
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
         for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
+        if (!l_.pillows.empty()) if (const double on = Pillow::all(l_.pillows, x, y).snow; on > s.depth) s.depth = on;
         return s;
     }
 
@@ -718,6 +721,8 @@ public:
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
+        // The front of a pillow hangs over, so little light gets under it. It is drawn as dark as ice, or nobody would see the drop.
+        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) ice = std::max(ice, p.hangs(x, y));
         return ice;
     }
 
@@ -735,7 +740,10 @@ public:
             dy = falls * s;
         }
         const double k = 1 / std::sqrt(1 + dx * dx + dy * dy);
-        Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, surfaces::lying(f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y), k)};
+        // What a boulder carries has settled there in layers, and holds together even where it hangs over the brow.
+        const Surface on = f >= 0 ? features[size_t(f)].surface : log > 0 ? surfaces::wood : snowAt(x, y);
+        const double held = l_.pillows.empty() || f >= 0 ? 0 : std::min(1.0, 2 * Pillow::all(l_.pillows, x, y).snow);
+        Ground g{{-dx * k, -dy * k, k}, {x, y, heightOn(f, x, y) + log}, mix(surfaces::lying(on, k), on, held)};
         if (!fold.empty()) { const Folding::Felt felt = fold.felt(x, y); g.down = felt.pull.back()({0, 0, -1}); g.turns = felt.turns; g.curls = felt.curls; }
         return g;
     }

@@ -26,6 +26,7 @@ inline auto parts(const Rollers& it) { const auto& [a, b, c, d] = it; return std
 inline auto parts(const Patch& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Mound& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Moguls& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
+inline auto parts(const Pillow& it) { const auto& [a, b, c, d, e, f, g] = it; return std::tie(a, b, c, d, e, f, g); }
 inline auto parts(const Rib& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Ledge& it) { const auto& [a, b, c, d, e] = it; return std::tie(a, b, c, d, e); }
 inline auto parts(const Table& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
@@ -120,7 +121,7 @@ private:
         static constexpr const char* names[] = {
             "length", "side", "startY", "pitch", "line", "half", "flat", "bankLeft", "bankRight", "wall", "shoulder", "heaped",
             "tilt", "route", "cut", "chop", "woods", "glades", "rocks", "carved", "kicker", "pieces", "seed", "besides",
-            "beside", "marked", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "ledges", "tables", "jumps", "pipes",
+            "beside", "marked", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "heaves", "heaveHalf", "seaFrom", "seaTo", "snaps",
             "poles", "brinks", "notches", "sights", "wild", "islands", "bits", "ways", "arrows", "cuts", "cabin", "remote",
             "treeless", "overhead", "traces"};
@@ -128,12 +129,12 @@ private:
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
-                snow_, rollers_, patches_, mounds_, moguls_, ribs_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
+                snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
                 sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
-                snow_, rollers_, patches_, mounds_, moguls_, ribs_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
+                snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
                 sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_);
         };

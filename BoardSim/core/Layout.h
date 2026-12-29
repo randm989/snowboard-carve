@@ -146,6 +146,48 @@ struct Snap {
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
 // `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
 struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
+// A powder pillow: a boulder that stands out of a steep hill, with far more snow on it than lies around. Its top is a deck, a good
+// deal flatter than the hill, that ends in a round brow and drops off. `snow` is how deep the powder on it is, m: that is all that
+// makes it ride as it does. Too deep to keep the nose up without leaning right back, and over in about a second.
+// Those that overlap grow together, and one below another's brow is what its rider lands on. `y` is from the start, as for a Mound.
+struct Pillow {
+    double x, y;                 // the middle of its brow
+    double high = 1.9;           // from the brow down to the hill
+    double length = 5.5, half = 2.8;  // from where it leaves the hill to the brow, and half the width of its top
+    double snow = 1.1;
+    double luck = 0;             // no two are the same shape
+    double face() const { return 0.62 * high; }  // how far the front reaches down the hill
+    double side() const { return 0.5 + 0.9 * high; }
+    double brow(double v) const { const double t = v / (half + side()); return x - 0.36 * length * t * t + 0.28 * std::sin(1.1 * v + luck) + 0.12 * std::sin(2.3 * v + 2 * luck); }
+    double at(double px, double py) const {
+        const double v = py - y, out = std::fabs(v) - half, end = brow(v), off = px - end, back = x - 1.15 * length;
+        if (px <= back || off >= face() || out >= side()) return 0;
+        const double t = (px - back) / (end - back), up = off > 0 ? 1 - ease(off / face()) : t < 0.2 ? t * t / 0.28 : t < 0.6 ? (0.4 * t - 0.04) / 0.28 : 1 - (1 - t) * (1 - t) / 0.56;
+        const double r = std::fabs(v) / (half + side());  // heaped round from side to side, too
+        return high * up * (1 - r * r * r) * ease((1 - r) / 0.4);
+    }
+    // How far under its brow a spot of its front is, 0 to 1.
+    double hangs(double px, double py) const {
+        const double v = py - y, off = (px - brow(v)) / face();
+        return ease(off / 0.45) * (1 - ease((off - 0.85) / 0.35)) * (1 - ease((std::fabs(v) - half) / (0.8 * side())));
+    }
+    // The snow of all of them at one spot, m over the hill, and how deep it is there to sink into.
+    struct Lies { double up = 0, snow = 0; };
+    static Lies all(const std::vector<Pillow>& pillows, double x, double y) {
+        Lies l;
+        for (const Pillow& p : pillows) {
+            if (x < p.x - 2 * p.length || x > p.x + p.face() + 0.5) continue;
+            const double z = p.at(x, y), soft = p.snow * ease(z / (0.35 * p.high)), k = std::max(0.0, 0.5 - std::fabs(z - l.up)) / 0.5;
+            if (z <= 0) continue;
+            l.up = std::max(l.up, z) + (l.up > 0 ? 0.125 * k * k * std::min(1.0, 4 * std::min(l.up, z)) : 0);  // without a crease between two
+            l.snow = std::max(l.snow, soft);
+        }
+        return l;
+    }
+
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
+};
 // A spine: one rib of deep snow down a steep face. It comes up out of the slope, is narrow at first and broader lower down, and
 // sinks back into it. Its two sides may be of different width, so that one is steeper. Where two meet they grow together, so
 // one that starts on another's crest and leans away splits it. A short one is a lump, as over a rock that is snowed in.
@@ -432,6 +474,7 @@ struct Layout {
     std::vector<Mound> mounds;
     std::vector<Moguls> moguls;
     std::vector<Rib> ribs;
+    std::vector<Pillow> pillows;
     std::vector<Ledge> ledges;
     std::vector<Table> tables;
     std::vector<FlowJump> jumps;      // for any run that isn't a park. The tables are for parks
@@ -544,6 +587,7 @@ struct Layout {
         for (const Feature& f : features) if (f.ridden()) built.push_back({f.x0 - 22 - room, f.x1 + 14 + room});
         for (const auto& r : rivers) for (const RiverNode& at : r) if (room > 0 || std::fabs(at.y - line(at.x)) < half(at.x) + 9) built.push_back({at.x - 22 - room, at.x + 22 + room});
         for (const Rollers& r : rollers) built.push_back({r.x0 - room, r.x0 + r.count * r.spacing + room});
+        for (const Pillow& p : pillows) built.push_back({p.x - 1.2 * p.length - 12 - room, p.x + 12 + room});
         for (const Ledge& e : ledges) built.push_back({e.x - 20 - room, e.x + 20 + room});
         for (const Way& w : ways) if (room > 0) { for (const Piece& p : w.pieces) if (p.jump()) built.push_back({p.at - 20 - room, p.at + 20 + room}); if (w.kicker > 0) built.push_back({w.kicker - 25 - room, w.kicker + 25 + room}); }
         return built;
@@ -646,6 +690,7 @@ struct Layout {
         for (Feature& f : features) shift((f.x0 + f.x1) / 2, f.y0, f.y1);
         for (Ledge& e : ledges) { e.y0 = moved(e.x, e.y0); e.y1 = moved(e.x, e.y1); }
         for (Mound& m : mounds) m.y = moved(m.x, m.y);
+        for (Pillow& p : pillows) p.y = moved(p.x, p.y);
         for (Table& t : tables) t.y = moved(t.lip, t.y);
         for (FlowJump& j : jumps) j.y = moved(j.lip, j.y);
         for (Pipe& p : pipes) p.y = moved((p.x0 + p.x1) / 2, p.y);

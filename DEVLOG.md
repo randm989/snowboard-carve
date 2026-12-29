@@ -874,6 +874,19 @@ The moguls under the chairlift also turned out to lift the camera to a different
 
 **What went wrong.** The first grain was twice the size and twice as strong, and a groomed run looked like orange peel. The usual way to get shade in corners, ambient occlusion, was tried next to our own: it also darkened the rider and left specks under the board. So the shade is painted into the snow instead, from a map that was already there. Shadows that go soft with distance looked good in the browser version, but in Unreal they took half a millisecond a picture for a difference nobody could see, so they are off.
 
+## Rocks with a metre of powder on them (29 December)
+
+**What.** Bottomless, the deep powder run, got a stack of powder pillows: boulders buried so deep that only round white loaves show, one below the other. You have to sit right back over each one, for about a second, or the nose goes under. The open snow on the left is the way round.
+
+**How.** The ride has no rule for pillows. Each is a boulder with 1.3 m of soft snow on top, and the rule for deep powder that was already there does the rest. Standing in the middle of the board, none of 20 test riders got over one. Sitting back, all 20 did. On the same boulder with no extra snow, nobody had to.
+
+**What went wrong.**
+
+- Riders who left a pillow "hit something" in thin air. They took off from as low as they had sunk into the snow, and the snow beside them counted as a wall.
+- The first stack stood in even rows and looked like an egg box. Then it stood on the line most riders take, and no careful rider got down at all.
+- White loaves on white snow showed no shape in flat light, so their steep fronts are now drawn a little darker.
+- The last check, with a stick in the real game, said that nobody could get over them. The test had never moved the stick.
+
 ## Where a frame's time goes
 
 **What.** The game ran at about 80 frames a second on a laptop, with drops to 36. The designer suspected trees, trails in the snow and the other riders, and asked for measurements before fixing anything by feel. Afterwards two long runs went from 86 and 78 frames a second to 110 and 109, and the slowest hundredth from about 40 to 86.

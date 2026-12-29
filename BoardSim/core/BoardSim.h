@@ -665,7 +665,8 @@ private:
         const Vec3 n = ground.normal * (1.0 / length(ground.normal));
         const Vec3 gravity = ground.down * tune.gravity - cross(ground.turns * s.vel.x + Vec3{ground.curls * s.vel.y, 0, 0}, s.vel);
         double height = dot(s.pos - ground.point, n);
-        if (height < -tune.stepHeight) {
+        // Someone in the air may be that far down in soft snow and have hit nothing: they leave deep powder from as low as they had sunk.
+        if (height < -tune.stepHeight - (s.airborne ? ground.surface.depth : 0)) {
             // At rest and only just under: no trunk, but somebody who got up on a steep face and slid in where it ends. They would stay there for good.
             if (height > -0.6 && length(s.vel) < 0.05) { s.pos = s.pos - n * height; height = 0; }
             else { collide(dt); return; }
@@ -1202,7 +1203,7 @@ private:
     template <class Hill> void meet(const Hill& hill, const Ground& g, const Vec3& way, double reach) {
         const double toward = dot(s.vel, way);
         const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
-            return hill.rise(s.pos + way * r, g.normal) + g.rut;
+            return hill.rise(s.pos + way * r, g.normal) + g.rut - (s.airborne ? g.surface.depth : 0);  // soft snow is no wall for someone who leaves it from below its top
         };
         if (toward <= 0 || rise(reach) < tune.stepHeight) return;
         const double stride = 0.1;

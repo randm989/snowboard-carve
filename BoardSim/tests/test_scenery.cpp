@@ -107,7 +107,7 @@ int main() {
                     continue;
                 }
                 // The rock of its boulders and cliffs, which leans out of the snow.
-                if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (ofBit(course, p.x, p.y) || std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
+                if (k <= Scenery::RockSplit && std::fabs(p.y) < course.halfWidth && (ofBit(course, p.x, p.y) || std::any_of(course.ledges().begin(), course.ledges().end(), [&](const Ledge& e) { return std::fabs(p.x - e.x) < 4 && p.y > e.y0 && p.y < e.y1; }) || std::any_of(course.pillows().begin(), course.pillows().end(), [&](const Pillow& e) { return std::fabs(p.x - e.x) < 4 && std::fabs(p.y - e.y) < e.half + 1; }) || !course.clear(p.x, p.y, 0.1))) { ++own; continue; }
                 const bool lift = k == Scenery::Tower || k == Scenery::Station || k == Scenery::Entrance || k == Scenery::Rope;  // at the edge, and past the finish where people get on
                 if (lift && !course.lifts().empty() && course.lifts()[0].ty < course.halfWidth && course.lifts()[0].ty > 0 - course.halfWidth) {  // one that goes up over the run: its towers stand beside the line
                     outside = outside && (p.x < 0 || p.x > course.length || std::fabs(p.y - course.trackCentre(p.x)) > 4);

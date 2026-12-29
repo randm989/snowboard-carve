@@ -13,6 +13,7 @@
   "snowPatches": [{"from": 100, "to": 140, "left": -10, "right": 10, "snow": "ice", "amount": 0.7, "blend": 5}],
   "mounds": [{"x": 130, "off": 9, "length": 12, "width": 7, "height": 0.8}],
   "moguls": [{"from": 150, "to": 200, "left": -12, "right": 0, "along": 7, "across": 4.2, "height": 0.5}],
+  "pillows": [{"x": 118, "off": -8, "height": 1.6, "length": 5, "width": 5, "snow": 1.2, "luck": 3}],
   "spines": [{"from": 150, "to": 210, "off": 10, "height": 1.2, "left": 6, "right": 7, "lean": 0.02, "bow": 1, "luck": 2}],
   "cliffs": [{"x": 225, "left": -14, "right": -3, "height": 1.2, "runUp": 12}],
   "drops": [{"from": 230, "to": 420, "side": "right", "off": 3, "depth": 20, "fullFrom": 270, "fullTo": 350, "face": 10, "lost": true}],
