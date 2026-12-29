@@ -265,7 +265,7 @@ private:
     std::unordered_map<int64_t, std::vector<Fir>> squares_;  // on the mountain the trees come from Mountain.h
     std::vector<Flock> flocks_;
     std::vector<Lump> lumps_;
-    std::array<std::vector<Shape::Vertex>, 3> billows_;
+    std::array<std::vector<Shape::Vertex>, 4> billows_;
     std::vector<Trail> trails_;
     Hare hare_;
     std::vector<Bear> bears_;
@@ -1282,23 +1282,49 @@ private:
     // A ball of an avalanche's cloud: round, like the billows of a painted cloud, and not broken like a lump. White on top
     // whichever way the sun is, or it would be lost against the paper, and grey below, darker than the paper, or it would look
     // like a hole in the picture. There are hundreds in every picture, so each is a copy of one that is worked out once.
-    void billow(const Vec3& at, double radius, double turn, int fine) {
+    // Only the triangles that can be seen are kept: `rests` leaves out the underside of one that leans on the snow, and `aside` what
+    // faces well away from the rider, for the camera is close by them. `aside` is how far away it still may face: 1 keeps all.
+    void billow(const Vec3& at, double radius, double turn, int fine, bool rests, double aside) {
         std::vector<Shape::Vertex>& made = billows_[size_t(fine)];
         if (made.empty()) {
+            static constexpr int cuts[][2] = {{5, 3}, {6, 4}, {9, 6}, {12, 8}};  // round it, and from top to bottom
+            const int around = cuts[fine][0], rings = cuts[fine][1];
+            const auto point = [&](int k, int i) {
+                const double a = k * pi / rings, b = (i % around + (k % 2) * 0.5) * 2 * pi / around;
+                return Vec3{std::cos(a), -1.05 * std::sin(a) * std::cos(b), 0.85 * std::sin(a) * std::sin(b)};
+            };
             const size_t first = mesh.vertices.size();
-            blob({0, 0, 0}, {1, 0, 0}, {0, 0, 1}, {1, 1.05, 0.85}, 1, 1, 0, fine);
+            for (int k = 0; k < rings; ++k)
+                for (int i = 0; i < around; ++i) {
+                    const Vec3 a = point(k, i), b = point(k, i + 1), c = point(k + 1, i), d = point(k + 1, i + 1), out = (a + b + c + d) * 0.25;
+                    const auto add = [&](const Vec3& p, const Vec3& q, const Vec3& r) { if (length(cross(q - p, r - p)) > 1e-6) face(p, q, r, out, 1); };  // at both ends half of them are only a line
+                    if (k % 2) { add(a, b, d); add(a, d, c); } else { add(a, b, c); add(b, d, c); }
+                }
             made.assign(mesh.vertices.begin() + long(first), mesh.vertices.end());
-            for (Shape::Vertex& v : made) v.tone = float(0.66 + 0.34 * clamp((v.nz + 0.45) / 0.5, 0, 1));
+            for (Shape::Vertex& v : made) {
+                const Vec3 n{v.x, v.y / (1.05 * 1.05), v.z / (0.85 * 0.85)};
+                const double k = 1 / length(n);
+                v.nx = float(n.x * k); v.ny = float(n.y * k); v.nz = float(n.z * k);
+                v.tone = float(0.66 + 0.34 * clamp((v.nz + 0.45) / 0.5, 0, 1));
+            }
             mesh.vertices.resize(first);
             mesh.indices.resize(mesh.indices.size() - made.size());
         }
         const float c = float(std::cos(turn)), s = float(std::sin(turn)), r = float(radius), x = float(at.x), y = float(at.y), z = float(at.z);
         const float sx = float(toSun_.x), sy = float(toSun_.y), sz = float(toSun_.z);
-        for (const Shape::Vertex& v : made) {
-            const float up = 1.3f * std::max(0.0f, std::min(1.0f, 0.5f + 1.1f * v.nz));
-            const float nx = c * v.nx - s * v.ny + up * sx, ny = s * v.nx + c * v.ny + up * sy, nz = v.nz + up * sz, k = 1 / std::sqrt(std::max(1e-9f, nx * nx + ny * ny + nz * nz));
-            mesh.indices.push_back(unsigned(mesh.vertices.size()));
-            mesh.vertices.push_back({x + r * (c * v.x - s * v.y), y + r * (s * v.x + c * v.y), z + r * v.z, nx * k, ny * k, nz * k, v.tone});
+        const Vec3 to = at - (rider_ + Vec3{0, 0, 1.5}), eye = to * (1 / std::max(0.1, length(to)));
+        const float ex = float(c * eye.x + s * eye.y), ey = float(c * eye.y - s * eye.x), ez = float(eye.z), most = float(3 * aside);  // the way the eye looks, turned as the ball is
+        for (size_t i = 0; i + 2 < made.size(); i += 3) {
+            const Shape::Vertex *t = &made[i];
+            if (rests && t[0].nz < -0.3f && t[1].nz < -0.3f && t[2].nz < -0.3f) continue;
+            if ((t[0].nx + t[1].nx + t[2].nx) * ex + (t[0].ny + t[1].ny + t[2].ny) * ey + (t[0].nz + t[1].nz + t[2].nz) * ez > most) continue;
+            for (int k = 0; k < 3; ++k) {
+                const Shape::Vertex& v = t[k];
+                const float up = 1.3f * std::max(0.0f, std::min(1.0f, 0.5f + 1.1f * v.nz));
+                const float nx = c * v.nx - s * v.ny + up * sx, ny = s * v.nx + c * v.ny + up * sy, nz = v.nz + up * sz, even = 1 / std::sqrt(std::max(1e-9f, nx * nx + ny * ny + nz * nz));
+                mesh.indices.push_back(unsigned(mesh.vertices.size()));
+                mesh.vertices.push_back({x + r * (c * v.x - s * v.y), y + r * (s * v.x + c * v.y), z + r * v.z, nx * even, ny * even, nz * even, v.tone});
+            }
         }
     }
 
@@ -1632,18 +1658,20 @@ private:
     void drawSlide() {
         const Slide& a = course.slide;
         if (!a.on) return;
-        const double from = a.watched ? -1e9 : rider_.x - 16, wide = course.halfWidth + 16;
+        const double from = a.watched ? -1e9 : rider_.x - 12, wide = a.watched ? course.halfWidth + 16 : std::min(course.halfWidth + 16, 60.0);  // further out it is beside the picture
         const Vec3 up{0, 0, 1};
         a.balls(wide, from, [&](double) { return course.trackHalf(std::max(0.0, a.front)); }, [&](const Slide::Ball& b) {
             const double y = course.trackCentre(std::max(0.0, b.x)) + b.aside;
             const double turn = b.look + 0.7 * a.clock, off = std::hypot(b.x - rider_.x, y - rider_.y);
             const double low = clamp(off / 5, 0.6, 1), r = b.radius * low, looks = b.radius / std::max(1.0, off);  // not a wall in front of the rider's face
-            billow({b.x, y, ground(b.x, y) + b.high * low}, r, turn, looks > 0.075 ? 2 : looks > 0.03 ? 1 : 0);
+            const int fine = looks > 0.13 ? 3 : looks > 0.07 ? 2 : looks > 0.03 ? 1 : 0;
+            const double aside = a.watched || off < 9 ? 1.1 : 0.2 + 5.0 / off;  // the camera stands up to that far from the rider
+            billow({b.x, y, ground(b.x, y) + b.high * low}, r, turn, fine, b.high * low < 0.6 * r, aside);
         });
         for (int i = 0; i < 26; ++i) {  // trunks it has taken along
             const double turn = a.clock * (0.5 + 0.5 * chance(i, 3, 61)) + chance(i, 1, 61), age = turn - std::floor(turn);
             const int again = int(std::floor(turn)) & 255;
-            const double aside = wide * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
+            const double aside = (course.halfWidth + 16) * (2 * chance(i, again, 62) - 1), half = Slide::lane(course.trackHalf(std::max(0.0, a.front)));
             if (std::fabs(aside) < half + 3) continue;
             const double x = a.edge(aside, half) + 1.5 - 6 * age, y = course.trackCentre(std::max(0.0, x)) + aside;
             if (x < from || a.power < 0.4) continue;
