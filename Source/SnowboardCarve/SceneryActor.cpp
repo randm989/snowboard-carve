@@ -645,6 +645,10 @@ void AScenery::AddShapes(const board::Course& Course)
 		{
 			Shapes.Add(MakeShapeMesh(this, Shape, Material));
 		}
+		for (const board::Shape& Shape : board::Scenery::farSights())
+		{
+			FarSights.Add(Shape.indices.empty() ? nullptr : MakeShapeMesh(this, Shape, Material));
+		}
 	}
 	for (int32 Kind = 0; Kind < board::Scenery::KindCount; ++Kind)
 	{
@@ -665,6 +669,17 @@ void AScenery::AddShapes(const board::Course& Course)
 			if (Kind == board::Scenery::WhiteTree && Course.fold.keepsAway())
 			{
 				Copies->SetCullDistances(30000, 32000); // the haze has nearly taken a birch there, and a long run has 1500
+			}
+			const int32 Sight = Kind - board::Scenery::Seen;
+			if (FarSights.IsValidIndex(Sight) && FarSights[Sight] && Course.fold.keepsAway()) // as with trees: it stands there twice, and the graphics chip picks one
+			{
+				constexpr int32 Swap = static_cast<int32>(board::Scenery::farSight * 100.0), Never = 1000000; // cm
+				Copies->SetCullDistances(Swap + 200, Swap + 200);
+				UInstancedStaticMeshComponent* Plain = AddCopies(FarSights[Sight], Places);
+				Plain->ComponentTags.Add(TEXT("props"));
+				Plain->InstanceMinDrawDistance = Swap;
+				Plain->SetCullDistances(Never, Never); // without an end, Unreal passes over the beginning too
+				Plain->MarkRenderStateDirty();
 			}
 		}
 	}
