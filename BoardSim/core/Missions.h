@@ -451,7 +451,7 @@ private:
     std::vector<char> tripped_;            // which of them have been
     double due_ = 0;                       // s that it has been waiting for the right moment
     double glow_ = 0;                      // of what is in the jacket
-    struct Light { double before, till; bool first = false; bool on = false; };  // m down the run, of what it comes ahead of, and where it goes out. `first`: by whoever is furthest down
+    struct Light { double before, till; double others = 1e9; bool on = false; };  // m down the run, of what it comes ahead of, where it goes out, and `others`: the same for whoever is furthest down, where they can set it off.
     std::vector<Light> lights_;            // times and not metres, as nobody knows how fast they come
     static constexpr double warns = 3.4;   // s
     static constexpr double rises = 0.28, stays = 0.62, gone_ = 1.25;  // s that the snow takes to come up, begins to go down after, and until it lies flat
@@ -461,14 +461,14 @@ private:
         for (const Snap& t : course.snaps()) lights_.push_back({t.x, t.x - 14});
         for (const Heave& h : course.heaves()) lights_.push_back({h.from, h.to + 12});
         for (const Charge& c : course.charges()) if (c.hangs) lights_.push_back({c.x - BlastTuning{}.hangMost, c.x - 5});
-        if (course.cavern().any()) lights_.push_back({course.cavern().x0 - BlastTuning{}.lidLead - 18, course.cavern().x0 - 34, true});
+        if (course.cavern().any()) lights_.push_back({course.cavern().x0 + 17 - BlastTuning{}.lidLead - 0.7 * BlastTuning{}.lidFuse, course.cavern().x0 + 6, course.cavern().x0 + 17 - BlastTuning{}.lidLeast - 0.7 * BlastTuning{}.lidFuse});
     }
-    double lightAt(double x, double ahead, double v) {
+    double lightAt(double x, double v, double furthest) {
         double want = 0;
         for (size_t i = 0; i < lights_.size(); ++i) {
             Light& l = lights_[i];
             const double takes = i < size_t(snaps_) ? warns + 3.0 : warns;  // a tree is down that much before anybody gets there
-            if ((l.first ? ahead : x) > l.before - std::max(6.0, v) * takes) l.on = true;
+            if (x > l.before - std::max(6.0, v) * takes || furthest > l.others - 11 * takes) l.on = true;
             if (l.on && x < l.till) want = 1;
         }
         return want;
@@ -479,7 +479,7 @@ private:
     void glow(const State& s, const Course& course, double want, double dt) {
         glow_ += (want - glow_) * (1 - std::exp(-dt / (want > glow_ ? 0.35 : 0.55)));
         course.gem.shown = false;
-        course.gem.glow = glow_ < 0.01 ? 0 : glow_ * (0.88 + 0.12 * std::sin(7.3 * view_.time) * std::sin(2.9 * view_.time + 1));
+        course.gem.glow = glow_ < 0.01 ? 0 : glow_ * (stage_ == Hill ? 1.6 : 1) * (0.88 + 0.12 * std::sin(7.3 * view_.time) * std::sin(2.9 * view_.time + 1));
         course.gem.at = s.pos + s.up * 1.12;
     }
     void unsettle(const State& s, Riders& riders, const Course& course, double dt) {
@@ -515,7 +515,7 @@ private:
             }
         }
         // The light, and what comes after it.
-        const double want = lightAt(s.pos.x, first_, length(s.vel));
+        const double want = lightAt(s.pos.x, length(s.vel), first_);
         if (want > 0) happens(after);
         glow(s, course, want, dt);
         if (!course.snaps().empty() && s.pos.x > course.snaps()[0].x) happens(after + 1);

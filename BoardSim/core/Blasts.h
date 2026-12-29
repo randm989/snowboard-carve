@@ -29,7 +29,7 @@ struct BlastTuning {
     double fliesFor = 0.34, stopsIn = 0.5;  // s that such snow flies as any would, and then takes to stop
     double hangsOn = 0.7, letsGo = 1.6;     // s after the rider has gone by that it hangs yet, and then takes to fall as any would
     double hangsMost = 14;        // s in all, for somebody who stops to look
-    double lidLead = 88, lidFuse = 44;  // m ahead of whoever is first, that the way into a cavern falls in, and that it takes to break up before that
+    double lidLead = 76, lidLeast = 46, lidFuse = 46;  // m ahead of the player, or of whoever is first, that the way into a cavern falls in, and that it takes to break up before that
     double fuse = 2.2;            // s that a fuse can be seen burning before that
     double splashes = 14;         // m/s, about how fast the jets of snow that hangs set off
     double throwUp = 13;          // m/s, the fastest snow goes up
@@ -90,7 +90,7 @@ public:
             const Charge& c = all[i];
             if (course.blown(i)) continue;
             const bool wall = c.through > 0;
-            const double off = c.x - (c.lid > 0 ? std::max(s.pos.x, course.ahead) : s.pos.x), at = c.lid > 0 ? tune.lidLead : c.hangs ? std::min(tune.hangMost, std::max(tune.hangLeast, speed * tune.hangLead))
+            const double off = c.lid > 0 ? std::min(c.x - s.pos.x, c.x - course.ahead + tune.lidLead - tune.lidLeast) : c.x - s.pos.x, at = c.lid > 0 ? tune.lidLead : c.hangs ? std::min(tune.hangMost, std::max(tune.hangLeast, speed * tune.hangLead))
                 : std::min(wall ? tune.wallMost : tune.most, std::max(wall ? tune.wallLeast : tune.least, speed * (wall ? tune.wallLead : tune.lead)));
             if (off < at) { blow(course, i, s); continue; }
             const double long_ = c.lid > 0 ? tune.lidFuse : std::max(8.0, speed * tune.fuse);
