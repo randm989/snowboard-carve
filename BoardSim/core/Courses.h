@@ -723,8 +723,9 @@ public:
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
         for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
-        // The front of a pillow hangs over, so little light gets under it. It is drawn as dark as ice, or nobody would see the drop.
-        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) ice = std::max(ice, p.hangs(x, y));
+        // The front of a pillow hangs over, so little light gets under it. It is drawn a little that way, or nobody
+        // would see the drop. As much as real ice has, and it looks like bare ice.
+        for (const Pillow& p : l_.pillows) if (std::fabs(x - p.x) < 2 * p.length) ice = std::max(ice, 0.4 * p.hangs(x, y));
         return ice;
     }
 
