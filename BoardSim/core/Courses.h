@@ -88,7 +88,7 @@ inline constexpr Level levels[] = {
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 2},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane is on the left.", levels_::bigParkTwo, Rating::Park},
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "Miles of park, right across the mountain and back. Gaps, transfers, a tunnel and two pipes side by side.", levels_::parkAvenue, Rating::Park},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 1},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black, false, 1},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two very steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black, false, 1},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
@@ -1112,6 +1112,7 @@ private:
             case Sight::Trestle: for (double b : {-41.0, -29.0, -17.0, 17.0, 29.0, 41.0}) for (double a : {-1.6, 1.6}) solid(a, b, 0.7, 7); break;
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
+            case Sight::Gun: solid(0, 0, 0.8, 2.6); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::OldTree: solid(0, 0, 0.6, 8); break;

@@ -1011,6 +1011,27 @@ public:
         }
         for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
 
+        // A snow gun: a fan in a wide barrel on a post, on a sled that a cat drags about. It blows along x, a little upward. What comes out
+        // of it is in Life.h. Rime has grown all over the front of it.
+        Shape& gun = of(Sight::Gun);
+        for (double y : {-0.75, 0.75}) { bar(gun, {-1.3, y, 0.1}, {1.2, y, 0.1}, 0.11, 0.11, 0.1, 4); bar(gun, {1.2, y, 0.1}, {1.6, y, 0.4}, 0.11, 0.09, 0.1, 4); }
+        for (double x : {-0.9, 0.8}) bar(gun, {x, -0.75, 0.16}, {x, 0.75, 0.16}, 0.09, 0.09, 0.1, 4);
+        for (double x : {-0.9, 0.8}) for (double y : {-0.75, 0.75}) bar(gun, {x, y, 0.16}, {0, 0, 1.75}, 0.06, 0.06, 0.12, 4);
+        bar(gun, {0, 0, 0.1}, {0, 0, 2.35}, 0.15, 0.12, 0.12, 6);
+        box(gun, {-0.95, -0.32, 0.75}, {-0.45, 0.32, 1.45}, 0.4, 0.86);  // what runs it
+        const auto along = [](double d) { return Vec3{0.94 * d, 0, 2.75 + 0.34 * d}; };
+        bar(gun, along(-0.95), along(-0.7), 0.42, 0.56, 0.08, 10);
+        bar(gun, along(-0.7), along(0.55), 0.56, 0.52, 0.46, 10);
+        bar(gun, along(0.55), along(0.85), 0.60, 0.60, 0.08, 10);
+        bar(gun, along(0.8), along(0.9), 0.44, 0.44, 0.02, 10);  // the mouth
+        for (int k = 0; k < 9; ++k) {  // rime, and icicles under it
+            const double t = k * 2 * pi / 9, r = 0.6;
+            const Vec3 at = along(0.7) + Vec3{0, r * std::cos(t), r * std::sin(t)};
+            ball(gun, at, 0.10 + 0.07 * chance(k, 2600), 0.12, 0.9, 5);
+            if (std::sin(t) < 0) bar(gun, at, at - Vec3{0, 0, 0.3 + 0.45 * chance(k, 2601)}, 0.05, 0.01, 0.8, 4);
+        }
+        ball(gun, {0.2, 0, -0.1}, 1.5, 0.45, 0.92, 8);  // snow drifted up round the sled
+
         Shape& mill = of(Sight::Wheel);
         box(mill, {-6.0, -2.6, -1.8}, {-0.9, 2.6, 3.0}, 0.12, 0.2);
         for (double x : {-1.0, 1.0}) quad(mill, {-3.45 + 3.0 * x, -3.0, 2.8}, {-3.45 + 3.0 * x, 3.0, 2.8}, {-3.45, 3.0, 5.0}, {-3.45, -3.0, 5.0}, {x, 0, 1}, 0.80);

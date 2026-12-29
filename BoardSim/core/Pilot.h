@@ -130,11 +130,16 @@ private:
         for (const Notch& n : c_.notches()) if (x > n.x - before && x < n.x + n.gap + after) return true;
         return false;
     }
+    // The same for a whale of snow in the middle of the run, high enough that whoever lands on its back with the board across goes over.
+    bool flying(double x, double before, double after) const {
+        for (const FlowJump& j : c_.jumps()) if (j.shape.high >= 2 && x > j.lip - before && x < j.lip + 0.6 * j.shape.back() + after) return true;
+        return false;
+    }
     double lane(double x) const {
         if (o_.lane) return o_.lane(x);
         const double mid = middle(x), half = wide(x);
         const double bends = std::fabs(middle(x + 25) - mid) + std::fabs(middle(x - 25) - mid);
-        const double room = trees_ > 10 ? 0 : clamp((half - 10) / 10, 0, 1) * clamp(1 - bends / 2, 0, 1) * clamp(x / 30, 0, 1) * (leaping(x, 60, 40) ? 0 : 1);
+        const double room = trees_ > 10 ? 0 : clamp((half - 10) / 10, 0, 1) * clamp(1 - bends / 2, 0, 1) * clamp(x / 30, 0, 1) * (leaping(x, 60, 40) || flying(x, 40, 10) ? 0 : 1);
         return mid + room * k_.weave * std::sin(x * 6.28 / 60 + phase_);
     }
 
@@ -279,6 +284,7 @@ private:
         for (const Charge& c : c_.charges()) if (c.across > 1 && c.ramp > 0 && x_ > c.x - c.radius - 24 && x_ < c.x + c.radius + 4) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // Nor does anybody brake in front of a gap.
         if (leaping(x_, 32, 12)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
+        if (flying(x_, 12, 0)) { wantSpeed = std::max(wantSpeed, 99.0); taking_ = true; }
         // The same on the way to a kicker up onto a box: turning across to brake just before one is how to miss it.
         const Feature* kicker = nullptr;
         if (k_.speed > 7) for (auto f = std::lower_bound(things_.begin(), things_.end(), x_, [](const Feature* a, double at) { return a->x0 < at; }); f != things_.end() && (*f)->x0 < x_ + 75; ++f) {
