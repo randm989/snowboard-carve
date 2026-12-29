@@ -803,8 +803,8 @@ public:
         placeFarShapes();
     }
     // What stands or flies beside the runs, see Sight. Looking along x, with its foot at 0.
-    static void sightShapes(Shape* to) {
-        const auto of = [to](Sight::Kind k) -> Shape& { return to[k]; };
+    static void sightShapes(Shape* all) {
+        const auto of = [all](Sight::Kind k) -> Shape& { return all[k]; };
         const auto turn = [](double r, double t, double z) { return Vec3{r * std::cos(t), r * std::sin(t), z}; };
 
         // A hot-air balloon, in broad stripes.
