@@ -130,7 +130,7 @@ public:
         shown_ = at(play_);
         State& s = shown_.s;
         s.pos = s.pos + gap_;
-        s.heading = Moment::turned(s.heading, {std::cos(std::atan2(s.heading.y, s.heading.x) + turn_), std::sin(std::atan2(s.heading.y, s.heading.x) + turn_), 0}, 1, s.up);
+        if (s.up.z > 0.5) s.heading = Moment::turned(s.heading, {std::cos(std::atan2(s.heading.y, s.heading.x) + turn_), std::sin(std::atan2(s.heading.y, s.heading.x) + turn_), 0}, 1, s.up);
         s.lean += lean_;
         s.edge += edge_;
         if (course) {  // onto the ground as it is here, but not up the side of a box in one frame

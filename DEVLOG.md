@@ -775,6 +775,14 @@ The first try in the real game found another one. A rider who slipped off a rail
 - A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
 - On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
 
+## Leaning in a spin, and flips (28 December, night)
+
+**What.** The designer said it was too hard to correct the pitch while spinning, and wanted to wind up front flips and backflips like spins, without a flat spin turning into a rodeo by accident.
+
+**How.** Leaning in the air now tips the rider the way the stick points on the screen. A flip is wound up by pushing the stick all the way up or down while the jump button is held. In the air, leaning with the flip curls the body up and speeds it along, and leaning against it stretches the body out and slows it down. That is how a flip gets landed.
+
+**What went wrong.** The complaint was more right than it sounded. A lean used to turn round with the board, so in a full spin, leaning forward for a whole second tipped the rider by exactly 0 degrees: every bit of it was undone half a turn later. And a flip has to go round the middle of the body. Turned about the board, as small corrections were until now, the rider would have been swung through the air on the end of it. Doing it right moves the board up and down by a metre and a half, so the camera has to be told to follow the rider.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

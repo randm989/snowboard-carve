@@ -387,6 +387,7 @@ private:
     Figure now_, from_, speed_;
     double gaze_ = 0, gazeSpeed_ = 0;  // where the eyes point, turned from the toes toward the left foot
     Vec3 pointed_, stoodOn_;           // the way the board pointed and the snow faced, a frame ago
+    double curled_ = 0;  // how far drawn up in a flip
     double clock_ = 0, swing_ = 0, whip_ = 0, thrown_ = 0, over_ = 0, topple_ = 0, press_ = 0, lead_ = 0, aimed_ = 0, fold_ = 0, alarm_ = 0, strain_ = 0, guard_ = 0, paddle_ = 0, wait_ = 0, careful_ = 0, fallTime_ = -1, riseTime_ = -1, side_ = 1, ahead_ = 1, gentle_ = 0, caught_ = 0, elbowsIn_ = 0;
     double toeing_ = 0, heeling_ = 0, linking_ = 0, leaned_ = 0, rolling_ = 0;  // how much of a toe and a heel turn the body is in, and how quickly turn follows turn
     std::array<double, 2> trail_{}, grab_{};  // how far each hand, left and right, has gone to the snow and to the board
@@ -496,6 +497,10 @@ private:
         double bent = 0.04 + 0.32 * low, crouch = shaped ? 0.36 * std::pow(low, 1.5) : bent;
         for (double* c : {&bent, &crouch}) *c += (0.12 * carve + 0.10 * scrape) * (1 - 0.4 * low) + clamp(press * 0.12, -0.05, 0.26) + 0.06 * shaken;
         if (s.airborne) for (double* c : {&bent, &crouch}) *c += (0.24 - 0.14 * smooth(-rise / 4) - *c) * smooth(s.airTime / 0.25);  // a hop is not a jump
+        // Curled up in a flip, more so when they hurry it along, and stretched out when they hold it back.
+        const double fast_ = length(s.flip), hurried = s.flips() && tune.armTip > 0 ? clamp(dot(s.arms, s.flip) / (fast_ * tune.armTip), -1, 1) : 0;
+        curled_ += ((s.airborne ? smooth(fast_ / 2.5) * (hurried > 0 ? 0.65 + 0.35 * hurried : 0.65 * (1 + hurried)) : 0) - curled_) * (1 - std::exp(-dt / 0.10));
+        for (double* c : {&bent, &crouch}) *c += 0.22 * curled_;
         // Going over quickly from one edge to the other the knees fold and let the board through under
         // the body, or it would be thrown up over the top of its own legs.
         const double across_ = dt > 0 ? std::fabs(s.leanTarget - aimed_) / dt : 0;
@@ -544,6 +549,14 @@ private:
         f.hips.z -= 0.07 * smooth(std::fabs(along_) / 0.3);
         f.hipsSide += 0.45 * along_;
         f.chestSide += 0.35 * along_;
+        // Wound up for a flip the body bows over one end of the board, or over an edge of it, ready to be thrown the other way.
+        const double bowed = clamp(dot(s.bow, s.heading) * face, -1, 1), bowedOver = clamp(dot(s.bow, right) * face, -1, 1);
+        f.hips.x += 0.13 * bowed;
+        f.hipsSide += 0.22 * bowed;
+        f.chestSide += 0.30 * bowed;
+        f.hips.y -= 0.05 * bowedOver;
+        f.hipsForward += 0.25 * bowedOver;
+        f.chestForward += 0.30 * bowedOver;
         // The nose going under is a fall forward along the board, and is fought the same way.
         const double diving = board::noseWarning(s) * smooth((s.foreStrain - 0.2) / 0.6);
         f.hips.x -= 0.12 * ahead * diving;
@@ -591,7 +604,7 @@ private:
         // snow in a deep toe turn, wide in the air, and circling when balance is going.
         const double deep = smooth((std::fabs(lean) - 0.45) / 0.35) * toe;
         // Tipping in the air is paid for by arms that circle the other way.
-        const double toNose = tune.armTip > 0 ? s.armsFore / tune.armTip * face : 0, toToes = tune.armRoll > 0 ? s.armsSide / tune.armRoll * face : 0;
+        const double toNose = tune.armTip > 0 ? dot(s.arms, right) / tune.armTip * face : 0, toToes = tune.armRoll > 0 ? -dot(s.arms, s.heading) / tune.armRoll * face : 0;
         const double works = clamp(std::hypot(toNose, toToes), 0, 1);
         paddle_ += dt * 9.5;
         for (int i = 0; i < 2; ++i) {
@@ -608,7 +621,8 @@ private:
             const double after = which * whipped;
             h = h + (Vec3{which * (0.65 - 0.27 * std::max(0.0, -after)), 0.18 - 0.38 * after, -0.09 - 0.19 * std::max(0.0, after) + 0.27 * std::max(0.0, -after)} - h) * (0.95 * whip);
             if (s.airborne) h = h + Vec3{which * 0.10, 0.02, 0.24} * smooth(s.airTime / 0.15);
-            if (works > 0.02) {
+            if (curled_ > 0.01) h = h + (Vec3{which * 0.30, 0.34, -0.34} - h) * curled_;  // round the knees
+            if (works > 0.02 && !s.flips()) {
                 const double turn = paddle_ + (i ? 2.7 : 0);
                 h = h + (Vec3{which * 0.46 + 0.24 * toNose * std::cos(turn), 0.20 + 0.24 * toToes * std::cos(turn), 0.10 + 0.27 * std::sin(turn)} - h) * smooth(works / 0.6);
             }
