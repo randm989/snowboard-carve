@@ -131,25 +131,44 @@ public:
             if (q.x < Mountain::shelf - 100) cut(s, 2.4 * wide, [&](double u, double v, double z) {
                 return z + 0.75 * (z0 - 0.085 * u - z) * (1 - grow::ease((std::hypot(u, v) - 0.55 * wide) / (1.8 * wide)));
             });
-            // The landmark stands off the snow people ride on, where whoever comes down sees it first: ahead of them, to one side.
+            // The landmark stands where whoever comes down looks: as nearly straight ahead as it can from each run that leads here, out on
+            // the wide groomed part if need be, but clear of the snow that a run would take up without the junction.
+            struct Look { double x, y, way; };
+            std::vector<Look> looks;
+            std::vector<Trail::Point> taken;  // the middles of the runs near here
+            for (const Trail& t : m_.trails) if (t.groomed) {
+                size_t here = 0;
+                const auto off = [&](size_t i) { return std::hypot(t.points[i].x - q.x, t.points[i].y - q.y); };
+                for (size_t i = 0; i < t.points.size(); ++i) { if (off(i) < off(here)) here = i; if (off(i) < 160 && i % 4 == 0) taken.push_back(t.points[i]); }
+                if (off(here) < 20 && here > 50) for (size_t back : {90, 60, 35}) if (here >= back) {
+                    const Trail::Point &p = t.points[here - back], &on = t.points[here - back + 10];
+                    looks.push_back({p.x, p.y, std::atan2(on.y - p.y, on.x - p.x)});
+                }
+            }
             Spot best;
             double least = 1e9;
-            for (double u = -10; u <= 90; u += 3) for (double v = -80; v <= 80; v += 3) {
+            for (double u = -16; u <= 90; u += 3) for (double v = -80; v <= 80; v += 3) {
                 const Spot at = shift({q.x, q.y, q.fx, q.fy, true}, u, v);
-                if (m_.groomed(at.x, at.y) > 0.01 || m_.nearest(at.x, at.y, 14).trail >= 0 || m_.solidAt(at.x, at.y)) continue;
-                bool lift = false;
-                if (q.x > 2700 || q.y > 1000) lift = v > 0;  // the lifts run along the right
-                const double far = std::hypot(u, v) + 0.7 * std::fabs(v) + (lift ? 200 : 0);
+                if (m_.nearest(at.x, at.y, 14).trail >= 0 || m_.solidAt(at.x, at.y)) continue;
+                bool free = true;
+                for (const Trail::Point& p : taken) free = free && std::hypot(p.x - at.x, p.y - at.y) > Mountain::groomedHalf(p.x) + 3;
+                for (const Thing& t : m_.things) free = free && std::hypot(t.x - at.x, t.y - at.y) > 12;
+                if (!free) continue;
+                // Clear of the lifts, which are laid later: along the right of the lower runs, and over the upper part of Slow Sunday.
+                if (q.x > 2700 ? v > 0 : q.y > 1000 && std::fabs(at.y - 1772.4 - 0.0581 * at.x) < 13) continue;
+                double far = 0;
+                far += 0.25 * std::hypot(u, v);
+                for (const Look& l : looks) far += 57.3 * std::fabs(std::remainder(std::atan2(at.y - l.y, at.x - l.x) - l.way, 6.283185307179586)) / double(looks.size());
                 if (far < least) { least = far; best = at; }
             }
             if (least > 190) continue;
-            best = shift(best, 2.5, 0);
             const double a = std::atan2(best.y - (q.y - 45 * q.fy), best.x - (q.x - 45 * q.fx));  // faces whoever comes down
             best.fx = std::cos(a); best.fy = std::sin(a);
             open(best, 9);
             for (double t = 0; t < 1; t += 0.12) open({q.x + (best.x - q.x) * t, q.y + (best.y - q.y) * t}, 6);
-            put(marks[n % 5], best, 0, std::array{1.35, 1.2, 1.7, 1.3, 1.5}[n % 5], 0.1);  // bigger than life, to be seen from the run above
-            block(best, 0.5, marks[n % 5] == Thing::MapBoard ? 1.9 : 0.6, m_.bare(best.x, best.y) + 3);
+            const double size = std::array{2.3, 1.9, 2.9, 2.0, 2.6}[n % 5];
+            put(marks[n % 5], best, 0, size, 0.1);  // bigger than life, to be seen from the run above
+            block(best, 0.35 * size, (marks[n % 5] == Thing::MapBoard ? 1.4 : 0.45) * size, m_.bare(best.x, best.y) + 3);
         }
     }
 
