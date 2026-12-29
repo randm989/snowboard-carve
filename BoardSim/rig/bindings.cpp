@@ -51,6 +51,7 @@ static Tracks tracks;
 static Coach coach;
 static SavedSpots spots;
 static Ghosts ghosts;
+static bool ghostsRead = false;  // from an earlier visit, and the menu has not heard of them yet
 static Company company;
 static std::unique_ptr<PretendFriends> pretend;
 static int friendCount = 0, friendWeather = 2, scarfWorn = 0, shareOf = 0;  // shareOf: which half of a pretend split screen
@@ -778,7 +779,7 @@ EXPORT(tracksLoad) int tracksLoad(const uint8_t* data, int size) { return tracks
 // The player's best rides, for the page to keep. Saving gives their bytes, at tracksSaved, or 0 when nothing is new.
 EXPORT(ghostsSave) int ghostsSave() { if (!ghosts.changed) return 0; ghosts.changed = false; given = ghosts.save(); return int(given.size()); }
 EXPORT(ghostsOver) void ghostsOver() { ghosts.over(); }  // the page is closing
-EXPORT(ghostsLoad) int ghostsLoad(const uint8_t* data, int size) { return ghosts.load(data, size_t(size)); }
+EXPORT(ghostsLoad) int ghostsLoad(const uint8_t* data, int size) { return ghostsRead = ghosts.load(data, size_t(size)); }
 EXPORT(ghost) const double* ghostNow() {  // for tests: how strongly it shows, and where
     const Vec3 p = ghosts.state().pos;
     const double v[] = {ghosts.strength(), p.x, p.y, p.z, double(ghosts.bests().size())};
@@ -1059,6 +1060,7 @@ EXPORT(uiStep) double* uiStep(double dt) {
     if (menu.paused() && !lift.on()) lift.clock += dt;  // the chairs behind the menus keep going, unless somebody sits in one
     if (c.skip) lift.skip();
     ghosts.visit(menu.visiting());
+    if (ghostsRead && !menu.visiting()) { ghosts.eachFinished([](const std::string& run) { menu.finishedBefore(run); }); ghostsRead = false; }
     bool placed = true, marked = false;
     if (c.course > 0 && standing(CourseId(c.course - 1))) chooseCourse(c.course);
     else if (c.lesson >= 0) chooseLesson(c.lesson);

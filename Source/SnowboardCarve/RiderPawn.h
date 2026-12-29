@@ -217,6 +217,7 @@ private:
 	TSharedPtr<SWidget> Cover;
 	double WatchTime = 0.0;		// left over from the last frame behind a menu
 	bool bPartWay = false;		// this ride began beside a friend, so it sets no best time
+	bool bToldFinished = false;	// the menus know which runs the best rides got to the end of
 	double Steepness = 0.0; // of the course that stands
 	int32 CourseNumber = 0; // one more than its CourseId, once one is chosen
 	bool bCursor = false;

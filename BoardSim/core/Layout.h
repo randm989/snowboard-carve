@@ -78,6 +78,8 @@ public:
         const double c = t * t * t * t / 4, at = t * t / 2 - 2 * t * t * t / 3 + c, end = t * t * t / 3 - c;
         return eased + w * w * (slopes_[i - 1] * at - slopes_[i] * end);
     }
+    const std::vector<Key>& keys() const { return keys_; }
+    bool flows() const { return !slopes_.empty(); }  // made by `through`
 
 private:
     std::vector<Key> keys_;
@@ -200,7 +202,7 @@ struct FlowJump { double lip, y, half; Rise shape; double side = 3; };
 // A pipe standing on the hill: a floor, walls that curve up as arcs of a circle until they are `steep`
 // (rad), and a deck along the top of each. The walls grow out of the snow over the first `grow` metres
 // and go back into it over the last `sink`: too short, and they drop away under whoever is on them.
-struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6; };
+struct Pipe { double x0, x1, y, floor, radius, steep, grow = 25, sink = 25, deck = 6, ice = 0.5; };
 // A curved wall of snow running down the hill, `steep` (rad) at its lip. With one face it is a quarter pipe: ride up it, turn, and come
 // down again. With two it is a spine jump: ride up one face, fly over the top and land on the other. It bends with a winding run.
 struct Quarter {

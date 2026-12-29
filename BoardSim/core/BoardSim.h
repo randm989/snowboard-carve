@@ -77,6 +77,7 @@ inline constexpr Surface chopped{0.09, 0.13, 0.95, 1.2};  // cut up by boards an
 inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface wood{0.10, 0.12, 0.0, 0.0};  // a log, barked by many boards
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
+inline constexpr Surface firm{0.04, 0.10, 1.0, 0.25};  // groomed and then packed hard: an edge holds as well, but boards hardly mark it
 inline Surface ice() { return mix(groomed, metal, 0.8); }
 // Loose snow slides off steep ground, from about 40 degrees on and all of it at 50. What stays is packed hard, or as
 // icy as it was: an edge holds in it, but nothing lies on it to plough or leave a track in. `flat` is the upward part
@@ -84,7 +85,7 @@ inline Surface ice() { return mix(groomed, metal, 0.8); }
 inline double bares(double flat) { const double t = std::max(0.0, std::min(1.0, (0.77 - flat) / 0.13)); return t * t * (3 - 2 * t); }
 inline Surface lying(const Surface& snow, double flat) {
     if (flat >= 0.77 || snow.loose <= 0) return snow;
-    Surface packed = snow.hold < 0.7 ? snow : groomed;
+    Surface packed = snow.loose < 1 ? snow : groomed;
     packed.loose = packed.depth = 0;
     return mix(snow, packed, bares(flat));
 }
