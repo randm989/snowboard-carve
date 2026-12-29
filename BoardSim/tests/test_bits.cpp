@@ -40,6 +40,7 @@ struct Slope {
         return {{-dx * k, -dy * k, k}, {x, y, z(x, y)}, surfaces::lying(s, k)};
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }
+    const Ground& resting(const Ground& g, const State&) const { return g; }
     double rise(const Vec3& at, const Vec3&) const { return z(at.x, at.y) - at.z; }
 };
 

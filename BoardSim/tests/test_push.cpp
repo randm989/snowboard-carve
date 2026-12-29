@@ -23,6 +23,7 @@ struct Slope {
     std::function<double(double, double)> top;
     Surface snow = surfaces::groomed;
     std::vector<Vec3> trunks;  // x, y, radius
+    const Ground& resting(const Ground& g, const State&) const { return g; }  // see Course::resting
     Ground beneath(const Vec3& at) const {
         const double e = 1e-5;  // never across the edge of a ledge
         Ground g;

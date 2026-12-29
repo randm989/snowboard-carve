@@ -21,7 +21,7 @@ int main() {
         if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;
         const Course c(l.id);
         for (double x = 3; x < c.length; x += 7.3) for (double y = -20; y <= 20; y += 3.1) {
-            const Ground a = c.sample(x, y), b = c.beneath({x, y, a.point.z + 0.1});
+            const Ground a = c.sample(x, y), b = c.beneath(Vec3{x, y, a.point.z + 0.1});
             same &= !std::memcmp(&a.normal, &b.normal, sizeof a.normal) && !std::memcmp(&a.point, &b.point, sizeof a.point);
         }
     }
