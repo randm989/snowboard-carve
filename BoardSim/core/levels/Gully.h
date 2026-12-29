@@ -48,17 +48,17 @@ inline Layout gully() {
             bed.push_back({x, floor(x) + aside + 0.7 * std::sin(x / 7.3), 0.35 + (half - 0.35) * out, 2.2, 0.1 + (deep - 0.1) * out});
         }
         l.rivers.push_back(bed);
-        // Where the run only goes past it, it runs round a boulder.
+        // Where the run only goes past it, a boulder lies at its edge.
         const double middle = (x0 + x1) / 2;
-        if (rock) l.boulder(middle, floor(middle) + aside + 0.7 * std::sin(middle / 7.3), 0.5 + 0.15 * std::fabs(std::sin(middle)));
+        if (rock) l.boulder(middle, floor(middle) + aside + half + 0.7 * std::sin(middle / 7.3), 0.5 + 0.15 * std::fabs(std::sin(middle)));
     };
     const int count = int(std::size(turns));
     for (int i = 0; i < count; ++i) {
         const double before = i == 0 || i == 6 ? turns[i] - 21 : (turns[i - 1] + turns[i]) / 2, after = i == 5 || i == count - 1 ? turns[i] + 20 : (turns[i] + turns[i + 1]) / 2;
-        const double bridge = i < 6 ? 13 : 12;  // half as long as it is
-        creek(before + bridge, after - bridge, 0.7, 0.45, 0, false);
+        const double bridge = i < 6 ? 10 : 9.5;  // half as long as it is
+        creek(before + bridge, after - bridge, 1.5, 0.45, 0, false);
     }
-    creek(408, 482, 1.5, 0.6, -5, true);
+    creek(404, 486, 3.2, 0.6, -6.5, true);
     // The step at the end. The creek freezes over it on the left, and a rider can go down past its right end.
     l.ledges.push_back({835, floor(835) - 13, floor(835) + 5, 1.2, 13});
     l.sections = {{0, "Down to the creek", "The creek's half frozen. Look for where the snow goes across it."},
@@ -68,7 +68,7 @@ inline Layout gully() {
                   {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
     // A way past the high banks, through an arch in the rock.
     l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
-    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 837, floor(837) - 21 - l.line(837), 0.25, 0.75}};
+    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 848, floor(848) - 21 - l.line(848), 0.95, 1.1}};
     l.arch(Sight::Bent, 52, 0, 1.4);
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
     l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});

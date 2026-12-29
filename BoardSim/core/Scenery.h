@@ -1076,26 +1076,25 @@ public:
         }
         for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
 
-        // A snow gun: a fan in a wide barrel on a post, on a sled that a cat drags about. It blows along x, a little upward. What comes out
-        // of it is in Life.h. Rime has grown all over the front of it.
+        // A snow gun: a fan in a long wide barrel, up on a mast that stands on a sled. It blows along x, a little upward, and is meant to be
+        // seen from the side: pale barrel, dark mouth and dark tail, with snow along its back. What comes out of it is in Life.h.
         Shape& gun = of(Sight::Gun);
-        for (double y : {-0.75, 0.75}) { bar(gun, {-1.3, y, 0.1}, {1.2, y, 0.1}, 0.11, 0.11, 0.1, 4); bar(gun, {1.2, y, 0.1}, {1.6, y, 0.4}, 0.11, 0.09, 0.1, 4); }
-        for (double x : {-0.9, 0.8}) bar(gun, {x, -0.75, 0.16}, {x, 0.75, 0.16}, 0.09, 0.09, 0.1, 4);
-        for (double x : {-0.9, 0.8}) for (double y : {-0.75, 0.75}) bar(gun, {x, y, 0.16}, {0, 0, 1.75}, 0.06, 0.06, 0.12, 4);
-        bar(gun, {0, 0, 0.1}, {0, 0, 2.35}, 0.15, 0.12, 0.12, 6);
-        box(gun, {-0.95, -0.32, 0.75}, {-0.45, 0.32, 1.45}, 0.4, 0.86);  // what runs it
-        const auto along = [](double d) { return Vec3{0.94 * d, 0, 2.75 + 0.34 * d}; };
-        bar(gun, along(-0.95), along(-0.7), 0.42, 0.56, 0.08, 10);
-        bar(gun, along(-0.7), along(0.55), 0.56, 0.52, 0.46, 10);
-        bar(gun, along(0.55), along(0.85), 0.60, 0.60, 0.08, 10);
-        bar(gun, along(0.8), along(0.9), 0.44, 0.44, 0.02, 10);  // the mouth
-        for (int k = 0; k < 9; ++k) {  // rime, and icicles under it
-            const double t = k * 2 * pi / 9, r = 0.6;
-            const Vec3 at = along(0.7) + Vec3{0, r * std::cos(t), r * std::sin(t)};
-            ball(gun, at, 0.10 + 0.07 * chance(k, 2600), 0.12, 0.9, 5);
-            if (std::sin(t) < 0) bar(gun, at, at - Vec3{0, 0, 0.3 + 0.45 * chance(k, 2601)}, 0.05, 0.01, 0.8, 4);
-        }
-        ball(gun, {0.2, 0, -0.1}, 1.5, 0.45, 0.92, 8);  // snow drifted up round the sled
+        for (double y : {-0.8, 0.8}) { bar(gun, {-1.4, y, 0.1}, {1.3, y, 0.1}, 0.11, 0.11, 0.1, 4); bar(gun, {1.3, y, 0.1}, {1.7, y, 0.4}, 0.11, 0.09, 0.1, 4); }
+        for (double x : {-1.0, 0.9}) bar(gun, {x, -0.8, 0.16}, {x, 0.8, 0.16}, 0.09, 0.09, 0.1, 4);
+        for (double x : {-1.0, 0.9}) for (double y : {-0.8, 0.8}) bar(gun, {x, y, 0.16}, {0, 0, 2.2}, 0.07, 0.07, 0.10, 4);
+        bar(gun, {0, 0, 0.1}, {0, 0, 3.0}, 0.15, 0.13, 0.10, 6);
+        box(gun, {-1.0, -0.34, 0.75}, {-0.4, 0.34, 1.65}, 0.5, 0.9);  // what runs it
+        for (double y : {-0.68, 0.68}) bar(gun, {0, y, 2.85}, {0, y, 3.55}, 0.07, 0.07, 0.08, 4);  // the fork that it tips in
+        bar(gun, {0, -0.68, 2.9}, {0, 0.68, 2.9}, 0.09, 0.09, 0.08, 4);
+        const auto along = [](double d) { return Vec3{0.96 * d, 0, 3.55 + 0.28 * d}; };
+        bar(gun, along(-1.45), along(-1.15), 0.34, 0.60, 0.08, 10);
+        bar(gun, along(-1.15), along(0.85), 0.62, 0.56, 0.72, 10);
+        for (double d : {-0.55, 0.25}) bar(gun, along(d), along(d + 0.12), 0.65, 0.64, 0.12, 10);  // hoops round it
+        bar(gun, along(0.85), along(1.2), 0.70, 0.74, 0.08, 10);
+        bar(gun, along(1.15), along(1.23), 0.52, 0.52, 0.02, 10);  // the mouth
+        bar(gun, along(-1.0) + Vec3{0, 0, 0.55}, along(0.8) + Vec3{0, 0, 0.50}, 0.26, 0.24, 0.96, 5);
+        for (int k = 0; k < 5; ++k) bar(gun, along(1.0) + Vec3{0, -0.5 + 0.25 * k, -0.62}, along(1.0) + Vec3{0, -0.5 + 0.25 * k, -1.0 - 0.45 * chance(k, 2601)}, 0.05, 0.01, 0.85, 4);  // icicles
+        ball(gun, {0.2, 0, -0.1}, 1.6, 0.45, 0.92, 8);  // snow drifted up round the sled
 
         // A piece of the plank wall that stands on the outside of a bend of an old bobsled track. Nobody has mended it: a plank has gone,
         // one hangs, and one has split. Its `tilt` takes it down with the hill.
