@@ -47,6 +47,9 @@ public:
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
 
+	/** Where the player's rider is, how far round it they reach, both in cm, and whether the picture lets them stand out (board::Trials::Look). Once a frame. */
+	void ShowRider(const FVector& Middle, double Reach, bool bStandsOut);
+
 	/** Leans the trees that a gust has hit. */
 	void Sway(const std::array<board::Gusts::Shaken, board::Gusts::shakes>& Trees);
 	/** Trees that fold at the trunk: board::Blasts::snaps, once a frame. */

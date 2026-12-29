@@ -408,6 +408,26 @@ int main() {
         check(off < 0.005, "the ends of the scarf hang from the neck on a slope of " + std::to_string(slope) + ": " + std::to_string(off) + " m off");
     }
 
+    // Upside down in a flip it stays as long as it is: no floor may push it down past the rider.
+    {
+        const board::Course course(board::CourseId::BunnyHill);
+        board::BoardSim sim;
+        rider::Animator rider;
+        double most = 0;
+        for (int i = 0; i < 180; ++i) {
+            const double a = 2 * 3.14159265 * i / 120.0, x = 60 + 10 * i / 120.0;
+            sim.s.airborne = i > 30;
+            const double turn = sim.s.airborne ? a : 0;
+            sim.s.pos = {x, 0, course.height(x, 0) + (sim.s.airborne ? 4 : 0)};
+            sim.s.vel = {10, 0, 0};
+            sim.s.heading = {std::cos(turn), 0, std::sin(turn)};
+            sim.s.up = {-std::sin(turn), 0, std::cos(turn)};
+            rider.update(sim.s, {}, sim.tune, 1 / 120.0, false, &course);
+            if (i > 40) most = std::max(most, length(rider.pose[rider::ScarfA5].pos - rider.pose[rider::ScarfA1].pos));
+        }
+        check(most < 0.9, "the scarf keeps its length in a flip: " + std::to_string(most) + " m");
+    }
+
     // The wind of the ride: the scarf hangs when slow, stands back and flutters harder the faster it goes, on any machine.
     for (double fps : {30.0, 60.0, 144.0}) {
         double lastDrop = 1e9, lastFlutter = 0, jump = 0, close = 1e9;
