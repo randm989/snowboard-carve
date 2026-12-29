@@ -203,6 +203,13 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float3 toSu
 	return clamp(value, 0.06, 1.0);
 }
 
+// The near side of a wave takes a wash that is laid on along the wave with a dry brush. sea: how much of one this is, from FoldSea.
+float Swell(TEX, float value, float2 xy, float sea)
+{
+	float brush = WASH(float2(xy.x * 0.21, xy.y * 0.028) + 0.2).g, blot = WASH(xy * 0.11).r;
+	return value - 0.46 * smoothstep(0.0, 0.7, sea + 0.55 * (brush - 0.5) * smoothstep(0.0, 0.25, sea)) * (0.80 + 0.20 * blot);
+}
+
 // The standing shadows from ShadeMap.h. The caller defines SHADE(uv), 1 in full sun. frame: the map's
 // corner in metres, then one over its size in metres.
 float StandingLight(TEX, float2 xy, float4 frame)

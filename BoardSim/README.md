@@ -335,7 +335,7 @@ A rail (`Layout::rail`, `Feature::Rail`) is a thin strip of the same metal as a 
 
 **Jumps on runs that flow land downhill.** Boarder Cross, tree runs, powder and every way beside a run use `Layout::flowJump`, whose shape is a `Rise` (`core/Rise.h`): one long bump whose far side goes on down at one slope, or two bumps with a `gap` between them, where the back of the second is the landing. The small jumps and kickers of carved runs have the same shape (`core/TreeRun.h`). Flat landings are left to parks, the bunny hill and kickers that lead onto a box or a rail. To place one, keep `pitch` steep for about 10 m past the lip and ease it out slowly: riders who fly far come down where the hill flattens, and that is what lands hard. Making only the far side steeper gives more air and a harder landing. `playtest/landings.cpp` rides whole runs and lists every jump with its air and how hard it lands, given as a drop onto level snow. `tests/test_landings.cpp` fails if a kicker on such a run drops off onto the flat. It also fails if somebody at rest on a jump would stay there: a lip may climb only as much as the hill under it falls, less what the snow holds back.
 
-"Big Park" (`core/levels/BigPark.h`) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 8.8 g, or a drop of about 3 m onto the flat. A landing that falls away nearly as steeply as the rider comes down keeps it well under that.
+"Big Park" (`core/levels/BigPark.h`, now in the `resting` list, because the crossed one took over) has the biggest shapes: three `tables` (a tabletop jump with a sloped landing, in `Layout.h`), two kickers up onto a box, and a `pipes` halfpipe with 4.4 m walls that reach 75 degrees. Sizes follow what the legs can take, 8.8 g, or a drop of about 3 m onto the flat. A landing that falls away nearly as steeply as the rider comes down keeps it well under that.
 
 Two more parks go further. "Big Park, Crossed" (`BigParkTwo.h`) sets its jumps to either side, so there is a turn between any two. "Park Avenue" (`ParkAvenue.h`) is 4.4 km long and crosses the mountain and back. What sends a rider far stands where the run goes straight down, the crossings are narrow, and a lane leads round every ravine (`Notch`).
 
@@ -620,7 +620,7 @@ Missions can have people talking before, during and after, in text boxes with th
 
 ## Ground that won't lie still
 
-Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`) has each of them, to try and to copy from. The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
+Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`) has each of them, to try and to copy from. "Groundswell" (`core/levels/Groundswell.h`) is a whole run made of one of them. It is a run for after the story (`isZany` in `Courses.h`): the trail map leaves it out until the last mission is done, or until Settings > Riding > "Zany runs" says "Open now". The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
 
 | Call | What it does |
 |---|---|
@@ -629,6 +629,9 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 | `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
 | `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |
 | `snaps` | A tree that shakes, then folds at the trunk. The stump stays upright, and the crown lies level across the run |
+| `swell(x0, count, long, high, tip)` | The same with sharper crests, and they come rolling up the hill from further down. Each leans `tip` degrees to one side and the next to the other. A crest of 2.4 m every 38 m still throws a fast rider |
+| `swells(x0, up, lean)` | One sea given by its height and its lean, for crests that stand on the left and the right in turn. "Groundswell" has both kinds |
+| `seaFrom`, `seaTo` | Between them the near side of every wave gets a brushed wash (`FoldSea` in `Look/fold.hlsl`, `Swell` in `Look/snow.hlsl`). Without it a wave straight ahead is only one thin line |
 | `folds`, `heaves` | What the first three are made of, for other shapes |
 
 - Heaves reach `heaveHalf` to each side of the line and come down to nothing over the next 14 m. Two of them may not overlap. `core/Fold.h` works both out, and `Look/fold.hlsl` draws them.

@@ -1,0 +1,79 @@
+// The run that turns into a rolling sea: its waves come up the hill and lie still in time, nobody is stuck between two of them, and it waits for the end of the story.
+#include "../core/GameUi.h"
+#include "../core/Pilot.h"
+#include <cstdio>
+#include <future>
+using namespace board;
+
+static int failed = 0;
+#define CHECK(ok, ...) do { if (!(ok)) { ++failed; std::printf("FAIL  " __VA_ARGS__); std::printf("\n"); } } while (0)
+
+struct Ride { Fall fall = Fall::None; double x = 0, seconds = 0; };
+static Ride ride(const Skill& skill, unsigned seed, double speed) {
+    const Course c(CourseId::Groundswell);
+    BoardSim sim;
+    const Ground start = c.start();
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2.5);
+    PilotOptions o;
+    o.speed = speed;
+    Pilot pilot(c, skill, seed, o);
+    const double dt = 1 / 120.0;
+    Ride r;
+    for (; r.seconds < 300 && sim.s.fall == Fall::None && sim.s.pos.x < c.length; r.seconds += dt) sim.step(pilot(sim.s, dt), c.beneath(sim.s.pos), c, dt);
+    r.fall = sim.s.fall;
+    r.x = sim.s.pos.x;
+    return r;
+}
+static int down(const char* who, const Skill& skill, double speed) {
+    std::vector<std::future<Ride>> all;
+    for (unsigned seed = 1; seed <= 16; ++seed) all.push_back(std::async(std::launch::async, ride, std::cref(skill), seed, speed));
+    int through = 0;
+    double seconds = 0;
+    for (auto& one : all) { const Ride r = one.get(); if (r.fall == Fall::None && r.x >= 1700) { ++through; seconds += r.seconds; } else std::printf("      %s: %s at %.0f m\n", who, r.fall == Fall::None ? "stuck" : "falls", r.x); }
+    std::printf("%s: %d of 16 down, %.0f s\n", who, through, seconds / std::max(1, through));
+    return through;
+}
+
+int main() {
+    const Layout l = levels_::groundswell();
+    const Course c(CourseId::Groundswell);
+    // Wherever the rider is, the snow round them is seen where it is ridden, and no two waves lie at one place.
+    double comes = 0;
+    for (double x = 0; x < c.length; x += 6) {
+        c.fold.rows(x, c.trackCentre(x));
+        for (double u = x - 12; u < x + 16; u += 2) for (double off : {-12.0, 0.0, 12.0}) {
+            const double y = c.trackCentre(u) + off;
+            const Vec3 p{u, y, c.bare(u, y)};
+            CHECK(std::fabs(c.fold.seen(p).z - p.z) < 0.35, "at %.0f m the snow at %.0f is seen %.2f m from where it is ridden", x, u, c.fold.seen(p).z - p.z);
+        }
+        for (double u = x + 60; u < x + 300; u += 6) { const Vec3 p{u, c.trackCentre(u), c.bare(u, c.trackCentre(u))}; comes = std::max(comes, c.fold.seen(p).z - p.z); }
+        int lie = 0;
+        for (const Heave& h : l.heaves) { lie += h.up(x) != 0 || h.lean(x) != 0; if (x <= h.to + 12) CHECK(h.up(x) == 0 && h.lean(x) == 0, "a wave that lies still from %.0f m on is under the rider at %.0f", h.to, x); }
+        CHECK(lie < 2, "%d waves lie at %.0f m", lie, x);
+    }
+    CHECK(comes > 0.8, "a wave on its way stands at most %.1f m above the snow it will leave", comes);
+    // Somebody who stops anywhere can set off again.
+    double least = 90, where = 0;
+    for (double x = 380; x < 1600; x += 1) {
+        const double y = c.trackCentre(x), falls = std::atan(c.bare(x - 0.5, y) - c.bare(x + 0.5, y)) * 57.3;
+        if (falls < least) least = falls, where = x;
+    }
+    std::printf("the flattest is %.1f degrees, at %.0f m\n", least, where);
+    CHECK(least > 0.8, "the hill falls only %.1f degrees at %.0f m", least, where);
+    CHECK(down("expert", skills::expert, 0) >= 15, "too hard for the best");
+    CHECK(down("expert, fast", skills::expert, 15) >= 13, "too hard at speed");
+    CHECK(down("middling", skills::intermediate, 0) >= 12, "too hard for most");
+
+    // No menu names it before the story is over, unless Settings says so, and that is kept.
+    ui::GameUi game;
+    const Level& sea = levelOf(CourseId::Groundswell);
+    CHECK(isZany(sea.id) && game.hidden(sea), "the run is there from the start");
+    game.settings.zany = true;
+    CHECK(!game.hidden(sea), "the switch does not open it");
+    const std::string kept = game.save();
+    ui::GameUi again;
+    again.load(kept);
+    CHECK(again.settings.zany, "the switch is forgotten");
+    std::printf(failed ? "%d FAILED\n" : "all good\n", failed);
+    return failed != 0;
+}

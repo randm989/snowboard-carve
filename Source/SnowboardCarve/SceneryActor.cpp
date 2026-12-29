@@ -1010,7 +1010,7 @@ void AScenery::Bend(const board::Folding& Fold, double X, double Y)
 	}
 	bBent = !Fold.still();
 	UMaterialParameterCollectionInstance* Values = GetWorld()->GetParameterCollectionInstance(Shared);
-	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, static_cast<float>(Fold.half()), 0.0f, 0.0f));
+	Values->SetVectorParameterValue(TEXT("Folds"), FLinearColor(bBent ? 1.0f : 0.0f, static_cast<float>(Fold.half()), static_cast<float>(Fold.seaFrom), static_cast<float>(Fold.seaTo)));
 	if (bBent)
 	{
 		static TArray<FName> Names;

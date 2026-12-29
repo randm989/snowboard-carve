@@ -485,7 +485,7 @@ private:
             l_.crossing(keep(slug(name)), keep(name), keep(hint), from, to, through, across / 2).snow = snow;
         });
         every(all, "sights", 40, [&](Part& p) {
-            const int kind = p.pick("kind", {"balloon", "paraglider", "icefall", "gondola", "mine", "trestle", "rock arch", "elk", "water wheel", "bent birches", "parking lot", "snow gun"}, -1);
+            const int kind = p.pick("kind", {"balloon", "paraglider", "icefall", "gondola", "mine", "trestle", "rock arch", "elk", "water wheel", "bent birches", "parking lot", "snow gun", "buoy", "lighthouse"}, -1);
             const double x = p.x(), off = p.off("off", none), turn = p.number("turn", 0, -360, 360) / 57.29577951308232;
             const bool arch = kind == Sight::Arch || kind == Sight::Bent;
             l_.sights.push_back({Sight::Kind(kind < Sight::OldTree ? kind : kind + 1), x, off, arch ? heads(x) + turn : turn, p.number("size", 1, 0.4, 3), p.number("up", 0, 0, 120)});

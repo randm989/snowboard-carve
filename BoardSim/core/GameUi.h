@@ -149,6 +149,7 @@ struct Settings {
     bool ghost = true;  // your best ride goes ahead of you
     bool stacked = false;  // a split screen has one half above the other, not side by side
     int light = 0;      // 0 picks by how fast the graphics are, and from 1 on it is one of board::lightLevels
+    bool zany = false;  // the runs that wait for the end of the story are there already, to try them while that is being made
     int clip = 30;      // s of the ride that are kept for a clip, one of clipLengths, or 0
     double volume = 1, music = 0.6, triggers = 1, rumble = 1;  // 0..1
     std::string keys[int(Action::ActionCount)] = {"A", "D", "J", "L", "Q", "E", "R", "W", "S", "SpaceBar", "I", "K", "V", "N", "G"};
@@ -255,6 +256,10 @@ public:
     // People move on ones: smoothly, a pose for every picture. In a mission that says so, the story decides.
     bool ones(const board::MissionView& m) const { return m.active && m.ones ? m.ones == 1 : !settings.onTwos && knowsOnes(); }
     // The campaign has got as far as showing that. Until then nothing says there is such a thing.
+    // The runs that wait for the end of the story, see board::isZany.
+    bool afterStory() const { return settings.zany || record("mission.", lastPart) > 0; }
+    bool hidden(const board::Level& l) const { return l.story || (board::isZany(l.id) && !afterStory()); }  // no menu names it
+    static constexpr const char* lastPart = "put-it-back";  // the key that its last mission will have
     bool knowsOnes() const { return record("mission.", onesFrom) > 0; }
     static constexpr const char* onesFrom = "clearing";  // the key of that mission
     // Straight to a mission, without the title. The host has it standing already.
@@ -391,7 +396,7 @@ public:
     std::string save() const {
         std::string all;
         const auto put = [&](const std::string& name, double v) { char t[32]; std::snprintf(t, sizeof t, "%.3f", v); all += name + "=" + t + "\n"; };
-        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("board", visitor_ ? own_.board : settings.board); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight); put("clip", settings.clip);
+        put("view", settings.view); put("shot", settings.camera); put("goofy", visitor_ ? own_.goofy : settings.goofy); put("board", visitor_ ? own_.board : settings.board); put("drawn", settings.onTwos); put("twistleft", settings.swapSticks); put("level", visitor_ ? own_.level : solo_ >= 0 ? solo_ : settings.level); put("aim", settings.screenLean); put("ghost", settings.ghost); put("stacked", settings.stacked); put("light", settings.light); put("lit", autoLight); put("clip", settings.clip); put("zany", settings.zany);
         put("volume", settings.volume); put("music", settings.music); put("triggers", settings.triggers); put("rumble", settings.rumble);
         { const int at = visitor_ ? own_.course : course_; const board::OwnLevel* o = board::ownLevel(board::CourseId(at - 1)); put("course", o ? int(board::levels[0].id) + 1 : at); if (o) all += "own=" + o->key + "\n"; } put("lesson", visitor_ ? own_.lesson : lesson_); put("met", met_ || visitor_); put("told", told_);
         for (int i = 0; i < actions; ++i) all += "key." + std::to_string(i) + "=" + settings.keys[i] + "\n";
@@ -423,6 +428,7 @@ public:
             else if (name == "light") settings.light = std::max(0, std::min(board::lightLevelCount, int(v)));
             else if (name == "lit") autoLight = std::max(0, std::min(board::lightLevelCount - 1, int(v)));
             else if (name == "clip") { for (int length : clipLengths) if (length == int(v)) settings.clip = length; }
+            else if (name == "zany") settings.zany = v > 0;
             else if (name == "volume") settings.volume = share();
             else if (name == "music") settings.music = share();
             else if (name == "triggers") settings.triggers = share();
@@ -640,7 +646,7 @@ private:
             return {-1, 1};
         }
         int after = place();
-        do after = (after + 1) % board::levelCount; while (board::levels[after].story);
+        do after = (after + 1) % board::levelCount; while (hidden(board::levels[after]));
         const board::Level& next = board::levels[after];
         const int course = int(next.id) + 1;
         // Nobody can guess how to slide sideways, and the second level is a narrow road where the brakes matter.
@@ -741,7 +747,7 @@ private:
         const board::Mountain& m = board::theMountain();
         const auto drops = m.drops();
         const bool host = alone() || !friends_.guest();  // in company the host picks the hill
-        const auto levels = [&](bool open) { for (int i = 0; i < board::levelCount; ++i) if (host && board::levels[i].id != board::CourseId::Mountain && !board::levels[i].story && (board::levels[i].rating == board::Rating::Open) == open) all.push_back({i, board::levels[i].name, board::levels[i].rating}); };
+        const auto levels = [&](bool open) { for (int i = 0; i < board::levelCount; ++i) if (host && board::levels[i].id != board::CourseId::Mountain && !hidden(board::levels[i]) && (board::levels[i].rating == board::Rating::Open) == open) all.push_back({i, board::levels[i].name, board::levels[i].rating}); };
         levels(false);
         for (size_t i = 0; i < drops.size(); ++i) {
             const int t = drops[i].trail;
@@ -827,11 +833,11 @@ private:
         for (const WayDown& w : waysDown()) if (w.item == i) return tabFor(w);
         return -1;
     }
-    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, OptionCount };
-    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board"};
+    enum Option { OnScreen, StanceIs, Loudness, Music, Triggers, Rumble, Moves, Sticks, CameraIs, BestRide, LeanBy, Light, KeysOf, LevelIs, ClipIs, BoardIs, ZanyAre, OptionCount };
+    static constexpr const char* optionNames[OptionCount] = {"Display", "Stance", "Sound", "Music", "Trigger strength", "Vibration", "Rider moves", "Sticks", "Camera", "Best run ghost", "Lean", "Light", "Key bindings", "Difficulty", "Clips", "Board", "Zany runs"};
     static constexpr const char* optionGroups[] = {"Riding", "Graphics", "Sound", "Controls"};
     std::vector<int> optionsIn(int group) const {
-        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, BoardIs}, {OnScreen, CameraIs, Light, ClipIs, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
+        static const std::vector<int> all[] = {{LevelIs, StanceIs, LeanBy, BestRide, BoardIs, ZanyAre}, {OnScreen, CameraIs, Light, ClipIs, Moves}, {Loudness, Music}, {Sticks, Triggers, Rumble, KeysOf}};
         std::vector<int> open = all[group];
         if (!knowsOnes()) open.erase(std::remove(open.begin(), open.end(), int(Moves)), open.end());  // it would give away a surprise
         if (!canClip) open.erase(std::remove(open.begin(), open.end(), int(ClipIs)), open.end());
@@ -1082,6 +1088,7 @@ private:
         if (option == BoardIs) settings.board = (settings.board + (way < 0 ? int(board::Boards::Count) - 1 : 1)) % board::Boards::Count;
         if (option == CameraIs) nextCamera(way < 0 ? -1 : 1);
         if (option == BestRide) settings.ghost = !settings.ghost;
+        if (option == ZanyAre) settings.zany = !settings.zany;
         if (option == LeanBy) settings.screenLean = !settings.screenLean;
         if (option == Light) settings.light = (settings.light + (way < 0 ? board::lightLevelCount : 1)) % (board::lightLevelCount + 1);
         if (option == ClipIs) {
@@ -2793,6 +2800,7 @@ private:
         case BestRide: return settings.ghost ? "Rides ahead of you" : "Off";
         case LevelIs: return board::Helper::nameOf(settings.level);
         case BoardIs: return board::Boards::at(settings.board).name;
+        case ZanyAre: return settings.zany ? "Open now" : "After the story";
         case LeanBy: return leanName();
         case ClipIs: return settings.clip > 0 ? "Last " + std::to_string(settings.clip) + " seconds" : "Off";
         case Light: return settings.light > 0 ? board::lightLevels[lightLevel()].name : std::string("Auto (") + board::lightLevels[lightLevel()].name + ")";
@@ -2828,9 +2836,9 @@ private:
     void drawOptions(const std::vector<std::string>& words) {
         static const char* about[] = {
             "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "It fades down when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
-            "On ones, everybody moves smoothly. On twos, they hold each pose for a beat.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", "", ""};
+            "On ones, everybody moves smoothly. On twos, they hold each pose for a beat.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", "", "", "Runs where the mountain does things it shouldn't. They open once you finish the story, or right now if you can't wait. Look under Freeride."};
         static const char* seen[] = {"A few tips during lessons. Watch the rider and listen to the snow for the rest.", "Shows your balance, edge, and weighting as you ride, to see how it all works.", "Just you and the hill. Lessons will still give you pointers."};
-        constexpr double pitch = 62, top = 210;
+        const double top = 210, pitch = std::min(62.0, 312.0 / double(std::max<size_t>(1, words.size() - 1)));  // the last row ends above what is said of it
         list(words, 100, top, pitch, 42, 330);
         const std::vector<int> all = inside();
         const double x = 500;
