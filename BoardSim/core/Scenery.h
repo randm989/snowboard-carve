@@ -1040,18 +1040,20 @@ public:
             face(elk, {1.02, 0.12 * y, 2.15}, {0.92, 0.12 * y, 2.2}, {0.86, 0.36 * y, 2.26}, {0, 0, -1}, 0.12);
         }
 
-        // A wild goat on a rock, looking along x: brown, so that it stands out from the snow, with horns as long as its neck and back.
+        // A wild goat on a rock, looking along x: black in front and white behind, as the goats of the Valais
+        // are, so that one half or the other stands out, whether there is snow behind it or trees. The horns are as long as its neck and back.
         // All four feet close together, as they stand where there is hardly room to.
         Shape& goat = of(Sight::Goat);
-        bar(goat, {-0.52, 0, 0.72}, {0.36, 0, 0.80}, 0.25, 0.27, 0.20, 7);
-        ball(goat, {-0.55, 0, 0.72}, 0.25, 0.25, 0.17, 6);
-        ball(goat, {-0.80, 0, 0.90}, 0.07, 0.09, 0.08, 4);
+        bar(goat, {-0.52, 0, 0.72}, {0.02, 0, 0.77}, 0.25, 0.27, 0.80, 7);
+        bar(goat, {0.02, 0, 0.77}, {0.36, 0, 0.80}, 0.27, 0.27, 0.17, 7);
+        ball(goat, {-0.55, 0, 0.72}, 0.25, 0.25, 0.76, 6);
+        ball(goat, {-0.80, 0, 0.90}, 0.07, 0.09, 0.60, 4);
         bar(goat, {0.30, 0, 0.88}, {0.62, 0, 1.28}, 0.20, 0.12, 0.17, 6);
         bar(goat, {0.56, 0, 1.33}, {0.92, 0, 1.20}, 0.11, 0.06, 0.22, 6);
         bar(goat, {0.82, 0, 1.18}, {0.80, 0, 0.98}, 0.045, 0.01, 0.08, 4);  // the beard
         for (double y : {-1.0, 1.0}) {
             bar(goat, {0.26, 0.14 * y, 0.72}, {0.14, 0.10 * y, -0.08}, 0.085, 0.045, 0.10, 4);
-            bar(goat, {-0.46, 0.15 * y, 0.70}, {-0.22, 0.11 * y, -0.08}, 0.11, 0.045, 0.10, 4);
+            bar(goat, {-0.46, 0.15 * y, 0.70}, {-0.22, 0.11 * y, -0.08}, 0.11, 0.045, 0.70, 4);
             bar(goat, {0.58, 0.10 * y, 1.36}, {0.44, 0.22 * y, 1.33}, 0.04, 0.02, 0.15, 4);
             const Vec3 horn[] = {{0.62, 0.05 * y, 1.40}, {0.58, 0.10 * y, 1.66}, {0.42, 0.17 * y, 1.86}, {0.18, 0.24 * y, 1.90}, {-0.02, 0.28 * y, 1.78}};
             const int by = plain() ? 2 : 1;  // from far off in two pieces, as shorter ones are left out
