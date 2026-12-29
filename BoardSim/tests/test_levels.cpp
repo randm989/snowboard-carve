@@ -370,6 +370,7 @@ int main(int argc, char** argv) {
         j.riders.push_back({"no edges", skills::noEdges, false, {}, false});
         j.riders.push_back({"hands off", skills::expert, true, {}, false});
         j.runs.assign(j.riders.size(), std::vector<Run>(seeds));
+        for (size_t i = 0; i < j.course.charges().size(); ++i) if (j.course.charges()[i].lid > 0) j.course.blow(i);  // the way into a cavern is open from the start
         jobs.push_back(std::move(j));
     }
     if (jobs.empty()) { std::printf("no level called %s\n", argv[1]); return 2; }

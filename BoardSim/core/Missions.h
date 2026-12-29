@@ -418,7 +418,7 @@ private:
     std::shared_ptr<Pilot> hands_;         // the player's, there
     bool trips_ = false;
     // The first jump over a gap. Time nearly stops halfway, until the player has hold of the board or a few seconds have gone.
-    static constexpr double floating = 0.05, holding = 0.9, waits = 7;
+    static constexpr double floating = 0.05, holding = 0.9, patience = 7;
     double floats_ = 1, hovers_ = 0, held_ = 0;
     bool reaches_ = false, grabbed_ = false;
     void hover(const State& s, const Course& course, double dt) {
@@ -429,7 +429,7 @@ private:
             hovers_ += dt;
             if (std::max(s.handLeft, s.handRight) > 0.6) held_ += dt; else held_ = 0;
             view_.air = held_ > 0 ? 2 : 1;
-            if (held_ > holding || hovers_ > waits) grabbed_ = true;
+            if (held_ > holding || hovers_ > patience) grabbed_ = true;
         } else hovers_ = held_ = 0;
         const double to = over && !grabbed_ ? floating : 1;
         floats_ += std::max(-6 * dt, std::min(1.6 * dt, to - floats_));

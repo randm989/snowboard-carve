@@ -102,8 +102,8 @@ public:
                 }
             } else if (c.lid > 0) {  // it sifts away through the holes
                 if (random() < 90 * fuse_[i] * dt) {
-                    const Vec3 at = onLid(course, c, random(), random());
-                    snow.crumb(at + Vec3{0, 0, 0.05}, {random(-0.4, 0.4), random(-0.4, 0.4), random(0.3, 1.6)}, random(0.4e-4, 6e-4));
+                    const Vec3 spot = onLid(course, c, random(), random());
+                    snow.crumb(spot + Vec3{0, 0, 0.05}, {random(-0.4, 0.4), random(-0.4, 0.4), random(0.3, 1.6)}, random(0.4e-4, 6e-4));
                 }
             } else if (fuse_[i] > 0 && random() < 45 * dt) {
                 const Vec3 tip = tipOf(course, i);

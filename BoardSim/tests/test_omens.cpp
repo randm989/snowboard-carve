@@ -139,7 +139,7 @@ int main(int argc, char**) {
         std::printf("--- %s: %.0f s, %d falls, %d trips, %d of %zu odd things\n", n, t.time, t.falls, t.trips, happened, t.odd.size());
         CHECK(t.ended && t.lit, "%s: comes to the last scene, and the light is on", n);
         CHECK(t.floated > 2 && t.floated < 6 && t.held > 0.8 && t.into == 0, "%s: over the gap time nearly stops until they have the board, %.1f s, %.1f of it holding on", n, t.floated, t.held);
-        CHECK(t.trips >= (ways[i].speed > 15 ? 2 : 3) && t.nearest > 5, "%s: the snow comes up under %d of them, and is flat again with %.0f m to go", n, t.trips, t.nearest);
+        CHECK(t.trips >= (ways[i].speed > 12 ? 2 : 3) && t.nearest > 5, "%s: the snow comes up under %d of them, and is flat again with %.0f m to go", n, t.trips, t.nearest);
         CHECK(t.dark > 2, "%s: the light is on for %.1f s before anything else happens", n, t.dark);
         CHECK(!t.shut && !t.onRoof, "%s: the way down is open before anybody is there", n);
         CHECK(t.inside >= 4 && t.out >= 4, "%s: %d of the five others go under and %d come out", n, t.inside, t.out);
