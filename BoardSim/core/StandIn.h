@@ -42,6 +42,7 @@ public:
             hands = pupil_.play(then, mission->view().chair ? "" : mission->school.key(), mission->school.way());
         } else if (way_.level == Helper::Expert) hands = (*pilot_)(s, dt);
         else hands = steer(s, tune, dt);
+        if (mission && mission->chosen() && !mission->mission().teaches.empty()) hands = pupil_.along(hands, s, mission->school.key(), mission->school.way());
         return helper_.help(hands, hands, s, ground, tune, dt);
     }
 

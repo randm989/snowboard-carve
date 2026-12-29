@@ -48,6 +48,7 @@ public:
         }
         in.left = in.right = 0;  // nothing of theirs to press an edge with
         if (!leans()) in.lean = in.fore = in.feet = 0;
+        if (!leans()) { in.flips = {}; if (s.airborne) in.toward = {}; }
         if (!leans()) in.twist = raw.jump ? 0 : turn;  // no winding up: a spin that comes up short needs a body to save it
         if (s.fall != Fall::None) { reset(); return in; }
 

@@ -100,7 +100,7 @@ export class Look {
         ${HLSL} ${flakeSource}
         void main() {
           vec3 from = FlakeFrom(position.x, eye, seconds), drift = FlakeDrift(position.x, eyeSpeed, pace);
-          vec4 look = FlakeLook(position.x, position.x / ${FLAKES.toFixed(1)}, snowfall, length(drift), length(from)); thin = look.y; paint = look.zw;
+          vec4 look = FlakeLook(position.x, position.x / ${FLAKES.toFixed(1)}, snowfall, length(drift), length(from), pace); thin = look.y; paint = look.zw;
           vec4 p = viewMatrix * vec4(cameraPosition + vec3(from.y, from.z, -from.x), 1.0); gl_Position = projectionMatrix * p;
           vec4 q = projectionMatrix * (p + viewMatrix * vec4(vec3(drift.y, drift.z, -drift.x) * 0.01, 0.0));
           turn = normalize(q.xy / q.w - gl_Position.xy / gl_Position.w + vec2(1e-6, 0.0)); // along its path on the screen
@@ -298,7 +298,7 @@ export class Look {
   // A place worth finding: its middle on the simulation's axes, its size, and how strongly it calls.
   beckon([x, y, z, size, strength]) { this.calling = [x, y, z]; this.ink.uniforms.place.value.w = size; this.ink.uniforms.beckon.value = strength; }
 
-  // Falling snow has a clock of its own, which stands still where time does: see core/Stillness.h.
+  // Falling snow has a clock of its own, which runs slower or backwards where time does: see core/Stillness.h.
   passSnow(sim, camera, dt) { const c = camera.position; this.pace = sim.pace_(-c.z, c.x, c.y); this.fallen = (this.fallen ?? 0) + dt * this.pace; }
 
   render(scene, camera) {

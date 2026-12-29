@@ -687,7 +687,7 @@ function advance(dt) {
   tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
-function render() { sortTrees(); look.fold(scene); look.ink.uniforms.fresh.value = sim.uiTrial(17); look.render(scene, camera); ui.draw(); }
+function render() { sortTrees(); look.fold(scene); look.ink.uniforms.fresh.value = sim.uiStandsOut(); look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
 // With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and
@@ -700,7 +700,7 @@ const setPad = p => {
   if (p?.stickY !== undefined) axes[1] = p.stickY;  // for the menus, always the left one
   fakePad = p && { id: p.id ?? 'DualSense', mapping: 'standard', axes, buttons: b };
 };
-if (location.hash.includes('manual')) window.rig = { bulbs, cabin,
+if (location.hash.includes('manual')) window.rig = { bulbs, cabin, rider,
   held, hours: () => hours, groves, showFall, sim, camera, render, ui, light, mountain, renderer, pad: setPad,
   levels() { const all = []; for (let i = 0; sim.levelNumber(i); i++) all.push({ key: words(sim.levelKey(i)), number: sim.levelNumber(i) }); return all; },
   lookAt(number, x, speed = 8) { sim.lookAt(number, x, speed); settle(); for (let i = 0; i < 6; i++) tick(1 / 60, { lean: 0, left: 0, right: 0, twist: 0 }); },

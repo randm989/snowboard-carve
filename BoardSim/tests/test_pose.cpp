@@ -395,6 +395,19 @@ int main() {
         check(friends <= again && apart <= 1, std::to_string(friends) + " friends' figures stayed down, " + std::to_string(apart) + " differ from the rider's own");
     }
     // Whatever the frame rate does, even frames in no time at all, every bone stays a real place and a real turn.
+    // Its ends come out of the scarf round the neck, also for somebody who waits on a slope and whose way isn't square to it.
+    for (const bool goofy : {false, true}) for (const bool held : {false, true}) for (const double slope : {0.0, 0.1, 0.25}) {
+        rider::Animator rider(goofy);
+        board::State s;
+        s.up = board::Vec3{slope, 0, 1} * (1 / std::hypot(slope, 1.0));
+        s.heading = {1, 0, 0};
+        rider.panel.on = held;
+        for (int i = 0; i < 30; ++i) rider.update(s, board::Input{}, board::Tuning{}, 1.0 / 60, false, nullptr);
+        const auto& chest = rider.pose[rider::Spine3];
+        const double off = length(rider.pose[rider::ScarfA1].pos - chest.pos - chest.turn * (rider::bones[rider::ScarfA1].rest - rider::bones[rider::Spine3].rest));
+        check(off < 0.005, "the ends of the scarf hang from the neck on a slope of " + std::to_string(slope) + ": " + std::to_string(off) + " m off");
+    }
+
     // The wind of the ride: the scarf hangs when slow, stands back and flutters harder the faster it goes, on any machine.
     for (double fps : {30.0, 60.0, 144.0}) {
         double lastDrop = 1e9, lastFlutter = 0, jump = 0, close = 1e9;

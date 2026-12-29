@@ -69,8 +69,10 @@ public:
     // `dead` is how much weight toward the nose or tail is ignored, so that leaning to the side does not shift it by accident.
     Input aim(Input asked, const State& s, double dead, double dt) {
         follow(s, dt);
-        const Vec3 level = unit(onPlane(way_, s.up));
-        asked.toward = level * asked.fore + cross(s.up, level) * asked.lean;
+        // On the hill, or in the air over level ground, whichever way up the rider is.
+        const Vec3 high = s.airborne ? Vec3{0, 0, 1} : s.up, level = unit(onPlane(way_, high));
+        flip_ = 0;
+        asked.toward = level * asked.fore + cross(high, level) * asked.lean;
         asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
         asked.ahead = std::max(0.0, asked.fore);
         if (s.walks()) {  // the stick only steers now, and is no lean until some time after the foot is back in, or until it is let go
@@ -82,8 +84,15 @@ public:
             return asked;
         }
         windUp(asked, s, dt);
+        asked.flips = level * flip_;
+        if (s.airborne) {  // what was spent on winding up doesn't tip them either
+            asked.toward = level * past(asked.fore, dead) + cross(high, level) * asked.lean;
+            asked.toward = asked.toward * (1 / std::max(1.0, length(asked.toward)));
+        }
         if (onScreen) {
-            const Vec3 ahead = unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
+            // In a flip the board is at times on edge to the way they go, but never to what lies beside it.
+            const Vec3 beside = unit(onPlane(cross(high, level), s.up));
+            const Vec3 ahead = s.flips() ? cross(beside, s.up) : unit(onPlane(way_, s.up)), aside = cross(s.up, ahead);
             const Vec3 lead = s.heading * double(s.travel);
             const Vec3 over = cross(s.up, lead);
             // Forward is onto the front foot for as long as the board points anywhere near that way.
@@ -122,13 +131,26 @@ private:
     Push leant_;           // the lean a moment ago, so that a stick pushed just before the button still winds up
     Push held_;            // the lean that is kept while the button is down
     Push used_;            // what the stick was pushed for winding up. It is no lean until it comes back
-    double before_ = 0;    // how far the stick was over already when the button went down
+    Feet before_{0, 0};    // how far the stick was over already when the button went down
+    double flip_ = 0;      // how far it is wound up for a flip, 1 away from the camera
     double off_ = 0;       // s since the board last touched the snow
     bool pressed_ = false;
     bool slow_ = false;    // what is used was for pushing along, and takes longer to count again
     static constexpr double moment = 0.15, bump = 0.25, handsBack = 0.4, footBack = 1.2;  // s
+    static constexpr double flipFrom = 0.7;
 
-    void letGo() { held_ = used_ = {}; before_ = off_ = 0; pressed_ = slow_ = false; }
+    void letGo() { held_ = used_ = {}; before_ = {0, 0}; off_ = 0; pressed_ = slow_ = false; }
+    // The stick while winding up. A flip has a wide dead zone, so a thumb that strays on its way to the side only spins, and the
+    // further it is into a flip, the more it can stray to the side. Near the corners it is both at once.
+    static Feet wound(double right, double up) {
+        const double most = std::max(std::fabs(right), std::fabs(up));
+        if (most < 1e-6) return {0, 0};
+        const double square = std::hypot(right, up) / most;
+        right = clamp(right * square); up = clamp(up * square);
+        const double flips = past(up, flipFrom);
+        return {past(right, 0.08 + 0.15 * std::fabs(up) + 0.35 * std::fabs(flips)), flips};
+    }
+    static double further(double now, double before) { return (now - before) / std::max(1 - std::fabs(before), 0.05); }
     static double less(double v, double most) { return std::copysign(std::min(std::fabs(v), std::fabs(most)), v); }
     static double unused(double used, double now) { return used * now <= 0 ? 0 : less(used, now); }
 
@@ -137,12 +159,19 @@ private:
         off_ = s.airborne ? off_ + dt : 0;
         if (off_ > bump) pressed_ = false;  // a jump held through the air for the next one starts afresh where it lands
         if (in.jump && !s.airborne) {
-            if (!pressed_) { held_ = leant_; before_ = feet(held_.lean, held_.fore).twist; }
+            if (!pressed_) { held_ = leant_; before_ = wound(held_.lean, held_.fore); }
             pressed_ = true;
             slow_ = false;
-            const double now = feet(in.lean, in.fore).twist;
-            before_ = unused(before_, now);
-            in.twist = clamp(in.twist + (now - before_) / std::max(1 - std::fabs(before_), 0.05));
+            const Feet now = wound(in.lean, in.fore);
+            before_ = {unused(before_.twist, now.twist), unused(before_.press, now.press)};
+            flip_ = further(now.press, before_.press);
+            if (swapped) {  // the left stick is the feet then
+                const double own = past(in.feet, flipFrom);
+                in.twist = past(in.twist, 0.35 * std::fabs(own));
+                flip_ += own;
+            }
+            flip_ = clamp(flip_);
+            in.twist = clamp(in.twist + further(now.twist, before_.twist));
             used_ = {in.lean - held_.lean, in.fore - held_.fore};
             in.lean = held_.lean; in.fore = held_.fore;
             return;
@@ -165,7 +194,7 @@ private:
     void follow(const State& s, double dt) {
         // At a crawl the way the ride is going means little, so the last one stands.
         const double flat = std::hypot(s.vel.x, s.vel.y);
-        if (s.fall == Fall::None && s.up.z < 0.4 && length(s.vel) > 0.5) {  // on a wall or upside down there is no level way to go
+        if (s.fall == Fall::None && s.up.z < 0.4 && !s.flips() && length(s.vel) > 0.5) {  // on a wall or upside down there is no level way to go
             way_ = s.vel * (1 / length(s.vel));
         } else if (s.fall == Fall::None && flat > 0.5) {
             const Vec3 going{s.vel.x / flat, s.vel.y / flat, 0};

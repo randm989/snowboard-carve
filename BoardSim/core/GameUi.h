@@ -278,15 +278,18 @@ public:
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
         s.course = ride.course;
-        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
+        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel, {}});
         if (const board::MissionView* m = mission(ride)) {
             // With two players nobody rides as the partner: that is the other player, so the camera looks for them where they really are.
             const FriendsView::Person* other = ride.friends && ride.friends->here.size() == 1 && ride.friends->here[0].seen ? &ride.friends->here[0] : nullptr;
             for (const auto& p : m->people) {
-                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}});
-                else s.figures.push_back({p.name, p.pos, p.vel});
+                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}, {}});
+                else s.figures.push_back({p.name, p.pos, p.vel, {}});
             }
-            if (m->mission && !m->mission->cues.empty()) s.figures.push_back({"spot", m->spot, {}});
+            if (m->mission && !m->mission->cues.empty()) {
+                s.figures.push_back({"spot", m->spot, {}, {}});
+                s.figures.push_back({"holder", m->holder, {}, m->faces});
+            }
         }
         return s;
     }
@@ -623,8 +626,8 @@ private:
         do after = (after + 1) % board::levelCount; while (board::levels[after].story);
         const board::Level& next = board::levels[after];
         const int course = int(next.id) + 1;
-        // Nobody can guess how to slide sideways, and the second level is all about it.
-        if (alone() && settings.level == board::Helper::Expert && next.id == board::CourseId::FallingLeaf && stars(board::Lessons::HeelSlide) == 0 && record("time.", next.key) <= 0) return {board::Lessons::HeelSlide, 0, course};
+        // Nobody can guess how to slide sideways, and the second level is a narrow road where the brakes matter.
+        if (alone() && settings.level == board::Helper::Expert && next.id == board::CourseId::MineRoad && stars(board::Lessons::HeelSlide) == 0 && record("time.", next.key) <= 0) return {board::Lessons::HeelSlide, 0, course};
         return {-1, course};
     }
     // After a few falls on one level: a lesson in what keeps going wrong that has not been passed, or nowhere.
@@ -1136,7 +1139,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && m->mission->avalanche.head > 0 && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->setback == board::Setback::Gap ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -1212,7 +1215,7 @@ private:
                 for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); say(one); }
             }
             for (const board::Scene& one : board::scenes().all)
-                if (one.lesson.empty() && one.when == board::Scene::During && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
             if (seam()) shareTalk();
             radio_.update(dt);
             return false;
@@ -1637,6 +1640,7 @@ private:
         default: break;
         }
         if (control() != board::Helper::Expert) words = helpedFall(ride.state->fall, words);
+        if (ride.state->fall == board::Fall::Crumpled && ride.state->flipped > 0.8) head = "Missed the flip", words = "You weren't back over your board in time. Wind up less for small jumps, and lean against the flip to slow it.";
         const std::string plain = basics(ride.state->fall);
         const Way to = help(ride.state->fall);
         card(head, !plain.empty() ? plain : ride.advice.empty() ? words : ride.advice, (leads(to) ? key("triangle", "Enter") + " learn: " + nameOf(to) + "    " : "") + retry(ride), fallen_ - 0.7);
@@ -1654,6 +1658,7 @@ private:
     void drawMission(const board::MissionView& m) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
+        if (!m.mission->teaches.empty() && !m.brief.empty()) { drawMove(m); return; }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);
@@ -1666,6 +1671,10 @@ private:
             const bool now = i == m.learned, had = i < m.learned;
             c_.turned(Dot, {w / 2 + (i - (much - 1) / 2) * 26, 26}, now || had ? 13 : 8, now || had ? 13 : 8, i, had ? rust : fade(ink, now ? 0.9 : 0.35));
         }
+        drawMove(m);
+    }
+    void drawMove(const board::MissionView& m) {
+        const double w = c_.width;
         const std::string& words = m.warning.empty() ? m.brief : m.warning;
         if (words.empty()) return;
         strip(words, w / 2, 66, 24, std::min(w - 80, 860.0), 1);
@@ -2751,13 +2760,13 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 20;
+        constexpr double pitch = std::min(21.0, 366.0 / double(board::Trials::Count));  // the last row ends above what is said of it
         list(words, 100, 182, pitch, 21, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);
-        c_.paragraph(Body, said, 100, 568, 22, c_.width - 200, ink);
+        c_.paragraph(Body, said, 100, 576, 22, c_.width - 200, ink);
         c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 640, 19, c_.width - 200, wash);
     }
 
