@@ -50,9 +50,11 @@ public:
     bool rolling() const { return rolling_; }    // that end follows the stick
     double points() const { return points_; }    // where the stick points, to the right of up, rad
 
-    // While it is rolled round: the end that leads now, or 0 as long as the board lies across.
-    int leads(const State& s, const Vec3& path) const {
-        const double off = rolling_ ? std::fabs(angle(s, path, end_)) : 1.57;
+    // The end that leads now, as far as the stick settles it. Held to the side it is the same one all the while, also
+    // when a steep bank makes them slide back for a moment, which is slow. Rolled round, it is 0 as long as the board lies across.
+    int leads(double right, const State& s, const Vec3& path) const {
+        if (!rolling_) return std::fabs(right) > 0.6 && length(s.vel) < 4 ? end_ : 0;
+        const double off = std::fabs(angle(s, path, end_));
         return off < 0.8 ? end_ : off > 2.3 ? -end_ : 0;
     }
 
@@ -60,6 +62,14 @@ public:
     double left(double right, const State& s, const Vec3& path) const {
         const double now = angle(s, path, end_);
         return rolling_ ? std::remainder(points_ - now, 6.283185307) : (right < 0 ? -1 : 1) * (most - beyond(now, right));
+    }
+    // The same, stopping short of swinging the nose far up the hill. An edge pressed all the while bends the path that
+    // way, and so does a bank. The board stops across the hill, or far enough across the path to brake.
+    double leftOn(double right, const State& s, const Vec3& path, const Vec3& down) const {
+        const double turns = left(right, s, path);
+        if (rolling_ || length(down) < 0.05) return turns;
+        const double way = right < 0 ? -1 : 1, lies = beyond(angle(s, down, end_), right);
+        return way * std::min(turns * way, std::max(1.75 - lies, std::min(2.5 - lies, turns * way - (most - 0.95))));
     }
     // An angle toward the side of the stick. One that has swung past the back of it counts on, so the board comes back the way it went.
     static double beyond(double angle, double right) {
