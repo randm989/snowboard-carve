@@ -336,6 +336,7 @@ public:
 
     void update(const State& s, Riders& riders, const Course& course, double dt) {
         if (!view_.active) return;
+        riders.spares = !mission_.omens.trips.empty();
         if (going_ >= 0) cover_ = std::min(1.0, cover_ + dt / 0.5);
         else if ((bare_ -= dt) <= 0) cover_ = std::max(0.0, cover_ - dt / 0.5);
         view_.cover = cover_;
