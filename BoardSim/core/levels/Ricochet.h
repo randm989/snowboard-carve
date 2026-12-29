@@ -14,7 +14,7 @@ inline Layout ricochet() {
     l.wild = {7, 0.2, 0.3, 4.7, false};
     l.side = 40;
     const auto x = [&](double along) { return road.x(along); };
-    l.pitch = {{0, 8}, {x(60), 9.5}, {x(230), 9}, {x(290), 8.5}, {x(370), 11}, {x(440), 8.5}, {x(520), 8}, {x(690), 9}, {x(745), 11}, {x(800), 8.5}, {x(945), 9}, {x(1065), 11}, {x(1125), 8.5}, {x(1255), 9}, {x(1385), 9.5}, {x(1525), 12}, {x(1665), 9}, {x(1765), 10.5}, {l.length, 7}};
+    l.pitch = {{0, 8}, {x(60), 9.5}, {x(230), 9}, {x(290), 8.5}, {x(370), 11}, {x(440), 8.5}, {x(520), 9}, {x(600), 10}, {x(690), 9}, {x(745), 11}, {x(800), 8.5}, {x(945), 9}, {x(1065), 11}, {x(1125), 8.5}, {x(1255), 9}, {x(1385), 9.5}, {x(1525), 12}, {x(1665), 9}, {x(1765), 10.5}, {l.length, 7}};
     // A wall outside each bend: on the right where the run turns from right to left.
     std::vector<Curve::Key> half, left, right;
     for (double s = 0; s <= road.length(); s += 6) {
@@ -43,7 +43,7 @@ inline Layout ricochet() {
     l.tunnel(x(628), 8.5);
     l.arch(Sight::Arch, x(890), 0, 0.8);
     l.arch(Sight::Bent, x(300), 0, 1);
-    l.breakUp(25, l.length - 30, 25, 7, {1, 1.2, 2.4, 0, 1, 0.7, 0.6, 0.4, 1, 0.9, 0.7, 0.4, 0.5, 0.4});
+    l.breakUp(25, l.length - 30, 25, 10, {1, 1.2, 2.4, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4});
     return l;
 }
 

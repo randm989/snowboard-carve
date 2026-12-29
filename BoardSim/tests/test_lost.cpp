@@ -56,6 +56,8 @@ int main() {
             CHECK(back, "%s: over the cliff at %.0f m and %.0f m/s, lost after %.1f s, back after %.1f at %.0f m, %.0f m down", level.name, x, speed, went, t, to.x, c.under(s.s.pos.x, s.s.pos.y, s.s.pos.z));
         }
 
+        // The jumps of the long park are for riders with some speed, and a lane leads round every one. Those too slow for one stop on its way up.
+        const bool round = level.id == CourseId::ParkAvenue;
         // The gaps, let run straight at them from every speed.
         for (const Notch& n : c.notches()) {
             double least = 99, most = 0;
@@ -66,14 +68,15 @@ int main() {
                 for (double t = 0; t < 12 && !lost.on() && s.s.fall == Fall::None && s.s.pos.x < n.x + 26; t += dt) { s.step({}, c.sample(s.s.pos.x, s.s.pos.y), c, dt); lost.step(s.s, c, dt); if (s.s.pos.x < n.x) lip = length(s.s.vel); }
                 if (s.s.pos.x >= n.x + 26 && s.s.fall == Fall::None) { least = std::min(least, lip); most = std::max(most, lip); }
             }
-            CHECK(least < 10.5 && most > 24, "%s: the gap at %.0f m is cleared from %.1f to %.1f m/s", level.name, n.x, least, most);
+            CHECK(least < (round ? 15.5 : 10.5) && most > (round ? 20 : 24), "%s: the gap at %.0f m is cleared from %.1f to %.1f m/s", level.name, n.x, least, most);
             // Starting again above it, whoever missed it has the speed.
             Lost lost;
             BoardSim over = put(c, onLine(c, n.x - 5, 1));
             bool due = false;
             for (double t = 0; t < 30 && !due; t += dt) { over.step({}, c.sample(over.s.pos.x, over.s.pos.y), c, dt); due = lost.step(over.s, c, dt); }
-            CHECK(due, "%s: too slow for the gap at %.0f m, and lost", level.name, n.x);
+            CHECK(due || round, "%s: too slow for the gap at %.0f m, and lost", level.name, n.x);
             for (const Skill& k : {skills::beginner, skills::intermediate, skills::expert}) {
+                if (round && k.speed < 7) continue;
                 int well = 0, across = 0;
                 double lip = 0;
                 for (unsigned seed = 1; seed <= 24; ++seed) {

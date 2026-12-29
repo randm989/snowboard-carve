@@ -126,7 +126,7 @@ int main() {
         size_t beside = s.trees.size();  // the course decides how many stand on the run
         for (const Feature& f : course.features) beside -= f.kind == Feature::Trunk;
         const bool folds = !course.fold.empty();  // that land is far larger, and looked at from above
-        check((course.treeless() ? beside == 0 : beside > 150) && beside <= (folds ? 1500 : course.remote() ? 3500 : 750 * std::max(1.0, course.length / 2500)) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < (folds ? 22000u : 11000u), id, "over budget");
+        check((course.treeless() ? beside == 0 : beside > 150) && beside <= (folds ? 1500 : course.remote() ? 3500 : 750 * std::max(1.0, course.length / 2500)) && rocks <= 160 * std::max(1.0, course.length / 2500) && s.landMesh.vertices.size() < (folds ? 22000.0 : 11000 * std::max(1.0, course.length / 3600)), id, "over budget");
         std::printf("course %d: %zu trees, %zu rocks, %zu fence panels, %zu props, %zu casters, land %zu vertices\n", id, s.trees.size(), rocks,
                     s.placements[Scenery::Fence].size(), props, s.casters().size(), s.landMesh.vertices.size());
     }

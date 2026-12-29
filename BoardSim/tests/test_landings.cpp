@@ -43,7 +43,7 @@ int main() {
         if (level.id == CourseId::Mountain || level.id == CourseId::Impossible || level.id == CourseId::Folding || level.id == CourseId::BunnyHill || level.id == CourseId::Park || level.id == CourseId::BigPark) continue;
         const Course c(level.id);
         int flat = 0;
-        for (const Feature& f : c.features) if (f.kind == Feature::Ramp)
+        for (const Feature& f : c.features) if (f.kind == Feature::Ramp && std::none_of(c.tables().begin(), c.tables().end(), [&](const Table& t) { return std::fabs(t.lip - f.x1) < 0.1 && std::fabs(t.y - (f.y0 + f.y1) / 2) < 0.1; }))  // those have a landing of their own
             flat += std::none_of(c.features.begin(), c.features.end(), [&](const Feature& o) { return (o.kind == Feature::Box || o.kind == Feature::Rail) && o.x0 >= f.x1 && o.x0 < f.x1 + 6 && o.y0 < f.y1 && o.y1 > f.y0; });
         CHECK(flat == 0, "%s: %d kickers that drop off onto the flat", level.name, flat);
         for (const FlowJump& j : c.jumps()) {  // somebody at rest anywhere on one can start again

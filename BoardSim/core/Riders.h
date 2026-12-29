@@ -491,9 +491,9 @@ private:
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: break;
         case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: case CourseId::Ricochet: return 0.45;
-        case CourseId::Park: case CourseId::Gully: return 0.55;
+        case CourseId::Park: case CourseId::Gully: case CourseId::BigParkTwo: return 0.55;
         case CourseId::Powder: return 0.7;
-        case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
+        case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: case CourseId::ParkAvenue: return 0.65;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
         case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
@@ -509,13 +509,13 @@ private:
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
-        case CourseId::HighWire: n = 0; break;  // they know nothing of a gap in the snow
+        case CourseId::HighWire: case CourseId::ParkAvenue: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
         case CourseId::Folding: n = 10; break;  // and more on whatever hangs overhead, see crowdAbove
         case CourseId::TopToBottom: n = 7; break;
         case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
-        case CourseId::Park: case CourseId::BigPark: n = 5; break;
+        case CourseId::Park: case CourseId::BigPark: case CourseId::BigParkTwo: n = 5; break;
         case CourseId::CatTrack: case CourseId::Frost: case CourseId::FrozenRiver: case CourseId::MineRoad: case CourseId::Ricochet: n = 4; break;
         case CourseId::Gully: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;

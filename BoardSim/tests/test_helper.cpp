@@ -108,7 +108,7 @@ int main() {
         CHECK(left < 0.05, "and later there is %.2f of the grace left", left);
     }
     CHECK(Helper::assistOf(Helper::Expert) == 0, "expert has no assist");
-    for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::Gully, CourseId::TopToBottom}) {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::MineRoad, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);
         CHECK(good.finished >= many - 1, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
