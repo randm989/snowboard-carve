@@ -58,6 +58,7 @@ public:
     bool empty() const { return folds_.empty(); }                       // no land without end that bends,
     bool still() const { return folds_.empty() && heaves_.empty(); }    // and nothing on the hill ever moves
     double half() const { return half_; }
+    double seaFrom = 0, seaTo = 0;  // as in Layout, for FoldSea in Look/fold.hlsl
     // Whether far land stays as far as it lies at rest, so that a host can draw it plainer. Rolling about the line keeps every
     // distance to somebody on it. Any other bend can bring land from far off close by.
     bool keepsAway() const { return keepsAway_; }

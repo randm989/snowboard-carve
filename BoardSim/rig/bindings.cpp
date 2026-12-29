@@ -255,8 +255,8 @@ EXPORT(cameraRestart) void cameraRestart() { camera.style = menu.settings.camera
 // rider as a quaternion, for the sky. Else 0.
 EXPORT(foldRows) const float* foldRows() { return course->fold.still() ? nullptr : course->fold.rows(sim.s.pos.x, sim.s.pos.y); }
 EXPORT(foldHalf) double foldHalf() { return course->fold.half(); }
-EXPORT(seaFrom) double seaFrom() { return course->seaFrom(); }
-EXPORT(seaTo) double seaTo() { return course->seaTo(); }
+EXPORT(seaFrom) double seaFrom() { return course->fold.seaFrom; }
+EXPORT(seaTo) double seaTo() { return course->fold.seaTo; }
 EXPORT(foldCount) int foldCount() { return Folding::count; }
 EXPORT(foldLies) const double* foldLies() {
     const Turned q = course->fold.felt(sim.s.pos.x, sim.s.pos.y).lies;

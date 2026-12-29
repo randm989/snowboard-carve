@@ -13,7 +13,7 @@ inline Layout groundswell() {
     l.side = 72;
     l.wild = {8, 0.25, 0.3, 4.2, false};
     // Steeper wherever waves lie, or somebody who stops in a trough stays there.
-    l.pitch = {{0, 8}, {50, 12}, {170, 14}, {300, 12}, {370, 13}, {560, 13.5}, {620, 15.5}, {755, 17.5}, {890, 17.5}, {950, 12.5}, {1080, 12}, {1130, 14.5}, {1470, 14.5}, {1520, 20}, {1585, 20}, {1665, 9}, {1720, 7}};
+    l.pitch = {{0, 8}, {50, 12}, {170, 14}, {300, 12}, {370, 13}, {560, 13.5}, {620, 15.5}, {755, 17.5}, {890, 17.5}, {950, 12.5}, {1080, 12}, {1130, 15.5}, {1470, 15.5}, {1515, 20.5}, {1585, 20.5}, {1665, 9}, {1720, 7}};
     // Out of the woods it opens as wide as a bay, and narrows again at the shore.
     l.half = {{0, 14}, {60, 9.5}, {280, 9.5}, {370, 22}, {620, 25}, {1080, 25}, {1500, 23}, {1600, 20}, {1720, 18}};
     l.flat = {{0, 6}, {280, 5}, {370, 12}, {1600, 12}, {1720, 9}};
@@ -31,21 +31,19 @@ inline Layout groundswell() {
     l.swell(770, 3, 38, 2.4);
     // Twist: the crests stand on the left and the right in turn, and the run swings between them.
     std::vector<Curve::Key> line{{0, 0}, {1085, 0}};
-    std::vector<Curve::Key> lean{{1100, 0}}, up{{1100, 0}};
-    constexpr double apart = 62, angle = 6.5;
-    for (int i = 0; i < 6; ++i) {
-        const double x = 1100 + (i + 0.5) * apart, way = i % 2 ? 1 : -1;  // where the run is furthest left the snow falls away to the right
-        line.push_back({x, 8 * way});
-        lean.push_back({x, -angle * way});
-        up.push_back({x, -0.6 * std::tan(angle / 57.29578) * l.heaveHalf});  // or its middle would go up and down as much as its sides
-    }
+    std::vector<Curve::Key> lean, up;
+    constexpr double apart = 62, angle = 6;
+    for (int i = 0; i < 6; ++i) line.push_back({1100 + (i + 0.5) * apart, i % 2 ? 8.0 : -8.0});  // where the run is furthest left the snow falls away to the right
     line.push_back({1100 + 6 * apart, 0});
-    lean.push_back({1100 + 6 * apart, 0});
-    up.push_back({1100 + 6 * apart, 0});
+    for (int i = 0; i <= 6 * 16; ++i) {
+        const double s = i % 16 ? std::sin(i * 3.14159265 / 16) : 0, at = angle * s * std::fabs(s);  // squared, so that it goes over from one side to the other without a crease
+        lean.push_back({1100 + i * apart / 16, at});
+        up.push_back({1100 + i * apart / 16, -0.6 * std::fabs(std::tan(at / 57.29578)) * l.heaveHalf});  // or its middle would go up and down as much as its sides
+    }
     l.line = line;
     l.swells(1100, up, lean);
     // The one that everybody remembers.
-    l.swell(1528, 1, 50, 4.4);
+    l.swell(1528, 1, 52, 4.2);
 
     const auto buoy = [&](double x, double off, double tilt) { l.sights.push_back({Sight::Buoy, x, off, 0.4 * tilt, 1, 0, 0.22 * tilt}); };
     buoy(420, -17, 1); buoy(486, 17, -0.6); buoy(646, -20, -1); buoy(806, 20, 0.8);

@@ -829,6 +829,15 @@ The designer rode the halfpipes and said the bottom felt like deep snow, with ot
 
 Now every pipe brings its own snow. The bottom is packed so hard that the same carve leaves 2 mm, and the walls are half ice. We tried five amounts of ice with the same scripted riders. Up to about half they crossed from wall to wall and stayed up. At 80 percent they finished barely more than a third of the runs down the twin pipes, and on the hardest ice about one in five.
 
+## Snow that turns into a sea (29 December)
+
+A new run starts as a quiet blue through the woods. Below the trees the snow starts to roll: low swells, then waves tall enough to throw you, a calm, and then a sea that comes from both sides at once.
+
+- The waves roll up the hill toward you, but only as a picture. The snow you ride is always the shape it ends up as, so every wave is still by the time you reach it, and the riding didn't have to change.
+- The waves rode well long before they looked like anything. On white snow a wave straight ahead is one thin line. Taller waves, tilted waves and ice in the troughs hardly helped, and the ice made riders fall. What worked was painting: the near side of each wave gets a gray wash, laid on along the wave with a dry brush.
+- One of our tests found a sharp crease right across the run, everywhere the waves change sides. It didn't show in the pictures.
+- A wave needs a steep hill under it, about 15 degrees. On less, whoever stops in a trough stays there.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

@@ -487,7 +487,7 @@ struct Layout {
     void swell(double x0, int count, double long_, double high, double tip = 0) {
         std::vector<Curve::Key> up, lean;
         for (int i = 0; i <= 16 * count; ++i) {  // round at the foot and steeper toward the crest
-            const double tall = std::pow(0.5 - 0.5 * std::cos(i * 3.14159265 / 8), 1.6), at = tip * tall * (i / 16 % 2 ? -1 : 1);
+            const double tall = i % 16 ? std::pow(0.5 - 0.5 * std::cos(i * 3.14159265 / 8), 1.6) : 0, at = tip * tall * (i / 16 % 2 ? -1 : 1);
             up.push_back({x0 + i * long_ / 16, high * tall - std::fabs(std::tan(at / 57.29578)) * heaveHalf});  // its middle stays as high
             lean.push_back({x0 + i * long_ / 16, at});
         }

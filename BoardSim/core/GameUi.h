@@ -258,6 +258,7 @@ public:
     // The campaign has got as far as showing that. Until then nothing says there is such a thing.
     // The runs that wait for the end of the story, see board::isZany.
     bool afterStory() const { return settings.zany || record("mission.", lastPart) > 0; }
+    bool hidden(const board::Level& l) const { return l.story || (board::isZany(l.id) && !afterStory()); }  // no menu names it
     static constexpr const char* lastPart = "put-it-back";  // the key that its last mission will have
     bool knowsOnes() const { return record("mission.", onesFrom) > 0; }
     static constexpr const char* onesFrom = "clearing";  // the key of that mission
@@ -668,7 +669,6 @@ private:
     bool duo() const { return together_ && friends_.stage == FriendsView::Hosting && friends_.here.size() == 1; }  // two of them, who can play the campaign together
     bool alone() const { return !together_ || friends_.stage == FriendsView::Alone; }
 
-    bool hidden(const board::Level& l) const { return l.story || (board::isZany(l.id) && !afterStory()); }  // no menu names it
     int place() const { for (int i = 0; i < board::levelCount; ++i) if (int(board::levels[i].id) + 1 == course_) return i; return 0; }
     const board::Level& level() const { return levelOf(course_); }
     // Best times are kept apart by how much help there was, and start over when a level was remade.
@@ -2838,7 +2838,7 @@ private:
             "", "Your front foot. Goofy puts the toes on the left.", "Everything you hear.", "It fades down when you need to hear your edge.", "How hard the PS5 triggers fight back.", "Controller rumble.",
             "On ones, everybody moves smoothly. On twos, they hold each pose for a beat.", "Which stick leans and which stick twists.", "", "A ghost of your best run. Follow it or just ride.", "", "", "Set up your own keys.", "", "", "", "Runs where the mountain does things it shouldn't. They open once you finish the story, or right now if you can't wait. Look under Freeride."};
         static const char* seen[] = {"A few tips during lessons. Watch the rider and listen to the snow for the rest.", "Shows your balance, edge, and weighting as you ride, to see how it all works.", "Just you and the hill. Lessons will still give you pointers."};
-        constexpr double pitch = 62, top = 210;
+        const double top = 210, pitch = std::min(62.0, 312.0 / double(std::max<size_t>(1, words.size() - 1)));  // the last row ends above what is said of it
         list(words, 100, top, pitch, 42, 330);
         const std::vector<int> all = inside();
         const double x = 500;
