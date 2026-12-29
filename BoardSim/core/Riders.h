@@ -400,8 +400,9 @@ public:
             else if (away < 12) { paint(p.animator, p.outfit, p.sink, s, away, snow, rider::beforeLens(s, eye)); p.drawn.clear(); }
             else if (p.part && p.part->above && away > 35) {  // larger than life, as somebody that far up is a speck
                 rider::Outfit wears = p.outfit;
-                wears.tall *= 1 + 0.9 * smooth((away - 35) / 25);
-                paint(p.animator, wears, p.sink, s, away, snow);
+                const double larger = 1 + 3 * smooth((away - 30) / 45);
+                wears.tall *= larger;
+                paint(p.animator, wears, p.sink, s, away / larger, snow);  // and as detailed as they look
                 p.drawn.clear();
             }
             else again(p, s, away, snow);
