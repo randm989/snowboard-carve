@@ -843,6 +843,11 @@ void ARiderPawn::RunMenus(double DeltaSeconds)
 	if (Course && Course->GetRiders())
 	{
 		Course->GetRiders()->SetVisiting(Ui.visiting());
+		if (!bToldFinished && !Ui.visiting() && Course->GetRiders()->GetGhosts())
+		{
+			bToldFinished = true;
+			Course->GetRiders()->GetGhosts()->eachFinished([this](const std::string& Run) { Ui.finishedBefore(Run); });
+		}
 	}
 	if (Wanted.settingsChanged)
 	{
