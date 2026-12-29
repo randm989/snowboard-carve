@@ -16,6 +16,7 @@
 #include "RideCamera.h"
 #include "RunDesign.h"
 #include "Scarves.h"
+#include "FirstLook.h"
 #include "Scenes.h"
 #include "TrailMap.h"
 #include "Trials.h"
@@ -108,6 +109,7 @@ struct RideView {
     int returns = 0;                             // to a saved spot since the top; such a run sets no best time
     const FriendsView* friends = nullptr;
     const board::StickLean* stick = nullptr;     // which way the lean stick leans
+    const std::vector<board::TreePlace>* trees = nullptr;  // beside the run, from its Scenery, so that nothing is seen through them
     const board::RideCamera* camera = nullptr;   // what the ride is seen through, for names over friends
     bool spot = true;                            // there is a saved spot to go back to
     bool lifted = false;                         // the chairlift has the rider (LiftRide.h)
@@ -218,10 +220,10 @@ public:
     std::string act() const { return !live() ? "" : tale_.act().empty() ? "on" : tale_.act(); }
     // The rider is getting ready for a jump, for Input::jump. A press that chose something in a menu does not count.
     bool jumping() const { return screen_ == Ride && jump_; }
-    // How much of what the player does the rider gets, 0 to 1: nothing while a scene hands over to the ride. Hosts multiply by it.
-    double reins() const { return screen_ == Ride ? tale_.reins() : 1; }
+    // How much of what the player does the rider gets, 0 to 1: nothing while a scene or the opening shot hands over to the ride. Hosts multiply by it.
+    double reins() const { return screen_ == Ride ? std::min(tale_.reins(), opening_.reins()) : 1; }
     // How fast the ride's own time goes, 0 to 1, for the same moment. Hosts step the ride by this much of each frame.
-    double pace() const { return screen_ == Ride ? tale_.pace() : 1; }
+    double pace() const { return screen_ == Ride ? std::min(tale_.pace(), opening_.pace()) : 1; }
 
     // The opening film, which leads into the title. The host plays it underneath what is drawn here.
     void startFilm() { show(Film); film_ = filmSound_ = 1; stalled_ = 0; }
@@ -278,8 +280,15 @@ public:
         if (rider && !s.figures.empty()) s.figures[0].pos = *rider;
         const board::MissionView* m = mission(ride);
         if (m && ride.state && ride.course && screen_ != Telling) return tale_.through(board::School::closeUp(game, *ride.state, s.figures[0].pos, *ride.course, m->look, m->side, m->close), s);
+        if (opening_.on() && coming_ <= 0 && screen_ != Telling && ride.state && ride.course) {
+            const bool drops = drop() != nullptr;
+            const std::vector<board::Vec3> run = opening_.starting() ? board::FirstLook::runFrom(*ride.course, ride.state->pos, drops ? drop_.trail : -1, drops ? drop_.point : 0) : std::vector<board::Vec3>{};
+            return opening_.through(game, rider ? *rider : ride.state->pos, *ride.course, ride.trees, run);
+        }
         return tale_.through(game, s);
     }
+    // A run is being shown from afar before it is ridden, see core/FirstLook.h.
+    bool opening() const { return opening_.away() && screen_ == Ride && coming_ <= 0; }
     static constexpr double headUp = 1.8;  // m from the snow to the top of a head
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
@@ -476,6 +485,7 @@ private:
     double refusedFor_ = 0;            // s to go on saying that nobody can start there
     int course_ = 1, lesson_ = -1;     // what is being ridden
     int mission_ = -1;                 // or this one, in place of either
+    board::FirstLook opening_;  // the first look at a run that was chosen
     board::ScenePlayer tale_, radio_;  // a scene that has the screen, and words during a ride
     bool joined_ = false;                // both players are in that scene
     double waited_ = 0, skipping_ = 0; // s for the other one to come, and that both have held the button
@@ -596,7 +606,7 @@ private:
         if (last == Title) farewell();  // thought better of it
         show(last);
     }
-    void ready() { under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
+    void ready() { opening_.stop(); under_.clear(); show(Ride); fallen_ = ended_ = riding_ = danger_ = edgeHad_ = 0; newBest_ = false; seen_ = board::State{}; section_.clear(); }
     void welcome() { drop_ = {"", -1, 0}; own_ = {records_, course_, lesson_, settings.level, settings.board, settings.goofy}; visitor_ = true; records_.clear(); course_ = 1; lesson_ = -1; settings.goofy = false; settings.board = board::Boards::AllMountain; }
     void farewell() { if (!visitor_) return; visitor_ = false; drop_ = {"", -1, 0}; records_ = own_.records; course_ = own_.course; lesson_ = own_.lesson; settings.goofy = own_.goofy; settings.board = own_.board; settings.level = own_.level; }
     void begun() { met_ = greeted_ = true; starting_ = false; tumbles_ = 0; bound_ = 0; }
@@ -610,7 +620,9 @@ private:
     // With friends to ask first, whoever hosts rides on where they are, and arrive() comes when all are ready.
     bool asksFirst() const { return together_ && friends_.stage == FriendsView::Hosting && friends_.asks; }
     void rideMission(int i, Commands& out) { if (asksFirst()) { ready(); riding_ = 4.5; out.mission = i; return; } drop_ = {"", -1, 0}; mission_ = i; lesson_ = -1; if (const auto all = errands(); !missionNow().story) chosen_[Errands] = int(std::find(all.begin(), all.end(), i) - all.begin()); begun(); ready(); openMission(); out.mission = i; }
-    void rideCourse(int number, Commands& out) { nextDrop_ = {"", -1, 0}; if (asksFirst() && (number != course_ || mission_ >= 0)) { ready(); riding_ = 4.5; out.course = number; return; } mission_ = -1; drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; }
+    void rideCourse(int number, Commands& out) { nextDrop_ = {"", -1, 0}; if (asksFirst() && (number != course_ || mission_ >= 0)) { ready(); riding_ = 4.5; out.course = number; return; } mission_ = -1; drop_ = {"", -1, 0}; course_ = number; lesson_ = -1; begun(); ready(); out.course = number; out.settingsChanged = true; openRun(); }
+    // A run that was just chosen is shown first. Not one that is tried again, and not in company, where all set off together.
+    void openRun() { if (alone()) opening_.arm(); }
     void rideLesson(int i, Commands& out, int bound = 0) { mission_ = -1; lesson_ = i; pick(Lessons, i); begun(); bound_ = bound; ready(); out.lesson = i; out.settingsChanged = true; }
 
     // Back to the title, with the owner's own ride standing behind it again.
@@ -1014,7 +1026,7 @@ private:
             if (item < board::levelCount) { rideCourse(int(board::levels[item].id) + 1, out); break; }
             if (item >= ownItem) { if (const int id = board::firstOwn + item - ownItem; board::standing(board::CourseId(id))) rideCourse(id + 1, out); break; }
             const auto to = board::theMountain().drops()[size_t(item - board::levelCount)];
-            if (midRide()) { ready(); out.restart = true; }
+            if (midRide()) { ready(); out.restart = true; openRun(); }
             else if (!alone() && friends_.guest()) { goBack(); break; }  // the host has moved on to another hill
             else rideCourse(int(board::CourseId::Mountain) + 1, out);
             (level().id == board::CourseId::Mountain && mission_ < 0 ? drop_ : nextDrop_) = to;
@@ -1413,12 +1425,12 @@ private:
         const board::LessonView* l = lesson(ride);
         const board::MissionView* m = mission(ride);
         const bool learning = settings.view == Settings::Learning, down = fallen_ > 0;
-        if (settings.view != Settings::Nothing && !tale_.settling() && !night_ && !(m && m->close > 0.2)) drawNames(ride);
+        if (settings.view != Settings::Nothing && !tale_.settling() && !opening() && !night_ && !(m && m->close > 0.2)) drawNames(ride);
         written_.clear();
         const bool carried = m && m->chair;  // from the chair straight into a scene, so there is no balance to show
         if (settings.view != Settings::Nothing && !carried && !night_) drawBleed(ride, learning);
         const bool carded = (l && ended_ > 0 && (l->passed || fallen_ > 0.7 || !down)) || (!l && (fallen_ > 0.7 || ended_ > 0));
-        if (learning && !carried && !night_) drawGauge(ride, l, carded && !high_);
+        if (learning && !carried && !night_ && !opening()) drawGauge(ride, l, carded && !high_);
 
         // One line of words at a time, in the sky.
         if (m && ended_ <= 0) drawMission(*m);
@@ -2558,10 +2570,16 @@ private:
             return out;
         }
         if (screen_ == Ride) {
+            const bool pauses = lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P");
+            if (opening_.on()) {
+                if (veil_ < 0.35) opening_.update(dt);
+                if (opening_.away() && since_ > 0.25 && ((in.pressed & (Cross | Circle)) || has(in, "Enter") || has(in, "SpaceBar") || in.click)) opening_.press();
+                if (opening_.away()) { riding_ += dt; if (pauses) open(Pause); return out; }
+            }
             if (ride.state && !ride.lifted) practice_.note(*ride.state, dt);
             rideUpdate(in, ride, dt, out);
             if (out.practice == Commands::Pick) { practice_.open(*ride.course, *ride.state); return out; }
-            if (screen_ == Ride && (lostPad || (in.pressed & Options) || has(in, "Escape") || has(in, "P"))) open(Pause);
+            if (screen_ == Ride && pauses) open(Pause);
             return out;
         }
         if (screen_ == Spot) {

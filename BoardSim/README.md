@@ -303,6 +303,12 @@ The model itself is not in this repository.
 
     g++ -std=c++20 -O2 -pthread -IBoardSim/core BoardSim/tests/test_camera.cpp -o test_camera && ./test_camera
 
+## The first look at a run
+
+`core/FirstLook.h` shows a run before it is ridden: the rider from about 16 m off with as much of the way down in the picture as it can find, then a whip round and in to where `RideCamera` has the ride. It tries a couple of hundred places round the rider and takes the one that shows the most, keeps the sky in, and has nothing between the camera and the rider on the whole way in. The ride's time all but stands still for the wide view and the player's hands come in at the end, as after a scene, so best times don't change.
+
+`GameUi` starts one when a run is chosen: from the title, the trail map or the card at the end of a run. Not on a retry, in lessons, missions or practice, or in company, where all set off together. Cross, Circle, Enter, Space or a click cuts the wide view short. Hosts get it through `GameUi::through`, `pace` and `reins`, and pass the trees beside the run in `RideView::trees`. `wideFor` and `whipFor` are how long it takes. `tests/test_first_look.cpp` plays it on every run and every start on The Mountain; add `report` for a table.
+
 ## Controller feel
 
 `core/TriggerFeel.h` turns the force on each edge into something an adaptive trigger can play, left trigger for the left edge and right for the right. A trigger is loose for as far as the rider's lean can carry that edge. Pressed past that, where it would throw them over, it waits `wallDelay` and then turns firm within `wallRamp`, so going from flat onto an edge is never felt. Leaning further moves the wall down the pull; leaning the other way brings it to the top. The trigger that would save the rider stays loose. It works out the strain that each place along the pull would bring, with the same sums as the balance, and starts at the strain where the biting sound does. So nothing in it is about snow or metal: on a box the wall is right at the top. A slow drumming means a buried nose, a catch goes hard on the side that is digging in, and in the air both are slack. It reads the simulation and never changes it.

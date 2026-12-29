@@ -219,7 +219,8 @@ if (asked('menus')) {
   await press(page, 'Escape'); await press(page, 'Escape'); await press(page, 'Escape');
 
   for (let i = 0; i < 5; i++) await press(page, 'ArrowUp', 2);
-  s = await press(page, 'Enter', 90); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
+  s = await press(page, 'Enter', 60); check(!s.paused && s.time < 0.2, 'the run is shown before it is ridden'); await shot(page, 'first-look');
+  await press(page, 'Enter', 5); s = await step(page, 170); check(!s.paused && s.time > 1.4 && s.speed > 2 && s.course === 1, 'Ride starts the ride');
   await shot(page, 'ride-start');
   const before = s = await press(page, 'Escape', 1);
   s = await step(page, 60);
