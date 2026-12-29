@@ -21,6 +21,23 @@ static void farTrees() {
     }
 }
 
+// What stands beside the runs, from far away: fewer triangles, and as large as from close by.
+static void farSights() {
+    const Scenery s{Course(CourseId(0))};
+    const std::vector<Shape> all = Scenery::farSights();
+    const auto size = [](const Shape& of, int axis, double side) { double most = -1e9; for (const auto& v : of.vertices) most = std::max(most, side * (axis == 0 ? v.x : axis == 1 ? v.y : v.z)); return most; };
+    for (int k = 0; k < Sight::KindCount; ++k) {
+        const Shape& near_ = s.shapes[Scenery::Seen + k];
+        const size_t few = all[k].indices.size() / 3;
+        std::printf("sight %d: %d triangles, far off %d\n", k, int(near_.indices.size() / 3), int(few));
+        check(few ? few <= 0.7 * (near_.indices.size() / 3) : near_.indices.size() / 3 < 700, -k, "something beside the runs has too many triangles from far off");
+        for (int axis = 0; few && axis < 3; ++axis) for (double side : {-1.0, 1.0})
+            check(std::fabs(size(all[k], axis, side) - size(near_, axis, side)) < 0.35 + 0.06 * std::fabs(size(near_, axis, side)), -k, "something beside the runs changes its size from far off");
+    }
+    const Scenery again{Course(CourseId(0))};
+    for (int k = 0; k < Scenery::KindCount; ++k) check(s.shapes[k].indices.size() == again.shapes[k].indices.size(), -k, "the far shapes left their mark on the near ones");
+}
+
 // Whether the rock at x, y is one of a boulder in the snow, which has its own test.
 static bool ofBit(const Course& c, double x, double y) {
     for (const Bit& b : c.bits()) if ((b.kind == Bit::Rock || b.kind == Bit::Ledge) && std::hypot(b.x - x, b.y - y) < b.half + 3) return true;
@@ -43,6 +60,7 @@ static void signs() {
 
 int main() {
     farTrees();
+    farSights();
     signs();
     for (const Level& level : levels) {
         const int id = int(level.id);

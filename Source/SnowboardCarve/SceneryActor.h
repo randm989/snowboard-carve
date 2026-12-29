@@ -135,6 +135,7 @@ private:
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> FarChairs; // the same lift, further off
 	UPROPERTY() TObjectPtr<UStaticMesh> FarChair;
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> FarTrees; // by TreePlace::kind
+	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> FarSights; // by Sight::Kind. None where the near shape does for both
 	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> CabinShapes; // the room, the outside, the boards beside the door and the stone, made when first needed
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> CabinParts; // of this course, in the same order, or none
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Stand;

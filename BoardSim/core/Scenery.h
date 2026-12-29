@@ -107,6 +107,19 @@ public:
     // A chair with few corners, for those far off.
     static Shape farChair() { return chair(); }
 
+    // Every kind of Sight again for those far off, by the same code as the near ones, but without what is too small to show from there.
+    // Empty where that saves little, and then the near one serves for both. So a new kind needs nothing of its own.
+    static constexpr double farSight = 130;  // m from the eye, from where on these do
+    static std::vector<Shape> farSights() {
+        std::vector<Shape> near_(Sight::KindCount), far_(Sight::KindCount);
+        sightShapes(near_.data());
+        plain() = true;
+        sightShapes(far_.data());
+        plain() = false;
+        for (int k = 0; k < Sight::KindCount; ++k) if (!given()[int(Seen) + k].vertices.empty() || far_[k].indices.size() > 0.7 * near_[k].indices.size()) far_[k] = Shape();
+        return far_;
+    }
+
     explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 260), course(c) {
         const Daylight& day = daylights[lightFor(c.id)];
         for (int side : {0, 1}) shaded_[side] = (side ? 1 : -1) * day.bearing > 0 ? std::tan(day.elevation / 57.3) / std::sin(std::fabs(day.bearing) / 57.3) : 10;
@@ -122,7 +135,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
-        sightShapes();
+        sightShapes(shapes + int(Seen));
         Mountain::eachArea([this](const auto& area) { area.template things<Scenery>(shapes + int(Own) - int(Thing::Own)); });  // so that its own numbers fit
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
@@ -378,8 +391,16 @@ public:
         face(s, a, b, c, out, tone);
         face(s, a, c, d, out, tone);
     }
+    // While this is set, what follows leaves out small pieces and makes round ones with fewer sides. See farSights.
+    static bool& plain() { thread_local bool is = false; return is; }
     // A bar from a to b with `sides` flat sides, thinning from r0 to r1.
     static void bar(Shape& s, const Vec3& a, const Vec3& b, double r0, double r1, double tone, int sides = 4) {
+        const double thick = std::max(r0, r1);
+        const bool thin = plain() && thick < 0.15;
+        if (plain()) {
+            if (thick < 0.02 || (thick < 0.25 && length(b - a) < 0.35)) return;
+            sides = std::min(sides, thin ? 3 : thick < 1 ? 5 : 8);
+        }
         const Vec3 along = (b - a) * (1 / length(b - a));
         Vec3 u = cross(along, std::fabs(along.z) > 0.8 ? Vec3{1, 0, 0} : Vec3{0, 0, 1});
         u = u * (1 / length(u));
@@ -388,7 +409,7 @@ public:
         for (int i = 0; i < sides; ++i) {
             const Vec3 p = rim(a, r0, i), q = rim(a, r0, i + 1), P = rim(b, r1, i), Q = rim(b, r1, i + 1);
             quad(s, p, q, Q, P, p + q - a * 2, tone);
-            face(s, b, P, Q, along, tone);
+            if (!thin) face(s, b, P, Q, along, tone);
         }
     }
 
@@ -644,6 +665,11 @@ public:
     }
     // A box between two corners, each side a little different so that its edges read.
     static void box(Shape& s, const Vec3& a, const Vec3& b, double tone, double top) {
+        if (plain()) {
+            double size[] = {std::fabs(b.x - a.x), std::fabs(b.y - a.y), std::fabs(b.z - a.z)};
+            std::sort(size, size + 3);
+            if (size[2] < 0.5 || (size[1] < 0.31 && size[2] < 4)) return;
+        }
         const auto at = [&](int i) { return Vec3{i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z}; };
         quad(s, at(4), at(5), at(7), at(6), {0, 0, 1}, top);
         quad(s, at(0), at(2), at(6), at(4), {-1, 0, 0}, tone);
@@ -653,7 +679,11 @@ public:
     }
     // A lump with n sides, r wide and squashed to `tall`.
     static void ball(Shape& s, const Vec3& at, double r, double tall, double tone, int n = 8) {
-        const int rows = 5;
+        if (plain()) {
+            if (std::max(r, tall) < 0.25) return;
+            n = std::min(n, 5);
+        }
+        const int rows = plain() ? 3 : 5;
         const auto p = [&](int i, int j) { const double a = i * pi / rows, t = j * 2 * pi / n; return at + Vec3{r * std::sin(a) * std::cos(t), r * std::sin(a) * std::sin(t), tall * std::cos(a)}; };
         for (int i = 0; i < rows; ++i) for (int j = 0; j < n; ++j) quad(s, p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j) + p(i + 1, j + 1) - at * 2, tone);
     }
@@ -773,8 +803,8 @@ public:
         placeFarShapes();
     }
     // What stands or flies beside the runs, see Sight. Looking along x, with its foot at 0.
-    void sightShapes() {
-        const auto of = [this](Sight::Kind k) -> Shape& { return shapes[Seen + k]; };
+    static void sightShapes(Shape* to) {
+        const auto of = [to](Sight::Kind k) -> Shape& { return to[k]; };
         const auto turn = [](double r, double t, double z) { return Vec3{r * std::cos(t), r * std::sin(t), z}; };
 
         // A hot-air balloon, in broad stripes.
@@ -1068,8 +1098,9 @@ public:
         bar(lamp, {0, 0, -0.6}, {0, 0, 0.55}, 0.21, 0.19, 0.08, 8);
         bar(lamp, {0, 0, 0.55}, {0, 0, 0.72}, 0.19, 0.09, 0.08, 8);
         bar(lamp, {0, 0, 0.72}, {0, 0, 4.5}, 0.08, 0.06, 0.08, 6);
-        const auto crook = [](int i) { const double t = pi * i / 6; return Vec3{0, -0.55 + 0.55 * std::cos(t), 4.5 + 0.62 * std::sin(t)}; };
-        for (int i = 0; i < 6; ++i) bar(lamp, crook(i), crook(i + 1), 0.05, 0.05, 0.08, 5);
+        const int bends = plain() ? 3 : 6;
+        const auto crook = [bends](int i) { const double t = pi * i / bends; return Vec3{0, -0.55 + 0.55 * std::cos(t), 4.5 + 0.62 * std::sin(t)}; };
+        for (int i = 0; i < bends; ++i) bar(lamp, crook(i), crook(i + 1), 0.05, 0.05, 0.08, 5);
         bar(lamp, {0, -1.1, 4.5}, {0, -1.1, 4.32}, 0.08, 0.30, 0.08, 8);
         bar(lamp, {0, -1.1, 4.32}, {0, -1.1, 3.86}, 0.24, 0.13, 0.97, 8);
         ball(lamp, {0, -1.1, 4.46}, 0.24, 0.14, 0.95, 6);
@@ -1173,6 +1204,7 @@ public:
     static Shape& givenBurnt() { static Shape one; return one; }
     // A flat piece seen from both sides.
     static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
+        if (plain() && std::max(length(c - a), length(d - b)) < 0.5) return;
         const Vec3 n = cross(c - a, d - b);  // from corner to corner, so that a point where two of them meet has one too
         quad(s, a, b, c, d, n, tone);
         quad(s, a, b, c, d, n * -1, other);
