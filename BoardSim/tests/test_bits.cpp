@@ -172,7 +172,7 @@ int main() {
     sorts(Bit::Pillows, 0.6, 0.9, 1.8, 2.4);
     sorts(Bit::Stump, 0.45, 0.6, 0.5, 0.5);
 
-    for (CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::FrozenRiver, CourseId::Gully, CourseId::Sidewinder, CourseId::HighWire, CourseId::TopToBottom, CourseId::LongWay}) quiet(id);
+    for (CourseId id : {CourseId::BunnyHill, CourseId::MineRoad, CourseId::Ricochet, CourseId::FrozenRiver, CourseId::Gully, CourseId::Sidewinder, CourseId::HighWire, CourseId::TopToBottom, CourseId::LongWay}) quiet(id);
 
     // Whoever comes straight at a log that lies down the hill gets up onto it.
     int logs = 0, tries = 0, hit = 0, low = 0;

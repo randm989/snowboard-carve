@@ -10,12 +10,12 @@ inline Mission lastChair() {
     Mission m;
     m.key = "last-chair"; m.title = "Last Chair"; m.kind = "Beat the clock"; m.rating = Rating::Green;
     m.who = "Tove, at the lift";
-    m.before = "I'm shutting the lift down in a minute. Make it down before then and you ride. Otherwise, it's a hike.";
+    m.before = "I'm shutting the lift down in three minutes. Make it down the old road before then and you ride. Otherwise, it's a hike.";
     m.goal = "Get to the bottom before the lift stops.";
     m.after = "Cutting it close. Hop on.";
     m.lost = "The chairs stopped. It's a long hike up.";
-    m.course = CourseId::LongCarve;
-    m.seconds = 66; m.fine = 52;
+    m.course = CourseId::MineRoad;
+    m.seconds = 175; m.fine = 145;
     return m;
 }
 
@@ -43,7 +43,7 @@ inline Mission hotSoup() {
     m.goal = "Get the soup down without falling.";
     m.after = "Still hot! Tell Ana we owe her.";
     m.lost = "The soup's in the snow.";
-    m.course = CourseId::CatTrack;
+    m.course = CourseId::Ricochet;
     m.falls = 0; m.fragile = "soup";
     return m;
 }
