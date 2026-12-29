@@ -21,7 +21,7 @@
 
 namespace board {
 
-enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught };
+enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Gap };
 
 struct MissionView {
     bool active = false, passed = false, failed = false;
@@ -629,6 +629,7 @@ private:
         down_ = fell;
         far_ = std::max(0, int(s.pos.x));
         if (s.pos.x > course.length) over_ = true;
+        if (missed(s, course)) { view_.status.clear(); fail(Setback::Gap); return; }
         follow(s, course, dt);
         flee(s, riders, course);
         if (!over_ && s.pos.x < course.slide.at(s.pos.y - course.trackCentre(s.pos.x), course.trackHalf(s.pos.x)) - 3) {
@@ -690,12 +691,12 @@ private:
         for (int id : ids_) if (Part* p = riders.partOf(id); p && p->waits) { p->waits = p->stands = p->gazes = false; p->turned = 0; }
     }
     // It keeps close to whoever it is after: easier on somebody slow, never far behind somebody quick, and it eases off for as
-    // long as they are down, so that one fall is not the end.
+    // long as they are down, so that one fall is not the end. Many are.
     void follow(const State& s, const Course& course, double dt) {
         const Mission::Avalanche& a = mission_.avalanche;
         Slide& it = course.slide;
         const double pace = a.pace * ridePace * (school.level == Helper::Beginner ? a.soft : school.level == Helper::Medium ? a.middling : 1);
-        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? 0.3 : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
+        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? std::min(1.0, 0.3 + 0.2 * std::max(0, falls_ - 2)) : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
         double want = pace * band * up;
         if (over_) want = std::min(want, std::max(0.0, course.length - 40 - it.front));  // it runs out of hill
         it.speed += (want - it.speed) * (1 - std::exp(-dt / 0.7));
@@ -1089,8 +1090,11 @@ private:
         tell(s, riders);
         view_.warning.clear();
     }
+    // Down in a gap that had to be cleared. Being put back above it, as on other runs (Lost.h), is no use with something behind them,
+    // so it is from the top again, and at once (GameUi.h).
+    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8; }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];
