@@ -109,9 +109,9 @@ inline Layout longWay() {
     // The herd: alone, by threes, and then all of them, on both sides of the run. Most graze across the hill, and one in four looks up.
     const auto herd = [&](double x0, double x1, int many, int sides, double deep) {
         for (int i = 0; i < many; ++i) {
-            const double x = x0 + (x1 - x0) * (i + 0.5 * std::sin(i * 5.3)) / std::max(1, many - 1);
+            const double at = x0 + (x1 - x0) * (i + 0.5 * std::sin(i * 5.3)) / std::max(1, many - 1);
             const int side = sides ? sides : i % 2 ? 1 : -1;
-            l.sights.push_back({Sight::Elk, x, side * (l.half(x) + 3.5 + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
+            l.sights.push_back({Sight::Elk, at, side * (l.half(at) + 6 + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
         }
     };
     herd(236, 236, 1, -1, 0);
