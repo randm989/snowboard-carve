@@ -40,6 +40,9 @@ struct Cast {
     bool twos = false;               // moves on twos whatever everybody else does
 };
 
+// One of School's moves taught on a run that is taken together, and the stretch of it, in m down the run, where it may begin.
+struct Taught { const char* key; double from, until; };
+
 struct Mission {
     const char* key = "";         // never changes, for saved progress
     const char* title = "";
@@ -75,6 +78,7 @@ struct Mission {
     // to where the others stand, which the mission rides itself: the snow heaves up under them, both go down, and only they
     // have seen it (see Missions::play). Its scene after should be live.
     bool outing = false;
+    std::vector<Taught> teaches;  // on the way, by whoever leads it. In School's order, and what somebody doesn't get there is let go
     // An outing that finds the cabin of its course: the ride stops there for its scene amid (AtCabin.h) and goes on from there,
     // without whoever Teaches, who got away from them in the trees and waits at the end.
     bool finds = false;

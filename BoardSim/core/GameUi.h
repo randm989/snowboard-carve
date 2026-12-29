@@ -1212,7 +1212,7 @@ private:
                 for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); say(one); }
             }
             for (const board::Scene& one : board::scenes().all)
-                if (one.lesson.empty() && one.when == board::Scene::During && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
             if (seam()) shareTalk();
             radio_.update(dt);
             return false;
@@ -1654,6 +1654,7 @@ private:
     void drawMission(const board::MissionView& m) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
+        if (!m.mission->teaches.empty() && !m.brief.empty()) { drawMove(m); return; }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);
@@ -1666,6 +1667,10 @@ private:
             const bool now = i == m.learned, had = i < m.learned;
             c_.turned(Dot, {w / 2 + (i - (much - 1) / 2) * 26, 26}, now || had ? 13 : 8, now || had ? 13 : 8, i, had ? rust : fade(ink, now ? 0.9 : 0.35));
         }
+        drawMove(m);
+    }
+    void drawMove(const board::MissionView& m) {
+        const double w = c_.width;
         const std::string& words = m.warning.empty() ? m.brief : m.warning;
         if (words.empty()) return;
         strip(words, w / 2, 66, 24, std::min(w - 80, 860.0), 1);

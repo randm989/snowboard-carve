@@ -29,6 +29,8 @@ A mission may have several `during` scenes and one of each other kind. They play
 
 In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` is said when that move comes up. The names of the moves are in `core/School.h`, and there are three more: `chair` on the way up, `again` when another run starts, and `learned` once the player knows it all. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
+`sidewinder.scene` has such lines too, for the moves Walt teaches on the way down: `crouch`, `hop-again`, `front`, `flick-back`, `back`, and `hopped`, `flicked` and `floated` once each is learned. Where on the run they come up is in `teaches` in `core/missions/List.h`. The group's other lines wait while a move is on.
+
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 
 `live=yes`, behind `scene before`, `scene amid` or `scene after`, lets the hill go on moving under the scene. The mission has the ride then, and the two talk to each other. `wait <word>` holds until the mission has got that far, 12 s at the most, and `act <word>` tells it to do something. Lines can still be hurried, but not the waits. Which words a mission knows is in its `cues` and `acts` in `core/missions/List.h`:
