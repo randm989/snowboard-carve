@@ -238,7 +238,12 @@ private:
     // How much of what heaves will make of the snow at x is still to come.
     Lift missing(double x, double rider) const {
         Lift all;
-        for (const Heave& h : heaves_) if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
+        for (const Heave& h : heaves_) if (h.comes > 0) {  // it is seen where it has got to, and at first taller than it will be
+            const double k = done(h, rider), from = x - (1 - k) * h.comes, tall = std::min(1.0, 3 * k) * (1 + 1.8 * (1 - k));
+            if (k >= 1) continue;
+            all.up += h.up(x) - tall * h.up(from);
+            all.lean += std::tan(h.lean(x) * deg) - tall * std::tan(h.lean(from) * deg);
+        } else if (const double k = 1 - done(h, rider); k > 0) { all.up += k * h.up(x); if (const double a = h.lean(x); a != 0) all.lean += k * std::tan(a * deg); }
         return all;
     }
     double curl(double x, double rider) const {

@@ -42,7 +42,7 @@ inline int lightFor(CourseId id) {
     if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: return Midday;
-    case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: return Evening;
+    case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: case CourseId::Groundswell: return Evening;
     case CourseId::Spines: case CourseId::BigParkTwo: return Across;
     case CourseId::Powder: case CourseId::DeepWoods: case CourseId::LostLine: return Snowfall;
     default: return Morning;
@@ -1010,6 +1010,29 @@ public:
             for (double a : {-1.4, 1.4}) for (double b : {-0.82, 0.82}) bar(lot, {x + a, y + b - 0.12, 0.42}, {x + a, y + b + 0.12, 0.42}, 0.36, 0.36, 0.03, 8);
         }
         for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
+
+        // A channel buoy, as it floats: a drum, a cage on it, and a lamp. Its foot is under the snow.
+        Shape& buoy = of(Sight::Buoy);
+        bar(buoy, {0, 0, -0.5}, {0, 0, 0.75}, 0.85, 0.95, 0.10, 10);
+        bar(buoy, {0, 0, 0.75}, {0, 0, 0.95}, 0.95, 0.45, 0.82, 10);  // snow on its deck
+        for (int k = 0; k < 4; ++k) { const double t = k * pi / 2 + pi / 4; bar(buoy, turn(0.72, t, 0.8), turn(0.26, t, 2.7), 0.06, 0.05, 0.08, 4); bar(buoy, turn(0.5, t, 1.75), turn(0.5, t + pi / 2, 1.75), 0.04, 0.04, 0.08, 3); }
+        for (int k = 0; k < 4; k += 2) { const double t = k * pi / 4; slab(buoy, turn(0.55, t, 1.35), turn(0.55, t + pi, 1.35), turn(0.40, t + pi, 2.25), turn(0.40, t, 2.25), 0.16, 0.16); }
+        bar(buoy, {0, 0, 2.6}, {0, 0, 2.8}, 0.34, 0.34, 0.08, 8);
+        ball(buoy, {0, 0, 3.0}, 0.20, 0.26, 0.55, 6);
+
+        // A lighthouse on a hump of rock: a white tower with two dark bands, a gallery, and the lamp room.
+        Shape& light = of(Sight::Lighthouse);
+        for (int k = 0; k < 7; ++k) { const double t = k * 2 * pi / 7; ball(light, turn(2.5, t, -0.4), 1.5 + 0.7 * chance(k, 2600), 1.3 + 0.9 * chance(k, 2601), 0.10 + 0.08 * chance(k, 2602), 6); }
+        const double bands[][2] = {{0, 0.72}, {4.2, 0.10}, {7.2, 0.72}, {10.2, 0.10}, {13.2, 0.72}, {15.6, 0}};
+        const auto thick = [](double z) { return 2.35 - 0.062 * z; };
+        for (int k = 0; k < 5; ++k) bar(light, {0, 0, bands[k][0] - (k ? 0 : 0.8)}, {0, 0, bands[k + 1][0]}, thick(bands[k][0]), thick(bands[k + 1][0]), bands[k][1], 14);
+        bar(light, {0, 0, 15.6}, {0, 0, 15.9}, 2.1, 2.1, 0.10, 14);
+        for (int k = 0; k < 10; ++k) { const double t = k * pi / 5; bar(light, turn(2.0, t, 15.9), turn(2.0, t, 16.9), 0.05, 0.05, 0.08, 3); bar(light, turn(2.0, t, 16.9), turn(2.0, t + pi / 5, 16.9), 0.05, 0.05, 0.08, 3); }
+        bar(light, {0, 0, 15.9}, {0, 0, 18.0}, 0.55, 0.55, 0.92, 8);
+        for (int k = 0; k < 8; ++k) { const double t = k * pi / 4; bar(light, turn(1.15, t, 15.9), turn(1.15, t, 18.1), 0.07, 0.07, 0.06, 4); }
+        bar(light, {0, 0, 18.0}, {0, 0, 19.6}, 1.5, 0.08, 0.10, 12);
+        ball(light, {0, 0, 19.7}, 0.2, 0.25, 0.08, 6);
+        for (double z : {3.0, 8.6, 12.0}) quad(light, {-thick(z) - 0.04, -0.3, z - 0.5}, {-thick(z) - 0.04, 0.3, z - 0.5}, {-thick(z) - 0.02, 0.3, z + 0.5}, {-thick(z) - 0.02, -0.3, z + 0.5}, {-1, 0, 0}, 0.04);
 
         Shape& mill = of(Sight::Wheel);
         box(mill, {-6.0, -2.6, -1.8}, {-0.9, 2.6, 3.0}, 0.12, 0.2);

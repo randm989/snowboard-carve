@@ -49,7 +49,7 @@ export class Look {
     this.from = SIZE; this.to = -1; // rows waiting to be sent
     this.shared = { track: { value: this.track }, noise: { value: noise }, bristles: { value: bristles }, centre: { value: new THREE.Vector2() }, middle: { value: new THREE.Vector2() }, board: { value: new THREE.Vector2() }, hole: { value: new THREE.Vector2(1e9, 0) }, toSun: { value: new THREE.Vector3(0, 0, 1) }, seconds: { value: 0 }, shade: { value: null }, shadeFrame: { value: new THREE.Vector4() }, oldTracks: { value: 1 }, high: { value: 0 }, steps: { value: 0 }, evening: { value: new THREE.Vector2() }, lamps: { value: [0, 1, 2].map(() => new THREE.Vector4()) } };
 
-    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 20), 5, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 };
+    this.foldTable = new THREE.DataTexture(new Float32Array(sim.foldCount() * 20), 5, sim.foldCount(), THREE.RGBAFormat, THREE.FloatType); this.folds = { value: 0 }; this.foldHalf = { value: 16 }; this.sea = { value: new THREE.Vector2() }; this.shared.sea = this.sea;
     this.snow = this.snowMaterial(false);
     // A jump casts no shadow where the fine patch lies in its place, or every track on it would be in shade.
     this.jumpShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -167,6 +167,7 @@ export class Look {
           }
           float value = SnowValue(0.0, vXY, normalize(vUp), centre, max(0.0, vIce), toSun, seconds, oldTracks, high, board);
           if (oldTracks < 0.5) value = Corduroy(0.0, value, vXY, vBed, evening, distance(vXY, centre));
+          /* waves */
           float tone = InShade(value, open, high) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
           outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
@@ -179,7 +180,7 @@ export class Look {
   // Land that folds: everything drawn is bent by Look/fold.hlsl as the last thing its shader does, so shadows, tracks and
   // the rest are worked out on the hill at rest. Call it once a picture with what is on show.
   fold(scene) {
-    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.foldHalf.value = sim.foldHalf(); this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
+    const { sim } = this, at = sim.foldRows(); this.folds.value = at ? 1 : 0; this.foldHalf.value = sim.foldHalf(); this.sea.value.set(sim.seaFrom(), sim.seaTo()); this.lies = at ? new Float64Array(sim.memory.buffer, sim.foldLies(), 4).slice() : null;
     if (at) { this.foldTable.image.data.set(new Float32Array(sim.memory.buffer, at, this.foldTable.image.data.length)); this.foldTable.needsUpdate = true; }
     if (!at && !this.bends) return;
     this.bends = true; scene.traverse(o => { if (o.material && !o.material.userData.bends) this.bend(o.material); });
@@ -187,13 +188,13 @@ export class Look {
   bend(m) {
     const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.userData.bends = true;
     m.onBeforeCompile = (s, r) => {
-      before.call(m, s, r); s.uniforms.foldTable = { value: this.foldTable }; s.uniforms.folds = this.folds; s.uniforms.foldHalf = this.foldHalf;
+      before.call(m, s, r); s.uniforms.foldTable = { value: this.foldTable }; s.uniforms.folds = this.folds; s.uniforms.foldHalf = this.foldHalf; s.uniforms.sea = this.sea;
       s.vertexShader = s.vertexShader.replace('#include <project_vertex>', THREE.ShaderChunk.project_vertex).replace('#include <defaultnormal_vertex>', THREE.ShaderChunk.defaultnormal_vertex)
         .replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = viewMatrix * bent(modelMatrix * mvPosition);')
         .replace('transformedNormal = normalMatrix * transformedNormal;', 'transformedNormal = mat3(viewMatrix) * bentWay((modelMatrix * vec4(position, 1.0)).xyz, mat3(modelMatrix) * transformedNormal);')
         .replace('vec4 p = modelViewMatrix * vec4(position, 1.0);', 'vec4 p = viewMatrix * bent(modelMatrix * vec4(position, 1.0));').replace('vec4 p = viewMatrix * at;', 'vec4 p = viewMatrix * bent(at);')
-        .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n#include <worldpos_vertex>')
-        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds, foldHalf; varying float faces;
+        .replace('#include <worldpos_vertex>', 'faces = bentWay((modelMatrix * vec4(position, 1.0)).xyz, vec3(0.0, 1.0, 0.0)).y;\n waved = sea.y > 0.0 ? FoldSea(-(modelMatrix * vec4(position, 1.0)).z, -bentWay((modelMatrix * vec4(position, 1.0)).xyz, normalize(mat3(modelMatrix) * objectNormal)).zxy * vec3(1.0, -1.0, -1.0), sea.x, sea.y) : 0.0;\n#include <worldpos_vertex>')
+        .replace('void main() {', `uniform highp sampler2D foldTable; uniform float folds, foldHalf; uniform vec2 sea; varying float faces, waved;
           #undef saturate
           ${HLSL}
           #define FOLD(row, k) texelFetch(foldTable, ivec2(k, row), 0)
@@ -207,7 +208,7 @@ export class Look {
             return folds > 0.5 ? folded(p, n, 1.0) : n;
           }
           void main() {`);
-      if (s.vertexShader.includes('faces =')) s.fragmentShader = 'varying float faces;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= mix(0.62, 1.0, smoothstep(-0.5, 0.8, faces)); // FoldShade in Look/fold.hlsl\n#include <opaque_fragment>');
+      if (s.vertexShader.includes('faces =')) s.fragmentShader = 'varying float faces, waved;\n' + s.fragmentShader.replace('/* waves */', 'value = Swell(0.0, value, vXY, waved);').replace('#include <opaque_fragment>', 'outgoingLight *= mix(0.62, 1.0, smoothstep(-0.5, 0.8, faces)); // FoldShade in Look/fold.hlsl\n#include <opaque_fragment>');
     };
     m.customProgramCacheKey = () => key + ' bent'; m.needsUpdate = true;
   }
