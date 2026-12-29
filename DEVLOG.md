@@ -814,6 +814,14 @@ A steep run that only the campaign uses has three holes, each from one side of t
 - The trees that fold in at the sides cost more riders than the holes did, though they left more than half of the run open. Five metres further out and on the straights instead of the bends, they became something to steer round.
 - The better scripted riders do no better there than the average ones: they carry more speed into the same bends. No test says whether that is true of people.
 
+## A hill that opens up
+
+Another run only the campaign uses has a hollow under it. Near its end the snow ahead goes full of holes, falls in, and the only way on is down there.
+
+- At first nobody saw it happen: it fell in too far away, on a slope that lay flat to the eye. It now comes at 76 m instead of 88, just below a brow, so the holes and the fall fill the picture.
+- Every change on that run comes with a warning of at least three seconds. Metres didn't work for that, because a slow rider got ten seconds and a fast one two. It is worked out from speed.
+- The first gap jump slows time until you have hold of the board, so the game can teach that move in the air.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

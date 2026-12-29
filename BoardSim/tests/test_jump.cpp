@@ -188,7 +188,7 @@ int main() {
         const auto tilted = [](double a) { return Vec3{std::sin(a), 0, std::cos(a)}; };
         // `wind` is the stick while the button is held, right and up. In the air it is let go, unless `aims`: then it hurries
         // the flip along or holds it back to be round by the landing, which starts `drop` under the lip.
-        const auto flip = [&](double drop, double right, double up, bool aims, double back = 1) {
+        const auto flip = [&](double drop, double right, double up, bool aims, double back = 1, double before_lip = 0) {
             const Vec3 down{std::cos(before), 0, -std::sin(before)}, to = tilted(below);
             const double lip = 14.8, edge = -std::tan(before) * lip - drop;
             BoardSim b; b.tune.flipBack = back;
@@ -197,7 +197,7 @@ int main() {
             Vec3 middle;
             int after = 0;
             for (int i = 0; i < 120 * 6 && b.s.fall == Fall::None && after < 120; ++i) {
-                Input hand; hand.jump = i >= 24 && i < 84;
+                Input hand; hand.jump = before_lip > 0 ? i >= 24 && !b.s.airborne && b.s.pos.x < lip - before_lip : i >= 24 && i < 84;
                 if (hand.jump) hand.lean = right, hand.fore = up;
                 else if (aims && b.s.airborne && b.s.airTime > 0.2) {
                     const double height = dot(b.s.pos + b.s.up * b.tune.flipAbout - to * b.tune.flipAbout - Vec3{lip, 0, edge}, to), sinks = -dot(b.s.vel, to), pull = 9.81 * 1.5625 * std::cos(below);
@@ -232,6 +232,12 @@ int main() {
             CHECK(jolt < 0.1, "      and the middle of the body flies as if nothing turned");
             const Flip free = flip(3, 0, up, false);
             CHECK(free.fall != Fall::None && free.flipped > 440, "      wound up all the way with nothing done about it, that is too much for %.1f s: %.0f degrees", free.air, free.flipped);
+        }
+        for (double up : {1.0, -1.0}) {  // let go late, down to a tenth of a second and less before the lip
+            int lands = 0; double least = 1e9, most = 0;
+            const double when[] = {0.2, 0.5, 1.0, 1.5, 2.0, 2.5};
+            for (double d : when) { const Flip f = flip(1.5, 0, up, true, 1, d); lands += f.landed && f.fall == Fall::None; least = std::min(least, f.flipped); most = std::max(most, f.flipped); }
+            CHECK(lands == 6 && most - least < 30, "      let go %.1f to %.1f m before the lip, %s lands %d of 6, %.0f to %.0f degrees", when[0], when[5], up > 0 ? "a backflip" : "a front flip", lands, least, most);
         }
         const Flip turned = flip(1, 0, 1, true, -1);
         CHECK(turned.landed && turned.fall == Fall::None && turned.flipped > 370, "switched, it goes the way the stick was pushed");

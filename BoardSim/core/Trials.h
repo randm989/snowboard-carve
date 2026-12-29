@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Look, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -37,16 +37,17 @@ struct Trials {
             {"push", "Push when you're stuck", "Out of speed on the flat? Push the left stick up, or hold W, and you skate along on your back foot.", "You stay put until you restart."},
             {"holds", "Roll into switch", "Right stick to the side holds a stop. Roll it on around to the bottom and the board follows into switch.", "On Expert, holding the right stick keeps the board spinning. Rolling it does nothing."},
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
+            {"look", "Rider stands out", "Far mountains are paler, shadows are a little blue, and your rider is darker, so you're easier to see.", "The grayer picture from before."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
-    // so whoever plays TriggerFeel sets its pastLean, and whoever has a Helper sets its holds.
+    // so whoever plays TriggerFeel sets its pastLean, and whoever has a Helper sets its holds. Look is only how the picture is painted, in Look/ink.hlsl.
     template <class SnowT, class AnimatorT> void apply(BoardSim& sim, StickLean& stick, SnowT& snow, AnimatorT& animator, int board = Boards::AllMountain) const {
         ride(sim.tune);
         Boards::fit(sim.tune, board);

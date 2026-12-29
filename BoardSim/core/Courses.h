@@ -26,6 +26,7 @@
 #include "levels/LongWay.h"
 #include "levels/LostLine.h"
 #include "levels/MineRoad.h"
+#include "levels/OldTracks.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
@@ -49,7 +50,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, ValleyRoad = 35, DeepWoods = 36 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -100,6 +101,7 @@ inline constexpr Level levels[] = {
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
+    {CourseId::OldTracks, "old-tracks", "First Chair", "Reading the snow", "Steep, tight and untouched, but for one track.", levels_::oldTracks, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
@@ -377,6 +379,8 @@ public:
 
     // Trees that fold, and which of them lie. Only Snaps.h lays them down.
     const std::vector<Snap>& snaps() const { return l_.snaps; }
+    const std::vector<Trace>& traces() const { return l_.traces; }
+    const std::vector<Fold>& folds() const { return l_.folds; }
     bool down(size_t i) const { return down_[i] != 0; }
     void lay(size_t i, bool down) const { down_[i] = down; }
     Crown crown(size_t i) const {
@@ -1109,6 +1113,7 @@ private:
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
+            case Sight::OldTree: solid(0, 0, 0.6, 8); break;
             case Sight::Wheel: solid(-3.4, 0, 2.6, 4); solid(0.8, 0, 1.0, 4); break;
             default: break;
             }

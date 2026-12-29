@@ -456,7 +456,7 @@ uniform float deck; uniform vec4 dye, cakedWhere[${CAKED}]; uniform float cakedO
     float thick = 0.0;
     for (int i = 0; i < ${CAKED}; i++) thick = max(thick, CakedAt(vRest, cakedWhere[i], cakedOn[i]));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * 1.1, CakedShows(vRest, thick));`); };
-  mesh.castShadow = true; mesh.frustumCulled = false; rider.add(mesh);
+  mesh.castShadow = true; mesh.frustumCulled = false; mesh.layers.enable(1); rider.add(mesh); // layer 1: look.js draws it alone
   mesh.bind(new THREE.Skeleton(bones, bones.map((_, i) => new THREE.Matrix4().setPosition(conv(rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]).negate()))), new THREE.Matrix4());
 }
 function pose(dt) {
@@ -687,7 +687,7 @@ function advance(dt) {
   tell(sim.sceneVoice(), () => words(sim.sceneClip()), paused && !sim.telling() ? 0 : own);
   document.body.style.cursor = paused || location.hash ? '' : 'none';
 }
-function render() { sortTrees(); look.fold(scene); look.render(scene, camera); ui.draw(); }
+function render() { sortTrees(); look.fold(scene); look.ink.uniforms.fresh.value = sim.uiStandsOut(); look.render(scene, camera); ui.draw(); }
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; advance(dt); render(); requestAnimationFrame(frame); }
 
 // With #manual a test moves the clock. `pad` is { lean, left, right, twist, press, id } or null, and

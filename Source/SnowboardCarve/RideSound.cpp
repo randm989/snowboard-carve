@@ -95,7 +95,7 @@ void URideSoundPlayer::BeginPlay()
 	Sideways = NewObject<USoundAttenuation>(this);
 	Sideways->Attenuation.bAttenuate = false;
 	Sideways->Attenuation.bSpatialize = true;
-	for (const TSoftObjectPtr<USoundBase>* Bed : {&Set->Breeze, &Set->Pines, &Set->Lift, &Set->Quake})
+	for (const TSoftObjectPtr<USoundBase>* Bed : {&Set->Breeze, &Set->Pines, &Set->Lift, &Set->Quake, &Set->Hum})
 	{
 		UAudioComponent* Loop = nullptr;
 		if (USoundBase* Made = LoadLoop(*Bed))
@@ -455,7 +455,7 @@ void URideSoundPlayer::PlayAround(const board::State& State, bool bInMenu, doubl
 	{
 		Answers->Follow(Around->space);
 	}
-	static_assert(board::Ears::Breeze == int(board::Ambience::Breeze) && board::Ears::Pines == int(board::Ambience::Pines) && board::Ears::Lift == int(board::Ambience::Lift) && board::Ears::Quake == int(board::Ambience::Quake), "a channel for each bed");
+	static_assert(board::Ears::Breeze == int(board::Ambience::Breeze) && board::Ears::Pines == int(board::Ambience::Pines) && board::Ears::Lift == int(board::Ambience::Lift) && board::Ears::Quake == int(board::Ambience::Quake) && board::Ears::Hum == int(board::Ambience::Hum), "a channel for each bed");
 	double Riders = 0.0;
 	for (const board::Ambience::Passing& Rider : Around->passing)
 	{

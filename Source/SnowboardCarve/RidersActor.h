@@ -72,6 +72,14 @@ private:
 	board::State BesideState;
 	rider::Outfit BesideWears;
 	int32 BesideSeed = 0;
+	/** The rest of the party, in the chairs behind. */
+	struct FSeated
+	{
+		rider::Animator Body;
+		board::State State;
+		rider::Outfit Wears;
+	};
+	TArray<TUniquePtr<FSeated>> Behind;
 	board::Voices Voices;
 	TUniquePtr<board::Ghosts> Ghosts; // stays for every course
 	void KeepGhosts();

@@ -1,0 +1,171 @@
+# The morning after Easy Money. Every line is a placeholder until there is a script.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# Nobody says how the tracks got there, and nobody finds out. The player sees each thing first, and the others come to it late.
+# At the end there are three ideas about the tree and no proof for any. Nobody decides anything about what is in the jacket.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
+scene before
+fade in over=0.8
+shot on=rider ahead=16 side=0 around=0 up=16 away=15 fov=46 y=-0.05
+move over=8 away=11 up=13
+title Somebody Was Here
+pose Rook is=stands look=self
+pose Isa is=hips look=self
+pose Bram is=clasps look=self
+pose Pip is=huddles look=self
+wait 4.4
+shot on=Isa around=15 up=2 away=3.6 y=0.05
+pose Isa is=crossed look=rider
+Isa (annoyed): We were on the first chair.
+shot on=Rook around=-15 up=2 away=3.6 y=0.05
+pose Rook is=scratches look=self
+Rook: We were. I got up at five for this.
+shot on=Pip around=15 up=2 away=3.6 y=0.05
+Pip: Maybe it's Walt?
+shot on=Isa around=15 up=2 away=3.6 y=0.05
+pose Isa is=shrugs look=Pip
+Isa: Walt's still in line for coffee. I waved at him.
+shot on=rider around=112 up=5 away=4 fov=42 aim=1 y=0
+pose rider is=stands look=self
+wait 2.4
+shot on=Bram around=15 up=2 away=3.6 y=0.05
+pose Bram is=holds-back look=rider
+Bram (worried): Is it doing that by itself?
+shot on=Rook around=-15 up=2 away=3.6 y=0.05
+pose Rook is=points look=rider
+Rook (grin): You two have it, so you two go first. We're right behind you.
+shot around=150 up=7 away=5 y=0.1
+move over=5 around=135 away=4.4
+pose Rook is=thumbs look=rider
+Isa (happy): Stay in the track. Whoever that is, they know a way down.
+
+# On the way, by how far down they are.
+scene during at=75
+Isa (happy): Look at this snow!
+Rook (grin): Look at that line! Who is that?
+
+scene during at=235
+Pip: How do they fit through there?
+Bram: One board at a time, Pip.
+
+scene during at=352
+Rook: Okay, who still has skis that long?
+Isa: My grandpa. They're on his wall.
+
+scene during at=655
+Isa: They kept left of one and right of the other.
+Bram (worried): Like they knew.
+
+scene during at=742
+Rook (grin): They went up the wall! Go up the wall!
+
+scene during at=962
+Isa: They went straight off the edge up here!
+Bram (worried): There's a way around! On the right! I'm just saying!
+
+scene during at=1150
+Pip (happy): There was snow down there!
+Rook: Of course there was! I totally knew that!
+
+scene during at=1262
+Rook (grin): Bram! Which way's up?
+Bram (worried): Don't ask me that right now!
+
+scene during at=1565
+Isa: Last steep bit! Look between the trees!
+
+scene during at=1840
+Pip (happy): I can see all of them now!
+
+# The light, and what comes after it.
+scene during odd=trees
+Bram: It lit up, so I slowed down. I'm learning.
+Rook (annoyed): I'm not!
+
+scene during odd=leans
+Isa (happy): Okay. That one was actually nice of it.
+
+# When the player leaves the tracks, and when they are back.
+scene during odd=strayed
+Isa: Hey! Where are you going? The tracks are over here!
+
+scene during odd=strayed-again
+Rook: Other way! Get back to the tracks!
+
+scene during odd=back
+Pip (happy): There you are!
+
+# When the player goes down.
+scene during fell=1
+Isa: You okay? Take your time. We're not going anywhere.
+
+scene during fell=3
+Rook: I'd laugh, but I just did the same thing.
+
+scene during fell=5
+Bram: Whoever made this never fell once. That's a little rude.
+
+# At the tree where all of them end. Nobody says a word until the player has had a look at it.
+scene after live=yes
+fade in over=0.7
+shot on=spot around=14 up=5 away=11 fov=50 aim=1.2 y=0
+pose Rook is=stands look=spot
+pose Isa is=stands look=spot
+pose Bram is=clasps look=spot
+pose Pip is=peers look=spot
+wait in
+shot on=spot around=-6 up=3 away=8 fov=46 aim=0.8 y=0
+move over=9 away=4 aim=0.5
+wait 5.4
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=reaches look=spot
+Rook (grin): Sweet. Free goggles.
+shot on=Bram around=38 up=2 away=3.4 y=0.05
+pose Bram is=holds-back look=Rook
+Bram (worried): Put them back, Rook.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=shrugs look=Bram
+Rook: It's a lost and found. I'm finding.
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
+pose Isa is=hips look=Rook
+Isa: It's for luck. You hang something up, you get down okay.
+shot on=Pip around=8 up=2 away=3.4 y=0.05
+pose Pip is=peers look=spot
+Pip: This ticket's from 1956. It was two dollars.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=despairs look=self
+Rook (annoyed): Two dollars!
+shot on=Pip around=8 up=2 away=3.4 y=0.05
+pose Pip is=points look=spot
+Pip: And somebody wrote on this one. Walt and Nell.
+shot on=spot around=4 up=2 away=2.8 fov=36 aim=0.4 y=0
+pose Rook is=stands look=spot
+pose Isa is=stands look=spot
+pose Bram is=clasps look=spot
+pose Pip is=stands look=spot
+wait 3
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
+Isa: Huh.
+# From above: all the tracks run up to the tree, and none goes on.
+shot on=spot around=164 up=30 away=15 fov=50 aim=0 y=0
+move over=8 up=40 away=18
+wait 4.2
+shot on=Bram around=38 up=2 away=3.4 y=0.05
+pose Bram is=counts look=self
+Bram: So where did they go from here?
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=shrugs look=Bram
+Rook: Home? For breakfast?
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
+pose Isa is=thumbs look=Pip
+Isa (happy): Best idea he's had all week.
+shot on=Bram around=38 up=2 away=3.4 y=0.05
+pose Bram is=holds-back look=Rook
+Bram: The goggles, Rook.
+shot on=spot around=10 up=7 away=10 fov=48 aim=0.8 y=0
+move over=7 away=15 up=12
+wait 3
+fade black over=2.4
+wait 2.6

@@ -49,7 +49,7 @@ In all this the physics only sees `Input::twist`. Lean and edge do not change a 
 
 **Which way is forward in the air** is a way in the world and not on the board: `StickLean` puts it in `Input::toward`, and `State::arms` and `State::over` are turning speeds about axes that a spin does not take along. Before, a lean turned round with the board, and in a full spin leaning forward for a second tipped the rider 0 degrees in all. Now it is about 33, spinning or not. Scripted riders who set only `Input::lean` and `Input::fore` still lean on the board.
 
-**Flips** are wound up like spins, with the same stick pushed up or down (`Input::flips`, `State::bow`), and go the other way: up for a backflip, down for a front flip. `Tuning::flipBack` turns that round. The stick counts from 0.7 of the way up or down (`StickLean::flipFrom`), and a flip widens the dead zone to the side, so only near the corners is it both. The whole rider turns about the middle of the body (`flipAbout`), which flies on as it was, while the board goes round it. `State::swung` is how far that has carried the board, and the camera leaves it out. Wound up all the way it is about 290 degrees a second. Leaning the way the flip goes curls the body up, up to about 450, and leaning against it stretches it out, down to about 105, so a full flip takes from 0.85 s and can be stretched to fill well over 2. Somebody who is still upside down near the snow comes down on their head (`flipHead`).
+**Flips** are wound up like spins, with the same stick pushed up or down (`Input::flips`, `State::bow`), and go the other way: up for a backflip, down for a front flip. `Tuning::flipBack` turns that round. The stick counts from 0.7 of the way up or down (`StickLean::flipFrom`), and a flip widens the dead zone to the side, so only near the corners is it both. The whole rider turns about the middle of the body (`flipAbout`), which flies on as it was, while the board goes round it. `State::swung` is how far that has carried the board, and the camera leaves it out. Wound up all the way it is about 290 degrees a second. Leaning the way the flip goes curls the body up, up to about 450, and leaning against it stretches it out, down to about 105, so a full flip takes from 0.85 s and can be stretched to fill well over 2. However late before the lip the button is let go, the flip is a whole one; only the hop is smaller. Somebody who is still upside down near the snow comes down on their head (`flipHead`).
 
 ## Pushing along
 
@@ -405,6 +405,8 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 `core/Trials.h` has a switch for each change to the ride that is not settled yet. All on is the game as it should be. Off puts back how it was before, so a player who feels something wrong can find out which change it is without a new build: "New features" in Settings, which the pause menu leads to. No key or button switches them during a ride, or changes any other setting but the camera, so that none is hit by accident (Josh, 2026-12-24). They are not saved, and riding with friends they are always on.
 
+`Look` is the one switch that isn't about the ride: `fresh` in `Look/ink.hlsl`. It halves the ink of the painted far country, tints thin washes and the distance blue (plum in the evening), and makes the player's rider the blackest thing in the picture, with a gap of bare paper where something dark stands behind them. The ink pass finds the rider by `HERO`: in Unreal that is custom depth with stencil 3, looked at only near the place `AScenery::ShowRider` gives it.
+
 - **A new change to the feel** gets a switch: an entry in `Which` and in `list`, and one line in `apply` that undoes it. The menu and `tests/test_trials.cpp` pick it up. Before merging, `test_trials` rides, falls and gets up with every mix of them.
 - **Once it is approved, take the switch out**, with whatever only the old way needed. For the quick weight shift that is `Tuning::lightTail`, `StickLean::keepsFront`, `PilotOptions::quickFeet`, the slower keys in `KeyAxis.h` and `rig/main.js`, and `tests/rides_slow_feet.inc`. For the falls it is `Animator::looseAtOnce`, for the tracks `Snow::felt`, for the low stance nothing but its line in `apply`, for the faster ride the same (`ridePace` stays), and for the triggers `TriggerFeel::pastLean` with `edges()`.
 
@@ -589,6 +591,8 @@ It keeps close to whoever it is after: faster while it is far off, slower when i
 
 An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (`Charge` with `across` above 1), or a fall while the land stands on end, starts it over. `over`, `overAt` and `overTo` put some of the group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
 
+`Mission::omens` puts odd things on an outing: `easy-money` on the run Easy Street, also only ridden there. `trips` says where the snow swells up under one of the cast, and it takes whoever of them the player can see. With `glows`, or any trips, a light on player 1 comes on at least 3 s before everything in the level that changes, and `lightUp` in `Missions.h` finds those in the `Layout` by itself. `grabs` slows time over the level's first gap until the player has hold of the board. `tests/test_omens.cpp` rides it at six paces.
+
 ## Scenes
 
 Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. Lines that `Sound/make_voices.py` has recorded are heard: it leaves their lengths and mouths in `data/private/spoken.txt`, which a host gives to `SceneBook::readSpoken`, and then plays `voiceClip` whenever `voiceSerial` changes. The words keep up with the voice, and nobody else on the hill starts talking meanwhile. A line whose words, mood or speaker changed has no recording until that script is run again, and is only written, with the letter sound. `tests/test_scenes.cpp` checks every file there.
@@ -603,6 +607,7 @@ Missions can have people talking before, during and after, in text boxes with th
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
 - A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
 - After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody. So for a steeper lip (20 degrees up) the tunnel dives deeper first.
+- `Layout::cavern` is a hollow under the run, with a charge whose `lid` is its roof at the way in. Holes spread over the lid, then it falls in while the first rider is still 46 m away and the player 76 m. A brow just above it lets the player see that. What stands in there (`Boulder` with `drawn` false, `Scenery::buildCavern`) wants a clear way past.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
 
@@ -627,6 +632,14 @@ Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels
 - With friends, everything has gone off and every tree lies already, as with dynamite.
 
 `tests/test_restless.cpp` checks all of that and rides the run.
+
+## Old tracks to follow
+
+`Layout::traces` lists tracks that were there before anybody came down today: how far each keeps to the side of the run's middle, where it comes in from the woods and ends, and whether skis or a board left it. They are real dents, laid when a mission starts, so a board feels them. "First Chair" (`core/levels/OldTracks.h`) has five.
+
+A mission with `follow.wide` above 0 asks the player to stay that close to one of them (`core/Following.h`). Away from all of them for `calls` seconds somebody says so, and after `loses` it starts again. `follow.around` names a way that is fine to take instead. The group rides behind the player there, so that the only tracks ahead are the old ones. `Gem::hum`, from 0 to 1, is how well the player follows, and the sound bed `hum` goes by it.
+
+The first version of the run was as narrow on its steep pitches as between them, and hardly a scripted rider got down. Pitches are 20 m wide now, stay wide for 70 m after they end, and only the benches between them are tight.
 
 ## Saved spots
 

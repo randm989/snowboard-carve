@@ -75,7 +75,7 @@ int main() {
                 }
                 if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down
                     const int over = k - Scenery::Seen;
-                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::Balloon || over == Sight::Glider || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
+                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::OldTree || over == Sight::Balloon || over == Sight::Glider || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
                     continue;
                 }
                 // The rock of its boulders and cliffs, which leans out of the snow.
