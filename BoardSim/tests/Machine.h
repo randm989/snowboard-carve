@@ -105,7 +105,7 @@ struct Machine {
         Vec3 way{1, 0, 0};
         if (number == mountain) {
             std::vector<int> lines;
-            for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed) lines.push_back(int(i));
+            for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed && m.trails[i].name != peak::name) lines.push_back(int(i));  // nobody here can ride the black
             const Trail& t = m.trails[size_t(lines[line++ % 2])];  // the same two for everybody
             guide.start(t, 0);
             guide.offset = offset;

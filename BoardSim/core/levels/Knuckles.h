@@ -1,5 +1,6 @@
 // Riding moguls: a field of them to learn on, trees standing among smaller ones, then a steeper field with bigger bumps.
-// They are 3.5 to 4 m apart on 22 to 26 degrees, as on real runs.
+// They are 3.5 to 4 m apart on 27 to 32 degrees. The lift runs straight over both fields, as over the bump runs it is most fun to be
+// watched on, and its towers stand among the bumps.
 #pragma once
 #include "../Layout.h"
 
@@ -8,6 +9,7 @@ namespace board::levels_ {
 inline Layout knuckles() {
     Layout l;
     l.length = 640;
+    l.side = 30;
     l.wild = {8, 0.8, 0.6, 2.2};
     l.pitch = {{0, 10}, {45, 17}, {78, 27}, {215, 28}, {250, 17}, {290, 19}, {320, 25}, {390, 25}, {420, 16}, {450, 20}, {475, 32}, {575, 32}, {612, 13}, {640, 9}};
     l.line = {{0, 0}, {60, 0}, {130, 5}, {200, -4}, {260, 0}, {294, 4}, {326, -4}, {358, 4}, {390, -3}, {420, 0}, {480, -4}, {540, 4}, {600, 0}};
@@ -22,13 +24,14 @@ inline Layout knuckles() {
     // One rock pokes out of each field.
     l.boulder(128, -4.5, 0.8); l.boulder(530, 5.5, 0.9);
     l.hem(64, 600, 4.2);
-    l.sections = {{0, "Bumps ahead", "Moguls. Go slow and turn on every one."},
-                  {60, "First field", "Turn on the tops, slide down the backs. Knees loose."},
+    l.overhead = -46;
+    l.sections = {{0, "Under the chair", "The lift runs right over these bumps. Go slow and turn on every one."},
+                  {60, "First field", "Turn on the tops, slide down the backs. Mind the towers."},
                   {240, "Breather", "Catch your breath. Trees next."},
                   {276, "Bumps and trees", "Same thing, just don't hit a tree."},
                   {430, "Look down there", "Steeper, and the bumps are bigger. Speed's the enemy.", "Steeper, and the bumps are bigger. Turn a lot."},
                   {590, "Runout", "Shake your legs out."}};
-    l.wander({{0, 0}, {80, 0}, {170, -10}, {270, -26}, {450, 12}, {560, 3}, {640, -20}}, 0.9, 0);
+    l.wander({{0, 0}, {50, -10}, {95, -24}, {160, -28}, {220, -23}, {285, -7}, {355, 12}, {430, 32}, {480, 36}, {530, 32}, {585, 21}, {640, 8}}, 0.9, 0);
     return l;
 }
 

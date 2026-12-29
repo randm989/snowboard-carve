@@ -128,6 +128,8 @@ Ours leaned 1.6 to 3.4 degrees before and lean 1.7 to 3.5 now, still less than h
 
 `rolls` in `Layout::wild` lays benches along the run, each 34 to 68 m long and ending in a crest with a short steeper drop behind it. From the board the snow then ends at a crest close ahead and the run comes back into view far below, as in photos taken on real groomers. It keeps clear of jumps, side trails, rivers and whatever else was built to be ridden, and of the shelves under open edges.
 
+**Under the chairlift.** `Layout::overhead` puts the top of the lift that far to the right of the start instead of beside the run, so that the lift passes over it; the bottom stays beside the finish, where people get on. Its towers stand on the run but off the line, solid, and its chairs hang higher. Knuckles is built round it: the curve given to `wander` keeps the run under the cable through both fields of moguls. When you move either, look at where the towers land, since one 6 m off the line held up riders who slid into it.
+
 **Something to look at.** The green and blue runs each have something of their own to come across (Josh, 2026-12-27); the black ones are left to their difficulty. `Layout::sights` places them, with `off` as metres to the right of the line; the shapes are in `Scenery::sightShapes()`, and `Course::show()` clears the trees round them and makes solid what a rider could hit. Three things learned by looking:
 
 - The haze takes most of the ink beyond about 200 m, so even a balloon has to hang closer than that.

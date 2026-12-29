@@ -90,7 +90,7 @@ inline constexpr Level levels[] = {
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "Miles of park, right across the mountain and back. Gaps, transfers, a tunnel and two pipes side by side.", levels_::parkAvenue, Rating::Park},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 1},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black, false, 1},
-    {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two very steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black, false, 1},
+    {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 1},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
     {CourseId::Spines, "spines", "The Spines", "Carving over spines", "High above the trees. Ribs of deep snow run down a steep face, and you bounce from side to side. There's a crack to jump at the bottom.", levels_::spines, Rating::DoubleBlack, false, 1},
     {CourseId::LongWay, "long-way", "The Long Way Down", "Finding a rhythm", "Miles of mellow turns, with side trails to duck into. You won't see it all in one lap.", levels_::longWay, Rating::Blue},
@@ -232,7 +232,7 @@ public:
         if (l_.paths.empty() && !remote() && !mountain)  // no trees in the way of the lift
             features.erase(std::remove_if(features.begin(), features.end(), [this](const Feature& f) {
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
-                return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - 8 * (x - length - 46) / (length + 58))) < 5;
+                return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - (liftTop() - halfWidth + 3) * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
         // No tree stands up through one.
@@ -261,6 +261,17 @@ public:
             features.push_back({Feature::Trunk, t.x - 0.3, t.x + 0.3, t.y - 0.3, t.y + 0.3, 6, surfaces::rock, 0, int(i)});
             features.push_back(lies);
         }
+        // The lift beside the run, or over it. The snow past the finish leads down to it.
+        const auto snow = [this](double x, double y) { return bare(x, y); };
+        if (!mountain && !remote()) {
+            const auto stand = [this](double x, double y) { return std::min(1.0, std::fabs(y - l_.line(x)) / 7.5); };
+            if (!l_.paths.empty()) { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
+            else if (l_.overhead == 0) lift_.emplace_back(length + 46, halfWidth - 3, -12, liftTop(), 1, 5, 4, snow);
+            else {
+                lift_.emplace_back(length + 46, halfWidth - 3, -12, liftTop(), 1, 5, 4, snow, stand, 7.2);
+                for (const Lift::Tower& t : lift_[0].towers) features.push_back({Feature::Boulder, t.x - 0.4, t.x + 0.4, t.y - 0.4, t.y + 0.4, 3, surfaces::rock, 0, -1, false, false});  // Scenery draws them with the lift
+            }
+        }
         down_.assign(l_.snaps.size(), 0);
         rearm();
         putPoles();
@@ -282,14 +293,9 @@ public:
                 const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
                 if (f.kind == Feature::Trunk) shapes_.tree(x, y, 1.7, (f.x1 - f.x0) / 2, snowAt(x, y).depth, 0);
             }
-        // The lift beside the run. The snow past the finish leads down to it.
-        const auto snow = [this](double x, double y) { return bare(x, y); };
         fold.set(l_.folds, length, [this](double x) { return Vec3{x, l_.line(x), bare(x, l_.line(x))}; }, l_.heaves, l_.heaveHalf);
-        if (mountain) return;
-        if (remote()) return;
-        if (l_.paths.empty()) lift_.emplace_back(length + 46, halfWidth - 3, -12, halfWidth + 5, 1, 5, 4, snow);
-        else { lift_.emplace_back(length + 100, -halfWidth - 3, -20, -halfWidth - 3, -1, 5, 4, snow); lift_[0].open = false; }
     }
+    double liftTop() const { return l_.overhead != 0 ? l_.overhead : halfWidth + 5; }
     bool remote() const { return l_.remote || l_.treeless; }
     bool treeless() const { return l_.treeless; }
     const std::vector<Lift>& lifts() const { return mountain ? mountain->lifts : lift_; }
