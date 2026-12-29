@@ -147,6 +147,7 @@ public:
         }
         plantRun();
         layRocks();
+        for (Placement& goat : placements[Seen + Sight::Goat]) goat.z += climb(goat.x, goat.y, goat.z);
         buildTrees();
         buildRocks();
         buildCountry();
@@ -993,6 +994,23 @@ public:
             face(elk, {1.02, 0.12 * y, 2.15}, {0.92, 0.12 * y, 2.2}, {0.86, 0.36 * y, 2.26}, {0, 0, -1}, 0.12);
         }
 
+        // A wild goat on a rock, looking along x: brown, so that it stands out from the snow, with horns as long as its neck and back.
+        // All four feet close together, as they stand where there is hardly room to.
+        Shape& goat = of(Sight::Goat);
+        bar(goat, {-0.52, 0, 0.72}, {0.36, 0, 0.80}, 0.25, 0.27, 0.20, 7);
+        ball(goat, {-0.55, 0, 0.72}, 0.25, 0.25, 0.17, 6);
+        ball(goat, {-0.80, 0, 0.90}, 0.07, 0.09, 0.08, 4);
+        bar(goat, {0.30, 0, 0.88}, {0.62, 0, 1.28}, 0.20, 0.12, 0.17, 6);
+        bar(goat, {0.56, 0, 1.33}, {0.92, 0, 1.20}, 0.11, 0.06, 0.22, 6);
+        bar(goat, {0.82, 0, 1.18}, {0.80, 0, 0.98}, 0.045, 0.01, 0.08, 4);  // the beard
+        for (double y : {-1.0, 1.0}) {
+            bar(goat, {0.26, 0.14 * y, 0.72}, {0.14, 0.10 * y, -0.08}, 0.085, 0.045, 0.10, 4);
+            bar(goat, {-0.46, 0.15 * y, 0.70}, {-0.22, 0.11 * y, -0.08}, 0.11, 0.045, 0.10, 4);
+            bar(goat, {0.58, 0.10 * y, 1.36}, {0.44, 0.22 * y, 1.33}, 0.04, 0.02, 0.15, 4);
+            const Vec3 horn[] = {{0.62, 0.05 * y, 1.40}, {0.58, 0.10 * y, 1.66}, {0.42, 0.17 * y, 1.86}, {0.18, 0.24 * y, 1.90}, {-0.02, 0.28 * y, 1.78}};
+            for (int k = 0; k < 4; ++k) bar(goat, horn[k], horn[k + 1], 0.075 - 0.015 * k, 0.06 - 0.015 * k, 0.05, 5);
+        }
+
         // A mill whose wheel has frozen fast, looking along x over the river.
         // Where the road ends: a plowed lot with cars in two rows and snow thrown up around it. It is made longer below than it is
         // above, as the hill goes on underneath.
@@ -1514,6 +1532,26 @@ public:
             const TrunkLook look = lookOfTrunk(++i, f);
             trees.push_back({x, y, land(x, y) - 0.05, 2 * pi * chance(i, 951), look.size, look.kind});
         }
+    }
+
+    // How far over `z` the top of the highest rock at a spot is, or 0 where there is none.
+    double climb(double x, double y, double z) const {
+        double top = 0;
+        for (Kind kind : {RockLow, RockTall, RockSplit})
+            for (const Placement& p : placements[kind]) {
+                if (std::hypot(x - p.x, y - p.y) > 2 * p.scale) continue;
+                // The spot as the rock's own shape has it. Rocks lean so little that it is left out.
+                const double c = std::cos(p.yaw), s = std::sin(p.yaw), u = ((x - p.x) * c + (y - p.y) * s) / p.scale, v = ((y - p.y) * c - (x - p.x) * s) / p.scale;
+                const Shape& rock = shapes[kind];
+                for (size_t i = 0; i + 2 < rock.indices.size(); i += 3) {
+                    const auto &q0 = rock.vertices[rock.indices[i]], &q1 = rock.vertices[rock.indices[i + 1]], &q2 = rock.vertices[rock.indices[i + 2]];
+                    const double whole = double(q1.x - q0.x) * (q2.y - q0.y) - double(q2.x - q0.x) * (q1.y - q0.y);
+                    if (std::fabs(whole) < 1e-9) continue;
+                    const double a = ((u - q0.x) * (q2.y - q0.y) - (q2.x - q0.x) * (v - q0.y)) / whole, b = ((q1.x - q0.x) * (v - q0.y) - (u - q0.x) * (q1.y - q0.y)) / whole;
+                    if (a >= 0 && b >= 0 && a + b <= 1) top = std::max(top, p.z + p.scale * (q0.z + a * (q1.z - q0.z) + b * (q2.z - q0.z)) - z);
+                }
+            }
+        return top;
     }
 
     // The boulders on the run, and the rock faces of its ledges.

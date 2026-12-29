@@ -73,9 +73,9 @@ int main() {
                     outside = outside && course.wayAt(p.x, p.y) < 0 && std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x);
                     continue;
                 }
-                if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down, and buoys where riders bump into them
+                if (k >= Scenery::Seen) {  // these may stand in the open or fly, but only the trestle and the arch over a way down, and buoys and goats where there is something to bump into
                     const int over = k - Scenery::Seen;
-                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::OldTree || over == Sight::Balloon || over == Sight::Glider || (over == Sight::Buoy && !course.clear(p.x, p.y, 0.1)) || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
+                    outside = outside && (over == Sight::Trestle || over == Sight::Arch || over == Sight::Bent || over == Sight::OldTree || over == Sight::Balloon || over == Sight::Glider || ((over == Sight::Buoy || over == Sight::Goat) && !course.clear(p.x, p.y, 0.1)) || std::fabs(p.y - course.trackCentre(p.x)) > course.trackHalf(p.x) + 2);
                     continue;
                 }
                 // The rock of its boulders and cliffs, which leans out of the snow.
