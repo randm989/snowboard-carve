@@ -79,7 +79,7 @@ inline constexpr Level levels[] = {
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "Narrow, and never straight for long. Every wall throws you at the next thing to jump.", levels_::ricochet, Rating::Blue},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 1},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue},
