@@ -1,0 +1,113 @@
+// The long park. It crosses the mountain and comes back: straight, a long way over to the left, straight, all the way over to
+// the right, and so on. What sends a rider far stands on the straight parts, in one line, on a run half as wide as the other parks.
+// The crossings are narrow and turn, with walls on the outside and small jumps on the uphill side.
+// The big jumps go over ravines that cut right through the run. A lane leads round them on the right.
+#pragma once
+#include "../Layout.h"
+
+namespace board::levels_ {
+
+inline Layout parkAvenue() {
+    const auto slope = [](double degrees) { return std::tan(degrees / 57.29577951308232); };
+    Layout l;
+    l.length = 4420;
+    l.side = 54;
+    l.shoulder = 3;
+    l.woods = 0.42;
+    l.wild = {8, 0, 0, 4.1, false, 0};
+
+    // The way down, seen from above.
+    const Curve way = {{0, 105}, {400, 105}, {760, -105}, {1230, -105}, {1310, -86}, {1390, -84}, {1480, -22}, {1560, -18}, {1650, 46}, {1730, 50}, {1820, 100}, {2595, 100},
+                       {2690, 40}, {2770, 34}, {2920, -65}, {3280, -65}, {3490, 45}, {4420, 45}};
+    l.half = {{0, 14}, {380, 13}, {430, 8.5}, {740, 8.5}, {800, 17}, {920, 17}, {960, 14}, {1200, 14}, {1250, 8.5}, {1810, 8.5}, {1850, 11}, {1965, 11}, {1990, 20}, {2100, 20},
+              {2150, 11}, {2215, 11}, {2240, 20}, {2350, 20}, {2400, 11}, {2465, 11}, {2490, 21}, {2590, 21}, {2650, 8.5}, {2910, 8.5}, {2960, 16}, {3260, 16},
+              {3320, 8.5}, {3470, 8.5}, {3550, 23}, {3830, 23}, {3880, 11}, {4030, 11}, {4060, 20}, {4120, 30}, {4420, 24}};
+    l.flat = {{0, 12}, {380, 11}, {430, 3}, {740, 3}, {800, 15}, {920, 15}, {960, 12}, {1200, 12}, {1250, 3}, {1810, 3}, {1850, 10}, {1965, 10}, {1990, 18}, {2100, 18},
+              {2150, 10}, {2215, 10}, {2240, 18}, {2350, 18}, {2400, 10}, {2465, 10}, {2490, 19}, {2590, 19}, {2650, 3}, {2910, 3}, {2960, 14}, {3260, 14},
+              {3320, 3}, {3470, 3}, {3550, 21}, {3830, 21}, {3880, 10}, {4030, 10}, {4060, 16}, {4130, 25}, {4420, 21}};
+    // A wall on the outside of every turn, the steeper the tighter it is.
+    std::vector<Curve::Key> left, right;
+    for (double x = 0; x <= l.length; x += 12) {
+        const double bend = (way(x + 14) + way(x - 14) - 2 * way(x)) / (14 * 14), wall = l.flat(x) > 6 ? 0 : 27 * std::min(1.0, std::fabs(bend) / 0.008);
+        left.push_back({x, slope(5 + (bend > 0 ? wall : 0))});
+        right.push_back({x, slope(5 + (bend < 0 ? wall : 0))});
+    }
+    l.bankLeft = left;
+    l.bankRight = right;
+
+    // Ravines, and the jumps over them. `s` is where the hill falls away.
+    struct Over { double s, run, high, deck, landing, width, ahead, gap; };
+    const Over overs[] = {{1950, 15, 3.1, 11, 32, 11, 9.1, 5}, {2200, 15, 3.4, 14, 34, 11, 6, 6}, {2450, 15, 4.2, 16, 42, 12, 5, 7}};
+    std::vector<Curve::Key> pitch = {{0, 14}, {60, 13}, {110, 11}, {230, 11}, {300, 8.5}, {770, 8.5}, {800, 6}, {850, 6.5}, {876, 9}, {1210, 9}, {1240, 8.5}, {1810, 8.5}};
+    for (const Over& o : overs) {
+        const double s = o.s;
+        for (const Curve::Key& k : {Curve::Key{s - 125, 7}, {s - 105, 14.5}, {s - 30, 14.5}, {s - 16, 11}, {s, 8.1}, {s + 16.4, 34.5}, {s + o.landing + 14, 35}, {s + o.landing + 36, 5}}) pitch.push_back(k);
+        l.tabletop(s - o.ahead - o.run, s - o.ahead, o.deck, o.landing, 0, o.width, o.high);
+        l.notches.push_back({s - o.ahead + 1.5, o.gap, 14, 4});
+    }
+    for (const Curve::Key& k : {Curve::Key{2570, 6}, {2640, 8.5}, {2930, 8.5}, {2990, 8}, {3270, 8}, {3330, 8.5}, {3500, 8}, {3570, 7}, {3600, 14}, {3780, 14}, {3815, 7},
+                                {3880, 7}, {3900, 19}, {3966, 19}, {3984, 16}, {4002, 37.5}, {4050, 38}, {4076, 5}, {4160, 5}, {4420, 7}}) pitch.push_back(k);
+    l.pitch = pitch;
+
+    // First three jumps in a row, each landing at the foot of the next.
+    for (double x : {105.0, 158.0, 211.0}) l.flowJump(x, 0, 10, {12, 1.7, 0.4, slope(24), 3});
+    l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(22), 3});
+
+    // On the left a kicker out of the tunnel (below, after `wander`), on the right one in the open. Then three walls to fly over, from
+    // one side to the other, each wider on top than the last.
+    l.flowJump(916, -8.5, 8, {10, 1.9, 0.4, slope(24), 3});
+    l.flowJump(902, 4, 10, {11, 1.7, 0.4, slope(24), 3});
+    for (auto [x, y, deck] : {std::array{968.0, -4.0, 0.6}, {1050.0, 4.0, 1.3}, {1132.0, -4.0, 2.0}}) l.quarters.push_back({x, x + 76, y, 0, 1.8, 38 / 57.29577951308232, deck, 9, 0, 14, 18});
+
+    // Metal: a long rail on the left, boxes to hop between on the right, and then the other way round.
+    l.rail(2990, -8.4, 26, 0.4, 0.6, 1.5);
+    l.jumpToBox(2990, 8, 7.2, 0.4, 1.5, 10, 3, 0.3);
+    l.jumpToBox(3013, 8, 7.6, 0.5, 2.5, 10, 2.6, 0.4);
+    l.jumpToBox(3036, 8, 8, 0.6, 3.5, 12, 2.4, 0.5);
+    l.flowJump(3100, 0, 14, {11, 1.6, 0.4, slope(22), 3});
+    l.rail(3170, 8, 30, 0.4, 0.6, 1.5);
+    l.jumpToBox(3170, -8, 7.6, 0.5, 2, 24, 2.4, 0.4);
+
+    // Two pipes side by side, with one ridge between them to fly over.
+    for (double y : {-10.5, 10.5}) l.pipes.push_back({3570, 3815, y, 2.2, 5, 66 / 57.29577951308232, 25, 30, 1.4});
+
+    // The last one.
+    l.tabletop(3956.7, 3984, 32, 42, 0, 13, 5.8);
+    l.notches.push_back({3986, 16, 18, 4});
+
+    for (Table& t : l.tables) {
+        t.right = 6;
+        for (double x : {t.lip, t.knuckle}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, t.y + s * (t.half + 0.5)});
+    }
+    l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1890, 26}, {2540, 26}, {2615, 10}, {2670, 0}}, {{1835, 7}, {1910, 10}, {2600, 10}, {2670, 8}}});
+    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4140, {{3860, 0}, {3905, 28}, {4100, 28}, {4140, 8}}, {{3860, 7}, {3930, 11}, {4140, 11}}});
+    l.sections = {{0, "Three in a row", "Let it run. Each jump lands you at the next one."},
+                  {395, "Crossing left", "Narrow from here. Small jumps on the uphill side, walls to turn on."},
+                  {790, "The tunnel", "Through the tunnel and off the kicker, or past it on the right."},
+                  {930, "Transfers", "Ride up one side, clear the top, land on the other. They get wider."},
+                  {1225, "Crossing right", "All the way across the hill. Hold your uphill edge between the turns."},
+                  {1815, "The ravines", "Three gaps. Stay straight and don't slow down, or go round them on the right."},
+                  {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
+                  {2935, "Rails and boxes", "Long rail on the left, boxes to hop between on the right."},
+                  {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
+                  {3560, "Twin pipes", "Two pipes, side by side. Go over the ridge to swap."},
+                  {3845, "The last ravine", "The big one. Point it straight, or go round on the right."}};
+    // Poles along what white snow alone hides.
+    for (const Quarter& q : l.quarters) for (double x = q.x0 + 18; x < q.x1 - 10; x += 8) l.poles.push_back({x, q.y});
+    for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
+    l.wander(way, 0.8, 1);
+    l.tunnel(885, -8);
+    l.bits.back().half = 2.8;
+    // Small jumps on the uphill side of the crossings, and whatever else fits between them.
+    for (double x : {500.0, 590.0, 670.0, 1345.0, 1435.0, 1520.0, 1605.0, 1690.0, 1775.0, 2650.0, 2730.0, 2820.0, 3370.0, 3430.0}) {
+        const double heads = std::atan((l.line(x + 2) - l.line(x - 2)) / 4), up = heads < 0 ? -1 : 1;
+        l.bits.push_back({Bit::Lip, x, l.line(x) + up * 4.2 / std::cos(heads), 1.2, 2.2, heads, int(up), 0});
+    }
+    l.breakUp(440, 740, 42, 5);
+    l.breakUp(1260, 1800, 42, 11);
+    l.breakUp(2630, 2910, 42, 12);
+    l.breakUp(3320, 3480, 42, 8);
+    return l;
+}
+
+}  // namespace board::levels_

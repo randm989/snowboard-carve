@@ -246,6 +246,7 @@ static int ways(const char* only) {
             const auto on = [&](double x) { return x > w.x0 && x < w.x1 ? &w : x <= w.x0 ? before : after; };
             const auto lane = [&](double x) { const Way* o = on(x); return o ? o->line(x) : c.trackCentre(x); };
             constexpr int rides = 12;
+            const double goal = std::min(w.x1 + 30, c.length);  // one may lead all the way down
             std::atomic<int> back{0}, known{0};
             std::vector<std::thread> crew;
             for (int n = 0; n < 4; ++n) crew.emplace_back([&, n] {
@@ -259,12 +260,12 @@ static int ways(const char* only) {
                     b.reset(at.point, onPlane({1, (lane(from + 3) - lane(from)) / 3, 0}, at.normal), level.rating == Rating::Black ? 5 : 8);
                     Pilot pilot(c, skills::expert, unsigned(seed + 1), o);
                     bool seen = false;
-                    for (double t = 0; t < 200 && b.s.fall == Fall::None && b.s.pos.x < w.x1 + 30; t += DT) {
+                    for (double t = 0; t < 320 && b.s.fall == Fall::None && b.s.pos.x < goal; t += DT) {
                         b.step(pilot(b.s, DT), c.sample(b.s.pos.x, b.s.pos.y), c, DT);
                         seen |= c.wayAt(b.s.pos.x, b.s.pos.y) == int(i);
                     }
                     if (b.s.fall != Fall::None && level.rating == Rating::Black) std::printf("      %s: %s at %.0f, %.1f from its middle, %.0f m/s\n", w.name, falls[int(b.s.fall)], b.s.pos.x, b.s.pos.y - lane(b.s.pos.x), length(b.s.vel));
-                    back += b.s.fall == Fall::None && b.s.pos.x >= w.x1 + 30;
+                    back += b.s.fall == Fall::None && b.s.pos.x >= goal;
                     known += seen;
                 }
             });

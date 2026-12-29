@@ -720,7 +720,7 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 ## A park where you have to turn (28 December)
 
-**What.** A second Big Park, `Levels/big-park-two.json`, to ride beside the first. A look at how parks in other games are laid out showed what ours lacked: every jump stood on one straight line, and a scripted rider who never uses an edge got down the old Big Park 20 times out of 20. In the new one no jump lies straight below one in the stage above. A ridge after the first two landings splits the way between a medium and a big jump, three banked turns fill what was an empty stretch before the pipe, and a straight lane of small jumps runs down the left. In 40 rides on each line, the rider without edges never hit all three jumps, and the expert always did.
+**What.** A second Big Park, `core/levels/BigParkTwo.h` (a level file at first), to ride beside the first. A look at how parks in other games are laid out showed what ours lacked: every jump stood on one straight line, and a scripted rider who never uses an edge got down the old Big Park 20 times out of 20. In the new one no jump lies straight below one in the stage above. A ridge after the first two landings splits the way between a medium and a big jump, three banked turns fill what was an empty stretch before the pipe, and a straight lane of small jumps runs down the left. In 40 rides on each line, the rider without edges never hit all three jumps, and the expert always did.
 
 **What went wrong**
 
@@ -748,6 +748,22 @@ The first try in the real game found another one. A rider who slipped off a rail
 - A spine jump looks right at 50 degrees, as steep as a quarter pipe. But a wall you only turn on and a wall you land on are different things: at 50 most scripted riders fell on the far side, at 38 nearly none.
 - The banked turns after the last jump put half the riders into the trees, because they arrived too fast. The same turns 135 m further down were fine.
 - Scripted riders cut the corner of a line, so they seemed to climb the quarter pipes when they only reached 0.8 m of 3.4. Aimed past the lip they ride right up to it.
+
+## A park that crosses the mountain (28 December, night)
+
+**What.** The designer rode the crossed park, called it a mega park and wanted it among the main ones, plus one more: really long, with wild features. The crossed park moved over from the players' own levels. The new one is Park Avenue (`core/levels/ParkAvenue.h`), 4.4 km and a little over five minutes for a good rider.
+
+**Why it looks the way it does.** On a map drawn to scale, the crossed park still ran straight down the hill. It swung 26 m to a side over 2.8 km, which feels like turning but goes nowhere. So this time the line from above came first: straight, 210 m over to the left, straight, all the way back to the right, and again. Everything that needs a straight run-up stands on the straight parts. The crossings are narrow, with walls on the outside of the turns and small jumps on the uphill side.
+
+**What's on it.** Three jumps in a row, a tunnel into a kicker, three walls to fly over that get wider, three jumps over ravines, long rails and boxes to hop between, two pipes side by side with a ridge to swap over, and one last ravine that is 16 m across. A lane leads round every ravine. In 32 scripted rides down two lines, the expert got to the bottom 30 times.
+
+**What went wrong**
+
+- The first ravine jumps gave 0.8 seconds of air where the same jump elsewhere gave 1.6. The narrow crossing above them takes speed away, and the riders landed on the flat top. A steeper run-up of 75 m fixed it.
+- Then they were too fast after landing, about 110 km/h, and swung wide into the trees while braking. The run now opens up under every landing and closes again before the next jump.
+- The tunnel stood in the middle and half the riders hit its side. It's off to the left now, where you have to want it.
+- The way round the ravines came back to the run just where the run turns away, and riders went straight on into the woods.
+- Trees kept turning up on the landings. That was an old rule that leaves a few standing on wide runs, for looks.
 
 ## Being worked on
 
