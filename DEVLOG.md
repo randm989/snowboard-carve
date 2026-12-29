@@ -829,6 +829,12 @@ The designer rode the halfpipes and said the bottom felt like deep snow, with ot
 
 Now every pipe brings its own snow. The bottom is packed so hard that the same carve leaves 2 mm, and the walls are half ice. We tried five amounts of ice with the same scripted riders. Up to about half they crossed from wall to wall and stayed up. At 80 percent they finished barely more than a third of the runs down the twin pipes, and on the hardest ice about one in five.
 
+## A black for the big mountain (29 December)
+
+**What.** The open mountain had no black run, so it got a new peak with one down its face, Spindrift. The idea in one sentence: the wind has been at it all winter. The top is scoured to ice, a cornice hangs over an edge you can't see past, and all the snow that blew off lies on the steep face below. The five places where groomed runs meet became real junctions as well: the hill eases off, there is room to stop, and each has a landmark so that friends can say "meet at the clock".
+
+**What went wrong.** The first version was too steep and came out as a double black. The next one had a bowl of soft snow down its middle, which steered everybody: scripted riders who never touched an edge all slid into it and arrived at the bottom, 13 of 14, at 130 km/h. The run was steep but not difficult. A row of boulders across that hollow fixed it, with a gate a careful rider can aim for. Now 34 of 40 careful riders get down, and nobody who only points the board straight.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
