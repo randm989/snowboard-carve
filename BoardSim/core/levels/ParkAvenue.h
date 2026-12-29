@@ -2,6 +2,8 @@
 // the right, and so on. What sends a rider far stands on the straight parts, in one line, on a run half as wide as the other parks.
 // The crossings are narrow and turn, with walls on the outside and small jumps on the uphill side.
 // The big jumps go over ravines that cut right through the run. A lane leads round them on the right.
+// It is a street that somebody began and never finished: lamps along the straight parts, a few row houses with nobody in them, cars
+// that have stood at the kerb all winter, and traffic lights over the way before every ravine, where a cross street would be.
 #pragma once
 #include "../Layout.h"
 
@@ -82,15 +84,15 @@ inline Layout parkAvenue() {
     l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4140, {{3860, 0}, {3905, 28}, {4100, 28}, {4140, 8}}, {{3860, 7}, {3930, 11}, {4140, 11}}});
     l.sections = {{0, "Three in a row", "Let it run. Each jump lands you at the next one."},
                   {395, "Crossing left", "Narrow from here. Small jumps on the uphill side, walls to turn on."},
-                  {790, "The tunnel", "Through the tunnel and off the kicker, or past it on the right."},
+                  {790, "The underpass", "Through the tunnel and off the kicker, or past it on the right."},
                   {930, "Transfers", "Ride up one side, clear the top, land on the other. They get wider."},
                   {1225, "Crossing right", "All the way across the hill. Hold your uphill edge between the turns."},
-                  {1815, "The ravines", "Three gaps. Stay straight and don't slow down, or go round them on the right."},
+                  {1815, "Three crossings", "Every light means a gap. Stay straight and don't slow down, or go round them on the right."},
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
                   {2935, "Rails and boxes", "Long rail on the left, boxes to hop between on the right."},
                   {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
                   {3560, "Twin pipes", "Two pipes, side by side. Go over the ridge to swap."},
-                  {3845, "The last ravine", "The big one. Point it straight, or go round on the right."}};
+                  {3845, "The last crossing", "The big gap. Point it straight, or go round on the right."}};
     // Poles along what white snow alone hides.
     for (const Quarter& q : l.quarters) for (double x = q.x0 + 18; x < q.x1 - 10; x += 8) l.poles.push_back({x, q.y});
     // A close row along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
@@ -110,6 +112,20 @@ inline Layout parkAvenue() {
         const double heads = std::atan((l.line(x + 2) - l.line(x - 2)) / 4), up = heads < 0 ? -1 : 1;
         l.bits.push_back({Bit::Lip, x, l.line(x) + up * 4.2 / std::cos(heads), 1.2, 2.2, heads, int(up), 0});
     }
+    // The street. Whatever stands on the right keeps clear of the lanes round the ravines.
+    const auto heads = [&](double x) { return std::atan((l.line(x + 2) - l.line(x - 2)) / 4); };
+    const double pi = 3.14159265358979;
+    const auto kerb = [&](Sight::Kind kind, double x, int side, double out, double turn = 0) {
+        const bool lane = side > 0 && ((x > 1825 && x < 2680) || (x > 3850 && x < 4150));
+        if (lane) return;
+        l.sights.push_back({kind, x, side * (l.half(x) + out), heads(x) + (side < 0 ? pi : 0) + turn});
+    };
+    for (auto [from, to] : {std::pair{12.0, 390.0}, {792.0, 1215.0}, {1845.0, 2600.0}, {2950.0, 3290.0}, {3545.0, 3840.0}, {3875.0, 4400.0}})
+        for (double x = from; x < to; x += 42) for (int side : {-1, 1}) kerb(Sight::Lamp, x + (side > 0 ? 21 : 0), side, 2.6);
+    for (double x : {1902.0, 2158.0, 2408.0, 3926.0}) l.sights.push_back({Sight::Signal, x, 0, heads(x)});
+    for (auto [x, side] : {std::pair{58.0, 1}, {276.0, -1}, {1000.0, 1}, {3066.0, -1}, {4236.0, 1}}) for (int k = 0; k < 3; ++k) kerb(Sight::House, x + 8 * k, side, 7.5);
+    for (auto [x, side] : {std::pair{86.0, 1}, {93.0, 1}, {262.0, -1}, {348.0, 1}, {826.0, 1}, {990.0, 1}, {1176.0, -1}, {1876.0, -1}, {2302.0, -1}, {3056.0, -1}, {3222.0, 1}, {3690.0, -1}, {4228.0, 1}, {4330.0, -1}})
+        kerb(Sight::Cab, x, side, 3.4, 0.12 * std::sin(x));
     l.breakUp(440, 740, 42, 5);
     l.breakUp(1260, 1800, 42, 11);
     l.breakUp(2630, 2910, 42, 12);

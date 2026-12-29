@@ -88,7 +88,7 @@ inline constexpr Level levels[] = {
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
     {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 2},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane is on the left.", levels_::bigParkTwo, Rating::Park},
-    {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "Miles of park, right across the mountain and back. Gaps, transfers, a tunnel and two pipes side by side.", levels_::parkAvenue, Rating::Park},
+    {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "A street that somebody began and never finished, right across the mountain and back. Gaps at the crossings, a tunnel, and two pipes side by side.", levels_::parkAvenue, Rating::Park},
     {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 1},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black, false, 1},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two steep fields of moguls right under the chairlift. Everybody's watching.", levels_::knuckles, Rating::Black, false, 1},
@@ -1140,6 +1140,10 @@ private:
             case Sight::Gun: solid(0, 0, 0.8, 2.6); break;
             case Sight::Boards: for (double a : {-2.2, -1.1, 0.0, 1.1, 2.2}) solid(a, 0, 0.55, 1.7); break;
             case Sight::Sled: for (double a : {-0.9, 0.2, 1.0}) solid(a, 0, 0.5, 0.8); break;
+            case Sight::Lamp: solid(0, 0, 0.3, 5); break;
+            case Sight::Signal: for (double b : {-14.5, 14.5}) solid(0, b, 0.3, 8); break;
+            case Sight::Cab: for (double a : {-1.4, 0.0, 1.4}) solid(a, 0, 0.9, 1.5); break;
+            case Sight::House: for (double a : {-2.6, 0.0, 2.6}) for (double b : {1.6, 4.5, 7.4}) solid(a, b, 1.6, 10); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::OldTree: solid(0, 0, 0.6, 8); break;
