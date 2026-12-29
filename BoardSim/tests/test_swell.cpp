@@ -1,4 +1,4 @@
-// The run that turns into a rolling sea: its waves come up the hill and lie still in time, nobody is stuck between two of them, and it waits for the end of the story.
+// The runs for after the story: the sea that rolls up the hill, and the mountain that tips. What moves lies still in time, nobody gets stuck, and both wait for the end of the story.
 #include "../core/GameUi.h"
 #include "../core/Pilot.h"
 #include <cstdio>
@@ -9,8 +9,8 @@ static int failed = 0;
 #define CHECK(ok, ...) do { if (!(ok)) { ++failed; std::printf("FAIL  " __VA_ARGS__); std::printf("\n"); } } while (0)
 
 struct Ride { Fall fall = Fall::None; double x = 0, seconds = 0; };
-static Ride ride(const Skill& skill, unsigned seed, double speed) {
-    const Course c(CourseId::Groundswell);
+static Ride ride(CourseId id, const Skill& skill, unsigned seed, double speed) {
+    const Course c(id);
     BoardSim sim;
     const Ground start = c.start();
     sim.reset(start.point, onPlane({1, 0, 0}, start.normal), 2.5);
@@ -24,12 +24,13 @@ static Ride ride(const Skill& skill, unsigned seed, double speed) {
     r.x = sim.s.pos.x;
     return r;
 }
-static int down(const char* who, const Skill& skill, double speed) {
+static int down(CourseId id, const char* who, const Skill& skill, double speed) {
+    const double far_ = Course(id).length;
     std::vector<std::future<Ride>> all;
-    for (unsigned seed = 1; seed <= 16; ++seed) all.push_back(std::async(std::launch::async, ride, std::cref(skill), seed, speed));
+    for (unsigned seed = 1; seed <= 16; ++seed) all.push_back(std::async(std::launch::async, ride, id, std::cref(skill), seed, speed));
     int through = 0;
     double seconds = 0;
-    for (auto& one : all) { const Ride r = one.get(); if (r.fall == Fall::None && r.x >= 1700) { ++through; seconds += r.seconds; } else std::printf("      %s: %s at %.0f m\n", who, r.fall == Fall::None ? "stuck" : "falls", r.x); }
+    for (auto& one : all) { const Ride r = one.get(); if (r.fall == Fall::None && r.x >= far_) { ++through; seconds += r.seconds; } else std::printf("      %s: %s at %.0f m\n", who, r.fall == Fall::None ? "stuck" : "falls", r.x); }
     std::printf("%s: %d of 16 down, %.0f s\n", who, through, seconds / std::max(1, through));
     return through;
 }
@@ -60,14 +61,30 @@ int main() {
     }
     std::printf("the flattest is %.1f degrees, at %.0f m\n", least, where);
     CHECK(least > 0.8, "the hill falls only %.1f degrees at %.0f m", least, where);
-    CHECK(down("expert", skills::expert, 0) >= 15, "too hard for the best");
-    CHECK(down("expert, fast", skills::expert, 15) >= 13, "too hard at speed");
-    CHECK(down("middling", skills::intermediate, 0) >= 12, "too hard for most");
+    CHECK(down(CourseId::Groundswell, "expert", skills::expert, 0) >= 15, "too hard for the best");
+    CHECK(down(CourseId::Groundswell, "expert, fast", skills::expert, 15) >= 13, "too hard at speed");
+    CHECK(down(CourseId::Groundswell, "middling", skills::intermediate, 0) >= 12, "too hard for most");
+
+    // The mountain that tips: on its feet, over once and over twice, and each lean is still before anybody is on it.
+    const Course tips(CourseId::Lopsided);
+    double lowest = 1;
+    for (double x = 0; x < tips.length; x += 6) {
+        tips.fold.rows(x, tips.trackCentre(x));
+        lowest = std::min(lowest, tips.fold.felt(x, tips.trackCentre(x)).lies({0, 0, 1}).z);
+        const Vec3 p{x, tips.trackCentre(x), tips.bare(x, tips.trackCentre(x))};
+        CHECK(length(tips.fold.seen(p) - p) < 0.35, "at %.0f m the snow is seen %.2f m from where it is ridden", x, length(tips.fold.seen(p) - p));
+        for (const Heave& h : tips.heaves()) if (x <= h.to + 12) CHECK(h.up(x) == 0 && h.lean(x) == 0, "a lean that is still from %.0f m on is under the rider at %.0f", h.to, x);
+    }
+    CHECK(lowest < -0.95, "the land never lies upside down");
+    CHECK(down(CourseId::Lopsided, "expert", skills::expert, 0) >= 15, "too hard for the best");
+    CHECK(down(CourseId::Lopsided, "middling", skills::intermediate, 0) >= 12, "too hard for most");
+    CHECK(down(CourseId::Lopsided, "no edges", skills::noEdges, 0) == 0, "it can be ridden without an edge");
 
     // No menu names it before the story is over, unless Settings says so, and that is kept.
     ui::GameUi game;
     const Level& sea = levelOf(CourseId::Groundswell);
     CHECK(isZany(sea.id) && game.hidden(sea), "the run is there from the start");
+    CHECK(game.hidden(levelOf(CourseId::Lopsided)), "the second one is there from the start");
     game.settings.zany = true;
     CHECK(!game.hidden(sea), "the switch does not open it");
     const std::string kept = game.save();
