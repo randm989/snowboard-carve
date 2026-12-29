@@ -78,6 +78,8 @@ public:
         const double c = t * t * t * t / 4, at = t * t / 2 - 2 * t * t * t / 3 + c, end = t * t * t / 3 - c;
         return eased + w * w * (slopes_[i - 1] * at - slopes_[i] * end);
     }
+    const std::vector<Key>& keys() const { return keys_; }
+    bool flows() const { return !slopes_.empty(); }  // made by `through`
 
 private:
     std::vector<Key> keys_;

@@ -36,6 +36,7 @@ public:
 
 	/** Whether somebody other than the owner is playing. Their best rides are not kept. Before a new ride starts. */
 	void SetVisiting(bool bVisiting);
+	const board::Ghosts* GetGhosts() const { return Ghosts.Get(); }
 
 	/** After each step of the ride, for the ghost. */
 	void StepGhost(const board::State& State, const board::Input& Input, bool bGoofy, bool bShow, double StepSeconds);

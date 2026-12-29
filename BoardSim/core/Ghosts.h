@@ -132,6 +132,8 @@ public:
     const State& state() const { return shown_.s; }
     double strength() const { return playing_ ? strength_ : 0; }
     const std::map<std::string, Best>& bests() const { return bests_; }
+    // Tells `take` the name of each run that somebody got to the end of. For GameUi::finishedBefore.
+    template <class Take> void eachFinished(const Take& take) const { for (const auto& b : bests_) if (b.second.finished) take(b.first); }
 
     // Every best ride of the owner's, for the host to keep: about 20 KB for each minute of riding.
     std::vector<uint8_t> save() const {
