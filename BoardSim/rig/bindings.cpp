@@ -69,6 +69,7 @@ static ui::RideView rideView();
 static RideCamera camera;
 static LiftRide lift;
 static Lost lost;                      // over a cliff, and back on the run
+static std::vector<std::unique_ptr<rider::Animator>> alsoUp;  // and those in the chairs behind
 static rider::Animator besideMe;       // whoever shares the chair
 static WholeRide wholeRide() { return {sim.s, snow, lessons, animator, clock_}; }
 static std::unique_ptr<Scenery> scenery;
@@ -132,7 +133,7 @@ static void resetRide() {
         from.x = at.x; from.y = at.y; from.speed = Mountain::dropSpeed;
         partway = true;
     }
-    blasts.reset(*course, friendCount > 0);  // friends all find the same ground
+    blasts.reset(*course, friendCount > 0 && !(errands.chosen() && errands.mission().omens.any()));  // friends all find the same ground
     place(from.x, from.y, from.heading, from.speed);
     if (partway) facing = sim.s.heading;
     sound.reset();
@@ -145,7 +146,7 @@ static void resetRide() {
         facing = sim.s.heading;
         rider::Outfit wears;
         bool theirGoofy = false;
-        if (errands.chair() > 0 && errands.partner(wears, theirGoofy)) { lift.board(sim.s, menu.settings.goofy, *course, errands.chair(), wears, theirGoofy); snow.reset(sim.s.pos); besideMe.reset(); facing = sim.s.vel; }
+        if (errands.chair() > 0 && errands.partner(wears, theirGoofy)) { lift.board(sim.s, menu.settings.goofy, *course, errands.chair(), wears, theirGoofy); lift.also = errands.along(); alsoUp.clear(); snow.reset(sim.s.pos); besideMe.reset(); facing = sim.s.vel; }
     }
     spots.clear();
     clock_ = finish = 0;
@@ -1178,6 +1179,8 @@ EXPORT(lifeUpdate) void lifeUpdate(double dt, double liftSeconds) {
     life->breathe(animator, sim.s);
     life->update(sim.s, snow, dt);
     life->emptyChair = lift.companionChair();
+    life->emptyAlso.clear();
+    for (int k = 0; k < lift.alsoCount(); ++k) life->emptyAlso.push_back(lift.alsoChair(*course, k));
     life->draw(snow, liftSeconds);
 }
 // The other people and everybody's tracks, from core/Riders.h. Call once a frame, with the camera in its place.
@@ -1193,6 +1196,18 @@ EXPORT(ridersDraw) void ridersDraw(double x, double y, double z, double wx, doub
         besideMe.goofy = lift.theirGoofy();
         besideMe.update(s, theirs, sim.tune, dt, false, course.get());
         riders->drawGuest(besideMe, lift.theirClothes(), s, 0, snow, {x, y, z});
+    }
+    alsoUp.resize(size_t(lift.alsoCount()));
+    for (int k = 0; k < lift.alsoCount(); ++k) {
+        auto& one = alsoUp[size_t(k)];
+        if (!one) one = std::make_unique<rider::Animator>();
+        Input theirs;
+        const State s = lift.alsoState(*course, k, theirs);
+        one->lively = false;
+        one->goofy = lift.also[size_t(k)].goofy;
+        one->posesPerSecond = riders->ones ? 0 : 12;
+        one->update(s, theirs, sim.tune, dt, false, course.get());
+        riders->drawGuest(*one, lift.also[size_t(k)].wears, s, 0, snow, {x, y, z});
     }
     ghosts.draw(riders->mesh, {x, y, z}, dt);
     if (menu.aloud()) voices.giveWay();

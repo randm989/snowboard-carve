@@ -11,7 +11,9 @@
 // To try again, put the rider at the start and call begin again.
 #pragma once
 #include "AtCabin.h"
+#include "Blasts.h"
 #include "Lessons.h"
+#include "LiftRide.h"
 #include "Riders.h"
 #include "Scenes.h"
 #include "Stillness.h"
@@ -55,6 +57,7 @@ struct MissionView {
     Vec3 spot;             // and the place that it is about
     int ones = 0;          // as Mission::ones, for now. It may change on the way
     bool amid = false;     // it has stopped halfway for its scene amid
+    std::vector<double> odd;  // s since each thing in Mission::odd happened, below 0 for not yet or not at all
 };
 
 class Missions {
@@ -104,7 +107,7 @@ public:
         if (pushes_ && s.fall == Fall::None) s.vel = s.vel + s.heading * (0.04 * (s.heading.x < 0 ? -1 : 1));
         if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; }
         if (push_ > length(s.vel)) s.vel = s.heading * (push_ * s.travel);
-        if (chased() && plays() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
+        if (gathers() && plays() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
             if (length(s.vel) >= 0.35 && !rests_) s.vel = s.vel * std::exp(-Riders::drawnUp / 120);
             else { if (!rests_) rest_ = s.pos; rests_ = true; s.pos = rest_; s.vel = {}; }
         } else rests_ = false;
@@ -122,7 +125,7 @@ public:
             k.weave = 0;
             hands_ = std::make_shared<Pilot>(course, k, 9, o);
         }
-        hands_->halt = chased() && s.pos.x > foot() - 7;
+        hands_->halt = gathers() && s.pos.x > foot() - 7;
         return s.fall == Fall::None ? (*hands_)(s, dt) : Input{};
     }
     // There is nothing for the player to do but watch, until it says otherwise.
@@ -178,7 +181,7 @@ public:
         return {{hut_.at, 13, 46, hush_}};
     }
     // And somebody down in the snow looks across at the other one.
-    bool glances(Vec3& at) const { if (stage_ != Foot || view_.cue < (chased() ? Lit : 2)) return false; at = took_ >= 0 ? view_.spot : mate_at_; return true; }
+    bool glances(Vec3& at) const { if (stage_ != Foot || omens() || view_.cue < (chased() ? Lit : 2)) return false; at = took_ >= 0 ? view_.spot : mate_at_; return true; }
     // The mission wants everybody in another place, behind bare paper: the host starts the ride again as for a restart.
     bool moves() const { return going_ >= 0 && cover_ >= 1; }
     // The player begins in a chair, once begin() is done: LiftRide::board, with this much still to go.
@@ -187,6 +190,18 @@ public:
     bool partner(rider::Outfit& wears, bool& goofy) const {
         for (const Cast& c : mission_.cast) if (c.does == Cast::Learns) { const Regular r = Regulars::named(c.name, c.manner, c.voice); wears = r.outfit; wears.scarf = c.scarf; goofy = r.goofy; return true; }
         return false;
+    }
+    // And the others, in the two chairs behind: LiftRide::also, after board().
+    std::vector<LiftRide::Also> along() const {
+        std::vector<LiftRide::Also> all;
+        if (stage_ != Chair || !mission_.outing) return all;
+        for (const Cast& c : mission_.cast) if (c.does == Cast::Joins) {
+            LiftRide::Also a{1 + int(all.size()) / 2, all.size() % 2 ? -1.0 : 1.0, {}, false};
+            const Regular r = Regulars::named(c.name, c.manner, c.voice);
+            a.wears = r.outfit; a.wears.scarf = c.scarf; a.goofy = r.goofy;
+            all.push_back(a);
+        }
+        return all;
     }
     // Straight to where one of its scenes plays, for looking at that. The host starts the ride again after it.
     void stand(Scene::When when) { if (staged()) { view_.passed = false; going_ = when == Scene::After ? Foot : when == Scene::Amid && mission_.finds ? Found : Hill; cover_ = 1; } }
@@ -245,6 +260,10 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
+        course.ahead = -1e9;
+        trip_ = 0; due_ = 0; glow_ = 0; tripped_.assign(mission_.omens.trips.size(), 0); lights_.clear();
+        view_.odd.assign(mission_.odd.size(), -1.0);
+        if (omens()) { snaps_ = int(course.snaps().size()); lightUp(course); }
         push_ = gap_ = 0; rests_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
@@ -266,8 +285,8 @@ public:
                 p.waits = p.stands = true;
                 if (stage_ == Foot) { const Vec3 me = place({foot()}, course.id, way); at = {me.x + c.from.at - mission_.from.at, me.y + c.from.aside, 0}; }
                 if (stage_ == Onward) { at.x = hut_.at.x + onFrom + c.from.at - mission_.from.at; at.y = course.trackCentre(at.x) + 0.7 * c.from.aside; }
-                if (stage_ == Foot && mission_.outing && !mission_.finds) await(c, p, at, course);
-                if (chased()) muster(c, p, at, course);
+                if (stage_ == Foot && mission_.outing && !mission_.finds && !omens()) await(c, p, at, course);
+                if (chased() || (omens() && stage_ == Foot)) muster(c, p, at, course);
             }
             const Vec3 spot = p.waits && !staged() ? besideTrees(course, at) : at;
             ids_.push_back(riders.bring(spot.x, spot.y, p));
@@ -312,7 +331,7 @@ public:
         }
         if (chased()) { chase(s, riders, course, dt); return; }
         if (stage_ == Found) { discover(riders, course, dt); return; }
-        if (plays()) arrive(s, riders, course, dt);
+        if (plays()) { if (omens()) comeTogether(s, riders, course, dt); else arrive(s, riders, course, dt); }
         if (!running()) return;
         view_.time += dt;
         const bool fell = s.fall != Fall::None;
@@ -401,6 +420,114 @@ private:
     bool pushes_ = false;                  // so they push off with a foot: a small rise is enough to hold a board
     double stuck_ = 0;                     // s that the player has stood in sight of the cabin
 
+    // ---------- a hill that does odd things ----------
+    bool omens() const { return mission_.omens.any(); }
+    bool gathers() const { return chased() || omens(); }  // they end standing about, with everybody
+    int trip_ = 0;                         // the one of Omens::trips that is under way
+    std::vector<char> tripped_;            // which of them have been
+    double due_ = 0;                       // s that it has been waiting for the right moment
+    double glow_ = 0;                      // of what is in the jacket
+    struct Light { double before, till; bool first = false; bool on = false; };  // m down the run, of what it comes ahead of, and where it goes out. `first`: by whoever is furthest down
+    std::vector<Light> lights_;            // times and not metres, as nobody knows how fast they come
+    static constexpr double warns = 3.4;   // s
+    static constexpr double rises = 0.28, stays = 0.62, gone_ = 1.25;  // s that the snow takes to come up, begins to go down after, and until it lies flat
+    // Always a good three seconds ahead of what it means, and on until that has happened.
+    // Everything the level has that changes: trees that fold, waves and leaning ground, snow that bursts and hangs, a way in underground.
+    void lightUp(const Course& course) {
+        for (const Snap& t : course.snaps()) lights_.push_back({t.x, t.x - 14});
+        for (const Heave& h : course.heaves()) lights_.push_back({h.from, h.to + 12});
+        for (const Charge& c : course.charges()) if (c.hangs) lights_.push_back({c.x - BlastTuning{}.hangMost, c.x - 5});
+        if (course.cavern().any()) lights_.push_back({course.cavern().x0 - BlastTuning{}.lidLead - 18, course.cavern().x0 - 34, true});
+    }
+    double lightAt(double x, double ahead, double v) {
+        double want = 0;
+        for (size_t i = 0; i < lights_.size(); ++i) {
+            Light& l = lights_[i];
+            const double takes = i < size_t(snaps_) ? warns + 3.0 : warns;  // a tree is down that much before anybody gets there
+            if ((l.first ? ahead : x) > l.before - std::max(6.0, v) * takes) l.on = true;
+            if (l.on && x < l.till) want = 1;
+        }
+        return want;
+    }
+    int snaps_ = 0;
+    void happens(size_t i) { if (i < view_.odd.size() && view_.odd[i] < 0) view_.odd[i] = 0; }
+    // The jacket of whoever is player 1. It is dark or lit, with a flutter as it comes on.
+    void glow(const State& s, const Course& course, double want, double dt) {
+        glow_ += (want - glow_) * (1 - std::exp(-dt / (want > glow_ ? 0.35 : 0.55)));
+        course.gem.shown = false;
+        course.gem.glow = glow_ < 0.01 ? 0 : glow_ * (0.88 + 0.12 * std::sin(7.3 * view_.time) * std::sin(2.9 * view_.time + 1));
+        course.gem.at = s.pos + s.up * 1.12;
+    }
+    void unsettle(const State& s, Riders& riders, const Course& course, double dt) {
+        for (double& t : view_.odd) if (t >= 0) t += dt;
+        double first_ = s.pos.x;
+        for (int id : ids_) if (const Riders::Person* p = riders.person(id)) first_ = std::max(first_, p->sim.s.pos.x);
+        if (duo && theirs_.stage == int(Hill)) first_ = std::max(first_, double(theirs_.far));
+        course.ahead = first_;
+        // The snow under one of them.
+        const auto& trips = mission_.omens.trips;
+        const size_t after = trips.size();
+        if (heaved_ >= 0) {
+            heaved_ += dt;
+            const double up = part(heaved_ / rises), left = part((gone_ - heaved_) / (gone_ - stays));
+            course.swell.high = heaved_ >= gone_ ? 0 : 1.15 * up * up * (3 - 2 * up) * left * left * (3 - 2 * left) * (1 + 0.1 * std::sin(31 * heaved_));
+            const Riders::Person* p = riders.person(ids_[size_t(trips[size_t(trip_)].who)]);
+            if (p && heaved_ < gone_ && (p->sim.s.pos.x > course.swell.x - 1.4 || heaved_ > 0.5)) riders.trip(p->id);
+            if (heaved_ >= gone_) { heaved_ = -1; course.swell = {}; happens(size_t(trip_)); tripped_[size_t(trip_)] = 1; due_ = 0; }
+        } else if (lights_.empty() || s.pos.x < lights_[0].before - 145) for (size_t n = 0, waits = 0; n < after && heaved_ < 0; ++n) {  // whoever is where the player sees it. After this nobody goes down that way
+            if (tripped_[n] || s.pos.x < trips[n].at) continue;
+            const bool longest = waits++ == 0;
+            if (longest) due_ += dt;
+            const Riders::Person* p = riders.person(ids_[size_t(trips[n].who)]);
+            const double v = length(s.vel), gap = p ? p->sim.s.pos.x - s.pos.x : 0, patient = part((due_ - 10) / 8);
+            const bool rides = p && p->doing == Riders::Doing::Ride && p->sim.s.fall == Fall::None && !p->sim.s.airborne && length(p->sim.s.vel) > 3;
+            const bool seen = gap > std::max(13.0, 1.4 * v) && gap < 42 + 30 * patient && s.fall == Fall::None && v > 2;
+            if (longest && p && gap < 6 && v > 4 && int((due_ + 5) / 6.5) != int((due_ - dt + 5) / 6.5)) riders.catchUp(p->id, s.pos.x + 62, 0.9 * v);  // nobody keeps ahead of somebody that quick, so they turn out to be there, round the next bend
+            const Vec3 at = p ? p->sim.s.pos + p->sim.s.vel * 0.30 : Vec3{};
+            if (rides && seen && std::fabs(at.y - course.trackCentre(at.x)) < course.trackHalf(at.x) - 0.5) {
+                heaved_ = 0;
+                trip_ = int(n);
+                course.swell.x = at.x; course.swell.y = at.y; course.swell.length = 2.9; course.swell.width = 3.6;
+            }
+        }
+        // The light, and what comes after it.
+        const double want = lightAt(s.pos.x, first_, length(s.vel));
+        if (want > 0) happens(after);
+        glow(s, course, want, dt);
+        if (!course.snaps().empty() && s.pos.x > course.snaps()[0].x) happens(after + 1);
+        if (!course.heaves().empty() && s.pos.x > course.heaves()[0].from + 130) happens(after + 2);
+        if (course.cavern().any()) {
+            if (s.pos.x > course.cavern().full + 12) happens(after + 3);
+            if (s.pos.x > course.cavern().x1 + 12) happens(after + 4);
+        }
+    }
+    // Whoever is to go down next rides where the player sees it.
+    bool isNext(size_t i, double x) const {
+        const auto& trips = mission_.omens.trips;
+        if (!lights_.empty() && x > lights_[0].before - 145) return false;
+        for (size_t n = 0; n < trips.size(); ++n) if (trips[n].who == int(i) && !tripped_[n]) return x > trips[n].at - 150;
+        return false;
+    }
+    // At the bottom: the two ride in and stop with the others. `act glow` lights it up once more.
+    void comeTogether(const State& s, Riders& riders, const Course& course, double dt) {
+        const Riders::Person* mate = nullptr;
+        for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) {
+            mate = riders.person(ids_[i]);
+            if (Part* p = riders.partOf(ids_[i]); p && mate && mate->sim.s.pos.x > foot() - 7) { p->halt = true; riders.drawUp(ids_[i], dt); }
+        }
+        const State& holder = seat == 1 && mate ? mate->sim.s : s;
+        mate_at_ = (mate ? mate->sim.s.pos : Vec3{s.pos.x, s.pos.y + (seat == 1 ? beside : -beside), s.pos.z}) + Vec3{0, 0, 1.2};
+        view_.spot = holder.pos + holder.up * 1.12;
+        if (view_.cue < 1 && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = 1;
+        view_.time += dt;  // only the light goes by it now
+        const bool on = asks("glow");
+        glow(holder, course, on ? 1 : 0, dt);
+        if (!on) return;
+        lit_ = std::max(0.0, lit_) + dt;
+        for (int id : ids_) if (Part* p = riders.partOf(id)) { p->gazes = true; p->eyes = view_.spot; }
+        if (lit_ > 1.6 && view_.cue < 2) view_.cue = 2;
+    }
+
     bool staged() const { return mission_.school || mission_.outing || chased(); }
     // Where the snow heaves up: between the two, just before the others.
     Vec3 heap(const Course& course) const {
@@ -481,7 +608,14 @@ private:
     }
     // On the way down: everybody a little ahead of the slower of the two, and off to the side at the next stop until both are near.
     void stroll(const State& s, Riders& riders, const Course& course, double dt) {
+        if (stage_ == Chair) {  // up out of it, and to where everybody stands, as in teach()
+            off_ = s.seated ? 0 : off_ + dt;
+            if (off_ > 0.8) go(Hill);
+            if ((told_ -= dt) <= 0) { told_ = 0.1; tell(s, riders); }
+            return;
+        }
         far_ = std::max(0, int(s.pos.x));
+        if (omens() && stage_ == Hill) unsettle(s, riders, course, dt);
         const double length_ = course.length;
         if (s.pos.x > length_) over_ = true;
         const bool points = mission_.finds && s.fall == Fall::None && s.pos.x > 20 && std::fabs(s.heading.x) > 0.6;
@@ -515,7 +649,8 @@ private:
             p->pace = x > s.pos.x - 8 ? 1 + (leads ? 0.12 * part((s.pos.x + c.lead - x) / 10) : 0) : 1.12 + (leads ? 0.33 : 0.18) * part((s.pos.x - 8 - x) / 25);
             // One line each through the quick turns, the same one between trees, and on the wide face they leave the rough half to whoever wants it.
             const double half = course.trackHalf(x), own = half > 26 ? 3.5 + 3.6 * double(i) : half < 4 ? 0.02 : half < 12.5 ? 0.55 * c.from.aside : 0;
-            const double most = half < 4 ? std::min(c.speed, 7.6) : half < 12.5 ? std::min(c.speed, 11.0) : half > 26 && x > s.pos.x ? std::min(c.speed, std::max(5.0, theirs + 1)) : c.speed;  // it takes them long to stop on something steep
+            const double most = half < 4 ? std::min(c.speed, 7.6) : half < 12.5 ? std::min(c.speed, omens() && isNext(i, s.pos.x) ? 14.0 : 11.0) : half > 26 && x > s.pos.x ? std::min(c.speed, std::max(5.0, theirs + 1)) : c.speed;  // it takes them long to stop on something steep
+            if (omens() && isNext(i, s.pos.x)) p->pace = 1 + 0.4 * part((16 + 1.1 * length(s.vel) - x + s.pos.x) / 12);
             p->edge = own;
             if (c.does == Cast::Learns) {  // with the player
                 const double gap = x - s.pos.x;
@@ -524,10 +659,11 @@ private:
                 continue;
             }
             ++others;
-            const double gap = x - slowest, limit = c.lead + (half > 26 ? 14 : 34), here = stop - 2.5 * double(i);
-            p->speed = std::max(2.5, std::min(most, theirs + 0.25 * (c.lead - gap) + (gap < c.lead ? 1 : 0)));
+            const double keeps = omens() && isNext(i, s.pos.x) ? 14 + 1.1 * length(s.vel) : c.lead;
+            const double gap = x - slowest, limit = keeps + (half > 26 ? 14 : 34), here = stop - 2.5 * double(i);
+            p->speed = std::max(2.5, std::min(most, theirs + 0.25 * (keeps - gap) + (gap < keeps ? 1 : 0)));
             const bool held = x > here && (p->halt || gap > 42);     // at the junction, with the slower one still well above it
-            p->halt = held || (p->halt ? gap > c.lead + 10 : gap > limit);
+            p->halt = held || (p->halt ? gap > keeps + 10 : gap > limit);
             if (half < 26 && (p->halt || (x > here - 38 && gap > 30))) p->edge = (c.from.aside < 0 ? -1 : 1) * std::max(2.0, half - 2.6 - 0.5 * double(i % 3));  // out of the way
             if (seeks && x > hut_.at.x - 30 - 2.5 * double(i)) { p->halt = true; p->edge = -4 - 1.6 * double(i); }  // out of the trees, they stop and stare
             stands += p->halt && length(who->sim.s.vel) < 0.8;
@@ -776,7 +912,7 @@ private:
         over_ = false;
         view_.time = (stage_ == Hill && !top_ && mission_.school) || stage_ >= Foot ? ran : 0;  // laps of a lesson count on, but an outing from the top starts over
         view_.chair = stage_ == Chair;
-        view_.welcome = mission_.school && stage_ == Hill && top_;
+        view_.welcome = (mission_.school || mission_.lift > 0) && stage_ == Hill && top_;
         view_.moves = mission_.school ? school.count() : 0;
         off_ = 0;
         bare_ = 0.5;

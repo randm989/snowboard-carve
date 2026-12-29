@@ -522,6 +522,12 @@ private:
     }
     // Through a short tunnel (Bits.h) the eye follows low and in the middle, or its roof would come between.
     void duck(const Vec3& pos, const Course& course) {
+        if (const Cavern& c = course.cavern(); c.any() && eye.x > c.x0 && eye.x < c.x1 + 12 && course.sunk(pos.x, pos.y) > 1 && !course.onRoof(pos)) {  // the same in a cavern, which has more room
+            const double in = ease((eye.x - c.mouth() + 14) / 12) * (1 - ease((eye.x - c.x1) / 10)), half = course.trackHalf(eye.x) - 0.6, middle = course.trackCentre(eye.x), floor = course.bare(eye.x, eye.y);
+            const Vec3 to{eye.x, std::max(middle - half, std::min(middle + half, eye.y)), std::max(floor + 0.9, std::min(eye.z, course.bare(eye.x, middle) + c.deep - c.thick - 1.9))}, by = (to - eye) * in;
+            eye = eye + by;
+            target = target + Vec3{by.x, by.y, 0.6 * by.z};
+        }
         for (const Bit& b : course.bits()) {
             if (b.kind != Bit::Tunnel || std::fabs(pos.x - b.x) > 40) continue;
             double a, off, back, aside;

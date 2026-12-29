@@ -11,6 +11,7 @@
 #include "levels/BoarderCross.h"
 #include "levels/BunnyHill.h"
 #include "levels/CatTrack.h"
+#include "levels/EasyStreet.h"
 #include "levels/FallingLeaf.h"
 #include "levels/Folding.h"
 #include "levels/FrozenRiver.h"
@@ -46,7 +47,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -95,6 +96,7 @@ inline constexpr Level levels[] = {
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
+    {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
@@ -240,6 +242,11 @@ public:
         }), features.end());
         for (const Charge& c : l_.charges)
             features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) { return f.kind == Feature::Trunk && c.covers((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2); }), features.end());
+        // Nor over a cavern, or in the cut that leads out of it.
+        if (const Cavern& c = l_.cavern; c.any()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2;
+            return f.kind == Feature::Trunk && x > c.x0 && x < c.x2 && std::fabs(y - l_.line(x)) < l_.half(x) + c.wall + 0.6 + (x < c.x1 + 4 ? 6 : 0);
+        }), features.end());
         for (size_t i = 0; i < l_.snaps.size(); ++i) {
             const Snap& t = l_.snaps[i];
             const double end = t.y + (t.side > 0 ? 1 : -1) * 0.92 * crown(i).tall;
@@ -303,11 +310,31 @@ public:
     }
     // Whether something is over the snow on top of a short tunnel (Bits.h) and not in it. The hill itself has only the tunnel's floor there.
     bool onRoof(const Vec3& at) const {
-        double over;
-        return !bits_.empty() && bits_.roof(at.x, at.y, over) && at.z > bare(at.x, at.y) + 0.7 * over;
+        const double over = roofOver(at.x, at.y);
+        return over > 0 && at.z > bare(at.x, at.y) + 0.7 * over;
+    }
+    // How far the snow on such a roof, or on a cavern's, is over the ground there, or 0 where there is none.
+    double roofOver(double x, double y) const {
+        if (l_.cavern.roofed(x)) return sunk(x, y);
+        double over = 0;
+        return !bits_.empty() && bits_.roof(x, y, over) ? over : 0;
+    }
+    const Cavern& cavern() const { return l_.cavern; }
+    // How far under the hill a spot in a cavern lies, or in the way in or out of it, m. The way in is not there until its lid has gone.
+    double sunk(double x, double y) const {
+        const Cavern& c = l_.cavern;
+        if (x <= c.x0 || x >= c.x2) return 0;
+        for (size_t i = 0; i < l_.charges.size(); ++i) if (l_.charges[i].lid > 0 && !blown_[i] && l_.charges[i].covers(x, y)) return 0;
+        const double off = y - l_.line(x);
+        return c.at(x, std::fabs(off) - l_.half(x), off > 0 ? 1 : -1);
+    }
+    // How far in under a cavern's roof somebody is, 0 to 1, over `soft` m at each end.
+    double inside(const Vec3& at, double soft = 8) const {
+        const Cavern& c = l_.cavern;
+        return !c.roofed(at.x) || sunk(at.x, at.y) < 1 || onRoof(at) ? 0 : ease(std::min(at.x - c.mouth(), c.x1 - at.x) / soft);
     }
     Ground roof(double x, double y) const {
-        const auto top = [&](double px, double py) { double over = 0; bits_.roof(px, py, over); return bare(px, py) + over; };
+        const auto top = [&](double px, double py) { return bare(px, py) + roofOver(px, py); };
         const double e = 0.02, dx = (top(x + e, y) - top(x - e, y)) / (2 * e), dy = (top(x, y + e) - top(x, y - e)) / (2 * e), k = 1 / std::sqrt(1 + dx * dx + dy * dy);
         return {{-dx * k, -dy * k, k}, {x, y, top(x, y)}, surfaces::groomed};
     }
@@ -433,7 +460,8 @@ public:
         if (!l_.heaves.empty()) z += heaved(x, y);
         for (const Brink& b : l_.brinks) z -= b.deep * drops(b, x, y);
         for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
-        for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
+        for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].lid <= 0 && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
+        if (l_.cavern.any()) z -= sunk(x, y);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (-dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
         if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y) - 0.09 * ease((x - length - 4) / 26) * l_.route(length);  // measured from where the run ends
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
@@ -514,6 +542,8 @@ public:
     mutable Slide slide;  // an avalanche on its way down, while a mission has one. Like the swell, only that mission moves it
     mutable Gem gem;  // the same goes for this: only a mission sets it
     mutable Cabin cabin;
+    mutable double ahead = -1e9;  // how far down whoever is first of a party has come, for what has to be out of their way too. A mission sets it
+    const std::vector<Heave>& heaves() const { return l_.heaves; }
 
     double trackCentre(double x) const { return l_.line(x); }  // middle of the ridden line
     double trackHalf(double x) const { return l_.half(x); }    // half its width
@@ -615,7 +645,7 @@ public:
     double sootAt(double x, double y) const {
         for (size_t i = 0; i < l_.charges.size(); ++i) {
             const Charge& c = l_.charges[i];
-            if (!blown_[i] || c.hangs || !c.covers(x, y)) continue;
+            if (!blown_[i] || c.hangs || c.lid > 0 || !c.covers(x, y)) continue;
             const double turn = std::atan2(y - c.y, x - c.x), d = std::hypot(x - c.x, y - c.y) / (c.through > 0 ? 7 : c.radius);
             const double ray = 0.5 + 0.5 * std::sin(9 * turn + c.x) * std::sin(23 * turn + c.y + 2 * std::sin(4 * turn));
             return std::max(0.95 * (1 - ease((d - 0.15) / 0.55)), ray * ray * 1.3 * (1 - ease((d - 0.5) / 1.1)));
