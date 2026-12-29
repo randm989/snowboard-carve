@@ -53,7 +53,7 @@ int main() {
 
     struct Result { Down first, last; double once = 0, five = 0, all = 0; int falls = 0; };
     std::vector<size_t> lines;
-    for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed) lines.push_back(i);
+    for (size_t i = 0; i < m.trails.size(); ++i) if (!m.trails[i].groomed && m.trails[i].name != peak::name) lines.push_back(i);  // this rider can't get down the black: test_peak has one who can
     std::vector<Result> own(lines.size()), more(lines.size());  // a new line in untouched snow, and more rides on a worn one
     const int rides = 20;
     std::vector<std::thread> crew;
