@@ -379,15 +379,6 @@ public:
         grains.back().id = nextId_ += 5 - nextId_ % 5;  // a mist() one
         grains.back().blown = blown;
     }
-    // The same as one stroke of thin wash, which shows against a pale sky or snow where white paint wouldn't. Which stroke goes by the id: ClumpInk in spray.hlsl.
-    void wash(const Vec3& pos, const Vec3& vel, double volume) {
-        const size_t had = grains.size();
-        sift(pos, vel, volume);
-        if (grains.size() == had) return;
-        uint32_t& id = grains.back().id;
-        while (id % 4095 / 5 % 6 != 1) id += 5;
-        nextId_ = id;
-    }
     // A small lump dropping off something, never one of the broad splashes.
     void crumb(const Vec3& pos, const Vec3& vel, double volume, bool blown = false) {
         if (grains.size() >= size_t(maxGrains) - spare) return;
