@@ -148,7 +148,7 @@ struct Tuning {
     double fallAngle = 1.2;       // past this the rider is down, rad
     // A lesson can slow a rider down and leave the one move it is about at its real speed: how much quicker that move is
     // than the rest of the ride. 1 for everybody else. See School.h.
-    double quickEdge = 1, quickLean = 1, quickTwist = 1;
+    double quickEdge = 1, quickLean = 1, quickTwist = 1, quickFore = 1;
     double sidecut = 9.0;         // m; smaller turns tighter
     double edgeDrag = 0.05;       // extra friction along a buried edge
     double edgeGrip = 1.7;        // sideways grip of an edge buried in groomed snow, in g
@@ -897,8 +897,8 @@ private:
         const double off = asked - s.balancedLean, room = tune.graceRoom;
         const double wanted = asked - (off - clamp(off, -room, room)) * tune.graceHelp * tune.assist * eased();
         const double across = follow(s.leanGoes, wanted - s.leanTarget, tune.leanSpeed, tune.getsGoing, dt * tune.quickLean);
-        const double along = follow(s.pitchGoes, clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, tune.foreSpeed, tune.getsGoing, dt);
-        s.feet += follow(s.feetGoes, clamp(in.feet, -1, 1) * s.travel * tune.feetShift - s.feet, tune.feetSpeed, tune.getsGoing, dt);
+        const double along = follow(s.pitchGoes, clamp(in.fore, -1, 1) * s.travel * tune.maxFore - s.pitchTarget, tune.foreSpeed, tune.getsGoing, dt * tune.quickFore);
+        s.feet += follow(s.feetGoes, clamp(in.feet, -1, 1) * s.travel * tune.feetShift - s.feet, tune.feetSpeed, tune.getsGoing, dt * tune.quickFore);
         s.leanTarget += across;
         s.pitchTarget += along;
         // The board weighs next to nothing beside the rider, so most of a move is the feet sliding

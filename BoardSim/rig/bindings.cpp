@@ -22,6 +22,7 @@
 #include "../core/LiftRide.h"
 #include "../core/PathRider.h"
 #include "../core/Pupil.h"
+#include "../core/StandIn.h"
 #include "../core/RideCamera.h"
 #include "../core/RiderSnow.h"
 #include "../core/Caked.h"
@@ -992,6 +993,13 @@ EXPORT(rideMission) void rideMission() {
             const Input want = pupil->play(sim.s, errands.view().chair ? "" : errands.school.key(), errands.school.way());
             return helper.help(want, want, sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120);
         };
+        return;
+    }
+    if (errands.chosen() && !errands.mission().teaches.empty()) {  // does as it is told on the way
+        StandIn::Way way;
+        way.level = menu.control(); way.goofy = menu.settings.goofy; way.speed = 9;
+        auto one = std::make_shared<StandIn>(*course, way);
+        scripted = [one] { return one->ride(sim.s, course->beneath(sim.s.pos), sim.tune, 1.0 / 120, &errands); };
         return;
     }
     if (!course->mountain || !errands.chosen()) { rideItself(0); return; }

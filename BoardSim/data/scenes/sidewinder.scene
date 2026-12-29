@@ -34,16 +34,42 @@ Pip: How far down does that go?
 Walt: Far enough that I've never lost a pole twice in one spot.
 Pip (worried): That's not a number, Walt.
 
-scene during at=430
+scene during at=325
 Rook (grin): Watch this one. No hands.
 Isa: You never use your hands. It's snowboarding.
 
-scene during at=600
+# What Walt teaches on the way, as each move comes up. The names are in core/School.h, and where is in core/missions/List.h.
+scene during lesson=crouch
+Walt: You two, try a hop. Get low first, like you're loading a spring.
+
+scene during lesson=hop-again
+Walt (happy): There it is. Once more, on your own.
+
+scene during lesson=hopped
+Rook: I'd give that a six.
+Isa (happy): He gives himself sixes.
+
+scene during lesson=front
+Walt: Now a quick turn. Get forward. The tail goes light, so flick it.
+
+scene during lesson=flick-back
+Walt (happy): Ha! Quick, right? Other side.
+
+scene during lesson=flicked
+Pip (worried): My tail does that by itself. I don't ask it to.
+
+scene during lesson=back
+Walt: It's deep in here. Lean back and let the nose ride up.
+
+scene during lesson=floated
+Walt (happy): Feel that? Like a boat.
+
+scene during at=700
 Bram: My cousin says this mountain hums at night.
 Isa (annoyed): Your cousin also says he landed a triple.
 Bram (worried): He was pretty sure about the hum, though.
 
-scene during at=800
+scene during at=850
 Pip: Does anybody else hear weird stuff about this place?
 Isa: The lift crew found tracks last week.
 Isa: They just stopped. Mid-run. Nobody there.
@@ -82,7 +108,7 @@ Isa: Bring a camera. And a better story.
 
 scene during at=2110
 Walt: One more. It's steep, but it's wide. Go as slow as you like.
-Walt: Groomed on the right. On the left it's whatever the storm left.
+Walt: They haven't groomed the top yet. Past that it's smooth on the right.
 
 scene during at=2420
 Pip (happy): I'm doing it! I'm doing the steep one!

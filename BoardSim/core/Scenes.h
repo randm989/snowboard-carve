@@ -156,7 +156,7 @@ public:
                 const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty() + (s.waiting > 0) + (s.fell > 0);
                 if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, waiting= or fell= on an outing, and it needs one of them";
                 if ((s.waiting > 0 || s.fell > 0) && !m->outing) return "waiting and fell are for an outing";
-                if (!s.lesson.empty() && !m->school) return "nothing is taught in this mission";
+                if (!s.lesson.empty() && !m->school && m->teaches.empty()) return "nothing is taught in this mission";
                 if (s.when != Scene::During && find(mission, s.when)) return "there is already a scene " + w.second;
                 all.push_back(s);
                 begun = true;

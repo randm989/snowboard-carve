@@ -19,6 +19,25 @@ struct Pupil {
         want = std::clamp(want + (std::fabs(want) > 0.02 ? wobble[i] : 0), -1.0, 1.0);
         return v[i] += std::clamp(want - v[i], -4 * dt, 4 * dt);
     }
+    // On a run where something is taught on the way: `hands` as they would ride it anyway, with what the move that is on asks for.
+    // `with` is School::way().
+    Input along(Input hands, const State& s, const std::string& key, double with) {
+        on_ = key == was_ ? on_ + dt : 0;
+        was_ = key;
+        if (key.empty()) return hands;
+        const double side = with * s.travel;
+        if (key == "crouch" || key == "hop-again") { hands.jump = key == "crouch" || std::fmod(on_, 2.0) < 0.6; hands.twist = 0; }
+        if (key == "front" || key.rfind("flick", 0) == 0) hands.feet = 1;
+        if (key.rfind("flick", 0) == 0 && on_ > 0.35) {
+            hands.twist = with;
+            if (level == Helper::Expert) { (side > 0 ? hands.right : hands.left) = 0.35; (side > 0 ? hands.left : hands.right) = 0; }
+            hands.lean = 0.25 * with;
+        }
+        if (key == "back" || key == "float") hands.fore = -0.6;
+        return hands;
+    }
+    std::string was_;
+    double on_ = 0;
     Input play(const State& s, const std::string& key, double way = 0) {  // `way` is School::way()
         const double heel = goofy ? 1 : -1, side = way && !key.empty() ? way : key == "toes" || key == "lean" ? (level == Helper::Expert ? -heel : heel) : key == "toe-turn" || key == "turn-back" ? -heel : heel;
         const double angle = std::atan2(side * s.heading.y * s.travel, s.heading.x * s.travel), speed = length(s.vel) / ridePace, balanced = s.balancedLean * side / 0.9;
