@@ -6,11 +6,13 @@
 // The same rider, who lets the board run where it is mellow, also has to get down what is too steep and rough to carve: there
 // is always a careful way.
 //   test_sideslip <key> [starts]   that for one level
-#include "Courses.h"
+#include "Lost.h"
+#include "Pilot.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <thread>
 using namespace board;
 
@@ -69,7 +71,7 @@ struct Slipper {
         const double steady = std::pow(std::max(0.0, fall - 0.11) / 0.77 / 1.05, 1 / 1.3);
         double press = steady + 0.12 * (down - want);
         if (shelf) press = 0.12 + 0.10 * std::max(0.0, length(s.vel) - 3.5);
-        press = clamp(press + 0.1 * wobble[1], 0.10, 0.8);
+        press = clamp(press + 0.1 * wobble[1], 0.10, 1.0);  // all of it, on the steepest
 
         const double turn = clamp(1.6 * (point - nose(s)) + 0.25 * side * s.yawRate, -1, 1);
         thumb(side > 0 ? in.right : in.left, press, 2.5);
@@ -79,7 +81,7 @@ struct Slipper {
     }
 };
 
-struct Run { State s; double t = 0, top = 0, across = 0, slid = 0; bool done = false; };
+struct Run { State s; double t = 0, top = 0, across = 0, slid = 0; bool done = false, lost = false; };
 
 static Run ride(const Course& c, unsigned k, bool trace, double mellow = 8.5) {
     unsigned n = k * 2654435761u + 5u;
@@ -90,10 +92,18 @@ static Run ride(const Course& c, unsigned k, bool trace, double mellow = 8.5) {
     Slipper rider{c, side, 3.1 + 0.6 * vary(), 0.55 + 0.1 * vary(), 0.4 + 0.2 * vary(), size_t(24 + 6 * vary()), n, mellow, {}, {}};
     BoardSim b;
     b.reset(g.point, onPlane({0.7 + 0.2 * vary(), side, 0}, g.normal), 1.2 + 0.5 * vary());
+    std::unique_ptr<Pilot> runner;
+    Lost lost;
     Run r;
     const State& s = b.s;
     for (int i = 0; r.t < LIMIT && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
-        b.step(rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
+        // Nobody side-slips over a gap: there it lets the board run, and brakes again on the far side.
+        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 26 && s.pos.x < q.x + (runner && length(s.vel) > 6 ? 150 : 45); });
+        if (leap && !runner) runner = std::make_unique<Pilot>(c, skills::expert, k + 1);
+        if (!leap && runner) { runner.reset(); rider.seen.clear(); rider.side = s.heading.y > 0 ? 1 : -1; }
+        b.step(runner ? (*runner)(s, DT) : rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
+        lost.step(s, c, DT);
+        if (lost.on()) { r.lost = true; break; }
         r.top = std::max(r.top, length(s.vel));
         if (std::fabs(rider.nose(s)) < 0.8) r.across += DT;
         if (s.skid > 0.5) r.slid += DT;
@@ -120,7 +130,7 @@ static bool careful(const Level& level, int starts, bool each) {
         const Run& r = runs[size_t(k)];
         done += r.done;
         if (r.done) time += r.t;
-        else if (each) std::printf("  %3d %-14s x %4.0f, %5.1f off the middle, pitch %.0f\n", k, falls[int(r.s.fall)], r.s.pos.x, r.s.pos.y - c.trackCentre(r.s.pos.x), c.pitchAt(r.s.pos.x));
+        else if (each) std::printf("  %3d %-14s x %4.0f, %5.1f off the middle, pitch %.0f\n", k, r.lost ? "into the gap" : falls[int(r.s.fall)], r.s.pos.x, r.s.pos.y - c.trackCentre(r.s.pos.x), c.pitchAt(r.s.pos.x));
     }
     const bool ok = done >= 0.7 * starts;
     std::printf("%s  %s: side-slipped by %d of %d, in %.0f s\n", ok ? "ok   " : "FAIL ", level.name, done, starts, time / std::max(1, done));

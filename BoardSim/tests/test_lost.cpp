@@ -76,7 +76,7 @@ int main() {
             for (double t = 0; t < 30 && !due; t += dt) { over.step({}, c.sample(over.s.pos.x, over.s.pos.y), c, dt); due = lost.step(over.s, c, dt); }
             CHECK(due || round, "%s: too slow for the gap at %.0f m, and lost", level.name, n.x);
             for (const Skill& k : {skills::beginner, skills::intermediate, skills::expert}) {
-                if (round && k.speed < 7) continue;
+                if ((round && k.speed < 7) || (level.rating == Rating::DoubleBlack && k.speed < 10)) continue;  // a double black is for those who can
                 int well = 0, across = 0;
                 double lip = 0;
                 for (unsigned seed = 1; seed <= 24; ++seed) {

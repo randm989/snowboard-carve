@@ -1,11 +1,13 @@
 // Rides The Spines the way it is meant to be ridden: over one crest and back again, side to side, all the way down.
 //   test_spines            for a few sizes of turn
 //   test_spines trace      what one of those rides does, five times a second
+#include "Lost.h"
 #include "Pilot.h"
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <thread>
 using namespace board;
 
@@ -35,7 +37,7 @@ struct Crest {
     size_t index(double x) const { return size_t(std::max(0.0, std::min(double(at.size() - 1), x))); }
 };
 
-struct Run { State s; double t = 0, top = 0, air = 0, least = 99, most = 0; int crossed = 0; bool done = false; };
+struct Run { State s; double t = 0, top = 0, air = 0, least = 99, most = 0; int crossed = 0; bool done = false, lost = false; };
 
 // Links turns as a person does on a steep face: over the crest with a flat board, then across on the edge that is uphill,
 // further across when it is too fast, until it is time to go back.
@@ -63,12 +65,13 @@ struct Turner {
         if (side * (off + 0.55 * drift) > wide || side * off > wide + 1) side = -side;  // it takes a moment to come round
         // The board points a little further round than it goes, which brakes, and more so the faster it is.
         const double goes = std::atan2(s.vel.y, s.vel.x), round = std::atan2(s.heading.y * s.travel, s.heading.x * s.travel), fast = v - pace;
-        const double ahead = side * std::remainder(round - goes, 6.2831853), slip = clamp(0.05 + 0.07 * fast, 0.03, 0.75);
+        const double ahead = side * std::remainder(round - goes, 6.2831853), slip = clamp(0.05 + 0.12 * fast, 0.03, 0.9);
         const double turn = clamp(side * 2.5 * (slip - ahead) - 0.12 * s.yawRate, -1, 1);
         // The edge only bites once the board has come round, or it would be the lower one.
         const double over = clamp((ahead + 0.06) / 0.10, 0, 1);
-        const double press = over * clamp(0.48 + 0.02 * fast, 0.25, 0.75) + 0.1 * wobble[1] * over;
-        const double edge = side * s.travel;
+        const double still = clamp((-ahead - 0.15) / 0.2, 0, 1);  // and until it points down the hill, the old one has to hold
+        const double press = still > 0 ? clamp(still * (0.30 + 0.02 * fast), 0, 0.9) : over * clamp(0.48 + 0.06 * fast, 0.25, 1.0) + 0.1 * wobble[1] * over;
+        const double edge = (still > 0 ? -side : side) * s.travel;
         thumb(in.right, edge > 0 ? std::max(0.0, press) : 0, 5);
         thumb(in.left, edge < 0 ? std::max(0.0, press) : 0, 5);
         thumb(in.twist, turn, 6);
@@ -87,9 +90,16 @@ static Run ride(const Course& c, const Crest& crest, double pace, double wide, d
     Run r;
     const State& s = b.s;
     double side = 0, load = 9.81;
+    std::unique_ptr<Pilot> runner;  // over the cracks it goes straight
+    Lost lost;
     int i = 0;
     for (; r.t < 200 && s.pos.x < c.length && s.fall == Fall::None; r.t += DT, ++i) {
-        b.step(rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
+        const bool leap = std::any_of(c.notches().begin(), c.notches().end(), [&](const Notch& q) { return s.pos.x > q.x - 45 && s.pos.x < q.x + 70; });
+        if (leap && !runner) runner = std::make_unique<Pilot>(c, skills::expert, seed + 1);
+        if (!leap && runner) { runner.reset(); rider.seen.clear(); }
+        b.step(runner ? (*runner)(s, DT) : rider(s), c.sample(s.pos.x, s.pos.y), c, DT);
+        lost.step(s, c, DT);
+        if (lost.on()) { r.lost = true; break; }
         const double off = s.pos.y - crest(s.pos.x);
         const bool on = crest.tall(s.pos.x) > 0.6;
         if (on) {
@@ -129,16 +139,18 @@ int main(int argc, char** argv) {
     for (std::thread& t : crew) t.join();
     int failed = 0;
     for (size_t w = 0; w < all.size(); ++w) {
-        int done = 0, where[4] = {}, kinds[7] = {};
+        int done = 0, gone = 0, where[4] = {}, kinds[7] = {};
         double t = 0, top = 0, least = 0, most = 0, air = 0, crossed = 0;
         for (int i = 0; i < rides; ++i) {
             const Run& r = runs[w * rides + size_t(i)];
             done += r.done; top += r.top / rides; crossed += double(r.crossed) / rides; least += r.least / rides; most += r.most / rides; air += r.air / rides;
             if (r.done) t += r.t;
-            else { ++kinds[int(r.s.fall)]; ++where[std::min(3, int(r.s.pos.x / 235))]; }
+            else if (r.lost) ++gone;
+            else { ++kinds[int(r.s.fall)]; ++where[std::min(3, int(r.s.pos.x / 295))]; }
         }
         std::printf("at %2.0f m/s, %3.1f m to each side, hands %.1f: %2d of %d get down in %3.0f s, crests crossed %4.1f, top %4.1f m/s, %.1f to %.1f g, %.1f s of air | falls by quarter %d %d %d %d |", all[w].pace, all[w].wide, all[w].noise, done, rides, t / std::max(1, done), crossed, top, least, most, air, where[0], where[1], where[2], where[3]);
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
+        if (gone) std::printf(" into a crack %d", gone);
         // Nearly everybody gets down, goes over the crests wherever one stands, and is light on top of them and heavy in between.
         const bool ok = done >= 0.7 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
         std::printf("%s\n", ok ? "" : " FAIL");
