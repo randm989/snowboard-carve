@@ -11,6 +11,7 @@ import growSource from '../../Look/grow.hlsl';
 import snapSource from '../../Look/snap.hlsl';
 import bulbSource from '../../Look/bulbs.hlsl';
 import cakedSource from '../../Look/caked.hlsl';
+import decksSource from '../../Look/decks.hlsl';
 import { answer, hear, around, letter, music, speak, tell, volume } from './sound.js';
 import { Ui, isXbox, keyName } from './ui.js';
 import { MountainView, vault } from './mountain.js';
@@ -431,7 +432,7 @@ function drawMarks() {
 // The rider: one skinned model, board and scarf included, with every bone placed by core/RiderPose.h.
 const rider = new THREE.Group(); scene.add(rider);
 let coat;
-const dye = { value: new THREE.Vector4() }, dyes = new Float32Array(sim.memory.buffer, sim.scarves(), 24).slice(); // its scarf, and with w at 0 as painted
+const deck = { value: 0 }, dye = { value: new THREE.Vector4() }, dyes = new Float32Array(sim.memory.buffer, sim.scarves(), 24).slice(); // its scarf, and with w at 0 as painted
 const CAKED = sim.cakedCount(), caked = { cakedWhere: { value: new Float32Array(sim.memory.buffer, sim.cakedWhere(), CAKED * 4).slice() }, cakedOn: { value: new Float32Array(CAKED) } };
 const BONES = sim.boneCount(), rest = doubles(sim.restBones(), BONES * 3).slice();
 const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); rider.add(b); return b; });
@@ -444,13 +445,14 @@ const bones = Array.from({ length: BONES }, () => { const b = new THREE.Bone(); 
   const paint = await new THREE.TextureLoader().loadAsync(models.paint); paint.anisotropy = 8; // already in display colours
   const mesh = new THREE.SkinnedMesh(g, coat = new THREE.MeshLambertMaterial({ map: paint }));
   // The red of its paint, which is only the scarf, can be dyed another colour in company. M_Rider in Look/make_look.py does the same.
-  // Snow sticks to it by Look/caked.hlsl.
-  coat.onBeforeCompile = s => { s.uniforms.dye = dye; Object.assign(s.uniforms, caked);
+  // Snow sticks to it by Look/caked.hlsl, and Look/decks.hlsl paints its board.
+  coat.onBeforeCompile = s => { s.uniforms.dye = dye; s.uniforms.deck = deck; Object.assign(s.uniforms, caked);
     s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = vec3(-position.z, position.x, position.y);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform vec4 dye, cakedWhere[${CAKED}]; uniform float cakedOn[${CAKED}]; varying vec3 vRest;\n#undef saturate\n${HLSL} ${cakedSource}`).replace('#include <map_fragment>', `#include <map_fragment>
+uniform float deck; uniform vec4 dye, cakedWhere[${CAKED}]; uniform float cakedOn[${CAKED}]; varying vec3 vRest;\n#undef saturate\n${HLSL} ${cakedSource} ${decksSource}`).replace('#include <map_fragment>', `#include <map_fragment>
     float red = clamp((sampledDiffuseColor.r - max(sampledDiffuseColor.g, sampledDiffuseColor.b) * 1.35) * 5.0, 0.0, 1.0);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * dye.rgb * sampledDiffuseColor.r / 0.53, red * dye.a);
+    diffuseColor.rgb = diffuse * DeckPaint(vRest, deck, diffuseColor.rgb / max(diffuse, vec3(0.001)));
     float thick = 0.0;
     for (int i = 0; i < ${CAKED}; i++) thick = max(thick, CakedAt(vRest, cakedWhere[i], cakedOn[i]));
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * 1.1, CakedShows(vRest, thick));`); };
@@ -461,6 +463,9 @@ function pose(dt) {
   const v = doubles(sim.pose(dt), BONES * 7);
   caked.cakedOn.value.set(new Float32Array(sim.memory.buffer, sim.cakedOn(), CAKED));
   bones.forEach((b, i) => { const k = i * 7; b.position.set(v[k + 1], v[k + 2], -v[k]); b.quaternion.set(-v[k + 4], -v[k + 5], v[k + 3], v[k + 6]); });
+  const wide = doubles(sim.stretch(), BONES * 3); // only a board's bones differ
+  bones.forEach((b, i) => b.scale.set(wide[i * 3 + 1], wide[i * 3 + 2], wide[i * 3]));
+  deck.value = sim.deck();
 }
 
 // ---------- input ----------
