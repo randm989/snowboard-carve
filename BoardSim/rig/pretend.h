@@ -20,6 +20,7 @@ public:
             if (o.rest > 3 || (o.woods.trail && o.woods.finished()) || length(o.sim.s.pos - me.pos) > 90) put(o, me, int(i));
             const board::Input in = o.woods.trail ? o.woods.ride(o.sim.s, o.sim.tune, dt) : (*o.pilot)(o.sim.s, dt);
             o.sim.step(in, course.sample(o.sim.s.pos.x, o.sim.s.pos.y), dt);
+            o.sim.s.board = int(i + 1) % board::Boards::Count;  // to see one of each; they all ride like the first
             if (const auto b = o.voice.step(o.sim.s, in, i == 1); !b.empty()) o.net.send(b, now);
             for (const auto& b : o.net.arrived(now)) company.receive(int(i), b.data(), b.size(), now);
         }
