@@ -50,7 +50,8 @@ int main(int Count, char** Words)
 				}
 			}
 			const auto Done = std::make_shared<std::atomic<bool>>(false);
-			Recorder.picture({Pixels.data(), Pitch, Width, Height, clips::Pixels::Rgb10, static_cast<clips::Time>(At * clips::second)}, Done);
+			const bool bSmall = At < 2.0; // then the window grows, as with Alt+Enter
+			Recorder.picture({Pixels.data(), Pitch, bSmall ? 1281 : Width, bSmall ? 721 : Height, clips::Pixels::Rgb10, static_cast<clips::Time>(At * clips::second)}, Done);
 			while (!*Done)
 			{
 				Sleep(1);
