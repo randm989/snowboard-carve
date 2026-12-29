@@ -33,7 +33,9 @@ static void ride(const Course& c, int level, Hands feet, Body body, unsigned see
         if (feet == Steering) {
             const double v = length(s.vel), look = std::max(8.0, v * 1.2);
             const double going = v < 1 ? std::atan2(s.heading.y * s.travel, s.heading.x * s.travel) : std::atan2(s.vel.y, s.vel.x);
-            const double off = std::remainder(std::atan2(c.trackCentre(s.pos.x + look) - s.pos.y, look) - going, 6.2832), fast = 9 + seed % 6;
+            double ahead = s.pos.x + 1;  // where the run is that far on along its own way, which on a road across the hill is not far down
+            for (double way = 0; way < look - 1; ++ahead) way += std::hypot(1.0, c.trackCentre(ahead + 1) - c.trackCentre(ahead));
+            const double off = std::remainder(std::atan2(c.trackCentre(ahead) - s.pos.y, ahead - s.pos.x) - going, 6.2832), fast = 9 + seed % 6;
             braking = v > fast || (braking && v > 0.6 * fast);
             want = braking ? (off >= 0 ? 1 : -1) : std::max(-0.5, std::min(0.5, off * 1.3));
         } else if (feet == Mashing && t > next) { want = chance() > 0.6 ? 0 : std::max(-1.0, std::min(1.0, chance() * 1.3)); next = t + 0.8 + 0.5 * chance(); }
@@ -108,7 +110,7 @@ int main() {
         CHECK(left < 0.05, "and later there is %.2f of the grace left", left);
     }
     CHECK(Helper::assistOf(Helper::Expert) == 0, "expert has no assist");
-    for (const CourseId id : {CourseId::BunnyHill, CourseId::FallingLeaf, CourseId::LongCarve, CourseId::CatTrack, CourseId::Gully, CourseId::TopToBottom}) {
+    for (const CourseId id : {CourseId::BunnyHill, CourseId::MineRoad, CourseId::LongCarve, CourseId::Gully, CourseId::TopToBottom}) {
         const char* name = levelOf(id).key;
         const Rides good = rides(id, Helper::Beginner, Steering), any = rides(id, Helper::Beginner, Mashing);
         CHECK(good.finished >= many - 1, "beginner, %s: steering gets %d of %d down", name, good.finished, many);
