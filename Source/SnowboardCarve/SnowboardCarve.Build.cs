@@ -18,6 +18,10 @@ public class SnowboardCarve : ModuleRules
 			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
 		}
 
+		// For an AI that a player points at the game's folder. The other half of it is Levels, see DefaultGame.ini.
+		RuntimeDependencies.Add("$(ProjectDir)/AGENTS.md", StagedFileType.NonUFS);
+		RuntimeDependencies.Add("$(ProjectDir)/CLAUDE.md", StagedFileType.NonUFS);
+
 		// The board physics and courses are shared with the tests and the browser test page.
 		string BoardSim = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "BoardSim"));
 		PublicIncludePaths.Add(Path.Combine(BoardSim, "core"));

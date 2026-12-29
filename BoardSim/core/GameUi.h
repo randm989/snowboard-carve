@@ -14,6 +14,7 @@
 #include "Missions.h"
 #include "Practice.h"
 #include "RideCamera.h"
+#include "RunDesign.h"
 #include "Scarves.h"
 #include "Scenes.h"
 #include "TrailMap.h"
@@ -371,6 +372,19 @@ public:
     // Which of those triangles are paintings.
     const std::vector<Hung>& hung() const { return c_.hung; }
 
+    // Whether a run on the trail map has been finished, and if so, whether it is still the way it was then (RunDesign.h).
+    enum Mark { Unfinished, Finished, Changed };
+    Mark markOf(const std::string& run) const {  // the key of a level, or "mountain/" and the name of a run or line there
+        const double then = finishedAs(run), now = then < 0 ? 0 : designOf(run);
+        return then < 0 ? Unfinished : !board::tellChangedRuns || now <= 0 || then == now ? Finished : Changed;
+    }
+    // The host knows from before that the player got to the end of this one, as from their best rides (Ghosts.h).
+    void finishedBefore(const std::string& run) {
+        if (visitor_ || finishedAs(run) >= 0) return;
+        const board::EarlierRun* was = board::earlierRun(run);
+        if (const double design = was ? was->design : designOf(run); design > 0) records_["done." + run] = design;
+    }
+
     int stars(int lesson) const { return int(record("star.", board::Lessons::titleOf(lesson))); }
 
     // Settings, best times and stars as text, for the host to keep.
@@ -419,7 +433,7 @@ public:
             else if (name == "own") { for (const auto& o : board::ownLevels()) if (o->key == word && o->good()) course_ = int(o->level.id) + 1; }  // by name, for their numbers change. After "course"
             else if (name == "lesson") lesson_ = std::max(-1, std::min(int(board::Lessons::Count) - 1, int(v)));
             else if (name.rfind("key.", 0) == 0) { const int i = std::atoi(name.c_str() + 4); if (i >= 0 && i < actions && !word.empty()) settings.keys[i] = word; }
-            else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0 || name.rfind("way.", 0) == 0) records_[name] = v;
+            else if (name.rfind("time.", 0) == 0 || name.rfind("star.", 0) == 0 || name.rfind("mission.", 0) == 0 || name.rfind("way.", 0) == 0 || name.rfind("done.", 0) == 0) records_[name] = v;
         }
         if (lesson_ >= 0) pick(Lessons, lesson_);
         // That key came later, so somebody may have given it to something else already.
@@ -480,6 +494,9 @@ private:
     int tumbles_ = 0;                  // falls here, or misses in this lesson, since coming to it
     int bound_ = 0;                    // the course a lesson was taken on the way to, from 1
     std::map<std::string, double> records_;
+    mutable std::map<std::string, double> designs_;  // of the runs asked for so far
+    struct Along { int reached = -1; double away = 0; };  // how far down a run on the mountain, by its points, and s since it was left
+    std::vector<Along> along_;         // of each of them
     double clock_ = 0, since_ = 0, moved_ = 0;  // s: ever, on this screen, on this row
     double repeatIn_ = 0;
     uint32_t heldWas_ = 0;
@@ -655,6 +672,63 @@ private:
     }
     double record(const char* kind, const std::string& name) const { const auto r = records_.find(kind + name); return r == records_.end() ? 0 : r->second; }
 
+    // The number of the run as it is now, or 0 if there is none. Working one out takes about a millisecond.
+    double designOf(const std::string& run) const {
+        const board::OwnLevel* own = nullptr;
+        for (const auto& o : board::ownLevels()) if (o->key == run) own = o.get();
+        double& known = designs_[own ? run + "#" + std::to_string(own->level.remade) : run];
+        if (known > 0) return known;
+        const board::Mountain& m = board::theMountain();
+        if (own) return known = own->good() ? board::RunDesign::of(own->level.layout()) : 0;
+        if (run == "mountain") return known = m.trails.empty() ? 0 : board::RunDesign::of(m, m.trails[0]);  // the run from the top stands for it
+        if (run.rfind("mountain/", 0) == 0) {
+            for (const board::Trail& t : m.trails) if (run.compare(9, std::string::npos, t.name) == 0) return known = board::RunDesign::of(m, t);
+            return 0;
+        }
+        for (const board::Level& l : board::levels) if (run == l.key) return known = board::RunDesign::of(l.layout());
+        return 0;
+    }
+    // The number a run had when it was last finished, 0 for one from before anything we know of, or -1 if it never was.
+    double finishedAs(const std::string& run) const {
+        if (const double design = record("done.", run); design > 0) return design;
+        // From before those were kept, a best time tells.
+        const board::EarlierRun* was = board::earlierRun(run);
+        double found = -1;
+        const std::string time = "time." + run;
+        for (auto r = records_.lower_bound(time); r != records_.end() && r->first.compare(0, time.size(), time) == 0; ++r) {
+            const std::string rest = r->first.substr(time.size());
+            if (r->second <= 0 || (!rest.empty() && rest[0] != '#' && rest[0] != '@')) continue;  // of one whose name goes on
+            const int remade = rest[0] == '#' ? std::atoi(rest.c_str() + 1) : 0;
+            found = std::max(found, !was ? designOf(run) : remade == was->remade ? was->design : 0);
+        }
+        return found;
+    }
+    bool finish(const std::string& run) {
+        const double design = designOf(run);
+        if (design <= 0 || record("done.", run) == design) return false;
+        records_["done." + run] = design;
+        return true;
+    }
+    // On the mountain a run is finished by riding it from about its top to about its end, wherever the ride began. A few seconds
+    // off it don't matter. Each is followed by itself, because some share a stretch.
+    bool followRuns(const board::Vec3& at, bool fresh, double dt) {
+        const board::Mountain& m = board::theMountain();
+        if (fresh || along_.size() != m.trails.size()) along_.assign(m.trails.size(), {});
+        bool more = false;
+        for (size_t i = 0; i < m.trails.size(); ++i) {
+            const board::Trail& t = m.trails[i];
+            Along& a = along_[i];
+            const int size = int(t.points.size()), from = a.reached < 0 ? 0 : a.reached, to = std::min(size, a.reached < 0 ? size * 12 / 100 : a.reached + 150);
+            double least = t.groomed ? 40 : 8;
+            int spot = -1;
+            for (int p = from; p < to; p += 3) if (const double d = std::hypot(t.points[size_t(p)].x - at.x, t.points[size_t(p)].y - at.y); d < least) { least = d; spot = p; }
+            if (spot >= 0) a = {spot, 0};
+            else if (a.reached >= 0 && (a.away += dt) > 4) a = {};
+            if (a.reached > size * 92 / 100) { more = finish("mountain/" + t.name) || more; a = {}; }
+        }
+        return more;
+    }
+
     bool onMountain() const { return lesson_ < 0 && mission_ < 0 && course_ == int(board::CourseId::Mountain) + 1 && !board::theMountain().trails.empty(); }
     // The map was opened on the way down the mountain, not from the title or the levels.
     bool midRide() const { return onMountain() && !under_.empty() && (under_.back() == Ride || under_.back() == Pause); }
@@ -680,6 +754,13 @@ private:
         const auto& own = board::ownLevels();
         if (alone()) for (size_t i = 0; i < own.size(); ++i) if (!own[i]->gone) all.push_back({ownItem + int(i), own[i]->title, own[i]->level.rating});
         return all;
+    }
+    // What markOf calls it.
+    std::string keyOf(const WayDown& w) const {
+        if (w.item >= ownItem) return board::ownLevels()[size_t(w.item - ownItem)]->key;
+        if (w.item < board::levelCount) return board::levels[w.item].key;
+        const int trail = board::theMountain().drops()[size_t(w.item - board::levelCount)].trail;
+        return trail < 0 ? "mountain" : "mountain/" + board::theMountain().trails[size_t(trail)].name;
     }
     // The one being ridden, or last ridden.
     int here() const {
@@ -1063,6 +1144,7 @@ private:
         if (!ride.state) return;
         const board::State& s = *ride.state;
         riding_ += dt;
+        if (onMountain() && ride.state->fall == board::Fall::None && !ride.lifted && followRuns(s.pos, ride.time < 0.1, dt)) out.settingsChanged = true;
         easiest_ = ride.time < 0.1 ? control() : std::min(easiest_, control());
         const board::LessonView* l = lesson(ride);
         const board::MissionView* m = mission(ride);
@@ -1094,6 +1176,7 @@ private:
                 double& best = records_["time." + timed(level(), easiest_)];
                 newBest_ = ride.returns == 0 && (best <= 0 || ride.finish < best);
                 if (newBest_) { best = ride.finish; out.settingsChanged = true; }
+                if (!practicing() && finish(level().key)) out.settingsChanged = true;
             }
         }
         ended_ = over ? ended_ + dt : 0;
@@ -2153,8 +2236,14 @@ private:
         for (size_t i = 0, seat = rows_.size() - words.size(); i < words.size(); ++i) {
             const Row& r = rows_[seat + i];
             const auto way = std::find_if(all.begin(), all.end(), [&](const WayDown& w) { return w.item == inside()[i]; });
-            if (r.w > 0 && way != all.end()) ratingSign(way->rating, {51, r.y + pitch * 0.45}, 12, int(i) == chosen_[Map] ? paper : ratingColor(way->rating));
+            if (r.w <= 0 || way == all.end()) continue;
+            ratingSign(way->rating, {51, r.y + pitch * 0.45}, 12, int(i) == chosen_[Map] ? paper : ratingColor(way->rating));
+            const Mark mark = markOf(keyOf(*way));
+            if (mark == Finished) c_.sprite(Tick, 10, r.y + 3, 23, 23, rust);
+            else if (mark == Changed) c_.turned(Blot, {21, r.y + pitch * 0.45}, 22, 22, 0.7, rust);  // as beside a new part of the story
         }
+        Mark mark = Unfinished;
+        for (const WayDown& w : all) if (w.item == chosen) mark = markOf(keyOf(w));
         // And what the chosen one is.
         double y = first + pitch * room + 22;
         c_.line(StrokeThin, {40, y - 18}, {236, y - 18}, 7, fade(wash, 0.7));
@@ -2193,9 +2282,10 @@ private:
         c_.paragraph(Body, note, 42, y, 16, 222, ink);
         y += 6 + 22 * double(Canvas::wrap(Body, note, 16, 222).size());
         char t[48];
-        std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : "Not ridden yet", best);
+        std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : mark == Unfinished ? "Not finished yet" : "No time yet", best);
         if (chosen < board::levelCount || (own && own->good())) far += std::string(", ") + t;
         if (own) trails = !own->good() ? "" : own->verdict.empty() ? "Test riders are out on it now" : own->verdict;
+        if (mark == Changed) { c_.text(Body, "Changed since you finished it", 42, y, 16, rust); y += 22; }
         c_.text(Body, far, 42, y, 16, wash);
         if (!trails.empty()) c_.text(Body, trails, 42, y + 22, 16, wash);
         if (chosen >= board::levelCount && !own && group_[Map] == tabFor(Map, board::Rating::Open)) drawFound(42, y + (far.empty() ? 0 : 24), 16);
