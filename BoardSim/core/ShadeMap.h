@@ -15,15 +15,19 @@ struct Caster {
     int seed;
 };
 
+// Where something meets the snow and keeps the sky's light off it, all the way round.
+struct Foot { double x, y, radius; };  // radius of what stands there, m
+
 class ShadeMap {
 public:
     double x0 = 0, y0 = 0, cell = 0.25;  // the corner nearest the start, and the size of one cell, in metres
     int columns = 0, rows = 0;           // along x, and along y
     std::vector<unsigned char> light;    // 255 is full sun; row by row, x runs fastest
+    std::vector<unsigned char> open;     // the same for the sky: less than 255 close round whatever stands on the snow
 
     // height(x, y) is the ground. The map covers x0..x1, y0..y1.
     void build(double fromX, double toX, double fromY, double toY, double size, const Daylight& day,
-               const std::function<double(double, double)>& height, const std::vector<Caster>& casters) {
+               const std::function<double(double, double)>& height, const std::vector<Caster>& casters, const std::vector<Foot>& feet = {}) {
         x0 = fromX; y0 = fromY; cell = size;
         columns = int(std::ceil((toX - fromX) / cell)) + 1;
         rows = int(std::ceil((toY - fromY) / cell)) + 1;
@@ -31,6 +35,8 @@ public:
         coarsen(height);
         shadeGround(day);
         for (const Caster& c : casters) shade(c, day);
+        open.assign(light.size(), 255);
+        for (const Foot& f : feet) hide(f);
     }
 
     // How much sun reaches a spot, 0 to 1, for whoever is riding there.
@@ -94,6 +100,19 @@ private:
         for (int j = 0; j < rows; ++j)
             for (int i = 0; i < columns; ++i)
                 light[size_t(j) * size_t(columns) + size_t(i)] = (unsigned char)(255 * lerpIn(lit, along_, across_, i * cell / coarse, j * cell / coarse));
+    }
+
+    // Darkest under the thing itself, and gone a little way outside it.
+    void hide(const Foot& f) {
+        const double out = 1.45 * f.radius + 0.6, in = 0.55 * f.radius;
+        const int i0 = std::max(0, int(std::ceil((f.x - out - x0) / cell))), i1 = std::min(columns - 1, int((f.x + out - x0) / cell));
+        const int j0 = std::max(0, int(std::ceil((f.y - out - y0) / cell))), j1 = std::min(rows - 1, int((f.y + out - y0) / cell));
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i) {
+                const double away = std::hypot(x0 + i * cell - f.x, y0 + j * cell - f.y);
+                unsigned char& at = open[size_t(j) * size_t(columns) + size_t(i)];
+                at = std::min(at, (unsigned char)(255 * smooth((away - in) / (out - in))));
+            }
     }
 
     // Lays one tree's or post's shadow on the ground, following its rises and dips.

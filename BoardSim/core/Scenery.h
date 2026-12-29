@@ -237,16 +237,28 @@ public:
     }
 
     // Trees, towers and big rocks, for the long shadows in ShadeMap.h.
+    static constexpr double treeWide[] = {1.7, 1.3, 2.0, 0.9, 1.9};  // m from the trunk to the widest branch, by kind
     std::vector<Caster> casters() const {
         std::vector<Caster> all;
-        static const double tall[] = {9.0, 8.4, 7.4, 3.4, 6.0}, wide[] = {1.7, 1.3, 2.0, 0.9, 1.9};
+        static const double tall[] = {9.0, 8.4, 7.4, 3.4, 6.0};
         int seed = 0;
-        for (const TreePlace& t : trees) all.push_back({Caster::Tree, t.x, t.y, tall[t.kind] * t.scale, wide[t.kind] * t.scale, ++seed});
+        for (const TreePlace& t : trees) all.push_back({Caster::Tree, t.x, t.y, tall[t.kind] * t.scale, treeWide[t.kind] * t.scale, ++seed});
         for (const Placement& p : placements[Tower]) all.push_back({Caster::Post, p.x, p.y, towerHeight, 0.3, ++seed});
         for (const Placement& p : placements[WhiteTree]) all.push_back({Caster::Post, p.x, p.y, 7.0 * p.scale, 0.16, ++seed});
         for (int k : {int(RockLow), int(RockTall), int(RockSplit), int(PlainRock), PlainRock + 1, PlainRock + 2})
             for (const Placement& p : placements[k])
                 if (p.scale > 1.4) all.push_back({Caster::Post, p.x, p.y, (k == RockTall ? 1.7 : 0.9) * p.scale, 1.0 * p.scale, ++seed});
+        return all;
+    }
+
+    // What touches the snow, for the soft shade all round it.
+    std::vector<Foot> feet() const {
+        std::vector<Foot> all;
+        for (const TreePlace& t : trees) all.push_back({t.x, t.y, 0.75 * treeWide[t.kind] * t.scale});
+        for (const Placement& p : placements[Tower]) all.push_back({p.x, p.y, 0.4});
+        for (const Placement& p : placements[WhiteTree]) all.push_back({p.x, p.y, 0.3 * p.scale});
+        for (int k : {int(RockLow), int(RockTall), int(RockSplit), int(PlainRock), PlainRock + 1, PlainRock + 2})
+            for (const Placement& p : placements[k]) if (p.scale > 0.4) all.push_back({p.x, p.y, 1.0 * p.scale});
         return all;
     }
 
@@ -258,10 +270,11 @@ public:
         if (course.mountain) {  // too big for one map: full sun here, and its near trees cast live shadows
             map.columns = map.rows = 2;
             map.light.assign(4, 255);
+            map.open.assign(4, 255);
             return map;
         }
         const double x1 = course.length + farEnd;
-        map.build(-hillBehind, x1, -side, side, std::max(cell, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        map.build(-hillBehind, x1, -side, side, std::max(cell, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters(), feet());
         if (const Cavern& c = course.cavern(); c.any()) {  // no sun under a roof, but for what falls in at its ends. Not where the lid is, which is snow in the sun at first
             for (int i = 0; i < map.columns; ++i) {
                 const double x = map.x0 + i * map.cell, in = smooth((x - c.x0 - 37) / 9) * smooth((c.x1 - x) / 7);

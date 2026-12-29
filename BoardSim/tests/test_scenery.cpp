@@ -62,6 +62,16 @@ int main() {
     farTrees();
     farSights();
     signs();
+    {
+        const Course groomed{CourseId::Sidewinder}, soft{CourseId::Bottomless};
+        check(groomed.firmAt(250, groomed.trackCentre(250)) == 1 && soft.firmAt(250, soft.trackCentre(250)) == 0, int(CourseId::Sidewinder), "groomed snow is not drawn rough, or powder is");
+        const Scenery s(groomed);
+        const ShadeMap map = s.shadows(daylights[0]);
+        const auto sky = [&](double x, double y) { return map.open[size_t(std::lround((y - map.y0) / map.cell)) * size_t(map.columns) + size_t(std::lround((x - map.x0) / map.cell))]; };
+        bool dark = map.open.size() == map.light.size();
+        for (const Foot& f : s.feet()) if (f.x > 0 && f.x < groomed.length && std::fabs(f.y) < 90) dark = dark && sky(f.x, f.y) < 40;
+        check(dark && std::count(map.open.begin(), map.open.end(), 255) > long(map.open.size() / 2), int(CourseId::Sidewinder), "no shade round what stands on the snow, or too much of it");
+    }
     for (const Level& level : levels) {
         const int id = int(level.id);
         const Course course{CourseId(id)};

@@ -78,6 +78,11 @@ inline constexpr Surface metal{0.05, 0.06, 0.0, 0.0};
 inline constexpr Surface wood{0.10, 0.12, 0.0, 0.0};  // a log, barked by many boards
 inline constexpr Surface rock{0.35, 0.45, 0.0, 0.0};
 inline constexpr Surface firm{0.04, 0.10, 1.0, 0.25};  // groomed and then packed hard: an edge holds as well, but boards hardly mark it
+// How firm snow is, 0..1, for drawing it: 1 is groomed or cut up, 0 is powder.
+inline double firmness(const Surface& s) {
+    const auto ease = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+    return (1 - ease(s.depth / 0.12)) * (1 - ease((s.loose - chopped.loose) / 0.15));
+}
 inline Surface ice() { return mix(groomed, metal, 0.8); }
 // Loose snow slides off steep ground, from about 40 degrees on and all of it at 50. What stays is packed hard, or as
 // icy as it was: an edge holds in it, but nothing lies on it to plough or leave a track in. `flat` is the upward part
