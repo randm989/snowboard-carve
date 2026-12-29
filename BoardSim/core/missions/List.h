@@ -43,7 +43,7 @@ inline Mission hotSoup() {
     m.goal = "Get the soup down without falling.";
     m.after = "Still hot! Tell Ana we owe her.";
     m.lost = "The soup's in the snow.";
-    m.course = CourseId::Ricochet;
+    m.course = CourseId::Gully;
     m.falls = 0; m.fragile = "soup";
     return m;
 }

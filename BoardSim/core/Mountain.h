@@ -1820,8 +1820,8 @@ inline void Mountain::carveRuns() {
 // that no place is left far from all of them. With the groomed runs and the levels, the game has fifty runs.
 namespace kept {
 inline constexpr const char* lines[] = {
-    "The Creek", "Old Growth", "Needle Thread", "The Trapline",                  // the valley
-    "Cathedral", "Slipstream",                                                   // the giants
+    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline",  // the valley
+    "Cathedral",                                                                 // the giants
     "Big Empty", "Skyline", "The Narrows",                                       // the bowl
     "Cinder Way", "Backburn",                                                    // the Burn
     "Paperbark", "The Cradle", "Hopscotch",                                      // the Birches
