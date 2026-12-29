@@ -97,6 +97,8 @@ ARiderPawn::ARiderPawn()
 	Figure->SetupAttachment(RootComponent);
 	Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Figure->SetBoundsScale(8.0f); // a fall past a tree can carry the rider 6 m from the board's place
+	Figure->SetRenderCustomDepth(true); // this is how M_Ink knows whom to let stand out. The stone and its stand are 1 and 2
+	Figure->SetCustomDepthStencilValue(3);
 	Figure->AddTickPrerequisiteActor(this); // drawn after this frame's pose is set: otherwise the body is a frame behind the camera and what it holds
 
 	Sound = CreateDefaultSubobject<URideSoundPlayer>(TEXT("Sound"));
@@ -1677,6 +1679,7 @@ void ARiderPawn::Pose(double DeltaSeconds, double Blend)
 	Sound->Speak(Course->GetRiders()->GetVoices(), Ui.paused());
 	MoveCamera(Position, DeltaSeconds);
 	Course->Follow(Camera->GetComponentLocation());
+	Course->GetScenery()->ShowRider(Position + FVector(0.0, 0.0, 80.0), State.fall != board::Fall::None ? 800.0 : 220.0, Ui.trials().on[board::Trials::Look]); // a fall can carry the body off
 	Course->OpenGates(Sim.s);
 	if (!Shoot) // the glow over places to find is for whoever plays
 	{

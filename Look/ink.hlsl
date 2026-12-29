@@ -1,5 +1,6 @@
 // Turns the finished picture into ink on warm paper. The browser page and Unreal compile this same
-// text; each defines TEX, NOISE(uv), SCENE(uv) (display colour) and DEPTH(uv) (metres) first.
+// text; each defines TEX, NOISE(uv), SCENE(uv) (display colour), DEPTH(uv) (metres) and HERO(uv) (1 where the player's
+// rider is what shows, else 0) first.
 // Anything dark becomes ink, pale snow becomes bare paper, white becomes white paint, and only a strong
 // colour survives: the red scarf, and the dyes in BoardSim/core/Scarves.h that friends wear. sky.hlsl goes above this text and paints whatever is SKY_FROM
 // metres away or more.
@@ -48,8 +49,10 @@ float Beckoning(TEX, float3 dir, float away, float4 place, float seconds)
 
 // dir is the way this pixel looks and toSun points at the painted sun, as in sky.hlsl. mist, wash and night: 0 to 1.
 // mist below 0 is air so clear that ink stays dark far away, for land that folds over the rider.
+// fresh: 1 for the paler distance, the tinted washes and the rider who stands out, 0 for how it was before (core/Trials.h).
+// close: 1 where the player's rider may be in this pixel or beside it, 0 where there is no need to look.
 // ahead: the way the camera points. place: as in Beckoning. beckon: how strongly it calls, 0 to 1.
-float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float turned, float fall, float3 ahead, float4 place, float beckon)
+float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun, float mist, float wash, float night, float turned, float fall, float3 ahead, float4 place, float beckon, float fresh, float close)
 {
 	float2 at = float2(uv.x * pixel.y / pixel.x, uv.y);
 	float air = mist;
@@ -73,6 +76,20 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	float4 around = float4(DEPTH(p + dx), DEPTH(p - dx), DEPTH(p + dy), DEPTH(p - dy));
 	float bend = max(abs(around.x + around.y - 2.0 * depth), abs(around.z + around.w - 2.0 * depth)) / max(depth, 0.5);
 	float outline = smoothstep(0.02, 0.07, bend / (1.0 + depth * 0.03));
+
+	// The player's rider is the blackest thing in the picture, but for cloth with a dye in it and the snow flying in front.
+	// Whatever dark stands right behind them leaves a gap of bare paper, which on open snow is not seen.
+	float hero = 0.0, gap = 0.0;
+	[branch] if (fresh * close > 0.0)
+	{
+		hero = HERO(p);
+		float wide = 2.2 + 3.6 * NOISE(at * 5.0 + 0.3).r;
+		float round_ = 0.0;
+		for (float i = 0.0; i < 8.0; i += 1.0) { round_ += HERO(p + float2(cos(i * 0.785398), sin(i * 0.785398)) * wide * step1); }
+		gap = (1.0 - hero) * step(0.5, round_) * step(round_, 6.5); // with them on nearly every side it is a crack in the figure, not its rim
+		float dull = 1.0 - smoothstep(0.25, 0.45, 1.0 - min(c.r, min(c.g, c.b)) / max(max(c.r, max(c.g, c.b)), 0.01));
+		c *= 1.0 - 0.38 * fresh * hero * dull * smoothstep(0.62, 0.42, Lum(c));
+	}
 
 	// Tone: solid ink, then a wash whose edge creeps into the paper.
 	float light = Lum(c);
@@ -105,6 +122,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	if (gone > 0.0)
 	{
 		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds, turned, fall);
+		far_.x *= 1.0 - 0.5 * fresh; // or the mountains are as dark as what the rider goes past
 		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
 		shine.a *= gone;
 		ink = sky ? max(ink, far_.x) : lerp(ink, far_.x, gone);
@@ -134,6 +152,11 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	paper = lerp(paper, shine.rgb, shine.a);
 	// Ink is black in the lines and the deepest folds, and thins to a warm charcoal on whatever turns to the light.
 	float3 black = lerp(float3(0.085, 0.078, 0.074), float3(0.250, 0.232, 0.216), smoothstep(0.02, 0.26, light + 0.10 * (blot - 0.5) + 0.05 * (grain - 0.5)) * (1.0 - 0.8 * outline));
+	// Thin washes and the distance are cool against the warm paper, blue by day and plum in the evening. Solid ink stays black.
+	float thin = sky ? 1.0 : max(smoothstep(0.30, 0.62, light) * (1.0 - outline) * (1.0 - hero), 0.75 * (1.0 - haze));
+	float late = smoothstep(0.30, 0.50, wash) * (1.0 - mist);
+	black = lerp(black, lerp(float3(0.140, 0.220, 0.350), float3(0.270, 0.165, 0.270), late), 0.80 * fresh * thin);
+	ink *= 1.0 - 0.92 * fresh * gap;
 	float3 result = lerp(paper, black, ink);
 
 	// The scarf keeps its colour, with ink in its folds.
