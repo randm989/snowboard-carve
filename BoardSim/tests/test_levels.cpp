@@ -161,6 +161,37 @@ static Across across(const Course& c, const Feature& f, double turn) {
     }
     return most;
 }
+// Slipping off the side with the stick held, so that an end of the board comes back against the metal: how many crash into it.
+static int slipsInto(const Course& c, const Feature& f, int& tries) {
+    int crashes = 0;
+    for (double off : {0.0, 0.2, 0.4}) for (double way : {-1.0, 1.0}) for (double turn : {-1.0, -0.5, 0.5, 1.0}) for (double speed : {5.0, 7.0, 9.0}) {
+        const double x = f.x0 + 0.6, y = (f.y0 + f.y1) / 2 + way * off;
+        BoardSim b;
+        b.reset({x, y, c.hill(x, y) + f.height}, onPlane({1, 0, 0}, c.sample(x, y).normal), speed * ridePace);
+        b.s.airborne = true;
+        for (double t = 0; t < 2 && b.s.fall == Fall::None && b.s.pos.x < f.x1; t += DT) {
+            Input in;
+            in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+            in.twist = turn;
+            b.step(in, c.beneath(b.s), c, DT);
+        }
+        crashes += b.s.fall == Fall::Collided;
+        ++tries;
+    }
+    return crashes;
+}
+// Straight at the middle of something from beside it.
+static Fall into(const Course& c, const Feature& f, double speed) {
+    const double x = (f.x0 + f.x1) / 2, y = f.y0 - 2;
+    BoardSim b;
+    b.reset(c.sample(x, y).point, onPlane({0, 1, 0}, c.sample(x, y).normal), speed * ridePace);
+    for (double t = 0; t < 1.5 && b.s.fall == Fall::None && b.s.pos.y < f.y1; t += DT) {
+        Input in;
+        in.lean = std::max(-1.0, std::min(1.0, b.s.balancedLean * b.s.travel / 0.9));
+        b.step(in, c.beneath(b.s), c, DT);
+    }
+    return b.s.fall;
+}
 static int rails() {
     int bad = 0;
     for (CourseId id : {CourseId::Park, CourseId::BigPark}) {
@@ -179,6 +210,19 @@ static int rails() {
             const bool ok = held.out > 0.3 && held.under < 0.08;
             std::printf("%s  turned across the %s at %.0f m: carried until %.2f m past its edge, the board at most %.0f cm into it\n", ok ? "pass" : "FAIL", f.kind == Feature::Box ? "box" : "rail", f.x0, held.out, 100 * held.under);
             bad += !ok;
+        }
+        for (const Feature& f : c.features) if (f.kind == Feature::Rail && f.bar > 0.5) {
+            int tries = 0;
+            const int crashes = slipsInto(c, f, tries);
+            const Fall straight = into(c, f, 7);
+            const bool ok = crashes == 0 && straight == Fall::Collided;
+            std::printf("%s  slipping off the rail at %.0f m, %d of %d crash into its side; straight into it is a fall (%s)\n", ok ? "pass" : "FAIL", f.x0, crashes, tries, falls[int(straight)]);
+            bad += !ok;
+        }
+        for (const Feature& f : c.features) if (f.kind == Feature::Trunk) {
+            const Fall straight = into(c, f, 7);
+            if (straight != Fall::Collided) { ++bad; std::printf("FAIL  straight into the tree at %.0f, %.0f m: %s\n", f.x0, f.y0, falls[int(straight)]); }
+            break;
         }
         if (count < 2) { ++bad; std::printf("FAIL  %d rails\n", count); }
     }

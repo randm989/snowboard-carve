@@ -1119,8 +1119,8 @@ private:
         s.vel = s.vel * -0.15;
     }
 
-    // Meets a wall up to `reach` away in one direction. What it was doing toward the wall is
-    // stopped, and what it was doing along the wall carries on.
+    // Meets a wall up to `reach` away in one direction. What it was doing toward the wall is stopped, and hurts by how fast
+    // that was. What it was doing along the wall carries on.
     template <class Hill> void meet(const Hill& hill, const Ground& g, const Vec3& way, double reach) {
         const double toward = dot(s.vel, way);
         const auto rise = [&](double r) {  // above the board, were the snow to carry on as it is here
@@ -1132,9 +1132,18 @@ private:
         for (double r = stride; r < reach + stride; r += stride) {
             const double now = rise(std::min(r, reach));
             if (now > tune.stepHeight && now - before > tune.stepHeight) {
-                bump(toward);
-                s.pos = s.pos - way * (reach - std::max(0.0, r - stride));
-                s.vel = s.vel - way * (1.15 * toward);
+                // Which way its side faces, from where round that spot it is open. Along the side of a rail the board only brushes it.
+                const Vec3 at = s.pos + way * std::min(r, reach), aside = cross(g.normal, way);
+                Vec3 away = way * -0.01;
+                for (int i = 0; i < 16; ++i) {
+                    const Vec3 to = way * std::cos(i * 0.3927) + aside * std::sin(i * 0.3927);
+                    if (hill.rise(at + to * 0.2, g.normal) + g.rut < tune.stepHeight) away = away + to;
+                }
+                away = away * (1 / length(away));
+                const double into = -dot(s.vel, away), deep = reach - std::max(0.0, r - stride);
+                if (into > 0) bump(into);
+                s.pos = s.pos + away * (deep * std::max(0.0, -dot(way, away)));
+                s.vel = s.vel + away * (1.15 * std::max(0.0, into));
                 return;
             }
             before = now;

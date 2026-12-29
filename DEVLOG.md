@@ -737,6 +737,8 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 **What went wrong.** The scripted riders fell more at first. They looked only at what was under the middle of the board, so they set an edge while the nose was still on metal, and an edge on metal slides out at once.
 
+The first try in the real game found another one. A rider who slipped off a rail with the stick still held brought the nose back against its side, and that counted as a crash at full speed. Of 5,760 scripted slips, 675 ended that way. Now a touch hurts by how fast the board moves toward the side, not by how fast it runs along it, and 24 are left.
+
 ## The crossed park grows (28 December, evening)
 
 **What.** The designer called the new park great and wanted it longer and more winding, with quarter pipes, spine jumps and transfers. It went from 1.2 to 2.8 km, about two and a half minutes. The three stages stayed, and after them the run winds past three quarter pipes, two rows of rails and boxes, two spine jumps to cross from side to side, and a fourth stage whose medium jump has a long left side to land on. Quarter pipes, spine jumps and long-sided jumps are new shapes that any level file can use.
