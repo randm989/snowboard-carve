@@ -43,7 +43,7 @@ public:
 	/** How much work goes into shadows: one of board::lightLevels. A change stops the game for a moment. */
 	void SetLevel(int32 Number);
 	/** Darkens a rider standing in a shadow from the shade map. At is in metres. */
-	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const;
+	void ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf, int32 Deck = 0) const;
 	/** Lets an unfound place on the open mountain draw the eye. Call once a frame. */
 	void DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds);
 

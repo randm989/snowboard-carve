@@ -31,7 +31,7 @@ static_assert(int(Person::Beanie) - int(Person::Helmet) == int(Outfit::Beanie) &
 class FigurePainter {
 public:
     FigurePainter(board::Shape& mesh_, const Animator& animator, const board::State& s, const Outfit& outfit, int detail_, double sink)
-        : mesh(mesh_), o(outfit), pose(animator.pose), afoot(animator.afoot), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
+        : mesh(mesh_), o(outfit), pose(animator.pose), afoot(animator.afoot), rides(s.board), detail(detail_ < 0 ? 0 : detail_ > 2 ? 2 : detail_), fine(detail_ > 2),
           hung(animator.scarf), origin(s.pos - s.up * sink), ahead(s.heading * outfit.tall), right(cross(s.up, s.heading) * outfit.tall), up(s.up * outfit.tall), used(mesh_.vertices.size()) {}
 
     void draw() {
@@ -80,6 +80,7 @@ private:
     const Outfit& o;
     const std::array<BonePose, BoneCount>& pose;
     const bool afoot;  // without a board
+    const int rides;   // which of Boards.h
     const int detail;
     const bool fine;  // so close that a model shows all it has
     const bool hung;  // the ends of the scarf move
@@ -92,6 +93,8 @@ private:
     Vec3 turned(const Vec3& v) const { return ahead * v.x + right * v.y + up * v.z; }
     Vec3 world(const Vec3& p) const { return origin + turned(p); }
     Vec3 carried(Bone b, const Vec3& p) const { return pose[size_t(b)].pos + pose[size_t(b)].turn * (p - bones[b].rest); }
+    // The same for a part of the board, which can be longer and wider than the first one.
+    Vec3 laid(Bone b, const Vec3& p, const Vec3& size) const { const Vec3 out = p - bones[b].rest; return pose[size_t(b)].pos + pose[size_t(b)].turn * Vec3{out.x * size.x, out.y * size.y, out.z}; }
     static Vec3 normal(const Vec3& v) { return v * (1 / std::sqrt(dot(v, v) + 1e-18)); }
 
     void corner(const Vec3& p, const Vec3& n, double tone) {
@@ -243,8 +246,10 @@ private:
         static constexpr Station half[] = {{0, 0.127, 0.016, 1}, {0.34, 0.134, 0.010, 2}, {0.57, 0.149, 0, 0},
                                            {0.65, 0.146, 0.014, 2}, {0.71, 0.124, 0.044, 1}, {0.755, 0.074, 0.080, 2}, {0.775, 0.022, 0.098, 0}};
         constexpr int all = int(sizeof(half) / sizeof(half[0]));
+        const board::Vec3 size{board::Boards::size(rides).along, board::Boards::size(rides).across, 1};
         const double thick = detail == 2 ? 0.014 : 0.02;
         Vec3 left[2 * all], rightSide[2 * all], over[2 * all];
+        double out[2 * all];
         int n = 0;
         for (int i = 1 - all; i < all; ++i) {
             const Station& s = half[i < 0 ? -i : i];
@@ -252,16 +257,28 @@ private:
             const double x = i < 0 ? -s.x : s.x, bent = std::min(1.0, std::max(0.0, (s.x - 0.32) / 0.2));
             const Bone tip = i < 0 ? BoardTail : BoardNose;
             const double wide = detail == 0 && s.x > 0.6 ? 0.07 : s.wide;
-            const auto at = [&](double y) { const Vec3 p{x, y, s.z}; return world(carried(Board, p) * (1 - bent) + carried(tip, p) * bent); };
+            const auto at = [&](double y) { const Vec3 p{x, y, s.z}; return world(laid(Board, p, size) * (1 - bent) + laid(tip, p, size) * bent); };
             left[n] = at(-wide); rightSide[n] = at(wide);
+            out[n] = s.x;
             over[n] = turned(pose[size_t(bent > 0.5 ? tip : Board)].turn * Vec3{0, 0, thick});
             ++n;
         }
-        const double top = o.boardTone, base = against(top, 0.12, 0.42);
+        // As Look/decks.hlsl paints them, but broader: soft is pale with dark ends, stiff dark with a stripe, wide dark between pale ends.
+        constexpr double dark = 0.05, pale = 0.74;
         for (int i = 0; i + 1 < n; ++i) {
             const Vec3 a = left[i], b = rightSide[i], c = left[i + 1], d = rightSide[i + 1], t = over[i], w = over[i + 1], across = b - a + d - c;
+            const double end = std::max(out[i], out[i + 1]);
+            const double top = rides == board::Boards::AllMountain ? o.boardTone : dark;
+            const double base = against(top, 0.12, 0.42);
             flat(a + t, b + t, c + w, t, top); flat(b + t, d + w, c + w, t, top);
             flat(a, b, c, t * -1, base); flat(b, d, c, t * -1, base);
+            // Dark all round, or a pale one would be lost on the snow.
+            const double bare = rides == board::Boards::Stiff ? 0.15 : rides == board::Boards::Wide ? (end > 0.6 ? 0.42 : 0) : rides == board::Boards::Soft ? (end > 0.72 && detail ? 0 : 0.42) : 0;
+            if (bare > 0) {
+                const auto lies = [&](const Vec3& from, const Vec3& to, double share, const Vec3& high) { return from * (1 - share) + to * share + high * 1.15; };
+                const Vec3 e = lies(a, b, 0.5 - bare, t), f = lies(a, b, 0.5 + bare, t), g = lies(c, d, 0.5 - bare, w), h = lies(c, d, 0.5 + bare, w);
+                flat(e, f, g, t, pale); flat(f, h, g, t, pale);
+            }
             if (detail < 2) continue;
             flat(a, c, a + t, across * -1, top); flat(c, c + w, a + t, across * -1, top);
             flat(b, d, b + t, across, top); flat(d, d + w, b + t, across, top);

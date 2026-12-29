@@ -397,7 +397,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 - **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
-- **With friends** everybody rides their own. The others can't see which it is: neither the board that is drawn nor its messages say so yet.
+- **How each looks:** `State::board` says which one it is, set by `Trials::apply`. It goes along in films, in the moments of `core/Replay.h` (two bits, so four boards; a fifth needs another place) and so to friends and ghosts. `Look/decks.hlsl` paints the top and the base for both hosts, by where a point is on the rest pose, and leaves the all-mountain as the model is painted. `Boards::size` makes the model as wide and long as its base says, by stretching its three bones (`Animator::stretch`). `core/BoardFlex.h` bends a soft one more. Riders seen from afar get a simpler version of the same paint in `core/RiderFigure.h`, and so does the picture in the menu.
 - `Trials::apply` calls `fit` after the switches, before each step. A scripted rider has to be told the board's edge in `PilotOptions::sidecut`.
 
 ## Browser page
