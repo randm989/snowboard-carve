@@ -264,6 +264,15 @@ def shaded(owner):
     return across
 
 
+def waved(owner):
+    """How much of a wave's near side the snow is, on a hill that turns into a sea."""
+    spot = node(owner, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+    across = node(owner, "VertexInterpolator")
+    edit.connect_material_expressions(shader(owner, FOLD + "return Folds.w > 0.0 ? K.FoldSea(Spot.x / 100.0, K.Folded(Spot / 100.0, normalize(Up), 1.0, Folds.y), Folds.z, Folds.w) : 0.0;", F1,
+                                             Spot=spot, Up=node(owner, "VertexNormalWS"), Folds=(node(owner, "CollectionParameter", collection=shared, parameter_name="Folds"), "")), "", across, "")
+    return across
+
+
 # ---------- snow: SnowValue as its colour, lit by the sun for shadows. Vertex colour red is ice, green marks a shape standing on the hill, blue is snow packed by riders.
 snow = material("M_Snow", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True)
 where = node(snow, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
@@ -304,6 +313,7 @@ float direct = max(0.0, dot(up, Sun)), lit = direct + Shade;
 float low = K.LowSun(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, normalize(Sun), Steps);
 float open = K.StandingLight(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, float4(StandingFrom.xy, StandingScale.xy));
 float value = K.SnowValue(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, Where.xy / 100.0, up, Centre.xy, Ice, normalize(Sun), Seconds, OldTracks, High, Board.xy);
+value = K.Swell(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, Sea);
 if (OldTracks < 0.5) // the open mountain, whose groomed runs the snowcats comb
 {
 	value = K.Corduroy(Noise, NoiseSampler, Track, TrackSampler, Standing, StandingSampler, Bristles, BristlesSampler, value, Where.xy / 100.0, float4(Across.x + Across.y, Share.x, Along.x, Share.y), Evening.xy, distance(Where.xy / 100.0, Centre.xy));
@@ -321,7 +331,7 @@ float lamp = max(K.Lamplight(Where.xy / 100.0, Lamp0), max(K.Lamplight(Where.xy 
 return float3(sunny, (dimmed - sunny) * Shade + max(0.0, clean * 1.18 - paint * lit) * lamp, lamp);
 """
 value = shader(snow, SNOW, F3, Noise=grain, Track=track, Standing=standing, Bristles=strokes, Where=where, StandingFrom=node(snow, "VectorParameter", parameter_name="StandingFrom"),
-               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0), High=node(snow, "ScalarParameter", parameter_name="High", default_value=0.0),
+               StandingScale=node(snow, "VectorParameter", parameter_name="StandingScale"), Up=node(snow, "VertexNormalWS"), Sea=waved(snow), Centre=centre, Board=node(snow, "VectorParameter", parameter_name="Board"), Ice=(colour, "R"), Worn=(colour, "B"), Seconds=node(snow, "Time"), OldTracks=node(snow, "ScalarParameter", parameter_name="OldTracks", default_value=1.0), High=node(snow, "ScalarParameter", parameter_name="High", default_value=0.0),
                Sun=node(snow, "VectorParameter", parameter_name="Sun"), Shade=node(snow, "ScalarParameter", parameter_name="Shade", default_value=0.5),
                Across=node(snow, "TextureCoordinate", coordinate_index=0), Share=node(snow, "TextureCoordinate", coordinate_index=1), Along=node(snow, "TextureCoordinate", coordinate_index=2), # as in GroomedBeds.h
                Evening=node(snow, "VectorParameter", parameter_name="Evening"), **{f"Lamp{i}": (node(snow, "VectorParameter", parameter_name=f"Lamp{i}"), "RGBA") for i in range(3)},
