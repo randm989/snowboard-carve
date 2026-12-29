@@ -1655,6 +1655,7 @@ private:
     void drawMission(const board::MissionView& m) {
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
+        if (m.air) { strip(m.air > 1 ? "That's it. Let go before you land." : "Grab your board: hold [" + handKey(false) + "] or [" + handKey(true) + "].", w / 2, 66, 26, w - 80, 1); return; }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);

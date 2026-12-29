@@ -31,6 +31,7 @@ struct MissionView {
     const Mission* mission = nullptr;
     std::string status;    // the numbers that matter now, in one short line
     std::string warning;   // what is about to go wrong, or empty
+    int air = 0;           // over the first gap, when time nearly stops: 1 until they take hold of the board and 2 while they have it
     std::string result;    // afterwards, how it went
     Setback setback = Setback::None;
     int stars = 0;         // 1..3 once passed
@@ -95,10 +96,13 @@ public:
     enum Stage { Chair, Hill, Foot, Found, Onward };  // on the way up, riding, and everybody together at the bottom. Then stopped halfway at what they found, and riding on from there
     // How fast the player's own time goes. The host steps the player, their snow and their body by this much of each step, and
     // everything else by all of it. Before the player's step it calls prepare().
-    double slow() const { return holds() ? 0.002 : teaching() ? school.slow() : 1; }
+    double slow() const { return holds() ? 0.002 : teaching() ? school.slow() : floats_; }
     // The same for the player's body, which goes on breathing while they stand and watch.
     double body() const { return holds() ? 1 : slow(); }
     void prepare(Tuning& tune, State& s) {
+        reaches_ = tune.handHolds > 0;
+        tune.handTime = Tuning{}.handTime * floats_;  // hands as quick as ever
+        if (floats_ < 0.9 && s.fall == Fall::None) s.grace = 1;
         if (stage_ == Found && view_.active) {  // on their feet, wherever the scene has them
             const double load = s.load;
             s = {};
@@ -264,6 +268,7 @@ public:
         course.ahead = -1e9;
         trip_ = 0; due_ = 0; glow_ = 0; tripped_.assign(mission_.omens.trips.size(), 0); lights_.clear();
         view_.odd.assign(mission_.odd.size(), -1.0);
+        floats_ = 1; hovers_ = held_ = 0; grabbed_ = false;
         if (omens()) { snaps_ = int(course.snaps().size()); lightUp(course); }
         push_ = gap_ = 0; rests_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
@@ -342,6 +347,7 @@ public:
         down_ = fell;
         remember(s, riders);
         if (mission_.school) { teach(s, riders, dt); return; }
+        hover(s, course, dt);
         if (mission_.outing) { stroll(s, riders, course, dt); return; }
         drive(s, riders);
         if (mission_.fragile) spill(s, dt);
@@ -414,6 +420,24 @@ private:
     static constexpr double heave = 0.34, heaves = 1.7;               // s that the snow takes to rise, and until it lies still
     std::shared_ptr<Pilot> hands_;         // the player's, there
     bool trips_ = false;
+    // The first jump over a gap. Time nearly stops halfway, until the player has hold of the board or a few seconds have gone.
+    static constexpr double floating = 0.05, holding = 0.9, waits = 7;
+    double floats_ = 1, hovers_ = 0, held_ = 0;
+    bool reaches_ = false, grabbed_ = false;
+    void hover(const State& s, const Course& course, double dt) {
+        view_.air = 0;
+        const bool over = mission_.grabs && reaches_ && !grabbed_ && s.airborne && s.airTime > 0.12 && s.fall == Fall::None && !course.notches().empty()
+            && s.pos.x > course.notches()[0].x - 0.5 && s.pos.x < course.notches()[0].x + 25;
+        if (over) {
+            hovers_ += dt;
+            if (std::max(s.handLeft, s.handRight) > 0.6) held_ += dt; else held_ = 0;
+            view_.air = held_ > 0 ? 2 : 1;
+            if (held_ > holding || hovers_ > waits) grabbed_ = true;
+        } else hovers_ = held_ = 0;
+        const double to = over && !grabbed_ ? floating : 1;
+        floats_ += std::max(-6 * dt, std::min(1.6 * dt, to - floats_));
+        if (!s.airborne) floats_ = 1;
+    }
     double heaved_ = -1;                   // s since the snow moved, or -1
     Vec3 mate_at_;                         // the other one
     int stop_ = 0, far_ = 0;               // the next place to wait at, and how far down the player is
@@ -529,7 +553,7 @@ private:
             const Riders::Person* p = riders.person(ids_[size_t(trips[n].who)]);
             const double v = length(s.vel), gap = p ? p->sim.s.pos.x - s.pos.x : 0, patient = part((due_ - 10) / 8);
             const bool rides = p && p->doing == Riders::Doing::Ride && p->sim.s.fall == Fall::None && !p->sim.s.airborne && length(p->sim.s.vel) > 3;
-            const bool seen = gap > std::max(13.0, 1.4 * v) && gap < 42 + 30 * patient && s.fall == Fall::None && v > 2;
+            const bool seen = gap > std::max(16.0, 1.4 * v) && gap < 42 + 30 * patient && s.fall == Fall::None && v > 2;
             if (longest && p && gap < 6 && v > 4 && int((due_ + 5) / 6.5) != int((due_ - dt + 5) / 6.5)) riders.catchUp(p->id, s.pos.x + 62, 0.9 * v);  // nobody keeps ahead of somebody that quick, so they turn out to be there, round the next bend
             const Vec3 at = p ? p->sim.s.pos + p->sim.s.vel * 0.30 : Vec3{};
             if (rides && seen && std::fabs(at.y - course.trackCentre(at.x)) < course.trackHalf(at.x) - 0.5) {
@@ -1257,7 +1281,7 @@ private:
         view_.people.clear();
         for (size_t i = 0; i < ids_.size(); ++i) {
             const Riders::Person* p = riders.person(ids_[i]);
-            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && (!m.cast[i].secret || (view_.passed && !staged())), p ? p->sim.s.pos : (m.outing || chased()) && stage_ == Foot ? mate_at_ : Vec3{}, p ? p->sim.s.vel : Vec3{}});
+            view_.people.push_back({m.cast[i].name, m.cast[i].scarf, p ? p->sim.s.pos + p->sim.s.up * 1.9 : Vec3{}, p && stage_ != Chair && (!m.cast[i].secret || (view_.passed && !staged())), p ? p->sim.s.pos : (m.outing || chased()) && stage_ == Foot ? mate_at_ : Vec3{}, p ? p->sim.s.vel : Vec3{}});
         }
         for (const Extra& e : extras_) if (const Riders::Person* p = riders.person(e.id)) view_.people.push_back({e.name, e.scarf, p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit ? 1.3 : 1.9), false, p->sim.s.pos, {}});
     }

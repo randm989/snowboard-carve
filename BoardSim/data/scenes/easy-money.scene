@@ -32,10 +32,13 @@ move over=7 around=140 away=8.5
 title Easy Money
 wait 4
 shot on=Rook around=15 up=2 away=3.6 y=0.05
+pose Rook is=points look=rider
 Rook (grin): One long blue, all the way to the parking lot. Then we get paid.
 shot on=Isa around=-15 up=2 away=3.6 y=0.05
+pose Isa is=stands look=rider
 Isa (happy): Last one down rides in the back of the truck.
 shot on=Bram around=15 up=2 away=3.6 y=0.05
+pose Bram is=crossed look=Isa
 Bram: There isn't a truck yet.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 pose Rook is=points look=rider
@@ -55,7 +58,7 @@ scene during at=205
 Pip: Is a truck a lot more than a snowboard?
 Isa: A little more, Pip.
 
-scene during at=325
+scene during at=430
 Rook: New boots, too. New everything.
 Bram: What about rent?
 Rook (grin): New rent.
