@@ -71,8 +71,8 @@ int main() {
                 right = right && std::abs(light[5] - 63) <= 1 && light[60] == 235 && std::abs(color[4] - 102) <= 1 && color[5] == 240 && color[60] == 128 && color[61] == 128;
             }
         CHECK(right, "red and white come out as Rec. 709 says, from all four kinds of pixel, also made smaller");
-        const Size same = sizeFor(1600, 900), odd = sizeFor(1601, 901), large = sizeFor(3840, 2160), half = sizeFor(800, 900);
-        CHECK(same.width == 1600 && same.height == 900 && odd.width == 1600 && odd.height == 900 && large.width == 1920 && large.height == 1080 && half.width == 800, "sizes of the video");
+        const Size same = sizeFor(1600, 900), odd = sizeFor(1601, 901), large = sizeFor(3840, 2160), half = sizeFor(800, 900), full = sizeFor(1920, 1200), sharp = sizeFor(2880, 1800);
+        CHECK(same.width == 1600 && same.height == 900 && odd.width == 1600 && odd.height == 900 && large.width == 1920 && large.height == 1080 && half.width == 800 && full.width == 1920 && full.height == 1200 && sharp.width == 1440 && sharp.height == 900, "sizes of the video");
         std::vector<uint8_t> from(1600 * 900 * 4, 90), to(1600 * 900 * 3 / 2);
         Painter painter;
         const auto began = std::chrono::steady_clock::now();

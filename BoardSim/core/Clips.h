@@ -96,11 +96,13 @@ inline std::vector<int16_t> stereo(const float* samples, int frames, int channel
 enum class Pixels { Bgra8, Rgba8, Rgb10, Bgr10 };  // the first one named is in the lowest bits
 struct Shot { const uint8_t* data = nullptr; int pitch = 0, width = 0, height = 0; Pixels pixels = Pixels::Bgra8; Time time = 0; };  // pitch: bytes from one row to the next
 
-// The size of the video for a window: the same up to 1920 x 1080 or as many pixels in another shape, and even, as videos have to be.
+// The size of the video for a window: the same up to 1920 x 1200 or as many pixels in another shape. A larger one is
+// made smaller by a whole number, which is quick enough to do 60 times a second. Even, as videos have to be.
 struct Size { int width = 0, height = 0; };
 inline Size sizeFor(int width, int height) {
-    const double k = std::min(1.0, std::sqrt(1920.0 * 1080.0 / std::max(1.0, double(width) * height)));
-    return {int(width * k) / 2 * 2, int(height * k) / 2 * 2};
+    int by = 1;
+    while (double(width) * height > 1920.0 * 1200.0 * by * by) ++by;
+    return {width / by / 2 * 2, height / by / 2 * 2};
 }
 
 // Into NV12: how bright each pixel is, then the colour of every two by two. Rec. 709, 16 to 235.
@@ -142,25 +144,25 @@ private:
     }
     void read(const Shot& s, Size to, int y, Row& row) {
         const auto line = [&](int at) { return reinterpret_cast<const uint32_t*>(s.data + size_t(at) * size_t(s.pitch)); };
-        if (s.width - to.width < 2 && s.height - to.height < 2) { unpack(line(y), to.width, s.pixels, row); return; }  // an odd last row or column is left out
-        // Smaller: each pixel is the mean of those it covers.
-        const int top = int(int64_t(y) * s.height / to.height), bottom = std::max(top + 1, int(int64_t(y + 1) * s.height / to.height));
+        const int by = std::max(1, s.width / to.width);  // an odd last row or column is left out
+        if (by == 1) { unpack(line(y), to.width, s.pixels, row); return; }
+        // Smaller: each pixel is the mean of a square of them.
+        const uint32_t share = 65536u / uint32_t(by * by);
         for (auto& c : wide_) c.resize(size_t(s.width));
-        for (auto& c : sum_) c.assign(size_t(s.width), 0);
-        for (int from = top; from < bottom; ++from) {
-            unpack(line(from), s.width, s.pixels, wide_);
-            for (int c = 0; c < 3; ++c) for (int x = 0; x < s.width; ++x) sum_[c][size_t(x)] += wide_[c][size_t(x)];
-        }
-        for (int c = 0; c < 3; ++c)
-            for (int x = 0; x < to.width; ++x) {
-                const int left = int(int64_t(x) * s.width / to.width), right = std::max(left + 1, int(int64_t(x + 1) * s.width / to.width));
-                int32_t all = 0;
-                for (int from = left; from < right; ++from) all += sum_[c][size_t(from)];
-                row[c][size_t(x)] = uint16_t(all / ((right - left) * (bottom - top)));
+        for (auto& c : sum_) c.assign(size_t(to.width), 0);
+        for (int from = 0; from < by; ++from) {
+            unpack(line(y * by + from), to.width * by, s.pixels, wide_);
+            for (int c = 0; c < 3; ++c) {
+                const uint16_t* in = wide_[c].data();
+                uint32_t* sum = sum_[c].data();
+                if (by == 2) for (int x = 0; x < to.width; ++x) sum[x] += uint32_t(in[2 * x] + in[2 * x + 1]);
+                else for (int x = 0; x < to.width; ++x) for (int i = 0; i < by; ++i) sum[x] += in[x * by + i];
             }
+        }
+        for (int c = 0; c < 3; ++c) for (int x = 0; x < to.width; ++x) row[c][size_t(x)] = uint16_t((sum_[c][size_t(x)] * share + 32768u) >> 16);
     }
     Row rows_[2], wide_, means_;
-    std::vector<int32_t> sum_[3];
+    std::vector<uint32_t> sum_[3];
 };
 
 // What a player needs to know before the first picture (H.264's SPS and PPS), out of a whole one. Empty if it isn't in there.

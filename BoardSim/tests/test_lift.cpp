@@ -46,7 +46,7 @@ static void whole(const Course& c, const Lift& l, const char* name, bool goofy, 
     const Scenery* scenery = nullptr;
     std::unique_ptr<Scenery> made;
     if (!c.mountain) { made = std::make_unique<Scenery>(c); scenery = made.get(); }
-    for (; seconds < 900 && !top; seconds += dt) {
+    for (; seconds < 1100 && !top; seconds += dt) {
         g.step();
         const State& s = g.sim.s;
         const Vec3 going = (s.pos - was) * (1 / dt);

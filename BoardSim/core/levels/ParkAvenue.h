@@ -38,7 +38,7 @@ inline Layout parkAvenue() {
     // Ravines, and the jumps over them. `s` is where the hill falls away.
     struct Over { double s, run, high, deck, landing, width, ahead, gap; };
     const Over overs[] = {{1950, 15, 3.1, 11, 32, 11, 9.1, 5}, {2200, 15, 3.4, 14, 34, 11, 6, 6}, {2450, 15, 4.2, 16, 42, 12, 5, 7}};
-    std::vector<Curve::Key> pitch = {{0, 14}, {60, 13}, {110, 11}, {230, 11}, {300, 8.5}, {770, 8.5}, {800, 6}, {850, 6.5}, {876, 9}, {1210, 9}, {1240, 8.5}, {1810, 8.5}};
+    std::vector<Curve::Key> pitch = {{0, 14}, {60, 13}, {110, 11}, {230, 11}, {300, 8.5}, {770, 8.5}, {800, 6}, {850, 6.5}, {880, 9}, {890, 17}, {925, 17}, {942, 9}, {1210, 9}, {1240, 8.5}, {1810, 8.5}};
     for (const Over& o : overs) {
         const double s = o.s;
         for (const Curve::Key& k : {Curve::Key{s - 125, 7}, {s - 105, 14.5}, {s - 30, 14.5}, {s - 16, 11}, {s, 8.1}, {s + 16.4, 34.5}, {s + o.landing + 14, 35}, {s + o.landing + 36, 5}}) pitch.push_back(k);
@@ -53,9 +53,8 @@ inline Layout parkAvenue() {
     for (double x : {105.0, 158.0, 211.0}) l.flowJump(x, 0, 10, {12, 1.7, 0.4, slope(24), 3});
     l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(22), 3});
 
-    // On the left a kicker out of the tunnel (below, after `wander`), on the right one in the open. Then three walls to fly over, from
+    // On the left a tunnel that ends in a lip (below, after `wander`), on the right a kicker in the open. Then three walls to fly over, from
     // one side to the other, each wider on top than the last.
-    l.flowJump(916, -8.5, 8, {10, 1.9, 0.4, slope(24), 3});
     l.flowJump(902, 4, 10, {11, 1.7, 0.4, slope(24), 3});
     for (auto [x, y, deck] : {std::array{968.0, -4.0, 0.6}, {1050.0, 4.0, 1.3}, {1132.0, -4.0, 2.0}}) l.quarters.push_back({x, x + 76, y, 0, 1.8, 38 / 57.29577951308232, deck, 9, 0, 14, 18});
 
@@ -94,6 +93,14 @@ inline Layout parkAvenue() {
                   {3845, "The last ravine", "The big one. Point it straight, or go round on the right."}};
     // Poles along what white snow alone hides.
     for (const Quarter& q : l.quarters) for (double x = q.x0 + 18; x < q.x1 - 10; x += 8) l.poles.push_back({x, q.y});
+    // A close row along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
+    // there two more rows lead in to the jump from further up.
+    for (const Notch& n : l.notches) for (double side : {-1.0, 1.0}) {
+        for (double y = 8.4; y < 17; y += 1.7) l.poles.push_back({n.x - 0.8, side * y});
+        if (n.x > 3900) for (double d = 1; d < 8; ++d) l.poles.push_back({n.x - 0.8 - 5.5 * d, side * (7.6 + 1.25 * d)});
+    }
+    // An arrow where the ridge between the pipes begins.
+    for (double d = 0; d < 5; ++d) for (double side : {-1.0, 1.0}) if (d > 0 || side > 0) l.poles.push_back({3572 + 3 * d, side * 0.7 * d});
     for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
     l.wander(way, 0.8, 1);
     l.tunnel(885, -8);
