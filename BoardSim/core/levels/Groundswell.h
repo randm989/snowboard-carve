@@ -56,7 +56,7 @@ inline Layout groundswell() {
                   {590, "It's getting bigger", "Take it slow and roll over them, or let it run and get some air. "},
                   {915, "The calm", "Breathe out. Long, easy turns between the buoys."},
                   {1070, "Cross sea", "Now they come from both sides. Turn up on each one like a bank."},
-                  {1478, "The big one", "Straight at it, flat base. Go around the side if you don't like the look of it."},
+                  {1478, "The big one", "Straight at it, flat base, but not flat out. Or go around the side."},
                   {1615, "Ashore", "Solid ground. Let it run."}};
     // The big shape: across to the left through the woods, straight down into the waves, and right across the hill in the calm.
     l.wander({{0, 0}, {60, 4}, {130, -26}, {205, -8}, {290, -44}, {375, -56}, {600, -56}, {900, -50}, {1090, 14}, {1480, 14}, {1640, 14}, {1720, 26}}, 0.8);
