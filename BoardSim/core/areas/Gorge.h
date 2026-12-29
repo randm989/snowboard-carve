@@ -266,7 +266,7 @@ struct Gorge : Plain {
         m.channel(p, 19, [&](double off, double i, double floor, double z) {
             const double wall = std::max(0.0, off - 3), up = wall < 9 ? 5.4 * (wall / 9) * (wall / 9) : 5.4 - 0.3 * grow::ease((wall - 9) / 4);
             return z + (floor - 2.0 + up - z) * grow::ease(i / 26) * grow::ease((n - 1 - i) / 26) * grow::ease((19 - off) / 6);
-        }, [](double, double) { return 0.0; });
+        }, [&](double off, double i) { return (0.3 + 0.2 * grow::ease((off - 3) / 3)) * grow::ease((15 - off) / 3) * grow::ease(i / 26) * grow::ease((n - 1 - i) / 26); });
         for (size_t i = 0; i < p.size(); i += 6) m.open({p[i].x, p[i].y, 1, 0, true}, 13);
         m.found("The Long Swing", {p[p.size() / 3].x, p[p.size() / 3].y, 1, 0, true}, 13, Place::Gully, 0.9, 0.5, 14);
     }

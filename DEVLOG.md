@@ -831,3 +831,9 @@ Another run only the campaign uses has a hollow under it. Near its end the snow 
 ## Adding to these notes
 
 When something notable is finished, add a few lines to the chapter it belongs to, or start a new one: what, why, what went wrong, and the commit. Mistakes are the most useful part. This repository is public, so leave out names, accounts, prices, folders on anyone's computer and the places hidden on the mountain.
+
+## Halfpipes that are hard, not soft (29 December)
+
+The designer rode the halfpipes and said the bottom felt like deep snow, with other riders' trails knocking the balance about on the way across. In fact the pipes had no snow of their own. They were dug out of whatever the hill had, so a hard carve left a rut 6 cm deep right where you line up the next wall.
+
+Now every pipe brings its own snow. The bottom is packed so hard that the same carve leaves 2 mm, and the walls are half ice. We tried five amounts of ice with the same scripted riders. Up to about half they crossed from wall to wall and stayed up. At 80 percent they finished barely more than a third of the runs down the twin pipes, and on the hardest ice about one in five.

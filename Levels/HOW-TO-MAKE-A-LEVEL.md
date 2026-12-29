@@ -142,7 +142,7 @@ For all of them `x` is the lip, or where the box or rail begins. The run up is a
 | `quarterPipes` | One curved wall running down the hill, to ride up, turn on and come down again: `[{"from": 300, "to": 366, "off": 13, "side": "right", "height": 3.4, "steep": 52}]`. `side` is the side of the run it stands on, `off` its lip, `steep` its angle there. Also `deck` (how wide it is on top), `lean` (how far it runs across per metre down, -1 to 1), `grow` and `sink` (the metres it takes to rise and to end, 14 and 16). It follows a winding run. Put the next one on the other side, about 90 m on |
 | `spineJumps` | The same with a face on both sides: ride up one, fly over the top and land on the other. `[{"from": 300, "to": 380, "off": -5, "height": 1.8, "steep": 38}]`. Steeper than about 40 degrees, most riders fall on the landing. Leave 8 m of run on both sides |
 | `rockBeds` | Bare rock across the snow, at most 40 m long: `[{"from": 200, "to": 212, "left": -10, "right": 10}]` |
-| `pipes` | A halfpipe: `[{"from": 300, "to": 420, "off": 0, "floor": 3.2, "radius": 6, "steep": 70}]`. `radius` is how high the walls curve, `steep` their angle at the top. `grow` and `sink` are the metres it takes to rise and to end, 25 and 30 |
+| `pipes` | A halfpipe: `[{"from": 300, "to": 420, "off": 0, "floor": 3.2, "radius": 6, "steep": 70}]`. `radius` is how high the walls curve, `steep` their angle at the top. `grow` and `sink` are the metres it takes to rise and to end, 25 and 30. The bottom is packed hard and the walls are half ice, whatever snow the level has |
 
 ### Small things to ride
 
