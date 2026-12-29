@@ -123,19 +123,19 @@ private:
             "beside", "marked", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "heaves", "heaveHalf", "seaFrom", "seaTo", "snaps",
             "poles", "brinks", "notches", "sights", "wild", "islands", "bits", "ways", "arrows", "cuts", "cabin", "remote",
-            "treeless", "traces"};
+            "treeless", "overhead", "traces"};
         static const Layout fresh;
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, traces_] = it;
+                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, traces_);
+                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_);
         };
         using Parts = decltype(all(l));
         static_assert(std::tuple_size_v<Parts> == std::size(names), "a name for each part of Layout, in its order");
