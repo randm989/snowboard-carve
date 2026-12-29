@@ -132,6 +132,7 @@ public:
         layTrails(snow, dt);
         if (!course.cabin.inside) puff(s, snow, dt);  // close to the camera in there, it would hide their face
         rush(s, snow, dt);
+        makeSnow(snow, dt);
         call(dt);
     }
 
@@ -277,7 +278,7 @@ private:
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
-    double rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    double rushWait_ = 0, gunWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
     double random() { seed_ = seed_ * 1664525u + 1013904223u; return double(seed_ >> 8) / 16777216.0; }
@@ -1115,6 +1116,24 @@ private:
         for (rushWait_ += 60 * much * dt; rushWait_ >= 1; rushWait_ -= 1) {
             const Vec3 at = s.pos + Vec3{random(-9, 3), random(-9, 9), random(0.3, 4)};
             snow.sift(at, {s.vel.x * 0.9 + random(6, 13), s.vel.y * 0.9 + random(-2, 2), random(-1, 1.5)}, random(1e-5, 6e-5));
+        }
+    }
+
+    // ---------- snow guns ----------
+    // What blows out of those near enough to be seen at work: fine snow, high over the run and down onto its whale. The nearest two do.
+    void makeSnow(Snow& snow, double dt) {
+        const Sight* on[2] = {};
+        double near[2] = {75, 75};
+        for (const Sight& g : course.sights()) if (g.kind == Sight::Gun) {
+            const double d = g.x < rider_.x - 12 ? 1e9 : std::hypot(g.x - rider_.x, course.acrossAt(g) - rider_.y);
+            if (d < near[0]) { near[1] = near[0]; on[1] = on[0]; near[0] = d; on[0] = &g; }
+            else if (d < near[1]) { near[1] = d; on[1] = &g; }
+        }
+        for (gunWait_ += 70 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
+            const double y = course.acrossAt(*g), c = std::cos(g->yaw), d = std::sin(g->yaw);
+            const Vec3 mouth{g->x + 0.9 * c, y + 0.9 * d, ground(g->x, y) + 3.05};
+            const double out = random(0.2, 9);  // it is a long cloud already, wherever the rider comes upon it
+            snow.sift(mouth + Vec3{c * out + random(-0.1, 0.1) * out, d * out + random(-0.1, 0.1) * out, (0.36 - 0.02 * out) * out + random(-0.09, 0.09) * out}, Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)}, random(1.5e-5, 9e-5));
         }
     }
 

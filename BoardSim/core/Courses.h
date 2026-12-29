@@ -80,7 +80,7 @@ inline constexpr Level levels[] = {
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Blue, true},
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "Narrow, and never straight for long. Every wall throws you at the next thing to jump.", levels_::ricochet, Rating::Blue},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 1},
-    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
+    {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue},
@@ -88,7 +88,7 @@ inline constexpr Level levels[] = {
     {CourseId::Park, "park", "Park", "Flat bases and landings", "Boxes down the left, jumps down the right. Turn on snow, stay flat on metal.", levels_::park, Rating::Park, false, 2},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane is on the left.", levels_::bigParkTwo, Rating::Park},
     {CourseId::ParkAvenue, "park-avenue", "Park Avenue", "Keeping a line going", "Miles of park, right across the mountain and back. Gaps, transfers, a tunnel and two pipes side by side.", levels_::parkAvenue, Rating::Park},
-    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Everything you've learned, in one long lap from summit to lodge.", levels_::topToBottom, Rating::Blue},
+    {CourseId::TopToBottom, "top-to-bottom", "Top to Bottom", "All of it", "Opening week. The snow guns are still running, and nobody has pushed out the piles.", levels_::topToBottom, Rating::Blue, false, 1},
     {CourseId::GoatPath, "goat-path", "Goat Path", "Picking a line", "Narrow, twisty and never groomed. Rocks, small cliffs and trees, with a way around everything.", levels_::goatPath, Rating::Black, false, 1},
     {CourseId::Knuckles, "knuckles", "Knuckles", "Riding moguls", "Two very steep fields of moguls with a tight stand of trees between them.", levels_::knuckles, Rating::Black, false, 1},
     {CourseId::Keyhole, "keyhole", "The Keyhole", "Commitment", "A very steep face, a chute barely wider than your board is long, and a crack you have to jump.", levels_::keyhole, Rating::DoubleBlack, false, 1},
@@ -1129,6 +1129,7 @@ private:
             case Sight::Trestle: for (double b : {-41.0, -29.0, -17.0, 17.0, 29.0, 41.0}) for (double a : {-1.6, 1.6}) solid(a, b, 0.7, 7); break;
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
+            case Sight::Gun: solid(0, 0, 0.8, 2.6); break;
             case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::OldTree: solid(0, 0, 0.6, 8); break;

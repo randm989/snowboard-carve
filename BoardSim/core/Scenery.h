@@ -51,7 +51,7 @@ inline int lightFor(CourseId id) {
 
 class Scenery {
 public:
-    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
+    enum Kind { RockLow, RockTall, RockSplit, Tower, Chair, Fence, Marker, ShrubBare, ShrubTuft, OldChair, Hut, Log, Bench, Cairn, Mitten, Fox, Door, Snowman, Skis, Goal, Plane, Rib, Skull, Igloo, Flags, Lookout, Bell, Stump, Hollow, Boat, Piano, Signpost, OutLeft, OutRight, MapBoard, Clock, StoneMan, BigBoard, Mast, Own, Station = Own + 40, Entrance, Rope, WhiteTree, PlainRock, Seen = PlainRock + 3, KindCount = Seen + Sight::KindCount };  // from OldChair on, as in Thing
     // What lies beside a run. Each side goes from one to the next every couple of hundred metres.
     enum Country { Woods, Cliffs, Valley, Slide, Meadow, Birchwood, CountryCount };
 
@@ -637,7 +637,7 @@ public:
     }
 
     // ---------- things at the mountain's places ----------
-    static_assert(int(OutRight) - int(OldChair) == int(Thing::OutRight) - int(Thing::OldChair));
+    static_assert(int(Mast) - int(OldChair) == int(Thing::Mast) - int(Thing::OldChair));
     static Kind kindOf(Thing::Kind k) {
         if (k >= Thing::OldChair) return Kind(OldChair + (k - Thing::OldChair));
         return k == Thing::Tower ? Tower : Kind(RockLow + (k - Thing::RockLow));
@@ -1011,6 +1011,27 @@ public:
         }
         for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
 
+        // A snow gun: a fan in a wide barrel on a post, on a sled that a cat drags about. It blows along x, a little upward. What comes out
+        // of it is in Life.h. Rime has grown all over the front of it.
+        Shape& gun = of(Sight::Gun);
+        for (double y : {-0.75, 0.75}) { bar(gun, {-1.3, y, 0.1}, {1.2, y, 0.1}, 0.11, 0.11, 0.1, 4); bar(gun, {1.2, y, 0.1}, {1.6, y, 0.4}, 0.11, 0.09, 0.1, 4); }
+        for (double x : {-0.9, 0.8}) bar(gun, {x, -0.75, 0.16}, {x, 0.75, 0.16}, 0.09, 0.09, 0.1, 4);
+        for (double x : {-0.9, 0.8}) for (double y : {-0.75, 0.75}) bar(gun, {x, y, 0.16}, {0, 0, 1.75}, 0.06, 0.06, 0.12, 4);
+        bar(gun, {0, 0, 0.1}, {0, 0, 2.35}, 0.15, 0.12, 0.12, 6);
+        box(gun, {-0.95, -0.32, 0.75}, {-0.45, 0.32, 1.45}, 0.4, 0.86);  // what runs it
+        const auto along = [](double d) { return Vec3{0.94 * d, 0, 2.75 + 0.34 * d}; };
+        bar(gun, along(-0.95), along(-0.7), 0.42, 0.56, 0.08, 10);
+        bar(gun, along(-0.7), along(0.55), 0.56, 0.52, 0.46, 10);
+        bar(gun, along(0.55), along(0.85), 0.60, 0.60, 0.08, 10);
+        bar(gun, along(0.8), along(0.9), 0.44, 0.44, 0.02, 10);  // the mouth
+        for (int k = 0; k < 9; ++k) {  // rime, and icicles under it
+            const double t = k * 2 * pi / 9, r = 0.6;
+            const Vec3 at = along(0.7) + Vec3{0, r * std::cos(t), r * std::sin(t)};
+            ball(gun, at, 0.10 + 0.07 * chance(k, 2600), 0.12, 0.9, 5);
+            if (std::sin(t) < 0) bar(gun, at, at - Vec3{0, 0, 0.3 + 0.45 * chance(k, 2601)}, 0.05, 0.01, 0.8, 4);
+        }
+        ball(gun, {0.2, 0, -0.1}, 1.5, 0.45, 0.92, 8);  // snow drifted up round the sled
+
         // A channel buoy, as it floats: a drum, a cage on it, and a lamp. Its foot is under the snow.
         Shape& buoy = of(Sight::Buoy);
         bar(buoy, {0, 0, -0.5}, {0, 0, 0.75}, 0.85, 0.95, 0.10, 10);
@@ -1143,6 +1164,58 @@ public:
             slab(out, {x, -0.65 * side, z - 0.09}, {x, 0.2 * side, z - 0.09}, {x, 0.2 * side, z + 0.09}, {x, -0.65 * side, z + 0.09}, 0.8, 0.8);
             slab(out, {x, 0.12 * side, z - 0.32}, {x, 0.70 * side, z}, {x, 0.70 * side, z}, {x, 0.12 * side, z + 0.32}, 0.8, 0.8);
         }
+
+        // What people meet at where groomed runs part or join. Each is to be told from the others at 100 m. Their fronts face up the hill, along -x.
+        Shape& board_ = shapes[MapBoard];  // the big map of the hill, under a roof with snow on it
+        for (double y : {-1.9, 1.9}) bar(board_, {0, y, -0.8}, {0, y, 3.9}, 0.13, 0.12, 0.10, 6);
+        box(board_, {-0.09, -2.1, 1.0}, {0.09, 2.1, 3.4}, 0.82, 0.8);
+        for (double z : {1.0, 3.4}) bar(board_, {-0.08, -2.15, z}, {-0.08, 2.15, z}, 0.07, 0.07, 0.10, 4);
+        slab(board_, {-0.11, -1.8, 1.35}, {-0.11, -0.2, 1.35}, {-0.11, -0.8, 3.0}, {-0.11, -0.8, 3.0}, 0.30, 0.30);  // two mountains and the runs down them
+        slab(board_, {-0.12, -0.9, 1.35}, {-0.12, 1.8, 1.35}, {-0.12, 0.6, 3.2}, {-0.12, 0.6, 3.2}, 0.42, 0.42);
+        for (int i = 0; i < 3; ++i) for (int k = 0; k < 4; ++k) {
+            const double a = 0.6 + (i - 1) * 0.11 * k, b = 0.6 + (i - 1) * 0.11 * (k + 1), wave = 0.09 * (k % 2 ? 1 : -1);
+            bar(board_, {-0.15, a + wave, 3.0 - 0.38 * k}, {-0.15, b - wave, 2.62 - 0.38 * k}, 0.035, 0.035, 0.9, 4);
+        }
+        cap(board_, -0.55, 0.55, -2.6, 2.6, 3.95, 3.95, 0.35);
+
+        Shape& clock = shapes[Clock];  // on a tall post, with a face to each side
+        bar(clock, {0, 0, -0.8}, {0, 0, 5.0}, 0.17, 0.12, 0.08, 8);
+        bar(clock, {0, 0, 0.0}, {0, 0, 0.7}, 0.34, 0.24, 0.08, 8);
+        box(clock, {-0.72, -0.85, 4.9}, {0.72, 0.85, 6.6}, 0.10, 0.3);
+        for (double side : {-1.0, 1.0}) {
+            disc(clock, {0.735 * side, 0, 5.75}, {side, 0, 0}, 0.68, 0.93);
+            for (int h = 0; h < 12; ++h) { const double t = h * pi / 6; bar(clock, {0.76 * side, 0.52 * std::sin(t), 5.75 + 0.52 * std::cos(t)}, {0.76 * side, 0.62 * std::sin(t), 5.75 + 0.62 * std::cos(t)}, 0.025, 0.025, 0.06, 4); }
+            bar(clock, {0.77 * side, 0, 5.75}, {0.77 * side, -0.27 * side, 5.98}, 0.045, 0.035, 0.05, 4);  // ten past ten
+            bar(clock, {0.77 * side, 0, 5.75}, {0.77 * side, 0.42 * side, 6.02}, 0.035, 0.025, 0.05, 4);
+        }
+        cap(clock, -0.95, 0.95, -1.05, 1.05, 6.62, 6.62, 0.4);
+
+        Shape& man = shapes[StoneMan];  // stacked stones with two arms, twice as tall as a rider
+        for (double y : {-0.62, 0.62}) box(man, {-0.32, y - 0.27, -0.6}, {0.30, y + 0.27, 1.45}, 0.20 + 0.05 * y, 0.5);
+        box(man, {-0.38, -1.05, 1.45}, {0.36, 1.02, 1.85}, 0.26, 0.6);
+        box(man, {-0.34, -0.72, 1.85}, {0.33, 0.70, 2.6}, 0.17, 0.5);
+        box(man, {-0.36, -1.75, 2.6}, {0.35, 1.85, 2.98}, 0.24, 0.85);
+        box(man, {-0.30, -0.42, 2.98}, {0.30, 0.45, 3.65}, 0.16, 0.85);
+        cap(man, -0.33, 0.33, -0.46, 0.49, 3.66, 3.66, 0.16);
+
+        Shape& tall = shapes[BigBoard];  // a snowboard of planks, seven metres of it, stood on its tail
+        for (int i = 0; i < 14; ++i) {
+            const auto half = [](double t) { const double e = std::fabs(2 * t - 1); return 0.62 + 0.20 * e * e - 0.80 * std::pow(std::max(0.0, (e - 0.80) / 0.20), 2.0); };
+            const double t0 = i / 14.0, t1 = (i + 1) / 14.0, z0 = -0.5 + 7.6 * t0, z1 = -0.5 + 7.6 * t1, w0 = half(t0), w1 = half(t1), x0 = i > 11 ? 0.10 * (i - 11) : 0, x1 = i > 10 ? 0.10 * (i - 10) : 0;
+            slab(tall, {-x0 - 0.05, -w0, z0}, {-x0 - 0.05, w0, z0}, {-x1 - 0.05, w1, z1}, {-x1 - 0.05, -w1, z1}, i == 4 || i == 9 ? 0.85 : i % 2 ? 0.17 : 0.22, 0.14);
+        }
+        for (double z : {2.5, 4.5}) bar(tall, {-0.10, -0.55, z}, {-0.34, 0.45, z + 0.1}, 0.13, 0.13, 0.07, 6);  // its bindings
+        for (double y : {-0.5, 0.5}) bar(tall, {1.7, y, -0.6}, {0.0, 0.6 * y, 3.7}, 0.09, 0.08, 0.09, 5);
+
+        Shape& mast = shapes[Mast];  // nine metres, with a long pennant
+        bar(mast, {0, 0, -0.8}, {0, 0, 9}, 0.11, 0.06, 0.08, 7);
+        ball(mast, {0, 0, 9.1}, 0.14, 0.14, 0.7, 7);
+        for (int i = 0; i < 6; ++i) {
+            const auto at = [](double t, double up) { return Vec3{0.18 * std::sin(6 * t), 0.06 + 3.2 * t, 8.75 - 0.35 * t * t - (1 - up) * 1.15 * (1 - t) - 0.55 * t}; };
+            const double a = i / 6.0, b = (i + 1) / 6.0;
+            slab(mast, at(a, 0), at(b, 0), at(b, 1), at(a, 1), i % 2 ? 0.12 : 0.75, i % 2 ? 0.12 : 0.75);
+        }
+        for (double a : {0.4, 2.5, 4.6}) bar(mast, {0.05 * std::cos(a), 0.05 * std::sin(a), 6.2}, {2.0 * std::cos(a), 2.0 * std::sin(a), -0.2}, 0.014, 0.014, 0.10, 3);
 
         // A bush plane, its nose along x. Every part is thin enough to read as metal.
         Shape& plane = shapes[Plane];

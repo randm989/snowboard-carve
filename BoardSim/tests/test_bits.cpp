@@ -91,6 +91,8 @@ static std::vector<double> events(const Course& c, const Layout& l) {
         const auto now = r.at(x, l.line(x)), was = r.at(x - 1, l.line(x - 1));
         if (now.out < now.half && was.out >= was.half) at.push_back(x);
     }
+    // Where the creek comes out from under the snow, and has to be crossed or kept clear of.
+    for (const auto& bed : l.rivers) if (std::fabs(bed.front().y - l.line(bed.front().x)) < l.half(bed.front().x)) at.push_back(bed.front().x);
     std::sort(at.begin(), at.end());
     return at;
 }
@@ -262,6 +264,7 @@ int main() {
             for (const Trail& o : m.cuts) here = here || std::hypot(o.points.back().x - p.x, o.points.back().y - p.y) < 25;
             for (const Solid& e : m.solids) here = here || std::hypot(e.x - p.x, e.y - p.y) < 16;  // on the run
             for (const Place& e : m.places) here = here || std::hypot(e.x - p.x, e.y - p.y) < 45;
+            for (const Mountain::Junction& j : m.junctions) here = here || std::hypot(j.x - p.x, j.y - p.y) < j.wide;  // runs come together, people stop, and a landmark stands there
             if (!here) continue;
             if (double(i) - last > longest) { longest = double(i) - last; from = last; }
             last = double(i);

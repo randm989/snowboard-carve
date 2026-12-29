@@ -47,7 +47,7 @@ int main() {
     const size_t open = m.drops().size();
     size_t runs = 0;
     for (const Trail& t : m.trails) runs += t.groomed && !Mountain::leadsIn(t.name);  // two of them are the ways into an area and go by its name
-    CHECK(open == runs + 5, "before anything is found there are %zu starts: the top, the groomed runs, the bowl and the four lower areas", open);
+    CHECK(open == runs + 6, "before anything is found there are %zu starts: the top, the groomed runs, the bowl, the peak and the four lower areas", open);
     press(ui::Down);
     const auto drawn = [&] { std::vector<double> all; for (const ui::Vertex& v : menu.draw(view, 16.0 / 9)) for (double n : {double(v.x), double(v.y), double(v.u), double(v.v)}) all.push_back(n); return all; };
     const std::vector<double> before = drawn();
@@ -60,7 +60,7 @@ int main() {
     m.places = places;
     const TrailMap picture(m);
     bool inside = true;
-    for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 90 && at.y < TrailMap::height; }
+    for (const Trail& t : m.trails) for (const Trail::Point& p : t.points) { const auto at = picture.at(p.x, p.y); inside = inside && at.x > 30 && at.x < TrailMap::width - 5 && at.y > 75 && at.y < TrailMap::height; }
     CHECK(inside, "every way down lies on the painting");
     for (const Level& l : levels) if (l.id != CourseId::Mountain && !l.story) {
         bool lies = TrailMap::site(l.id).size() > 1;
@@ -170,7 +170,7 @@ int main() {
         for (int i = 0; i < 60; ++i) sim.step({}, m.sample(sim.s.pos.x, sim.s.pos.y), m, 1.0 / 120);
         stands = stands && way.x > 0 && sim.s.fall == Fall::None && sim.s.pos.x > at.x;
     }
-    CHECK(stands && m.drops().size() == open + size_t(std::count_if(m.trails.begin(), m.trails.end(), [](const Trail& t) { return !t.groomed; })), "with everything found there are %zu, and the rider is on their feet and going down from each", m.drops().size());
+    CHECK(stands && m.drops().size() == open + size_t(std::count_if(m.trails.begin(), m.trails.end(), [](const Trail& t) { return !t.groomed && t.name != peak::name; })), "with everything found there are %zu, and the rider is on their feet and going down from each", m.drops().size());
     press(0, "Tab");
     size_t last = 0;
     for (int tab = 0; tab < 5; ++tab, press(ui::Right)) for (int i = 0; i < 12; ++i) { press(ui::Down); last = std::max(last, menu.draw(view, 16.0 / 9).size()); }

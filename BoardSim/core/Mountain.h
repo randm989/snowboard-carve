@@ -10,6 +10,7 @@
 #include "BoardSim.h"
 #include "Bits.h"
 #include "Lift.h"
+#include "Peak.h"
 #include "Places.h"
 #include "SnowShapes.h"
 #include "TreeRun.h"
@@ -347,6 +348,9 @@ public:
     Bits bits;                   // small things along the groomed runs, see `breakUp`
     std::vector<Lift> lifts;     // beside the groomed runs, two after each other on each
     std::vector<Shed> sheds;
+    // Where groomed runs part or meet: wide and nearly level, with something tall beside it to meet at. Worked out from the runs on loading.
+    struct Junction { double x, y, fx, fy, wide; };  // its middle, straight down the run there, and how far it is groomed around that
+    std::vector<Junction> junctions;
     SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.
@@ -382,6 +386,10 @@ public:
         });
         const double top = bare(0, 0);  // the start is at height 0, like every course
         for (float& h : base_) h -= float(top);
+        for (int i = 0; i < nx_; ++i) for (int j = 0; j < ny_ && yAt(j) < -1800; ++j) {
+            float& h = base_[size_t(i) * size_t(ny_) + size_t(j)];
+            h = float(peak::raised(xAt(i), yAt(j), double(h)));
+        }
     }
 
     // Ground before the riders of today, with the runs carved between its trees and what was cut into it for the places.
@@ -428,6 +436,17 @@ public:
                 i += size_t(64 * (0.75 + 0.5 * choose.random()));
             }
         }
+        // Nothing to trip over where people stand and choose, or come together.
+        const Bits laid = bits;
+        bits = {};
+        for (const Bit& b : laid.all()) if (std::none_of(junctions.begin(), junctions.end(), [&](const Junction& j) { return std::hypot(b.x - j.x, b.y - j.y) < j.wide + 14; })) bits.add(b);
+        // Two bands of rock on the face of the peak: right of the first, left of the second, or off them. Between the two stand the teeth, see PlaceMaker::cornice.
+        if (std::any_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; }))
+            for (auto [u, v, high, half, form] : {std::array{296.0, -30.0, 1.9, 13.0, 0.0}, {303, -7, 1.4, 8, 2}, {468, 34, 1.7, 13, 0}, {461, 60, 2.1, 11, 1}}) {
+                Bit b{Bit::Ledge, peak::xAt(u, v), peak::yAt(u, v)};
+                b.high = high; b.half = half; b.yaw = peak::way; b.form = int(form);
+                bits.add(b);
+            }
     }
     // Whether nothing else is close to where that would lie.
     bool free(const Bit& b) const {
@@ -551,10 +570,11 @@ public:
         std::vector<Drop> all = {{"The top", -1, 0}};
         for (size_t i = 1; i < trails.size(); ++i) if (trails[i].groomed && !leadsIn(trails[i].name)) all.push_back({trails[i].name, int(i), 0});  // the first run begins at the top
         for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == "Big Empty") all.push_back({"The bowl", int(i), 0});
+        for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == peak::name) all.push_back({peak::name, int(i), 0});  // it stands over everything, so it is no secret
         eachArea([&](const auto& area) {  // the way into each lower area is its first line
             for (size_t i = 0; i < trails.size(); ++i) if (trails[i].name == area.wayIn) all.push_back({area.name, int(i), 0});
         });
-        for (const Place& p : places) if (p.trail >= 0 && p.found) all.push_back({p.name, p.trail, 0});
+        for (const Place& p : places) if (p.trail >= 0 && p.found && p.name != peak::name) all.push_back({p.name, p.trail, 0});
         return all;
     }
     // The start itself, and the way it faces.
@@ -712,6 +732,7 @@ public:
     void trim();  // only those in the country beyond the ridges, for a mountain that has the others
     void planGlades();  // the tree runs beside the groomed ones, and the groomed runs that some of them need
     void relaySmuggler();
+    void planPeak();    // the black run off the peak in place of a line of the bowl, and the end of East Ridge, so that it joins at a shallow angle
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
     template <class Area> void planArea(const Area& area);  // and then the lines of one area there
@@ -825,6 +846,8 @@ private:
     }
     void carveRuns();
     void findCuts();
+    void findJunctions();
+    void scourPeak();
     void putArrows();
     std::vector<std::vector<Piece>> pieces_;  // of each trail
     void layRocks();
@@ -1030,8 +1053,10 @@ private:
                     }
             }
         }
+        findJunctions();
         findCuts();
         carveRuns();
+        scourPeak();
         solidsIn_.clear();
         layPlaces();
         putArrows();
@@ -1115,7 +1140,7 @@ private:
                 }
         };
         for (const Trail& t : trails)
-            for (size_t p = 0; p < t.points.size(); p += 2) keepOff(t.points[p].x, t.points[p].y, t.groomed ? groomedHalf(t.points[p].x) + 5 : 3.5);
+            for (size_t p = 0; p < t.points.size() && t.name != peak::name; p += 2) keepOff(t.points[p].x, t.points[p].y, t.groomed ? groomedHalf(t.points[p].x) + 5 : 3.5);
         for (const Trail& t : cuts) for (size_t p = 0; p < t.points.size(); p += 2) keepOff(t.points[p].x, t.points[p].y, 3.5);
         for (const Place& p : places)
             if (p.trail < 0) for (double up : {0.0, 9.0, 18.0, 25.0}) keepOff(p.x - up, p.y, up == 0 ? p.near : 5);
@@ -1131,6 +1156,8 @@ private:
                 const double most = 0.20 + 0.32 * grow::noise(xAt(i) / 85, yAt(j) / 65, 81) + 0.12 * std::max(-1.0, std::min(1.0, hollow / 1.5)) + (yAt(j) < 0 ? 0.12 * country(xAt(i), yAt(j)) * (1 - lower(xAt(i))) : 0);
                 deep_[size_t(i) * size_t(ny_) + size_t(j)] = float((surfaces::medium.depth + std::max(0.0, std::min(0.5, most) - surfaces::medium.depth) * gathers) * stays * clear);
             }
+        for (int i = 0; i < nx_; ++i) for (int j = 0; j < ny_ && yAt(j) < -1800; ++j)  // what the wind took from one side of the peak lies on the other, steep as it is
+            if (const double lies = peak::blown(peak::uOf(xAt(i), yAt(j)), peak::vOf(xAt(i), yAt(j))); lies >= 0) deep_[size_t(i) * size_t(ny_) + size_t(j)] = float(lies);
     }
 
     // Wells round the trees that stand in deep snow, drifts behind those the wind reaches, and pillows
@@ -1155,7 +1182,7 @@ private:
             const int i = first + row;
             for (int j = int(-halfWidth / step); j < int(halfWidth / step); ++j) {
                 const double x = (i + grow::chance(i, j, 91)) * step, y = (j + grow::chance(i, j, 92)) * step;
-                if (grow::chance(i, j, 93) > 1.3 * grow::noise(x / 45, y / 45, 94) || depthAt(x, y) < 0.25) continue;  // boulders lie in fields
+                if (grow::chance(i, j, 93) > 1.3 * grow::noise(x / 45, y / 45, 94) || depthAt(x, y) < 0.25 || peak::ridden(x, y)) continue;  // boulders lie in fields
                 const double steep = std::hypot(bare(x + 4, y) - bare(x - 4, y), bare(x, y + 4) - bare(x, y - 4)) / 8;
                 const double radius = 1.3 + 1.3 * grow::chance(i, j, 95);
                 if (steep < 0.17 || !clear(x, y, radius + 1.6)) continue;
@@ -1551,6 +1578,7 @@ private:
         return out;
     }
 
+public:
     // Points a metre apart along a smooth curve through the given ones.
     static std::vector<Trail::Point> even(const std::vector<Trail::Point>& p) {
         std::vector<Trail::Point> fine, out;
@@ -1569,6 +1597,7 @@ private:
         return out;
     }
 
+private:
     std::vector<Trail::Point> weave(const std::vector<Trail::Point>& spine, const Wish& w, double chaos = 0) const {
         std::vector<Trail::Point> path;
         const uint32_t seed = grow::hash(int(w.x0), int(w.via), 71);
@@ -1601,6 +1630,41 @@ private:
         return out;
     }
 };
+
+// Five places where groomed runs part or meet. The ground there is made in PlaceMaker::junctions.
+inline void Mountain::findJunctions() {
+    junctions.clear();
+    const auto on = [&](const char* name) -> const Trail* { for (const Trail& t : trails) if (t.name == name) return &t; return nullptr; };
+    const auto add = [&](const char* name, double x, double wide) {
+        const Trail* t = on(name);
+        if (!t) return;
+        const auto at = [&](double v) { const auto p = std::lower_bound(t->points.begin(), t->points.end(), v, [](const Trail::Point& q, double w) { return q.x < w; }); return p == t->points.end() ? t->points.back() : *p; };
+        const Trail::Point p = at(x), a = at(x - 25), b = at(x + 25);
+        const double l = std::max(1.0, std::hypot(b.x - a.x, b.y - a.y));
+        junctions.push_back({p.x, p.y, (b.x - a.x) / l, (b.y - a.y) / l, wide});
+    };
+    if (const Trail* t = on("East Ridge")) { add("Long Way Home", t->points.front().x + 22, 30); add("Long Way Home", t->points.back().x + 4, 32); }
+    if (const Trail* t = on("The Long Quiet")) add("Slow Sunday", t->points.front().x + 6, 30);
+    if (on("Homeward")) add("Long Way Home", shelf - 26, 40);
+    if (on("Last Light")) add("Slow Sunday", shelf - 26, 40);
+    for (const Junction& q : junctions) {
+        const int r = int(q.wide / grid) + 3, ci = int((q.x + beyond) / grid), cj = int((q.y + halfWidth + beyond) / grid);
+        for (int i = std::max(0, ci - r); i <= std::min(nx_ - 1, ci + r); ++i) for (int j = std::max(0, cj - r); j <= std::min(ny_ - 1, cj + r); ++j) {
+            float& g = groomed_[size_t(i) * size_t(ny_) + size_t(j)];
+            g = std::max(g, float(1 - grow::ease((std::hypot(xAt(i) - q.x, yAt(j) - q.y) - q.wide) / 5)));
+        }
+    }
+}
+// The wind has packed the top of the peak and the rib on its face as hard as riders pack a line.
+inline void Mountain::scourPeak() {
+    if (std::none_of(trails.begin(), trails.end(), [](const Trail& t) { return t.name == peak::name; })) return;
+    for (int i = int(-100 / Wear::cell); i < int(700 / Wear::cell); ++i) for (int j = int((-halfWidth - 60) / Wear::cell); j < int(-2450 / Wear::cell); ++j) {
+        const double x = (i + 0.5) * Wear::cell, y = (j + 0.5) * Wear::cell, hard = peak::scoured(peak::uOf(x, y), peak::vOf(x, y));
+        if (hard < 0.02) continue;
+        float& packed = carved_.tile(Wear::key(i >> 4, j >> 4)).packed[Wear::slot(i, j)];
+        packed = std::max(packed, float(0.92 * hard));
+    }
+}
 
 // The ways out of a tree run, to the groomed run it lies beside: one about every 150 m, where the line points that way anyhow.
 inline void Mountain::findCuts() {
@@ -1824,7 +1888,7 @@ namespace kept {
 inline constexpr const char* lines[] = {
     "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline",  // the valley
     "Cathedral",                                                                 // the giants
-    "Big Empty", "Skyline", "The Narrows",                                       // the bowl
+    "Big Empty", "Spindrift", "The Narrows",                                     // the bowl
     "Cinder Way", "Backburn",                                                    // the Burn
     "Paperbark", "The Cradle", "Hopscotch",                                      // the Birches
     "Meltwater", "Rim Walk",                                                     // the Gorge
@@ -1905,6 +1969,36 @@ inline void Mountain::relaySmuggler() {
     finder.find(smuggler());
     std::rotate(trails.begin() + long(at), trails.end() - 1, trails.end());
     finder.done();
+}
+inline void Mountain::planPeak() {
+    const auto find = [&](const char* name) { return std::find_if(trails.begin(), trails.end(), [&](const Trail& t) { return t.name == name; }); };
+    // It takes the place of the other line on that side of the bowl, and its number too, as much along the runs hangs on those.
+    auto spot = find(peak::name);
+    if (spot == trails.end()) {
+        spot = find("Skyline");
+        if (spot == trails.end()) return;
+        former.push_back(*spot);
+    }
+    std::vector<Trail::Point> rough;
+    for (const peak::Spot& p : peak::line) rough.push_back({peak::xAt(p.u, p.v), peak::yAt(p.u, p.v)});
+    *spot = {peak::name, false, 0, TrailFinder::even(rough)};
+    if (const auto ridge = find("East Ridge"), home = find("Long Way Home"); ridge != trails.end() && home != trails.end()) {
+        std::vector<Trail::Point>& p = ridge->points;
+        constexpr double from = 2500, to = 2836;
+        const auto keep = std::lower_bound(p.begin(), p.end(), from, [](const Trail::Point& q, double v) { return q.x < v; });
+        const auto meet = std::lower_bound(home->points.begin(), home->points.end(), to, [](const Trail::Point& q, double v) { return q.x < v; });
+        const Trail::Point a = *(keep - 1), b = *(keep - 7), e = *meet;
+        const double span = e.x - a.x, s0 = (a.y - b.y) / (a.x - b.x), s1 = 0.12;  // the other run heads right there
+        std::vector<Trail::Point> bend(p.begin(), keep);
+        for (double u = 0; u <= 1; u += 0.0005) {
+            const double h1 = u * u * (3 - 2 * u), h2 = u * (1 - u) * (1 - u), h3 = u * u * (u - 1);
+            const Trail::Point q{a.x + span * u, a.y + (e.y - a.y) * h1 + span * (s0 * h2 + s1 * h3)};
+            if (std::hypot(q.x - bend.back().x, q.y - bend.back().y) >= 1) bend.push_back(q);
+        }
+        p = bend;
+    }
+    deep_.clear();
+    settle();
 }
 inline void Mountain::planGlades() {
     std::vector<Trail> stay;

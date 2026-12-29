@@ -1,4 +1,8 @@
-// Pressure: a natural half pipe that carries you from wall to wall.
+// Pressure: a ravine that a creek has cut, half frozen. The run swings from one bank up onto the other, and each time it changes sides it
+// goes over the creek on a bridge of snow. Between the bridges the creek lies open in the floor, a slot of ice with water worn edges, so
+// whoever cuts a turn short finds it. The bridges get shorter and the banks higher on the way down, and at the end the creek goes over a
+// step of rock as a frozen fall, with the run beside it.
+// The ravine winds by itself, without `wander`: that would leave the creek behind.
 #pragma once
 #include "../Layout.h"
 
@@ -6,26 +10,68 @@ namespace board::levels_ {
 
 inline Layout gully() {
     Layout l;
-    l.length = 440;
-    l.wild = {10, 0.5, 0.25, 7.7};
-    l.pitch = {{0, 6}, {40, 7.5}, {220, 7.5}, {270, 8.5}, {396, 8.5}, {440, 6}};
-    // Three broad bends between low walls, then five tight ones between high walls.
-    l.line = {{0, 0}, {35, 0}, {95, 7}, {160, -8}, {220, 10}, {264, -12}, {308, 12}, {352, -12}, {396, 12}, {440, 0}};
-    l.half = {{0, 8}, {110, 8}, {220, 9.5}, {308, 11}};
-    l.flat = {{0, 0}, {110, 0}, {220, 5}};
-    l.bankLeft = {{0, 0.35}, {220, 0.35}, {308, 0.6}, {396, 0.6}, {440, 0.3}};
-    l.bankRight = {{0, 0.35}, {190, 0.35}, {212, 0}, {240, 0}, {275, 0.6}, {372, 0.6}, {396, 0}, {425, 0}, {440, 0.3}};  // open where the way through the arch leaves and comes back
+    l.length = 920;
+    l.side = 84;
+    l.wild = {9, 0.3, 0.2, 7.7};
+    l.pitch = {{0, 7}, {35, 11}, {90, 15.5}, {355, 15.5}, {400, 8}, {478, 8}, {515, 15.5}, {745, 16}, {785, 11}, {822, 12}, {862, 8}, {920, 6}};
+    // Where the ravine goes, and on which bank the run is highest, one after the other: the bridges lie halfway between.
+    const Curve floor = {{0, 0}, {50, 0}, {175, 30}, {275, 38}, {380, 10}, {450, -24}, {520, -36}, {620, -22}, {740, 14}, {825, 22}, {920, 10}};
+    const double turns[] = {108, 157, 206, 254, 302, 349, 540, 587, 633, 678, 722, 765};
+    std::vector<Curve::Key> wave{{0, 0}, {40, 0}, {70, 0}};
+    int hand = 1;
+    for (double x : turns) {
+        if (x == 540) for (double u : {380.0, 425.0, 465.0, 508.0}) wave.push_back({u, u == 425 || u == 465 ? 5.5 : 0.0});
+        wave.push_back({x, hand * (x < 400 ? 7.0 : 7.6)});
+        hand = -hand;
+    }
+    for (double x : {792.0, 840.0, 920.0}) wave.push_back({x, 0});
+    const Curve swing = Curve::through(wave);
+    std::vector<Curve::Key> way, over;
+    for (double x = 0; x <= l.length + 200; x += 4) {
+        const double to = floor(std::min(x, l.length)), by = x < l.length ? swing(x) : 0;
+        way.push_back({x, to + by});
+        over.push_back({x, -by});
+    }
+    l.line = Curve::through(way);
+    l.wall = Curve::through(over);
+    l.half = {{0, 13}, {60, 13}, {110, 14}, {355, 14}, {415, 15}, {478, 15}, {535, 13.5}, {770, 13.5}, {820, 15}, {920, 13}};
+    l.flat = {{0, 5}, {80, 3.5}, {355, 3.5}, {425, 6}, {478, 6}, {530, 3}, {770, 3}, {820, 6}, {920, 6}};
+    l.bankLeft = l.bankRight = {{0, 0.2}, {90, 0.5}, {355, 0.55}, {410, 0.3}, {480, 0.3}, {530, 0.7}, {770, 0.75}, {815, 0.3}, {920, 0.15}};
+    l.shoulder = 9;
     l.woods = 1.0;
-    l.sections = {{0, "Low walls", "Ride up the wall. Turn at the top. Let it bring you back down."},
-                  {130, "Wall to wall", "Switch edges in the middle, while the snow is flat.", "Start the next turn in the middle, while the snow is flat."},
-                  {225, "High walls", "Quicker now. Bend your knees and lean in off each wall.", "Quicker now. Turn just before the top of each wall."}};
-    l.wander({{0, 0}, {30, 0}, {120, 28}, {185, 36}, {325, -38}, {370, -24}, {440, 40}});
-    // A way past the tight bends, through an arch in the rock. It goes on where the run swings away from it.
-    l.ways.push_back({"gate", "Stone Gate", "Through the rock. Shorter, and straighter.", 214, 420, {{214, 34}, {262, 15}, {325, 7}, {372, 11}, {420, 30}}, {{214, 5}, {300, 4.5}, {350, 4.5}, {420, 6}}});
-    l.sights = {{Sight::Arch, 325, 7 - l.line(325)}};
-    l.arch(Sight::Bent, 152, 0, 1);
-    l.pitchOver(200);
-    l.breakUp(40, l.length - 30, 52, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
+    // The creek, from bridge to bridge. Each stretch comes out from under the snow and goes back under it.
+    const auto creek = [&](double x0, double x1, double half, double deep, double aside, bool rock) {
+        std::vector<RiverNode> bed;
+        const int n = std::max(4, int((x1 - x0) / 5));
+        for (int i = 0; i <= n; ++i) {
+            const double x = x0 + (x1 - x0) * i / n, out = std::min(i, n - i) == 0 ? 0 : std::min(i, n - i) == 1 ? 0.7 : 1;
+            bed.push_back({x, floor(x) + aside + 0.7 * std::sin(x / 7.3), 0.35 + (half - 0.35) * out, 2.2, 0.1 + (deep - 0.1) * out});
+        }
+        l.rivers.push_back(bed);
+        // Where the run only goes past it, it runs round a boulder.
+        const double middle = (x0 + x1) / 2;
+        if (rock) l.boulder(middle, floor(middle) + aside + 0.7 * std::sin(middle / 7.3), 0.5 + 0.15 * std::fabs(std::sin(middle)));
+    };
+    const int count = int(std::size(turns));
+    for (int i = 0; i < count; ++i) {
+        const double before = i == 0 || i == 6 ? turns[i] - 21 : (turns[i - 1] + turns[i]) / 2, after = i == 5 || i == count - 1 ? turns[i] + 20 : (turns[i] + turns[i + 1]) / 2;
+        const double bridge = i < 6 ? 13 : 12;  // half as long as it is
+        creek(before + bridge, after - bridge, 0.7, 0.45, 0, false);
+    }
+    creek(408, 482, 1.5, 0.6, -5, true);
+    // The step at the end. The creek freezes over it on the left, and a rider can go down past its right end.
+    l.ledges.push_back({835, floor(835) - 13, floor(835) + 5, 1.2, 13});
+    l.sections = {{0, "Down to the creek", "The creek's half frozen. Look for where the snow goes across it."},
+                  {78, "From bank to bank", "Ride up the bank, turn, and cross on the snow bridge.", "Ride up the bank, let it turn you, and cross on the snow bridge."},
+                  {370, "Where it opens out", "Take a breath. Easy turns beside the ice."},
+                  {508, "High banks", "Higher banks, shorter bridges. Start each turn before the top.", "Higher banks, shorter bridges. Turn just before the top."},
+                  {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
+    // A way past the high banks, through an arch in the rock.
+    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 5}, {545, 4.5}, {740, 4.5}, {795, 6}}});
+    l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 837, floor(837) - 21 - l.line(837), 0.25, 0.75}};
+    l.arch(Sight::Bent, 52, 0, 1.4);
+    for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
+    l.breakUp(378, 500, 34, 7, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     return l;
 }
 

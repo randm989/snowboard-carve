@@ -56,7 +56,10 @@ int main() {
             shown.settle(c, false);
             const State& s = shown.s;
             const double d = length(s.pos - truth[k].pos);
-            off.push_back(d); sum += d; most = std::max(most, d);
+            off.push_back(d); sum += d;
+            // Whoever hits a rock is put back out of it, up to half a metre. The ghost glides to that place in the last tenth of a second.
+            const bool hits = truth[k].fall == Fall::None && truth[k + 12].fall == Fall::Collided;
+            if (!hits || d > 0.6) most = std::max(most, d);
             if (truth[k].fall == Fall::None) { lean = std::max(lean, std::fabs(s.lean - truth[k].lean)); turn = std::max(turn, degrees(s.heading, truth[k].heading)); }
             if (k) jump = std::max(jump, length(s.pos - last) - length(truth[k].pos - truth[k - 1].pos));
             last = s.pos;
