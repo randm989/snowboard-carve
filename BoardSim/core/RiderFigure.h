@@ -268,12 +268,15 @@ private:
         for (int i = 0; i + 1 < n; ++i) {
             const Vec3 a = left[i], b = rightSide[i], c = left[i + 1], d = rightSide[i + 1], t = over[i], w = over[i + 1], across = b - a + d - c;
             const double end = std::max(out[i], out[i + 1]);
-            const double top = rides == board::Boards::Soft ? (end > 0.72 && detail ? dark : pale) : rides == board::Boards::Wide ? (end > 0.6 ? pale : dark) : rides == board::Boards::Stiff ? dark : o.boardTone;
+            const double top = rides == board::Boards::AllMountain ? o.boardTone : dark;
             const double base = against(top, 0.12, 0.42);
             flat(a + t, b + t, c + w, t, top); flat(b + t, d + w, c + w, t, top);
             flat(a, b, c, t * -1, base); flat(b, d, c, t * -1, base);
-            if (rides == board::Boards::Stiff && detail) {
-                const Vec3 e = a * 0.65 + b * 0.35 + t * 1.15, f = a * 0.35 + b * 0.65 + t * 1.15, g = c * 0.65 + d * 0.35 + w * 1.15, h = c * 0.35 + d * 0.65 + w * 1.15;
+            // Dark all round, or a pale one would be lost on the snow.
+            const double bare = rides == board::Boards::Stiff ? 0.15 : rides == board::Boards::Wide ? (end > 0.6 ? 0.42 : 0) : rides == board::Boards::Soft ? (end > 0.72 && detail ? 0 : 0.42) : 0;
+            if (bare > 0) {
+                const auto lies = [&](const Vec3& from, const Vec3& to, double share, const Vec3& high) { return from * (1 - share) + to * share + high * 1.15; };
+                const Vec3 e = lies(a, b, 0.5 - bare, t), f = lies(a, b, 0.5 + bare, t), g = lies(c, d, 0.5 - bare, w), h = lies(c, d, 0.5 + bare, w);
                 flat(e, f, g, t, pale); flat(f, h, g, t, pale);
             }
             if (detail < 2) continue;
