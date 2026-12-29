@@ -28,9 +28,9 @@ inline Layout mineRoad() {
         const double h = road.heads(s), across = std::min(1.0, std::fabs(h) / 0.9) * (1 - bend), up = 0.42 * across, low = 0.13;  // a cut bank above, and what the plow left below
         const double turns = road.heads(s + 12) - road.heads(s - 12);
         pitch.push_back({x(s), 7.8 - 2.6 * calm});
-        half.push_back({x(s), 6.2 + 2.6 * bend + 6 * std::max(0.0, 1 - s / 60) + 5 * std::max(0.0, 1 - (road.length() - s) / 80)});
-        left.push_back({x(s), low + (h < 0 ? up : 0) + (turns > 0 ? 0.42 * bend : 0)});
-        right.push_back({x(s), low + (h > 0 ? up : 0) + (turns < 0 ? 0.42 * bend : 0)});
+        half.push_back({x(s), 6.2 + 3.6 * bend + 6 * std::max(0.0, 1 - s / 60) + 5 * std::max(0.0, 1 - (road.length() - s) / 80)});
+        left.push_back({x(s), low + (h < 0 ? up : 0) + (turns > 0 ? 0.6 * bend : 0)});
+        right.push_back({x(s), low + (h > 0 ? up : 0) + (turns < 0 ? 0.6 * bend : 0)});
     }
     l.pitch = pitch;
     l.half = half; l.bankLeft = left; l.bankRight = right;
@@ -52,6 +52,7 @@ inline Layout mineRoad() {
         l.bits.push_back({kind, x(s) - off * std::sin(h), road.y(s) + off * std::cos(h), high, wide, h + turn * hand, int(hand), form});
     };
     const auto kicker = [&](double s, int form = 0) { put(Bit::Lip, s, 0.5, 0.75, 1.7, form); };
+    put(Bit::Rolls, 66, 0, 0.24, 3.2);
     kicker(120);
     put(Bit::Log, 250, -0.3, 0.4, 1.6);
     kicker(292, Bit::Skewed);
