@@ -204,7 +204,7 @@ inline Mission goodRiddance() {
     m.story = true;
     m.acts = {"hold", "throw", "break", "run", "glow", "take", "show"};
     m.cues = {"landed", "loose", "in", "lit", "out"};
-    m.avalanche.head = 46; m.avalanche.pace = 10.5; m.avalanche.close = 32;
+    m.avalanche.head = 46; m.avalanche.pace = 11.2; m.avalanche.close = 32;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
     m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},

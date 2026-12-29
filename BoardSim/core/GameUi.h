@@ -278,15 +278,18 @@ public:
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
         s.course = ride.course;
-        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
+        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel, {}});
         if (const board::MissionView* m = mission(ride)) {
             // With two players nobody rides as the partner: that is the other player, so the camera looks for them where they really are.
             const FriendsView::Person* other = ride.friends && ride.friends->here.size() == 1 && ride.friends->here[0].seen ? &ride.friends->here[0] : nullptr;
             for (const auto& p : m->people) {
-                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}});
-                else s.figures.push_back({p.name, p.pos, p.vel});
+                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}, {}});
+                else s.figures.push_back({p.name, p.pos, p.vel, {}});
             }
-            if (m->mission && !m->mission->cues.empty()) s.figures.push_back({"spot", m->spot, {}});
+            if (m->mission && !m->mission->cues.empty()) {
+                s.figures.push_back({"spot", m->spot, {}, {}});
+                s.figures.push_back({"holder", m->holder, {}, m->faces});
+            }
         }
         return s;
     }
@@ -1136,7 +1139,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && m->mission->avalanche.head > 0 && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->setback == board::Setback::Gap ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
