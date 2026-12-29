@@ -35,7 +35,7 @@ struct AmbienceTuning {
 
 class Ambience {
 public:
-    enum Bed { Breeze, Pines, Lift, Quake, BedCount };                // loops that always run
+    enum Bed { Breeze, Pines, Lift, Quake, Hum, BedCount };                // loops that always run
     enum Voice { Rumble, Creak, Peck, Bell, Clack, Sift, Tumbled, Thumped, Boom, VoiceCount };  // played once each time
     double level[BedCount] = {};                                      // 0..1
     double liftPan = 0;                                               // -1 left to 1 right; the other beds are all around
@@ -59,7 +59,7 @@ public:
     double gust = 0, rattle = 0;  // a gust passing over the rider, and trees near them that it shakes, 0 to 1. See Gusts.h
 
     // For whoever plays it: how loud each bed and voice is at 1, against the board's sounds.
-    static double gain(Bed b) { static const double g[] = {0.42, 0.34, 0.30, 1.20}; return g[b]; }
+    static double gain(Bed b) { static const double g[] = {0.42, 0.34, 0.30, 1.20, 0.55}; return g[b]; }
     static double gain(Voice v) { static const double g[] = {0.50, 0.40, 0.35, 0.40, 0.35, 0.45, 0.60, 0.50, 1.15}; return g[v]; }
 
     Ambience(const Course& c, const Scenery& s) : course(c), scenery(s) {
@@ -144,7 +144,8 @@ public:
         slid_ = course.slide.on;
         if (!menu) shaking = std::max(shaking, course.slide.felt(s.pos.x));
         want[Quake] = shaking;
-        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : 0.06)));
+        want[Hum] = menu ? 0 : course.gem.hum;  // in a pocket, so nothing around them muffles it
+        for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Hum ? 0.7 + 0.3 * room_ : i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : i == Hum ? 0.25 : 0.06)));
 
         pass(s, menu, dt);
         drone(s, menu, dt);

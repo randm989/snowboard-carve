@@ -213,6 +213,33 @@ inline Mission easyMoney() {
     return m;
 }
 
+// First chair the next morning, after a night of snow. Nobody has been down yet, and there is a track. They follow it, and the ones
+// that come to join it, down a run that is steeper and tighter than anything before, to where all of them end.
+inline Mission somebody() {
+    Mission m;
+    m.key = "somebody"; m.title = "Somebody Was Here"; m.kind = "Follow the tracks"; m.rating = Rating::Black;
+    m.who = "Isa, at the top";
+    m.before = "First chair, fresh snow, nobody's been down yet. So who made that?";
+    m.goal = "Follow the tracks down.";
+    m.after = "Leave it. Let's get breakfast.";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::OldTracks;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.follow.wide = 8; m.follow.around = "the-long-way-round";
+    m.odd = {"light", "trees", "leans", "strayed", "strayed-again", "back"};
+    m.cues = {"in"};
+    m.cast = {{"Rook", Cast::Joins, {10.5, 3.4}, 0.97, 18, 0.5, 1, false, Manner::Keen, 0, -13},
+              {"Partner", Cast::Learns, {5.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1, -7},
+              {"Isa", Cast::Joins, {12.0, -3.6}, 0.98, 18, 0.5, 3, false, Manner::Showy, 1, -19},
+              {"Bram", Cast::Joins, {8.5, 5.8}, 0.95, 17, 0, 4, false, Manner::Worrier, 0, -25},
+              {"Pip", Cast::Joins, {8.5, -6.0}, 0.95, 17, 0, 6, false, Manner::Learner, 1, -31}};
+    return m;
+}
+
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
@@ -243,7 +270,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), somebody(), goodRiddance()};
     return all;
 }
 

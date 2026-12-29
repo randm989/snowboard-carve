@@ -87,7 +87,17 @@ struct Mission {
         bool glows = false;   // the light in the jacket before everything in the level that changes: see lightUp in Missions.h. With trips it always does
         bool any() const { return glows || !trips.empty(); }
     } omens;
+    // An outing with old tracks to go by: Layout::traces of its course. Whoever is away from all of them for too long has lost them, and
+    // starts again. The group rides behind the player, so that the only tracks ahead are the old ones.
+    struct Follow {
+        double wide = 0;          // m from the nearest one that still counts as with them. Above 0 this is such an outing
+        double calls = 2.5;       // s off them until somebody says so
+        double loses = 9;         // and until they are lost
+        const char* around = "";  // a way of the course that may be taken instead, by its key
+        bool any() const { return wide > 0; }
+    } follow;
     // What happens there, in order, for `scene during odd=<word>`: a word for each trip, then the first light, the trees, the waves, the way down, and out again.
+    // On an outing that follows tracks the last three are the first two times that they stray, and the first time they are back.
     std::vector<const char*> odd;
     // What its live scenes can ask of it, with a line `act <word>`, and what they can wait for, with `wait <word>`: the first of
     // `cues` is MissionView::cue at 1, and so on. Whatever carries them out is in Missions.h.

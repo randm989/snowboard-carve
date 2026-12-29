@@ -375,6 +375,8 @@ public:
 
     // Trees that fold, and which of them lie. Only Snaps.h lays them down.
     const std::vector<Snap>& snaps() const { return l_.snaps; }
+    const std::vector<Trace>& traces() const { return l_.traces; }
+    const std::vector<Fold>& folds() const { return l_.folds; }
     bool down(size_t i) const { return down_[i] != 0; }
     void lay(size_t i, bool down) const { down_[i] = down; }
     Crown crown(size_t i) const {
@@ -1106,6 +1108,7 @@ private:
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
+            case Sight::OldTree: solid(0, 0, 0.6, 8); break;
             case Sight::Wheel: solid(-3.4, 0, 2.6, 4); solid(0.8, 0, 1.0, 4); break;
             default: break;
             }

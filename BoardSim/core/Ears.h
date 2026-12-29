@@ -17,7 +17,7 @@ namespace board {
 
 // Plain numbers in shared memory, all zeros at first.
 struct Ears {
-    enum Channel { Breeze, Pines, Lift, Quake, Wind, Rush, Others, Engines, ChannelCount };
+    enum Channel { Breeze, Pines, Lift, Quake, Hum, Wind, Rush, Others, Engines, ChannelCount };
     struct Side {
         std::atomic<float> loud[ChannelCount];
         std::atomic<float> away;
@@ -63,7 +63,7 @@ private:
     static constexpr double listens = 0.06;  // s that a voice waits for the other half to say that they hear it as well
     Ears* ears_ = nullptr;
     int half_ = 1;
-    double gains_[Ears::ChannelCount] = {1, 1, 1, 1, 1, 1, 1, 1};
+    double gains_[Ears::ChannelCount] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
     double waited_ = 0;
     double kept_[Ears::ChannelCount] = {};  // s since each last changed sides
 

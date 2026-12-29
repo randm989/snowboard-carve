@@ -359,15 +359,23 @@ struct Notch {
     double to(double y) const { return x + 0.35 + gap + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
+// A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
+// follows. A mission lays them (Missions.h), and one can ask the player to stay with them (Following.h).
+struct Trace {
+    Curve off;
+    double x0, x1;                    // where it comes in, and where it ends
+    bool skis = false;                // two narrow lines instead of a board's one
+};
+
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, KindCount } kind;  // the last is two birches bowed over the way by snow
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, OldTree, KindCount } kind;  // Bent is two birches bowed over the way by snow, and OldTree one that people have hung things on
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 6};
         return all[kind] * scale;
     }
 };
@@ -450,6 +458,8 @@ struct Layout {
     bool remote = false;          // deep in the woods: no lift, fence or string of lights beside it, and trees all the way
 
     bool treeless = false;        // above the tree line: the same, but nothing grows there
+
+    std::vector<Trace> traces;    // tracks from before anybody came down today
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.
