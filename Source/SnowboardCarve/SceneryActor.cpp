@@ -367,7 +367,7 @@ void AScenery::SendShade()
 	Snow->SetShade(Shade, FVector2D(Map.x0, Map.y0), FVector2D(1.0 / (Map.columns * Map.cell), 1.0 / (Map.rows * Map.cell)));
 }
 
-void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf) const
+void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf, int32 Deck) const
 {
 	UMaterialInstanceDynamic* Coat = Cast<UMaterialInstanceDynamic>(Figure->GetMaterial(0));
 	if (!Coat && Figure->GetMaterial(0))
@@ -385,6 +385,7 @@ void AScenery::ShadeRider(UMeshComponent* Figure, const FVector& At, int32 Scarf
 			}
 		}
 		Coat->SetScalarParameterValue(TEXT("Sunlit"), static_cast<float>(Day.onRider(Map.at(At.X, At.Y))));
+		Coat->SetScalarParameterValue(TEXT("Deck"), static_cast<float>(Deck)); // Look/decks.hlsl paints each board
 		const float* Dye = scarf::of(Scarf).worn;
 		Coat->SetVectorParameterValue(TEXT("Scarf"), FLinearColor(Dye[0], Dye[1], Dye[2]));
 		Coat->SetScalarParameterValue(TEXT("Dyed"), Scarf > 0 ? 1.0f : 0.0f); // the first is as it is painted
@@ -1051,7 +1052,7 @@ void AScenery::Tick(float DeltaSeconds)
 	{
 		EyeSpeed = FMath::Lerp(EyeSpeed, Speed, 1.0 - FMath::Exp(-DeltaSeconds / 0.1));
 	}
-	const double Pace = Snow ? Snow->GetSnow().still.pace({Eye.X, Eye.Y, Eye.Z}) : 1.0;
+	const double Pace = Snow ? Snow->GetSnow().still.flow({Eye.X, Eye.Y, Eye.Z}, false, true) : 1.0;
 	SnowClock += DeltaSeconds * Pace;
 	Falling->SetScalarParameterValue(TEXT("Clock"), static_cast<float>(SnowClock));
 	Falling->SetScalarParameterValue(TEXT("Pace"), static_cast<float>(Pace));

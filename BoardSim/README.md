@@ -47,6 +47,10 @@ A full hop is 0.4 m high and 0.48 s long. All the way wound up it is a 180, land
 
 In all this the physics only sees `Input::twist`. Lean and edge do not change a jump yet, but they still decide the landing. Soft snow swallows some of the push, and metal gives the feet little to turn against. `State::hopped` and `State::spun` say afterwards what the jump was. `tests/test_jump.cpp` checks it.
 
+**Which way is forward in the air** is a way in the world and not on the board: `StickLean` puts it in `Input::toward`, and `State::arms` and `State::over` are turning speeds about axes that a spin does not take along. Before, a lean turned round with the board, and in a full spin leaning forward for a second tipped the rider 0 degrees in all. Now it is about 33, spinning or not. Scripted riders who set only `Input::lean` and `Input::fore` still lean on the board.
+
+**Flips** are wound up like spins, with the same stick pushed up or down (`Input::flips`, `State::bow`), and go the other way: up for a backflip, down for a front flip. `Tuning::flipBack` turns that round. The stick counts from 0.7 of the way up or down (`StickLean::flipFrom`), and a flip widens the dead zone to the side, so only near the corners is it both. The whole rider turns about the middle of the body (`flipAbout`), which flies on as it was, while the board goes round it. `State::swung` is how far that has carried the board, and the camera leaves it out. Wound up all the way it is about 290 degrees a second. Leaning the way the flip goes curls the body up, up to about 450, and leaning against it stretches it out, down to about 105, so a full flip takes from 0.85 s and can be stretched to fill well over 2. Somebody who is still upside down near the snow comes down on their head (`flipHead`).
+
 ## Pushing along
 
 Out of speed on the flat, the player pushes the lean stick forward (W on the keyboard). The rider reaches back, opens the back binding, puts that foot down in front of the toe edge and pushes like on a scooter. When the hill ahead can carry the board, the foot is stamped back in and the ride goes on. There is no button for it. While `State::walks()` is true, `pushAlong` in `core/BoardSim.h` makes each step in place of the ride: no edges, no balance, no falls, and the stick goes forward and steers as seen from the camera (`Input::toward` and `ahead`, filled in by `StickLean`).
@@ -410,7 +414,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 - **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
-- **With friends** everybody rides their own. The others can't see which it is: neither the board that is drawn nor its messages say so yet.
+- **How each looks:** `State::board` says which one it is, set by `Trials::apply`. It goes along in films, in the moments of `core/Replay.h` (two bits, so four boards; a fifth needs another place) and so to friends and ghosts. `Look/decks.hlsl` paints the top and the base for both hosts, by where a point is on the rest pose, and leaves the all-mountain as the model is painted. `Boards::size` makes the model as wide and long as its base says, by stretching its three bones (`Animator::stretch`). `core/BoardFlex.h` bends a soft one more. Riders seen from afar get a simpler version of the same paint in `core/RiderFigure.h`, and so does the picture in the menu.
 - `Trials::apply` calls `fit` after the switches, before each step. A scripted rider has to be told the board's edge in `PilotOptions::sidecut`.
 
 ## Browser page

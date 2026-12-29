@@ -97,6 +97,24 @@ static Down descend(int board, CourseId id, const Skill& skill, int riders, int 
     return all;
 }
 
+// The model is drawn as wide as the ride has it, and what is left of a bigger base is length.
+static void drawn() {
+    bool fits = true;
+    rider::Animator a;
+    for (int i = 0; i < N; ++i) {
+        const Deck& d = Boards::at(i), &first = Boards::at(All);
+        const Boards::Size z = Boards::size(i);
+        fits = fits && std::fabs(z.across * first.halfWidth - d.halfWidth) < 1e-9 && std::fabs(z.along * z.across - d.base) < 1e-9;
+        State s;
+        s.board = i;
+        a.reset();
+        for (int k = 0; k < 60; ++k) a.update(s, {}, on(i), 1.0 / 60);
+        const Vec3 between = a.pose[size_t(rider::BoardNose)].pos - a.pose[size_t(rider::BoardTail)].pos, rest = rider::bones[rider::BoardNose].rest - rider::bones[rider::BoardTail].rest;
+        fits = fits && std::fabs(length(between) / length(rest) - z.along) < 0.02 && a.stretch(rider::BoardNose).y == z.across && a.stretch(rider::FootL).y == 1;
+    }
+    CHECK(fits && Boards::size(All).along == 1 && Boards::size(All).across == 1, "each board is drawn at its own size, and the first as it was (wide: %.2f longer, %.2f wider)", Boards::size(Wide).along, Boards::size(Wide).across);
+}
+
 int main() {
     // ---------- the board everybody knows ----------
     int same = 0, count = 0;
@@ -142,6 +160,8 @@ int main() {
         const Down d = descend(i, CourseId::BunnyHill, skills::expert, 12, level), first = descend(All, CourseId::BunnyHill, skills::expert, 12, level);
         CHECK(d.finished >= first.finished - 3, "%s on the %s board: %d of 12 get down, %d on the first", Helper::nameOf(level), Boards::at(i).name, d.finished, first.finished);
     }
+
+    drawn();
 
     // ---------- choosing one ----------
     ui::GameUi menu;

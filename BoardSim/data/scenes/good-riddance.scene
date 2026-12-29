@@ -17,10 +17,10 @@ pose Bram is=clasps look=Rook
 Rook (annoyed): Come on, you two. Give it here.
 shot on=Isa around=-12 up=2 away=3.4 y=0.05
 pose Isa is=crossed look=Rook
-Isa: I thought you had a buyer.
+Isa: What about your buyer?
 shot on=Rook around=15 up=2 away=3.4 y=0.05
 pose Rook is=offers look=rider
-Rook (annoyed): Yeah, well. Now I don't.
+Rook (annoyed): You want to try that road again?
 shot on=Bram around=12 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Rook
 Bram (worried): I don't think you can just throw it away. It's not a soda can.
@@ -61,11 +61,14 @@ scene during at=75
 Pip (worried): How bad is it? Don't tell me if it's bad!
 Isa: Just look where you're going!
 
-scene during at=235
+scene during at=150
 Bram (worried): I said don't throw it! I said that!
 Rook (annoyed): You said soda can!
 
-scene during at=345
+scene during at=262
+Isa: Gap! Don't brake! Straight off it!
+
+scene during at=360
 Isa: Gully! Ride up the walls, they'll throw you down the hill!
 
 scene during at=520
@@ -75,7 +78,7 @@ Bram (worried): Tell us at the bottom!
 scene during at=680
 Rook: Trees! Stay on the road!
 
-scene during at=830
+scene during at=608
 Bram (worried): Left or right? Isa! Left or right?
 Isa: Straight! Just go straight!
 
@@ -112,8 +115,8 @@ pose Isa is=laughs look=Pip
 Isa (happy): Okay. I'm never making fun of the bunny hill again.
 # Nobody says a word for a moment.
 pose rider is=stands look=self
-shot on=rider around=112 up=5 away=5 fov=42 aim=1 y=0
-move over=7 away=3 around=104
+shot on=holder around=190 up=5 away=5 fov=42 aim=1 y=0
+move over=7 away=3 around=184
 wait 1.6
 act glow
 wait lit
@@ -128,7 +131,7 @@ wait 1.8
 # The hand is in the pocket, and in the next picture there it is.
 pose rider is=stands look=self
 act take
-shot on=rider around=112 up=5 away=2.6 fov=44 aim=1.15 y=0
+shot on=holder around=190 up=5 away=2.6 fov=44 aim=1.15 y=0
 wait 1.7
 pose rider is=carries look=self
 act show
@@ -137,8 +140,8 @@ wait 2.4
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=despairs look=rider
 Rook (annoyed): I threw it. I threw it really far.
-shot on=rider around=112 up=20 away=2.3 fov=38 aim=1.2 y=0
-move over=8 away=1.7 around=100
+shot on=holder around=190 up=20 away=2.3 fov=38 aim=1.2 y=0
+move over=8 away=1.7 around=187
 wait 3.4
 fade black over=2.6
 wait 3.2

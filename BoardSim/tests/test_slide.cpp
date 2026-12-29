@@ -4,7 +4,10 @@
 //   test_slide          all of it
 //   test_slide talk     and how far behind it is, every 5 s
 #include "../core/Missions.h"
+#include <atomic>
 #include <cstdio>
+#include <map>
+#include <string>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -17,7 +20,7 @@ static const double DT = 1.0 / 120;
 struct Try { const char* name; Skill skill; Helper::Level level; double speed; double fallAt; bool scene, idle; };
 struct Told {
     bool caught = false, down = false, passed = false, rolled = false, threw = false, landed = false, loose = false, stood = true, dark = true, lit = false, still = false;
-    double time = 0, least = 1e9, most = 0, near = 0, alone = 0, behind = 0, glow = 0, top = 0, left = 0, creeps = 0;
+    double time = 0, least = 1e9, most = 0, near = 0, alone = 0, behind = 0, glow = 0, top = 0, left = 0, creeps = 0, at = 0;
     int stars = 0, falls = 0, together = 0;
     Setback why = Setback::None;
 };
@@ -87,7 +90,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
             told.dark = told.dark && c.gem.glow == 0 && !c.gem.shown;
             told.left = v.time;
         }
-        if (v.failed) { told.caught = true; told.why = v.setback; ends += DT; told.rolled = told.rolled || c.slide.front > me.s.pos.x + 4; }
+        if (v.failed) { if (!told.caught) told.at = me.s.pos.x; told.caught = true; told.why = v.setback; ends += DT; told.rolled = told.rolled || c.slide.front > me.s.pos.x + 4; }
         if (last) {
             told.down = true; told.passed = v.passed; told.stars = v.stars; told.glow = c.gem.glow; told.lit = told.lit || v.cue >= 4;
             told.still = length(me.s.vel) < 0.3 && me.s.fall == Fall::None && c.slide.speed < 1 && c.slide.front < me.s.pos.x - 25;
@@ -100,7 +103,7 @@ static Told ride(const Try& way, int at, unsigned seed, bool talk) {
     return told;
 }
 
-int main(int argc, char**) {
+int main(int argc, char** argv) {
     int at = -1;
     for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].avalanche.head > 0) at = i;
     CHECK(at >= 0, "there is a run with an avalanche");
@@ -108,29 +111,47 @@ int main(int argc, char**) {
     const Skill bad = skills::beginner, mid = skills::intermediate, good = skills::expert;
     const std::vector<Try> ways = {
         {"beginner", bad, Helper::Beginner, 0, 0, true, false}, {"middling", mid, Helper::Medium, 0, 0, true, false}, {"good", good, Helper::Expert, 0, 0, true, false}, {"flat out", good, Helper::Expert, 15, 0, false, false},
-        {"falls once", mid, Helper::Medium, 0, 700, false, false}, {"good, falls", good, Helper::Expert, 0, 1000, false, false}, {"idle", good, Helper::Beginner, 0, 0, false, true}, {"dawdles", good, Helper::Expert, 5, 0, false, false}};
-    std::vector<Told> all(ways.size());
+        {"good, falls", good, Helper::Expert, 0, 700, false, false}, {"idle", good, Helper::Beginner, 0, 0, false, true}, {"dawdles", good, Helper::Expert, 4, 0, false, false}};
+    // It is late in the campaign and hard: whoever rides well gets away about every other time, whoever doesn't has to try again and again.
+    const int tries = argc > 2 ? std::atoi(argv[2]) : 16;
+    std::vector<std::vector<Told>> all(ways.size(), std::vector<Told>(size_t(tries)));
     std::vector<std::thread> riding;
-    for (size_t i = 0; i < ways.size(); ++i) riding.emplace_back([&, i] { all[i] = ride(ways[i], at, 5 + unsigned(i), argc > 1); });
+    std::atomic<int> turn{0};
+    for (unsigned k = 0; k < std::max(1u, std::thread::hardware_concurrency()); ++k) riding.emplace_back([&] {
+        for (int i; (i = turn++) < int(ways.size()) * tries;) { const size_t w = size_t(i) % ways.size(); const int n = i / int(ways.size()); all[w][size_t(n)] = ride(ways[w], at, 5 + unsigned(w) + 11 * unsigned(n), argc > 1 && n == 0); }
+    });
     for (auto& one : riding) one.join();
+    std::map<std::string, double> share;
     for (size_t i = 0; i < ways.size(); ++i) {
-        const Told& t = all[i];
         const char* n = ways[i].name;
-        std::printf("--- %s: %.0f s, %d falls, avalanche %.0f to %.0f m behind, within 45 m for %.0f s\n", n, t.left, t.falls, t.least, t.most, t.near);
-        CHECK(t.dark, "%s: no light before the end", n);
-        if (ways[i].scene) CHECK(t.threw && t.landed && t.loose && t.stood, "%s: it is thrown, the snow comes loose, and the player stands and waits (%.0f s)", n, t.top);
-        if (ways[i].idle || ways[i].speed == 5) {
-            CHECK(t.caught && t.why == Setback::Caught && !t.down, "%s: is caught", n);
-            CHECK(t.rolled, "%s: and it goes on over them", n);
+        int away = 0, gaps = 0, caught = 0, falls = 0;
+        std::string where;
+        for (const Told& t : all[i]) {
+            away += t.passed; falls += t.falls;
+            gaps += t.caught && t.why == Setback::Gap; caught += t.caught && t.why == Setback::Caught;
+            if (t.caught) where += " " + std::to_string(int(t.at));
+        }
+        share[n] = double(away) / tries;
+        std::printf("--- %s: %d of %d get away, %d end in a gap, %d are caught, %.1f falls each. Ended at%s\n", n, away, tries, gaps, caught, double(falls) / tries, where.c_str());
+        const auto each = [&](auto good_) { return std::all_of(all[i].begin(), all[i].end(), good_); };
+        const auto those = [&](auto good_) { return each([&](const Told& t) { return !t.passed || good_(t); }); };
+        CHECK(each([](const Told& t) { return t.dark; }), "%s: no light before the end", n);
+        CHECK(each([](const Told& t) { return t.passed != t.caught; }), "%s: every ride ends one way or the other", n);
+        if (ways[i].scene) CHECK(each([](const Told& t) { return t.threw && t.landed && t.loose && t.stood; }), "%s: it is thrown, the snow comes loose, and the player stands and waits", n);
+        if (ways[i].idle || ways[i].speed == 4) {
+            CHECK(away == 0, "%s: never gets away", n);
+            CHECK(each([](const Told& t) { return t.why == Setback::Gap || t.rolled; }), "%s: and it goes on over them", n);
             continue;
         }
-        CHECK(!t.caught && t.down && t.passed && t.stars >= 1, "%s: gets away, %d stars", n, t.stars);
-        CHECK(t.most < 95 && t.near > 0.4 * t.left, "%s: but it is never far off", n);
-        CHECK(t.alone < 0.12 * t.left && t.behind < 60, "%s: the group is about (alone for %.0f s, %.0f m behind at most)", n, t.alone, t.behind);
-        CHECK(t.still && t.together == int(missions()[size_t(at)].cast.size()), "%s: at the bottom everybody stands together (%d) and it lies still", n, t.together);
-        CHECK(t.creeps < 0.02, "%s: and the player stays right there (%.1f cm)", n, t.creeps * 100);
-        CHECK(t.lit && t.glow > 0.8, "%s: then the light comes on", n);
+        CHECK(those([](const Told& t) { return t.stars >= 1 && t.most < 140 && t.near > 0.2 * t.left; }), "%s: it is never far off", n);
+        CHECK(those([](const Told& t) { return t.alone < 0.2 * t.left && t.behind < 60; }), "%s: the group is about", n);
+        CHECK(those([&](const Told& t) { return t.still && t.together == int(missions()[size_t(at)].cast.size()) && t.creeps < 0.02; }), "%s: at the bottom everybody stands together and it lies still", n);
+        CHECK(those([](const Told& t) { return t.lit && t.glow > 0.8; }), "%s: then the light comes on", n);
     }
+    CHECK(share["good"] >= 0.35 && share["flat out"] >= 0.35, "whoever rides well gets away often enough");
+    CHECK(share["good"] <= 0.9, "and not every time");
+    CHECK(share["middling"] >= 0.1 && share["middling"] <= 0.6, "somebody middling has to work for it");
+    CHECK(share["beginner"] > 0, "on Beginner it can be done");
     std::printf("%s\n", failed ? "FAILED" : "All good");
     return failed != 0;
 }

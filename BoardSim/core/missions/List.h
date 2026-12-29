@@ -151,6 +151,8 @@ inline Mission sidewinderDay() {
     m.outing = m.story = true;
     m.cues = {"heave", "down"};
     m.stops = {112, 640, 1338, 2088, 2262};
+    // Between the cliffs a jump and the quick turn, and the deep snow wherever they first ride into it.
+    m.teaches = {{"crouch", 345, 520}, {"hop", 345, 560}, {"hop-again", 345, 560}, {"front", 575, 740}, {"flick", 575, 800}, {"flick-back", 575, 800}, {"back", 1375, 2740}, {"float", 1375, 2760}};
     m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
               {"Pip", Cast::Joins, {10.5, 4.6}, 0.85, 16, 2, 6, false, Manner::Learner, 1, 7},
@@ -202,7 +204,7 @@ inline Mission goodRiddance() {
     m.story = true;
     m.acts = {"hold", "throw", "break", "run", "glow", "take", "show"};
     m.cues = {"landed", "loose", "in", "lit", "out"};
-    m.avalanche.head = 46; m.avalanche.pace = 10.5; m.avalanche.close = 32;
+    m.avalanche.head = 46; m.avalanche.pace = 11.2; m.avalanche.close = 32;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
     m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},

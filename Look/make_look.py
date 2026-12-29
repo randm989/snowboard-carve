@@ -353,7 +353,7 @@ struct FFlakes
 FFlakes K;
 float id = round(Number.x);
 float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed, Pace);
-float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from));
+float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from), Pace);
 """
 where = node(flakes, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 corner, number = node(flakes, "TextureCoordinate", coordinate_index=0), node(flakes, "TextureCoordinate", coordinate_index=1)
@@ -481,13 +481,15 @@ if len(patches) != 32:
 resting = node(person, "VertexInterpolator")
 edit.connect_material_expressions(node(person, "PreSkinnedPosition"), "", resting, "")
 amounts = {f"On{k}": node(person, "VectorParameter", parameter_name=f"Caked_{k}", default_value=unreal.LinearColor(0, 0, 0, 0)) for k in range((len(patches) + 2) // 3)}
-snowed = shader(person, "struct FCaked {\n" + text("caked.hlsl") + "\n}; FCaked K;\n"
+# The board is painted by Look/decks.hlsl, by which one it is.
+snowed = shader(person, "struct FCaked {\n" + text("caked.hlsl") + text("decks.hlsl") + "\n}; FCaked K;\n"
                 f"const float4 Where[{len(patches)}] = {{ {', '.join(f'float4({at}, {reach})' for at, reach in patches)} }};\n"
                 f"const float3 On[{len(amounts)}] = {{ {', '.join(amounts)} }};\n" + """
 float Thick = 0.0;
 for (int i = 0; i < %d; i++) { Thick = max(Thick, K.CakedAt(Rest / 100.0, Where[i], On[i / 3][i %% 3])); }
-return lerp(Worn, Sunlit * float3(0.95, 0.95, 0.95), K.CakedShows(Rest / 100.0, Thick));""" % len(patches), F3,
-                Rest=resting, Worn=worn, Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), **amounts)
+float3 Dressed = K.DeckPaint(Rest / 100.0, Deck, Worn / max(Sunlit, 0.001)) * Sunlit;
+return lerp(Dressed, Sunlit * float3(0.95, 0.95, 0.95), K.CakedShows(Rest / 100.0, Thick));""" % len(patches), F3,
+                Rest=resting, Worn=worn, Deck=node(person, "ScalarParameter", parameter_name="Deck", default_value=0.0), Sunlit=node(person, "ScalarParameter", parameter_name="Sunlit", default_value=1.0), **amounts)
 matte(person, snowed, "", bends=False)  # the land lies still where the rider is
 model("rider/SK_Rider.fbx", "SK_Rider", options(unreal.FBXImportType.FBXIT_SKELETAL_MESH, "skeletal_mesh_import_data")[0], person, "materials")
 
