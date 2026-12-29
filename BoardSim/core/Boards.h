@@ -2,6 +2,7 @@
 //
 // A board is only what one could measure on it: how wide and stiff it is, and the curve of its edge. `fit` works out
 // from those what the ride's own numbers become, by the same sums for every board, so none has a rule of its own.
+// What is painted on each is in Look/decks.hlsl, and for riders seen from afar in RiderFigure.h.
 // The first is the board that everything was tuned on. It is what the others are measured against, so it comes out of
 // `fit` exactly as it went in (Josh, 2026-12-28: that one stays as it is).
 //
@@ -36,6 +37,13 @@ struct Boards {
             {"Wide", "Floats in powder and feels solid underfoot. It takes longer to roll from edge to edge, so start your turns early.", first.sidecut, 0.145, 1, 1, 1.2},
         };
         return all[i < 0 || i >= Count ? 0 : i];
+    }
+
+    // How long and wide it is drawn, against the first. What a base has more than its width accounts for is length.
+    struct Size { double along = 1, across = 1; };
+    static Size size(int which) {
+        const double wide = at(which).halfWidth / at(AllMountain).halfWidth;
+        return {at(which).base / wide, wide};
     }
 
     static void fit(Tuning& t, int which) { fit(t, at(which)); }

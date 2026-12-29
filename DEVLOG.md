@@ -697,6 +697,9 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 - Real wide boards differ by a centimetre or two. Put in as it is, nobody would feel that. The time from edge to edge was made to grow much faster than the width.
 - The soft board was meant to forgive a wrong edge, and the first measurement said it hardly did. What helps is how far the edge slides before it digs in, so that and the bite now both follow from how easily the board twists. It is still only about a tenth more forgiving.
+- All four looked exactly the same. The designer tried them and could feel the difference but not see it. We had listed that as unfinished and shipped it anyway, and it was the first thing noticed.
+
+**Telling them apart.** The soft board is pale with drops of ink, the stiff one black with a stripe from end to end, and the wide one has bare ends with a dark band. The wide one is also longer and wider, by exactly as much as its ride says. All of it is painted in the shader, so there is still one model. Friends see which board you're on.
 
 ## Practicing one spot (28 December)
 
