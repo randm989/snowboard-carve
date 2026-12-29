@@ -46,7 +46,9 @@
 #include "levels/ValleyRoad.h"
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 
 namespace board {
@@ -258,6 +260,7 @@ public:
             for (double up : {1.0, 4.0, 7.0}) if (models.closest(foot + Vec3{0, 0, up}, 3.5).tri >= 0) return true;
             return false;
         }), features.end());
+        wall();
         // No tree stands up through one.
         if (!paths.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             if (f.kind != Feature::Trunk) return false;
@@ -403,6 +406,8 @@ public:
         return onModel(h.tri, at + up * model, h.front ? h.n : up, hill);
     }
     // Whether the hill was taken away for a model there: what is under its snow, or above a spot where that is gone.
+    // Where a model is no way down for somebody who just rides along: walls, low roofs, deep holes. For Pilot.h, as boulders.
+    const std::vector<Feature>& walls() const { return walls_; }
     bool undug(const Vec3& at) const { return models.digsAbout(at.x, at.y, 0) && (models.cutAt(at) || models.cutAt({at.x, at.y, bare(at.x, at.y)})); }
     bool keepsTracks(const Vec3& at) const {
         if (!models.empty() && models.about(at, 1) && under(at).apart) return false;
@@ -830,6 +835,43 @@ public:
 private:
     static constexpr double pi = 3.14159265358979;
     // ---------- models ----------
+    std::vector<Feature> walls_;
+    void wall() {
+        std::map<std::pair<int, int>, double> over;  // by the metre: how high the ground there stands over the hill
+        const auto high = [&](int i, int j) {
+            const auto at = over.find({i, j});
+            if (at != over.end()) return at->second;
+            const double z = bare(i, j);
+            return over[{i, j}] = along({double(i), double(j), z + 0.3}, {0, 0, 1}).point.z - z;
+        };
+        std::set<std::pair<int, int>> spots;
+        const auto touch = [&](const std::vector<Meshes::Tri>& all) {
+            for (const Meshes::Tri& t : all) {
+                const int x0 = int(std::floor(std::min({t.a.x, t.b.x, t.c.x}))), x1 = int(std::ceil(std::max({t.a.x, t.b.x, t.c.x})));
+                const int y0 = int(std::floor(std::min({t.a.y, t.b.y, t.c.y}))), y1 = int(std::ceil(std::max({t.a.y, t.b.y, t.c.y})));
+                const double low = std::min({t.a.z, t.b.z, t.c.z});
+                for (int i = std::max(0, x0); i <= std::min(x1, int(length)); ++i) for (int j = std::max(y0, -int(halfWidth)); j <= std::min(y1, int(halfWidth)); ++j) if (low < bare(i, j) + 2.5) spots.insert({i, j});
+            }
+        };
+        touch(models.skin());
+        touch(models.cuts());
+        // Somebody gets to a spot from above it, over nothing higher than a step and down no deeper than a drop.
+        std::set<std::pair<int, int>> closed;
+        const auto from = [&](int i, int j, double here) {
+            if (closed.count({i, j})) return false;
+            const double there = high(i, j);
+            return here - there < 0.6 && there - here < 2.5;
+        };
+        for (const auto& [i, j] : spots) {
+            const double here = high(i, j);
+            if (models.ray({double(i), double(j), bare(i, j) + here + 0.2}, {0, 0, 1}, 1.7).tri >= 0 || !from(i - 1, j, here)) closed.insert({i, j});
+        }
+        for (const auto& [i, j] : closed) {
+            constexpr double wide = 0.8;
+            if (!walls_.empty() && walls_.back().x0 == i - wide && walls_.back().y1 == j - 1 + wide) walls_.back().y1 = j + wide;
+            else walls_.push_back({Feature::Boulder, i - wide, i + wide, j - wide, j + wide, 1, surfaces::rock});
+        }
+    }
     Ground onModel(int tri, const Vec3& at, const Vec3& n, const Ground& hill) const {
         Ground g;
         g.normal = n;

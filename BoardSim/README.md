@@ -173,7 +173,18 @@ Players make their own levels as text files in `Levels/`, and `Levels/HOW-TO-MAK
 - `core/LevelCheck.h` sends the scripted riders down and writes the report. In Unreal, `LevelFolder` watches the folder, reads a saved file again, and does the check on another thread. `Ride.bat -level=sawmill` starts on one. The browser page has the levels that were in the folder when it was built.
 - **A new shape in `Layout`** needs a line in `LevelFile::lay`, with a range that can't break the hill, one in the guide, and one in `tests/levels/everything.json`. A change that gives an old file another hill needs a new `format` number, with the old one still read.
 - `tests/test_own_levels.cpp` rides High Wire from a file and compares it with the built-in one, and breaks files at random. `test_own_levels <file.json>` prints a level's report without the game.
-- Left out so far: ribbons of snow in the air (`Layout::paths`), the cabin, and snow walls to blast through. With friends, nobody can ride these levels, because the others don't have the file.
+- Left out so far: ribbons of snow in the air (`Layout::paths`), the cabin, and snow walls to blast through. With friends elsewhere, nobody can ride these levels, because the others don't have the file. The two halves of a split screen can: the hill goes from one to the other by the level's key (`Together::ownRun`), as each half counts its levels itself.
+
+### Pieces from 3D models
+
+Works, but no page for players mentions it yet: it stays hidden until every mechanic works on such a piece. An entry `"models": [{"file": "loop-tunnel.obj", "x": 60}]` in a level stands a model that lies beside it on the hill. It can also have `off`, `up`, `turn`, `tilt`, `size` and `axes` (`"y up"`, the default, with -z ahead, or `"z up"`, with y ahead).
+
+- `core/Meshes.h` reads the `.obj` (40 MB and 200,000 triangles at most) and answers rays, nearest points and what was cut away. What a face is made of comes from its material's name: snow, powder, medium, deep, chopped, ice, metal, wood or rock.
+- Objects whose name begins with `cut` are closed bodies in which there is no hill, for tunnels and ditches. A line in the file (`l`) is a way along the piece. The game's test riders steer by it (`core/Guide.h`), because they have no eyes.
+- The board rides the triangles themselves: `Course::beneath(State)` looks along the board's own up, so a loop or a ceiling needs nothing special. `Ground::apart` says that something isn't the hill, and so keeps no tracks.
+- Whatever asks for a height by x and y alone still gets the hill. Ask `Course::under(point)`, or `Course::spatial()` for whether that matters.
+- `tests/test_meshes.cpp` rides a loop into a tunnel, made by `tests/LoopPiece.h`. `test_meshes write Levels` puts that level and its model where the game finds them: `Ride.bat -level=test-piece`. `tests/stress_meshes.cpp` tries extremes: rails, all surfaces, low roofs, hard landings, broken files, cost.
+- Missing: other riders don't see the pieces, a blast makes no crater in them, coarse models get no warning, and they can't move or vanish.
 
 ## Something every ten seconds
 

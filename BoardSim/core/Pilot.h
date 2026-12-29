@@ -72,6 +72,7 @@ public:
                 round_.push_back({Feature::Boulder, x - 0.75, x + 0.75, y - r, y + r, 1, surfaces::rock});
             }
         }
+        for (const Feature& f : c.walls()) things_.push_back(&f);
         for (const Feature& f : round_) things_.push_back(&f);
         std::sort(things_.begin(), things_.end(), [](const Feature* a, const Feature* b) { return a->x0 < b->x0; });
         for (const Feature* f : things_) longest_ = std::max(longest_, f->x1 - f->x0);

@@ -241,6 +241,7 @@ public:
 
     bool empty() const { return skin_.all.empty(); }
     const std::vector<Tri>& skin() const { return skin_.all; }
+    const std::vector<Tri>& cuts() const { return cut_.all; }
     const std::vector<ModelFile::Matter>& matters() const { return matters_; }
     const Surface& surface(int tri) const { return matters_[size_t(skin_.all[size_t(tri)].matter)].surface; }
     const std::vector<Way>& ways() const { return ways_; }  // from their upper end
