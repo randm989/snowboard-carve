@@ -72,6 +72,8 @@ private:
 	void BuildPaths();
 	void BuildCharges();
 	void BuildModels();
+	/** What of the models is there only before a charge goes off, or after. See board::Meshes::there. */
+	TArray<TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>> Passing;
 	UProceduralMeshComponent* LayPiece(const board::Paths::Sheet& From, bool bSnow);
 	void BuildFeature(const board::Feature& Feature);
 	void BuildPoles();

@@ -251,7 +251,11 @@ public:
                 return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - (liftTop() - halfWidth + 3) * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
-        for (const PlacedModel& p : l_.models) if (p.shape) models.add(p, bare(p.x, p.y));
+        for (const PlacedModel& p : l_.models) if (p.shape) {
+            int next = -1;  // the charge that its objects called "before" and "after" go by
+            for (size_t i = 0; i < l_.charges.size(); ++i) if (next < 0 || std::hypot(l_.charges[i].x - p.x, l_.charges[i].y - p.y) < std::hypot(l_.charges[size_t(next)].x - p.x, l_.charges[size_t(next)].y - p.y)) next = int(i);
+            models.add(p, bare(p.x, p.y), next);
+        }
         models.done();
         if (!models.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             const Vec3 foot{(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, bare((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2)};
@@ -436,9 +440,9 @@ public:
     // Dynamite, and what it has done so far. Only Blasts.h sets it off, so that the ground changes in one place.
     const std::vector<Charge>& charges() const { return l_.charges; }
     bool blown(size_t i) const { return blown_[i] != 0; }
-    void blow(size_t i) { blown_[i] = 1; }
+    void blow(size_t i) { blown_[i] = 1; models.blow(i, true); }
     int blows() const { return int(std::count(blown_.begin(), blown_.end(), char(1))); }
-    void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); }
+    void rearm() { std::fill(blown_.begin(), blown_.end(), char(0)); for (size_t i = 0; i < blown_.size(); ++i) models.blow(i, false); }
 
     // Trees that fold, and which of them lie. Only Snaps.h lays them down.
     const std::vector<Snap>& snaps() const { return l_.snaps; }

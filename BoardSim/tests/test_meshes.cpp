@@ -67,6 +67,32 @@ static void loop() {
     CHECK(check.verdict == "Test riders get down it" && check.report.find("got to its end") != std::string::npos, "and the report's riders take it too: %s", check.verdict.c_str());
 }
 
+// A deck over the run with a wall of snow across it, which dynamite opens.
+static void blast() {
+    std::string text;
+    int spots = 0;
+    const auto box = [&](const char* name, double x0, double x1, double z0, double z1) {
+        text += std::string("o ") + name + "\nusemtl snow\n";
+        for (int i = 0; i < 8; ++i) { char t[80]; std::snprintf(t, sizeof t, "v %d %.2f %.2f\n", i & 1 ? 4 : -4, i & 2 ? z1 : z0, i & 4 ? -x1 : -x0); text += t; }
+        for (const auto& f : {std::array<int, 4>{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}}) { text += "f"; for (int k : f) text += " " + std::to_string(spots + k + 1); text += "\n"; }
+        spots += 8;
+    };
+    box("deck", 0, 30, 1, 2);
+    box("before wall", 20, 22, 2, 4);
+    box("after-heap", 26, 27, 2, 2.3);
+    LevelFile::giveModel("deck.obj", &text);
+    const CourseId id = LevelFile::give("blast", "{\"format\": 1, \"name\": \"Blast\", \"length\": 300, \"pitch\": 8, \"dynamite\": [{\"x\": 121}], \"models\": [{\"file\": \"deck.obj\", \"x\": 100}]}");
+    for (const std::string& w : ownLevel(id)->wrong) std::printf("      %s\n", w.c_str());
+    Course c(id);
+    const auto over = [&](double x) { return c.under({x, 0, c.bare(100, 0) + 4.2}).point.z - c.bare(100, 0); };
+    const double was = over(121), heap = over(126.5);
+    c.blow(0);
+    CHECK(std::fabs(was - 4) < 0.01 && std::fabs(over(121) - 2) < 0.01, "dynamite takes a wall off a deck (%.2f m, then %.2f)", was, over(121));
+    CHECK(std::fabs(heap - 2) < 0.01 && std::fabs(over(126.5) - 2.3) < 0.01, "and leaves something else there (%.2f, then %.2f)", heap, over(126.5));
+    c.rearm();
+    CHECK(std::fabs(over(121) - 4) < 0.01, "at the next start the wall stands again");
+}
+
 int main(int argc, char** argv) {
     if (argc > 2 && !std::strcmp(argv[1], "write")) {
         std::ofstream(std::string(argv[2]) + "/loop-tunnel.obj") << looped::model();
@@ -74,6 +100,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     loop();
+    blast();
     std::printf(failed ? "%d FAILED\n" : "all good\n", failed);
     return failed != 0;
 }

@@ -102,6 +102,7 @@ void ATestCourse::Build(board::CourseId Id, double Steepness)
 	Pieces.Reset();
 	Gates.Reset();
 	Charged.Reset();
+	Passing.Reset();
 	Loose.Reset();
 	Marks = nullptr;
 	if (Stream)
@@ -332,6 +333,13 @@ void ATestCourse::OpenGates(const board::State& State)
 			Mesh->SetVisibility(!Course->paths.passing(Gate.Key, State));
 		}
 	}
+	for (const TPair<int32, TWeakObjectPtr<UProceduralMeshComponent>>& Piece : Passing)
+	{
+		if (UProceduralMeshComponent* Mesh = Piece.Value.Get())
+		{
+			Mesh->SetVisibility(Course->models.there(Piece.Key));
+		}
+	}
 	for (int32 Index = 0; Index < Charged.Num(); ++Index)
 	{
 		const bool bBlown = Course->blown(static_cast<size_t>(Index));
@@ -398,7 +406,7 @@ void ATestCourse::BuildModels()
 		return;
 	}
 	using EKind = board::ModelFile::Kind;
-	TMap<TPair<int32, int32>, FSheet> Sheets; // by what they are made of, and how far down the hill. -1 are the backs
+	TMap<TTuple<int32, int32, int32>, FSheet> Sheets; // by what they are made of, how far down the hill, and when they are there. -1 are the backs
 	for (const board::Meshes::Tri& Tri : Course->models.skin())
 	{
 		const board::ModelFile::Matter& Matter = Course->models.matters()[static_cast<size_t>(Tri.matter)];
@@ -406,7 +414,7 @@ void ATestCourse::BuildModels()
 		const bool bSnow = Matter.kind == EKind::Snow || Matter.kind == EKind::Ice;
 		// Green keeps it from being left out where the fine snow lies. The others show their red as grey.
 		const FColor Color = bSnow ? FColor(Matter.kind == EKind::Ice ? 205 : 0, 255, 0, static_cast<uint8>(255.0 * board::surfaces::firmness(Matter.surface))) : FColor(Matter.kind == EKind::Wood ? 90 : 120, 255, 0);
-		FSheet& Sheet = Sheets.FindOrAdd({bSnow ? static_cast<int32>(EKind::Snow) : static_cast<int32>(Matter.kind), Part});
+		FSheet& Sheet = Sheets.FindOrAdd({bSnow ? static_cast<int32>(EKind::Snow) : static_cast<int32>(Matter.kind), Part, Tri.when});
 		int32 First = 0;
 		for (int32 Corner = 0; Corner < 3; ++Corner)
 		{
@@ -418,20 +426,25 @@ void ATestCourse::BuildModels()
 		Sheet.Triangles.Append({First, First + 1, First + 2});
 		if (bSnow) // it would shade itself, so its far side casts the shadows
 		{
-			FSheet& Back = Sheets.FindOrAdd({-1, Part});
+			FSheet& Back = Sheets.FindOrAdd({-1, Part, Tri.when});
 			const auto Inward = [&](const board::Vec3& At) { return ToWorld(At.x - 0.03 * Tri.n.x, At.y - 0.03 * Tri.n.y, At.z - 0.03 * Tri.n.z); };
 			Back.FlatTriangle(Inward(Tri.a), Inward(Tri.c), Inward(Tri.b), 45);
 		}
 	}
 	UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous();
-	for (TPair<TPair<int32, int32>, FSheet>& Each : Sheets)
+	for (TPair<TTuple<int32, int32, int32>, FSheet>& Each : Sheets)
 	{
-		const int32 Kind = Each.Key.Key;
+		const int32 Kind = Each.Key.Get<0>(), When = Each.Key.Get<2>();
 		const bool bSnow = Kind == static_cast<int32>(EKind::Snow);
 		UMaterialInterface* Material = bSnow ? Snow->GetPlainMaterial() : Kind == static_cast<int32>(EKind::Metal) ? URideLook::Material(ELook::Metal, this) : Grey;
 		UProceduralMeshComponent* Mesh = AddSurface(!bSnow);
 		Mesh->ComponentTags.Add(TEXT("ground"));
 		Each.Value.Commit(Mesh, Material ? Material : Snow->GetPlainMaterial());
+		if (When != 0)
+		{
+			Mesh->SetVisibility(Course->models.there(When));
+			Passing.Emplace(When, Mesh);
+		}
 	}
 }
 

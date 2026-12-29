@@ -23,7 +23,7 @@ namespace board {
 struct ModelFile {
     enum Kind { Snow, Ice, Metal, Wood, Rock };  // how it is drawn
     struct Matter { Kind kind = Snow; Surface surface = surfaces::groomed; };
-    struct Tri { Vec3 a, b, c, na, nb, nc; int matter = 0; };
+    struct Tri { Vec3 a, b, c, na, nb, nc; int matter = 0, when = 0; };  // when: 1 until dynamite goes off, -1 from then on
     std::vector<Matter> matters;
     std::vector<Tri> skin;                 // what is ridden and seen
     std::vector<Tri> cut;                  // closed bodies in which there is no hill: objects whose name begins with "cut"
@@ -86,7 +86,7 @@ inline std::shared_ptr<const ModelFile> ModelFile::read(const std::string& text)
     std::vector<std::pair<size_t, size_t>> steps;  // of lines
     std::vector<char> given, cutGiven;
     std::map<std::string, int> matters;
-    int matter = -1, number = 0, lost = 0;
+    int matter = -1, number = 0, lost = 0, when = 0;
     bool cutting = false;
     const auto matterAt = [&](const std::string& name) {
         const auto found = matters.find(name);
@@ -140,6 +140,8 @@ inline std::shared_ptr<const ModelFile> ModelFile::read(const std::string& text)
         else if (what == "o" || what == "g") {
             std::string name = rest();
             for (char& c : name) if (c >= 'A' && c <= 'Z') c = char(c + 32);
+            when = name.rfind("before", 0) == 0 ? 1 : name.rfind("after", 0) == 0 ? -1 : 0;
+            if (when) { name.erase(0, when > 0 ? 6 : 5); name.erase(0, std::min(name.find_first_not_of("- _."), name.size())); }
             cutting = name.rfind("cut", 0) == 0;
         }
         else if (what == "usemtl") matter = matterAt(rest());
@@ -167,7 +169,7 @@ inline std::shared_ptr<const ModelFile> ModelFile::read(const std::string& text)
             if (!good || face.size() < 3) { ++lost; continue; }
             if (matter < 0 && !cutting) matter = matterAt("");
             for (size_t k = 1; k + 1 < face.size(); ++k) {
-                Tri t{spots[face[0].v - 1], spots[face[k].v - 1], spots[face[k + 1].v - 1], {}, {}, {}, std::max(0, matter)};
+                Tri t{spots[face[0].v - 1], spots[face[k].v - 1], spots[face[k + 1].v - 1], {}, {}, {}, std::max(0, matter), when};
                 const Vec3 out = faceOf(t);
                 if (!(length(out) > 1e-9)) continue;  // without a size, as where a wall runs out
                 const Vec3 n = out * (1 / length(out));
@@ -234,7 +236,7 @@ public:
     static constexpr double reach = 1.2;   // how far over the board it looks for what the board is on, m.
     static constexpr double headRoom = 1.35;  // what a rider needs under a roof, folded up small, m
     static constexpr double behind = 0.6;  // how far through a surface something still counts as on it, m
-    struct Tri { Vec3 a, b, c, na, nb, nc, n; int matter; };
+    struct Tri { Vec3 a, b, c, na, nb, nc, n; int matter, when; };  // when: 0 for always, i + 1 until charge i of the level has gone off, -i - 1 from then on
     struct Hit { double away = 1e18; int tri = -1; bool front = true; Vec3 n; };
     struct Near { double away = 1e18; int tri = -1; Vec3 on, n; };
     using Way = std::vector<Vec3>;
@@ -249,7 +251,8 @@ public:
     bool digs() const { return !cut_.all.empty(); }
 
     // `ground` is the height of the hill where its zero point is.
-    void add(const PlacedModel& p, double ground) {
+    // `charge` is the one that its "before" and "after" objects go by, or -1.
+    void add(const PlacedModel& p, double ground, int charge = -1) {
         const double c = std::cos(p.turn), s = std::sin(p.turn), ct = std::cos(p.tilt), st = std::sin(p.tilt);
         const auto turned = [&](const Vec3& v) {
             const Vec3 a = p.zUp ? Vec3{v.y, v.x, v.z} : Vec3{-v.z, v.x, v.y};
@@ -261,7 +264,8 @@ public:
         matters_.insert(matters_.end(), p.shape->matters.begin(), p.shape->matters.end());
         const auto take = [&](const std::vector<ModelFile::Tri>& from, std::vector<Tri>& to) {
             for (const ModelFile::Tri& t : from) {
-                Tri q{placed(t.a), placed(t.b), placed(t.c), turned(t.na), turned(t.nb), turned(t.nc), {}, first + t.matter};
+                Tri q{placed(t.a), placed(t.b), placed(t.c), turned(t.na), turned(t.nb), turned(t.nc), {}, first + t.matter, charge < 0 ? 0 : t.when * (charge + 1)};
+                if (charge < 0 && t.when < 0) continue;  // nothing here ever goes off
                 const Vec3 out = cross(q.c - q.a, q.b - q.a);  // the game's axes are the mirror image of the file's
                 if (!(length(out) > 1e-10)) continue;
                 q.n = out * (1 / length(out));
@@ -279,6 +283,9 @@ public:
         }
     }
     void done() { skin_.build(); cut_.build(); }
+    // Whether a charge has gone off. Only Course::blow and rearm say so.
+    void blow(size_t charge, bool off) { if (gone_.size() <= charge) gone_.resize(charge + 1); gone_[charge] = off; }
+    bool there(int when) const { return when == 0 || (when > 0) != (size_t(std::abs(when)) <= gone_.size() && gone_[size_t(std::abs(when)) - 1]); }
 
     // Whether anything of them is less than `room` away, at a glance.
     bool about(const Vec3& p, double room) const { return skin_.about(p, room) || cut_.about(p, room); }
@@ -291,7 +298,7 @@ public:
         if (!cut_.about(p, 0)) return false;
         int deep = 0;  // in how many of the bodies, as they may lie in each other
         const Vec3 way{0.000123, 0.000217, 1};
-        cut_.along(p, way, 1e9, [&](const Tri& t, int, double, double, double) { deep += dot(way, t.n) > 0 ? 1 : -1; return false; });
+        cut_.along(p, way, 1e9, [&](const Tri& t, int, double, double, double) { if (there(t.when)) deep += dot(way, t.n) > 0 ? 1 : -1; return false; });
         return deep != 0;
     }
 
@@ -302,7 +309,7 @@ public:
         double bu = 0, bv = 0;
         skin_.along(from, way, far_, [&](const Tri& t, int i, double r, double u, double v) {
             const bool front = dot(way, t.n) < 0;
-            if (!front && !closed_) return false;
+            if ((!front && !closed_) || !there(t.when)) return false;
             if (r < h.away) { h.away = r; h.tri = i; h.front = front; bu = u; bv = v; return true; }
             return false;
         });
@@ -319,7 +326,7 @@ public:
     double clear(const Vec3& from, const Vec3& to) const {
         const Vec3 way = to - from;
         double free = 1;
-        skin_.along(from, way, 1, [&](const Tri&, int, double r, double, double) { if (r < free) { free = r; return true; } return false; });
+        skin_.along(from, way, 1, [&](const Tri& t, int, double r, double, double) { if (r < free && there(t.when)) { free = r; return true; } return false; });
         return free;
     }
     // The spot of them that is closest.
@@ -327,6 +334,7 @@ public:
         Near best;
         double least = within * within, faces = 0;
         skin_.round(p, least, [&](const Tri& t, int i) {
+            if (!there(t.when)) return;
             const Vec3 q = onTri(p, t), d = p - q;
             const double r = dot(d, d), f = std::fabs(dot(d, t.n));  // at an edge, the triangle that faces it most
             if (r < least - 1e-10 || (r < least + 1e-10 && f > faces)) { least = std::min(least, r); faces = f; best.on = q; best.tri = i; }
@@ -433,6 +441,7 @@ private:
     Tree skin_, cut_;
     std::vector<ModelFile::Matter> matters_;
     std::vector<Way> ways_;
+    std::vector<char> gone_;
     bool closed_ = false;
 };
 
