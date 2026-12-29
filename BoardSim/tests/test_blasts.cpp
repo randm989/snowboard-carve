@@ -2,6 +2,7 @@
 #include "Pilot.h"
 #include "../core/PathRider.h"
 #include "../core/Blasts.h"
+#include "../core/Boards.h"
 #include "../core/RideCamera.h"
 #include <cstdio>
 #include <cstring>
@@ -17,7 +18,7 @@ static void check(bool ok, const char* what) {
 }
 
 // A run from the top: the hill's rider, somebody late and unsteady in the tunnel, and hands off in the air.
-struct Ride { Fall fall = Fall::None; double x = 0, air = 0, nearest = 1e9; bool seen = true, clear = true; double far_ = 0; Vec3 end; };
+struct Ride { Fall fall = Fall::None; double x = 0, air = 0, nearest = 1e9; bool seen = true, clear = true; double far_ = 0, farIn = 0; Vec3 end; };
 static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::function<double(double)>& lane, bool filmed = false) {
     Ride r;
     Course c(CourseId::Blasting);
@@ -55,7 +56,7 @@ static Ride ride(const Skill& skill, unsigned seed, bool spent, const std::funct
         const Vec3 look = camera.target - camera.eye, to = sim.s.pos + sim.s.up - camera.eye;
         r.seen &= dot(look, to) / (length(look) * length(to)) > std::cos(camera.fov / 2 / 57.29578);
         // Later some end up among the trees, where it stands back.
-        if (sim.s.pos.x > in + 25 && sim.s.pos.x < 520) r.far_ = std::max(r.far_, length(camera.eye - sim.s.pos));
+        if (sim.s.pos.x > in + 25 && sim.s.pos.x < 520) { double& most = sim.s.pos.x < out ? r.farIn : r.far_; most = std::max(most, length(camera.eye - sim.s.pos)); }
         const Paths::Spot spot = c.paths.nearest(camera.eye);
         // Inside it is the tunnel that hides things, and the hill over it is no obstacle.
         r.clear &= spot.path >= 0 && spot.high > 0 ? true : camera.eye.z > c.beneath(camera.eye).point.z;
@@ -115,13 +116,13 @@ int main() {
     double nearest = 1e9, least = 1e9, longest = 0;
     int good[3][2] = {};
     bool seen = true, clear = true;
-    double far_ = 0;
+    double far_ = 0, farIn = 0;
     const Skill* skilled[] = {&skills::beginner, &skills::intermediate, &skills::expert};
     for (int k = 0; k < 3; ++k) for (int way = 0; way < 2; ++way) for (int i = 0; i < seeds; ++i) {
         const Ride r = ride(*skilled[k], unsigned(i + 1), false, way ? std::function<double(double)>(round) : through, i < 2);
         nearest = std::min(nearest, r.nearest);
         seen &= r.seen; clear &= r.clear;
-        if (r.fall == Fall::None) far_ = std::max(far_, r.far_);
+        if (r.fall == Fall::None) { far_ = std::max(far_, r.far_); farIn = std::max(farIn, r.farIn); }
         if (r.fall != Fall::None) { std::printf("     %s %s falls at %.0f (%d)\n", skilled[k]->name, way ? "round" : "through", r.x, int(r.fall)); continue; }
         ++good[k][way];
         least = std::min(least, r.air); longest = std::max(longest, r.air);
@@ -133,8 +134,29 @@ int main() {
     check(least > 0.7 && longest < 1.8, "the tunnel throws them into the open for about a second");
     check(seen, "the camera keeps the rider in the picture");
     check(clear, "and stays out of the snow");
-    std::printf("     %.2f m away at most, from the tunnel to the last flat\n", far_);
-    check(far_ < 4.7, "and close, in the tunnel and after it");
+    std::printf("     %.2f m away at most in the tunnel, %.2f after it\n", farIn, far_);
+    check(farIn < 4.7 && far_ < 5.6, "and close, in the tunnel and after it, where it rises to see over the lip");
+
+    // The way out, for people who don't ride it well: let go anywhere in the tunnel, askew, slow and fast, on every
+    // board, and only keeping their balance. Many used to run into the cliff over the way out or fold up on landing.
+    for (int board = 0; board < 4; ++board) {
+        int down = 0, hit = 0, all = 0;
+        for (double from : {2., 20., 45., 60.}) for (double v : {4., 8., 12., 16., 20.}) for (double yaw : {-0.15, 0., 0.15}) for (double aside : {-0.5, 0., 0.5}) {
+            BoardSim sim;
+            Boards::fit(sim.tune, board);
+            const Vec3 at = c.paths.pointAt(0, from, aside), on = c.paths.pointAt(0, from + 1, aside) - at;
+            const Vec3 way = on + Vec3{-on.y, on.x, 0} * yaw;
+            sim.reset(at, way * (1 / length(way)), v);
+            double lean = 0;
+            for (double t = 0; t < 25 && sim.s.fall == Fall::None && sim.s.pos.x < 470; t += 1 / 120.0) {
+                lean += (sim.s.balancedLean * sim.s.travel / 0.9 - lean) / 18;
+                sim.step(Input{lean}, c.beneath(sim.s.pos), c, 1 / 120.0);
+            }
+            ++all; down += sim.s.fall == Fall::None; hit += sim.s.fall == Fall::Collided;
+        }
+        std::printf("     board %d: %d of %d get out of the tunnel and down hands off, %d hit something\n", board, down, all, hit);
+        check(down > all * 0.55 && hit <= all / 30, "the way out is kind to people who ride it badly");
+    }
     bool roofed = true;
     for (double s = 1; s < 70; s += 1) {
         Vec3 at, along, right, up;
