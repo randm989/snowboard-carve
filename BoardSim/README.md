@@ -397,7 +397,7 @@ A normal start plays a film before the title. Any key, click, button or trigger 
 
 - **To add one**, add it to `Which` and to the list in `at`. The menu ("Board" in the pause menu, and under Riding in Settings) finds it, and works out its dots from what `fit` makes of it.
 - **Lessons and the campaign's classes** always use the all-mountain, since what they ask for was tried out on it.
-- **With friends** everybody rides their own. The others can't see which it is: neither the board that is drawn nor its messages say so yet.
+- **How each looks:** `State::board` says which one it is, set by `Trials::apply`. It goes along in films, in the moments of `core/Replay.h` (two bits, so four boards; a fifth needs another place) and so to friends and ghosts. `Look/decks.hlsl` paints the top and the base for both hosts, by where a point is on the rest pose, and leaves the all-mountain as the model is painted. `Boards::size` makes the model as wide and long as its base says, by stretching its three bones (`Animator::stretch`). `core/BoardFlex.h` bends a soft one more. Riders seen from afar get a simpler version of the same paint in `core/RiderFigure.h`, and so does the picture in the menu.
 - `Trials::apply` calls `fit` after the switches, before each step. A scripted rider has to be told the board's edge in `PilotOptions::sidecut`.
 
 ## Browser page
@@ -569,6 +569,8 @@ The people in it are `Riders` with a `Part`: the same physics as everybody else,
 It keeps close to whoever it is after: faster while it is far off, slower when it is near or they have fallen, and slower on Beginner and Medium. So one fall is not the end, but standing about is. Being caught starts the run again from the top by itself after about 3 s, without the scene there; with friends it waits for the button. The rest of the group ride ahead by their own `lead`, and whoever drops out of sight is brought back close behind the player.
 
 `tests/test_slide.cpp` rides it with every skill, with a fall, and doing nothing.
+
+An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (`Charge` with `across` above 1), or a fall while the land stands on end, starts it over. `over`, `overAt` and `overTo` put some of the group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
 
 ## Scenes
 

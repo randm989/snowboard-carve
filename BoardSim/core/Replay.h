@@ -36,7 +36,8 @@ struct Moment {
         // No hill is 20 km wide, so the two highest bits of x are free for the hands. They are kept as what differs from the sign, and rides from before there were any have none.
         const long x = whole(s.pos.x * 100, 0x1fffff), out = (s.handLeft > 0.5 ? 1 : 0) | (s.handRight > 0.5 ? 2 : 0);
         put(p, (x & 0x3fffff) | ((x < 0 ? 3 : 0) ^ out) << 22, 3);
-        put(p, whole(s.pos.y * 100, 0x7fffff), 3);
+        const long y = whole(s.pos.y * 100, 0x1fffff);  // and those of y for the board, in the same way
+        put(p, (y & 0x3fffff) | ((y < 0 ? 3 : 0) ^ (s.board & 3)) << 22, 3);
         put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | whole(s.rut * rutSteps, 31) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
@@ -64,7 +65,9 @@ struct Moment {
         const int out = (x >> 22 & 3) ^ (where >= 0x200000 ? 3 : 0);
         s.handLeft = out & 1;
         s.handRight = out >> 1;
-        s.pos.y = take(p, 3) / 100.0;
+        const int y = take(p, 3), side = y & 0x3fffff;
+        s.pos.y = (side >= 0x200000 ? side - 0x400000 : side) / 100.0;
+        s.board = (y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0);
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
         s.rut = (up - low) / 0x40000 / rutSteps;

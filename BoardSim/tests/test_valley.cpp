@@ -45,7 +45,7 @@ static Told ride(double speed, unsigned seed, int at, bool brakes) {
     bool last = false;
     for (double t = 0; t < 1500 && after < 1; t += DT) {
         if (m.moves()) { put(); last = true; told.time = t; }
-        if (m.view().failed && (lost += DT) > 2.8) { lost = 0; ++told.runs; lastLit = -1; if (told.runs > 14) break; put(); }
+        if (m.view().failed && (lost += DT) > 1.2) { lost = 0; ++told.runs; lastLit = -1; if (told.runs > 14) break; put(); }
         const MissionView& v = m.view();
         pilot->halt = brakes && me.s.pos.x > c.charges()[0].x - 28 && length(me.s.vel) > 3;
         const Input in = m.plays() ? m.play(me.s, c, DT) : (*pilot)(me.s, DT);
@@ -57,7 +57,7 @@ static Told ride(double speed, unsigned seed, int at, bool brakes) {
         const bool was = v.failed;
         m.update(me.s, riders, c, DT);
         if (v.failed && !was) {
-            (v.setback == Setback::Short ? told.shorts : told.drops)++;
+            (v.setback == Setback::Gap ? told.shorts : told.drops)++;
             char w[120]; std::snprintf(w, sizeof w, "      run %d: %s at %.0f, %.0f m/s\n", told.runs, v.result.c_str(), me.s.pos.x, length(me.s.vel)); told.log += w;
         }
         if (!last && !v.failed && me.s.fall != Fall::None && length(me.s.vel) < 0.3) {

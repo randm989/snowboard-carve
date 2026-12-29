@@ -278,15 +278,18 @@ public:
     static board::ScenePlayer::Stage stageOf(const RideView& ride) {
         board::ScenePlayer::Stage s;
         s.course = ride.course;
-        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel});
+        if (ride.state) s.figures.push_back({"rider", ride.state->pos, ride.state->vel, {}});
         if (const board::MissionView* m = mission(ride)) {
             // With two players nobody rides as the partner: that is the other player, so the camera looks for them where they really are.
             const FriendsView::Person* other = ride.friends && ride.friends->here.size() == 1 && ride.friends->here[0].seen ? &ride.friends->here[0] : nullptr;
             for (const auto& p : m->people) {
-                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}});
-                else s.figures.push_back({p.name, p.pos, p.vel});
+                if (other && p.name == "Partner" && length(p.pos) == 0) s.figures.push_back({p.name, other->head - board::Vec3{0, 0, headUp}, ride.state ? ride.state->vel : board::Vec3{}, {}});
+                else s.figures.push_back({p.name, p.pos, p.vel, {}});
             }
-            if (m->mission && !m->mission->cues.empty()) s.figures.push_back({"spot", m->spot, {}});
+            if (m->mission && !m->mission->cues.empty()) {
+                s.figures.push_back({"spot", m->spot, {}, {}});
+                s.figures.push_back({"holder", m->holder, {}, m->faces});
+            }
         }
         return s;
     }
@@ -1136,7 +1139,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && (m->mission->avalanche.head > 0 || m->mission->deadly) && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->setback == board::Setback::Gap || m->setback == board::Setback::Dropped ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -2270,21 +2273,36 @@ private:
         sheet(x, y, w, 420);
         c_.text(ui::Title, b.name, x + 44, y + 70, 48, ink);
         const double below = c_.paragraph(Body, b.about, x + 46, y + 112, 21, w - 280, ink);
+        // What Look/decks.hlsl paints on it, in short: streaks, drops, a stripe, or bare ends with a band.
+        const auto painted = [&](double out, double wide, double top, double tall) {
+            const Color bare = fade(paper, show);
+            const int which = chosen_[Rack];
+            if (which == board::Boards::AllMountain) for (const double streak : {-0.72, -0.4, 0.05, 0.3, 0.66}) c_.sprite(Solid, cx + streak * wide - 1.5, top, 3 + 2 * streak, tall, fade(paper, 0.45 * show));
+            if (which == board::Boards::Soft) c_.sprite(Solid, cx - wide + 3, top, std::max(0.0, 2 * wide - 6), tall, bare);
+            if (which == board::Boards::Stiff) c_.sprite(Solid, cx - std::min(wide, 15.0), top, 2 * std::min(wide, 15.0), tall, bare);
+            if (which == board::Boards::Wide && out > 0.44 && std::fabs(out - 0.575) > 0.028) c_.sprite(Solid, cx - wide + 3, top, std::max(0.0, 2 * wide - 6), tall, bare);
+        };
         const auto deck = [&](const board::Deck& d, Color color, bool filled) {
             // Larger than life: a real one differs by a finger's width.
             const board::Deck& first = board::Boards::at(0);
-            const double waist = 46 * (1 + 3 * (d.halfWidth / first.halfWidth - 1)), deep = 9 * (1 + 2.5 * (first.sidecut / d.sidecut - 1)), half = 160;
+            const double waist = 46 * (1 + 3 * (d.halfWidth / first.halfWidth - 1)), deep = 9 * (1 + 2.5 * (first.sidecut / d.sidecut - 1)), half = 160 * board::Boards::at(0).halfWidth / d.halfWidth * d.base;
             constexpr double slice = 2;
             for (double at = -half; at < half; at += slice) {
                 const double out = std::fabs(at + slice / 2) / half, tip = out > 0.76 ? std::sqrt(std::max(0.0, 1 - std::pow((out - 0.76) / 0.24, 2))) : 1;
                 const double wide = (waist + deep * std::min(1.0, std::pow(out / 0.76, 2))) * tip;
                 if (filled) c_.sprite(Solid, cx - wide, cy + at, 2 * wide, slice, color);
+                if (filled) painted(out * 0.785, wide, cy + at, slice);
                 else for (const double way : {-1.0, 1.0}) c_.sprite(Solid, cx + way * wide - 1.5, cy + at, 3, slice, color);
             }
         };
         deck(b, fade(ink, 0.3 + 0.6 * show), true);
         if (chosen_[Rack] != board::Boards::AllMountain) deck(board::Boards::at(0), rust, false);
-        for (const double end : {-1.0, 1.0}) c_.line(StrokeBody, {cx - 26, cy + 58 * end}, {cx + 26, cy + 58 * end}, 20, fade(paper, 0.8));  // where the feet go
+        if (chosen_[Rack] == board::Boards::Soft)
+            for (const double end : {-1.0, 1.0})
+                for (int i = 0; i < 5; ++i) c_.turned(Blot, {cx + (i % 2 ? 1 : -1) * (6.0 + 4 * i) * 0.9, cy + end * (92 + 12 * i)}, 14 + 4 * i, 14 + 4 * i, i * 1.3 + end, fade(ink, 0.9 * show));
+        // Where the feet go.
+        const Color feet = chosen_[Rack] == board::Boards::Soft ? fade(ink, 0.7) : fade(paper, 0.8);
+        for (const double end : {-1.0, 1.0}) c_.line(StrokeBody, {cx - 26, cy + 58 * end}, {cx + 26, cy + 58 * end}, 20, chosen_[Rack] == board::Boards::Stiff ? fade(wash, 0.9) : feet);
         // Read off the ride itself, so that they can't promise what it doesn't do. How far an edge slides before it digs in is worth less than it looks: the soft board gets away with about a tenth more.
         board::Tuning is, was;
         board::Boards::fit(is, b);

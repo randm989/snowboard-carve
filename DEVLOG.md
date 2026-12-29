@@ -697,6 +697,9 @@ The split screen is two copies of the game side by side, which was quick to buil
 
 - Real wide boards differ by a centimetre or two. Put in as it is, nobody would feel that. The time from edge to edge was made to grow much faster than the width.
 - The soft board was meant to forgive a wrong edge, and the first measurement said it hardly did. What helps is how far the edge slides before it digs in, so that and the bite now both follow from how easily the board twists. It is still only about a tenth more forgiving.
+- All four looked exactly the same. The designer tried them and could feel the difference but not see it. We had listed that as unfinished and shipped it anyway, and it was the first thing noticed.
+
+**Telling them apart.** The soft board is pale with drops of ink, the stiff one black with a stripe from end to end, and the wide one has bare ends with a dark band. The wide one is also longer and wider, by exactly as much as its ride says. All of it is painted in the shader, so there is still one model. Friends see which board you're on.
 
 ## Practicing one spot (28 December)
 
@@ -786,6 +789,14 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The tunnel's kicker had never thrown anybody. Its top was rounded off, so at the very end it was level, and measured rides showed no air at all. Every test passed, because the tests only asked whether people got through.
 - A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
 - On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
+
+## A run with holes in it
+
+A steep run that only the campaign uses has three holes, each from one side of the run to the other, so there is no way round. What was thrown out of each has set as a wave in front of it, and that wave is the way over.
+
+- With a low wave only riders at 12 m/s got across. With a high one people cleared the hole at walking pace, and fast riders were thrown so far that they crashed. The useful range between those two was narrow.
+- The trees that fold in at the sides cost more riders than the holes did, though they left more than half of the run open. Five metres further out and on the straights instead of the bends, they became something to steer round.
+- The better scripted riders do no better there than the average ones: they carry more speed into the same bends. No test says whether that is true of people.
 
 ## Being worked on
 

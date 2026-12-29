@@ -23,7 +23,7 @@
 
 namespace board {
 
-enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Short, Dropped };
+enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Gap, Dropped };
 
 struct MissionView {
     bool active = false, passed = false, failed = false;
@@ -55,6 +55,7 @@ struct MissionView {
     int falls = 0;         // the player's
     int cue = 0;           // how far a live scene has got, counted from 1 through Mission::cues
     Vec3 spot;             // and the place that it is about
+    Vec3 holder, faces;    // where whoever has the gem on them stands, and which way their chest looks
     int ones = 0;          // as Mission::ones, for now. It may change on the way
     bool amid = false;     // it has stopped halfway for its scene amid
     std::vector<double> odd;  // s since each thing in Mission::odd happened, below 0 for not yet or not at all
@@ -627,7 +628,7 @@ private:
         if (mission_.deadly && going_ < 0 && !over_) {
             for (size_t i = 0; i < course.charges().size(); ++i) {
                 const Charge& c = course.charges()[i];
-                if (course.blown(i) && std::fabs(s.pos.x - c.x) < c.radius + 1 && c.covers(s.pos.x, s.pos.y) && (s.fall != Fall::None || (!s.airborne && std::fabs(s.pos.x - c.x) < 0.5 * c.radius))) { fail(Setback::Short); return; }
+                if (course.blown(i) && std::fabs(s.pos.x - c.x) < c.radius + 1 && c.covers(s.pos.x, s.pos.y) && (s.fall != Fall::None || (!s.airborne && std::fabs(s.pos.x - c.x) < 0.5 * c.radius))) { fail(Setback::Gap); return; }
             }
             if (s.fall != Fall::None && !course.fold.empty() && turnedAt(course, s.pos.x) > 55) { fail(Setback::Dropped); return; }
         }
@@ -794,6 +795,7 @@ private:
         down_ = fell;
         far_ = std::max(0, int(s.pos.x));
         if (s.pos.x > course.length) over_ = true;
+        if (missed(s, course)) { view_.status.clear(); fail(Setback::Gap); return; }
         follow(s, course, dt);
         flee(s, riders, course);
         if (!over_ && s.pos.x < course.slide.at(s.pos.y - course.trackCentre(s.pos.x), course.trackHalf(s.pos.x)) - 3) {
@@ -855,12 +857,12 @@ private:
         for (int id : ids_) if (Part* p = riders.partOf(id); p && p->waits) { p->waits = p->stands = p->gazes = false; p->turned = 0; }
     }
     // It keeps close to whoever it is after: easier on somebody slow, never far behind somebody quick, and it eases off for as
-    // long as they are down, so that one fall is not the end.
+    // long as they are down, so that one fall is not the end. Many are.
     void follow(const State& s, const Course& course, double dt) {
         const Mission::Avalanche& a = mission_.avalanche;
         Slide& it = course.slide;
         const double pace = a.pace * ridePace * (school.level == Helper::Beginner ? a.soft : school.level == Helper::Medium ? a.middling : 1);
-        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? 0.3 : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
+        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? std::min(1.0, 0.3 + 0.2 * std::max(0, falls_ - 2)) : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
         double want = pace * band * up;
         if (over_) want = std::min(want, std::max(0.0, course.length - 40 - it.front));  // it runs out of hill
         it.speed += (want - it.speed) * (1 - std::exp(-dt / 0.7));
@@ -899,6 +901,11 @@ private:
         mate_at_ = mates + Vec3{0, 0, 1.2};
         const Vec3 chest = (seat == 1 ? mates : s.pos) + s.up * 1.12;
         view_.spot = chest;
+        const Riders::Person* one = seat == 1 ? mate : nullptr;
+        const State& holder = one ? one->sim.s : s;
+        const Vec3 toes = cross(holder.up, holder.heading) * ((one ? one->animator.goofy : school.goofy) ? -1 : 1);
+        view_.holder = seat == 1 ? mates : s.pos;
+        view_.faces = toes * 0.97 + holder.heading * 0.26;  // a little toward the nose. They may have stopped with their back to the valley
         if (view_.cue < In && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = In;
         if (lit_ < 0 && asks("glow")) lit_ = 0;
         if (lit_ < 0) return;
@@ -918,10 +925,6 @@ private:
         Gem& gem = course.gem;
         gem.held = gem.shown = out;
         gem.turned = 0.35;
-        const Riders::Person* one = seat == 1 ? mate : nullptr;
-        const State& holder = one ? one->sim.s : s;
-        const bool left = one ? one->animator.goofy : school.goofy;  // which way their chest looks
-        const Vec3 toes = cross(holder.up, holder.heading) * (left ? -1 : 1);
         if (one) {  // in the other copy's game it is the partner who does it, and the gem follows their hand
             for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (Part* p = riders.partOf(ids_[i])) p->offer = offer_;
             gem.at = carried(gem, one->animator, holder);
@@ -1271,8 +1274,11 @@ private:
         tell(s, riders);
         view_.warning.clear();
     }
+    // Down in a gap that had to be cleared. Being put back above it, as on other runs (Lost.h), is no use with something behind them,
+    // so it is from the top again, and at once (GameUi.h).
+    static bool missed(const State& s, const Course& course) { return course.inNotch(s.pos.x, s.pos.y) && course.under(s.pos.x, s.pos.y, s.pos.z) > 1.8; }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't clear the hole.", "You fell off the wall."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't make it across.", "You fell off the wall."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];

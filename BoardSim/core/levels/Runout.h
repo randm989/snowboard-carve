@@ -1,39 +1,59 @@
 // The run down from the clearing where the campaign gets rid of something, with an avalanche behind (Missions.h, Slide.h).
-// Made to be ridden fast by somebody who can't stop to look: everything on it flows into the next thing and nothing has to
-// be braked for. Above the clearing is the face that breaks loose.
+// Late in the campaign and made to be hard: steep, tight and cut by four gaps that nobody can go around, for somebody who can't
+// stop to look. Every steep pitch ends in a flatter one, where whoever is still up gets hold of their speed again. Above the
+// clearing is the face that breaks loose.
 #pragma once
 #include "../Layout.h"
+#include <array>
 
 namespace board::levels_ {
 
 inline Layout runout() {
     Layout l;
     l.length = 1800;
-    l.wild = {12, 0, 0, 3.3, false};
+    l.wild = {6, 0, 0, 3.3, false};
     l.side = 58;
-    l.pitch = {{0, 12}, {24, 27}, {130, 27}, {168, 4}, {186, 2}, {204, 2}, {228, 9}, {290, 15}, {420, 15}, {500, 10}, {560, 9.5}, {780, 10.5}, {850, 9}, {900, 8.5}, {1080, 9.5}, {1140, 8.5}, {1200, 10}, {1360, 10.5}, {1420, 8.5}, {1470, 15}, {1640, 16},
-               {1715, 7}, {1760, 4.2}, {1800, 4.2}};
+    l.pitch = {{0, 12}, {24, 27}, {130, 27}, {168, 4}, {186, 2}, {204, 2}, {226, 12}, {250, 29}, {288, 30}, {312, 13}, {395, 12}, {416, 26}, {444, 26}, {464, 12}, {508, 12}, {520, 22}, {540, 22}, {564, 11},   // the bowl
+               {640, 11}, {660, 24}, {688, 24}, {712, 11}, {800, 11}, {826, 13}, {846, 13}, {856, 23}, {878, 23}, {904, 10},                                                                           // the gully
+               {960, 12}, {984, 18}, {1024, 18}, {1048, 10}, {1120, 11}, {1144, 13}, {1156, 23}, {1178, 23}, {1202, 10},                                                                            // the thick trees
+               {1250, 12}, {1272, 25}, {1306, 25}, {1328, 11}, {1400, 12}, {1416, 13}, {1426, 24}, {1450, 24}, {1472, 13},                                                                          // the coils
+               {1500, 14}, {1520, 31}, {1558, 32}, {1578, 15}, {1604, 15}, {1624, 31}, {1650, 30}, {1674, 14}, {1720, 7}, {1760, 4.2}, {1800, 4.2}};
     std::vector<Curve::Key> bends{{0, 0}, {215, 0}};
     const auto wind = [&](double from, double to, double every, double wide, double way) { for (double x = from; x < to; x += every, way = -way) bends.push_back({x, way * wide}); };
-    wind(275, 500, 74, 13, 1);      // the bowl
-    wind(548, 830, 47, 10.5, -1);   // the gully
-    bends.push_back({866, 0});
-    wind(905, 1130, 56, 7, 1);      // the logging road
-    wind(1190, 1400, 70, 17, -1);   // the coils
-    bends.insert(bends.end(), {{1455, 0}, {1540, 7}, {1640, -5}, {1720, 0}, {1800, 0}});
+    wind(262, 440, 62, 9, 1);       // the bowl
+    bends.insert(bends.end(), {{482, 0}, {560, 0}});
+    wind(598, 800, 49, 7.5, -1);      // the gully
+    bends.insert(bends.end(), {{822, 0}, {938, 0}});
+    wind(978, 1100, 54, 5, 1);      // the thick trees
+    bends.insert(bends.end(), {{1122, 0}, {1198, 0}});
+    wind(1236, 1390, 50, 9, -1);    // the coils
+    bends.insert(bends.end(), {{1394, 0}, {1470, 0}, {1545, 4}, {1605, -4}, {1665, 0}, {1720, 0}, {1800, 0}});
     l.line = bends;
-    l.half = {{0, 40}, {150, 34}, {200, 24}, {290, 25}, {470, 24}, {540, 10.5}, {830, 10.5}, {880, 8.5}, {1130, 8.5}, {1180, 12}, {1400, 12}, {1470, 28}, {1700, 28}, {1800, 22}};
-    l.flat = {{0, 20}, {215, 10}, {290, 6}, {500, 5}, {548, 2.5}, {830, 2.5}, {880, 4}, {1140, 4}, {1190, 3}, {1400, 3}, {1480, 16}, {1800, 14}};
-    l.bankLeft = l.bankRight = {{0, 0}, {215, 0}, {290, 0.2}, {480, 0.22}, {548, 0.55}, {830, 0.55}, {880, 0.18}, {1140, 0.18}, {1195, 0.45}, {1395, 0.45}, {1460, 0.08}, {1800, 0.05}};
-    l.shoulder = 5;
-    l.woods = {{0, 0}, {150, 0.1}, {186, 0.9}, {240, 0.75}, {330, 0.45}, {480, 0.6}, {560, 0.9}, {1130, 1}, {1420, 0.85}, {1500, 0.4}, {1700, 0.3}, {1800, 0.2}};
+    l.half = {{0, 40}, {150, 34}, {200, 24}, {240, 14}, {320, 13}, {460, 10}, {490, 8.5}, {512, 6.5}, {560, 6.5}, {610, 7.8}, {800, 7.5}, {830, 6}, {890, 6.5}, {920, 8}, {960, 6.2}, {1110, 6}, {1140, 6}, {1190, 6}, {1230, 7}, {1390, 7}, {1420, 6}, {1460, 6}, {1510, 12}, {1640, 13}, {1700, 22}, {1800, 22}};
+    l.flat = {{0, 20}, {215, 10}, {290, 5}, {470, 4}, {500, 4.5}, {565, 4.5}, {600, 2}, {800, 2}, {826, 4}, {892, 4}, {930, 3}, {1110, 3}, {1140, 4}, {1190, 4}, {1235, 2}, {1390, 2}, {1418, 4}, {1465, 4}, {1520, 8}, {1800, 14}};
+    l.bankLeft = l.bankRight = {{0, 0}, {215, 0}, {270, 0.25}, {460, 0.25}, {490, 0.1}, {565, 0.1}, {605, 0.6}, {795, 0.6}, {822, 0.12}, {895, 0.12}, {932, 0.28}, {1110, 0.28}, {1135, 0.12}, {1195, 0.12}, {1238, 0.55}, {1385, 0.55}, {1415, 0.12}, {1465, 0.12}, {1530, 0.08}, {1800, 0.05}};
+    l.shoulder = 4;
+    l.woods = {{0, 0}, {150, 0.1}, {186, 0.9}, {240, 0.8}, {330, 0.6}, {480, 0.8}, {560, 0.95}, {900, 1}, {1420, 1}, {1500, 0.6}, {1700, 0.3}, {1800, 0.2}};
     l.besides = 1;
-    // Something to float over where the road is straight enough, low enough to ride through.
-    l.rollers = {{868, 1, 20, 0.35}, {1128, 2, 22, 0.35}};
-    l.sections = {{0, "The clearing", "Go."}, {225, "The bowl", "Big turns. Let it run."}, {520, "The gully", "Off one wall and onto the next. Don't slow down."},
-                  {860, "The logging road", "Stay in the middle. Small turns."}, {1150, "The coils", "Let each bank throw you at the next one."},
-                  {1420, "The last face", "Point it."}, {1710, "The runout", "Keep it going."}};
-    l.wander({{0, 0}, {225, 0}, {350, 32}, {520, -24}, {690, 30}, {860, -18}, {1010, 20}, {1180, -20}, {1330, 26}, {1440, 0}, {1660, 0}, {1800, 42}});
+
+    // The gaps: each at the end of a straight and down a short steep pitch, a little wider every time. Whoever comes to one slowly falls in.
+    const Rise over{10.5, 1.45, 0.5, 0.5, 3};
+    for (auto [lip, gap] : {std::pair{526.0, 2.6}, {862, 3.6}, {1162, 4.2}, {1432, 4.8}}) {
+        l.flowJump(lip, 0, 13, over);
+        l.notches.push_back({lip, gap});
+    }
+
+    l.sections = {{0, "The clearing", "Go."}, {225, "The bowl", "It drops away right here. Turn early."}, {480, "First gap", "Gap! Straight off the lip, don't brake."},
+                  {565, "The gully", "Off one wall and onto the next. Don't slow down."}, {815, "Second gap", "Another one. Straight at it."},
+                  {900, "The thick trees", "Tight. Look past the trees, not at them."}, {1115, "Third gap", "Straighten out. Go!"},
+                  {1200, "The coils", "Let each bank throw you at the next one."}, {1390, "Last gap", "Widest one. Let it run."},
+                  {1470, "The last face", "Steepest part. Hold on."}, {1690, "The runout", "Keep it going."}};
+    // Rocks by the inside of the bends, trees that somebody missed when the way was cut, and what has fallen across it.
+    for (auto [x, y, size] : {std::array{292.0, -4.0, 1.1}, {352, 5.5, 1.0}, {410, -3.5, 1.2}, {1498, -6.5, 1.3}, {1566, -7.5, 1.2}, {1664, 9.0, 1.2}}) l.boulder(x, y, size);
+    for (auto [x, out] : {std::pair{1006.0, 5.4}, {1032, 5.4}, {1062, -5.6}, {1090, 5.4}}) l.tree(x, l.line(x) + out);
+    l.hem(905, 1112, 3.4);
+    l.hem(580, 800, 5);
+    l.wander({{0, 0}, {225, 0}, {350, 22}, {480, 10}, {570, 10}, {690, 25}, {815, 12}, {940, 12}, {1030, 18}, {1115, 14}, {1205, 14}, {1300, 28}, {1390, 6}, {1475, 6}, {1660, 6}, {1800, 42}});
     return l;
 }
 
