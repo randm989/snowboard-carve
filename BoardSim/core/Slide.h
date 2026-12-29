@@ -22,8 +22,9 @@ struct Slide {
 
     void loose(double x) { *this = {}; on = true; front = crack = x; }
 
-    // Half of what it leaves clear beside the middle for longest: on a wide run it closes in from both sides.
-    static double lane(double half) { return std::min(half, 14.0); }
+    // Half of what it leaves clear beside the middle for longest: on a wide run it closes in from both sides, on a narrow one it stays
+    // back in the woods, so that nobody a few metres off the run is caught by what is ahead of them.
+    static double lane(double) { return 14; }
     // How far down it has come `aside` metres from the middle of a run half as wide as `half`.
     double at(double aside, double half) const {
         const double out = std::fabs(aside) - lane(half), t = std::max(0.0, std::min(1.0, (out - 1) / 9));
