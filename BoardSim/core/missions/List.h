@@ -258,7 +258,7 @@ inline Mission offTheMountain() {
     m.outing = m.story = m.deadly = true;
     m.ones = 1;
     m.omens.glows = true;
-    m.overAt = 1735; m.overTo = 2060; m.over = {4, 3};
+    m.overAt = 1790; m.overTo = 2062; m.over = {4, 3};
     m.loops = 122;
     m.odd = {"light"};
     m.cues = {"in"};
