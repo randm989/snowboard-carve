@@ -30,7 +30,7 @@ int main() {
         const Course c(l.id);
         Walk w;
         for (double x = 0; x < c.length; x += 0.2) { const double y = c.trackCentre(x); w.at(c, {x, y, c.bare(x, y) + 1}, {1, 0, 0}); }
-        if (c.paths.empty()) CHECK(w.echo == 0 && w.inside == 0, "%s is in the open", l.name);
+        if (c.paths.empty() && l.id != CourseId::EasyStreet) CHECK(w.echo == 0 && w.inside == 0, "%s is in the open", l.name); // Part of that one runs under a roof.
     }
     { // Each path of the sandbox, from end to end.
       int tunnels = 0, open = 0;
