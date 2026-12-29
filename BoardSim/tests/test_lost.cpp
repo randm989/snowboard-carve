@@ -61,7 +61,7 @@ int main() {
         // The gaps, let run straight at them from every speed.
         for (const Notch& n : c.notches()) {
             double least = 99, most = 0;
-            for (double v = 1; v <= 26; v += 0.5) {
+            for (double v = 1; v <= 28; v += 0.5) {  // the way up to a lip takes up to 2 m/s off
                 BoardSim s = put(c, onLine(c, n.x - 13, v));
                 Lost lost;
                 double lip = 0;

@@ -48,7 +48,7 @@ inline Layout oldTracks() {
 
     // The gap. Whoever stops before it finds a way round its right end.
     l.flowJump(1088, 0, 8, {10.5, 1.45, 0.5, 0.5, 3});
-    l.notches = {{1088, 4.2, 12, 7}};
+    l.notches = {{1088, 3.0, 12, 7}};
     l.corkscrew(1236, 1536);
     l.hem(46, 1836);
 
