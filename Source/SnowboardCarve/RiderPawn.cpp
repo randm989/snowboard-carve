@@ -276,7 +276,13 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 		if (bGood)
 		{
 			CourseNumber = 0; // so that it is built again
+			board::Together& Session = Together->Session;
+			const bool bSame = Session.stage() == board::Together::Hosting && Session.course() == Number;
 			ChooseCourse(Number);
+			if (bSame)
+			{
+				Session.choose(Number, *Course->GetCourse()); // the other half reads the file again too
+			}
 			if (!Ui.paused())
 			{
 				Ui.arrive(Number);

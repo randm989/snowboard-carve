@@ -376,7 +376,6 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 		Beds.SetNum(PatchSide * PatchSide);
 		board::groomedRuns(); // made here if it wasn't yet, not by all threads at once
 	}
-	const bool bDug = Course.models.digsAbout(PatchAt.X, PatchAt.Y, PatchSize);
 	ParallelFor(PatchSide, [&](int32 I)
 	{
 		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
@@ -397,9 +396,7 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 			}
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			const double Heaved = Course.swell.high != 0.0 ? Course.swell.at(X, Y) : 0.0;
-			// Where the hill was taken out for a model it hangs far down, behind what the model puts there.
-			const double Gone = bDug && Course.dug(X, Y) ? 40.0 : 0.0;
-			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved - Gone) * 100.0;
+			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved) * 100.0;
 			// Blue is packed snow, as on the mountain's own tiles, and alpha is how firm it is.
 			Colors[Point] = FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y)), static_cast<uint8>(255.0 * Course.firmAt(X, Y)));
 			if (Course.mountain)
@@ -419,7 +416,22 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 		}
 	}
 	FaceUp(Points, PatchSide, PatchSide, Normals);
-	if (Patch->GetNumSections() > 0)
+	const bool bDug = Course.models.digsAbout(PatchAt.X, PatchAt.Y, PatchSize);
+	TArray<bool> Gone;
+	if (bDug)
+	{
+		Gone.SetNumUninitialized(PatchSide * PatchSide);
+		ParallelFor(PatchSide, [&](int32 I)
+		{
+			for (int32 J = 0; J < PatchSide; ++J)
+			{
+				Gone[I * PatchSide + J] = Course.dug(PatchAt.X - PatchSize / 2.0 + I * PatchCell, PatchAt.Y - PatchSize / 2.0 + J * PatchCell);
+			}
+		});
+	}
+	const bool bSameSquares = !bDug && !bHoled;
+	bHoled = bDug;
+	if (Patch->GetNumSections() > 0 && bSameSquares)
 	{
 		Patch->UpdateMeshSection(0, Points, Normals, Beds.Across, Beds.Share, Beds.Along, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
 		return;
@@ -431,6 +443,10 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 		for (int32 J = 0; J + 1 < PatchSide; ++J)
 		{
 			const int32 A = I * PatchSide + J;
+			if (bDug && (Gone[A] || Gone[A + 1] || Gone[A + PatchSide] || Gone[A + PatchSide + 1]))
+			{
+				continue;
+			}
 			Triangles.Append({A, A + 1, A + PatchSide, A + 1, A + PatchSide + 1, A + PatchSide});
 		}
 	}

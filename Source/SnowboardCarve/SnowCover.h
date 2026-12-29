@@ -78,6 +78,7 @@ private:
 	FIntPoint PatchAt = FIntPoint(MAX_int32, 0);
 	int32 Steps = 0; // as in the material
 	TArray<FVector> Laid; // the patch as it lies when nothing heaves
+	bool bHoled = false; // the patch leaves out what was dug away for a model
 	TArray<FColor> LaidColors;
 	FGroomedBeds LaidBeds;
 	const board::Course* LaidOn = nullptr; // only to tell whether it is the same one

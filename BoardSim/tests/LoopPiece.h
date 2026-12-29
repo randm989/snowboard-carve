@@ -21,7 +21,7 @@ inline const char* const level = R"({
   "woods": 0.35,
   "people": 0,
   "models": [{"file": "loop-tunnel.obj", "x": 60}],
-  "hints": [{"x": 20, "name": "The piece", "hint": "Point it straight and let it run."}]
+  "hints": [{"x": 20, "name": "The piece", "hint": "Come in straight and stay in the middle. The loop drifts to the right on its way over."}]
 }
 )";
 
@@ -30,16 +30,16 @@ inline Path path() {
     p.from = {0, 0, -0.05};
     p.length = 276;
     p.loopFrom = p.loopTo = p.gateIn = p.gateOut = 0;
-    p.drift = {{0, 0}, {98, 0}, {108, 11}, {168, 11}, {180, 0}};  // so that it comes down beside itself
+    p.drift = {{0, 0}, {90, 0}, {140, 10}, {168, 10}, {180, 0}};  // so that it comes down beside itself
     std::vector<Curve::Key> pitch;
     for (double s = 0; s <= 180; s += 0.5) pitch.push_back({s, p.pitch(s)});
     for (const Curve::Key& k : std::vector<Curve::Key>{{190, -350}, {204, -334}, {226, -334}, {244, -354}, {256, -372}, {266, -376}, {276, -370}}) pitch.push_back(k);
     p.pitch = Curve::through(pitch);
     p.turn = Curve::through({{0, 0}, {200, 0}, {225, 22}, {255, -8}, {270, 0}, {276, 0}});
     p.roll = 0.0;
-    p.flat = {{0, 6}, {82, 4}, {165, 4}, {200, 2}, {276, 2.5}};
+    p.flat = {{0, 6}, {82, 3}, {165, 3}, {200, 2}, {276, 2.5}};
     p.radius = {{0, 2.5}, {159.9, 2.5}, {174.9, 3.4}, {206, 2.7}, {276, 2.7}};
-    p.left = p.right = {{0, 0}, {25, 30}, {82, 30}, {98, 0}, {165.9, 0}, {185, 40}, {200, 88}, {214, 88}, {221, 180}, {257, 180}, {263, 88}, {276, 25}};
+    p.left = p.right = {{0, 0}, {25, 30}, {82, 30}, {98, 30}, {165.9, 30}, {185, 40}, {200, 88}, {214, 88}, {221, 180}, {257, 180}, {263, 88}, {276, 25}};
     return p;
 }
 
