@@ -1052,7 +1052,7 @@ void AScenery::Tick(float DeltaSeconds)
 	{
 		EyeSpeed = FMath::Lerp(EyeSpeed, Speed, 1.0 - FMath::Exp(-DeltaSeconds / 0.1));
 	}
-	const double Pace = Snow ? Snow->GetSnow().still.pace({Eye.X, Eye.Y, Eye.Z}) : 1.0;
+	const double Pace = Snow ? Snow->GetSnow().still.flow({Eye.X, Eye.Y, Eye.Z}, false, true) : 1.0;
 	SnowClock += DeltaSeconds * Pace;
 	Falling->SetScalarParameterValue(TEXT("Clock"), static_cast<float>(SnowClock));
 	Falling->SetScalarParameterValue(TEXT("Pace"), static_cast<float>(Pace));

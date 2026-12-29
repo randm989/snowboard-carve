@@ -552,7 +552,7 @@ EXPORT(cabin) const double* cabinNow() {
     return out;
 }
 EXPORT(cabinTry) void cabinTry(int inside, double real, double glow, int shown) { course->cabin.inside = inside; course->cabin.real = real; Gem& g = course->gem; g.at = course->cabin.rests(); g.shown = shown; g.glow = glow; g.turned = 0.3; }  // for pictures
-EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.pace({x, y, z}); }  // how fast the snow's time goes there
+EXPORT(pace_) double paceAt(double x, double y, double z) { return snow.still.flow({x, y, z}, false, true); }  // how fast the snow's time goes there, below 0 where it rises
 EXPORT(swellAt) double swellAt(double x, double y) { return course->swell.at(x, y); }
 EXPORT(hill) double hill(double x, double y) { return course->hill(x, y); }
 EXPORT(wornAt) double wornAt(double x, double y) { return course->wornAt(x, y); }

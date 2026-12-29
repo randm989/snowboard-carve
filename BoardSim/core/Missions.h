@@ -172,10 +172,12 @@ public:
         for (size_t i = 0; i < ids_.size(); ++i) other(ids_[i], mission_.cast[i].name);
         for (const Extra& e : extras_) other(e.id, e.name);
     }
-    // Where the snow hangs in the air, for Stillness::Place. The host sets it before each step of the snow.
+    // Where the snow rises, for Stillness::Place. The host sets it before each step of the snow.
+    // With `rises` 0 it hangs in the air there instead, as it did at first.
+    static constexpr double rises = 0.7;  // how fast, of what it falls at
     std::vector<Stillness::Spot> hush() const {
         if (!mission_.finds || !view_.active || hush_ <= 0) return {};
-        return {{hut_.at, 13, 46, hush_}};
+        return {{hut_.at, rises > 0 ? 28.0 : 13.0, rises > 0 ? 80.0 : 46.0, hush_, false, rises}};  // turned round for the last 7 s or so of the way there
     }
     // And somebody down in the snow looks across at the other one.
     bool glances(Vec3& at) const { if (stage_ != Foot || view_.cue < (chased() ? Lit : 2)) return false; at = took_ >= 0 ? view_.spot : mate_at_; return true; }
@@ -468,8 +470,8 @@ private:
         const size_t i = std::min<size_t>(5, size_t(&c - mission_.cast.data()));
         riders.put(ids_.back(), at(i), i ? at(0) - at(i) : Vec3{-1, -0.15, 0});
     }
-    // Ahead of everybody in the trees, further and further, until he isn't there any more.
-    void slipAway(size_t i, double slowest, Riders& riders) {
+    // Ahead of everybody in the trees, further and further, until he isn't there any more. Nor is he once he is behind their backs.
+    void slipAway(size_t i, double slowest, double mine, Riders& riders) {
         Part* p = riders.partOf(ids_[i]);
         const Riders::Person* who = riders.person(ids_[i]);
         if (!p || !who) return;
@@ -477,7 +479,7 @@ private:
         p->halt = false; p->edge = 0;
         p->speed = mission_.cast[i].speed;
         p->pace = gap > 30 ? 1.5 : 1.25;
-        if (gap > 62 || gap < -15 || who->sim.s.pos.x > hut_.at.x - 75) { riders.dismiss(ids_[i]); ids_[i] = -1; }
+        if (gap > 62 || gap < -15 || (gap < 0 && who->sim.s.pos.x < mine - 12) || who->sim.s.pos.x > hut_.at.x - 75) { riders.dismiss(ids_[i]); ids_[i] = -1; }
     }
     // On the way down: everybody a little ahead of the slower of the two, and off to the side at the next stop until both are near.
     void stroll(const State& s, Riders& riders, const Course& course, double dt) {
@@ -501,7 +503,7 @@ private:
             const Riders::Person* who = riders.person(ids_[i]);
             if (!p || !who) continue;
             const Cast& c = mission_.cast[i];
-            if (seeks && c.does == Cast::Teaches && slowest > slipsAt) { slipAway(i, slowest, riders); continue; }
+            if (seeks && c.does == Cast::Teaches && slowest > slipsAt) { slipAway(i, slowest, s.pos.x, riders); continue; }
             if (p->waits) { p->waits = view_.time < (c.does == Cast::Teaches ? 0.0 : 0.25 * double(i)); continue; }
             const double x = who->sim.s.pos.x;
             // Whoever is far behind, stuck in the trees or picking themselves up, is back on the run by the time anybody looks round.

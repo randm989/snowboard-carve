@@ -783,16 +783,59 @@ private:
     void add(const Vec3& pos, const Vec3& vel, double volume) {
         if (grains.size() < size_t(maxGrains)) throwGrain(pos, vel, volume); else drop(pos.x, pos.y, volume);
     }
-    uint32_t nextId_ = 0;
+    uint32_t nextId_ = 0, dice_ = 7;
+    double lifts_ = 0;
+
+    // Where time runs backwards a clump loses its way within a moment and climbs, getting smaller until nothing is left of it.
+    bool rise(Grain& g, const Course& course, double pace, double dt) {
+        const double up = pace * (1.0 + 0.1 * (g.id % 7)), turns = g.age + g.id * 2.4 + 0.9 * g.pos.z;
+        g.hung = true;
+        g.vel = g.vel + (Vec3{0.25 * std::sin(turns), 0.25 * std::cos(turns), up} - g.vel) * (1 - std::exp(-dt / 0.35));
+        g.pos = g.pos + g.vel * dt;
+        const double ground = course.height(g.pos.x, g.pos.y) + heightAt(g.pos.x, g.pos.y);
+        g.pos.z = std::max(g.pos.z, ground + 0.02);
+        // Sooner where the air is full, or boards have no room for theirs, and at once when they are far from it.
+        const bool full = grains.size() > maxGrains / 2;
+        if (g.pos.z < ground + (full ? 1 : 3) + g.id % 3 && !(full && length(g.pos - still.mover) > 15)) return true;
+        const double gone = g.volume * (1 - std::exp(-dt / (full ? 0.3 : 0.8)));
+        g.volume -= gone; lostVolume += gone;
+        return g.volume > 2e-7;
+    }
+
+    // And untouched snow comes off the ground there, round whoever moves. Only so much that a board still has room for its own.
+    void lift(const Course& course, double dt) {
+        const auto any = [&] { return double((dice_ = dice_ * 1664525u + 1013904223u) >> 8) / (1 << 24); };
+        for (lifts_ += 160 * dt; lifts_ >= 1; lifts_ -= 1) {
+            const double off = 2 + 13 * std::sqrt(any()), way = 6.2832 * any(), big = any();
+            const double x = still.mover.x + off * std::cos(way), y = still.mover.y + off * std::sin(way);
+            const Vec3 at{x, y, course.height(x, y) + heightAt(x, y) + 0.02};
+            if (grains.size() > maxGrains * 4 / 5 || -still.flow(at) < 0.7 * any() || course.surfaceAt(x, y).loose <= 0) continue;
+            if (course.cabin.there && std::hypot(x - course.cabin.at.x, y - course.cabin.at.y) < 4.2) continue;  // its floor
+            Grain g;
+            g.pos = at; g.volume = clump * (2 + 12 * big * big); g.age = 0.3; g.hung = true;
+            const bool inked = any() < 0.4;  // spray.hlsl paints every seventh in ink, and white on white can't be seen to rise
+            do g.id = nextId_++; while (g.mist() || (inked && g.id % 7));
+            addedVolume += g.volume;
+            grains.push_back(g);
+        }
+    }
 
     void fly(const Course& course, double real) {
         const bool slows = still.any();
+        if (still.rises()) lift(course, real);
         for (size_t i = 0; i < grains.size();) {
             Grain& g = grains[i];
             double dt = real;
             if (slows) {
-                const double pace = still.pace(g.pos, g.blown);
+                const double pace = still.flow(g.pos, g.blown);
                 dt *= pace;
+                if (pace < -0.02) {
+                    if (rise(g, course, -pace, real)) { ++i; continue; }
+                    lostVolume += g.volume;
+                    g = grains.back();
+                    grains.pop_back();
+                    continue;
+                }
                 if (pace < 0.02) { g.hung = true; ++i; continue; }
                 if (const double by = g.hung ? still.stirred(g.pos) : 0; by > 0) {  // knocked aside
                     const Vec3 out = g.pos - still.mover;
