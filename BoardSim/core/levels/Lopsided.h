@@ -14,7 +14,7 @@ inline Layout lopsided() {
     l.half = {{0, 16}, {90, 13}, {580, 13}, {640, 11}, {960, 11}, {1010, 15}, {1110, 14}, {1420, 14}, {1470, 16}, {1540, 14}, {1780, 14}, {2310, 14}, {2420, 18}};
     l.flat = {{0, 7}, {600, 5}, {1010, 8}, {1110, 4.5}, {1420, 4.5}, {1470, 8}, {1760, 4.5}, {2310, 4.5}, {2420, 8}};
     l.bankLeft = l.bankRight = {{0, 0.12}, {600, 0.2}, {1010, 0.12}, {1120, 0.38}, {1410, 0.38}, {1470, 0.12}, {1770, 0.42}, {2300, 0.42}, {2380, 0.12}};
-    l.woods = {{0, 0.7}, {60, 0.85}, {980, 0.85}, {1010, 0.35}, {1090, 0.35}, {1130, 0.85}, {2320, 0.85}, {2420, 0.5}};  // open at the rests, to see what is coming
+    l.woods = {{0, 0.7}, {60, 0.85}, {980, 0.85}, {1010, 0.35}, {1090, 0.35}, {1130, 0.85}, {1740, 0.85}, {1790, 0.5}, {2420, 0.5}};  // open at the rests, to see what is coming, and thinner through the double roll, where all of it is in view at once
 
     // Tips the run about its middle, so that nobody has to climb onto it: one side goes down as far as the other comes up.
     const auto tips = [&](double x0, double x1, double degrees, double ahead = 130) {
