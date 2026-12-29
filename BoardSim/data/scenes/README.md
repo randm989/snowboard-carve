@@ -29,6 +29,8 @@ A mission may have several `during` scenes and one of each other kind. They play
 
 In a mission with a class, such as `welcome.scene`, `scene during lesson=toes` is said when that move comes up. The names of the moves are in `core/School.h`, and there are three more: `chair` on the way up, `again` when another run starts, and `learned` once the player knows it all. The player goes on with Cross, Enter or a click, and skips with Circle or Escape.
 
+`sidewinder.scene` has such lines too, for the moves Walt teaches on the way down: `crouch`, `hop-again`, `front`, `flick-back`, `back`, and `hopped`, `flicked` and `floated` once each is learned. Where on the run they come up is in `teaches` in `core/missions/List.h`. The group's other lines wait while a move is on.
+
 A `before` scene hands over to the ride by itself, at its end or when it is skipped. For 2 s the camera comes round behind the rider to its normal place, clear of everybody, while the rider sets off alone, and then the player gets control over the next second. It shows best when the last shot sees the rider from the front, such as `shot around=150 up=6 away=4.2`. The other kinds don't lead into riding, so they go back quicker, or cut.
 
 `live=yes`, behind `scene before`, `scene amid` or `scene after`, lets the hill go on moving under the scene. The mission has the ride then, and the two talk to each other. `wait <word>` holds until the mission has got that far, 12 s at the most, and `act <word>` tells it to do something. Lines can still be hurried, but not the waits. Which words a mission knows is in its `cues` and `acts` in `core/missions/List.h`:
@@ -74,7 +76,7 @@ Look at every line in a picture. A pose that reads well from the front can be a 
 
 | Word | Means | Usually |
 | --- | --- | --- |
-| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about | `rider` |
+| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about, or `holder`, whoever has the gem on them. For the holder, `around` goes by how they stand, so 180 is their face however they stopped, and it goes round a little further if somebody is in the way | `rider` |
 | `around` | degrees round from behind them. 180 looks them in the face | 0 |
 | `up` | degrees above them | 12 |
 | `away` | metres | 5 |

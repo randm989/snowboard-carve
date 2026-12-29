@@ -353,7 +353,7 @@ struct FFlakes
 FFlakes K;
 float id = round(Number.x);
 float3 from = K.FlakeFrom(id, Eye, Seconds), drift = K.FlakeDrift(id, EyeSpeed, Pace);
-float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from));
+float4 look = K.FlakeLook(id, Number.y, Snowfall, length(drift), length(from), Pace);
 """
 where = node(flakes, "WorldPosition", world_position_shader_offset=unreal.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
 corner, number = node(flakes, "TextureCoordinate", coordinate_index=0), node(flakes, "TextureCoordinate", coordinate_index=1)

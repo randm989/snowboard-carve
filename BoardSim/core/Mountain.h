@@ -709,6 +709,7 @@ public:
     void planBeyond();
     void trim();  // only those in the country beyond the ridges, for a mountain that has the others
     void planGlades();  // the tree runs beside the groomed ones, and the groomed runs that some of them need
+    void relaySmuggler();
     void planSides();   // and the short runs beside the groomed ones, once everything else stands
     void planLower();   // only the runs below the shelf, for a mountain that has the upper trails
     template <class Area> void planArea(const Area& area);  // and then the lines of one area there
@@ -1310,6 +1311,8 @@ public:
         double wave;         // m from one turn to the next one on the same side
         double bend;         // sharpest turns, 1/m
         std::vector<Trail::Point> through = {};  // places to pass on the way
+        double calm = 0.6;   // how much smaller the bends get where the run lies across the hill anyway. Below 0 they get bigger there
+        int steps = 2;       // how far across it may go in ten metres downhill, in steps of five: 2 is 45 degrees, 3 is 56
     };
 
     // The number of a trail, for Wish::from and to, or -1.
@@ -1344,7 +1347,7 @@ public:
         t.riders = w.riders;
         if (w.groomed) {  // once more, along those bends as far as the ground allows
             leg = w;
-            spine = descend(leg, y0, y1, winding(spine));
+            spine = descend(leg, y0, y1, winding(spine, w.calm));
         }
         t.points = w.groomed ? even(spine) : weave(even(spine), w);
         m_.trails.push_back(std::move(t));
@@ -1450,7 +1453,8 @@ private:
 
     // The cheapest way down from one place to another, ten metres at a time. It keeps near `wanted`, if there is such a way.
     std::vector<Trail::Point> descend(const Wish& w, double y0, double y1, const std::vector<Trail::Point>& wanted = {}) const {
-        constexpr int mid = int((Mountain::halfWidth - 100) / dy), ny = 2 * mid + 1, ways = 5;
+        constexpr int mid = int((Mountain::halfWidth - 100) / dy), ny = 2 * mid + 1;
+        const int most = w.steps, ways = 2 * most + 1;
         const int nx = int((w.x1 - w.x0) / dx);
         const auto yOf = [](int j) { return (j - mid) * dy; };
         const auto index = [&](int j, int k) { return size_t(j * ways + k); };
@@ -1486,13 +1490,13 @@ private:
                 const double astray = wanted.empty() ? 0 : (y - wanted[size_t(i)].y) / 18;
                 const double here = crowd[size_t(j)] - (w.groomed ? 0.05 : 0.25) * std::max(-1.0, std::min(1.5, hollow)) + (wanted.empty() ? 0.35 * drawn : 0.8 * astray * astray);
                 for (int k = 0; k < ways; ++k) {
-                    const int from = j - (k - 2);
+                    const int from = j - (k - most);
                     if (from < 0 || from >= ny) continue;
-                    const double run = std::hypot(dx, (k - 2) * dy), grade = (high[size_t(from)] - low[size_t(j)]) / run;
+                    const double run = std::hypot(dx, (k - most) * dy), grade = (high[size_t(from)] - low[size_t(j)]) / run;
                     const double miss = (grade - w.grade) / 0.05;
                     // Nobody holds a line across a hillside for long: it wants to run straight down.
-                    const double side = (tilted * dx - down * (k - 2) * dy) / run / 0.10;
-                    const double c = here + 0.6 * miss * miss + (wanted.empty() ? 0.7 : 0.15) * side * side + (grade < 0.08 ? 150 * (0.08 - grade) : 0) + 0.06 * (k - 2) * (k - 2);
+                    const double side = (tilted * dx - down * (k - most) * dy) / run / 0.10;
+                    const double c = here + 0.6 * miss * miss + (wanted.empty() ? 0.7 : 0.15) * side * side + (grade < 0.08 ? (most > 2 ? 1500 : 150) * (0.08 - grade) : 0) + 0.06 * (k - most) * (k - most);
                     for (int q = 0; q < ways; ++q) {
                         const double total = cost[index(from, q)] + c + (w.groomed ? 1.2 : 0.5) * (k - q) * (k - q);
                         if (total < next[index(j, k)]) { next[index(j, k)] = total; back[size_t(i)][index(j, k)] = int8_t(q); }
@@ -1510,7 +1514,7 @@ private:
             if (i == 0) break;
             const int q = back[size_t(i)][index(j, k)];
             if (q < 0) { for (int n = 0; n < i; ++n) path[size_t(n)] = {w.x0 + n * dx, y0 + (yOf(j) - y0) * n / i}; break; }  // too far across the hill to ride: straight there, for want of a way
-            j -= k - 2;
+            j -= k - most;
             k = q;
         }
         for (int n = 0; n < (!wanted.empty() ? 12 : w.groomed ? 60 : 24); ++n) {
@@ -1522,7 +1526,7 @@ private:
 
     // A groomed run is laid out in long bends that take it back and forth across the hill, as real ones are, instead of
     // straight down. No two bends are alike. Where the ground already sends it across, less is added.
-    static std::vector<Trail::Point> winding(const std::vector<Trail::Point>& spine) {
+    static std::vector<Trail::Point> winding(const std::vector<Trail::Point>& spine, double calm) {
         const uint32_t seed = grow::hash(int(spine.front().y), int(spine.back().y), 93);
         std::vector<Trail::Point> out = spine;
         const double from = spine.front().x + 60, to = spine.back().x - 110;
@@ -1540,7 +1544,7 @@ private:
             while (x > turns[t + 1].x) ++t;
             const Trail::Point &a = spine[i < 8 ? 0 : i - 8], &b = spine[std::min(spine.size() - 1, i + 8)];
             const double lies = std::fabs(b.y - a.y) / (b.x - a.x);
-            out[i].y += (turns[t].y + (turns[t + 1].y - turns[t].y) * grow::ease((x - turns[t].x) / (turns[t + 1].x - turns[t].x))) * (1 - 0.6 * grow::ease(lies / 0.7));
+            out[i].y += (turns[t].y + (turns[t + 1].y - turns[t].y) * grow::ease((x - turns[t].x) / (turns[t + 1].x - turns[t].x))) * (1 - calm * grow::ease(lies / 0.7));
         }
         return out;
     }
@@ -1813,10 +1817,10 @@ inline void Mountain::carveRuns() {
 }
 
 // The lines that stay, out of all that were ever found: the best of each part of the mountain, long and short, and such
-// that no place is left far from all of them. With the five groomed runs and the levels, the game has fifty runs.
+// that no place is left far from all of them. With the groomed runs and the levels, the game has fifty runs.
 namespace kept {
 inline constexpr const char* lines[] = {
-    "First Tracks", "The Creek", "Old Growth", "Needle Thread", "The Trapline",  // the valley
+    "The Creek", "Old Growth", "Needle Thread", "The Trapline",                  // the valley
     "Cathedral", "Slipstream",                                                   // the giants
     "Big Empty", "Skyline", "The Narrows",                                       // the bowl
     "Cinder Way", "Backburn",                                                    // the Burn
@@ -1883,6 +1887,23 @@ inline void Mountain::plan() {
 
 // Tree runs lie beside a groomed run and last two minutes at most (Josh, 2026-12-27). The first four here go through country
 // that had none, so they were made groomed ones; they stand first, as others lie beside them.
+inline TrailFinder::Wish smuggler() {  // over the pass, and never straight at it
+    return {"The Smuggler", true, 0, 300, 2800, 0, -1, 0, -1700, 0, 0.13, 0, 0, {{900, -440}, {1300, -640}, {1600, -800}, {2070, -1190}}, -1.2, 3};
+}
+// Lays that one again and leaves all the others where they are.
+inline void Mountain::relaySmuggler() {
+    const auto named = [](const Trail& t) { return t.name == "The Smuggler"; };
+    const auto old = std::find_if(trails.begin(), trails.end(), named);
+    if (old == trails.end()) return;
+    const size_t at = size_t(old - trails.begin());
+    trails.erase(old);
+    settle();
+    deep_.clear();
+    TrailFinder finder(*this);
+    finder.find(smuggler());
+    std::rotate(trails.begin() + long(at), trails.end() - 1, trails.end());
+    finder.done();
+}
 inline void Mountain::planGlades() {
     std::vector<Trail> stay;
     for (Trail& t : trails) {
@@ -1894,7 +1915,7 @@ inline void Mountain::planGlades() {
     settle();
     deep_.clear();
     TrailFinder finder(*this);
-    finder.find({"The Smuggler", true, 0, 300, 2800, 0, -1, 0, -1700, 0, 0.13, 0, 0, {{900, -440}, {1300, -640}, {1600, -800}, {2070, -1190}}});
+    finder.find(smuggler());
     finder.find({"The Long Quiet", true, 0, 420, 2900, finder.trail("Slow Sunday"), -1, 0, 2450, 0, 0.13, 0, 0, {{1400, 2430}, {2200, 2560}}});
     finder.find({"Every Last Birch", true, 0, shelf - 10, length - 40, -1, -1, -700, -640, 0, 0.14, 0, 0, {{3800, -790}, {4230, -775}, {4900, -690}}});
     finder.find({"The Far Acre", true, 0, shelf - 10, length - 40, -1, -1, 2640, 2640, 0, 0.13, 0, 0, {{3500, 2720}, {4300, 2670}, {5100, 2690}}});

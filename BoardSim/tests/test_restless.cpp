@@ -180,6 +180,22 @@ int main() {
         snow.still.of[Stillness::Place][0].strength = 0;
         for (int k = 0; k < 12; ++k) snow.step(far_, Tuning{}, g, hill, 1 / 120.0);
         CHECK(snow.grains[1].pos.z > at.z + 0.2, "snow that hung does not go on as it went");
+        // Where time runs backwards it climbs instead, more of it leaves the ground, and none is made or lost.
+        snow.reset({0, 0, 0});
+        snow.crumb(at, {1, 0, 4}, 1e-3);
+        const double had = snow.heapedVolume() + snow.flyingVolume() + snow.packedVolume + snow.lostVolume - snow.addedVolume;
+        snow.still.of[Stillness::Place] = {{at, 20, 30, 1, false, 0.7}};
+        far_.pos = at;
+        for (int k = 0; k < 120; ++k) snow.step(far_, Tuning{}, g, hill, 1 / 120.0);
+        int up = 0;
+        for (const Grain& it : snow.grains) up += it.vel.z > 0.05;
+        CHECK(snow.grains.size() > 60 && up > int(snow.grains.size()) * 8 / 10, "%d of %zu grains rise", up, snow.grains.size());
+        for (int k = 0; k < 2400; ++k) snow.step(far_, Tuning{}, g, hill, 1 / 120.0);
+        CHECK(snow.grains.size() > 200 && snow.grains.size() < size_t(Snow::maxGrains), "%zu grains after a while", snow.grains.size());
+        snow.still.of[Stillness::Place][0].strength = 0;
+        for (int k = 0; k < 600; ++k) snow.step(far_, Tuning{}, g, hill, 1 / 120.0);
+        CHECK(snow.grains.size() < 40, "%zu grains have not come down again", snow.grains.size());
+        CHECK(std::fabs(snow.heapedVolume() + snow.flyingVolume() + snow.packedVolume + snow.lostVolume - snow.addedVolume - had) < 1e-5, "snow is made or lost by rising");
     }
 
     struct Try { const char* name; Skill skill; bool off; double speed; int done = 0; std::vector<Ride> rides; };
