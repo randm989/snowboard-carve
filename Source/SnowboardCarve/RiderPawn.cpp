@@ -806,6 +806,7 @@ ui::RideView ARiderPawn::GetRideView() const
 	View.returns = Spots->returns() + (bPartWay ? 1 : 0);
 	View.friends = Crew ? &CrewView : Together ? &Together->GetView() : nullptr;
 	View.camera = &Watch;
+	View.trees = &Course->GetScenery()->GetAround().trees;
 	View.spot = Spots->any();
 	View.found = FoundTrail;
 	View.lifted = Lift->on();

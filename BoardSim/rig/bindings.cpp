@@ -916,7 +916,7 @@ static ui::RideView rideView() {
     v.note = spots.line(); v.noteStrength = spots.strength(); v.returns = spots.returns() + partway;
     v.found = found;
     v.stick = &stick;
-    v.camera = &camera;
+    v.camera = &camera; v.trees = scenery ? &scenery->trees : nullptr;
     v.spot = spots.any();
     v.lifted = lift.on(); v.idle = errands.idle(); v.skip = lift.hint(); v.cover = std::max(lift.fade(), lost.fade());
     // Scripted friends stand in for real ones, to try the menu with.
