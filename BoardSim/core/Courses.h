@@ -646,6 +646,7 @@ public:
         if (run) s = mix(s, run->snow, run->packed);
         if (!l_.ribs.empty()) s = mix(s, surfaces::deep, ease(Rib::all(l_.ribs, x, y - l_.route(x)) / 1.2));
         for (const RiverBed& r : rivers_) if (const double k = RiverBed::ice(r.at(x, y)); k > 0) s = mix(s, surfaces::ice(), k);
+        for (const Pipe& p : l_.pipes) if (const Lined k = lines(p, x, y); k.part > 0) s = mix(mix(s, surfaces::firm, k.part), surfaces::ice(), k.ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) s = mix(s, p.surface, k);
         return s;
     }
@@ -696,6 +697,7 @@ public:
         if (mountain) return mountain->iceAt(x, y);
         double ice = 0;
         for (const RiverBed& r : rivers_) ice = std::max(ice, RiverBed::ice(r.at(x, y)));
+        for (const Pipe& p : l_.pipes) ice = std::max(ice, lines(p, x, y).ice);
         for (const Patch& p : l_.patches) if (const double k = cover(p, x, y - l_.route(x)); k > 0) ice += ((p.surface.hold < 0.5 ? 1 : 0) - ice) * k;
         return ice;
     }
@@ -937,6 +939,15 @@ private:
         if (out <= 0) return 0;
         if (out < wide) return p.radius - std::sqrt(p.radius * p.radius - out * out);
         return p.radius * (1 - std::cos(steep)) * (1 - ease((out - wide - p.deck) / 9));
+    }
+
+    // How much of the snow is a pipe's own, and how icy it is there: not on the flat bottom, and more as the wall curves up.
+    struct Lined { double part = 0, ice = 0; };
+    static Lined lines(const Pipe& p, double x, double y) {
+        if (x <= p.x0 || x >= p.x1) return {};
+        const double out = std::fabs(y - p.y) - p.floor, wide = p.radius * std::sin(p.steep), there = ease((x - p.x0) / p.grow) * ease((p.x1 - x) / p.sink);
+        const double part = std::min(1.0, 2 * there) * (1 - ease((out - wide - p.deck) / 3));
+        return {part, part * p.ice * ease(out / (0.4 * wide)) * (1 - ease((out - wide - 0.5) / 1.5))};
     }
 
     static double cover(const Patch& p, double x, double y) {
