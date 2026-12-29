@@ -53,6 +53,7 @@ struct MissionView {
     int falls = 0;         // the player's
     int cue = 0;           // how far a live scene has got, counted from 1 through Mission::cues
     Vec3 spot;             // and the place that it is about
+    Vec3 holder, faces;    // where whoever has the gem on them stands, and which way their chest looks
     int ones = 0;          // as Mission::ones, for now. It may change on the way
     bool amid = false;     // it has stopped halfway for its scene amid
 };
@@ -733,6 +734,11 @@ private:
         mate_at_ = mates + Vec3{0, 0, 1.2};
         const Vec3 chest = (seat == 1 ? mates : s.pos) + s.up * 1.12;
         view_.spot = chest;
+        const Riders::Person* one = seat == 1 ? mate : nullptr;
+        const State& holder = one ? one->sim.s : s;
+        const Vec3 toes = cross(holder.up, holder.heading) * ((one ? one->animator.goofy : school.goofy) ? -1 : 1);
+        view_.holder = seat == 1 ? mates : s.pos;
+        view_.faces = toes * 0.97 + holder.heading * 0.26;  // a little toward the nose. They may have stopped with their back to the valley
         if (view_.cue < In && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = In;
         if (lit_ < 0 && asks("glow")) lit_ = 0;
         if (lit_ < 0) return;
@@ -752,10 +758,6 @@ private:
         Gem& gem = course.gem;
         gem.held = gem.shown = out;
         gem.turned = 0.35;
-        const Riders::Person* one = seat == 1 ? mate : nullptr;
-        const State& holder = one ? one->sim.s : s;
-        const bool left = one ? one->animator.goofy : school.goofy;  // which way their chest looks
-        const Vec3 toes = cross(holder.up, holder.heading) * (left ? -1 : 1);
         if (one) {  // in the other copy's game it is the partner who does it, and the gem follows their hand
             for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) if (Part* p = riders.partOf(ids_[i])) p->offer = offer_;
             gem.at = carried(gem, one->animator, holder);

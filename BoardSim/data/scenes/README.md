@@ -74,7 +74,7 @@ Look at every line in a picture. A pose that reads well from the front can be a 
 
 | Word | Means | Usually |
 | --- | --- | --- |
-| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about | `rider` |
+| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about, or `holder`, whoever has the gem on them. For the holder, `around` goes by how they stand, so 180 is their face however they stopped, and it goes round a little further if somebody is in the way | `rider` |
 | `around` | degrees round from behind them. 180 looks them in the face | 0 |
 | `up` | degrees above them | 12 |
 | `away` | metres | 5 |

@@ -112,8 +112,8 @@ pose Isa is=laughs look=Pip
 Isa (happy): Okay. I'm never making fun of the bunny hill again.
 # Nobody says a word for a moment.
 pose rider is=stands look=self
-shot on=rider around=112 up=5 away=5 fov=42 aim=1 y=0
-move over=7 away=3 around=104
+shot on=holder around=190 up=5 away=5 fov=42 aim=1 y=0
+move over=7 away=3 around=184
 wait 1.6
 act glow
 wait lit
@@ -128,7 +128,7 @@ wait 1.8
 # The hand is in the pocket, and in the next picture there it is.
 pose rider is=stands look=self
 act take
-shot on=rider around=112 up=5 away=2.6 fov=44 aim=1.15 y=0
+shot on=holder around=190 up=5 away=2.6 fov=44 aim=1.15 y=0
 wait 1.7
 pose rider is=carries look=self
 act show
@@ -137,8 +137,8 @@ wait 2.4
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=despairs look=rider
 Rook (annoyed): I threw it. I threw it really far.
-shot on=rider around=112 up=20 away=2.3 fov=38 aim=1.2 y=0
-move over=8 away=1.7 around=100
+shot on=holder around=190 up=20 away=2.3 fov=38 aim=1.2 y=0
+move over=8 away=1.7 around=187
 wait 3.4
 fade black over=2.6
 wait 3.2

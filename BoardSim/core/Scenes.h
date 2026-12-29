@@ -268,7 +268,7 @@ private:
             w.text("on", c.on);
             w.value("around", c.around); w.value("up", c.up); w.value("away", c.away); w.value("ahead", c.ahead); w.value("side", c.side);
             w.value("aim", c.aim); w.value("x", c.x); w.value("y", c.y); w.value("fov", c.fov); w.value("roll", c.roll);
-            bool known = c.on == "rider" || (c.on == "spot" && scene.live);
+            bool known = c.on == "rider" || ((c.on == "spot" || c.on == "holder") && scene.live);
             for (const Cast& o : m.cast) known |= c.on == o.name;
             for (const Scene& s : all) if (s.mission == scene.mission) for (const Scene::Person& p : s.people) known |= c.on == p.name;
             if (!known) return "nobody here is called " + c.on;
@@ -355,7 +355,7 @@ class ScenePlayer {
 public:
     struct View { Vec3 eye, target, overhead{0, 0, 1}; double fov = 50, roll = 0; };
     // Who is on the hill: the rider first.
-    struct Figure { std::string name; Vec3 pos, vel; };
+    struct Figure { std::string name; Vec3 pos, vel, faces; };  // `faces`: the way their chest looks, if shots go by that
     struct Stage { const Course* course = nullptr; std::vector<Figure> figures; };
 
     double letterRate = 44;  // letters a second
@@ -606,25 +606,49 @@ private:
         const auto mid = [k](const Vec3& p, const Vec3& q) { return p + (q - p) * k; };
         return {mid(a.eye, b.eye), mid(a.target, b.target), mid(a.overhead, b.overhead), a.fov + (b.fov - a.fov) * k, a.roll + (b.roll - a.roll) * k};
     }
+    // Nobody stands in the picture between the camera and what it looks at. `wide`: half the picture, at 1 m.
+    static bool free(const Vec3& eye, const Vec3& aim, double wide, const Stage& stage) {
+        const Vec3 way{aim.x - eye.x, aim.y - eye.y, 0}, ahead = way * (1 / std::max(1e-6, length(way)));
+        for (const Figure& f : stage.figures) {
+            if (std::hypot(f.pos.x - aim.x, f.pos.y - aim.y) < 1) continue;  // it is them
+            const double x = f.pos.x - eye.x, y = f.pos.y - eye.y, on = x * ahead.x + y * ahead.y, off = std::fabs(x * ahead.y - y * ahead.x);
+            if (on > -0.5 && on < length(way) && off < 0.5 + wide * std::max(0.0, on)) return false;
+        }
+        return true;
+    }
     static View look(const Scene::Camera& c, const Stage& stage) {
         const Figure* who = &stage.figures[0];
         for (const Figure& f : stage.figures) if (f.name == c.on) who = &f;
         const Course& hill = *stage.course;
-        // Their way, or down the hill for somebody who stands still.
-        Vec3 on{who->vel.x, who->vel.y, 0};
-        if (length(on) < 1) { const Vec3 n = hill.sample(who->pos.x, who->pos.y).normal; on = {n.x, n.y, 0}; }
+        // Their way, or down the hill for somebody who stands still. Or how they stand, where that matters.
+        const bool stands = length(who->faces) > 0.1;
+        Vec3 on = stands ? Vec3{who->faces.x, who->faces.y, 0} : Vec3{who->vel.x, who->vel.y, 0};
+        if (!stands && length(on) < 1) { const Vec3 n = hill.sample(who->pos.x, who->pos.y).normal; on = {n.x, n.y, 0}; }
         on = length(on) < 0.02 ? Vec3{1, 0, 0} : on * (1 / length(on));
         const Vec3 right{-on.y, on.x, 0}, up{0, 0, 1};
         Vec3 aim = who->pos + on * c.ahead + right * c.side;
         if ((c.ahead != 0 || c.side != 0) && hill.paths.empty()) aim.z = hill.height(aim.x, aim.y);
         aim.z += c.aim;
         constexpr double degree = 57.29577951308232;
-        const double a = c.around / degree, b = c.up / degree, lens = std::tan(c.fov / 2 / degree);
+        const double b = c.up / degree;
+        double away = c.away, lens = std::tan(c.fov / 2 / degree);
+        const auto from = [&](double a, double far) { return aim + ((right * std::sin(a) - on * std::cos(a)) * std::cos(b) + up * std::sin(b)) * far; };
         View v;
-        v.eye = aim + ((right * std::sin(a) - on * std::cos(a)) * std::cos(b) + up * std::sin(b)) * c.away;
-        const Vec3 ahead = (aim - v.eye) * (1 / c.away), across = cross(up, ahead) * (1 / std::max(1e-6, length(cross(up, ahead)))), over = cross(ahead, across);
-        v.target = v.eye + (ahead - across * (c.x * lens * 16 / 9) - over * (c.y * lens)) * c.away;
-        v.fov = c.fov;
+        v.eye = from(c.around / degree, away);
+        // Whoever stands beside them may be in the way, so it goes round until the view is free, or comes in past them.
+        bool found = !stands;
+        for (const double in : {1.0, 0.75, 0.5}) for (const double more : {0.0, -10.0, 10.0, -20.0, 20.0, -30.0, 30.0, -40.0, 40.0}) {
+            if (found) break;
+            const Vec3 eye = from((c.around + more) / degree, c.away * in);
+            if (!free(eye, aim, lens / in * 16 / 9, stage)) continue;
+            found = true;
+            away = c.away * in;
+            lens /= in;  // they stay as big in the picture
+            v.eye = eye;
+        }
+        const Vec3 ahead = (aim - v.eye) * (1 / away), across = cross(up, ahead) * (1 / std::max(1e-6, length(cross(up, ahead)))), over = cross(ahead, across);
+        v.target = v.eye + (ahead - across * (c.x * lens * 16 / 9) - over * (c.y * lens)) * away;
+        v.fov = 2 * std::atan(lens) * degree;
         v.roll = c.roll;
         return v;
     }
