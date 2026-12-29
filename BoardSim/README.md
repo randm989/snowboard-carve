@@ -587,7 +587,9 @@ Missions can have people talking before, during and after, in text boxes with th
 - Craters stay when the rider goes back to a saved spot. A start from the top puts the charges back.
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
 - A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
-- After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody. So for a steeper lip (20 degrees up) the tunnel dives deeper first.
+- After the tunnel, the drop from its lip to the hill decides whether anybody can land. About 3 m works, and the 5.6 m of the first version broke everybody. So for a steeper lip (15 degrees up) the tunnel dives deeper first. 20 degrees up broke half of the clumsy riders.
+- The tunnel runs straight for its last 21 m. A bend there throws riders up the wall, and from the wall nobody leaves the lip upright.
+- Inside a tunnel only its walls count (`Paths::inside`). The cliff over the way out is a metre from the wall in a straight line, and riders high on the wall ran into it.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
 

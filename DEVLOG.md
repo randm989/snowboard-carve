@@ -790,6 +790,7 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The tunnel's kicker had never thrown anybody. Its top was rounded off, so at the very end it was level, and measured rides showed no air at all. Every test passed, because the tests only asked whether people got through.
 - A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
 - On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
+- It solved it only for scripted riders who ride well. In the real game two of five hit something at the end of the dynamite tunnel. Two causes: riders high on the tunnel's wall ran into the cliff outside, which the game took for the nearest ground, and a bend near the end threw them up that wall. The last part is straight now, the kick is 15 degrees, and a new test sends 720 clumsy riders through on all four boards.
 
 ## Leaning in a spin, and flips (28 December, night)
 

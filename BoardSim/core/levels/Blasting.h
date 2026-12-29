@@ -14,7 +14,7 @@ inline Layout blasting() {
     l.bankLeft = l.bankRight = {{0, 0.05}, {60, 0.16}, {290, 0.16}, {320, 0}};
     l.flat = 6;
     l.woods = 0.5;
-    l.heaped = {{wall, 0}, {wall + 9, 9}, {cliff - 2, 9}, {cliff, -3.7}};
+    l.heaped = {{wall, 0}, {wall + 9, 9}, {cliff - 2, 9}, {cliff, -4.35}};
     // The first is off to one side, to be looked at. Then they come nearer and get deeper, up to a gate between two and one in
     // the middle. A metre deep in the same width throws everybody, so wide and shallow it is.
     l.charges = {{66, 10, 5.5, 0.5}, {104, -9, 5.5, 0.55}, {144, 6, 5.5, 0.6}, {184, -4, 6, 0.65}, {226, 10.5, 5.5, 0.65}, {226, -10.5, 5.5, 0.65}, {264, 0, 6.5, 0.75},
