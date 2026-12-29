@@ -38,7 +38,7 @@ struct Moment {
         put(p, (x & 0x3fffff) | ((x < 0 ? 3 : 0) ^ out) << 22, 3);
         const long y = whole(s.pos.y * 100, 0x1fffff);  // and those of y for the board, in the same way
         put(p, (y & 0x3fffff) | ((y < 0 ? 3 : 0) ^ (s.board & 3)) << 22, 3);
-        put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | whole(s.rut * rutSteps, 31) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6
+        put(p, (whole(s.pos.z * 100, 0x1ffff) & 0x3ffff) | (s.airborne ? long(s.up.z < 0) : whole(s.rut * rutSteps, 31)) * 0x40000, 3);  // 18 bits, enough for 1300 m up or down, and 6. In the air there is no track, and they say whether the rider is upside down
         for (double v : {s.vel.x, s.vel.y, s.vel.z}) put(p, whole(v * 100, 0x7fff), 2);
         put(p, whole(std::atan2(s.heading.y, s.heading.x) * turnSteps, 0x7fff), 2);
         for (double v : {s.up.x * 127, s.up.y * 127, s.lean * leanSteps, s.edge * edgeSteps, s.balancedLean * leanSteps, s.yawRate * 20, s.sideForce * 32, twist * 127, s.pitch * leanSteps, s.press * 200, s.trim * 200})
@@ -70,12 +70,14 @@ struct Moment {
         s.board = (y >> 22 & 3) ^ (side >= 0x200000 ? 3 : 0);
         const int up = take(p, 3), low = up & 0x3ffff;
         s.pos.z = (low >= 0x20000 ? low - 0x40000 : low) / 100.0;
-        s.rut = (up - low) / 0x40000 / rutSteps;
+        const int high = (up - low) / 0x40000;
+        const bool over = s.airborne && high == 1;
+        s.rut = s.airborne ? 0 : high / rutSteps;
         for (double* v : {&s.vel.x, &s.vel.y, &s.vel.z}) *v = take(p, 2) / 100.0;
         const double yaw = take(p, 2) / turnSteps;
         s.up.x = take(p, 1) / 127.0;
         s.up.y = take(p, 1) / 127.0;
-        s.up.z = std::sqrt(std::max(0.04, 1 - s.up.x * s.up.x - s.up.y * s.up.y));
+        s.up.z = std::sqrt(std::max(0.04, 1 - s.up.x * s.up.x - s.up.y * s.up.y)) * (over ? -1 : 1);
         s.up = s.up * (1 / length(s.up));
         s.heading = {std::cos(yaw), std::sin(yaw), 0};
         s.heading.z = -(s.heading.x * s.up.x + s.heading.y * s.up.y) / s.up.z;  // it lies along the board
@@ -129,9 +131,13 @@ struct Moment {
         s.pos = p.pos * (2 * u3 - 3 * u2 + 1) + p.vel * (t * (u3 - 2 * u2 + u)) + q.pos * (3 * u2 - 2 * u3) + q.vel * (t * (u3 - u2));
         const auto mix = [u](double from, double to) { return from + (to - from) * u; };
         s.vel = p.vel * (1 - u) + q.vel * u;
-        s.up = p.up * (1 - u) + q.up * u;
-        s.up = s.up * (1 / length(s.up));
-        s.heading = turned(p.heading, q.heading, u, s.up);
+        if (s.airborne && dot(p.up, q.up) < 0.97) {  // in a flip, where which way the board points says little
+            tumbled(p, q, u, s);
+        } else {
+            s.up = p.up * (1 - u) + q.up * u;
+            s.up = s.up * (1 / length(s.up));
+            s.heading = turned(p.heading, q.heading, u, s.up);
+        }
         s.lean = mix(p.lean, q.lean);
         s.pitch = mix(p.pitch, q.pitch);
         s.press = mix(p.press, q.press);
@@ -165,6 +171,19 @@ struct Moment {
     }
 
     // Part of the way round from one heading to another, along a board whose base faces `up`.
+    // Part of the way round the one axis that takes the first board to the second.
+    static void tumbled(const State& p, const State& q, double part, State& s) {
+        const Vec3 a[3] = {p.heading, cross(p.up, p.heading), p.up}, b[3] = {q.heading, cross(q.up, q.heading), q.up};
+        Vec3 axis;
+        double same = 0;
+        for (int i = 0; i < 3; ++i) { axis = axis + cross(a[i], b[i]); same += dot(a[i], b[i]); }
+        const double sine = length(axis) / 2, angle = std::atan2(sine, (same - 1) / 2) * part;
+        if (sine < 1e-6) return;
+        axis = axis * (0.5 / sine);
+        const auto round = [&](const Vec3& v) { return v * std::cos(angle) + cross(axis, v) * std::sin(angle) + axis * (dot(axis, v) * (1 - std::cos(angle))); };
+        s.up = round(p.up);
+        s.heading = round(p.heading);
+    }
     static Vec3 turned(const Vec3& from, const Vec3& to, double part, const Vec3& up) {
         const double a = std::atan2(from.y, from.x), b = std::atan2(to.y, to.x), yaw = a + std::remainder(b - a, 6.283185307179586) * part;
         const Vec3 flat = onPlane({std::cos(yaw), std::sin(yaw), 0}, up);

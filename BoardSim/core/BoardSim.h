@@ -48,6 +48,9 @@ struct Input {
     // board lies, and how far it is pushed forward, 0 to 1. StickLean fills them in; without them nobody ever pushes.
     Vec3 toward{0, 0, 0};
     double ahead = 0;
+    // Also StickLean's: while jump is held, which way over the hill the body winds up for a flip, up to 1 long. The flip goes
+    // the other way, like a spin does.
+    Vec3 flips{0, 0, 0};
     int leads = 0;  // the end, 1 the nose and -1 the tail, that they have just brought round to lead on purpose. See SideHold.h
 };
 
@@ -236,14 +239,24 @@ struct Tuning {
     double windSpeed = 4.0;       // how fast, rad/s
     double windSpin = 4.6;        // turning speed that the whole rider gets out of each radian, 1/s
     double windBack = 1;          // 1 spins the way the body comes undone, -1 the way it was twisted; see Trials.h
+    // A flip is wound up the same way, along the hill in place of round the board. It turns the whole rider about the middle of the body.
+    // Curled up a body turns faster and stretched out slower, so leaning the way it goes gets round sooner, and leaning
+    // against it later.
+    double flipSpin = 4.0;        // the most turning speed out of it, rad/s
+    double flipBack = 1;          // like windBack, for flips
+    double flipCurls = 0.45;      // how much faster all curled up, as a share
+    double flipOpens = 0.50;      // and how much slower stretched out
+    double flipAbout = 0.8;       // from the board to the middle of the body, m
+    double flipHead = 1.3;        // and to the top of the head, crouched, m
     // In the air there is nothing to push against, so how much the rider is turning in all stays as it was on leaving the
     // snow. One half of the body can still turn against the other, for as long as it does. Twisted at the hips, the board
     // goes one way and the shoulders the other. Circling arms tip the rest of the body the other way: some 6 kg m^2/s
-    // against a crouched body of about 10 kg m^2. Whoever is already going over at the lip keeps going.
+    // against a crouched body of about 10 kg m^2. Whoever is already going over at the lip keeps going. All of that is a way
+    // in the world, not on the board, so a lean forward tips a spinning rider forward all the way round.
     double airTwist = 1.15;       // how far the board turns against the shoulders, rad
     double airTwistSpeed = 3.4;   // how fast at most, rad/s
     double airFeet = 0.25;        // how far the feet tip the board along its length, one pressing and the other pulled up, rad
-    double armTip = 0.65;         // how fast the arms tip the rider forward or back, at a full lean, rad/s
+    double armTip = 0.65;         // how fast the arms tip the rider the way they are flying or back from it, at a full lean, rad/s
     double armRoll = 0.40;        // the same to the side, where they reach less
     double armTime = 0.12;        // how long the arms take to get going, s
     double lipTip = 2.0;          // how fast a body leans over at the lip, for each radian it is out of balance, 1/s
@@ -318,10 +331,17 @@ struct State {
     double spent = 0;         // twist of the stick that went into that wind-up, and does nothing more until it is let go
     double shifty = 0;        // how far the board is turned against the shoulders in the air, rad, positive right
     double tuck = 0;          // how far the feet have tipped it there, rad, positive nose down
-    double armsFore = 0, armsSide = 0;  // how fast circling arms are tipping the rider, rad/s, toward the nose and to the right
+    // In the air, each about an axis in the world that spinning does not take along, rad/s:
+    Vec3 arms;                // how fast circling arms are tipping the rider
+    Vec3 over;                // the same from going over at the lip, which nothing stops
+    Vec3 flip;                // and from a flip; the last two in the ride's own time
+    Vec3 leant;               // the lean they left the snow with, as a push of the stick, which takes no arms to hold
+    Vec3 bow;                 // which way over the hill the body is wound up for a flip, up to 1 long
+    Vec3 swung;               // how far a flip has carried the board from where it would be without, m
+    double flipped = 0;       // how far they have flipped since they last left the ground, kept after landing, rad, always positive
+    bool flips() const { return dot(flip, flip) > 0; }
     double handLeft = 0, handRight = 0;  // how far each of the rider's own hands is held out, for the snow or for the board, 0 to 1
     double handDown = 0;      // how much of its weight the one on the side they lean to has on the snow, 0 to 1
-    double overFore = 0, overSide = 0;  // the same from going over at the lip, which nothing stops
     bool hopped = false;      // the current or last time in the air began with the legs, not only with the ground
     double spun = 0;          // how far the board has turned since it last left the ground, kept after landing, rad, positive right
     int travel = 1;           // +1 nose first, -1 tail first
@@ -473,7 +493,7 @@ private:
         const double w = smooth(2 * s.steady);
         const double back = 0.5 * smooth((s.sink - 0.05) / 0.08);  // sat back in deep snow, to keep the nose up
         const auto mix = [w](double own, double held) { return own + (held - own) * w; };
-        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, -back), in.jump, mix(in.feet, 0), in.handLeft, in.handRight, in.toward, in.ahead};
+        return {mix(in.lean, clamp(s.balancedLean * s.travel / tune.maxLean, -1, 1)), mix(in.left, 0), mix(in.right, 0), mix(in.twist, 0), mix(in.fore, -back), in.jump, mix(in.feet, 0), in.handLeft, in.handRight, in.toward * (s.airborne ? 1 - w : 1), in.ahead, in.flips};
     }
 
     // ---------- pushing along ----------
@@ -604,7 +624,8 @@ private:
         for (double* v : {&s.edge, &s.lean, &s.pitch, &s.feet, &s.twist, &s.shifty, &s.wind, &s.coil, &s.low, &s.pile, &s.push, &s.handLeft, &s.handRight, &s.strain, &s.sideForce, &s.balancedLean, &s.upright, &s.press, &s.catchImpulse, &s.skid}) *v *= fades;
         s.leanTarget = s.lean; s.pitchTarget = s.pitch;
         s.leanRate = s.pitchRate = s.leanGoes = s.pitchGoes = s.feetGoes = s.twistGoes = s.shiftyGoes = s.sideUsual = s.spring = s.spin = s.spent = s.tuck = 0;
-        s.armsFore = s.armsSide = s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = 0;
+        s.arms = s.over = s.flip = s.bow = s.swung = {};
+        s.handDown = s.slip = s.slipAngle = s.dug = s.nosePush = s.foreStrain = s.buried = s.trim = s.lift = s.plunge = s.braced = s.steady = s.grace = 0;
         s.catching = false;
         s.rolling = {};
         s.sink += (0.5 * g.surface.depth - s.sink) * (1 - std::exp(-dt / 0.2));
@@ -646,17 +667,21 @@ private:
 
         // Contact. The ground can push but not pull, so it is left behind when it drops away.
         if (s.airborne) {
+            // Upside down it is the head that comes first.
+            if (s.flips() && s.fall == Fall::None && height > 0 && height + tune.flipHead * dot(s.up, n) < 0) { s.fall = Fall::Crumpled; s.flip = {}; }
             if (height <= 0) {
                 s.airborne = false;
                 s.rolling = {};
-                if (!in.jump) s.coil = s.wind = 0;
+                if (!in.jump) { s.coil = s.wind = 0; s.bow = {}; }
                 s.sink = std::min(-height, ground.surface.depth);
                 if (s.steady > 0) s.yawRate = 0;  // the hop ends where they meant it to
                 // Meeting the snow, the feet level out again under a body that stays as it was.
                 tip(-s.tuck, 0);
                 s.pitch += s.tuck;
                 s.tuck = 0;
-                if (comesDownOver(n)) return;
+                const bool flew = s.flips();
+                s.flip = {};
+                if (comesDownOver(n)) { if (flew) s.fall = Fall::Crumpled; return; }
             }
         } else if (height > 0.10) {
             leaveGround();
@@ -672,10 +697,11 @@ private:
             else if (s.spring > 0 && s.coil <= 0) jumpOff(-dot(gravity, n));
         }
         if (s.airborne) { fly(in, gravity, dt, real); return; }
+        s.swung = s.swung * std::exp(-real / 0.15);
         // The shoulders come round again over a board that the snow holds.
         s.shifty *= std::exp(-real / 0.15);
         s.shiftyGoes = 0;
-        s.armsFore = s.armsSide = 0;
+        s.arms = {};
 
         standOn(n, ground.bends, real);
         if (fresh) { s.grace = 0; s.used = s.up; }
@@ -969,12 +995,15 @@ private:
     // which presses the board down that much harder, and the body comes undone, turning against a board that
     // the surface holds. Returns the push, m/s^2. What it is worth is settled where the board leaves the ground.
     double legs(const Input& in, const Surface& under, double dt, double real) {
-        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; return 0; }
+        if (s.fall != Fall::None) { s.coil = s.spring = s.wind = s.spin = 0; s.bow = s.flip = {}; return 0; }
         if (in.jump) {
             s.spring = s.spin = 0;
+            s.flip = {};
             s.spent = clamp(in.twist, -1, 1);
             s.coil += (1 - s.coil) * (1 - std::exp(-real / tune.jumpDown));
             s.wind += clamp(clamp(in.twist, -1, 1) * tune.windMost - s.wind, -tune.windSpeed * real, tune.windSpeed * real);
+            const Vec3 bends = onPlane(in.flips, s.up) - s.bow;
+            s.bow = s.bow + bends * std::min(1.0, tune.windSpeed * real / std::max(1e-9, length(bends)));
             return 0;
         }
         letGo(in);
@@ -984,6 +1013,8 @@ private:
         const double left = std::max(0.0, 1 - s.spring * dt / (tune.jumpReach * s.coil));
         s.spin -= tune.windBack * tune.windSpin * s.wind * (1 - left) * std::min(1.0, under.hold + 2 * under.scrape);
         s.wind *= left;
+        s.flip = s.flip - cross(s.up, s.bow) * (tune.flipBack * tune.flipSpin * (1 - left));
+        s.bow = s.bow * left;
         s.coil = left > 0 ? s.coil * left : 0;
         return push;
     }
@@ -997,7 +1028,7 @@ private:
     // The legs are straight. In soft snow the board went down while they pushed, and first has to come up out of it.
     void jumpOff(double pull) {
         const double up = s.spring - s.plunge, left = up > 0 ? up * up - 2 * pull * s.sink : 0;
-        if (left <= 0) { s.spring = s.spin = 0; return; }
+        if (left <= 0) { s.spring = s.spin = 0; s.flip = {}; return; }
         s.sink = s.plunge = 0;
         s.spring = std::sqrt(left);
         leaveGround();
@@ -1012,9 +1043,13 @@ private:
         s.yawRate += s.spin;
         s.hopped = s.spring > 0;
         if (s.hopped) aimAlongWall(s.spring - s.plunge);
-        s.spun = 0;
-        s.overFore = clamp(tune.lipTip * (s.pitch - s.upright), -tune.lipMost, tune.lipMost);
-        s.overSide = clamp(tune.lipRoll * (s.lean - s.balancedLean), -tune.lipMost, tune.lipMost);
+        s.spun = s.flipped = 0;
+        const Vec3 right = cross(s.up, s.heading);
+        s.over = right * clamp(tune.lipTip * (s.pitch - s.upright), -tune.lipMost, tune.lipMost)
+               - s.heading * clamp(tune.lipRoll * (s.lean - s.balancedLean), -tune.lipMost, tune.lipMost);
+        s.leant = right * (s.balancedLean / tune.maxLean);
+        s.swung = {};
+        if (length(s.flip) < 0.1) s.flip = {};
         s.spring = s.spin = 0;
         s.pos = s.pos - s.up * s.sink;
         s.plunge = s.lift = 0;
@@ -1055,8 +1090,35 @@ private:
         s.up = s.up * std::cos(side) + right * std::sin(side);
     }
 
+    // The same about an axis in the world, by its length in rad.
+    void roll(const Vec3& by) {
+        const double angle = length(by);
+        if (angle < 1e-12) return;
+        const Vec3 axis = by * (1 / angle);
+        const double c = std::cos(angle), k = std::sin(angle);
+        const auto round = [&](const Vec3& v) { return v * c + cross(axis, v) * k + axis * (dot(axis, v) * (1 - c)); };
+        s.up = round(s.up);
+        s.heading = round(s.heading);
+        s.up = s.up * (1 / length(s.up));  // it adds up over a long flight
+        s.heading = onPlane(s.heading, s.up);
+        s.heading = s.heading * (1 / length(s.heading));
+    }
+
+    // Which way over the ground they lean in the air, up to 1 long, without what they were leaning already when they left the
+    // snow: holding that takes no arms, only leaning further does.
+    Vec3 leansInAir(const Input& in, const Vec3& high) const {
+        const Vec3 right = cross(s.up, s.heading);
+        Vec3 way = dot(in.toward, in.toward) > 0 ? in.toward : s.heading * (s.pitchTarget / tune.maxFore) + right * (s.leanTarget / tune.maxLean);
+        const double held = length(s.leant);
+        if (held > 1e-6) {
+            const Vec3 that = s.leant * (1 / held);
+            way = way - that * clamp(dot(way, that), 0, held);
+        }
+        return onPlane(way, high);
+    }
+
     // The two halves of the body against each other, see airTwist in Tuning.
-    void moveInAir(const Input& in, double dt, double real) {
+    void moveInAir(const Input& in, const Vec3& high, double dt, double real) {
         letGo(in);
         const double was = s.shifty;
         s.shifty += follow(s.shiftyGoes, (clamp(in.twist, -1, 1) - s.spent) * tune.airTwist - s.shifty, tune.airTwistSpeed, tune.getsGoing, real);
@@ -1066,12 +1128,19 @@ private:
         const double tucks = tune.airFeet * s.feet - s.tuck;
         s.tuck += tucks;
         s.pitch -= tucks;  // the body stays as it was
-        // Holding the lean of the turn they left the snow in takes no arms, only leaning further does.
-        const double wants = s.leanTarget, held = wants * s.balancedLean > 0 ? std::min(std::fabs(wants), std::fabs(s.balancedLean)) : 0;
-        const double get = 1 - std::exp(-real / tune.armTime);
-        s.armsFore += (tune.armTip * s.pitchTarget / tune.maxFore - s.armsFore) * get;
-        s.armsSide += (tune.armRoll * sign(wants) * (std::fabs(wants) - held) / tune.maxLean - s.armsSide) * get;
-        tip(tucks + s.armsFore * real + s.overFore * dt, s.armsSide * real + s.overSide * dt);
+        tip(tucks, 0);
+        const Vec3 leans = leansInAir(in, high), flat = onPlane(s.vel, high);
+        const Vec3 ahead = length(flat) > 0.5 ? flat * (1 / length(flat)) : s.heading;
+        const Vec3 tips = leans * tune.armRoll + ahead * (dot(leans, ahead) * (tune.armTip - tune.armRoll));
+        s.arms = s.arms + (cross(high, tips) - s.arms) * (1 - std::exp(-real / tune.armTime));
+        if (!s.flips()) { roll(s.arms * real + s.over * dt); return; }
+        const double fast = length(s.flip), with = tune.armTip > 0 ? clamp(dot(s.arms, s.flip) / (fast * tune.armTip), -1, 1) : 0;
+        const Vec3 up = s.up, by = s.flip * (dt * (1 + with * (with > 0 ? tune.flipCurls : tune.flipOpens))) + s.arms * real + s.over * dt;
+        roll(by);
+        s.flipped += std::max(0.0, dot(by, s.flip) / fast);
+        const Vec3 swings = (up - s.up) * tune.flipAbout;  // the middle of the body flies on as it was, and the board goes round it
+        s.pos = s.pos + swings;
+        s.swung = s.swung + swings;
     }
 
     // Tipped too far from the snow it meets, the board is not under the rider any more.
@@ -1091,7 +1160,7 @@ private:
         if (s.fall != Fall::None) { s.handLeft = s.handRight = s.handDown = 0; return; }
         // They can get down for the next jump already, but there is nothing to push or to turn against.
         s.coil += ((in.jump ? 1 : 0) - s.coil) * (1 - std::exp(-real / tune.jumpDown));
-        if (!in.jump) s.wind *= std::exp(-real / tune.jumpDown);
+        if (!in.jump) { const double fades = std::exp(-real / tune.jumpDown); s.wind *= fades; s.bow = s.bow * fades; }
         if (s.coil < 0.01) s.coil = 0;
         moveFeet(in, real);
         moveHands(in, real);
@@ -1100,7 +1169,7 @@ private:
         s.lean += s.leanRate * real;
         s.pitchRate += clamp(tune.foreP * (s.pitchTarget + s.upright - s.tuck - s.pitch) - tune.foreD * s.pitchRate, -tune.airControl, tune.airControl) * real;
         s.pitch += s.pitchRate * real;
-        moveInAir(in, dt, real);
+        moveInAir(in, gravity * (-1 / std::max(1e-6, length(gravity))), dt, real);
         turn(dt);
         s.spun += s.yawRate * dt;
         if (std::max(std::fabs(s.lean), std::fabs(s.pitch)) > tune.fallAngle) s.fall = cause();

@@ -1637,6 +1637,7 @@ private:
         default: break;
         }
         if (control() != board::Helper::Expert) words = helpedFall(ride.state->fall, words);
+        if (ride.state->fall == board::Fall::Crumpled && ride.state->flipped > 0.8) head = "Missed the flip", words = "You weren't back over your board in time. Wind up less for small jumps, and lean against the flip to slow it.";
         const std::string plain = basics(ride.state->fall);
         const Way to = help(ride.state->fall);
         card(head, !plain.empty() ? plain : ride.advice.empty() ? words : ride.advice, (leads(to) ? key("triangle", "Enter") + " learn: " + nameOf(to) + "    " : "") + retry(ride), fallen_ - 0.7);
