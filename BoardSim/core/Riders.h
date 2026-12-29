@@ -100,6 +100,7 @@ public:
     Shape mesh, cast;
     Trails trails;    // everybody's tracks, the player's too
     bool struck = false;  // the player rode into somebody: the host makes it a fall and clears this
+    bool spares = false;  // running into somebody only makes the player wobble: a mission in which the others go down in front of them. It sets this at each step
     // The snowcats of the open mountain, which work at dusk. The host sets `hours`, as in Groomer.h, once a frame before draw().
     std::unique_ptr<Groomer> groomer;
     double hours = 12;
@@ -191,7 +192,7 @@ public:
         trails.clear(true);
         trails.relay();
         alone_ = alone;
-        struck = false;
+        struck = spares = false;
         nudge = 0;
         pace_ = 7;
         look_ = 0;
@@ -1381,7 +1382,7 @@ private:
             const bool mine = me_.fall == Fall::None && length(me_.vel) > 3 && dot(to, me_.vel) > 0 && dot(me_.vel - a.sim.s.vel, me_.vel) > 0;
             if (fast > tune.hard) {
                 const bool easy = hardness() < 0.5;
-                if (a.doing != Doing::Fallen) { knock(a, me_); tell(Event::Bumped, a); if (mine && square > (easy ? tune.firmEasy : tune.firm)) struck = true;
+                if (a.doing != Doing::Fallen) { knock(a, me_); tell(Event::Bumped, a); if (mine && !spares && square > (easy ? tune.firmEasy : tune.firm)) struck = true;
                     else if (me_.fall == Fall::None) nudge += (dot(to, cross(me_.up, me_.heading)) > 0 ? -1 : 1) * std::min(tune.wobble, 0.08 * fast); }
             } else part_(a, to);
         }

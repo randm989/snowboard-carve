@@ -23,7 +23,7 @@ struct Told {
     double time = 0, underSwell = 0, alone = 0, nearest = 1e9, dark = 1e9, stuck = 0;
     double floated = 0, held = 0, air = 0;
     int into = 0, backs = 0;
-    int falls = 0, trips = 0, inside = 0, out = 0;
+    int falls = 0, trips = 0, struck = 0, inside = 0, out = 0;
     std::vector<double> odd;
     std::string log;
 };
@@ -71,6 +71,8 @@ static Told ride(const Pace& way, int at) {
         me.step(in, g, c, mine);
         if (!last && c.inNotch(me.s.pos.x, me.s.pos.y) && !me.s.airborne && !in_gap) { in_gap = true; ++told.into; say("into the gap", 0, t); }
         riders.step(me.s, me.tune, g, snow, DT);
+        told.struck += riders.struck;
+        riders.struck = false;
         if (!last && me.s.fall != Fall::None && length(me.s.vel) < 0.3) {
             const Ground there = c.under(me.s.pos);
             say("fell", double(int(me.s.fall)), t);
@@ -141,6 +143,7 @@ int main(int argc, char**) {
         CHECK(t.floated > 2 && t.floated < 6 && t.held > 0.8 && t.into == 0, "%s: over the gap time nearly stops until they have the board, %.1f s, %.1f of it holding on", n, t.floated, t.held);
         CHECK(t.trips >= (ways[i].speed > 12 ? 2 : 3) && t.nearest > 5, "%s: the snow comes up under %d of them, and is flat again with %.0f m to go", n, t.trips, t.nearest);
         CHECK(t.dark > 2, "%s: the light is on for %.1f s before anything else happens", n, t.dark);
+        CHECK(t.struck == 0, "%s: none of the others throws the player, who can't help running into them there: %d", n, t.struck);
         CHECK(!t.shut && !t.onRoof, "%s: the way down is open before anybody is there", n);
         CHECK(t.inside >= 4 && t.out >= 4, "%s: %d of the five others go under and %d come out", n, t.inside, t.out);
         CHECK(t.alone < 0.1 * t.time, "%s: hardly ever alone (%.0f s)", n, t.alone);
