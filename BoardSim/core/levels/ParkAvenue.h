@@ -93,6 +93,14 @@ inline Layout parkAvenue() {
                   {3845, "The last ravine", "The big one. Point it straight, or go round on the right."}};
     // Poles along what white snow alone hides.
     for (const Quarter& q : l.quarters) for (double x = q.x0 + 18; x < q.x1 - 10; x += 8) l.poles.push_back({x, q.y});
+    // A close row along the near edge of every ravine, to both sides of its jump. The hill falls away behind the last one and hides it, so
+    // there two more rows lead in to the jump from further up.
+    for (const Notch& n : l.notches) for (double side : {-1.0, 1.0}) {
+        for (double y = 8.4; y < 17; y += 1.7) l.poles.push_back({n.x - 0.8, side * y});
+        if (n.x > 3900) for (double d = 1; d < 8; ++d) l.poles.push_back({n.x - 0.8 - 5.5 * d, side * (7.6 + 1.25 * d)});
+    }
+    // An arrow where the ridge between the pipes begins.
+    for (double d = 0; d < 5; ++d) for (double side : {-1.0, 1.0}) if (d > 0 || side > 0) l.poles.push_back({3572 + 3 * d, side * 0.7 * d});
     for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
     l.wander(way, 0.8, 1);
     l.tunnel(885, -8);
