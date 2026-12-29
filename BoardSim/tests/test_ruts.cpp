@@ -143,12 +143,13 @@ int main() {
             CHECK(up && tilt[0] < k.tilts && swing[0] < 0.35 && tilt[1] < 0.9 * tilt[0], "straight across a trail in %s snow the board tips %.1f degrees and the load moves by %.2f g, on the back foot %.1f and %.2f", k.name, tilt[0], swing[0], tilt[1], swing[1]);
         }
     }
-    {   // Nothing stays on a halfpipe's walls, and the floor between them keeps tracks as ever.
+    {   // Nothing stays on a halfpipe's walls, which are half ice, and the floor between them is too hard to mark.
         const Course p(CourseId::BigPark);
         double wall = 0;
         while (wall < 9 && p.sample(672, wall).normal.z > 0.6) wall += 0.05;
         const Ground side = p.sample(672, wall), floor = p.sample(672, 0);
-        CHECK(side.surface.loose == 0 && side.surface.hold == 1 && !p.keepsTracks(side.point) && floor.surface.loose == 1 && p.keepsTracks(floor.point), "a pipe's wall is packed hard from %.1f m out, its floor is not", wall);
+        CHECK(side.surface.loose == 0 && side.surface.hold > 0.55 && side.surface.hold < 0.65 && !p.keepsTracks(side.point), "a pipe's wall is icy and takes no tracks from %.1f m out", wall);
+        CHECK(floor.surface.hold == 1 && floor.surface.loose < 0.3 && floor.surface.depth == 0, "its floor holds an edge like a groomed run");
     }
     {   // Deep snow that somebody has packed is quicker, with nothing in the code that says so.
         const Course p(CourseId::Powder);

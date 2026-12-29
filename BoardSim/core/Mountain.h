@@ -607,7 +607,9 @@ public:
         if (const Bit* b = bits.hard(x, y)) return b->wooden() ? surfaces::wood : surfaces::rock;
         Surface loose = surfaces::powder;
         if (const double d = std::max(depthAt(x, y), surfaces::untouched.depth * held(x, y)); d > 0) loose = mix(loose, surfaces::deep, d / surfaces::deep.depth);
-        return mix(mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y)), surfaces::ice(), iceAt(x, y));
+        const double ice = iceAt(x, y);
+        const Surface snow = mix(loose, mix(surfaces::groomed, surfaces::chopped, cellOf(chopped_, x, y)), packed(x, y));
+        return mix(mix(snow, surfaces::firm, std::min(1.0, 2 * ice)), surfaces::ice(), ice);  // half iced over is hard snow, never powder
     }
     Ground beneath(const Vec3& at) const { return sample(at.x, at.y); }  // see Course::beneath
     const Ground& resting(const Ground& g, const State&) const { return g; }  // see Course::resting; there is no metal up here

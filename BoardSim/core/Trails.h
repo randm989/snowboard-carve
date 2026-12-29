@@ -70,7 +70,7 @@ public:
         m.ny = float(g.normal.y / g.normal.z);
         const double base = 0.26 * (1 - on) + 0.11 * on;
         m.wide = float(std::max(base, 1.24 * across * smooth(across / 0.35)));
-        m.deep = float((0.03 + 0.07 * on * (1 - s.skid) + 0.015 * s.skid) * std::min(1.5, g.surface.loose));
+        m.deep = float((0.03 + 0.07 * on * (1 - s.skid) + 0.015 * s.skid) * std::min(1.5, g.surface.loose * std::min(1.0, g.surface.loose)));  // hard snow takes hardly any
         if (s.sink > 0) {  // in deep snow the whole board leaves a trench
             m.wide = std::max(m.wide, float(0.26 * smooth(s.sink / 0.05)));  // and Snow::groove lets its walls fall in
             m.deep = std::max(m.deep, float(s.sink + 0.15 * std::min(g.surface.depth, 0.5)));
