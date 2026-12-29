@@ -367,7 +367,7 @@ public:
         way_ = way;
         if (!alone_ && dt > 0) populate(dt);
         if (groomer) { groomer->set(hours); groomer->update(me_, snow, dt); }
-        trails.update(me_.pos, snow, day_, shade_, dt);
+        trails.update(me_.pos, snow, day_, shade_, dt, &eye_);
         mesh.vertices.clear();
         mesh.indices.clear();
         cast.vertices.clear();

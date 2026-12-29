@@ -91,8 +91,21 @@ public:
     }
     size_t marks(int who) const { for (const Line& l : lines_) if (l.who == who) return l.marks.size(); return 0; }
 
-    // Once a frame. `day` and `shade` give the light the ribbon lies in; shade may be null.
-    void update(const Vec3& player, Snow& snow, const Daylight& day, const ShadeMap* shade, double dt) {
+    // The track of `who` starts and ends in a shallow point over so many marks, not in a square edge.
+    void taper(int who, int over) {
+        Line* l = find(who);
+        if (!l) return;
+        const int n = int(l->marks.size());
+        for (int i = 0; i < n; ++i) {
+            const double k = smooth(double(std::min(i, n - 1 - i)) / over);
+            Mark& m = l->marks[size_t(i)];
+            m.wide *= float(0.3 + 0.7 * k); m.deep *= float(k); m.ink *= float(0.02 + 0.98 * k);
+        }
+    }
+
+    // Once a frame. `day` and `shade` give the light the ribbon lies in; shade may be null. A scene may look at the hill
+    // from far away from the player: with `eye`, tracks are drawn as fine as they need to be from there.
+    void update(const Vec3& player, Snow& snow, const Daylight& day, const ShadeMap* shade, double dt, const Vec3* eye = nullptr) {
         if ((wait_ -= dt) > 0) return;
         wait_ = 0.1;
         for (Line& l : lines_)
@@ -119,11 +132,12 @@ public:
         }
         since_ += 0.1;
         // Often enough that the end of the ribbon stays under the edge of the fine snow, however fast the ride.
-        const double gone = std::hypot(player.x - drawnAt_.x, player.y - drawnAt_.y);
+        const Vec3 from = eye && std::hypot(eye->x - player.x, eye->y - player.y) > 20 ? *eye : player;
+        const double gone = std::hypot(from.x - drawnAt_.x, from.y - drawnAt_.y);
         if (gone < 1.5 && (since_ < 0.4 || gone < 0.01)) return;
         since_ = 0;
-        drawnAt_ = player;
-        ribbon(player, snow, day, shade);
+        drawnAt_ = from;
+        ribbon(from, snow, day, shade);
     }
 
 private:
@@ -165,22 +179,23 @@ private:
             const Mark* from = nullptr;
             double run = 0;
             bool near = false;
-            for (const Mark& m : l.marks) {
+            for (size_t i = 0; i < l.marks.size(); ++i) {
+                const Mark& m = l.marks[i];
                 near = near || std::hypot(m.pos.x - player.x, m.pos.y - player.y) < seen;
-                stretch(m, from, run, snow, sun, day.sun, shade, 1);
+                stretch(m, from, run, snow, sun, day.sun, shade, 1, i + 1 == l.marks.size() || !l.marks[i + 1].joined);
             }
             if (l.over && !near) l.marks.clear();
         }
         lines_.erase(std::remove_if(lines_.begin(), lines_.end(), [](const Line& l) { return l.over && l.marks.empty(); }), lines_.end());
     }
-    // Draws from the mark `from` to this one, when it is far enough along.
-    void stretch(const Mark& m, const Mark*& from, double& run, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left) {
+    // Draws from the mark `from` to this one, when it is far enough along or the `last` before a gap.
+    void stretch(const Mark& m, const Mark*& from, double& run, const Snow& snow, const Vec3& sun, double share, const ShadeMap* shade, double left, bool last = false) {
         const double off = std::hypot(m.pos.x - centre_.x, m.pos.y - centre_.y);
         // The fine snow shows its own track. The ribbon starts just inside its edge, so no gap opens as it moves on.
         if (off > seen || snow.reaches(m.pos.x, m.pos.y, 3)) { from = nullptr; return; }
         if (!from || !m.joined) { from = &m; run = 0; return; }
         run += step;
-        if (run < 0.025 * off) return;  // further off, longer pieces
+        if (run < 0.025 * off && !last) return;  // further off, longer pieces
         quad(*from, m, off, snow, sun, share, shade, left);
         from = &m;
         run = 0;

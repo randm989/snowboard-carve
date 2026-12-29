@@ -1210,6 +1210,7 @@ private:
                 const double half = course.trackHalf(x), lane = std::max(-0.5 * half, std::min(0.5 * half, aside));
                 step(riders, course, tune, id, {x, course.trackCentre(x) + lane + std::min(1.4, 0.16 * half) * std::sin((x - from) / (6.5 + 0.5 * k) + 1.7 * k) * part((x - from) / 12), 0}, last, turned, any);
             }
+            riders.trails.taper(id, 7);
         }
     }
     // Tracks of somebody who has been here, as a rider of no great skill would leave them.
@@ -1226,7 +1227,7 @@ private:
                 const size_t i = size_t(at);
                 const double k = at - double(i), wide = trail.groomed ? 3.5 : 0.25, dx = p[i + 1].x - p[i].x, dy = p[i + 1].y - p[i].y, l = std::max(1e-6, std::hypot(dx, dy));
                 const double ends = part((at - t.from) / 40) * part((t.to - at) / 40), off = wide * ends * std::sin(at / 7);
-                step(riders, course, tune, t.who, {p[i].x + dx * k - dy / l * off, p[i].y + dy * k + dx / l * off, 0}, last, turned, any);
+                step(riders, course, tune, ids_[size_t(t.who)], {p[i].x + dx * k - dy / l * off, p[i].y + dy * k + dx / l * off, 0}, last, turned, any);
             }
         }
     }
@@ -1243,9 +1244,8 @@ private:
             s.heading = onPlane(way, g.normal);
             s.heading = s.heading * (1 / std::max(1e-6, length(s.heading)));
             s.vel = s.heading * 6;
-            s.edge = std::max(-0.6, std::min(0.6, 5 * (turned.x * way.y - turned.y * way.x)));
-            s.edge = s.edge < 0 ? -0.6 : 0.6; s.slipAngle = 0.45;  // scraped wide and deep, to be read at a glance
-            riders.trails.note(ids_[size_t(who)], s, tune, g, false, true);
+            s.edge = 0.6; s.slipAngle = 0.45;  // scraped wide and deep, to be read at a glance, and on one edge: a change of edge shifts the track sideways
+            riders.trails.note(who, s, tune, g, false, true);
             turned = way;
         }
         last = to;
