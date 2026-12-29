@@ -435,7 +435,7 @@ public:
         for (const Notch& n : l_.notches) z -= n.deep * cuts(n, x, y);
         for (size_t i = 0; i < l_.charges.size(); ++i) if (blown_[i] && l_.charges[i].covers(x, y)) z = blasted(l_.charges[i], x, y, z, heap);
         for (const RiverBed& r : rivers_) if (const RiverBed::Spot s = r.at(x, y); s.out < s.half + s.bank) z += RiverBed::sunk(s) * (-dropTo(s.x) * RiverBed::level - dropTo(x) * (1 - RiverBed::level) - s.deep - z);
-        if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y);
+        if (x > length && l_.paths.empty()) z -= 0.09 * ease((x - length - 4) / 26) * (y > halfWidth - 13 ? halfWidth - 13 + 8 * (1 - std::exp(-(y - halfWidth + 13) / 8)) : y < 5 - halfWidth ? 5 - halfWidth : y) - 0.09 * ease((x - length - 4) / 26) * l_.route(length);  // measured from where the run ends
         return z + shapes_.at(x, y) * (1 - d.trodden) + (swell.high != 0 ? swell.at(x, y) : 0);  // no tree digs its well into snow that riders pack
     }
     // The ribs and swells of Layout::wild. A run has them as they come; in the woods beside it they are taller.

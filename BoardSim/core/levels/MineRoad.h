@@ -55,6 +55,7 @@ inline Layout mineRoad() {
     kicker(120);
     put(Bit::Log, 250, -0.3, 0.4, 1.6);
     kicker(292, Bit::Skewed);
+    put(Bit::Hump, 366, 0.1, 0.5, 1.7);
     kicker(400);
     put(Bit::Hip, 455, 0.8, 0.8, 2.3, 0, -0.35);
     kicker(510, Bit::StepDown);
@@ -73,6 +74,7 @@ inline Layout mineRoad() {
     kicker(1440);
     put(Bit::Rock, 1488, -0.3, 0.6, 1.5, 1);
     kicker(1540, Bit::Skewed);
+    put(Bit::Hump, 1622, 0.2, 0.55, 1.8);
     // Straight down through the trees from one leg to the next, for whoever has had enough of the road.
     const auto cut = [&](const char* key, const char* name, const char* hint, double from, double to) {
         const double y = road.y(from);

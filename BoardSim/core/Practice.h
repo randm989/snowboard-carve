@@ -137,7 +137,9 @@ private:
             return std::atan2(line(x + 1) - line(x - 1), 2);
         }
         const Mountain& m = *course.mountain;
-        if (const Mountain::Near n = m.nearest(x, y, 10); n.trail >= 0) {
+        Mountain::Near n = m.nearest(x, y, 10);  // a line through the trees, or else the groomed run they are on
+        if (n.trail < 0) n = m.nearest(x, y, Mountain::groomedHalf(x) + 5, true);
+        if (n.trail >= 0) {
             const auto& p = m.trails[size_t(n.trail)].points;
             const size_t a = size_t(std::max(0, n.point - 2)), b = std::min(p.size() - 1, size_t(n.point) + 3);
             if (b > a && std::hypot(p[b].x - p[a].x, p[b].y - p[a].y) > 0.1) return std::atan2(p[b].y - p[a].y, p[b].x - p[a].x);
