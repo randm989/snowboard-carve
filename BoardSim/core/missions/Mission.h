@@ -87,6 +87,14 @@ struct Mission {
         bool glows = false;   // the light in the jacket before everything in the level that changes: see lightUp in Missions.h. With trips it always does
         bool any() const { return glows || !trips.empty(); }
     } omens;
+    // On an outing: a hole that isn't cleared, or a fall while the land holds them on end or upside down, and it starts again from the top.
+    bool deadly = false;
+    // These of the cast turn up on the land overhead, at `overTo`, m down the run, when the player gets to `overAt`, and ride there.
+    double overAt = 0, overTo = 0;
+    std::vector<int> over;
+    // An outing that ends where it began: everybody stands at the top again in fresh snow, and the tracks they made when they set off
+    // go down from there and stop here, m down the run. 0 is an ordinary end at the bottom.
+    double loops = 0;
     // What happens there, in order, for `scene during odd=<word>`: a word for each trip, then the first light, the trees, the waves, the way down, and out again.
     std::vector<const char*> odd;
     // What its live scenes can ask of it, with a line `act <word>`, and what they can wait for, with `wait <word>`: the first of

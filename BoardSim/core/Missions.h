@@ -23,7 +23,7 @@
 
 namespace board {
 
-enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught };
+enum class Setback { None, Late, Fell, Lost, GotAway, Beaten, RodePast, Caught, Short, Dropped };
 
 struct MissionView {
     bool active = false, passed = false, failed = false;
@@ -211,7 +211,8 @@ public:
         from.course = mission_.course;
         if (staged() && next() == Foot) {
             const Layout l = levelOf(from.course).layout();
-            const bool comes = (mission_.outing && !mission_.finds) || chased();
+            const bool comes = ((mission_.outing && !mission_.finds) || chased()) && !loops();
+            if (loops()) { from.x = foot() - 4; from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0); from.speed = 0; from.heading = Riders::standing({1, 0, 0}, school.goofy); return from; }
             from.x = foot() - (comes ? inFrom : 0); from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0);
             if (comes) from.speed = inPace * ridePace;
             return from;
@@ -291,6 +292,7 @@ public:
             const Vec3 spot = p.waits && !staged() ? besideTrees(course, at) : at;
             ids_.push_back(riders.bring(spot.x, spot.y, p));
             if (stage_ == Foot && mission_.finds) meet(riders, course, c);
+            if (stage_ == Foot && loops()) riders.put(ids_.back(), course.sample(spot.x, spot.y).point, {1, 0, 0});  // looking down the hill from the first picture on
             if (!p.waits && stage_ == Foot) if (const Riders::Person* one = riders.person(ids_.back())) riders.hurry(one->id, inPace);
         }
         if (const Scene* scene = scenes().find(mission_.key, Scene::Before)) for (const Scene::Person& one : scene->people) {
@@ -309,6 +311,8 @@ public:
         if (riders.groomer && hours() >= 0) { riders.hours = hours(); riders.groomer->set(riders.hours); }
         done_.assign(ids_.size(), 0.0);
         layTracks(riders, course);
+        if (loops() && stage_ == Foot) layOwn(riders, course);
+        overhead_ = -1;
         end_ = endOf(course);
         remember(s, riders);
         tell(s, riders);
@@ -437,6 +441,7 @@ private:
         for (const Snap& t : course.snaps()) lights_.push_back({t.x, t.x - 14});
         for (const Heave& h : course.heaves()) lights_.push_back({h.from, h.to + 12});
         for (const Charge& c : course.charges()) if (c.hangs) lights_.push_back({c.x - BlastTuning{}.hangMost, c.x - 5});
+        for (const Fold& f : mission_.course == course.id ? levelOf(course.id).layout().folds : std::vector<Fold>{}) lights_.push_back({f.from, f.from + 0.7 * (f.to - f.from)});  // it has all but stopped
         if (course.cavern().any()) lights_.push_back({course.cavern().x0 - BlastTuning{}.lidLead - 18, course.cavern().x0 - 34, true});
     }
     double lightAt(double x, double ahead, double v) {
@@ -450,6 +455,9 @@ private:
         return want;
     }
     int snaps_ = 0;
+    int overhead_ = -1;                    // those who ride overhead do
+    // Degrees that the land there has turned from how it lay.
+    static double turnedAt(const Course& course, double x) { const Vec3 u = course.fold.felt(x, course.trackCentre(x)).lies({0, 0, 1}); return std::acos(std::max(-1.0, std::min(1.0, u.z))) * 57.29578; }
     void happens(size_t i) { if (i < view_.odd.size() && view_.odd[i] < 0) view_.odd[i] = 0; }
     // The jacket of whoever is player 1. It is dark or lit, with a flutter as it comes on.
     void glow(const State& s, const Course& course, double want, double dt) {
@@ -518,6 +526,7 @@ private:
         const State& holder = seat == 1 && mate ? mate->sim.s : s;
         mate_at_ = (mate ? mate->sim.s.pos : Vec3{s.pos.x, s.pos.y + (seat == 1 ? beside : -beside), s.pos.z}) + Vec3{0, 0, 1.2};
         view_.spot = holder.pos + holder.up * 1.12;
+        if (loops()) { const double x = mission_.loops - 3; view_.spot = course.sample(x, course.trackCentre(x)).point; }  // where the tracks stop
         if (view_.cue < 1 && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = 1;
         view_.time += dt;  // only the light goes by it now
         const bool on = asks("glow");
@@ -615,7 +624,18 @@ private:
             return;
         }
         far_ = std::max(0, int(s.pos.x));
+        if (mission_.deadly && going_ < 0 && !over_) {
+            for (size_t i = 0; i < course.charges().size(); ++i) {
+                const Charge& c = course.charges()[i];
+                if (course.blown(i) && std::fabs(s.pos.x - c.x) < c.radius + 1 && c.covers(s.pos.x, s.pos.y) && (s.fall != Fall::None || (!s.airborne && std::fabs(s.pos.x - c.x) < 0.5 * c.radius))) { fail(Setback::Short); return; }
+            }
+            if (s.fall != Fall::None && !course.fold.empty() && turnedAt(course, s.pos.x) > 55) { fail(Setback::Dropped); return; }
+        }
         if (omens() && stage_ == Hill) unsettle(s, riders, course, dt);
+        if (mission_.overAt > 0 && s.pos.x > mission_.overAt && overhead_ < 0) {
+            overhead_ = 0;
+            for (size_t k = 0; k < mission_.over.size(); ++k) riders.catchUp(ids_[size_t(mission_.over[k])], mission_.overTo - 14 * double(k), length(s.vel));
+        }
         const double length_ = course.length;
         if (s.pos.x > length_) over_ = true;
         const bool points = mission_.finds && s.fall == Fall::None && s.pos.x > 20 && std::fabs(s.heading.x) > 0.6;
@@ -635,6 +655,7 @@ private:
             const Riders::Person* who = riders.person(ids_[i]);
             if (!p || !who) continue;
             const Cast& c = mission_.cast[i];
+            if (overhead_ >= 0 && std::count(mission_.over.begin(), mission_.over.end(), int(i))) { p->halt = false; p->pace = 1; p->edge = 0; p->speed = std::min(c.speed, std::max(6.0, theirs)); continue; }  // until the end, on the other side of the fold
             if (seeks && c.does == Cast::Teaches && slowest > slipsAt) { slipAway(i, slowest, riders); continue; }
             if (p->waits) { p->waits = view_.time < (c.does == Cast::Teaches ? 0.0 : 0.25 * double(i)); continue; }
             const double x = who->sim.s.pos.x;
@@ -707,6 +728,15 @@ private:
     // Everybody in their place: at the top as the mission says, and in a row at the bottom.
     void muster(const Cast& c, Part& p, Vec3& at, const Course& course) const {
         if (stage_ == Hill) { p.turned = 1; p.gazes = true; p.eyes = {mission_.from.at, course.trackCentre(mission_.from.at), course.height(mission_.from.at, course.trackCentre(mission_.from.at)) + 1.5}; return; }  // in a loose ring, looking at the two
+        if (loops()) {  // where they stood before they left, all looking down the hill
+            static constexpr double stand[][2] = {{5.5, 4.4}, {-4, 0}, {3.0, -5.6}, {1.6, 6.8}, {6.6, -2.9}, {4.0, 8.6}};
+            const size_t i = std::min<size_t>(5, size_t(&c - mission_.cast.data()));
+            const double x = foot() + stand[i][0], down = mission_.loops;
+            at = {x, course.trackCentre(x) + (c.does == Cast::Learns ? -beside : stand[i][1]), 0};
+            p.gazes = p.stands = p.waits = true;
+            p.eyes = {down, course.trackCentre(down), course.height(down, course.trackCentre(down)) + 1};
+            return;
+        }
         if (c.does == Cast::Learns) {
             at = {foot() - inFrom - 1.2, course.trackCentre(foot() - inFrom) - beside, 0};
             p.waits = p.stands = false; p.speed = inPace; p.weave = 0; p.aside = -beside;
@@ -904,7 +934,8 @@ private:
 
     int next() const { return view_.passed || going_ < 0 ? (view_.passed ? first() : int(stage_)) : going_; }
     int first() const { return mission_.lift > 0 ? Chair : Hill; }
-    double foot() const { return levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
+    bool loops() const { return mission_.loops > 0; }
+    double foot() const { return loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
     void fresh() { stage_ = Stage(first()); going_ = -1; cover_ = 0; runs_ = falls_ = caught_ = 0; mate_ = {}; school.begin(); theirs_ = {}; top_ = true; }
     // Everybody is put in their places.
     void gather(double ran) {
@@ -1051,6 +1082,23 @@ private:
         return mission_.to.line && std::hypot(at.x - end_.x, at.y - end_.y) < 14;
     }
 
+    // The tracks they all made when they left, down to where there is nobody.
+    void layOwn(Riders& riders, const Course& course) const {
+        riders.trails.clear();
+        const Tuning tune;
+        for (int k = 0; k < 7; ++k) {
+            const Cast* c = k > 0 && size_t(k) <= mission_.cast.size() ? &mission_.cast[size_t(k) - 1] : nullptr;
+            if (k > 0 && !c) break;
+            const int id = c && ids_[size_t(k) - 1] >= 0 ? ids_[size_t(k) - 1] : Riders::player;
+            Vec3 last, turned{1, 0, 0};
+            bool any = false;
+            const double aside = c ? c->from.aside : 0, from = foot() + 5 + (c ? 0.4 * std::fabs(aside) : 0), to = mission_.loops - 1.3 * ((k * 3) % 5);
+            for (double x = from; x < to; x += 0.5) {
+                const double half = course.trackHalf(x), lane = std::max(-0.5 * half, std::min(0.5 * half, aside));
+                step(riders, course, tune, id, {x, course.trackCentre(x) + lane + std::min(1.4, 0.16 * half) * std::sin((x - from) / (6.5 + 0.5 * k) + 1.7 * k) * part((x - from) / 12), 0}, last, turned, any);
+            }
+        }
+    }
     // Tracks of somebody who has been here, as a rider of no great skill would leave them.
     void layTracks(Riders& riders, const Course& course) const {
         const Tuning tune;
@@ -1224,7 +1272,7 @@ private:
         view_.warning.clear();
     }
     void fail(Setback why) {
-        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you."};
+        static const char* const plain[] = {"", "Out of time.", "You fell.", "You got separated.", "They got away.", "Someone beat you to the bottom.", "You rode right past.", "The avalanche caught you.", "You didn't clear the hole.", "You fell off the wall."};
         view_.failed = true;
         view_.setback = why;
         view_.result = plain[int(why)];

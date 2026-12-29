@@ -213,6 +213,33 @@ inline Mission easyMoney() {
     return m;
 }
 
+// The fourth day, around noon. They have a buyer, and he waits where the road begins.
+inline Mission offTheMountain() {
+    Mission m;
+    m.key = "off-the-mountain"; m.title = "Off the Mountain"; m.kind = "Ride with the group"; m.rating = Rating::Black;
+    m.who = "Rook, at the top";
+    m.before = "The guy's parked where the road starts. One black run, straight down, and we're done with this.";
+    m.goal = "Get down to the valley road. Clear every hole and stay on the wall.";
+    m.after = "Can we go? Can we just go?";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::ValleyRoad;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.deadly = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.overAt = 1735; m.overTo = 2060; m.over = {4, 3};
+    m.loops = 122;
+    m.odd = {"light"};
+    m.cues = {"in"};
+    m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
+              {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.96, 17, 0, 4, false, Manner::Worrier, 0, 34},
+              {"Pip", Cast::Joins, {10.0, -6.2}, 0.96, 17, 0, 6, false, Manner::Learner, 1, 29}};
+    return m;
+}
+
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
@@ -243,7 +270,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), offTheMountain(), goodRiddance()};
     return all;
 }
 

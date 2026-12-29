@@ -940,6 +940,23 @@ public:
         }
 
         // A mill whose wheel has frozen fast, looking along x over the river.
+        // Where the road ends: a plowed lot with cars in two rows and snow thrown up around it. It is made longer below than it is
+        // above, as the hill goes on underneath.
+        Shape& lot = of(Sight::Lot);
+        box(lot, {-12.5, -15, -3.0}, {12.5, 15, 0.12}, 0.55, 0.34);
+        box(lot, {-3.2, 15, -3.0}, {3.2, 44, 0.12}, 0.55, 0.34);   // the road out
+        for (int i = 0; i < 9; ++i) quad(lot, {-0.12, 16.5 + 3 * i, 0.14}, {0.12, 16.5 + 3 * i, 0.14}, {0.12, 18.0 + 3 * i, 0.14}, {-0.12, 18.0 + 3 * i, 0.14}, {0, 0, 1}, 0.82);
+        for (double x : {-12.9, 12.9}) for (int i = 0; i < 10; ++i) ball(lot, {x + 0.5 * chance(i, 2500), -13.5 + 3 * i, 0.1}, 1.9, 0.9 + 0.7 * chance(i, 2501), 0.9, 6);
+        for (int i = 0; i < 8; ++i) ball(lot, {-11 + 3.1 * i, -15.4, 0.1}, 1.9, 1.0 + 0.6 * chance(i, 2502), 0.9, 6);
+        for (int k = 0; k < 12; ++k) {
+            const double x = k % 2 ? 7.6 : -7.6, y = -12.3 + 4.1 * (k / 2) + 0.4 * chance(k, 2503), body = k % 5 == 1 ? 0.12 : k % 3 == 0 ? 0.42 : 0.22;
+            const bool van = k % 4 == 2;
+            box(lot, {x - 2.2, y - 0.9, 0.45}, {x + 2.2, y + 0.9, 1.1}, body, body);
+            box(lot, {x - (van ? 2.0 : 1.3), y - 0.8, 1.1}, {x + (van ? 1.3 : 1.0), y + 0.8, van ? 2.1 : 1.7}, 0.06, 0.94);  // windows all round, and snow on the roof
+            for (double a : {-1.4, 1.4}) for (double b : {-0.82, 0.82}) bar(lot, {x + a, y + b - 0.12, 0.42}, {x + a, y + b + 0.12, 0.42}, 0.36, 0.36, 0.03, 8);
+        }
+        for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
+
         Shape& mill = of(Sight::Wheel);
         box(mill, {-6.0, -2.6, -1.8}, {-0.9, 2.6, 3.0}, 0.12, 0.2);
         for (double x : {-1.0, 1.0}) quad(mill, {-3.45 + 3.0 * x, -3.0, 2.8}, {-3.45 + 3.0 * x, 3.0, 2.8}, {-3.45, 3.0, 5.0}, {-3.45, -3.0, 5.0}, {x, 0, 1}, 0.80);

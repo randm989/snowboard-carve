@@ -1136,7 +1136,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && m->mission->avalanche.head > 0 && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->mission->avalanche.head > 0 || m->mission->deadly) && alone() && !due_ && ended_ > 2.8) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;

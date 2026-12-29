@@ -233,8 +233,9 @@ struct Charge {
     bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
     double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
     double lid = 0;               // no dynamite either: snow over the way into a `Cavern`, whole until it falls in. How far it reaches
+    double across = 1;            // how many times as wide as it is long. One that spans the run is a gap to be flown
     static constexpr double runUp = 8;  // m that such a wave takes to rise
-    double reach() const { return lid > 0 ? lid : through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    double reach() const { return lid > 0 ? lid : through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius * across, radius + runUp + 1.007) : 1.8 * radius * across; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
 };
 // A way under the hill, as wide as the run is there. Its floor goes down from x0 and is `deep` below the hill at `full`, a roof lies over it from
@@ -361,13 +362,13 @@ struct Notch {
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, KindCount } kind;  // the last is two birches bowed over the way by snow
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, Lot, KindCount } kind;  // Bent is two birches bowed over the way by snow, Lot a plowed lot full of cars beside the road
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 25};
         return all[kind] * scale;
     }
 };

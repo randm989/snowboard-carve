@@ -39,6 +39,7 @@
 #include "levels/Spines.h"
 #include "levels/TopToBottom.h"
 #include "levels/TreeRun.h"
+#include "levels/ValleyRoad.h"
 #include <deque>
 #include <functional>
 #include <memory>
@@ -47,7 +48,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, ValleyRoad = 35 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -98,6 +99,7 @@ inline constexpr Level levels[] = {
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
+    {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
 // ride them. To bring one back, move its line up into the list, and see test_mountain for how many runs the game may have.
@@ -772,7 +774,7 @@ private:
     // ---------- dynamite ----------
     // How far off the middle a spot is, against the radius. Snow never breaks in a circle.
     static double brokenAt(const Charge& c, double x, double y) {
-        const double u = x - c.x, v = y - c.y, turn = std::atan2(v, u), luck = c.x * 0.7 + c.y;
+        const double u = x - c.x, v = (y - c.y) / c.across, turn = std::atan2(v, u), luck = c.x * 0.7 + c.y;
         return std::hypot(u, v) / (c.radius * (1 + 0.07 * std::sin(3 * turn + luck) + 0.05 * std::sin(5 * turn + 2.3 * luck) + 0.025 * std::sin(11 * turn + luck)));
     }
     // What a charge that has gone off left of ground that was `z` high, of which `heap` was heaped on.
@@ -788,7 +790,7 @@ private:
         if (std::fabs(t) < 1) z += 0.08 * c.depth * (1 - t * t) * (1 - t * t);
         if (c.ramp > 0) {
             const double lip = c.x - 0.85 * c.radius + 0.25 * std::sin(1.7 * (y - c.y) + c.x), u = 1 - (lip - x) / Charge::runUp;
-            if (u > 0) z += c.ramp * (u < 1 ? u * u : 1 - ease((x - lip) / 0.7)) * (1 - ease((std::fabs(y - c.y) - 0.55 * c.radius) / 2));
+            if (u > 0) z += c.ramp * (u < 1 ? u * u : 1 - ease((x - lip) / 0.7)) * (1 - ease((std::fabs(y - c.y) - 0.55 * c.radius * c.across) / 2));
         }
         return z;
     }
@@ -1103,6 +1105,7 @@ private:
             case Sight::Trestle: for (double b : {-41.0, -29.0, -17.0, 17.0, 29.0, 41.0}) for (double a : {-1.6, 1.6}) solid(a, b, 0.7, 7); break;
             case Sight::Arch: for (double b : {-7.2, 7.2}) solid(0, b, 2.3, 6); break;
             case Sight::Elk: solid(0, 0, 0.7, 1.4); break;
+            case Sight::Lot: for (double a : {-7.6, 7.6}) for (double b : {-9.0, -3.0, 3.0, 9.0}) solid(a, b, 2.4, 1.6); break;
             case Sight::Bent: for (double b : {-3.1, 3.1}) solid(0, b, 0.28, 5); break;
             case Sight::Wheel: solid(-3.4, 0, 2.6, 4); solid(0.8, 0, 1.0, 4); break;
             default: break;

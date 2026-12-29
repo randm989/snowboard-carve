@@ -97,13 +97,13 @@ public:
             fuse_[i] = std::max(fuse_[i], std::min(0.99, 1 - (off - at) / long_));
             if (c.hangs) {  // the snow jumps, more and more of it
                 if (random() < 260 * fuse_[i] * fuse_[i] * dt) {
-                    const double turn = random(0, 6.2832), out = c.radius * std::sqrt(random()), x = c.x + out * std::cos(turn), y = c.y + out * std::sin(turn);
+                    const double turn = random(0, 6.2832), out = c.radius * std::sqrt(random()), x = c.x + out * std::cos(turn), y = c.y + c.across * out * std::sin(turn);
                     snow.crumb({x, y, course.bare(x, y) + 0.03}, {0, 0, random(0.6, 2.6) * fuse_[i]}, random(0.2e-4, 5e-4));
                 }
             } else if (c.lid > 0) {  // it sifts away through the holes
                 if (random() < 90 * fuse_[i] * dt) {
-                    const Vec3 at = onLid(course, c, random(), random());
-                    snow.crumb(at + Vec3{0, 0, 0.05}, {random(-0.4, 0.4), random(-0.4, 0.4), random(0.3, 1.6)}, random(0.4e-4, 6e-4));
+                    const Vec3 from = onLid(course, c, random(), random());
+                    snow.crumb(from + Vec3{0, 0, 0.05}, {random(-0.4, 0.4), random(-0.4, 0.4), random(0.3, 1.6)}, random(0.4e-4, 6e-4));
                 }
             } else if (fuse_[i] > 0 && random() < 45 * dt) {
                 const Vec3 tip = tipOf(course, i);
