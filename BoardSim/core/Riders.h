@@ -496,7 +496,7 @@ private:
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: case CourseId::ParkAvenue: return 0.65;
         case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
-        case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
+        case CourseId::TreeRun: case CourseId::LostLine: case CourseId::OldTracks: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -508,7 +508,7 @@ private:
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: case CourseId::OldTracks: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::HighWire: case CourseId::ParkAvenue: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;

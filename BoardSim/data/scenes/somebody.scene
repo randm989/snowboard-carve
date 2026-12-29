@@ -110,25 +110,25 @@ Bram: Whoever made this never fell once. That's a little rude.
 # At the tree where all of them end. Nobody says a word until the player has had a look at it.
 scene after live=yes
 fade in over=0.7
-shot on=spot around=168 up=4 away=9 fov=50 aim=0.6 y=0
+shot on=spot around=14 up=5 away=11 fov=50 aim=1.2 y=0
 pose Rook is=stands look=spot
 pose Isa is=stands look=spot
 pose Bram is=clasps look=spot
 pose Pip is=peers look=spot
 wait in
-shot on=spot around=178 up=3 away=8 fov=46 aim=0.4 y=0
-move over=9 away=3.4 aim=0.2
+shot on=spot around=-6 up=3 away=8 fov=46 aim=0.8 y=0
+move over=9 away=4 aim=0.5
 wait 5.4
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=reaches look=spot
 Rook (grin): Sweet. Free goggles.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=38 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Rook
 Bram (worried): Put them back, Rook.
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=shrugs look=Bram
 Rook: It's a lost and found. I'm finding.
-shot on=Isa around=-8 up=2 away=3.4 y=0.05
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
 pose Isa is=hips look=Rook
 Isa: It's for luck. You hang something up, you get down okay.
 shot on=Pip around=8 up=2 away=3.4 y=0.05
@@ -140,32 +140,32 @@ Rook (annoyed): Two dollars!
 shot on=Pip around=8 up=2 away=3.4 y=0.05
 pose Pip is=points look=spot
 Pip: And somebody wrote on this one. Walt and Nell.
-shot on=spot around=172 up=2 away=2.2 fov=36 aim=0 y=0
+shot on=spot around=4 up=2 away=2.8 fov=36 aim=0.4 y=0
 pose Rook is=stands look=spot
 pose Isa is=stands look=spot
 pose Bram is=clasps look=spot
 pose Pip is=stands look=spot
 wait 3
-shot on=Isa around=-8 up=2 away=3.4 y=0.05
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
 Isa: Huh.
 # From above: all the tracks run up to the tree, and none goes on.
-shot on=spot around=176 up=38 away=13 fov=50 aim=-1 y=0
-move over=8 up=46 away=15
+shot on=spot around=164 up=30 away=15 fov=50 aim=0 y=0
+move over=8 up=40 away=18
 wait 4.2
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=38 up=2 away=3.4 y=0.05
 pose Bram is=counts look=self
 Bram: So where did they go from here?
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=shrugs look=Bram
 Rook: Home? For breakfast?
-shot on=Isa around=-8 up=2 away=3.4 y=0.05
+shot on=Isa around=-48 up=2 away=3.4 y=0.05
 pose Isa is=thumbs look=Pip
 Isa (happy): Best idea he's had all week.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=38 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Rook
 Bram: The goggles, Rook.
-shot on=spot around=176 up=8 away=10 fov=48 aim=0.4 y=0
-move over=7 away=14 up=12
+shot on=spot around=10 up=7 away=10 fov=48 aim=0.8 y=0
+move over=7 away=15 up=12
 wait 3
 fade black over=2.4
 wait 2.6

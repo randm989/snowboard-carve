@@ -316,7 +316,7 @@ public:
         done_.assign(ids_.size(), 0.0);
         layTracks(riders, course);
         with_ = {};
-        if (follows()) layTraces(riders, course);
+        if (follows()) { layTraces(riders, course); course.gem.hum = 1; }
         end_ = endOf(course);
         remember(s, riders);
         tell(s, riders);
@@ -483,7 +483,7 @@ private:
     bool follows() const { return mission_.follow.any(); }
     // What hangs in the old tree where they end, at eye level.
     static Vec3 tree(const Course& course) {
-        for (const Sight& t : course.sights()) if (t.kind == Sight::OldTree) { const double y = course.trackCentre(t.x) + t.off; return {t.x - 0.7, y, course.height(t.x, y) + 1.9}; }
+        for (const Sight& t : course.sights()) if (t.kind == Sight::OldTree) { const double y = course.trackCentre(t.x) + t.off; return {t.x - 0.7, y, course.height(t.x - 1.6, y) + 1.9}; }
         return {};
     }
     // False once they are lost.
@@ -546,9 +546,9 @@ private:
             const Riders::Person* p = riders.person(ids_[size_t(trips[size_t(trip_)].who)]);
             if (p && heaved_ < gone_ && (p->sim.s.pos.x > course.swell.x - 1.4 || heaved_ > 0.5)) riders.trip(p->id);
             if (heaved_ >= gone_) { heaved_ = -1; course.swell = {}; happens(size_t(trip_)); tripped_[size_t(trip_)] = 1; due_ = 0; }
-        } else if (lights_.empty() || s.pos.x < lights_[0].before - 145) for (size_t n = 0, waits = 0; n < after && heaved_ < 0; ++n) {  // whoever is where the player sees it. After this nobody goes down that way
+        } else if (lights_.empty() || s.pos.x < lights_[0].before - 145) for (size_t n = 0, queue = 0; n < after && heaved_ < 0; ++n) {  // whoever is where the player sees it. After this nobody goes down that way
             if (tripped_[n] || s.pos.x < trips[n].at) continue;
-            const bool longest = waits++ == 0;
+            const bool longest = queue++ == 0;
             if (longest) due_ += dt;
             const Riders::Person* p = riders.person(ids_[size_t(trips[n].who)]);
             const double v = length(s.vel), gap = p ? p->sim.s.pos.x - s.pos.x : 0, patient = part((due_ - 10) / 8);

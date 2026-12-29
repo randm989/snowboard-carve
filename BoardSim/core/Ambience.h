@@ -144,7 +144,7 @@ public:
         slid_ = course.slide.on;
         if (!menu) shaking = std::max(shaking, course.slide.felt(s.pos.x));
         want[Quake] = shaking;
-        want[Hum] = menu ? 0 : course.gem.hum;  // in a pocket, so nothing around them muffles it
+        want[Hum] = course.gem.hum * (menu ? 0.6 : 1);  // while they stand and talk as well: in a pocket, so nothing around them muffles it
         for (int i = 0; i < BedCount; ++i) level[i] += (want[i] * (i == Hum ? 0.7 + 0.3 * room_ : i == Quake ? 0.5 + 0.5 * room_ : room_ * out * (1 - 0.6 * muffled)) - level[i]) * (1 - std::exp(-dt / (i == Quake ? 0.5 : i == Hum ? 0.25 : 0.06)));
 
         pass(s, menu, dt);
