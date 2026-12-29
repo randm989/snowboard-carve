@@ -14,6 +14,7 @@ public:
 
     void make() {
         cornice();
+        m_.guides.clear();
         junctions();
         crossedSkis();
         frozenCreek();
@@ -145,23 +146,27 @@ public:
                     looks.push_back({p.x, p.y, std::atan2(on.y - p.y, on.x - p.x)});
                 }
             }
-            Spot best;
-            double least = 1e9;
-            for (double u = -16; u <= 90; u += 3) for (double v = -80; v <= 80; v += 3) {
-                const Spot at = shift({q.x, q.y, q.fx, q.fy, true}, u, v);
-                if (m_.nearest(at.x, at.y, 14).trail >= 0 || m_.solidAt(at.x, at.y)) continue;
-                bool free = true;
-                for (const Trail::Point& p : taken) free = free && std::hypot(p.x - at.x, p.y - at.y) > Mountain::groomedHalf(p.x) + 3;
-                for (const Thing& t : m_.things) free = free && std::hypot(t.x - at.x, t.y - at.y) > 12;
-                if (!free) continue;
-                // Clear of the lifts, which are laid later: along the right of the lower runs, and over the upper part of Slow Sunday.
-                if (q.x > 2700 ? v > 0 : q.y > 1000 && std::fabs(at.y - 1772.4 - 0.0581 * at.x) < 13) continue;
-                double far = 0;
-                far += 0.25 * std::hypot(u, v);
-                for (const Look& l : looks) far += 57.3 * std::fabs(std::remainder(std::atan2(at.y - l.y, at.x - l.x) - l.way, 6.283185307179586)) / double(looks.size());
-                if (far < least) { least = far; best = at; }
-            }
-            if (least > 190) continue;
+            const auto seen = [&](double aside, const Spot* beside) {  // and not in front of or behind that one
+                Spot best;
+                double least = 190;
+                for (double u = -16; u <= 90; u += 3) for (double v = -80; v <= 80; v += 3) {
+                    const Spot at = shift({q.x, q.y, q.fx, q.fy, true}, u, v);
+                    if (m_.nearest(at.x, at.y, 14).trail >= 0 || m_.solidAt(at.x, at.y)) continue;
+                    bool free = true;
+                    for (const Trail::Point& p : taken) free = free && std::hypot(p.x - at.x, p.y - at.y) > Mountain::groomedHalf(p.x) + aside;
+                    for (const Thing& t : m_.things) free = free && std::hypot(t.x - at.x, t.y - at.y) > 12;
+                    if (!free) continue;
+                    // Clear of the lifts, which are laid later: along the right of the lower runs, and over the upper part of Slow Sunday.
+                    if (q.x > 2700 ? v > 0 : q.y > 1000 && std::fabs(at.y - 1772.4 - 0.0581 * at.x) < 13) continue;
+                    double far = 0.25 * std::hypot(u, v);
+                    for (const Look& l : looks) far += 57.3 * std::fabs(std::remainder(std::atan2(at.y - l.y, at.x - l.x) - l.way, 6.283185307179586)) / double(looks.size());
+                    if (beside) for (const Look& l : looks) far += 2 * std::max(0.0, 14 - 57.3 * std::fabs(std::remainder(std::atan2(at.y - l.y, at.x - l.x) - std::atan2(beside->y - l.y, beside->x - l.x), 6.283185307179586))) / double(looks.size());
+                    if (far < least) { least = far; best = at; best.good = true; }
+                }
+                return best;
+            };
+            Spot best = seen(3, nullptr);
+            if (!best.good) continue;
             const double a = std::atan2(best.y - (q.y - 45 * q.fy), best.x - (q.x - 45 * q.fx));  // faces whoever comes down
             best.fx = std::cos(a); best.fy = std::sin(a);
             open(best, 9);
@@ -169,7 +174,33 @@ public:
             const double size = std::array{2.3, 1.9, 2.9, 2.0, 2.6}[n % 5];
             put(marks[n % 5], best, 0, size, 0.1);  // bigger than life, to be seen from the run above
             block(best, 0.35 * size, (marks[n % 5] == Thing::MapBoard ? 1.4 : 0.45) * size, m_.bare(best.x, best.y) + 3);
+            guide(q, seen(1, &best));
         }
+    }
+
+    // A sign with nothing on it. The names of the runs that lead on float over it, larger than any sign (GameUi::drawGuides).
+    void guide(const Mountain::Junction& q, Spot s) {
+        if (!s.good) return;
+        Mountain::Guide g{s.x, s.y, 0, {}};
+        for (size_t t = 0; t < m_.trails.size(); ++t) {
+            const std::vector<Trail::Point>& p = m_.trails[t].points;
+            if (!m_.trails[t].groomed) continue;
+            size_t here = 0;
+            const auto off = [&](size_t i) { return std::hypot(p[i].x - q.x, p[i].y - q.y); };
+            for (size_t i = 0; i < p.size(); ++i) if (off(i) < off(here)) here = i;
+            if (off(here) > 20 || here + 100 > p.size()) continue;  // or it ends here
+            const double l = off(here + 80);
+            g.runs.push_back({int(t), (p[here + 80].x - q.x) / l, (p[here + 80].y - q.y) / l});
+        }
+        const auto right = [&](const Mountain::Onward& o) { return std::atan2(o.fy * q.fx - o.fx * q.fy, o.fx * q.fx + o.fy * q.fy); };
+        std::sort(g.runs.begin(), g.runs.end(), [&](const Mountain::Onward& a, const Mountain::Onward& b) { return right(a) < right(b); });
+        const double a = std::atan2(s.y - (q.y - 45 * q.fy), s.x - (q.x - 45 * q.fx)), size = 1.4;
+        s.fx = std::cos(a); s.fy = std::sin(a);
+        open(s, 6);
+        put(Thing::BlankSign, s, 0, size, 0.05);
+        block(s, 0.2, 1.3 * size, m_.bare(s.x, s.y) + 2.4 * size);
+        g.z = m_.bare(s.x, s.y) + 2.4 * size;
+        m_.guides.push_back(g);
     }
 
     // Where two ways part, in the snow between them, with its boards across the hill.
@@ -195,6 +226,7 @@ public:
                 if (m_.groomed(s.x, s.y) < 0.02 && m_.nearest(s.x, s.y, 50).away > 3.5) break;
             }
             if (out >= gap - 3.5) continue;
+            if (std::any_of(m_.guides.begin(), m_.guides.end(), [&](const Mountain::Guide& g) { return std::hypot(g.x - s.x, g.y - s.y) < 120; })) return;  // a junction has its own sign
             open(s, 6);
             put(Thing::Signpost, s, 0, 1, 0.05);
             block(s, 0.15, 0.15, m_.bare(s.x, s.y) + 2.1);

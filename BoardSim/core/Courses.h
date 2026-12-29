@@ -697,6 +697,8 @@ public:
     const std::vector<Quarter>& quarters() const { return l_.quarters; }
     const std::vector<Rib>& ribs() const { return l_.ribs; }
     double route(double x) const { return l_.route(x); }  // where a winding level has taken its middle
+    // How high the moguls stand there, m.
+    double mogulAt(double x, double y) const { double z = 0; for (const Moguls& m : l_.moguls) z += stands(m, x, y - l_.route(x)); return z; }
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
         const double v = y - l_.route(x);
@@ -942,9 +944,11 @@ private:
     static double stands(const Moguls& m, double x, double y) {
         const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});
         if (in <= 0) return 0;
-        // Skiers cut them one turn at a time, so no row is quite straight.
-        const double u = (x + 0.9 * std::sin(0.37 * y + 0.05 * x)) / m.along, v = (y + 0.6 * std::sin(0.21 * x)) / m.across;
-        return m.height * ease(in) * (0.5 + 0.5 * std::cos(pi * (u + v)) * std::cos(pi * (u - v)));
+        // Each row stands half a bump to the side of the one above it, so every other row lines up. Skiers cut them one turn at a time, so
+        // no row is quite straight, and no two bumps are the same. Their tops are round and the troughs between them narrow.
+        const double u = (x + 0.7 * std::sin(0.37 * y + 0.05 * x) + 0.8 * grow::noise(x / 9, y / 7, 71)) / m.along, v = (y + 0.5 * std::sin(0.21 * x) + 0.6 * grow::noise(x / 8, y / 10, 72)) / m.across;
+        const double low = 0.5 - 0.5 * std::cos(2 * pi * u) * std::cos(2 * pi * v);
+        return m.height * ease(in) * (1 - low * std::sqrt(low)) * (0.84 + 0.26 * grow::noise(x / 5.5, y / 5, 73));
     }
     static double stands(const Ledge& e, double x, double y) {
         if (y <= e.y0 || y >= e.y1 || x < e.x - e.run - 2 || x > e.x + e.face() + 2) return 0;
