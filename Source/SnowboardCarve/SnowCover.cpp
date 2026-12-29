@@ -254,8 +254,8 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		double Clear = FMath::Max(0.0, State.pos.z - Course.height(State.pos.x, State.pos.y));
 		if (!Course.models.empty())
 		{
-			const board::Ground Under = Course.under(State.pos);
-			Clear = FMath::Max(0.0, board::dot(State.pos - Under.point, Under.normal));
+			const board::Ground Lies = Course.under(State.pos);
+			Clear = FMath::Max(0.0, board::dot(State.pos - Lies.point, Lies.normal));
 		}
 		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
 		// It is placed as seen from above, so on steep snow it would stretch into a bar.
