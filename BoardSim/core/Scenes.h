@@ -74,6 +74,7 @@ struct Scene {
     When when = Before;
     int line = 0;
     double after = -1, at = -1;  // During: s since the start, or m from it
+    int odd = -1;                // the moment is a while after this one of Mission::odd
     int waiting = 0, fell = 0;   // or, on an outing, the time they wait for the player that this is, or the fall
     bool live = false;           // Before, Amid or After: the hill goes on moving meanwhile, and the mission has the ride
     // It ends in the dark, and what follows starts there.
@@ -147,16 +148,19 @@ public:
                 s.when = Scene::When(is);
                 w.value("after", s.after); w.value("at", s.at); w.text("lesson", s.lesson);
                 double waiting = 0, fell = 0;
-                std::string live;
+                std::string live, odd;
+                w.text("odd", odd);
+                for (size_t i = 0; i < m->odd.size(); ++i) if (odd == m->odd[i]) s.odd = int(i);
+                if (!odd.empty() && s.odd < 0) return "nothing called " + odd + " happens in this mission";
                 w.value("waiting", waiting); w.value("fell", fell); w.text("live", live);
                 s.waiting = int(waiting); s.fell = int(fell);
                 if (s.waiting < 0 || s.fell < 0) return "waiting and fell count from 1";
                 if (!live.empty() && (live != "yes" || s.when == Scene::During || s.when == Scene::Lost || (m->acts.empty() && m->cues.empty()))) return "live=yes is for scene before, amid or after, of a mission with acts or cues";
                 s.live = !live.empty();
-                const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty() + (s.waiting > 0) + (s.fell > 0);
-                if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, waiting= or fell= on an outing, and it needs one of them";
+                const int moments = (s.after >= 0) + (s.at >= 0) + !s.lesson.empty() + (s.waiting > 0) + (s.fell > 0) + (s.odd >= 0);
+                if (moments != (s.when == Scene::During ? 1 : 0)) return "only scene during takes a moment, after= seconds or at= metres from the start, or lesson= in a class, waiting= or fell= on an outing, or odd= after what happens there, and it needs one of them";
                 if ((s.waiting > 0 || s.fell > 0) && !m->outing) return "waiting and fell are for an outing";
-                if (!s.lesson.empty() && !m->school && m->teaches.empty()) return "nothing is taught in this mission";
+                if (!s.lesson.empty() && !m->school && m->teaches.empty() && !(m->lift > 0 && s.lesson == "chair")) return "nothing is taught in this mission";
                 if (s.when != Scene::During && find(mission, s.when)) return "there is already a scene " + w.second;
                 all.push_back(s);
                 begun = true;

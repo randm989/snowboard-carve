@@ -799,6 +799,14 @@ The first try in the real game found another one. A rider who slipped off a rail
 
 **What went wrong.** The complaint was more right than it sounded. A lean used to turn round with the board, so in a full spin, leaning forward for a whole second tipped the rider by exactly 0 degrees: every bit of it was undone half a turn later. And a flip has to go round the middle of the body. Turned about the board, as small corrections were until now, the rider would have been swung through the air on the end of it. Doing it right moves the board up and down by a metre and a half, so the camera has to be told to follow the rider.
 
+## A run with holes in it
+
+A steep run that only the campaign uses has three holes, each from one side of the run to the other, so there is no way round. What was thrown out of each has set as a wave in front of it, and that wave is the way over.
+
+- With a low wave only riders at 12 m/s got across. With a high one people cleared the hole at walking pace, and fast riders were thrown so far that they crashed. The useful range between those two was narrow.
+- The trees that fold in at the sides cost more riders than the holes did, though they left more than half of the run open. Five metres further out and on the straights instead of the bends, they became something to steer round.
+- The better scripted riders do no better there than the average ones: they carry more speed into the same bends. No test says whether that is true of people.
+
 ## Being worked on
 
 - Trying riding together between two real computers.

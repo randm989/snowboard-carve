@@ -29,6 +29,7 @@ struct BlastTuning {
     double fliesFor = 0.34, stopsIn = 0.5;  // s that such snow flies as any would, and then takes to stop
     double hangsOn = 0.7, letsGo = 1.6;     // s after the rider has gone by that it hangs yet, and then takes to fall as any would
     double hangsMost = 14;        // s in all, for somebody who stops to look
+    double lidLead = 88, lidFuse = 44;  // m ahead of whoever is first, that the way into a cavern falls in, and that it takes to break up before that
     double fuse = 2.2;            // s that a fuse can be seen burning before that
     double splashes = 14;         // m/s, about how fast the jets of snow that hangs set off
     double throwUp = 13;          // m/s, the fastest snow goes up
@@ -89,15 +90,20 @@ public:
             const Charge& c = all[i];
             if (course.blown(i)) continue;
             const bool wall = c.through > 0;
-            const double off = c.x - s.pos.x, at = c.hangs ? std::min(tune.hangMost, std::max(tune.hangLeast, speed * tune.hangLead))
+            const double off = c.x - (c.lid > 0 ? std::max(s.pos.x, course.ahead) : s.pos.x), at = c.lid > 0 ? tune.lidLead : c.hangs ? std::min(tune.hangMost, std::max(tune.hangLeast, speed * tune.hangLead))
                 : std::min(wall ? tune.wallMost : tune.most, std::max(wall ? tune.wallLeast : tune.least, speed * (wall ? tune.wallLead : tune.lead)));
             if (off < at) { blow(course, i, s); continue; }
-            const double long_ = std::max(8.0, speed * tune.fuse);
+            const double long_ = c.lid > 0 ? tune.lidFuse : std::max(8.0, speed * tune.fuse);
             fuse_[i] = std::max(fuse_[i], std::min(0.99, 1 - (off - at) / long_));
             if (c.hangs) {  // the snow jumps, more and more of it
                 if (random() < 260 * fuse_[i] * fuse_[i] * dt) {
-                    const double turn = random(0, 6.2832), out = c.radius * std::sqrt(random()), x = c.x + out * std::cos(turn), y = c.y + out * std::sin(turn);
+                    const double turn = random(0, 6.2832), out = c.radius * std::sqrt(random()), x = c.x + out * std::cos(turn), y = c.y + c.across * out * std::sin(turn);
                     snow.crumb({x, y, course.bare(x, y) + 0.03}, {0, 0, random(0.6, 2.6) * fuse_[i]}, random(0.2e-4, 5e-4));
+                }
+            } else if (c.lid > 0) {  // it sifts away through the holes
+                if (random() < 90 * fuse_[i] * dt) {
+                    const Vec3 from = onLid(course, c, random(), random());
+                    snow.crumb(from + Vec3{0, 0, 0.05}, {random(-0.4, 0.4), random(-0.4, 0.4), random(0.3, 1.6)}, random(0.4e-4, 6e-4));
                 }
             } else if (fuse_[i] > 0 && random() < 45 * dt) {
                 const Vec3 tip = tipOf(course, i);
@@ -109,7 +115,7 @@ public:
             Going& g = going_[i];
             const double before = g.age;
             g.age += dt;
-            erupt(g, before, snow);
+            if (!g.lid) erupt(g, before, snow);
             if (before < g.late && g.age >= g.late) { bang = std::max(bang, g.loud); thump = std::max(thump, g.loud); }
             if (g.age > 1) going_.erase(going_.begin() + long(i)); else ++i;
         }
@@ -152,13 +158,18 @@ public:
         const double x = c.through > 0 ? c.x - 2 : c.x;  // at the foot of its wall
         return {x, c.y, course.bare(x, c.y)};
     }
+    // A spot on the snow over the way into a cavern: `along` and `aside` from 0 to 1.
+    static Vec3 onLid(const Course& course, const Charge& c, double along, double aside) {
+        const double x = c.x - 0.72 * c.lid + 1.6 * c.lid * along, y = course.trackCentre(x) + (2 * aside - 1) * (course.trackHalf(x) + 0.8);
+        return {x, y, course.bare(x, y) + course.sunk(x, y)};  // where the snow was, once it has gone
+    }
     Vec3 shake() const {
         const double k = tune.quake * thump * thump + tune.rush * slides_ * slides_;
         return {k * std::sin(71 * clock_), k * std::sin(83 * clock_ + 1), 1.3 * k * std::sin(97 * clock_ + 2)};
     }
 
 private:
-    struct Going { Vec3 at; double size = 1, age = 0, late = 0, loud = 0; bool wall = false, hangs = false; };
+    struct Going { Vec3 at; double size = 1, age = 0, late = 0, loud = 0; bool wall = false, hangs = false, lid = false; };
     std::vector<Going> going_;
     struct Hung { Vec3 at; double size, age = 0, by = -1; };  // by: s since the rider went by, or below 0
     std::vector<Hung> hung_;
@@ -197,6 +208,8 @@ private:
         course.blow(i);
         fuse_[i] = 1;
         g.hangs = c.hangs;
+        g.lid = c.lid > 0;
+        if (g.lid) { g.loud = std::min(1.0, 45 / std::max(10.0, away)); going_.push_back(g); strew(course, i); cave(course, c); return; }
         going_.push_back(g);
         if (c.hangs) hung_.push_back({g.at, g.size});
         strew(course, i);
@@ -221,6 +234,29 @@ private:
             b.spin = random(-9, 9);
             b.look = 1 + int(random(0, 90));
             blocks.push_back(b);
+        }
+    }
+
+    // The snow over a cavern goes down in slabs, the lowest first, and a cloud comes up out of the hole.
+    void cave(const Course& course, const Charge& c) {
+        for (int k = 0; k < 90; ++k) {
+            const double along = random();
+            Block b;
+            b.pos = onLid(course, c, along, random()) - Vec3{0, 0, 0.3};
+            b.vel = {random(-0.6, 0.6), random(-0.6, 0.6), 2.4 * (1 - along) + random(0, 0.8)};
+            b.radius = 0.25 + 0.75 * random() * random();
+            b.spin = random(-3, 3);
+            b.look = 1 + int(random(0, 90));
+            blocks.push_back(b);
+        }
+        for (int k = 0; k < 34; ++k) {
+            Puff p;
+            p.pos = onLid(course, c, random(), random()) - Vec3{0, 0, random(1, 4)};
+            p.vel = {random(-2, 2), random(-2, 2), random(3, 10)};
+            p.radius = random(0.8, 2.0);
+            p.lasts = random(1.5, 3.2);
+            p.look = 1 + int(random(0, 90));
+            puffs.push_back(p);
         }
     }
 
@@ -265,6 +301,17 @@ private:
         const bool wall = c.through > 0;
         const auto chance = [&](int k, int what) { return sameChance(int(i) * 100 + k, what); };
         litter_[i].clear();
+        if (c.lid > 0) {  // what fell in lies along both sides of the way down, clear of where people ride
+            for (int k = 0; k < 40; ++k) {
+                Lump l;
+                l.look = 1 + int(90 * chance(k, 1));
+                l.radius = 0.15 + 0.5 * chance(k, 5) * chance(k, 6);
+                const double x = c.x - 6 + 34 * chance(k, 2), y = course.trackCentre(x) + (k % 2 ? 1 : -1) * (course.trackHalf(x) + 0.2 + 1.1 * chance(k, 3));
+                l.pos = {x, y, course.bare(x, y) + 0.25 * l.radius};
+                litter_[i].push_back(l);
+            }
+            return;
+        }
         for (int k = 0; k < (wall ? 26 : 34); ++k) {
             Lump l;
             l.look = 1 + int(90 * chance(k, 1));

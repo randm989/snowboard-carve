@@ -232,9 +232,31 @@ struct Charge {
     double x, y, radius, depth = 0.9, through = 0;
     bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
     double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
+    double lid = 0;               // no dynamite either: snow over the way into a `Cavern`, whole until it falls in. How far it reaches
+    double across = 1;            // how many times as wide as it is long. One that spans the run is a gap to be flown
     static constexpr double runUp = 8;  // m that such a wave takes to rise
-    double reach() const { return through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    double reach() const { return lid > 0 ? lid : through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius * across, radius + runUp + 1.007) : 1.8 * radius * across; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
+};
+// A way under the hill, as wide as the run is there. Its floor goes down from x0 and is `deep` below the hill at `full`, a roof lies over it from
+// `mouth` to x1, and by x2 it has come back up in a cut. The hill itself is that floor. The roof, with the hill's snow on it, is only drawn
+// (Scenery.h), but can be ridden (Course::onRoof). The way in is under the `lid` of a charge until that falls in.
+struct Cavern {
+    double x0 = 0, full = 0, x1 = 0, x2 = 0;
+    double deep = 7, wall = 2.6, thick = 1.3;  // m that its sides take, and of the roof in the middle
+    bool any() const { return x2 > x0; }
+    double mouth() const { return full - 3; }
+    bool roofed(double x) const { return any() && x > mouth() && x < x1; }
+    double down(double x) const { return x <= x0 || x >= x2 ? 0 : deep * ease((x - x0) / (full - x0)) * (1 - ease((x - x1) / (x2 - x1))); }
+    // `out` m past the side of the run, on the left or the right. No wall of it is straight.
+    double at(double x, double out, int hand) const {
+        const double d = down(x);
+        if (d <= 0) return 0;
+        const double t = (out + 0.4 * std::sin(0.83 * x + 2 * hand) + 0.25 * std::sin(2.1 * x + hand)) / wall;
+        return t <= 0 ? d : d * (1 - ease(t));
+    }
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
 
@@ -340,13 +362,13 @@ struct Notch {
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, KindCount } kind;  // the last is two birches bowed over the way by snow
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, Lot, KindCount } kind;  // Bent is two birches bowed over the way by snow, Lot a plowed lot full of cars beside the road
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 25};
         return all[kind] * scale;
     }
 };
@@ -408,6 +430,7 @@ struct Layout {
     std::vector<Section> sections;
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
+    Cavern cavern;                // `wander` leaves it where it is: it goes where the run goes
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
     std::vector<Heave> heaves;
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
@@ -451,6 +474,14 @@ struct Layout {
         f.bank = {{x0, 0}, {x1, 360 * turns}};
         if (turns == std::floor(turns)) f.comes = 1130 - ahead;  // from where land is lost in the distance, just past the last row in Fold.h
         folds.push_back(f);
+    }
+
+    // A way under the hill from x0, where the snow falls in, to x1, where it comes out again. Call it before `wander`.
+    void hollow(double x0, double x1, double deep = 7) {
+        cavern = {x0, x0 + 30, x1, x1 + 100, deep};
+        Charge c{x0 + 17, line(x0 + 17), 13};
+        c.lid = 20.013;
+        charges.push_back(c);
     }
 
     // How far the woods stand back from the edge of the run, m. `hand` is -1 on the left and 1 on the right.
