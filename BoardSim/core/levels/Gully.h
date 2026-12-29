@@ -13,7 +13,7 @@ inline Layout gully() {
     l.length = 920;
     l.side = 84;
     l.wild = {9, 0.3, 0.2, 7.7};
-    l.pitch = {{0, 7}, {35, 11}, {90, 15.5}, {355, 15.5}, {400, 8}, {478, 8}, {515, 15.5}, {745, 16}, {785, 11}, {822, 12}, {862, 8}, {920, 6}};
+    l.pitch = {{0, 7}, {35, 11}, {90, 15.5}, {355, 15.5}, {400, 8.5}, {478, 9}, {515, 15.5}, {745, 16}, {785, 11}, {822, 12}, {862, 8}, {920, 6}};
     // Where the ravine goes, and on which bank the run is highest, one after the other: the bridges lie halfway between.
     const Curve floor = {{0, 0}, {50, 0}, {175, 30}, {275, 38}, {380, 10}, {450, -24}, {520, -36}, {620, -22}, {740, 14}, {825, 22}, {920, 10}};
     const double turns[] = {108, 157, 206, 254, 302, 349, 540, 587, 633, 678, 722, 765};
@@ -67,7 +67,7 @@ inline Layout gully() {
                   {508, "High banks", "Higher banks, shorter bridges. Start each turn before the top.", "Higher banks, shorter bridges. Turn just before the top."},
                   {785, "The frozen fall", "Drop off the ledge beside the ice, or go around on the right."}};
     // A way past the high banks, through an arch in the rock.
-    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 5}, {545, 4.5}, {740, 4.5}, {795, 6}}});
+    l.ways.push_back({"gate", "Stone Gate", "Through the rock, up above the creek. Shorter, and straighter.", 478, 795, {{478, floor(478) + 4}, {526, floor(526) + 24}, {590, floor(590) + 33}, {680, floor(680) + 32}, {745, floor(745) + 22}, {795, floor(795)}}, {{478, 6}, {545, 7}, {740, 6.5}, {795, 6}}});
     l.sights = {{Sight::Arch, 635, l.ways[0].line(635) - l.line(635)}, {Sight::Icefall, 837, floor(837) - 21 - l.line(837), 0.25, 0.75}};
     l.arch(Sight::Bent, 52, 0, 1.4);
     for (double x : {132.0, 230.0, 325.0, 380.0, 508.0, 563.0, 655.0, 795.0}) l.gate(x);
