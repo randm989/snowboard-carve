@@ -133,7 +133,6 @@ public:
         layTrails(snow, dt);
         if (!course.cabin.inside) puff(s, snow, dt);  // close to the camera in there, it would hide their face
         rush(s, snow, dt);
-        makeSnow(snow, dt);
         call(dt);
     }
 
@@ -165,6 +164,7 @@ public:
         drawSlide();
         drawPassengers(liftSeconds);
         drawSmoke();
+        drawMadeSnow();
     }
 
     // For tests.
@@ -279,7 +279,7 @@ private:
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
-    double rushWait_ = 0, gunWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
+    double rushWait_ = 0, sprayWait_ = 0, shedWait_ = 0, brushWait_ = 0, kickWait_ = 0, skid_ = 0, callWait_ = 0, trailWait_ = 0, breath_ = 0, effort_ = 0;
     bool held_ = false;
     uint32_t seed_ = 11, rollSeed_ = 23, nextId_ = 0;
 
@@ -1121,26 +1121,6 @@ private:
         }
     }
 
-    // ---------- snow guns ----------
-    // What blows out of those near enough to be seen at work: fine snow, high over the run and down onto its whale. The nearest two do.
-    void makeSnow(Snow& snow, double dt) {
-        const Sight* on[2] = {};
-        double near[2] = {75, 75};
-        for (const Sight& g : course.sights()) if (g.kind == Sight::Gun) {
-            const double d = g.x < rider_.x - 12 ? 1e9 : std::hypot(g.x - rider_.x, course.acrossAt(g) - rider_.y);
-            if (d < near[0]) { near[1] = near[0]; on[1] = on[0]; near[0] = d; on[0] = &g; }
-            else if (d < near[1]) { near[1] = d; on[1] = &g; }
-        }
-        for (gunWait_ += 170 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
-            const double y = course.acrossAt(*g), c = std::cos(g->yaw), d = std::sin(g->yaw);
-            const Vec3 mouth{g->x + 1.18 * g->scale * c, y + 1.18 * g->scale * d, ground(g->x, y) + 3.9 * g->scale};
-            const double out = 13 * std::pow(random(), 0.8), wide = 0.05 + 0.13 * out;  // it is a long cloud already, wherever the rider comes upon it, and opens out
-            const Vec3 at = mouth + Vec3{c * out + random(-1, 1) * wide, d * out + random(-1, 1) * wide, (0.36 - 0.02 * out) * out + random(-1, 1) * wide}, vel = Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)};
-            const double much = random(0.3, 1) * (3e-5 + 6e-5 * out);
-            if (random() < 0.6) snow.wash(at, vel, much); else snow.sift(at, vel, much);  // mostly in shade: white alone was lost against the sky
-        }
-    }
-
     // ---------- breath ----------
     // Slow at rest, and faster for a while after working hard or falling. Riding leaves it behind: seen
     // from the back it would drift over the hat and scarf. So it stops early, and goes ahead of a rider who sets off.
@@ -1164,6 +1144,28 @@ private:
     }
 
     // ---------- a hut with somebody in ----------
+    // What snow guns blow: a cloud that swells out of the mouth and sinks to the edge of the run, short of its middle. It is solid, white with a grey
+    // underside like the billows of an avalanche, so that it gets an outline: flecks and haze in white or grey were lost against the snow and the painted country behind.
+    void drawMadeSnow() {
+        constexpr int puffs = 44;
+        constexpr double life = 1.7;  // seconds
+        const double now = std::floor(clock_ * 12) / 12, beat = now / life * puffs;  // drawn anew twelve times a second, as swirls are
+        for (const Sight& g : course.sights()) {
+            if (g.kind != Sight::Gun || g.x < rider_.x - 15) continue;
+            const double y = course.acrossAt(g), c = std::cos(g.yaw), d = std::sin(g.yaw), foot = ground(g.x, y);
+            if (away(g.x, y, rider_) > 130) continue;
+            const bool close = away(g.x, y, rider_) < 45;
+            for (int i = 0; i < puffs; ++i) {
+                const double from = std::floor(beat) - i, age = (beat - from) / puffs;  // 0 to 1
+                if (age >= 1) continue;
+                const int id = int(from) % 9000 + 100;
+                const double out = 1.25 * g.scale + 9.5 * (1 - std::pow(1 - age, 1.5)), r = (0.30 + 1.25 * age) * std::min(1.0, 3.5 * (1 - age)) * (0.5 + 0.8 * chance(id, 1, 2)), aside = 3.0 * age * (chance(id, 2, 2) - 0.5);
+                const double x = g.x + c * out - d * aside, at = y + d * out + c * aside, high = foot + 3.95 * g.scale + 1.4 * age + 3.2 * age * (chance(id, 3, 2) - 0.5), low = ground(x, at) + 0.4;
+                billow({x, at, high + (low - high) * std::pow(age, 2.6)}, r, chance(id, 4, 2) * 6.28, close ? 2 : 1, false, 0.1);
+            }
+        }
+    }
+
     // A thin column of smoke that leans with the wind, seen from far enough off to wonder about.
     void drawSmoke() {
         if (!course.mountain) return;
