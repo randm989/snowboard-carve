@@ -572,15 +572,6 @@ void AScenery::ShowForMeasure(bool bShadows, bool bInk)
 	Screen->bEnabled = bInk;
 }
 
-void AScenery::ShowRider(const FVector& Middle, double Reach, bool bStandsOut)
-{
-	if (Ink)
-	{
-		Ink->SetScalarParameterValue(TEXT("Fresh"), bStandsOut ? 1.0f : 0.0f);
-		Ink->SetVectorParameterValue(TEXT("Rider"), FLinearColor(static_cast<float>(Middle.X / 100.0), static_cast<float>(Middle.Y / 100.0), static_cast<float>(Middle.Z / 100.0), static_cast<float>(Reach / 100.0)));
-	}
-}
-
 void AScenery::DrawEye(const board::Course& Course, const board::State& State, double DeltaSeconds)
 {
 	static const std::vector<board::Place> None;

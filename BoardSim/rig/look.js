@@ -117,22 +117,18 @@ export class Look {
 
     this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType);
-    this.hero = new THREE.WebGLRenderTarget(1, 1); this.hero.depthTexture = new THREE.DepthTexture(1, 1, THREE.FloatType); // the player's rider alone
-    this.plain = new THREE.MeshBasicMaterial();
     this.ink = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { picture: { value: this.target.texture }, depths: { value: this.target.depthTexture }, noise: { value: noise }, pixel: { value: new THREE.Vector2() }, seconds: { value: 0 }, ends: { value: new THREE.Vector2() },
-        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 }, fresh: { value: 1 }, hero: { value: this.hero.texture }, heroFar: { value: this.hero.depthTexture }, gem: { value: new THREE.Vector4() }, way: { value: new THREE.Vector2(1, 0) }, dim: { value: 0 }, solid: { value: 0 }, people: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } },
+        ahead: { value: new THREE.Vector3() }, across: { value: new THREE.Vector3() }, upward: { value: new THREE.Vector3() }, toSun: { value: new THREE.Vector3(1, 0, 0) }, mist: { value: 0 }, wash: { value: 0 }, night: { value: 0 }, turned: { value: 0 }, fall: { value: 0.15 }, place: { value: new THREE.Vector4() }, beckon: { value: 0 }, gem: { value: new THREE.Vector4() }, way: { value: new THREE.Vector2(1, 0) }, dim: { value: 0 }, solid: { value: 0 }, people: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) } },
       vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise, hero, heroFar; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec2 way; uniform vec4 place, gem, people[6]; uniform float beckon, dim, solid, fresh; ${HLSL}
+      fragmentShader: `varying vec2 at; uniform sampler2D picture, depths, noise; uniform vec2 pixel, ends; uniform float seconds, mist, wash, night, turned, fall; uniform vec3 ahead, across, upward, toSun; uniform vec2 way; uniform vec4 place, gem, people[6]; uniform float beckon, dim, solid; ${HLSL}
         #define NOISE(u) textureLod(noise, u, 0.0)
         #define SCENE(u) texture2D(picture, u).rgb
         #define DEPTH(u) (ends.x * ends.y / (ends.y - texture2D(depths, u).r * (ends.y - ends.x)))
-        #define FAR(d) (ends.x * ends.y / (ends.y - (d) * (ends.y - ends.x)))
-        #define HERO(u) (texture2D(heroFar, u).r < 1.0 && FAR(texture2D(heroFar, u).r) < DEPTH(u) + 0.15 ? 1.0 : 0.0)
         ${skySource}
-        ${inkSource.replace('[branch] ', '')}
+        ${inkSource}
         ${realSource}
-        void main() { vec3 inked = Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, fall, ahead, place, beckon, fresh, 1.0); vec4 c = texture2D(picture, at);
+        void main() { vec3 inked = Ink(0.0, at, pixel, seconds, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), toSun, mist, wash, night, turned, fall, ahead, place, beckon); vec4 c = texture2D(picture, at);
           gl_FragColor = vec4(Shine(0.0, at, pixel, inked, c.rgb, 1.0 - c.a, normalize(ahead + (at.x * 2.0 - 1.0) * across + (at.y * 2.0 - 1.0) * upward), ahead, across, upward, gem, dim, way, solid, seconds, people[0], people[1], people[2], people[3], people[4], people[5]), 1.0); }` });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.ink); this.quad.frustumCulled = false;
     this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera();
@@ -230,7 +226,7 @@ export class Look {
 
   resize() {
     const s = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.target.setSize(s.x, s.y); this.hero.setSize(s.x, s.y); this.ink.uniforms.pixel.value.set(1 / s.x, 1 / s.y); this.spray.material.uniforms.tall.value = this.flakes.material.uniforms.tall.value = s.y;
+    this.target.setSize(s.x, s.y); this.ink.uniforms.pixel.value.set(1 / s.x, 1 / s.y); this.spray.material.uniforms.tall.value = this.flakes.material.uniforms.tall.value = s.y;
   }
 
   // Copies the rows of snow that changed, and keeps the fine patch under the rider.
@@ -320,12 +316,6 @@ export class Look {
     const f = this.flakes.material.uniforms, c = camera.position, dt = u.seconds.value - this.eyeTime; f.seconds.value = this.fallen ?? 0; f.pace.value = this.pace ?? 1; f.eye.value.set(-c.z, c.x, c.y);
     if (dt > 0) { const past = f.eye.value.clone().sub(this.eyeWas).divideScalar(dt); if (past.length() < 60) f.eyeSpeed.value.lerp(past, 1 - Math.exp(-dt / 0.1)); this.eyeWas.copy(f.eye.value); this.eyeTime = u.seconds.value; }
     this.renderer.setRenderTarget(this.target); this.renderer.render(scene, camera);
-    if (u.fresh.value > 0) {
-      const was = [camera.layers.mask, this.renderer.shadowMap.autoUpdate, scene.overrideMaterial];
-      camera.layers.set(1); this.renderer.shadowMap.autoUpdate = false; scene.overrideMaterial = this.plain;
-      this.renderer.setRenderTarget(this.hero); this.renderer.render(scene, camera);
-      [camera.layers.mask, this.renderer.shadowMap.autoUpdate, scene.overrideMaterial] = was;
-    }
     this.renderer.setRenderTarget(null); this.renderer.render(this.flat, this.eye);
   }
 }

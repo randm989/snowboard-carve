@@ -1038,7 +1038,6 @@ EXPORT(uiPad) void uiPad(int on, unsigned pressed, unsigned held, double x, doub
     menuIn.hasPad = on != 0; menuIn.xbox = on == 2; menuIn.pressed = pressed; menuIn.held = held; menuIn.stickX = x; menuIn.stickY = y;
 }
 // The opening film, which the page plays: starting it, how long it has left, and how much of its picture and sound to show.
-EXPORT(uiStandsOut) int uiStandsOut() { return menu.trials().on[Trials::Look]; }
 EXPORT(uiTrial) int uiTrial(int i) { return menu.trials().on[i]; }  // whether this new change is on, by Trials::Which
 EXPORT(uiFilm) void uiFilm() { menu.startFilm(); }
 EXPORT(uiFilmLeft) void uiFilmLeft(double seconds) { menuIn.filmLeft = seconds; }
