@@ -167,10 +167,12 @@ No groomed run should go on for much longer than ten seconds without something s
 | Ledge | a step of rock: straight, stairs, or a horseshoe |
 | Spine | a ridge down the hill, straight or winding |
 | Bowl, Pillows, Stump | a round hollow; soft lumps to bounce down; one stump or a row |
-| Tunnel | 13 m under a knoll, with a kicker at the way out (`tunnel`) |
+| Tunnel | 13 m under a knoll, with a kicker in the open behind it and a way past that on both sides (`tunnel`) |
 
 `arch` stands two bowed birches or a rock arch over the run. `Bit::form` is the sort, and `BitChooser` never picks the same sort of a kind twice running. `Layout::breakUp` spreads the rest: never the same kind twice in a row, always with a way past, never where something was built already or a way parts. Call it last. The Mountain does the same for each groomed run when it is loaded (`Mountain::breakUp`).
 
+- A kick is the slope at the lip, against the horizon. The hill falls away by 8 to 10 degrees and the legs soak up as much again, so what looks like a ramp throws nobody. A lip ends 29 degrees over the hill, the tunnel's kicker 33, a bank 20. The snow against rocks, logs and ledges goes on climbing to its end (`Bit::kicker`).
+- At a walking pace (5 m/s) nobody balances over a lip without trying. From 8 m/s it is no trouble.
 - A side that falls off steeply throws whoever clips it. All sides fade over a metre or more.
 - Scripted riders ride over most of them but go round beams and tunnels (`Pilot::round_`).
 - The number after `every` picks the order. When a level's tests fail after a change, try another one first.
@@ -579,7 +581,7 @@ Missions can have people talking before, during and after, in text boxes with th
 - Craters stay when the rider goes back to a saved spot. A start from the top puts the charges back.
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
 - A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
-- After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody.
+- After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody. So for a steeper lip (20 degrees up) the tunnel dives deeper first.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
 

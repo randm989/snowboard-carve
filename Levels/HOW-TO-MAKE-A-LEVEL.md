@@ -178,7 +178,7 @@ Count the seconds in the air. The report says how long riders were up.
 | Medium | 1.5 to 2.25 s | a slope as steep as riders come down, about 30 degrees |
 | Big | 2.25 to 3.25 s | the same, and longer |
 
-A `lip` needs a `height` of 1.1 to 1.35 for half a second at the usual 10 to 13 m/s. A medium jump that works: `{"x": 288, "off": 8, "runUp": 15, "height": 2.7, "deck": 15, "landing": 46, "width": 8}` with the hill at 29 degrees from 10 to 42 m past the lip, and riders arriving at 18 m/s.
+A `lip` needs a `height` of 1.05 to 1.25 for 0.6 to 0.8 s of air at the usual 10 to 13 m/s. A medium jump that works: `{"x": 288, "off": 8, "runUp": 15, "height": 2.7, "deck": 15, "landing": 46, "width": 8}` with the hill at 29 degrees from 10 to 42 m past the lip, and riders arriving at 18 m/s.
 
 ### Other ways down
 

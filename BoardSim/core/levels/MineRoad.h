@@ -51,7 +51,7 @@ inline Layout mineRoad() {
         const double h = road.heads(s), hand = h < 0 ? -1 : 1, off = hand * up * 5.9;
         l.bits.push_back({kind, x(s) - off * std::sin(h), road.y(s) + off * std::cos(h), high, wide, h + turn * hand, int(hand), form});
     };
-    const auto kicker = [&](double s, int form = 0) { put(Bit::Lip, s, 0.5, 1.2, 1.7, form); };
+    const auto kicker = [&](double s, int form = 0) { put(Bit::Lip, s, 0.5, 0.75, 1.7, form); };
     kicker(120);
     put(Bit::Log, 250, -0.3, 0.4, 1.6);
     kicker(292, Bit::Skewed);

@@ -760,6 +760,15 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The first hairpins threw most scripted riders into the trees. Real mountain roads ease off before a hairpin, so ours do now, with a wider bend and a wall of snow on the outside.
 - Deleting the straight run on the big mountain looked easy, until a test said that four hidden places were then up to 770 metres from any run. It had to stay and learn to wind instead.
 - The first winding version of it crossed the hillside so flat that riders stopped, 11 times in one ride. The path finder now pays a lot more for flat stretches.
+## Kickers that kick (28 December, night)
+
+**What.** The designer wanted lips that throw you up more, above all the one behind the short snow tunnels. Those now give about 0.75 to 1 second of air and send you up at about 20 degrees. The dynamite tunnel sends you up at 20 degrees instead of 5. Small lips, side banks and the snow against logs, rocks and ledges got steeper ends, too.
+
+**What went wrong**
+
+- The tunnel's kicker had never thrown anybody. Its top was rounded off, so at the very end it was level, and measured rides showed no air at all. Every test passed, because the tests only asked whether people got through.
+- A hill that falls 9 degrees swallows most of a small ramp, and the rider's legs swallow the rest. A lip has to be far steeper than it looks right on paper.
+- On the dynamite tunnel a steeper end also came out higher, and everybody crashed on landing. Letting the tunnel dive deeper first solved it.
 
 ## Being worked on
 

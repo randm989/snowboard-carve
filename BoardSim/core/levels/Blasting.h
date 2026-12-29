@@ -6,7 +6,7 @@
 namespace board::levels_ {
 
 inline Layout blasting() {
-    constexpr double wall = 345, cliff = 423;
+    constexpr double wall = 345, cliff = 421.5;
     Layout l;
     l.length = 605;
     l.pitch = {{0, 9}, {30, 11}, {170, 11}, {230, 9}, {315, 8}, {415, 8}, {429, 23}, {495, 23}, {535, 9}, {605, 8}};
@@ -22,12 +22,13 @@ inline Layout blasting() {
 
     Path tunnel;
     tunnel.from = {wall + 5, 0, 0.02};
-    tunnel.length = 76;
-    tunnel.pitch = {{0, 8}, {6, 8}, {26, 18}, {48, 18}, {72, -6}, {76, -6}};
+    // It dives, so that its end can climb as steeply as a kicker and still come out low enough over the slope to be landed.
+    tunnel.length = 77.5;
+    tunnel.pitch = {{0, 8}, {6, 8}, {24, 22.5}, {50, 22.5}, {73, -20}, {77.5, -20}};
     tunnel.turn = {{0, 0}, {10, 0}, {28, 11}, {52, -9}, {70, 0}};
-    tunnel.flat = {{0, 4.2}, {14, 2}, {24, 1.6}, {60, 1.6}, {76, 2.4}};
+    tunnel.flat = {{0, 4.2}, {14, 2}, {24, 1.6}, {60, 1.6}, {77.5, 2.4}};
     tunnel.radius = 3;
-    tunnel.left = tunnel.right = {{0, 180}, {73.5, 180}, {75.5, 60}, {76, 40}};
+    tunnel.left = tunnel.right = {{0, 180}, {75, 180}, {77, 60}, {77.5, 40}};
     l.paths = {tunnel};
 
     l.sections = {{0, "Fire in the hole", "Patrol's blasting today. Crossed poles mean it's about to blow."},

@@ -72,8 +72,8 @@ inline Layout longWay() {
     // The side yard.
     l.box(1096, 19, 9, 3, 0.2);
     l.rail(1096, 28, 10, 0.35, 0.6);
-    l.flowJump(1175, 24, 9, {14, 1.35, 1.5, 0.25, 2});
-    l.flowJump(1290, 24, 10, {14, 1.4, 1.5, 0.3, 2});
+    l.flowJump(1175, 24, 9, {10.5, 1.35, 1.5, 0.25, 2});
+    l.flowJump(1290, 24, 10, {10.5, 1.4, 1.5, 0.3, 2});
     l.rail(1388, 19.5, 12, 0.4, 0.6);
     l.box(1388, 28.5, 12, 2.4, 0.3);
     for (double s : {-1.0, 1.0}) {
@@ -89,7 +89,7 @@ inline Layout longWay() {
         if (!(tx > 2585 && tx < 2672 && ty < -33)) l.tree(tx, ty);
     }
     l.rail(2618, -38, 14, 0.4, 0.6);
-    l.flowJump(3000, -30, 11, {14, 1.4, 1.5, 0.25, 2});
+    l.flowJump(3000, -30, 11, {10.5, 1.4, 1.5, 0.25, 2});
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
     l.rollers = {{2480, 5, 24, 0.2}};
@@ -113,7 +113,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 0.85);
     l.arch(Sight::Bent, 2105, 0, 1.3);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(50, l.length - 45, 66, 1, {});
+    l.breakUp(50, l.length - 45, 66, 4, {});
     return l;
 }
 
