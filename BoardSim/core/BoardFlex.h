@@ -5,6 +5,7 @@
 // life so that it can be read from behind.
 #pragma once
 #include "BoardSim.h"
+#include "Boards.h"
 #include "Courses.h"
 
 namespace rider {
@@ -36,6 +37,8 @@ public:
     // `weight` is where the feet press, -1 over the tail to 1 over the nose.
     void ride(const board::State& s, const board::Input& in, const board::Course* course, double weight, double dt) {
         if (dt <= 0) return;
+        bends_ = std::pow(board::Boards::at(s.board).bend, -0.7);
+        twists_ = std::pow(board::Boards::at(s.board).torsion, -0.7);
         double toNose = 0, toTail = 0, toTwist = 0, toRock = 0, rough = 0;
         if (s.airborne) {
             toRock = tune.tuck * s.feet - s.tuck;  // less what the ride tips itself
@@ -108,6 +111,7 @@ private:
     double lying_ = 0;  // 1 with snow under it
     double edge_ = 0, shake_ = 0;
     double load_ = 9.81;
+    double bends_ = 1, twists_ = 1;  // how far this board gives, against the first
     bool loose_ = false;
 
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -115,9 +119,9 @@ private:
 
     void show(double front, double back, double turn) {
         const auto held = [&](double at) { return clamp(at < 0 ? at * (1 - 0.7 * lying_) : at, -0.05, tune.most); };  // the snow stops an end from swinging down
-        nose = held(end_[0].at + front);
-        tail = held(end_[1].at + back);
-        twist = clamp(turn_.at + turn, -0.25, 0.25);
+        nose = held((end_[0].at + front) * bends_);
+        tail = held((end_[1].at + back) * bends_);
+        twist = clamp((turn_.at + turn) * twists_, -0.25, 0.25);
     }
     // Sets an end swinging this far.
     void kick(double front, double back) {

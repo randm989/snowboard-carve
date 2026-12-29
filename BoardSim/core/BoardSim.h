@@ -289,6 +289,7 @@ struct State {
     Vec3 pos, vel;
     Vec3 heading{1, 0, 0};    // tail to nose
     Vec3 up{0, 0, 1};         // out of the board's base; the ground normal while touching
+    int board = 0;            // which of Boards.h they ride, so that everybody can draw it. The ride itself goes by the tuning
     bool airborne = false;
     double airTime = 0;       // length of the current or last jump, s
     double load = -1;         // force through the legs per unit mass, m/s^2; negative until first contact
