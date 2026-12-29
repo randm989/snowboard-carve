@@ -91,6 +91,8 @@ static std::vector<double> events(const Course& c, const Layout& l) {
         const auto now = r.at(x, l.line(x)), was = r.at(x - 1, l.line(x - 1));
         if (now.out < now.half && was.out >= was.half) at.push_back(x);
     }
+    // Where the creek comes out from under the snow, and has to be crossed or kept clear of.
+    for (const auto& bed : l.rivers) if (std::fabs(bed.front().y - l.line(bed.front().x)) < l.half(bed.front().x)) at.push_back(bed.front().x);
     std::sort(at.begin(), at.end());
     return at;
 }
