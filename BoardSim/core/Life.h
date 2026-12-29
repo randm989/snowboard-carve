@@ -1131,11 +1131,13 @@ private:
             if (d < near[0]) { near[1] = near[0]; on[1] = on[0]; near[0] = d; on[0] = &g; }
             else if (d < near[1]) { near[1] = d; on[1] = &g; }
         }
-        for (gunWait_ += 70 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
+        for (gunWait_ += 170 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
             const double y = course.acrossAt(*g), c = std::cos(g->yaw), d = std::sin(g->yaw);
             const Vec3 mouth{g->x + 1.18 * g->scale * c, y + 1.18 * g->scale * d, ground(g->x, y) + 3.9 * g->scale};
-            const double out = random(0.2, 9);  // it is a long cloud already, wherever the rider comes upon it
-            snow.sift(mouth + Vec3{c * out + random(-0.1, 0.1) * out, d * out + random(-0.1, 0.1) * out, (0.36 - 0.02 * out) * out + random(-0.09, 0.09) * out}, Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)}, random(1.5e-5, 9e-5));
+            const double out = 13 * std::pow(random(), 0.8), wide = 0.05 + 0.13 * out;  // it is a long cloud already, wherever the rider comes upon it, and opens out
+            const Vec3 at = mouth + Vec3{c * out + random(-1, 1) * wide, d * out + random(-1, 1) * wide, (0.36 - 0.02 * out) * out + random(-1, 1) * wide}, vel = Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)};
+            const double much = random(0.3, 1) * (3e-5 + 6e-5 * out);
+            if (random() < 0.6) snow.wash(at, vel, much); else snow.sift(at, vel, much);  // mostly in shade: white alone was lost against the sky
         }
     }
 
