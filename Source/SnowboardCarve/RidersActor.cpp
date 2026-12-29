@@ -71,6 +71,7 @@ void ARiders::Clear()
 	Hill = nullptr;
 	Riders.Reset();
 	Beside.Reset();
+	Behind.Reset();
 	Voices.reset();
 	People->SetVisibility(false);
 	Tracks->SetVisibility(false);
@@ -203,6 +204,26 @@ void ARiders::Moved(const board::State& State)
 
 void ARiders::PoseBeside(const board::LiftRide& Lift, const board::Tuning& Tuning, double DeltaSeconds)
 {
+	const int32 Others = Hill ? Lift.alsoCount() : 0;
+	if (Behind.Num() != Others)
+	{
+		Behind.Reset();
+		for (int32 Index = 0; Index < Others; ++Index)
+		{
+			Behind.Add(MakeUnique<FSeated>());
+			Behind[Index]->Body.lively = false;
+		}
+	}
+	for (int32 Index = 0; Index < Others; ++Index)
+	{
+		FSeated& One = *Behind[Index];
+		board::Input Hands;
+		One.State = Lift.alsoState(*Hill, Index, Hands);
+		One.Wears = Lift.also[static_cast<size_t>(Index)].wears;
+		One.Body.goofy = Lift.also[static_cast<size_t>(Index)].goofy;
+		One.Body.posesPerSecond = Riders && Riders->ones ? 0.0 : 12.0;
+		One.Body.update(One.State, Hands, Tuning, DeltaSeconds, false, Hill);
+	}
 	if (!Lift.companion() || !Hill)
 	{
 		Beside.Reset();
@@ -241,6 +262,10 @@ void ARiders::Draw(board::Snow& Snow, board::Company* Friends, const FVector& Ey
 	if (Beside)
 	{
 		Riders->drawGuest(*Beside, BesideWears, BesideState, 0.0, Snow, From);
+	}
+	for (const TUniquePtr<FSeated>& One : Behind)
+	{
+		Riders->drawGuest(One->Body, One->Wears, One->State, 0.0, Snow, From);
 	}
 	Ghosts->draw(Riders->mesh, From, DeltaSeconds, Blend);
 	Voices.update(*Riders, Riders->playerState(), DeltaSeconds);

@@ -30,8 +30,8 @@ public:
 	/** The snow was put back as it was at a saved spot. */
 	void Restored();
 
-	/** The chair that somebody else draws the riders of, or -1. See board::Life::emptyChair. */
-	void SetEmptyChair(int32 Chair) { EmptyChair = Chair; }
+	/** The chair that somebody else draws the riders of, or -1, and those that the rest of the party sit in. See board::Life::emptyChair. */
+	void SetEmptyChair(int32 Chair, TArray<int32>&& Taken) { EmptyChair = Chair; TakenChairs = MoveTemp(Taken); }
 	/** Once a frame, after posing the rider and before drawing the snow. It is drawn once the lift has moved. */
 	void Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume);
 
@@ -46,6 +46,7 @@ private:
 
 	TUniquePtr<board::Life> Life;
 	int32 EmptyChair = -1;
+	TArray<int32> TakenChairs;
 	const board::Snow* Under = nullptr; // set by Update, until drawn
 	TArray<FVector> Points, Normals;
 	TArray<FColor> Colors;

@@ -10,6 +10,7 @@ struct Gem {
     Vec3 at;             // its middle
     bool shown = false;  // or it is there and out of sight, in a pocket
     double glow = 0;     // how strongly it shines, 0 to 1, shown or not. The stone itself is never ink
+    double hum = 0;      // how clearly whoever carries it hears it, 0 to 1 (Ambience.h)
     double turned = 0;   // about the vertical
     double held = 0;     // how far it has come into the player's hand, 0 to 1. `at` is where it was. See carried() in Cabin.h
 

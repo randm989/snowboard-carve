@@ -1,8 +1,9 @@
 // Carving over spines: a face above the tree line, too steep for snow to lie even, so that it stands in ribs down the hill.
 // Riding them is a rhythm: light over the crest, heavy in the gully, and back. First come lower ones, then a ledge that leads
-// over to the wall, where they are taller, and they run out into an open field of deep snow. The shapes are from photos of
-// real faces and an account of the Marushka Spines in Alaska, where a sharp ridge forks three times on its way down.
-// Most go nearly straight down. Where they cross the hill nobody can stay on them. The seed is the best of 40 for riding:
+// over to the wall, where they are taller. At its foot the snow has torn away from what lies below: a crack right across, which
+// has to be jumped. The shapes are from photos of real faces and an account of the Marushka Spines in Alaska, where a sharp
+// ridge forks three times on its way down.
+// Most go nearly straight down. Where they cross the hill nobody can stay on them. The seed is the best of 14 for riding:
 // tests/test_spines.cpp and test_levels ride them, and a change here needs that search again.
 #pragma once
 #include "../Layout.h"
@@ -11,18 +12,19 @@ namespace board::levels_ {
 
 inline Layout spines() {
     Layout l;
-    l.length = 1180;
+    l.length = 1230;
     l.side = 50;
     l.treeless = true;
-    l.pitch = {{0, 8}, {25, 12}, {70, 25}, {310, 26}, {365, 15}, {430, 13}, {480, 27}, {880, 27}, {960, 20}, {1070, 16}, {1140, 11}, {1180, 8}};
-    l.half = {{0, 12}, {70, 19}, {1180, 19}};
+    l.pitch = {{0, 9}, {25, 14}, {70, 33}, {310, 34}, {365, 17}, {430, 15}, {480, 35}, {880, 36}, {925, 24}, {955, 18}, {1002, 18}, {1011, 33}, {1026, 31}, {1048, 21},
+               {1100, 18}, {1180, 13}, {1230, 8}};
+    l.half = {{0, 12}, {70, 19}, {1230, 19}};
     // Wind has packed the ridge. Below the wall lies all that has slid off it.
     l.snow = surfaces::medium;
-    l.patches = {{-40, 44, -80, 80, surfaces::groomed, 0.9, 20}, {900, 1130, -80, 80, surfaces::deep, 0.6, 60}, {1140, 1400, -90, 90, surfaces::groomed, 0.8, 30}};
-    l.chop = {{0, 0}, {340, 0}, {380, 0.05}, {430, 0}, {980, 0}, {1030, 0.07}, {1120, 0.07}, {1150, 0}};
+    l.patches = {{-40, 44, -80, 80, surfaces::groomed, 0.9, 20}, {990, 1075, -80, 80, surfaces::groomed, 0.6, 15}, {1095, 1190, -80, 80, surfaces::deep, 0.6, 30}, {1190, 1450, -90, 90, surfaces::groomed, 0.8, 30}};
+    l.chop = {{0, 0}, {340, 0}, {380, 0.05}, {430, 0}, {1080, 0}, {1110, 0.07}, {1170, 0.07}, {1200, 0}};
     // As on a real face, no two are alike: they start and end at different heights, and stand closer here and further apart
     // there. Most lean aside a little and wind, one side is often steeper, and some split in two.
-    uint32_t seed = 4;
+    uint32_t seed = 13;
     const auto any = [&seed](double from, double to) { seed = seed * 1664525u + 1013904223u; return from + (to - from) * double(seed >> 8) / 16777216.0; };
     const auto face = [&](double from, double to, double low, double high) {
         for (double y = -78; y < 78; y += any(15, 24))
@@ -40,7 +42,7 @@ inline Layout spines() {
             }
     };
     face(48, 335, 0.8, 2.3);
-    face(455, 960, 1.0, 3.0);
+    face(455, 940, 1.0, 3.0);
     // Rock breaks through where the snow is thin, at the head of the ridges beside the run, and lower down it lies under lumps
     // of snow. None of it is in the middle, where even a few rocks ended half of all rides.
     const auto rock = [&](double x, double y, double size) {
@@ -65,12 +67,19 @@ inline Layout spines() {
             if (i % 2) rock(x + 6 * size, y + 0.6, 0.8 * size);
         }
     }
+    // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
+    l.flowJump(1008, 0, 26, {10.5, 1.8, 0.5, 0.5, 3});
+    l.notches = {{1008, 5, 14, 140}};
+    // Straight on from the ledge, 20 m outside the run, a row of rock stands out of the snow. Without it the safest way down was to go
+    // straight and miss the wall altogether. The rocks touch: test riders went through any gap.
+    for (int i = 0; i < 18; ++i) l.boulder(462 + 0.8 * std::sin(i * 2.1), 42 + 3.0 * i, 2.1 + 0.3 * std::sin(i * 1.7));
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Up one side, turn on top, drop down the other."},
                   {350, "The ledge", "Breathe, and follow it left. The big ones are next."},
                   {465, "The wall", "Side to side. Go light over the top, sink in between."},
-                  {960, "Runout", "Big open turns. Stay back and let it float."}};
-    l.wander({{0, 0}, {315, 0}, {490, -66}, {1180, -66}}, 0, 0);
+                  {915, "The big crack", "No way around it. Straight at it, let it run."},
+                  {1090, "Runout", "Big open turns. Stay back and let it float."}};
+    l.wander({{0, 0}, {315, 0}, {490, -66}, {1230, -66}}, 0, 0);
     return l;
 }
 

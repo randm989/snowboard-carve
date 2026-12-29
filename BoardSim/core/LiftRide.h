@@ -29,7 +29,7 @@ public:
     int chair() const { return on() ? first_ + chair_ : -1; }
 
     // Off the lift, wherever the rider is. Call it whenever the ride is put somewhere else.
-    void cancel() { stage_ = Off; companion_ = known_ = false; fade_ = fadeTo_ = 0; jump_ = false; shown_ = 0; }
+    void cancel() { also.clear(); stage_ = Off; companion_ = known_ = false; fade_ = fadeTo_ = 0; jump_ = false; shown_ = 0; }
 
     // Straight into a chair on its way up, that far from the top, with somebody known beside them.
     void board(State& s, bool goofy, const Course& course, double before, const rider::Outfit& theirs, bool theirGoofy) {
@@ -128,29 +128,46 @@ public:
     // ---------- whoever shares the chair ----------
     bool companion() const { return companion_; }
     int companionChair() const { return companion_ || (pair_ && on()) ? first_ + chair_ : -1; }  // for Life::emptyChair, which else draws them more simply
+    // Others who came along, in the chairs behind: how many behind, and on which side. A mission says who, after board().
+    struct Also { int behind; double side; rider::Outfit wears; bool goofy; };
+    std::vector<Also> also;
+    int alsoCount() const { return on() ? int(also.size()) : 0; }
+    int alsoChair(const Course& course, int k) const { return first_ + behind(course.lifts()[size_t(lift_)], also[size_t(k)].behind); }
+    State alsoState(const Course& course, int k, Input& hands) const {
+        const Also& a = also[size_t(k)];
+        State s = seatedState(course, behind(course.lifts()[size_t(lift_)], a.behind), a.side, a.goofy);
+        const double t = clock + 5.3 * k;
+        hands = {};
+        hands.twist = std::sin(t * 0.41) > 0.2 ? a.side * -0.7 : 0.4 * std::sin(t * 0.23);  // mostly at whoever sits beside them
+        return s;
+    }
     // How they are now, and what their body is told. `seed` tells them apart.
     State companionState(const Course& course, Input& hands, int& seed) const {
-        State s;
-        const Lift& l = course.lifts()[size_t(lift_)];
         seed = seed_;
-        const auto snow = [&](double x, double y) { return course.snowTop(x, y); };
-        const Lift::Stranger p = l.stranger(chair_, -side_, clock, snow);
-        s.pos = p.board;
-        const double gone = l.since(chair_, l.leaves(Lift::getsOff), clock);  // up out of the chair
-        const bool up = gone >= 0 && gone < 7;
-        s.seated = p.seated > (up ? 0.9 : 0.02);
-        s.airborne = p.seated > 0;
-        // Standing, the nose goes first. In the chair the toes point ahead.
-        const Vec3 f = p.way, side = Vec3{f.y, -f.x, 0} * (theirGoofy() ? -1 : 1);
-        const double on = l.since(chair_, l.boards(Lift::getsOn), clock), turned = on > -7 && on < 0 ? ease((1.6 + on) / 0.9) : 1;
-        const double a = (up ? 1 - ease(gone / 0.9) : turned) * pi / 2;
-        s.heading = unit(f * std::cos(a) + side * std::sin(a));
-        s.vel = f * p.speed;
-        s.load = 9.81;
+        const State s = seatedState(course, chair_, -side_, theirGoofy());
         hands = {};
         // They look over at the player when they sit down, and now and then after that.
         const double t = clock + 3.7 * seed_, over = stage_ == Sit || (stage_ == Up && since_ < 3.5) || std::sin(t * 0.37) > 0.72 ? 0.85 : 0.35 * std::sin(t * 0.21);
         hands.twist = side_ * over;
+        return s;
+    }
+    State seatedState(const Course& course, int chair, double side_of, bool goofy) const {
+        State s;
+        const Lift& l = course.lifts()[size_t(lift_)];
+        const auto snow = [&](double x, double y) { return course.snowTop(x, y); };
+        const Lift::Stranger p = l.stranger(chair, side_of, clock, snow);
+        s.pos = p.board;
+        const double gone = l.since(chair, l.leaves(Lift::getsOff), clock);  // up out of the chair
+        const bool up = gone >= 0 && gone < 7;
+        s.seated = p.seated > (up ? 0.9 : 0.02);
+        s.airborne = p.seated > 0;
+        // Standing, the nose goes first. In the chair the toes point ahead.
+        const Vec3 f = p.way, side = Vec3{f.y, -f.x, 0} * (goofy ? -1 : 1);
+        const double on_ = l.since(chair, l.boards(Lift::getsOn), clock), turned = on_ > -7 && on_ < 0 ? ease((1.6 + on_) / 0.9) : 1;
+        const double a = (up ? 1 - ease(gone / 0.9) : turned) * pi / 2;
+        s.heading = unit(f * std::cos(a) + side * std::sin(a));
+        s.vel = f * p.speed;
+        s.load = 9.81;
         return s;
     }
     // How whoever shares the chair stands and dresses: a stranger, or somebody known.
@@ -185,7 +202,7 @@ public:
         // Behind the chair in the stations, where it goes round, and out in front of it between them, looking back down.
         const double open = stage_ == Up && since_ > 1.5 && far_ > 14 ? 1 : 0;
         out_ = std::max(0.0, std::min(1.0, out_ + (open > out_ ? dt / 4.5 : open < out_ ? -dt / 4 : 0)));
-        const double share = ease(out_), way = yaw_ + toRun * viewTurn * share + around_, down = stationDown + (viewDown - stationDown) * share - tip_;
+        const double share = ease(out_), way = yaw_ + toRun * (viewTurn + (also.empty() ? 0 : 0.5)) * share + around_, down = stationDown + (viewDown - stationDown) * share - tip_;
         const Vec3 body = pos + Vec3{0, 0, 0.75};
         // From where the ride is seen to there, round the rider and not through them.
         const Vec3 off = body - cam.eye, sight = cam.target - cam.eye;
@@ -207,6 +224,12 @@ public:
     double viewTurn = 1.95, viewDown = 0.34, stationDown = 0.42, viewBack = 3.5, viewAside = 0.9, viewFov = 66;
 
 private:
+    // The one that many behind theirs on the cable.
+    int behind(const Lift& l, int n) const {
+        const double next = l.alongAt((chair_ + 1) % l.chairs, clock) - l.alongAt(chair_, clock), up = next < 0 ? next + l.round() : next;
+        const int way = up < l.round() / 2 ? -1 : 1;
+        return ((chair_ + way * n) % l.chairs + l.chairs) % l.chairs;
+    }
     static constexpr double pi = 3.14159265358979, fadeTime = 0.3, sitting = 0.5, leaving = 1.4, lastly = 0.45;
     Stage stage_ = Off;
     int lift_ = -1, first_ = 0, chair_ = 0, side_ = 1, seed_ = 0;

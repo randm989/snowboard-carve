@@ -1139,7 +1139,7 @@ private:
         if (!l && !m && !over && fallen_ > 0.7 && !s.rising && onward && leads(help(s.fall))) { take(help(s.fall), out); return; }
         if (over && (confirm || held)) (practice ? retry : again) = true;
         if (down && fallen_ > 0.7 && !s.rising && offersSpot(s.fall) && ((in.pressed & Down) || has(in, "Tab"))) { pickSpot(out); return; }
-        if (m && m->failed && (m->setback == board::Setback::Gap ? ended_ > 1.2 : m->mission->avalanche.head > 0 && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
+        if (m && m->failed && (m->setback == board::Setback::Gap || m->setback == board::Setback::Dropped ? ended_ > 1.2 : (m->mission->avalanche.head > 0 || m->mission->follow.any()) && ended_ > 2.8) && alone() && !due_) again = true;  // caught, seen and read: off again from the top, without being asked
         if (again || held) { askWhere(out, again); if (screen_ != Ride) return; }
         else if (retry) out.back = tried_ = true;
         if (((in.pressed & Square) || has(in, "F")) && !ride.lifted && !m) out.saveSpot = true;
@@ -1195,6 +1195,7 @@ private:
                    : "[W] [A] [S] [D] move    [Up] [Down] speed    [Left] [Right] aim    [Enter] drop in    [Escape] back", c_.width / 2, 680, 18, c_.width - 90, rise(since_, 0, 0.25));
     }
 
+    static constexpr double quiet = 2.2;  // s in which nobody has a word for what has just happened
     // Scenes on the way and at the end. True when one has just taken the screen.
     bool runScenes(const board::MissionView& m, const board::State& s, double dt) {
         const bool over = m.passed || m.failed;
@@ -1215,7 +1216,7 @@ private:
                 for (const board::Scene& one : board::scenes().all) if (!one.lesson.empty() && one.lesson == m.lesson && one.mission == m.mission->key && !heard(one)) { heard_.push_back(&one); say(one); }
             }
             for (const board::Scene& one : board::scenes().all)
-                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
+                if (one.lesson.empty() && one.when == board::Scene::During && !m.busy && !radio_.on() && !wants_ && !heard(one) && one.mission == m.mission->key && (one.odd >= 0 ? size_t(one.odd) < m.odd.size() && m.odd[size_t(one.odd)] >= quiet : one.waiting > 0 ? m.waiting && m.waited >= one.waiting : one.fell > 0 ? m.falls >= one.fell : one.after >= 0 ? m.time >= one.after : std::hypot(s.pos.x - from_.x, s.pos.y - from_.y) >= one.at)) { heard_.push_back(&one); say(one); }
             if (seam()) shareTalk();
             radio_.update(dt);
             return false;
@@ -1659,6 +1660,7 @@ private:
         const double w = c_.width, first = 1 - rise(m.time, 5, 6);
         if (m.mission->school) { drawClass(m); return; }
         if (!m.mission->teaches.empty() && !m.brief.empty()) { drawMove(m); return; }
+        if (m.air) { strip(m.air > 1 ? "That's it. Let go before you land." : "Grab your board: hold [" + handKey(false) + "] or [" + handKey(true) + "].", w / 2, 66, 26, w - 80, 1); return; }
         if (!m.status.empty()) strip(m.status, w / 2, 36, 21, w - 80, 1);
         if (!m.warning.empty()) strip(m.warning, w / 2, 84, 23, w - 80, 1);
         else if (first > 0) strip(m.mission->goal, w / 2, m.status.empty() ? 40 : 84, 22, std::min(w - 80, 760.0), first);
@@ -2760,13 +2762,13 @@ private:
     }
 
     void drawNews(const std::vector<std::string>& words) {
-        constexpr double pitch = 21;
+        constexpr double pitch = std::min(21.0, 366.0 / double(board::Trials::Count));  // the last row ends above what is said of it
         list(words, 100, 182, pitch, 21, 420);
         for (int i = 0; i < board::Trials::Count; ++i) c_.text(Body, settings.trials.on[i] ? "On" : "Off, like before", 600, 182 + pitch * i - 4, 20, settings.trials.on[i] ? ink : rust);
         const int at = chosen_[News];
         std::string said = at < board::Trials::Count ? settings.trials.on[at] ? board::Trials::about(at).on : board::Trials::about(at).off : "";
         if (settings.swapSticks) said = board::StickLean::swap(said);
-        c_.paragraph(Body, said, 100, 568, 22, c_.width - 200, ink);
+        c_.paragraph(Body, said, 100, 576, 22, c_.width - 200, ink);
         c_.paragraph(Body, std::string("Something feel off? Switch one off and lap the same section. They reset when you restart the game."), 100, 640, 19, c_.width - 200, wash);
     }
 

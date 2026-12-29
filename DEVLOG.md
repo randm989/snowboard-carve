@@ -487,6 +487,13 @@ The designer, who rides, pointed out that nearly every run signed black was a bl
 - That one kept hitting the same few rocks, in the same places. Moving those was better than making the runs easier.
 - The first version rode like a black but looked like a blue: thin trees and moguls you could hardly see. Trees now stand close along the edges, the troughs between moguls are scraped darker, and every cliff has a rock at each end, because from above a cliff is invisible.
 
+**Second round.** After riding them, the designer said the blacks were still not nearly steep enough, and gave a rule for all four signs: green is mellow and safe, blue is steep but easy ground, black is steep and difficult at once, double black is also dangerous, with gaps that must be jumped.
+
+- Measuring settled it. One "black" tree run lay at 5 degrees, and the rest averaged 16 to 23. Ski magazines call 28 to 33 degrees a classic black and 34 and up double black. The steep parts now are that steep. Runs that were only narrow became blue, among them every tree line on the open mountain.
+- Both double blacks got a crack across the whole run. Every scripted rider cleared the first version and then fell 20 m further down. The run up was much flatter than the landing, so they came down leaning too far back. A smaller change of slope at the lip fixed it.
+- The scripted riders had to get better too. They braked sideways right in front of the crack, as nobody would.
+- Deep snow hides a well around each tree. With trees seven metres apart, the wells were what caught people, not the trunks.
+
 ## The campaign's second mission
 
 The instructor takes everybody down a long green run and tells the two riders to go at their own pace. The others chat on the way, about odd things on the mountain and a blue glow that nobody else has seen. At the very end the snow rises under the two of them, throws them both, and lies down again before anybody turns round.
@@ -799,6 +806,22 @@ The first try in the real game found another one. A rider who slipped off a rail
 **How.** Leaning in the air now tips the rider the way the stick points on the screen. A flip is wound up by pushing the stick all the way up or down while the jump button is held. In the air, leaning with the flip curls the body up and speeds it along, and leaning against it stretches the body out and slows it down. That is how a flip gets landed.
 
 **What went wrong.** The complaint was more right than it sounded. A lean used to turn round with the board, so in a full spin, leaning forward for a whole second tipped the rider by exactly 0 degrees: every bit of it was undone half a turn later. And a flip has to go round the middle of the body. Turned about the board, as small corrections were until now, the rider would have been swung through the air on the end of it. Doing it right moves the board up and down by a metre and a half, so the camera has to be told to follow the rider.
+
+## A run with holes in it
+
+A steep run that only the campaign uses has three holes, each from one side of the run to the other, so there is no way round. What was thrown out of each has set as a wave in front of it, and that wave is the way over.
+
+- With a low wave only riders at 12 m/s got across. With a high one people cleared the hole at walking pace, and fast riders were thrown so far that they crashed. The useful range between those two was narrow.
+- The trees that fold in at the sides cost more riders than the holes did, though they left more than half of the run open. Five metres further out and on the straights instead of the bends, they became something to steer round.
+- The better scripted riders do no better there than the average ones: they carry more speed into the same bends. No test says whether that is true of people.
+
+## A hill that opens up
+
+Another run only the campaign uses has a hollow under it. Near its end the snow ahead goes full of holes, falls in, and the only way on is down there.
+
+- At first nobody saw it happen: it fell in too far away, on a slope that lay flat to the eye. It now comes at 76 m instead of 88, just below a brow, so the holes and the fall fill the picture.
+- Every change on that run comes with a warning of at least three seconds. Metres didn't work for that, because a slow rider got ten seconds and a fast one two. It is worked out from speed.
+- The first gap jump slows time until you have hold of the board, so the game can teach that move in the air.
 
 ## Being worked on
 

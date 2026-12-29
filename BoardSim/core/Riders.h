@@ -494,9 +494,9 @@ private:
         case CourseId::Park: case CourseId::Gully: case CourseId::BigParkTwo: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: case CourseId::ParkAvenue: return 0.65;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Runout: return 0.85;
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Runout: return 0.85;
         case CourseId::Keyhole: case CourseId::Spines: return 0.95;
-        case CourseId::TreeRun: case CourseId::LostLine: return 0.85;
+        case CourseId::TreeRun: case CourseId::LostLine: case CourseId::OldTracks: return 0.85;
         case CourseId::Mountain: return course.mountain->terrainAt(me_.pos.x, me_.pos.y).hard;
         }
         return 0.5;
@@ -508,7 +508,7 @@ private:
         case CourseId::BunnyHill: n = 12; break;
         case CourseId::Impossible: case CourseId::Blasting: n = 0; break;  // they only know hills
         case CourseId::Restless: n = 4; break;
-        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
+        case CourseId::GoatPath: case CourseId::Knuckles: case CourseId::DeepWoods: case CourseId::Keyhole: case CourseId::Spines: case CourseId::LostLine: case CourseId::Runout: case CourseId::OldTracks: n = 0; break;  // they brake too wide for a narrow steep run, and would lie about in it
         case CourseId::HighWire: case CourseId::ParkAvenue: n = 0; break;  // they know nothing of a gap in the snow
         case CourseId::FallingLeaf: n = 6; break;
         case CourseId::LongCarve: n = 8; break;
@@ -972,8 +972,13 @@ private:
             const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
             const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);
             s.vel = (g.point - s.pos) * (1 / t);
-            if (v > 0.3) s.heading = onPlane(s.vel, g.normal) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, g.normal))));
-            s.up = g.normal;
+            // Off a ledge or over a log they go down or up in a few steps. All in one, that was 100 km/h straight down. The
+            // ground says nothing useful about its slope right at such an edge, so there they stay as they were.
+            const Vec3 stands = g.normal.z > 0.6 ? g.normal : s.up;
+            const double slopes = -(stands.x * s.vel.x + stands.y * s.vel.y) / std::max(0.6, stands.z);
+            s.vel.z = clamp(s.vel.z, slopes - 4, slopes + 8);
+            if (v > 0.3) s.heading = onPlane(s.vel, stands) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, stands))));
+            s.up = stands;
             s.yawRate = v > 0.3 ? turn / t : 0;
             s.sideForce = v * s.yawRate / (9.81 * ridePace * ridePace);
             const double lean = clamp(1.2 * std::atan(s.sideForce), -0.9, 0.9);

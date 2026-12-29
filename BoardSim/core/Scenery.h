@@ -42,9 +42,9 @@ inline int lightFor(CourseId id) {
     if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
     case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: return Midday;
-    case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: return Evening;
+    case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: return Evening;
     case CourseId::Spines: case CourseId::BigParkTwo: return Across;
-    case CourseId::Powder: case CourseId::LostLine: return Snowfall;
+    case CourseId::Powder: case CourseId::DeepWoods: case CourseId::LostLine: return Snowfall;
     default: return Morning;
     }
 }
@@ -136,6 +136,7 @@ public:
         buildCrags();
         buildBrinks();
         buildNotches();
+        buildCavern();
         buildBits();
         buildFences();
         putSigns();
@@ -247,6 +248,17 @@ public:
         }
         const double x1 = course.length + farEnd;
         map.build(-hillBehind, x1, -side, side, std::max(cell, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        if (const Cavern& c = course.cavern(); c.any()) {  // no sun under a roof, but for what falls in at its ends. Not where the lid is, which is snow in the sun at first
+            for (int i = 0; i < map.columns; ++i) {
+                const double x = map.x0 + i * map.cell, in = smooth((x - c.x0 - 37) / 9) * smooth((c.x1 - x) / 7);
+                if (in <= 0) continue;
+                const double middle = course.trackCentre(x), half = course.trackHalf(x) + c.wall + 0.5;
+                for (int j = std::max(0, int((middle - half - map.y0) / map.cell)); j < map.rows && map.y0 + j * map.cell < middle + half; ++j) {
+                    unsigned char& light = map.light[size_t(j) * size_t(map.columns) + size_t(i)];
+                    light = static_cast<unsigned char>(light * (1 - in));
+                }
+            }
+        }
         return map;
     }
 
@@ -912,6 +924,60 @@ public:
             }
         }
 
+        // A tree older than the run, bare and broken off at the top, that people have hung things on for a very long time. It looks up
+        // the hill, so x is away from whoever comes down to it.
+        Shape& tree = of(Sight::OldTree);
+        {
+            const Vec3 bends[] = {{0, 0, -0.6}, {0.05, 0.05, 0.9}, {-0.08, 0.22, 2.4}, {0.10, 0.10, 4.0}, {0.05, -0.22, 5.6}, {0.22, -0.05, 7.0}};
+            const double thick[] = {0.66, 0.47, 0.42, 0.36, 0.27, 0.14};
+            for (int i = 0; i < 5; ++i) bar(tree, bends[i], bends[i + 1], thick[i], thick[i + 1], 0.13 + 0.05 * (i % 2), 9);
+            for (int k = 0; k < 7; ++k) { const double a = k * 0.9 + 0.3; bar(tree, {0.35 * std::cos(a), 0.35 * std::sin(a), 0.45}, {1.05 * std::cos(a), 1.05 * std::sin(a), -0.25}, 0.20, 0.09, 0.10, 5); }  // roots
+            const auto limb = [&](const Vec3& from, const Vec3& to, const Vec3& tip, double r, int twigs) {
+                bar(tree, from, to, r, 0.7 * r, 0.12, 6); bar(tree, to, tip, 0.7 * r, 0.25 * r, 0.12, 5);
+                const Vec3 up{0, 0, 0.75 * r}, side{0.6 * r, 0, 0};
+                slab(tree, from + up - side, to + up - side, to + up + side, from + up + side, 0.92, 0.8);  // snow along the top of it
+                for (int k = 0; k < twigs; ++k) {
+                    const double t = 0.2 + 0.75 * k / std::max(1, twigs - 1), way = k % 2 ? 1 : -1;
+                    const Vec3 on = to + (tip - to) * t;
+                    bar(tree, on, on + Vec3{0.45 * way, 0.25 * (chance(k, 2600) - 0.5), 0.35 + 0.35 * chance(k, 2601)}, 0.30 * r, 0.012, 0.12, 4);
+                }
+            };
+            limb({0, 0.25, 2.3}, {-0.35, 1.7, 2.75}, {-0.5, 3.0, 2.55}, 0.17, 4);
+            limb({0, -0.05, 2.7}, {-0.45, -1.5, 3.05}, {-0.75, -2.9, 3.35}, 0.16, 4);
+            limb({0.1, 0.1, 3.9}, {0.5, 1.5, 4.8}, {0.6, 2.4, 5.9}, 0.14, 5);
+            limb({0.05, -0.2, 5.0}, {-0.2, -1.4, 5.9}, {-0.1, -2.1, 6.9}, 0.12, 5);
+            limb({0.1, 0.0, 3.3}, {1.4, -0.4, 4.0}, {2.4, -0.6, 4.7}, 0.13, 4);
+            // Lift tickets on strings and wires, the oldest the darkest, along the two low limbs and nailed round the trunk.
+            const auto ticket = [&](const Vec3& on, double drop, double faces, double tone, double tall) {
+                const Vec3 at = on - Vec3{0, 0, drop}, wide{0.055 * std::sin(faces), 0.055 * std::cos(faces), 0}, low{0.02 * std::cos(faces), 0, -tall};
+                bar(tree, on, at, 0.006, 0.006, 0.1, 3);
+                slab(tree, at - wide, at + wide, at + wide + low, at - wide + low, tone, 0.8 * tone);
+                slab(tree, at - wide * 0.7 + low * 0.35 + Vec3{-0.004, 0, 0}, at + wide * 0.7 + low * 0.35 + Vec3{-0.004, 0, 0}, at + wide * 0.7 + low * 0.5 + Vec3{-0.004, 0, 0}, at - wide * 0.7 + low * 0.5 + Vec3{-0.004, 0, 0}, 0.12, 0.12);  // print on it
+            };
+            for (int k = 0; k < 26; ++k) {
+                const double t = (k % 13 + 0.5 + 0.5 * (chance(k, 2610) - 0.5)) / 13;
+                const Vec3 a = k < 13 ? Vec3{-0.05, 0.45, 2.3} : Vec3{-0.1, -0.35, 2.75}, b = k < 13 ? Vec3{-0.45, 2.7, 2.55} : Vec3{-0.65, -2.6, 3.2};
+                Vec3 on = a + (b - a) * t; on.z += (k < 13 ? 0.10 : 0.02) * std::sin(pi * t);
+                ticket(on, 0.12 + 0.75 * chance(k, 2611), 0.9 * (chance(k, 2612) - 0.5), 0.30 + 0.55 * chance(k, 2613), 0.13 + 0.05 * chance(k, 2614));
+            }
+            for (int k = 0; k < 14; ++k) {
+                const double a = pi + 1.7 * (chance(k, 2620) - 0.5), z = 1.05 + 1.25 * chance(k, 2621);
+                ticket({0.47 * std::cos(a) - 0.04, 0.08 + 0.47 * std::sin(a), z}, 0.02, 0, 0.28 + 0.5 * chance(k, 2622), 0.14);
+            }
+            // Goggles by their straps.
+            for (const Vec3& on : {Vec3{-0.36, 1.35, 2.62}, Vec3{-0.52, -1.45, 3.0}, Vec3{-0.62, 0.62, 2.35}}) {
+                const Vec3 at = on - Vec3{0.03, 0, 0.5};
+                for (double y : {-1.0, 1.0}) bar(tree, on + Vec3{0, 0.05 * y, 0}, at + Vec3{0, 0.16 * y, 0}, 0.02, 0.02, 0.35, 4);
+                box(tree, at - Vec3{0.07, 0.17, 0.13}, at + Vec3{0.05, 0.17, 0.03}, 0.08, 0.3);
+                quad(tree, at + Vec3{-0.08, -0.14, -0.10}, at + Vec3{-0.08, 0.14, -0.10}, at + Vec3{-0.08, 0.14, 0.01}, at + Vec3{-0.08, -0.14, 0.01}, {-1, 0, 0}, 0.66);
+            }
+            // One long wooden ski, tied upright, its tip turned over.
+            slab(tree, {-0.62, -0.42, -0.3}, {-0.62, -0.32, -0.3}, {-0.50, -0.36, 1.95}, {-0.50, -0.46, 1.95}, 0.70, 0.5);
+            slab(tree, {-0.50, -0.46, 1.95}, {-0.50, -0.36, 1.95}, {-0.60, -0.38, 2.18}, {-0.60, -0.44, 2.18}, 0.70, 0.5);
+            bar(tree, {-0.60, -0.45, 0.85}, {-0.56, -0.29, 0.86}, 0.03, 0.03, 0.10, 4);
+            bar(tree, {-0.55, -0.50, 1.35}, {-0.10, 0.50, 1.38}, 0.012, 0.012, 0.55, 3);
+        }
+
         // An elk, standing.
         Shape& elk = of(Sight::Elk);
         bar(elk, {-0.95, 0, 1.36}, {0.65, 0, 1.40}, 0.36, 0.38, 0.22, 7);
@@ -928,6 +994,23 @@ public:
         }
 
         // A mill whose wheel has frozen fast, looking along x over the river.
+        // Where the road ends: a plowed lot with cars in two rows and snow thrown up around it. It is made longer below than it is
+        // above, as the hill goes on underneath.
+        Shape& lot = of(Sight::Lot);
+        box(lot, {-12.5, -15, -3.0}, {12.5, 15, 0.12}, 0.55, 0.34);
+        box(lot, {-3.2, 15, -3.0}, {3.2, 44, 0.12}, 0.55, 0.34);   // the road out
+        for (int i = 0; i < 9; ++i) quad(lot, {-0.12, 16.5 + 3 * i, 0.14}, {0.12, 16.5 + 3 * i, 0.14}, {0.12, 18.0 + 3 * i, 0.14}, {-0.12, 18.0 + 3 * i, 0.14}, {0, 0, 1}, 0.82);
+        for (double x : {-12.9, 12.9}) for (int i = 0; i < 10; ++i) ball(lot, {x + 0.5 * chance(i, 2500), -13.5 + 3 * i, 0.1}, 1.9, 0.9 + 0.7 * chance(i, 2501), 0.9, 6);
+        for (int i = 0; i < 8; ++i) ball(lot, {-11 + 3.1 * i, -15.4, 0.1}, 1.9, 1.0 + 0.6 * chance(i, 2502), 0.9, 6);
+        for (int k = 0; k < 12; ++k) {
+            const double x = k % 2 ? 7.6 : -7.6, y = -12.3 + 4.1 * (k / 2) + 0.4 * chance(k, 2503), body = k % 5 == 1 ? 0.12 : k % 3 == 0 ? 0.42 : 0.22;
+            const bool van = k % 4 == 2;
+            box(lot, {x - 2.2, y - 0.9, 0.45}, {x + 2.2, y + 0.9, 1.1}, body, body);
+            box(lot, {x - (van ? 2.0 : 1.3), y - 0.8, 1.1}, {x + (van ? 1.3 : 1.0), y + 0.8, van ? 2.1 : 1.7}, 0.06, 0.94);  // windows all round, and snow on the roof
+            for (double a : {-1.4, 1.4}) for (double b : {-0.82, 0.82}) bar(lot, {x + a, y + b - 0.12, 0.42}, {x + a, y + b + 0.12, 0.42}, 0.36, 0.36, 0.03, 8);
+        }
+        for (double y : {-9.0, 9.0}) { bar(lot, {0, y, 0}, {0, y, 6.4}, 0.11, 0.08, 0.08, 5); for (double x : {-1.6, 1.6}) { bar(lot, {0, y, 6.3}, {x, y, 6.5}, 0.06, 0.06, 0.08, 4); box(lot, {x - 0.4, y - 0.2, 6.4}, {x + 0.4, y + 0.2, 6.6}, 0.1, 0.8); } }
+
         Shape& mill = of(Sight::Wheel);
         box(mill, {-6.0, -2.6, -1.8}, {-0.9, 2.6, 3.0}, 0.12, 0.2);
         for (double x : {-1.0, 1.0}) quad(mill, {-3.45 + 3.0 * x, -3.0, 2.8}, {-3.45 + 3.0 * x, 3.0, 2.8}, {-3.45, 3.0, 5.0}, {-3.45, -3.0, 5.0}, {x, 0, 1}, 0.80);
@@ -1659,6 +1742,80 @@ public:
             for (int k = 1; k < round; ++k) for (int j = 0; j < 2; ++j) if (chance(n * 50 + k, 2400 + 2 * i + j) < 0.6) {  // icicles
                 const Vec3 from = inner(i, k) + (inner(i, k + 1) - inner(i, k)) * (0.5 * j);
                 bar(cable, from + Vec3{0, 0, 0.05}, from - Vec3{0, 0, 0.18 + 0.4 * chance(n * 50 + k, 2420 + i + j)}, 0.05, 0.005, 0.72, 5);
+            }
+        }
+    }
+
+    // The roof of a cavern (Layout.h): rock below and the hill's own snow on top. The hill has its floor and its sides, which get a lining of
+    // rock here. Built while its way in is still shut, so everything is measured from the cavern and not from the ground.
+    void buildCavern() {
+        const Cavern& c = course.cavern();
+        if (!c.any()) return;
+        constexpr int round = 14;
+        const double from = c.mouth() + 0.05, to = c.x1 - 0.05;
+        const int along = int((to - from) / 2.2);
+        const auto wide = [&](double x) { return course.trackHalf(x) + c.wall + 1.2; };
+        const auto top = [&](double x, double y) { const double in = std::max(from, std::min(to, x)); return course.bare(in, y) + course.roofOver(in, y); };
+        const auto over = [&](int i, int k, bool snow) {
+            const double t = 2.0 * k / round - 1, edge = i == 0 ? -0.5 - 1.2 * chance(k, 2501) + 1.5 * t * t : i == along ? 0.8 * chance(k, 2502) - 1.2 * t * t : snow ? 0 : 0.9 * (chance(i * 20 + k, 2503) - 0.5);
+            const double x = from + (to - from) * i / along + edge, y = course.trackCentre(x) + t * wide(x);
+            if (snow) return Vec3{x, y, top(x, y) - (x < c.x0 + 38 ? 0.06 : -0.03)};  // under the lid until that has gone
+            const double hang = (k && k < round) ? 1.1 * chance(i * 20 + k, 2504) * chance(i * 20 + k, 2505) + 0.7 * noise(x / 9, y / 5 + 300) : 0;
+            return Vec3{x, y, top(x, y) - c.thick * (i == 0 || i == along ? 0.75 : 1) - 1.5 * std::pow(std::fabs(t), 3) - hang};
+        };
+        const auto floor = [&](double x, double off) { return top(x, course.trackCentre(x) + off) - c.at(x, std::fabs(off) - course.trackHalf(x), off > 0 ? 1 : -1); };
+        for (int i = 0; i < along; ++i) for (int k = 0; k < round; ++k) {
+            const double tone = 0.05 + 0.10 * chance(i * round + k, 2510) + 0.05 * noise(i / 3.0, k / 2.0 + 310);
+            const Vec3 a = over(i, k, false), b = over(i + 1, k, false), d = over(i + 1, k + 1, false), e = over(i, k + 1, false);
+            face(cable, a, b, d, {0, 0, -1}, tone);
+            face(cable, a, d, e, {0, 0, -1}, tone * 1.3);
+            quad(cable, over(i, k, true), over(i + 1, k, true), over(i + 1, k + 1, true), over(i, k + 1, true), {0, 0, 1}, 0.82);
+        }
+        for (int i : {0, along}) for (int k = 0; k < round; ++k) {  // where it has broken off: snow over rock
+            const Vec3 out{i ? 1.0 : -1.0, 0, 0.1}, a = over(i, k, false), b = over(i, k + 1, false), d = over(i, k, true), e = over(i, k + 1, true), m = a + (d - a) * (0.45 + 0.2 * chance(k, 2511 + i)), n = b + (e - b) * (0.45 + 0.2 * chance(k + 1, 2511 + i));
+            const double tone = 0.07 + 0.14 * chance(k, 2512 + i);
+            face(cable, a, b, n, out, tone);
+            face(cable, a, n, m, out, tone * 1.4);
+            quad(cable, m, n, e, d, out, 0.80);
+        }
+        for (int i = 0; i <= along; i += i == 0 || i == along - 1 ? 1 : 2) for (int k = 2; k < round - 1; ++k) {  // icicles, most at both ends
+            const bool end = i == 0 || i == along;
+            for (int j = 0; j < (end ? 3 : 1); ++j) if (chance(i * 60 + k * 3 + j, 2515) < (end ? 0.75 : 0.22)) {
+                const Vec3 at = over(i, k, false) + (over(i, k + 1, false) - over(i, k, false)) * (j / 3.0);
+                bar(cable, at + Vec3{0, 0, 0.08}, at - Vec3{0, 0, 0.25 + (end ? 0.9 : 0.5) * chance(i * 60 + k * 3 + j, 2516)}, 0.07, 0.005, 0.70, 5);
+            }
+        }
+        // The sides. They start a little up the wall, where nobody rides, and lean in with it.
+        constexpr int rows = 4;
+        for (int hand : {-1, 1}) {
+            const auto side = [&](int i, int k) {
+                const double x = from - 14 + (to - from + 44) * i / (along + 26), t = 0.34 + 0.62 * k / rows, rough = 0.5 * (chance(i * 9 + k, 2520 + hand) - 0.3);
+                const double out = course.trackHalf(x) + c.wall * t - rough * (k ? 1 : 0), y = course.trackCentre(x) + hand * out;
+                return Vec3{x, y, floor(x, hand * out) + (k ? 0.25 + 0.4 * chance(i * 9 + k, 2530 + hand) : -0.15)};
+            };
+            for (int i = 0; i < along + 26; ++i) for (int k = 0; k < rows; ++k) {
+                const Vec3 a = side(i, k), b = side(i + 1, k), d = side(i + 1, k + 1), e = side(i, k + 1), in{0, -double(hand), 0.35};
+                if (c.down(a.x) < 2.2) continue;
+                const double tone = 0.05 + 0.13 * chance(i * 9 + k, 2540 + hand);
+                face(cable, a, b, d, in, tone);
+                face(cable, a, d, e, in, tone * 1.35);
+            }
+        }
+        for (const Feature& f : course.features) {  // what it stands on
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, r = (f.x1 - f.x0) / 2, off = y - course.trackCentre(x);
+            if (f.kind != Feature::Boulder || f.drawn || !c.roofed(x)) continue;
+            constexpr int sides = 8, tiers = 6;
+            const double low = floor(x, off) - 0.3, high = top(x, y) - 0.9;
+            const int n = int(x);
+            const auto rim = [&](int i, int k) {
+                const double t = double(k) / tiers, turn = 2 * pi * (i % sides) / sides + 0.25 * chance(n + k, 2550), wideAt = r * (0.92 + 0.9 * std::pow(std::fabs(2 * t - 0.9), 2.4)) * (0.85 + 0.3 * chance(n * 10 + (i % sides) + 90 * k, 2551));
+                return Vec3{x + wideAt * std::cos(turn), y + wideAt * std::sin(turn), low + (high - low) * t};
+            };
+            for (int i = 0; i < sides; ++i) for (int k = 0; k < tiers; ++k) {
+                const Vec3 a = rim(i, k), b = rim(i + 1, k), d = rim(i + 1, k + 1), e = rim(i, k + 1), out = a + d - Vec3{2 * x, 2 * y, a.z + d.z};
+                const double tone = 0.08 + 0.15 * chance(n * 10 + i + 90 * k, 2552);
+                face(cable, a, b, d, out, tone);
+                face(cable, a, d, e, out, tone * 1.3);
             }
         }
     }

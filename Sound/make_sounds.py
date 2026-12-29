@@ -320,6 +320,21 @@ def quakes():
     save('quake', (deep + 0.6 * stone + 0.4 * falls) * sway(n, 6, 0.16), 0.2)
 
 
+def hums():
+    """Something small and warm that rings by itself: a low chord in glass, every note in two halves that beat against each other.
+    Its middle lies where a board on snow is quiet, so it can be faint and still be heard."""
+    n = 12 * RATE
+    t = np.arange(n) / n
+    x = np.zeros(n)
+    for hertz, loud in ((146.8, 0.5), (220.2, 1.0), (293.7, 0.8), (440.3, 0.55), (554.4, 0.22), (880.7, 0.16), (1321.0, 0.05)):
+        turns = round(hertz * 12)
+        for part, more in enumerate((0, 3 + turns % 5)):  # whole turns in the loop, so it joins up
+            swell = 1 + 0.35 * np.sin(2 * np.pi * ((1 + (turns + part) % 3) * t + rng.uniform()))
+            x += loud * swell * np.sin(2 * np.pi * ((turns + more) * t + rng.uniform()))
+    x += 0.10 * shaped(n, band(900, 2600, 2)) * sway(n, 5, 0.5) * np.std(x)  # a little breath
+    save('hum', x, 0.13)
+
+
 # Each set has its own beginning, so that adding a sound does not change the ones before it.
 loops(); hits()
 rng = np.random.default_rng(11)
@@ -344,3 +359,5 @@ rng = np.random.default_rng(41)
 letters()
 rng = np.random.default_rng(43)
 snapped()
+rng = np.random.default_rng(47)
+hums()
