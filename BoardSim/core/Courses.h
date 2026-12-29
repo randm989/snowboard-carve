@@ -96,7 +96,7 @@ inline constexpr Level levels[] = {
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
-    {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Blue, true},
+    {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
 // ride them. To bring one back, move its line up into the list, and see test_mountain for how many runs the game may have.

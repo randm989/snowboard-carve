@@ -191,7 +191,7 @@ inline Mission lostWalt() {
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
-    m.key = "good-riddance"; m.title = "Good Riddance"; m.kind = "Outrun it"; m.rating = Rating::Blue;
+    m.key = "good-riddance"; m.title = "Good Riddance"; m.kind = "Outrun it"; m.rating = Rating::Black;
     m.who = "Rook, at the edge of the trees";
     m.before = "I'm done with this thing. I throw it, we ride, and nobody ever talks about it again.";
     m.goal = "Stay ahead of the avalanche.";

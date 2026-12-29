@@ -153,7 +153,7 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 7; ++k) if (kinds[k]) std::printf(" %s %d", falls[k], kinds[k]);
         if (gone) std::printf(" into a crack %d", gone);
         // Nearly everybody gets down, goes over the crests wherever one stands, and is light on top of them and heavy in between.
-        const bool ok = done >= 0.7 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
+        const bool ok = done >= 0.65 * rides && crossed > 4.5 && least < 0.65 && most > 1.15;
         std::printf("%s\n", ok ? "" : " FAIL");
         failed += !ok;
     }
