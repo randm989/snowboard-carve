@@ -144,8 +144,9 @@ struct Snap {
     double high = 2.2;     // m from the snow to where the trunk gives way
 };
 // A field of moguls: rounded bumps in rows, each row set between those above it, with the way down winding between them.
-// `along` and `across` are from one bump to the next in its row and column, `height` from trough to top.
-struct Moguls { double x0, x1, y0, y1, along = 7, across = 4.2, height = 0.6; };
+// `across` is from one bump to the next in its row, `along` to the next one straight below it, which is two rows down. `height` is
+// from trough to top.
+struct Moguls { double x0, x1, y0, y1, along = 8, across = 4.4, height = 0.45; };
 // A spine: one rib of deep snow down a steep face. It comes up out of the slope, is narrow at first and broader lower down, and
 // sinks back into it. Its two sides may be of different width, so that one is steeper. Where two meet they grow together, so
 // one that starts on another's crest and leans away splits it. A short one is a lump, as over a rock that is snowed in.

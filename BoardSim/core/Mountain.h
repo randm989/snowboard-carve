@@ -351,6 +351,10 @@ public:
     // Where groomed runs part or meet: wide and nearly level, with something tall beside it to meet at. Worked out from the runs on loading.
     struct Junction { double x, y, fx, fy, wide; };  // its middle, straight down the run there, and how far it is groomed around that
     std::vector<Junction> junctions;
+    // The blank sign at each of them: where the words over it float, and the groomed runs that lead on, from left to right.
+    struct Onward { int trail; double fx, fy; };  // and which way it goes from there
+    struct Guide { double x, y, z; std::vector<Onward> runs; };
+    std::vector<Guide> guides;
     SnowShapes shapes;           // what the last snowfall and the wind left
 
     // The bare mountain: no trails, no trees, no wear. plan() or load() adds those.

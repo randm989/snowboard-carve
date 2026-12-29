@@ -121,7 +121,7 @@ Only `format`, `name` and `length` have to be there. Numbers in brackets are wha
 |---|---|
 | `rollers` | Waves across the whole run: `[{"x": 200, "count": 3, "spacing": 14, "height": 0.6}]`. `height` at most an eighth of `spacing` |
 | `mounds` | One smooth lump, or a hollow with a `height` below 0: `[{"x": 200, "off": 0, "length": 14, "width": 9, "height": 0.8}]` |
-| `moguls` | `[{"from": 200, "to": 300, "left": -8, "right": 8, "along": 7, "across": 4.2, "height": 0.6}]` (`height` 0.1 to 1.2) |
+| `moguls` | Bumps in rows, each row half a bump to the side of the one above: `[{"from": 200, "to": 300, "left": -8, "right": 8, "along": 8, "across": 4.4, "height": 0.45}]`. `across` is to the next bump in the row, `along` to the next one straight below, two rows down. `height` 0.1 to 1.2, and over 0.5 is hard on a steep slope |
 | `spines` | Sharp ridges running downhill: `[{"from": 200, "to": 320, "off": -6, "height": 2, "left": 8, "right": 8, "lean": 0, "bow": 0, "luck": 0}]`. `left` and `right` are how wide each side is, `lean` how far it runs across per metre down (-0.5 to 0.5) |
 | `cliffs` | A step to drop off: `[{"x": 300, "left": -10, "right": 6, "height": 1.2, "runUp": 13}]` (`height` 0.3 to 4). Leave a way round for the careful, at least 6 m wide, and don't let an edge of the cliff end in the middle of the run, where everybody rides: its sides are solid |
 | `drops` | An open edge beside the run: `[{"from": 300, "to": 500, "side": "right", "off": 2.5, "depth": 40}]`. `off` is metres beyond the run's edge. It's at its deepest from `fullFrom` to `fullTo`. `face` (3 to 80) is how many metres across it takes to go down. Whoever goes over one deeper than 6 m is put back on the run; `"lost": true` or `false` says so yourself |

@@ -1,5 +1,5 @@
 // Riding moguls: a field of them to learn on, trees standing among smaller ones, then a steeper field with bigger bumps.
-// They are 3.5 to 4 m apart on 27 to 32 degrees. The lift runs straight over both fields, as over the bump runs it is most fun to be
+// They are about 4 m apart on 27 to 32 degrees, each row half a bump to the side of the one above it. The lift runs straight over both fields, as over the bump runs it is most fun to be
 // watched on, and its towers stand among the bumps.
 #pragma once
 #include "../Layout.h"
@@ -18,7 +18,7 @@ inline Layout knuckles() {
     l.snow = mix(surfaces::groomed, surfaces::medium, 0.35);
     l.besides = 1;
     l.beside = surfaces::medium;
-    l.moguls = {{66, 226, -13, 15, 7.0, 4.0, 0.6}, {282, 400, -14, 14, 7.5, 4.2, 0.45}, {462, 586, -15, 15, 7.0, 4.0, 0.8}};
+    l.moguls = {{66, 226, -13, 15, 8.0, 4.4, 0.42}, {282, 400, -14, 14, 8.5, 4.6, 0.34}, {462, 586, -15, 15, 8.0, 4.4, 0.52}};
     for (auto [x, y] : {std::pair{288.0, -2.0}, {296, 13}, {304, -8.5}, {318, 3}, {328, -11.5}, {336, 9}, {349, -1.5}, {358, 12.5}, {366, -7}, {379, 4.5}, {388, -11}, {396, 7}}) l.tree(x, y);
     l.boulder(176, 13.5, 1.2); l.boulder(240, -9, 1.1); l.boulder(508, -13, 1.3); l.boulder(552, 11.5, 1.1);
     // One rock pokes out of each field.
