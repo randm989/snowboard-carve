@@ -589,6 +589,8 @@ It keeps close to whoever it is after: faster while it is far off, slower when i
 
 An outing can also be one that has to be ridden well: with `deadly` a hole across the run that isn't cleared (`Charge` with `across` above 1), or a fall while the land stands on end, starts it over. `over`, `overAt` and `overTo` put some of the group on the land overhead of a fold. With `loops` it ends at the top again, above tracks that stop there. `tests/test_valley.cpp` rides all of it.
 
+`Mission::omens` puts odd things on an outing: `easy-money` on the run Easy Street, also only ridden there. `trips` says where the snow swells up under one of the cast, and it takes whoever of them the player can see. With `glows`, or any trips, a light on player 1 comes on at least 3 s before everything in the level that changes, and `lightUp` in `Missions.h` finds those in the `Layout` by itself. `grabs` slows time over the level's first gap until the player has hold of the board. `tests/test_omens.cpp` rides it at six paces.
+
 ## Scenes
 
 Missions can have people talking before, during and after, in text boxes with their faces, while a camera shows the hill. Each is a text file in `data/scenes`, and its `README.md` says how to write one. `core/Scenes.h` reads and plays them and says what the camera sees, and `core/GameUi.h` draws the boxes, so the page and Unreal show the same. A host reads the files at the start (`SceneBook::readCast`, then `read` for each), passes its camera through `Menu::through`, and plays the letter sound when `blip` says so. While a scene hands over to the ride, a host multiplies what the player does by `reins` and the time it steps the ride by `pace`. Lines that `Sound/make_voices.py` has recorded are heard: it leaves their lengths and mouths in `data/private/spoken.txt`, which a host gives to `SceneBook::readSpoken`, and then plays `voiceClip` whenever `voiceSerial` changes. The words keep up with the voice, and nobody else on the hill starts talking meanwhile. A line whose words, mood or speaker changed has no recording until that script is run again, and is only written, with the letter sound. `tests/test_scenes.cpp` checks every file there.
@@ -603,6 +605,7 @@ Missions can have people talking before, during and after, in text boxes with th
 - Steepness is what throws people, not depth: 5.5 m from middle to rim takes 0.65 m of depth, and 0.8 m in the same width stops scripted experts.
 - A path whose walls both reach 180 degrees has a roof between them, in the ride and in the picture. Under the hill the camera takes no notice of what stands on it, and in the air it looks at where the rider will land.
 - After the tunnel, the drop from its lip to the hill decides whether anybody can land. 3.7 m works, and the 5.6 m of the first version broke everybody. So for a steeper lip (20 degrees up) the tunnel dives deeper first.
+- `Layout::cavern` is a hollow under the run, with a charge whose `lid` is its roof at the way in. Holes spread over the lid, then it falls in while the first rider is still 46 m away and the player 76 m. A brow just above it lets the player see that. What stands in there (`Boulder` with `drawn` false, `Scenery::buildCavern`) wants a clear way past.
 
 `tests/test_blasts.cpp` checks all of that and sends scripted riders through the craters, round them, and through the tunnel.
 
