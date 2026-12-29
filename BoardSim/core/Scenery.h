@@ -107,6 +107,19 @@ public:
     // A chair with few corners, for those far off.
     static Shape farChair() { return chair(); }
 
+    // Every kind of Sight again for those far off, by the same code as the near ones, but without what is too small to show from there.
+    // Empty where that saves little, and then the near one serves for both. So a new kind needs nothing of its own.
+    static constexpr double farSight = 130;  // m from the eye, from where on these do
+    static std::vector<Shape> farSights() {
+        std::vector<Shape> near_(Sight::KindCount), far_(Sight::KindCount);
+        sightShapes(near_.data());
+        plain() = true;
+        sightShapes(far_.data());
+        plain() = false;
+        for (int k = 0; k < Sight::KindCount; ++k) if (!given()[int(Seen) + k].vertices.empty() || far_[k].indices.size() > 0.7 * near_[k].indices.size()) far_[k] = Shape();
+        return far_;
+    }
+
     explicit Scenery(const Course& c) : hillSide(c.halfWidth + 17), reach(hillSide + 260), course(c) {
         const Daylight& day = daylights[lightFor(c.id)];
         for (int side : {0, 1}) shaded_[side] = (side ? 1 : -1) * day.bearing > 0 ? std::tan(day.elevation / 57.3) / std::sin(std::fabs(day.bearing) / 57.3) : 10;
@@ -122,7 +135,7 @@ public:
         shapes[ShrubBare] = shrub(9, 0.9, 1);
         shapes[ShrubTuft] = shrub(16, 0.45, 2);
         placeShapes();
-        sightShapes();
+        sightShapes(shapes + int(Seen));
         Mountain::eachArea([this](const auto& area) { area.template things<Scenery>(shapes + int(Own) - int(Thing::Own)); });  // so that its own numbers fit
         for (int i = 0; i < KindCount; ++i) if (!given()[i].vertices.empty()) shapes[i] = given()[i];
         if (c.mountain) {  // it has its own ground and forest, and needs only the light and what stands at its places
@@ -379,8 +392,16 @@ public:
         face(s, a, b, c, out, tone);
         face(s, a, c, d, out, tone);
     }
+    // While this is set, what follows leaves out small pieces and makes round ones with fewer sides. See farSights.
+    static bool& plain() { thread_local bool is = false; return is; }
     // A bar from a to b with `sides` flat sides, thinning from r0 to r1.
     static void bar(Shape& s, const Vec3& a, const Vec3& b, double r0, double r1, double tone, int sides = 4) {
+        const double thick = std::max(r0, r1);
+        const bool thin = plain() && thick < 0.15;
+        if (plain()) {
+            if (thick < 0.02 || (thick < 0.25 && length(b - a) < 0.35)) return;
+            sides = std::min(sides, thin ? 3 : thick < 1 ? 5 : 8);
+        }
         const Vec3 along = (b - a) * (1 / length(b - a));
         Vec3 u = cross(along, std::fabs(along.z) > 0.8 ? Vec3{1, 0, 0} : Vec3{0, 0, 1});
         u = u * (1 / length(u));
@@ -389,7 +410,7 @@ public:
         for (int i = 0; i < sides; ++i) {
             const Vec3 p = rim(a, r0, i), q = rim(a, r0, i + 1), P = rim(b, r1, i), Q = rim(b, r1, i + 1);
             quad(s, p, q, Q, P, p + q - a * 2, tone);
-            face(s, b, P, Q, along, tone);
+            if (!thin) face(s, b, P, Q, along, tone);
         }
     }
 
@@ -645,6 +666,11 @@ public:
     }
     // A box between two corners, each side a little different so that its edges read.
     static void box(Shape& s, const Vec3& a, const Vec3& b, double tone, double top) {
+        if (plain()) {
+            double size[] = {std::fabs(b.x - a.x), std::fabs(b.y - a.y), std::fabs(b.z - a.z)};
+            std::sort(size, size + 3);
+            if (size[2] < 0.5 || (size[1] < 0.31 && size[2] < 4)) return;
+        }
         const auto at = [&](int i) { return Vec3{i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z}; };
         quad(s, at(4), at(5), at(7), at(6), {0, 0, 1}, top);
         quad(s, at(0), at(2), at(6), at(4), {-1, 0, 0}, tone);
@@ -654,7 +680,11 @@ public:
     }
     // A lump with n sides, r wide and squashed to `tall`.
     static void ball(Shape& s, const Vec3& at, double r, double tall, double tone, int n = 8) {
-        const int rows = 5;
+        if (plain()) {
+            if (std::max(r, tall) < 0.25) return;
+            n = std::min(n, 5);
+        }
+        const int rows = plain() ? 3 : 5;
         const auto p = [&](int i, int j) { const double a = i * pi / rows, t = j * 2 * pi / n; return at + Vec3{r * std::sin(a) * std::cos(t), r * std::sin(a) * std::sin(t), tall * std::cos(a)}; };
         for (int i = 0; i < rows; ++i) for (int j = 0; j < n; ++j) quad(s, p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j) + p(i + 1, j + 1) - at * 2, tone);
     }
@@ -774,8 +804,8 @@ public:
         placeFarShapes();
     }
     // What stands or flies beside the runs, see Sight. Looking along x, with its foot at 0.
-    void sightShapes() {
-        const auto of = [this](Sight::Kind k) -> Shape& { return shapes[Seen + k]; };
+    static void sightShapes(Shape* all) {
+        const auto of = [all](Sight::Kind k) -> Shape& { return all[k]; };
         const auto turn = [](double r, double t, double z) { return Vec3{r * std::cos(t), r * std::sin(t), z}; };
 
         // A hot-air balloon, in broad stripes.
@@ -1008,7 +1038,8 @@ public:
             bar(goat, {-0.46, 0.15 * y, 0.70}, {-0.22, 0.11 * y, -0.08}, 0.11, 0.045, 0.10, 4);
             bar(goat, {0.58, 0.10 * y, 1.36}, {0.44, 0.22 * y, 1.33}, 0.04, 0.02, 0.15, 4);
             const Vec3 horn[] = {{0.62, 0.05 * y, 1.40}, {0.58, 0.10 * y, 1.66}, {0.42, 0.17 * y, 1.86}, {0.18, 0.24 * y, 1.90}, {-0.02, 0.28 * y, 1.78}};
-            for (int k = 0; k < 4; ++k) bar(goat, horn[k], horn[k + 1], 0.075 - 0.015 * k, 0.06 - 0.015 * k, 0.05, 5);
+            const int by = plain() ? 2 : 1;  // from far off in two pieces, as shorter ones are left out
+            for (int k = 0; k < 4; k += by) bar(goat, horn[k], horn[k + by], 0.075 - 0.015 * k, 0.06 - 0.015 * (k + by - 1), 0.05, 5);
         }
 
         // A mill whose wheel has frozen fast, looking along x over the river.
@@ -1081,6 +1112,72 @@ public:
         ball(sled, {-0.6, 0, 0.42}, 0.36, 0.5, 0.92, 7);
         ball(sled, {0.7, 0.45, -0.05}, 0.5, 0.4, 0.92, 7);
 
+        // A street lamp: a fluted post with a crook at the top that holds its lantern out along -y. Snow on all that can hold it.
+        Shape& lamp = of(Sight::Lamp);
+        bar(lamp, {0, 0, -0.6}, {0, 0, 0.55}, 0.21, 0.19, 0.08, 8);
+        bar(lamp, {0, 0, 0.55}, {0, 0, 0.72}, 0.19, 0.09, 0.08, 8);
+        bar(lamp, {0, 0, 0.72}, {0, 0, 4.5}, 0.08, 0.06, 0.08, 6);
+        const int bends = plain() ? 3 : 6;
+        const auto crook = [bends](int i) { const double t = pi * i / bends; return Vec3{0, -0.55 + 0.55 * std::cos(t), 4.5 + 0.62 * std::sin(t)}; };
+        for (int i = 0; i < bends; ++i) bar(lamp, crook(i), crook(i + 1), 0.05, 0.05, 0.08, 5);
+        bar(lamp, {0, -1.1, 4.5}, {0, -1.1, 4.32}, 0.08, 0.30, 0.08, 8);
+        bar(lamp, {0, -1.1, 4.32}, {0, -1.1, 3.86}, 0.24, 0.13, 0.97, 8);
+        ball(lamp, {0, -1.1, 4.46}, 0.24, 0.14, 0.95, 6);
+        ball(lamp, {0, -0.45, 5.14}, 0.26, 0.09, 0.95, 6);
+        ball(lamp, {0.1, 0, -0.1}, 0.7, 0.34, 0.92, 7);
+
+        // Traffic lights on a wire right across the run, with nothing to stop for but what comes after them. High enough for anybody.
+        Shape& signal = of(Sight::Signal);
+        const auto wire = [](double y) { return 7.4 + 1.1 * (y / 14.5) * (y / 14.5); };
+        for (double y : {-14.5, 14.5}) { bar(signal, {0, y, -4.0}, {0, y, 9.0}, 0.17, 0.12, 0.10, 6); ball(signal, {0, y, 9.0}, 0.18, 0.14, 0.92, 5); }
+        for (int i = 0; i < 10; ++i) { const double a = -14.5 + 2.9 * i, b = a + 2.9; bar(signal, {0, a, wire(a)}, {0, b, wire(b)}, 0.035, 0.035, 0.06, 3); }
+        for (double y : {-4.4, 0.0, 4.4}) {
+            const double top = wire(y) - 0.12;
+            box(signal, {-0.2, y - 0.24, top - 1.35}, {0.2, y + 0.24, top}, 0.10, 0.95);
+            for (int k = 0; k < 3; ++k) for (double way : {-1.0, 1.0}) {
+                const Vec3 at{0.2 * way, y, top - 0.25 - 0.42 * k};
+                bar(signal, at, at + Vec3{0.05 * way, 0, 0}, 0.16, 0.16, k == 0 ? 0.62 : k == 1 ? 0.95 : 0.35, 8);
+                slab(signal, at + Vec3{0, -0.18, 0.17}, at + Vec3{0, 0.18, 0.17}, at + Vec3{0.24 * way, 0.18, 0.14}, at + Vec3{0.24 * way, -0.18, 0.14}, 0.06, 0.8);
+            }
+        }
+
+        // A car that has stood at the kerb all winter: in to its axles, and a hand of snow on every flat part of it.
+        Shape& cab = of(Sight::Cab);
+        box(cab, {-2.25, -0.9, 0.12}, {2.25, 0.9, 0.82}, 0.42, 0.95);
+        for (double y : {-0.91, 0.91}) for (int i = 0; i < 9; ++i) box(cab, {-1.0 + 0.24 * i, y - 0.01, i % 2 ? 0.55 : 0.67}, {-0.76 + 0.24 * i, y + 0.01, i % 2 ? 0.67 : 0.79}, 0.06, 0.06);  // checks down its side
+        {
+            const Vec3 low[] = {{-1.35, -0.84, 0.82}, {0.95, -0.84, 0.82}, {0.95, 0.84, 0.82}, {-1.35, 0.84, 0.82}}, high[] = {{-0.95, -0.68, 1.42}, {0.4, -0.68, 1.42}, {0.4, 0.68, 1.42}, {-0.95, 0.68, 1.42}}, out[] = {{0, -1, 0.2}, {1, 0, 0.6}, {0, 1, 0.2}, {-1, 0, 0.5}};
+            for (int k = 0; k < 4; ++k) quad(cab, low[k], low[(k + 1) % 4], high[(k + 1) % 4], high[k], out[k], 0.07);
+        }
+        box(cab, {-1.0, -0.72, 1.42}, {0.45, 0.72, 1.62}, 0.95, 0.95);
+        box(cab, {-0.45, -0.34, 1.62}, {-0.2, 0.34, 1.86}, 0.75, 0.95);  // the sign on its roof
+        for (double x : {-1.4, 1.4}) for (double y : {-0.84, 0.84}) bar(cab, {x, y - 0.1, 0.28}, {x, y + 0.1, 0.28}, 0.35, 0.35, 0.04, 8);
+        for (double y : {-0.6, 0.6}) { box(cab, {2.25, y - 0.17, 0.5}, {2.29, y + 0.17, 0.7}, 0.85, 0.85); box(cab, {-2.29, y - 0.17, 0.5}, {-2.25, y + 0.17, 0.7}, 0.2, 0.2); }
+        for (int k = 0; k < 6; ++k) ball(cab, {-2.3 + 0.92 * k, k % 2 ? 1.0 : -1.0, -0.08}, 0.75, 0.36 + 0.2 * chance(k, 2700), 0.92, 6);
+
+        // A row house with nobody in it, its front along x and looking along -y. It stands on a deep footing, so that a row of them can
+        // step down the hill.
+        Shape& house = of(Sight::House);
+        box(house, {-3.95, 0, -4.5}, {3.95, 9, 9.6}, 0.34, 0.92);
+        box(house, {-4.0, -0.35, 9.0}, {4.0, 0.3, 9.7}, 0.22, 0.95);  // the cornice, and teeth under it
+        for (int i = 0; i < 10; ++i) box(house, {-3.7 + 0.8 * i, -0.28, 8.7}, {-3.5 + 0.8 * i, 0, 9.0}, 0.2, 0.2);
+        for (double z : {3.3, 6.2}) box(house, {-3.98, -0.1, z}, {3.98, 0.05, z + 0.16}, 0.5, 0.95);
+        for (int floor = 0; floor < 3; ++floor) for (int i = 0; i < 3; ++i) {
+            if (floor == 0 && i == 2) continue;  // the door
+            const double x = -2.5 + 2.5 * i, z = 1.3 + 2.75 * floor;
+            const bool boarded = (floor * 3 + i) % 4 == 1;
+            box(house, {x - 0.62, -0.05, z}, {x + 0.62, 0.02, z + 1.65}, boarded ? 0.24 : 0.05, 0.05);
+            if (boarded) for (int k = 0; k < 4; ++k) box(house, {x - 0.7, -0.10, z + 0.08 + 0.4 * k}, {x + 0.7, -0.05, z + 0.38 + 0.4 * k}, 0.55, 0.8);
+            else { box(house, {x - 0.03, -0.09, z}, {x + 0.03, -0.05, z + 1.65}, 0.75, 0.75); box(house, {x - 0.62, -0.09, z + 0.8}, {x + 0.62, -0.05, z + 0.86}, 0.75, 0.75); }
+            box(house, {x - 0.8, -0.24, z - 0.16}, {x + 0.8, 0, z}, 0.5, 0.97);
+            box(house, {x - 0.8, -0.18, z + 1.65}, {x + 0.8, 0, z + 1.9}, 0.5, 0.97);
+        }
+        box(house, {1.9, -0.06, 1.0}, {3.1, 0.02, 3.0}, 0.06, 0.06);  // the door, and steps up to it
+        box(house, {1.7, -0.5, 3.0}, {3.3, 0, 3.2}, 0.3, 0.97);
+        for (int k = 0; k < 4; ++k) box(house, {1.7, -0.35 * (k + 1), -4.5}, {3.3, -0.35 * k, 1.0 - 0.25 * k}, 0.42, 0.95);
+        for (double x : {1.75, 3.25}) { bar(house, {x, -1.4, 0.1}, {x, -1.4, 1.15}, 0.035, 0.035, 0.05, 4); bar(house, {x, -1.4, 1.15}, {x, -0.05, 1.95}, 0.035, 0.035, 0.05, 4); }
+        box(house, {-3.0, 4.0, 9.5}, {-1.9, 5.0, 11.3}, 0.28, 0.95);  // a chimney
+
         // A channel buoy, as it floats: a drum, a cage on it, and a lamp. Its foot is under the snow.
         Shape& buoy = of(Sight::Buoy);
         bar(buoy, {0, 0, -0.5}, {0, 0, 0.75}, 0.85, 0.95, 0.10, 10);
@@ -1126,6 +1223,7 @@ public:
     static Shape& givenBurnt() { static Shape one; return one; }
     // A flat piece seen from both sides.
     static void slab(Shape& s, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d, double tone, double other) {
+        if (plain() && std::max(length(c - a), length(d - b)) < 0.5) return;
         const Vec3 n = cross(c - a, d - b);  // from corner to corner, so that a point where two of them meet has one too
         quad(s, a, b, c, d, n, tone);
         quad(s, a, b, c, d, n * -1, other);
