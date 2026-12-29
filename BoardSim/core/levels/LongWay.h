@@ -128,6 +128,7 @@ inline Layout longWay() {
     l.arch(Sight::Bent, 2105, 0, 1.3);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
     l.breakUp(50, l.length - 75, 66, 8, {});
+    for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end
     return l;
 }
 
