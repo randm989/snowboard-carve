@@ -1131,7 +1131,7 @@ private:
         }
         for (gunWait_ += 70 * dt; gunWait_ >= 1; gunWait_ -= 1) for (const Sight* g : on) if (g) {
             const double y = course.acrossAt(*g), c = std::cos(g->yaw), d = std::sin(g->yaw);
-            const Vec3 mouth{g->x + 0.9 * c, y + 0.9 * d, ground(g->x, y) + 3.05};
+            const Vec3 mouth{g->x + 1.18 * g->scale * c, y + 1.18 * g->scale * d, ground(g->x, y) + 3.9 * g->scale};
             const double out = random(0.2, 9);  // it is a long cloud already, wherever the rider comes upon it
             snow.sift(mouth + Vec3{c * out + random(-0.1, 0.1) * out, d * out + random(-0.1, 0.1) * out, (0.36 - 0.02 * out) * out + random(-0.09, 0.09) * out}, Vec3{c, d, 0.25} * random(5, 11) + Vec3{random(-1, 1), random(-1, 1), random(-0.5, 0.8)}, random(1.5e-5, 9e-5));
         }
