@@ -59,6 +59,12 @@ public:
         draw(lines_.back());
     }
 
+    // Whether something is inside a tunnel. Rock and snow lie between it and the hill then, however near that is.
+    bool inside(const Spot& on) const {
+        if (on.path < 0 || on.high < -0.2) return false;
+        const Path& p = lines_[size_t(on.path)].p;
+        return std::min(p.left(on.along), p.right(on.along)) > 60 && on.high < 2 * p.radius(on.along);
+    }
     // Where the ride is, for the parts of a loop that pass through each other. Off the snow, all of it is solid.
     void follow(const Spot& on) const { riding_ = on.high < 0.3 ? on.path : -1; ridingAt_ = on.along; }
     // Whether a gate stands open: not drawn, as the rider goes through it and it would come between them and the eye.

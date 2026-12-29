@@ -311,7 +311,8 @@ public:
         const Paths::Spot spot = paths.nearest(at);
         if (spot.path < 0) return on;
         const double over = dot(at - on.point, on.normal);
-        if (over < spot.high && over > -Paths::behind && !dug(at.x, at.y)) return on;
+        // A cliff's face is near in a straight line and yet far overhead or underfoot. Riders high on a tunnel's wall ran into the one it comes out of.
+        if (over < spot.high && over > -Paths::behind && !paths.inside(spot) && !dug(at.x, at.y)) return on;
         return {spot.normal, spot.point, paths.surface(spot), 0, true};
     }
     // Whether something is over the snow on top of a short tunnel (Bits.h) and not in it. The hill itself has only the tunnel's floor there.
