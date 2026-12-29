@@ -264,6 +264,7 @@ int main() {
             for (const Trail& o : m.cuts) here = here || std::hypot(o.points.back().x - p.x, o.points.back().y - p.y) < 25;
             for (const Solid& e : m.solids) here = here || std::hypot(e.x - p.x, e.y - p.y) < 16;  // on the run
             for (const Place& e : m.places) here = here || std::hypot(e.x - p.x, e.y - p.y) < 45;
+            for (const Mountain::Junction& j : m.junctions) here = here || std::hypot(j.x - p.x, j.y - p.y) < j.wide;  // runs come together, people stop, and a landmark stands there
             if (!here) continue;
             if (double(i) - last > longest) { longest = double(i) - last; from = last; }
             last = double(i);

@@ -13,6 +13,8 @@ public:
     }
 
     void make() {
+        cornice();
+        junctions();
         crossedSkis();
         frozenCreek();
         oldOne();
@@ -96,9 +98,65 @@ public:
         block(s, 0.85 * scale, 0.75 * scale, m_.bare(s.x, s.y) + 1.4 * scale);
     }
 
+    // The edge of the peak that the wind has built out over its face, ice on its top, and the rocks that stick out of its rib.
+    void cornice() {
+        if (std::none_of(m_.trails.begin(), m_.trails.end(), [](const Trail& t) { return t.name == peak::name; })) return;
+        const Spot top{peak::xAt(0, 0), peak::yAt(0, 0), peak::c, peak::c, true};
+        cut(top, 190, [&](double u, double v, double z) {
+            const double ribs = 0.07 * std::sin((v + 0.35 * u) * 1.1 + 2 * grow::noise(u / 14, v / 9, 201)) * peak::ease((u + 10) / 15) * (1 - peak::ease((u - 100) / 12));  // what the wind carves into hard snow
+            return z + peak::cornice(u, v) + ribs * peak::ease((peak::half(u) - std::fabs(v)) / 6);
+        }, [&](double u, double v) {
+            if (u > peak::edge(v) - 2) return 0.0;
+            return 0.5 * peak::scoured(u, v) * grow::ease((grow::noise(u / 21, v / 10, 202) - 0.02) / 0.22);
+        });
+        put(Thing::Cairn, shift(top, 1, -8), 0.4, 1.9);
+        block(shift(top, 1, -8), 0.7, 0.7, m_.bare(peak::xAt(1, -8), peak::yAt(1, -8)) + 2.4);
+        for (auto [u, v, size] : {std::array{34.0, 12.5, 1.0}, {52, -14, 1.3}, {88, -26, 1.6}, {93, -21, 1.0}, {190, -60, 1.7}, {212, -30, 1.2}, {238, -47, 1.9}, {262, -36, 1.3}, {292, -47, 1.4}, {300, 4.6, 1.1}, {452, 48, 1.6}, {463, 75, 1.3}, {338, -44, 1.6}, {346, 27.8, 1.5}, {348, 31, 2.1}, {345, 34.4, 1.7}, {350, 38, 1.5}, {366, 45, 1.8}, {352, -13, 1.7}, {356, -9.6, 1.3}, {353, -6.2, 2.0}, {357, -2.6, 1.5}, {354, 0.6, 1.9}, {358, 3.6, 1.3}, {355, 6.4, 1.6}, {540, -14, 1.6}, {552, 17, 1.4}, {452, -46, 1.5}})
+            boulder({peak::xAt(u, v), peak::yAt(u, v), peak::c, peak::c, true}, u, size);
+        // Rock breaks through its flanks, where nobody rides, in ribs that run down the hill. From the bowl that is what makes it a horn.
+        for (int side : {-1, 1}) for (int rib = 0; rib < 6; ++rib) for (int k = 0; k < 4; ++k) {
+            const int n = rib * 4 + k + (side > 0 ? 40 : 0);
+            const double u = -14 + 62 * rib + 9 * k + 14 * grow::chance(n, 1, 203), v = side * (peak::half(u) + 13 + 13 * k + 5 * grow::chance(n, 2, 203));
+            boulder({peak::xAt(u, v), peak::yAt(u, v), peak::c, peak::c, true}, 6.28 * grow::chance(n, 3, 203), 2.2 + 2.6 * grow::chance(n, 4, 203));
+        }
+    }
+
+    // Where groomed runs part or meet, the hill eases off and lies level across, so that people can stop, look and choose. It rolls away below.
+    void junctions() {
+        static constexpr Thing::Kind marks[] = {Thing::MapBoard, Thing::Clock, Thing::StoneMan, Thing::BigBoard, Thing::Mast};
+        for (size_t n = 0; n < m_.junctions.size(); ++n) {
+            const Mountain::Junction& q = m_.junctions[n];
+            const Spot s = downhill({q.x, q.y, q.fx, q.fy, true});
+            const double z0 = m_.bare(q.x, q.y), wide = q.wide + 12;
+            if (q.x < Mountain::shelf - 100) cut(s, 2.4 * wide, [&](double u, double v, double z) {
+                return z + 0.75 * (z0 - 0.085 * u - z) * (1 - grow::ease((std::hypot(u, v) - 0.55 * wide) / (1.8 * wide)));
+            });
+            // The landmark stands off the snow people ride on, where whoever comes down sees it first: ahead of them, to one side.
+            Spot best;
+            double least = 1e9;
+            for (double u = -10; u <= 90; u += 3) for (double v = -80; v <= 80; v += 3) {
+                const Spot at = shift({q.x, q.y, q.fx, q.fy, true}, u, v);
+                if (m_.groomed(at.x, at.y) > 0.01 || m_.nearest(at.x, at.y, 14).trail >= 0 || m_.solidAt(at.x, at.y)) continue;
+                bool lift = false;
+                if (q.x > 2700 || q.y > 1000) lift = v > 0;  // the lifts run along the right
+                const double far = std::hypot(u, v) + 0.7 * std::fabs(v) + (lift ? 200 : 0);
+                if (far < least) { least = far; best = at; }
+            }
+            if (least > 190) continue;
+            best = shift(best, 2.5, 0);
+            const double a = std::atan2(best.y - (q.y - 45 * q.fy), best.x - (q.x - 45 * q.fx));  // faces whoever comes down
+            best.fx = std::cos(a); best.fy = std::sin(a);
+            open(best, 9);
+            for (double t = 0; t < 1; t += 0.12) open({q.x + (best.x - q.x) * t, q.y + (best.y - q.y) * t}, 6);
+            put(marks[n % 5], best, 0, std::array{1.35, 1.2, 1.7, 1.3, 1.5}[n % 5], 0.1);  // bigger than life, to be seen from the run above
+            block(best, 0.5, marks[n % 5] == Thing::MapBoard ? 1.9 : 0.6, m_.bare(best.x, best.y) + 3);
+        }
+    }
+
     // Where two ways part, in the snow between them, with its boards across the hill.
     void signposts() {
         fork("Long Way Home", "East Ridge");
+        fork("Long Way Home", "The Smuggler");
         fork("Slow Sunday", "The Long Quiet");
         fork("Slow Sunday", "Owl Light");
     }
