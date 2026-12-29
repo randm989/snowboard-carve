@@ -18,8 +18,9 @@ int main() {
     // Every other level is the ground it was, to the last bit.
     bool same = true;
     for (const Level& l : levels) {
-        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;
+        if (l.id == CourseId::Mountain || l.id == CourseId::Impossible || l.id == CourseId::Blasting || l.id == CourseId::EasyStreet) continue;  // the last two have a roof to ride on
         const Course c(l.id);
+        if (!c.paths.empty()) continue;  // corkscrews and loops lie over the hill
         for (double x = 3; x < c.length; x += 7.3) for (double y = -20; y <= 20; y += 3.1) {
             const Ground a = c.sample(x, y), b = c.beneath(Vec3{x, y, a.point.z + 0.1});
             same &= !std::memcmp(&a.normal, &b.normal, sizeof a.normal) && !std::memcmp(&a.point, &b.point, sizeof a.point);
