@@ -55,6 +55,7 @@ public:
         if (dt <= 0) return;
         const bool down = s.fall != board::Fall::None;
         if (fallen_ && !down && !rose_) reset();  // put back on their feet somewhere, not got up
+        if (animator.panel.on && !down) reset();  // a scene that holds them still is seen from close by, and they have brushed it off
         fallen_ = down;
         rose_ = s.rising;
         const Vec3 right = cross(s.up, s.heading);
