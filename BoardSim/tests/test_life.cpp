@@ -137,10 +137,10 @@ int main(int count, char** given) {
     // Snowballs start on steep, sunny snow, grow as they roll and leave a trail. Flat and packed ground has none.
     if (only <= 0) {
         int rolled = 0, old = 0, dented = 0; double small = 1, big = 0;
-        for (CourseId id : {CourseId::TopToBottom, CourseId::Gully, CourseId::Mountain}) {
-            Outing o(id); o.ride(id == CourseId::Mountain ? 40 : 10, 9, id == CourseId::Mountain ? 30 : 0);
+        for (CourseId id : {CourseId::TopToBottom, CourseId::Knuckles, CourseId::Mountain}) {
+            Outing o(id); o.ride(id == CourseId::Mountain ? 40 : 10, 9, id == CourseId::Mountain ? 30 : 9);
             for (int k = 0; k < 40; ++k) {
-                if (!o.life.rolling()) { o.life.rollNow(); o.ride(0.05, 0); if (!o.life.rolling()) { o.ride(0.5, 8, id == CourseId::Mountain ? 30 : 0); continue; } ++rolled; }
+                if (!o.life.rolling()) { o.life.rollNow(); o.ride(0.05, 0); if (!o.life.rolling()) { o.ride(0.5, 8, id == CourseId::Mountain ? 30 : 9); continue; } ++rolled; }
                 const Vec3 a = o.life.rollPlace(); small = std::min(small, o.life.rollSize()); o.ride(1.5, 0); big = std::max(big, o.life.rollSize());
                 double low = 0; for (double x = -0.5; x < 1; x += 0.04) for (double y = -0.5; y < 0.5; y += 0.04) low = std::min(low, o.snow->heightAt(a.x + x, a.y + y)); dented += low < -0.004;
             }

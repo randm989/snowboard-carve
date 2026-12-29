@@ -142,7 +142,7 @@ int main(int argc, char** argv) {
         // A mission is only data, so one that asks for several things at once needs no code: soup, against a clock, ahead of a
         // rival, with somebody on the way who must not get out of sight.
         Mission m;
-        m.key = "mixed"; m.title = "Mixed"; m.course = CourseId::Gully;
+        m.key = "mixed"; m.title = "Mixed"; m.course = CourseId::CatTrack;
         m.falls = 0; m.fragile = "tea"; m.seconds = 70; m.fine = 40; m.first = true;
         m.cast = {{"A", Cast::Rides, {2, 3}, 0.7, 6, 0, 1}, {"B", Cast::Leads, {16}, 0.8, 6, 1, 2}};
         m.tie = {0, 80, 0, 6};
