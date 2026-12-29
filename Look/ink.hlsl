@@ -122,7 +122,7 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	if (gone > 0.0)
 	{
 		float2 far_ = SkyInk(TEXARGS, dir, toSun, mist, wash, seconds, turned, fall);
-		far_.x *= 1.0 - 0.5 * fresh; // or the mountains are as dark as what the rider goes past
+		far_.x *= 1.0 - 0.25 * fresh; // or the mountains are as dark as what the rider goes past; at half they and the lake below nearly vanish in Unreal
 		shine = SunPaint(TEXARGS, dir, toSun, mist, night, far_.y);
 		shine.a *= gone;
 		ink = sky ? max(ink, far_.x) : lerp(ink, far_.x, gone);
