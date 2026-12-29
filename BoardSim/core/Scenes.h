@@ -637,13 +637,14 @@ private:
         v.eye = from(c.around / degree, away);
         // Whoever stands beside them may be in the way, so it goes round until the view is free, or comes in past them.
         bool found = !stands;
-        for (const double in : {1.0, 0.75, 0.5}) for (const double more : {0.0, -10.0, 10.0, -20.0, 20.0, -30.0, 30.0, -40.0, 40.0}) {
+        for (const double in : {1.0, 0.75, 0.5, 0.4}) for (const double more : {0.0, -10.0, 10.0, -20.0, 20.0, -30.0, 30.0, -40.0, 40.0}) {
             if (found) break;
             const Vec3 eye = from((c.around + more) / degree, c.away * in);
-            if (!free(eye, aim, lens / in * 16 / 9, stage)) continue;
+            const double wider = lens * std::min(1.4, 1 / in);  // they stay about as big in the picture
+            if (!free(eye, aim, wider * 16 / 9, stage)) continue;
             found = true;
             away = c.away * in;
-            lens /= in;  // they stay as big in the picture
+            lens = wider;
             v.eye = eye;
         }
         const Vec3 ahead = (aim - v.eye) * (1 / away), across = cross(up, ahead) * (1 / std::max(1e-6, length(cross(up, ahead)))), over = cross(ahead, across);
