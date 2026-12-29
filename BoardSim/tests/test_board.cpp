@@ -430,7 +430,8 @@ int main() {
     // The wall to be blown open and the cliff behind it are walls on purpose too. The snow on the left of Sidewinder's face is
     // rough, and beside its top the ground drops off a cliff. The carved tracks have edges of a few millimetres.
     for (const Level& level : levels) {
-        const Course c(level.id);
+        Course c(level.id);
+        for (size_t i = 0; i < c.charges().size(); ++i) if (c.charges()[i].lid > 0) c.blow(i);  // the way into a cavern is ridden once its lid has fallen in
         double kink = 0, step = 0; bool in = true;
         for (double x = 0; x < c.length + 100; x += 0.25) for (double y : {-20.0, -6.0, 0.0, 3.0, 15.0}) {
             if (c.kicker() > 0 && std::fabs(x - c.kicker()) < 0.05) continue;  // its lip is sharp on purpose
@@ -442,6 +443,7 @@ int main() {
             if (small(x, y)) continue;  // rocks and lips are sharp on purpose; test_bits rides over them
             const double e = 0.01, a = c.hill(x - e, y), b = c.hill(x, y), d = c.hill(x + e, y);
             if (c.inRiver(x, y, 1)) continue;  // cut into the hill on purpose; test_river looks at it
+            if (c.cavern().any() && x > c.cavern().x0 && x < c.cavern().x2 && std::fabs(y - c.trackCentre(x)) > c.trackHalf(x) - 1) continue;  // the rock walls of a cavern
             const bool cliff = std::any_of(c.ledges().begin(), c.ledges().end(), [x](const Ledge& l) { return std::fabs(x - l.x) < 4.5; });
             if (std::any_of(c.notches().begin(), c.notches().end(), [x](const Notch& n) { return x > n.x - 1 && x < n.x + n.gap + 1; })) continue;  // cut out on purpose; test_lost looks at them
             const auto falls = [&](const Brink& b) { const double out = b.side * (y - c.trackCentre(x)) - c.trackHalf(x) - b.off; return b.share(x) > 0 && out > -1 && (b.lost || out < b.face + 1); };

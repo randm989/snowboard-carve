@@ -41,7 +41,7 @@ inline Layout easyStreet() {
     tree(1182, 1, 1.0, 0.32, 3.0);
     tree(1324, -1, 0.9, 0.30);
     tree(1356, 1, 0.9, 0.28);
-    l.waves(x(1505), 5, 24, 1.15, 85);
+    l.waves(x(1505), 5, 24, 1.1, 85);
     l.hollow(x(1842), x(2130));
     // The first gap of the campaign, small, at the end of a straight and down a short steep pitch, so an ordinary speed is enough.
     l.flowJump(lip, 0, 13, {10.5, 1.2, 0.45, 0.42, 3});
