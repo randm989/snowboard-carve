@@ -203,7 +203,8 @@ inline Mission easyMoney() {
     m.outing = m.story = true;
     m.lift = 235;
     m.ones = 1;
-    m.omens.trips = {{420, 0}, {550, 2}, {680, 3}, {690, 4}};
+    m.grabs = true;
+    m.omens.trips = {{500, 0}, {630, 2}, {760, 3}, {770, 4}};
     m.odd = {"rook", "isa", "bram", "pip", "light", "trees", "waves", "under", "out"};
     m.acts = {"glow"};
     m.cues = {"in", "lit"};

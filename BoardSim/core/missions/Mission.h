@@ -85,6 +85,8 @@ struct Mission {
     // An outing on which the hill does odd things, one after another. First the snow heaves up under one of the cast, for a second, and
     // throws them. Later player 1's jacket lights up, and every time it does the run is about to change: where its trees fold, its
     // waves rise and its cavern opens is read from its Layout. At the end everybody stands together, as after an avalanche.
+    // The first jump over a gap (the first of the level's notches) goes slowly until the player has got hold of the board, which is how they learn that they can.
+    bool grabs = false;
     struct Omens {
         struct Trip { double at; int who; };  // m down the run, and which of the cast
         std::vector<Trip> trips;

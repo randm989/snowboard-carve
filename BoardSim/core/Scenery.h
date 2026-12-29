@@ -1715,7 +1715,7 @@ public:
             const Vec3 a = over(i, k, false), b = over(i + 1, k, false), d = over(i + 1, k + 1, false), e = over(i, k + 1, false);
             face(cable, a, b, d, {0, 0, -1}, tone);
             face(cable, a, d, e, {0, 0, -1}, tone * 1.3);
-            quad(cable, over(i, k, true), over(i + 1, k, true), over(i + 1, k + 1, true), over(i, k + 1, true), {0, 0, 1}, 0.90);
+            quad(cable, over(i, k, true), over(i + 1, k, true), over(i + 1, k + 1, true), over(i, k + 1, true), {0, 0, 1}, 0.82);
         }
         for (int i : {0, along}) for (int k = 0; k < round; ++k) {  // where it has broken off: snow over rock
             const Vec3 out{i ? 1.0 : -1.0, 0, 0.1}, a = over(i, k, false), b = over(i, k + 1, false), d = over(i, k, true), e = over(i, k + 1, true), m = a + (d - a) * (0.45 + 0.2 * chance(k, 2511 + i)), n = b + (e - b) * (0.45 + 0.2 * chance(k + 1, 2511 + i));

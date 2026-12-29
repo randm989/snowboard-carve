@@ -99,6 +99,7 @@ void ALife::Tick(float DeltaSeconds)
 	if (Life && Under)
 	{
 		Life->emptyChair = EmptyChair;
+		Life->emptyAlso.assign(TakenChairs.GetData(), TakenChairs.GetData() + TakenChairs.Num());
 		Life->setLight(Scenery->GetDaylight(), &Scenery->GetShadeMap()); // the day goes by
 		Life->draw(*Under, Scenery->GetLiftSeconds());
 		Under = nullptr;

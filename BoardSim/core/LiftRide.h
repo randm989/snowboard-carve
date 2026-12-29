@@ -202,7 +202,7 @@ public:
         // Behind the chair in the stations, where it goes round, and out in front of it between them, looking back down.
         const double open = stage_ == Up && since_ > 1.5 && far_ > 14 ? 1 : 0;
         out_ = std::max(0.0, std::min(1.0, out_ + (open > out_ ? dt / 4.5 : open < out_ ? -dt / 4 : 0)));
-        const double share = ease(out_), way = yaw_ + toRun * viewTurn * share + around_, down = stationDown + (viewDown - stationDown) * share - tip_;
+        const double share = ease(out_), way = yaw_ + toRun * (viewTurn + (also.empty() ? 0 : 0.5)) * share + around_, down = stationDown + (viewDown - stationDown) * share - tip_;
         const Vec3 body = pos + Vec3{0, 0, 0.75};
         // From where the ride is seen to there, round the rider and not through them.
         const Vec3 off = body - cam.eye, sight = cam.target - cam.eye;
