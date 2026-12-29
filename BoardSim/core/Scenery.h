@@ -41,8 +41,8 @@ inline int lightFor(CourseId id) {
     enum { Morning, Midday, Evening, Snowfall, Across };
     if (const OwnLevel* own = ownLevel(id); own && own->light >= 0) return own->light;
     switch (id) {
-    case CourseId::Park: case CourseId::BigPark: case CourseId::ParkAvenue: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: return Midday;
-    case CourseId::LongCarve: case CourseId::Keyhole: case CourseId::Runout: return Evening;
+    case CourseId::Park: case CourseId::BigPark: case CourseId::BoarderCross: case CourseId::FallingLeaf: case CourseId::CatTrack: case CourseId::Ricochet: case CourseId::ParkAvenue: return Midday;
+    case CourseId::LongCarve: case CourseId::MineRoad: case CourseId::Keyhole: case CourseId::Runout: case CourseId::EasyStreet: return Evening;
     case CourseId::Spines: case CourseId::BigParkTwo: return Across;
     case CourseId::Powder: case CourseId::LostLine: return Snowfall;
     default: return Morning;
@@ -136,6 +136,7 @@ public:
         buildCrags();
         buildBrinks();
         buildNotches();
+        buildCavern();
         buildBits();
         buildFences();
         putSigns();
@@ -247,6 +248,17 @@ public:
         }
         const double x1 = course.length + farEnd;
         map.build(-hillBehind, x1, -side, side, std::max(cell, (x1 + hillBehind) / 8000), day, [this](double x, double y) { return land(x, y); }, casters());
+        if (const Cavern& c = course.cavern(); c.any()) {  // no sun under a roof, but for what falls in at its ends. Not where the lid is, which is snow in the sun at first
+            for (int i = 0; i < map.columns; ++i) {
+                const double x = map.x0 + i * map.cell, in = smooth((x - c.x0 - 37) / 9) * smooth((c.x1 - x) / 7);
+                if (in <= 0) continue;
+                const double middle = course.trackCentre(x), half = course.trackHalf(x) + c.wall + 0.5;
+                for (int j = std::max(0, int((middle - half - map.y0) / map.cell)); j < map.rows && map.y0 + j * map.cell < middle + half; ++j) {
+                    unsigned char& light = map.light[size_t(j) * size_t(map.columns) + size_t(i)];
+                    light = static_cast<unsigned char>(light * (1 - in));
+                }
+            }
+        }
         return map;
     }
 
@@ -1659,6 +1671,80 @@ public:
             for (int k = 1; k < round; ++k) for (int j = 0; j < 2; ++j) if (chance(n * 50 + k, 2400 + 2 * i + j) < 0.6) {  // icicles
                 const Vec3 from = inner(i, k) + (inner(i, k + 1) - inner(i, k)) * (0.5 * j);
                 bar(cable, from + Vec3{0, 0, 0.05}, from - Vec3{0, 0, 0.18 + 0.4 * chance(n * 50 + k, 2420 + i + j)}, 0.05, 0.005, 0.72, 5);
+            }
+        }
+    }
+
+    // The roof of a cavern (Layout.h): rock below and the hill's own snow on top. The hill has its floor and its sides, which get a lining of
+    // rock here. Built while its way in is still shut, so everything is measured from the cavern and not from the ground.
+    void buildCavern() {
+        const Cavern& c = course.cavern();
+        if (!c.any()) return;
+        constexpr int round = 14;
+        const double from = c.mouth() + 0.05, to = c.x1 - 0.05;
+        const int along = int((to - from) / 2.2);
+        const auto wide = [&](double x) { return course.trackHalf(x) + c.wall + 1.2; };
+        const auto top = [&](double x, double y) { const double in = std::max(from, std::min(to, x)); return course.bare(in, y) + course.roofOver(in, y); };
+        const auto over = [&](int i, int k, bool snow) {
+            const double t = 2.0 * k / round - 1, edge = i == 0 ? -0.5 - 1.2 * chance(k, 2501) + 1.5 * t * t : i == along ? 0.8 * chance(k, 2502) - 1.2 * t * t : snow ? 0 : 0.9 * (chance(i * 20 + k, 2503) - 0.5);
+            const double x = from + (to - from) * i / along + edge, y = course.trackCentre(x) + t * wide(x);
+            if (snow) return Vec3{x, y, top(x, y) - (x < c.x0 + 38 ? 0.06 : -0.03)};  // under the lid until that has gone
+            const double hang = (k && k < round) ? 1.1 * chance(i * 20 + k, 2504) * chance(i * 20 + k, 2505) + 0.7 * noise(x / 9, y / 5 + 300) : 0;
+            return Vec3{x, y, top(x, y) - c.thick * (i == 0 || i == along ? 0.75 : 1) - 1.5 * std::pow(std::fabs(t), 3) - hang};
+        };
+        const auto floor = [&](double x, double off) { return top(x, course.trackCentre(x) + off) - c.at(x, std::fabs(off) - course.trackHalf(x), off > 0 ? 1 : -1); };
+        for (int i = 0; i < along; ++i) for (int k = 0; k < round; ++k) {
+            const double tone = 0.05 + 0.10 * chance(i * round + k, 2510) + 0.05 * noise(i / 3.0, k / 2.0 + 310);
+            const Vec3 a = over(i, k, false), b = over(i + 1, k, false), d = over(i + 1, k + 1, false), e = over(i, k + 1, false);
+            face(cable, a, b, d, {0, 0, -1}, tone);
+            face(cable, a, d, e, {0, 0, -1}, tone * 1.3);
+            quad(cable, over(i, k, true), over(i + 1, k, true), over(i + 1, k + 1, true), over(i, k + 1, true), {0, 0, 1}, 0.90);
+        }
+        for (int i : {0, along}) for (int k = 0; k < round; ++k) {  // where it has broken off: snow over rock
+            const Vec3 out{i ? 1.0 : -1.0, 0, 0.1}, a = over(i, k, false), b = over(i, k + 1, false), d = over(i, k, true), e = over(i, k + 1, true), m = a + (d - a) * (0.45 + 0.2 * chance(k, 2511 + i)), n = b + (e - b) * (0.45 + 0.2 * chance(k + 1, 2511 + i));
+            const double tone = 0.07 + 0.14 * chance(k, 2512 + i);
+            face(cable, a, b, n, out, tone);
+            face(cable, a, n, m, out, tone * 1.4);
+            quad(cable, m, n, e, d, out, 0.80);
+        }
+        for (int i = 0; i <= along; i += i == 0 || i == along - 1 ? 1 : 2) for (int k = 2; k < round - 1; ++k) {  // icicles, most at both ends
+            const bool end = i == 0 || i == along;
+            for (int j = 0; j < (end ? 3 : 1); ++j) if (chance(i * 60 + k * 3 + j, 2515) < (end ? 0.75 : 0.22)) {
+                const Vec3 at = over(i, k, false) + (over(i, k + 1, false) - over(i, k, false)) * (j / 3.0);
+                bar(cable, at + Vec3{0, 0, 0.08}, at - Vec3{0, 0, 0.25 + (end ? 0.9 : 0.5) * chance(i * 60 + k * 3 + j, 2516)}, 0.07, 0.005, 0.70, 5);
+            }
+        }
+        // The sides. They start a little up the wall, where nobody rides, and lean in with it.
+        constexpr int rows = 4;
+        for (int hand : {-1, 1}) {
+            const auto side = [&](int i, int k) {
+                const double x = from - 14 + (to - from + 44) * i / (along + 26), t = 0.34 + 0.62 * k / rows, rough = 0.5 * (chance(i * 9 + k, 2520 + hand) - 0.3);
+                const double out = course.trackHalf(x) + c.wall * t - rough * (k ? 1 : 0), y = course.trackCentre(x) + hand * out;
+                return Vec3{x, y, floor(x, hand * out) + (k ? 0.25 + 0.4 * chance(i * 9 + k, 2530 + hand) : -0.15)};
+            };
+            for (int i = 0; i < along + 26; ++i) for (int k = 0; k < rows; ++k) {
+                const Vec3 a = side(i, k), b = side(i + 1, k), d = side(i + 1, k + 1), e = side(i, k + 1), in{0, -double(hand), 0.35};
+                if (c.down(a.x) < 2.2) continue;
+                const double tone = 0.05 + 0.13 * chance(i * 9 + k, 2540 + hand);
+                face(cable, a, b, d, in, tone);
+                face(cable, a, d, e, in, tone * 1.35);
+            }
+        }
+        for (const Feature& f : course.features) {  // what it stands on
+            const double x = (f.x0 + f.x1) / 2, y = (f.y0 + f.y1) / 2, r = (f.x1 - f.x0) / 2, off = y - course.trackCentre(x);
+            if (f.kind != Feature::Boulder || f.drawn || !c.roofed(x)) continue;
+            constexpr int sides = 8, tiers = 6;
+            const double low = floor(x, off) - 0.3, high = top(x, y) - 0.9;
+            const int n = int(x);
+            const auto rim = [&](int i, int k) {
+                const double t = double(k) / tiers, turn = 2 * pi * (i % sides) / sides + 0.25 * chance(n + k, 2550), wideAt = r * (0.92 + 0.9 * std::pow(std::fabs(2 * t - 0.9), 2.4)) * (0.85 + 0.3 * chance(n * 10 + (i % sides) + 90 * k, 2551));
+                return Vec3{x + wideAt * std::cos(turn), y + wideAt * std::sin(turn), low + (high - low) * t};
+            };
+            for (int i = 0; i < sides; ++i) for (int k = 0; k < tiers; ++k) {
+                const Vec3 a = rim(i, k), b = rim(i + 1, k), d = rim(i + 1, k + 1), e = rim(i, k + 1), out = a + d - Vec3{2 * x, 2 * y, a.z + d.z};
+                const double tone = 0.08 + 0.15 * chance(n * 10 + i + 90 * k, 2552);
+                face(cable, a, b, d, out, tone);
+                face(cable, a, d, e, out, tone * 1.3);
             }
         }
     }

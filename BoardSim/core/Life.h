@@ -191,6 +191,7 @@ public:
         for (const Trail& t : trails_) for (const Print& p : t.prints) if (p.pressed && away(p.x, p.y, rider_) < off) { off = away(p.x, p.y, rider_); best = {p.x, p.y, ground(p.x, p.y)}; }
         return best;
     }
+    std::vector<int> emptyAlso;  // and others
     int emptyChair = -1;  // drawn by somebody else: the player's own, from LiftRide
     void hareNow() { hare_.wait = 0; }
     int bearCount() const { return int(bears_.size()); }
@@ -1048,7 +1049,7 @@ private:
             return true;
         };
         // Where families go. The snowman looks up the hill, at whoever is coming.
-        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay || course.id == CourseId::Sidewinder) {
+        if (course.id == CourseId::BunnyHill || course.id == CourseId::LongCarve || course.id == CourseId::CatTrack || course.id == CourseId::TopToBottom || course.id == CourseId::LongWay || course.id == CourseId::Sidewinder || course.id == CourseId::MineRoad) {
             for (int i = 0; i < 12; ++i) {
                 const double x = course.length * (0.14 + 0.3 * luck(20 + i));
                 if (!put(Left::Snowman, x, 9 + 4 * luck(40 + i), 0.85 + 0.3 * luck(3))) continue;
@@ -1558,6 +1559,22 @@ private:
                 continue;
             }
             if (c.hangs) continue;  // nobody put it there
+            if (c.lid > 0) {  // the snow over a hollow place: holes come through it from the bottom up, and grow
+                const double gone = blasts->burning(i);
+                for (int k = 0; k < 150 && gone > 0; ++k) {
+                    const double along = chance(k, 1, 91), grown = clamp((gone - 0.72 * (1 - along) - 0.12 * chance(k, 2, 91)) / 0.3, 0, 1), r = (0.25 + 0.95 * chance(k, 3, 91)) * grown;
+                    if (r < 0.05) continue;
+                    const Vec3 at = Blasts::onLid(course, c, along, chance(k, 4, 91));
+                    Vec3 rim[9];
+                    for (int j = 0; j < 9; ++j) {
+                        const double turn = 6.2832 * j / 9, out = r * (0.65 + 0.6 * chance(k, 10 + j, 91)), x = at.x + 1.25 * out * std::cos(turn), y = at.y + out * std::sin(turn);
+                        rim[j] = {x, y, course.bare(x, y) + 0.05};
+                    }
+                    const Vec3 mid = at + Vec3{0, 0, 0.05};
+                    for (int j = 0; j < 9; ++j) face(mid, rim[j], rim[(j + 1) % 9], Vec3{0, 0, 1}, 0.02);
+                }
+                continue;
+            }
             const Vec3 foot = Blasts::footOf(course, i), up{0, 0, 1};
             const double k = c.through > 0 ? 2.4 : 1.3;  // the way to be seen from far off at speed
             for (double side : {-1.0, 1.0}) limb(foot + Vec3{0.12 * side, side * 0.75 * k, -0.1}, foot + Vec3{0.12 * side, -side * 0.75 * k, 1.75 * k}, 0.028 * k, 0.05);
@@ -1621,7 +1638,7 @@ private:
             if (std::fabs(aside) < 110 && up > -140 && up < l.length + 140)
                 for (int i = 0; i < l.chairs; ++i) {
                     const int people = Lift::strangers(i);
-                    if (first + i == emptyChair) continue;
+                    if (first + i == emptyChair || std::find(emptyAlso.begin(), emptyAlso.end(), first + i) != emptyAlso.end()) continue;
                     for (int k = 0; k < people; ++k) drawPassenger(l.stranger(i, people == 2 ? (k ? 1 : -1) : Lift::strangerSide(i), seconds, snow), i, k, seconds);
                 }
             first += l.chairs;

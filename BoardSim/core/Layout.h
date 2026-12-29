@@ -89,6 +89,44 @@ private:
     }
 };
 
+// A way laid out as one drives it: how far along it, m, and which way it goes from there, in degrees off straight down the hill,
+// above 0 to the right. `line` is then for Layout::wander. Turns are eased, each over `bend` m around its key, so a short one is tight.
+// Real roads up a mountain go 60 to 75 degrees off, and that is about as far as a level can.
+struct Road {
+    struct Leg { double from, heading, bend = 40; };
+    Curve line;
+    explicit Road(const std::vector<Leg>& legs, double end, double y0 = 0) {
+        double x = 0, y = y0, last = -1;
+        std::vector<Curve::Key> keys;
+        for (int s = 0; s <= int(end); ++s) {
+            const double way = heading(legs, s + 0.5) / 57.29578;
+            at_.push_back({x, y});
+            heads_.push_back(heading(legs, s) / 57.29578);
+            if (x > last + 0.8) { keys.push_back({x, y}); last = x; }
+            x += std::cos(way);
+            y += std::sin(way);
+        }
+        line = Curve::through(keys);
+    }
+    double x(double along) const { return at_[index(along)].x; }
+    double y(double along) const { return at_[index(along)].value; }
+    double heads(double along) const { return heads_[index(along)]; }  // rad
+    double length() const { return double(at_.size()) - 1; }
+    double drop() const { return at_.back().x; }  // m down the hill
+private:
+    std::vector<Curve::Key> at_;
+    std::vector<double> heads_;
+    size_t index(double along) const { return size_t(std::max(0.0, std::min(double(at_.size()) - 1, along + 0.5))); }
+    static double heading(const std::vector<Leg>& legs, double s) {
+        double h = legs[0].heading;
+        for (size_t i = 1; i < legs.size(); ++i) {
+            const double t = std::max(0.0, std::min(1.0, (s - legs[i].from) / legs[i].bend + 0.5));
+            h += (legs[i].heading - legs[i - 1].heading) * t * t * (3 - 2 * t);
+        }
+        return h;
+    }
+};
+
 // Evenly spaced bumps right across the line, starting and ending level.
 struct Rollers { double x0; int count; double spacing, height; };
 // A stretch of different snow with soft edges. Later ones lie on top of earlier ones.
@@ -194,9 +232,30 @@ struct Charge {
     double x, y, radius, depth = 0.9, through = 0;
     bool hangs = false;           // no dynamite: the snow goes up by itself and stops in midair until the rider has gone through, see Blasts.h
     double ramp = 0;              // of what it throws up, a wave this high stands before the crater, m, to be ridden up and over it
+    double lid = 0;               // no dynamite either: snow over the way into a `Cavern`, whole until it falls in. How far it reaches
     static constexpr double runUp = 8;  // m that such a wave takes to rise
-    double reach() const { return through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
+    double reach() const { return lid > 0 ? lid : through > 0 ? 13.013 : ramp > 0 ? std::max(1.8 * radius, radius + runUp + 1.007) : 1.8 * radius; }  // it changes nothing further off, sideways or lengthways
     bool covers(double px, double py) const { return std::fabs(px - x) < reach() && std::fabs(py - y) < reach(); }
+};
+// A way under the hill, as wide as the run is there. Its floor goes down from x0 and is `deep` below the hill at `full`, a roof lies over it from
+// `mouth` to x1, and by x2 it has come back up in a cut. The hill itself is that floor. The roof, with the hill's snow on it, is only drawn
+// (Scenery.h), but can be ridden (Course::onRoof). The way in is under the `lid` of a charge until that falls in.
+struct Cavern {
+    double x0 = 0, full = 0, x1 = 0, x2 = 0;
+    double deep = 7, wall = 2.6, thick = 1.3;  // m that its sides take, and of the roof in the middle
+    bool any() const { return x2 > x0; }
+    double mouth() const { return full - 3; }
+    bool roofed(double x) const { return any() && x > mouth() && x < x1; }
+    double down(double x) const { return x <= x0 || x >= x2 ? 0 : deep * ease((x - x0) / (full - x0)) * (1 - ease((x - x1) / (x2 - x1))); }
+    // `out` m past the side of the run, on the left or the right. No wall of it is straight.
+    double at(double x, double out, int hand) const {
+        const double d = down(x);
+        if (d <= 0) return 0;
+        const double t = (out + 0.4 * std::sin(0.83 * x + 2 * hand) + 0.25 * std::sin(2.1 * x + hand)) / wall;
+        return t <= 0 ? d : d * (1 - ease(t));
+    }
+private:
+    static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 };
 struct Pole { double x, y; enum Kind { Edge, Finish } kind = Edge; };
 
@@ -370,6 +429,7 @@ struct Layout {
     std::vector<Section> sections;
     std::vector<Path> paths;
     std::vector<Charge> charges;  // no two may reach the same spot
+    Cavern cavern;                // `wander` leaves it where it is: it goes where the run goes
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
     std::vector<Heave> heaves;
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
@@ -413,6 +473,14 @@ struct Layout {
         f.bank = {{x0, 0}, {x1, 360 * turns}};
         if (turns == std::floor(turns)) f.comes = 1130 - ahead;  // from where land is lost in the distance, just past the last row in Fold.h
         folds.push_back(f);
+    }
+
+    // A way under the hill from x0, where the snow falls in, to x1, where it comes out again. Call it before `wander`.
+    void hollow(double x0, double x1, double deep = 7) {
+        cavern = {x0, x0 + 30, x1, x1 + 100, deep};
+        Charge c{x0 + 17, line(x0 + 17), 13};
+        c.lid = 20.013;
+        charges.push_back(c);
     }
 
     // How far the woods stand back from the edge of the run, m. `hand` is -1 on the left and 1 on the right.
@@ -509,11 +577,12 @@ struct Layout {
     // Where the run crosses the hill it stays as wide as it was, measured across itself, with everything as far from its middle.
     // `hold` is how much of its steepness it keeps there, measured along itself. A steep run is better with less than all.
     // `dig` is how far it is cut into the hillside there. What is left leans downhill, so a rider has to hold the uphill edge.
-    void wander(const Curve& way, double dig = 0.7, double hold = 1) {
+    // `every` is how finely all that is worked out, m down the hill. A road with hairpins needs 1.
+    void wander(const Curve& way, double dig = 0.7, double hold = 1, double every = 4) {
         const auto lean = [&](double x) { return (way(x + 1) - way(x - 1)) / 2; };
         const auto each = [&](const Curve& of, auto change) {
             std::vector<Curve::Key> keys;
-            for (double x = 0; x <= length + 200; x += 4) keys.push_back({x, change(x, of(x))});
+            for (double x = 0; x <= length + 200; x += every) keys.push_back({x, change(x, of(x))});
             return Curve::through(keys);
         };
         const auto stretch = [&](double x) { const double t = lean(x); return std::sqrt(1 + t * t); };
@@ -534,7 +603,7 @@ struct Layout {
         const auto shift = [&](double x, double& y0, double& y1) { const double by = moved(x, (y0 + y1) / 2) - (y0 + y1) / 2; y0 += by; y1 += by; };
         for (Way& w : ways) {
             std::vector<Curve::Key> keys;
-            for (double x = w.x0 - 60; x <= w.x1 + 60; x += w.carved ? 1 : 4) keys.push_back({x, moved(x, w.line(x))});
+            for (double x = w.x0 - 60; x <= w.x1 + 60; x += w.carved ? 1 : every) keys.push_back({x, moved(x, w.line(x))});
             w.line = Curve::through(keys);
             if (!w.carved) w.half = each(w.half, along);
         }

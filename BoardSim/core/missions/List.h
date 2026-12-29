@@ -10,12 +10,12 @@ inline Mission lastChair() {
     Mission m;
     m.key = "last-chair"; m.title = "Last Chair"; m.kind = "Beat the clock"; m.rating = Rating::Green;
     m.who = "Tove, at the lift";
-    m.before = "I'm shutting the lift down in a minute. Make it down before then and you ride. Otherwise, it's a hike.";
+    m.before = "I'm shutting the lift down in three minutes. Make it down the old road before then and you ride. Otherwise, it's a hike.";
     m.goal = "Get to the bottom before the lift stops.";
     m.after = "Cutting it close. Hop on.";
     m.lost = "The chairs stopped. It's a long hike up.";
-    m.course = CourseId::LongCarve;
-    m.seconds = 66; m.fine = 52;
+    m.course = CourseId::MineRoad;
+    m.seconds = 175; m.fine = 145;
     return m;
 }
 
@@ -43,7 +43,7 @@ inline Mission hotSoup() {
     m.goal = "Get the soup down without falling.";
     m.after = "Still hot! Tell Ana we owe her.";
     m.lost = "The soup's in the snow.";
-    m.course = CourseId::CatTrack;
+    m.course = CourseId::Ricochet;
     m.falls = 0; m.fragile = "soup";
     return m;
 }
@@ -186,6 +186,33 @@ inline Mission lostWalt() {
     return m;
 }
 
+// The way home, by the front of the mountain. They have something to sell, and then the hill begins to do things.
+inline Mission easyMoney() {
+    Mission m;
+    m.key = "easy-money"; m.title = "Easy Money"; m.kind = "Ride with the group"; m.rating = Rating::Blue;
+    m.who = "Rook, on the lift";
+    m.before = "One lift, one long blue, and then we find out what this thing's worth.";
+    m.goal = "Ride home with the group.";
+    m.after = "Is everybody okay? Okay. Everybody's okay.";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::EasyStreet;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = true;
+    m.lift = 235;
+    m.ones = 1;
+    m.omens.trips = {{420, 0}, {550, 2}, {680, 3}, {690, 4}};
+    m.odd = {"rook", "isa", "bram", "pip", "light", "trees", "waves", "under", "out"};
+    m.acts = {"glow"};
+    m.cues = {"in", "lit"};
+    m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.97, 18, 1, 1, false, Manner::Keen, 0, 22},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1},
+              {"Isa", Cast::Joins, {14.5, -4.4}, 0.96, 17, 1.5, 3, false, Manner::Showy, 1, 18},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.92, 17, 0, 4, false, Manner::Worrier, 0, 14},
+              {"Pip", Cast::Joins, {10.0, -6.2}, 0.92, 17, 0, 6, false, Manner::Learner, 1, 9}};
+    return m;
+}
+
 // Late in the story. Rook has had enough of what they found and throws it into the trees, and the mountain answers.
 inline Mission goodRiddance() {
     Mission m;
@@ -216,7 +243,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), goodRiddance()};
     return all;
 }
 

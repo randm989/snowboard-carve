@@ -765,6 +765,18 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The way round the ravines came back to the run just where the run turns away, and riders went straight on into the woods.
 - Trees kept turning up on the landings. That was an old rule that leaves a few standing on wide runs, for looks.
 
+## Straight runs out, winding runs in (28 December, night)
+
+**What.** The designer likes groomed runs best when they are narrow, turn a lot and are full of small obstacles, and asked to cull the straightest ones. Three went: Falling Leaf, Long Carve and Cat Track. Two came. The Mine Road is a green run laid out like a mountain road, shallow, with eight hairpins and little kickers all along its uphill side. Ricochet is a narrow blue run that never keeps one direction for more than about 180 metres. Both borrow their steepness and shape from real runs, measured from open maps and elevation data. Two wide old runs got narrower, and the straightest groomed run on the big mountain now swings back and forth.
+
+**How it was chosen.** For every run we measured the longest straight line that never leaves it, as a share of the run. The old ones came to 93, 43 and 38%, the new ones to 11 and 13%.
+
+**What went wrong**
+
+- The first hairpins threw most scripted riders into the trees. Real mountain roads ease off before a hairpin, so ours do now, with a wider bend and a wall of snow on the outside.
+- Deleting the straight run on the big mountain looked easy, until a test said that four hidden places were then up to 770 metres from any run. It had to stay and learn to wind instead.
+- The first winding version of it crossed the hillside so flat that riders stopped, 11 times in one ride. The path finder now pays a lot more for flat stretches.
+
 ## Kickers that kick (28 December, night)
 
 **What.** The designer wanted lips that throw you up more, above all the one behind the short snow tunnels. Those now give about 0.75 to 1 second of air and send you up at about 20 degrees. The dynamite tunnel sends you up at 20 degrees instead of 5. Small lips, side banks and the snow against logs, rocks and ledges got steeper ends, too.
