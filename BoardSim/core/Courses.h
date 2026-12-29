@@ -23,11 +23,13 @@
 #include "levels/LongCarve.h"
 #include "levels/LongWay.h"
 #include "levels/LostLine.h"
+#include "levels/MineRoad.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
 #include "levels/Powder.h"
 #include "levels/Restless.h"
+#include "levels/Ricochet.h"
 #include "levels/Runout.h"
 #include "levels/Sidewinder.h"
 #include "Slide.h"
@@ -42,7 +44,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, MineRoad = 31, Ricochet = 32 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -66,11 +68,10 @@ struct Level {
 // In the order a new rider should meet them.
 inline constexpr Level levels[] = {
     {CourseId::BunnyHill, "bunny-hill", "Bunny Hill", "Gliding and a first edge", "A mellow slope to get your feet under you.", levels_::bunnyHill, Rating::Green},
-    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Side-slipping", "Short steps with breaks in between. Side-slip down to where the snow opens up.", levels_::fallingLeaf, Rating::Green},
-    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Even turns that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::MineRoad, "mine-road", "The Mine Road", "Hairpins and quiet feet", "An old road, shallow and narrow, back and forth across the hill. Little kickers all along its uphill side.", levels_::mineRoad, Rating::Green},
     {CourseId::Sidewinder, "sidewinder", "Sidewinder", "Staying loose", "Long and easy, and never straight. Cliffs up top, coils in the middle, a wide face to finish.", levels_::sidewinder, Rating::Green},
     {CourseId::LostLine, "lost-line", "The Lost Line", "Staying together", "A tight line through old trees.", levels_::lostLine, Rating::Black, true},
-    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
+    {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "Narrow, and never straight for long. Every wall throws you at the next thing to jump.", levels_::ricochet, Rating::Blue},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A natural halfpipe that flows from wall to wall.", levels_::gully, Rating::Blue},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
@@ -91,6 +92,13 @@ inline constexpr Level levels[] = {
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
+};
+// Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
+// ride them. To bring one back, move its line up into the list, and see test_mountain for how many runs the game may have.
+inline constexpr Level resting[] = {
+    {CourseId::FallingLeaf, "falling-leaf", "Falling Leaf", "Side-slipping", "Short steps with breaks in between. Side-slip down to where the snow opens up.", levels_::fallingLeaf, Rating::Green},
+    {CourseId::LongCarve, "long-carve", "Long Carve", "Linking turns", "Even turns that slowly tighten. Lean first, then let the edge follow.", levels_::longCarve, Rating::Green},
+    {CourseId::CatTrack, "cat-track", "Cat Track", "Quiet feet", "A narrow cat track that leans one way, then the other. Hold a light uphill edge.", levels_::catTrack, Rating::Blue},
 };
 inline constexpr int levelCount = int(sizeof(levels) / sizeof(levels[0]));
 // One more than the highest number in use. Numbers may have gaps, so check one against this and not levelCount.
@@ -123,11 +131,13 @@ inline const OwnLevel* ownLevel(CourseId id) {
 inline bool standing(CourseId id) {
     if (const OwnLevel* own = ownLevel(id)) return own->good();
     for (const Level& l : levels) if (l.id == id) return true;
+    for (const Level& l : resting) if (l.id == id) return true;
     return false;
 }
 inline const Level& levelOf(CourseId id) {
     if (const OwnLevel* own = ownLevel(id)) return own->level;  // its name and key are there even when the rest can't be read
     for (const Level& l : levels) if (l.id == id) return l;
+    for (const Level& l : resting) if (l.id == id) return l;
     return levels[0];
 }
 

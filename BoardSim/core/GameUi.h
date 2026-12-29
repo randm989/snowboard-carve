@@ -623,8 +623,8 @@ private:
         do after = (after + 1) % board::levelCount; while (board::levels[after].story);
         const board::Level& next = board::levels[after];
         const int course = int(next.id) + 1;
-        // Nobody can guess how to slide sideways, and the second level is all about it.
-        if (alone() && settings.level == board::Helper::Expert && next.id == board::CourseId::FallingLeaf && stars(board::Lessons::HeelSlide) == 0 && record("time.", next.key) <= 0) return {board::Lessons::HeelSlide, 0, course};
+        // Nobody can guess how to slide sideways, and the second level is a narrow road where the brakes matter.
+        if (alone() && settings.level == board::Helper::Expert && next.id == board::CourseId::MineRoad && stars(board::Lessons::HeelSlide) == 0 && record("time.", next.key) <= 0) return {board::Lessons::HeelSlide, 0, course};
         return {-1, course};
     }
     // After a few falls on one level: a lesson in what keeps going wrong that has not been passed, or nowhere.

@@ -487,10 +487,10 @@ private:
         switch (course.id) {
         case CourseId::BunnyHill: return 0.0;
         case CourseId::FallingLeaf: return 0.15;
-        case CourseId::CatTrack: case CourseId::Sidewinder: return 0.3;
+        case CourseId::CatTrack: case CourseId::Sidewinder: case CourseId::MineRoad: return 0.3;
         case CourseId::LongCarve: case CourseId::Folding: return 0.35;
         case CourseId::Impossible: case CourseId::Blasting: case CourseId::Restless: break;
-        case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: return 0.45;
+        case CourseId::TopToBottom: case CourseId::LongWay: case CourseId::HighWire: case CourseId::Ricochet: return 0.45;
         case CourseId::Park: case CourseId::Gully: return 0.55;
         case CourseId::Powder: return 0.7;
         case CourseId::FrozenRiver: case CourseId::Frost: case CourseId::BoarderCross: case CourseId::BigPark: return 0.65;
@@ -516,7 +516,7 @@ private:
         case CourseId::TopToBottom: n = 7; break;
         case CourseId::LongWay: case CourseId::Sidewinder: n = 9; break;
         case CourseId::Park: case CourseId::BigPark: n = 5; break;
-        case CourseId::CatTrack: case CourseId::Frost: case CourseId::FrozenRiver: n = 4; break;
+        case CourseId::CatTrack: case CourseId::Frost: case CourseId::FrozenRiver: case CourseId::MineRoad: case CourseId::Ricochet: n = 4; break;
         case CourseId::Gully: n = 3; break;
         case CourseId::BoarderCross: case CourseId::Powder: n = 2; break;
         case CourseId::TreeRun: n = 1; break;
