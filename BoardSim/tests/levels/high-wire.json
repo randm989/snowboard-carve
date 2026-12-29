@@ -16,7 +16,7 @@
   "snowBeside": "medium",
   "ground": {"woodsEdge": 9, "across": 0.35, "along": 0.4, "luck": 1.6, "clumps": false},
   "drops": [{"side": "left", "from": 95, "fullFrom": 165, "fullTo": 1290, "to": 1430, "off": 2.5, "depth": 85, "face": 13, "lost": true}, {"side": "right", "from": 150, "fullFrom": 270, "fullTo": 960, "to": 1490, "off": 2, "depth": 19, "face": 46, "lost": false}],
-  "jumps": [{"x": 605, "width": 13, "runUp": 14, "height": 1.45, "crest": 0.5, "landing": 26.56505117707799, "foot": 3}, {"x": 1023, "width": 13, "runUp": 14, "height": 1.45, "crest": 0.5, "landing": 26.56505117707799, "foot": 3}],
+  "jumps": [{"x": 605, "width": 13, "runUp": 10.5, "height": 1.45, "crest": 0.5, "landing": 26.56505117707799, "foot": 3}, {"x": 1023, "width": 13, "runUp": 10.5, "height": 1.45, "crest": 0.5, "landing": 26.56505117707799, "foot": 3}],
   "gaps": [{"x": 605, "gap": 2.4}, {"x": 1023, "gap": 3}],
   "winding": {"path": [[0, 0], [55, 0], [190, 40], [325, -22], [440, 30], [555, -14], [655, -14], [770, 40], [880, -20], [965, 8], [1070, 8], [1190, -38], [1310, 30], [1430, -12], [1640, 62]], "dig": 1},
   "crossings": [{"name": "The Lee Side", "from": 270, "to": 1500, "width": 26, "snow": "medium", "path": [[325, 63.982433], [430, 61.109236], [550, 101.763771], [660, 101.702638], [775, 60.360885], [900, 108.078974], [1040, 78.000000], [1180, 117.094907], [1310, 50.040218], [1410, 54.889230]]}]

@@ -45,9 +45,9 @@ static Told ride(const Pace& way, int at, bool talk) {
     };
     put();
     int leg = 0;  // down to the cabin, at it, on from there, at the end
-    double since = 0, say = 0;
+    double since = 0, say = 0, still = 0;
     const int walt = 0;
-    for (double t = 0; t < 240 && leg < 3; t += DT) {
+    for (double t = 0; t < 420 && leg < 3; t += DT) {
         since += DT;
         if (m.moves()) {
             (leg == 0 ? told.upper : told.lower) = since;
@@ -62,10 +62,14 @@ static Told ride(const Pace& way, int at, bool talk) {
         me.step(in, g, c, DT);
         snow.still.of[Stillness::Place] = m.hush();
         riders.step(me.s, me.tune, g, snow, DT);
-        if (me.s.fall != Fall::None && length(me.s.vel) < 0.3) {
+        // Out of speed on the way, a player pushes along or goes back to a saved spot. The Pilot does neither, so it is set going again.
+        still = (leg == 0 || leg == 2) && length(me.s.vel) < 0.3 ? still + DT : 0;
+        const bool fell = me.s.fall != Fall::None && length(me.s.vel) < 0.3;
+        if (fell || still > 4) {
             const Ground up = c.sample(me.s.pos.x, c.trackCentre(me.s.pos.x));
-            me.reset(up.point, onPlane({1, 0, 0}, up.normal), 2);
-            ++told.falls;
+            me.reset(up.point, onPlane({1, 0, 0}, up.normal), fell ? 2 : 6);
+            told.falls += fell;
+            still = 0;
         }
         m.update(me.s, riders, c, DT);
         const MissionView& v = m.view();

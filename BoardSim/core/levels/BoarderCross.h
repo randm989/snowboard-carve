@@ -44,9 +44,9 @@ inline Layout boarderCross() {
         l.poles.push_back({r.x0 + (i + 0.5) * r.spacing, l.line(r.x0) + s * 5});
     // Racers take these at speed, so all of them give half a second of air or more: two are one long bump, and at the one between
     // them the landing is the back of a second bump behind a gap.
-    l.flowJump(344, -14, 12, {14, 1.6, 1.5, 0.25, 2});
-    l.flowJump(614, 0, 12, {14, 1.35, 1.5, 0.25, 2, 3.2, 0.15});
-    l.flowJump(911, 0, 12, {12, 1.3, 1.5, 0.25, 2});
+    l.flowJump(344, -14, 12, {10.5, 1.6, 1.5, 0.25, 2});
+    l.flowJump(614, 0, 12, {10.5, 1.35, 1.5, 0.25, 2, 3.2, 0.15});
+    l.flowJump(911, 0, 12, {9, 1.3, 1.5, 0.25, 2});
     l.sections = {{0, "Out of the gate", "Absorb the rollers. They come in different sizes."},
                   {92, "The big banks", "Ride up the wall on edge. Change edges between the banks.", "Ride up the wall. Start turning back between the banks."},
                   {282, "Rollers and a jump", "Stay quiet over the lip. The far side catches you."},

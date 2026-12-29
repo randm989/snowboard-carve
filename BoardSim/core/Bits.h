@@ -22,7 +22,7 @@ struct Bit {
         Hump,    // long and round, to be ridden over or carved round
         Rolls,   // three small rolls
         Beam,    // a log that lies down the hill, to be ridden along. Snow leads up onto its near end, which is at x, y
-        Tunnel,  // a knoll with a way through under it, which dips, and ends in a lip on the knoll's far side
+        Tunnel,  // a knoll with a way through under it, which dips, with a kicker in the open on the knoll's far side
         Ledge,   // the snow goes flat and breaks off over a band of rock
         Spine,   // a ridge that runs down the hill, to be ridden along its top or hopped across
         Bowl,    // a round hollow, which pumps whoever goes through it
@@ -114,7 +114,7 @@ struct Bit {
         switch (kind) {
         case Rock: {
             const double past = a - edge(b), stands = high * (1 - ease(out / fade())) * (form == 2 ? 0.4 + 0.6 * ease((std::fabs(b) - 0.2) / 1.1) : 1);
-            return stands * (past < 0 ? ease(1 + (past + (form == 1 ? 2 : 0)) / (before() - (form == 1 ? 2.4 : 0.4))) : 1 - ease(past / face()));  // a slab is level for its last 2 m
+            return stands * (past < 0 ? form == 1 ? ease(1 + (past + 2) / (before() - 2.4)) : kicker(1 + past / (before() - 0.4)) : 1 - ease(past / face()));  // a slab is level for its last 2 m
         }
         case Log: {
             const double stands = high * (1 - ease(out / fade())) * share(b);
@@ -122,7 +122,7 @@ struct Bit {
         }
         case Stump: return high * (1 - ease(out / fade())) * std::max(drift(a), form == 1 ? std::max(drift(a - hop, hop - face() - 0.5), drift(a - 2 * hop, hop - face() - 0.5)) : 0.0);
         case Ledge: {
-            const double past = a - edge(b), up = past < 0 ? ease(1 + past / (before() - 2.4)) : 1, down = ease(past / face());
+            const double past = a - edge(b), up = past < 0 ? kicker(1 + past / (before() - 2.4)) : 1, down = ease(past / face());
             return high * (1 - ease(out / fade())) * (form == 1 ? up - 0.5 * down - 0.5 * ease((past - stair) / face()) : up - down);
         }
         case Spine: {
@@ -160,7 +160,7 @@ struct Bit {
         case Rolls: return (form == 1 ? 1 + 0.35 * std::floor((a + 0.5 * roll) / roll) : form == 2 ? 0.25 + 0.75 * ease(0.5 + 0.5 * b * hand * (int(std::floor(a / roll + 1.5)) % 2 ? 1 : -1)) : 1) * high * (1 - std::cos((a + 1.5 * roll) * 6.28318530717959 / roll)) / 2 * (std::fabs(a) < 1.5 * roll) * (1 - ease(out / fade()));
         default: {
             const double over = top(a, b), in = 1 - ease((std::fabs(b) - wide(a)) / (wall + 1.5 * flare(a)));
-            return in <= 0 ? over : over + in * (floor(a) + 0.06 * b * b * (1 - flare(a)) - over);
+            return in <= 0 ? over : over + in * (floor(a) + kicked(a, b) + 0.06 * b * b * std::max(0.0, 1 - flare(a)) - over);
         }
         }
     }
@@ -202,13 +202,14 @@ struct Bit {
     static constexpr double tall = 3.1;    // from its floor to the top of the knoll
     // The snow over it, m over the hill, as if nobody had dug.
     double top(double a, double b) const { return kind == Tunnel ? high * ease((a + 24) / 15) * (1 - ease((a + 1) / 15)) * (1 - ease((std::fabs(b) - knoll) / 5)) : at(a, b); }
-    // Its floor: down in front of it, and up at the end.
-    double floor(double a) const {
-        const double lip = 0.35, dip = high - tall - 0.35;  // below 0
-        return a < 0 ? dip * ease((a + 23) / 10) + (lip - dip) * ease((a + 6) / 6) : lip * (1 - ease(a / 6));
-    }
+    // Its floor: down in front of it, and slowly up again where the daylight begins.
+    double floor(double a) const { return (high - tall - 0.35) * ease((a + 23) / 10) * (1 - ease((a + 2) / 8)); }
+    // Behind the mouth stands a kicker in the middle of the cut. All of it is out in the open, or it would throw people at the roof, and
+    // there is a way past it on both sides for whoever has come to a stop in there.
+    static constexpr double beyond = 4.6, kick = 1.25, ramp = 2.6;
+    double kicked(double a, double b) const { return Rise{ramp, kick, 0.8, 0.3, 2}.at(a - beyond) * (1 - ease((std::fabs(b) - half - 0.3) / 0.9)); }
     // The cut that leads to it and away from it opens out, so that nobody has to thread a needle. 0 is as narrow as inside.
-    static double flare(double a) { return a < mouth ? ease((mouth - a) / 9) : ease(a / 7); }
+    static double flare(double a) { return a < mouth ? ease((mouth - a) / 9) : 1.4 * ease(a / 6); }
     double wide(double a) const { return half + 2.6 * flare(a); }
     bool roofed(double a, double b) const { return kind == Tunnel && a > mouth && a < 0 && std::fabs(b) < half + wall; }
 
@@ -216,16 +217,20 @@ struct Bit {
 
 private:
     static constexpr double hollow = 4.5, roll = 6.5;
-    double run() const { return kind == Lip ? 1.6 + 2.2 * high : 2 + 4.5 * high; }
+    // How far the way up to a jump is, so that it always ends as steep: 29 degrees over the hill at a lip, 20 at a bank. Anything flatter
+    // only lets people down the other side, as most of it goes into the hill falling away and into their legs.
+    double run() const { return high / (0.75 * (kind == Lip ? 0.55 : 0.36)); }
     // Snow that has blown up against something that stands at 0, from `from` m before it, 0 to 1.
-    double drift(double a, double from = 0) const { return a < 0 ? ease(1 + a / (from > 0 ? from : 0.8 + 3.4 * high)) : 1 - ease(a / face()); }
+    double drift(double a, double from = 0) const { return a < 0 ? kicker(1 + a / (from > 0 ? from : 0.8 + 3.4 * high)) : 1 - ease(a / face()); }
     // A run up that ends straight, with a hollow before it, and a far side that goes on downhill.
     double bump(double a) const {
         const double u = (a + run() + hollow) / hollow;
-        return u <= 0 ? 0 : u < 1 ? -(kind == Lip ? 0.2 : 0.45) * high * std::pow(std::sin(3.14159265358979 * u), 2) : shape().at(a);
+        return u <= 0 ? 0 : u < 1 ? -(kind == Lip ? 0.12 : 0.3) * high * std::pow(std::sin(3.14159265358979 * u), 2) : shape().at(a);
     }
     // A lip is steep enough for half a second of air at the pace most people come at it. It needs no landing.
-    Rise shape() const { return kind == Lip ? form == Gap ? Rise{run(), high, 0.6, 0.26, 2, 4.5, 0.35 * high} : Rise{run(), high, 0.6, 0.26, 2} : Rise{run(), high, 0.3, 0.26, 2}; }
+    Rise shape() const { return kind == Lip ? form == Gap ? Rise{run(), high, 0.6, 0.26, 2, 4.5, 0.35 * high} : Rise{run(), high, 0.6, 0.26, 2} : Rise{run(), high, 0.6, 0.26, 2}; }
+    // From 0 to 1 like `ease`, but still climbing at the end, so that it throws people up.
+    static double kicker(double t) { return t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? t * t / 0.75 : (t - 0.25) / 0.75; }
     static double ease(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
 };
 
@@ -306,7 +311,7 @@ public:
             b.half = b.form == Bit::Sawn ? 1.3 : std::min(0.32 * wide, 2.4 + 1.6 * w);
             b.yaw += (b.form == Bit::Stack || b.form == Bit::Pair ? 0.4 : 1.1) * (u - 0.5);  // up to 30 degrees either way
             break;
-        case Bit::Lip: b.high = of_.size * (1.05 + 0.3 * v); b.half = std::min(0.3 * wide, 1.4 + 1.2 * w); break;
+        case Bit::Lip: b.high = of_.size * (1.05 + 0.2 * v); b.half = std::min(0.3 * wide, 1.4 + 1.2 * w); break;
         case Bit::Knuckle: b.high = std::max(0.3, std::min(1.5, 15 * (steep - 0.07))); b.half = wide; off_ = 0; break;
         case Bit::Hip: b.high = much * (0.8 + 0.5 * v); b.half = 2.2 + 0.8 * w; b.hand = side_ > 0 ? 1 : -1; off_ = side_ * (wide - 0.8); b.yaw -= side_ * (0.30 + 0.2 * u); break;
         case Bit::Hump: b.high = much * (0.6 + 0.35 * v); b.half = std::min(0.25 * wide, 1.6 + 1.5 * w); break;

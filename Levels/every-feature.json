@@ -8,9 +8,10 @@
   "rating": "blue",
   "people": 1,
   "light": "low sun",
-  "length": 1170,
-  "pitch": [[0, 9], [1170, 8]],
-  "width": [[0, 34], [1170, 34]],
+  "length": 1260,
+  "pitch": [[0, 9], [1260, 9]],
+  "width": [[0, 34], [1260, 34]],
+  "tunnels": [{"x": 1165, "off": 0}],
   "features": [
     {"kind": "log", "x": 60, "off": 0, "height": 0.45, "width": 6, "sort": "fallen"},
     {"kind": "log", "x": 90, "off": 0, "height": 0.45, "width": 6, "sort": "leaning", "turn": 18},
@@ -84,6 +85,7 @@
     {"x": 974, "name": "Rolls, growing", "hint": ""},
     {"x": 1004, "name": "Rolls, staggered", "hint": ""},
     {"x": 1034, "name": "Bowl", "hint": ""},
-    {"x": 1064, "name": "Bank", "hint": ""}
+    {"x": 1064, "name": "Bank", "hint": ""},
+    {"x": 1130, "name": "Tunnel", "hint": ""}
   ]
 }

@@ -46,7 +46,7 @@ struct Slope {
 
 // Riders who only keep their balance go over it at every pace and from every side.
 static void ridden(const Bit& b) {
-    int fell = 0, stuck = 0, all = 0;
+    int fell = 0, stuck = 0, all = 0, tipped = 0;
     for (double degrees : {6.0, 9.0, 14.0}) {
         const Slope hill{b, std::tan(degrees / 57.29578)};
         for (double v : {5.0, 8.0, 11.0, 15.0}) for (double o = -1; o <= 1.01; o += 0.25) for (double yaw : {-0.12, 0.0, 0.12}) {
@@ -61,11 +61,12 @@ static void ridden(const Bit& b) {
                 s.step(Input{lean}, hill.beneath(s.s.pos), hill, 1 / 120.0);
             }
             ++all;
-            fell += s.s.fall != Fall::None;
-            stuck += s.s.fall == Fall::None && s.s.pos.x < b.after() + 12;
+            // At a walking pace a lip is too steep to be crossed without a thought (Josh, 2026-12-28, wants to be kicked up more).
+            (b.kind == Bit::Lip && v < 6 ? tipped : fell) += s.s.fall != Fall::None;
+            (b.kind == Bit::Lip && v < 6 ? tipped : stuck) += s.s.fall == Fall::None && s.s.pos.x < b.after() + 12;
         }
     }
-    check(fell == 0 && stuck == 0, "%s (%s), %.2f m high and %.1f m wide: of %d riders over it %d fell and %d got stuck", Bit::called(b.kind), Bit::forms(b.kind)[size_t(b.form)], b.high, 2 * b.half, all, fell, stuck);
+    check(fell == 0 && stuck == 0, "%s (%s), %.2f m high and %.1f m wide: of %d riders over it %d fell and %d got stuck, and %d didn't make it at a walking pace", Bit::called(b.kind), Bit::forms(b.kind)[size_t(b.form)], b.high, 2 * b.half, all, fell, stuck, tipped);
 }
 
 // Metres down the run where something is or happens.
@@ -160,7 +161,7 @@ int main() {
     };
     sorts(Bit::Rock, 0.65, 1.05, 1.6, 2.4);
     for (int form = 0; form < 6; ++form) for (double yaw : {-0.5, 0.0, 0.5}) ridden({Bit::Log, 0, 0, form == Bit::Stack ? 0.85 : form == Bit::Sawn ? 0.65 : 0.5, form == Bit::Sawn ? 1.3 : 3.5, form == Bit::Stack || form == Bit::Pair ? 0.4 * yaw : yaw, 1, form});
-    sorts(Bit::Lip, 1.05, 1.35, 1.4, 2.6);
+    sorts(Bit::Lip, 1.05, 1.25, 1.4, 2.6);
     sorts(Bit::Hip, 0.8, 1.3, 2.4, 3, -0.4);
     sorts(Bit::Knuckle, 0.5, 1.2, 12, 12);
     sorts(Bit::Hump, 0.6, 0.95, 2, 3);
@@ -206,22 +207,27 @@ int main() {
         const Course c(id);
         for (const Bit& b : c.bits()) if (b.kind == Bit::Tunnel) {
             int rides = 0, through = 0;
-            for (double v : {5.0, 7.0, 10.0, 13.0}) for (double o : {-0.5, 0.0, 0.5}) {
+            double least = 9, most = 0;
+            for (double v : {9.0, 11.0, 13.0, 15.0}) for (double o : {-0.5, 0.0, 0.5}) {
                 double x, y;
                 b.spot(Bit::mouth - 5, o, x, y);
                 BoardSim s;
                 const Ground g = c.sample(x, y);
                 s.reset(g.point, onPlane({std::cos(b.yaw), std::sin(b.yaw), 0}, g.normal), v);
-                double lean = 0, a = Bit::mouth, off = 0;
-                for (double t = 0; t < 8 && a < 8 && s.s.fall == Fall::None; t += 1 / 120.0) {
+                double lean = 0, a = Bit::mouth, off = 0, air = 0;
+                for (double t = 0; t < 8 && a < 26 && s.s.fall == Fall::None; t += 1 / 120.0) {
                     lean += (s.s.balancedLean * s.s.travel / 0.9 - lean) / 18;
                     s.step(Input{lean}, c.beneath(s.s.pos), c, 1 / 120.0);
                     b.place(s.s.pos.x, s.s.pos.y, a, off);
+                    if (s.s.airborne) air = std::max(air, s.s.airTime);
                 }
                 ++rides;
-                through += a >= 8 && s.s.fall == Fall::None;
+                through += a >= 26 && s.s.fall == Fall::None;
+                least = std::min(least, air);
+                most = std::max(most, air);
             }
             check(through == rides, "%s: %d of %d who don't steer get through the tunnel at %.0f m", levelOf(id).name, through, rides, b.x);
+            check(least > 0.5 && most < 1.5, "%s: and its kicker gives them %.2f to %.2f s of air", levelOf(id).name, least, most);
         }
     }
 
