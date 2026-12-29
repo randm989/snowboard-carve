@@ -49,6 +49,8 @@ inline Layout oldTracks() {
     // The gap. Whoever stops before it finds a way round its right end.
     l.flowJump(1088, 0, 8, {10.5, 1.45, 0.5, 0.5, 3});
     l.notches = {{1088, 3.0, 12, 7}};
+    // Wind has packed the snow round the edge. In soft snow the way up throws nobody: one speed in fifteen came down on the far edge.
+    l.patches = {{1066, 1100, -6, 6, surfaces::groomed, 0.9, 5}};
     l.corkscrew(1236, 1536);
     l.hem(46, 1836);
 

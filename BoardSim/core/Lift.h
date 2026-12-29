@@ -35,13 +35,13 @@ public:
     std::vector<Tower> towers;  // without the stations
     int chairs = 0;
 
-    // toRun: 1 if the run lies to the right of somebody going up, else -1. A tower stands about every 45 m, where `stand` finds the ground good (1), or else at the best spot near by.
-    Lift(double bx_, double by_, double tx_, double ty_, int toRun, double fast, double every, const Ground& ground, const std::function<double(double, double)>& stand = nullptr)
+    // toRun: 1 if the run lies to the right of somebody going up, else -1. A tower stands about every 45 m, where `stand` finds the ground good (1), or else at the best spot near by. `clear` is the least room under the cable, m: 5 is enough where nobody rides under the chairs.
+    Lift(double bx_, double by_, double tx_, double ty_, int toRun, double fast, double every, const Ground& ground, const std::function<double(double, double)>& stand = nullptr, double clear = 5)
         : bx(bx_), by(by_), tx(tx_), ty(ty_), fast_(fast) {
         length = std::hypot(tx - bx, ty - by);
         ux = (tx - bx) / length; uy = (ty - by) / length;
         rx = -uy * toRun; ry = ux * toRun;
-        hang(ground, stand);
+        hang(ground, stand, clear);
         time(every);
     }
 
@@ -190,7 +190,7 @@ private:
     std::vector<Part> parts_;
     double fast_, period_ = 1;
 
-    void hang(const Ground& ground, const std::function<double(double, double)>& stand) {
+    void hang(const Ground& ground, const std::function<double(double, double)>& stand, double clear) {
         // The highest snow under the chairs, which are wide.
         const auto snow = [&](double up) {
             double z = -1e9;
@@ -234,7 +234,7 @@ private:
         // Raise the towers on both sides of any rise that a chair would touch.
         const double from = upOf(towers.front().x, towers.front().y), to = upOf(towers.back().x, towers.back().y);
         for (int pass = 0; pass < 4; ++pass) for (double up = flat; up < length - flat; up += 1.5) {
-            const double room = up < from ? 3.6 + 1.4 * (up - flat) / (from - flat) : up > to ? 3.6 + 1.4 * (length - flat - up) / (length - flat - to) : 5;
+            const double room = up < from ? 3.6 + 1.4 * (up - flat) / (from - flat) : up > to ? 3.6 + 1.4 * (length - flat - up) / (length - flat - to) : clear;
             const double lacks = snow(up) + room - cableAt(up);
             if (lacks <= 0) continue;
             size_t n = 0;
