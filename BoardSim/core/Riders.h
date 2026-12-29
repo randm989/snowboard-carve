@@ -972,8 +972,13 @@ private:
             const double before = std::atan2(s.vel.y, std::max(0.1, s.vel.x)), turn = clamp(std::atan(side) - before, -1.2 * t, 1.2 * t), way = before + turn;
             const Ground g = course.sample(x + std::cos(way) * v * t, s.pos.y + std::sin(way) * v * t);
             s.vel = (g.point - s.pos) * (1 / t);
-            if (v > 0.3) s.heading = onPlane(s.vel, g.normal) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, g.normal))));
-            s.up = g.normal;
+            // Off a ledge or over a log they go down or up in a few steps. All in one, that was 100 km/h straight down. The
+            // ground says nothing useful about its slope right at such an edge, so there they stay as they were.
+            const Vec3 stands = g.normal.z > 0.6 ? g.normal : s.up;
+            const double slopes = -(stands.x * s.vel.x + stands.y * s.vel.y) / std::max(0.6, stands.z);
+            s.vel.z = clamp(s.vel.z, slopes - 4, slopes + 8);
+            if (v > 0.3) s.heading = onPlane(s.vel, stands) * (double(s.travel) / std::max(1e-6, length(onPlane(s.vel, stands))));
+            s.up = stands;
             s.yawRate = v > 0.3 ? turn / t : 0;
             s.sideForce = v * s.yawRate / (9.81 * ridePace * ridePace);
             const double lean = clamp(1.2 * std::atan(s.sideForce), -0.9, 0.9);

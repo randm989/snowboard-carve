@@ -701,7 +701,7 @@ private:
         // The shoulders come round again over a board that the snow holds.
         s.shifty *= std::exp(-real / 0.15);
         s.shiftyGoes = 0;
-        s.arms = {};
+        s.arms = s.over = s.leant = {};  // riders who hop by themselves (Riders.h) take off without leaveGround
 
         standOn(n, ground.bends, real);
         if (fresh) { s.grace = 0; s.used = s.up; }
