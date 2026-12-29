@@ -1,7 +1,8 @@
 // The long cruise: a wide, mellow run that swings from one side of a broad valley to the other, for as long as it takes
 // to find a rhythm. Nothing on it has to be hit or jumped. What is harder lies beside it and always comes back: carved
 // tree runs, deep snow, a small park, a road to jump, a creek bed, old trees with no track through them. Two of the
-// ways have no sign.
+// ways have no sign. The elk spend the winter in this valley: one looks up near the top, then more, and at the bottom the run goes through
+// the middle of the herd. Where they cross every day they have trodden dips into it.
 #pragma once
 #include "../Layout.h"
 
@@ -13,9 +14,9 @@ inline Layout longWay() {
     l.wild = {14, 0.8, 0.7, 15.8, true, 0.9};
     l.side = 65;
     // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
-    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
+    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {545, 13}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
                {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1440, 9}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
-               {2220, 6.5}, {2330, 9}, {2440, 8.8}, {2540, 9.6}, {2650, 8}, {2760, 10}, {2870, 7}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 8.5}, {3290, 7}, {3400, 5}};
+               {2220, 6.5}, {2330, 10.5}, {2440, 11}, {2540, 11.5}, {2650, 9.5}, {2760, 11}, {2870, 7.5}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 9.5}, {3290, 8}, {3400, 5}};
     // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
     const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
     std::vector<Curve::Key> turns{{0, 0}};
@@ -92,19 +93,31 @@ inline Layout longWay() {
     l.flowJump(3000, -30, 11, {10.5, 1.4, 1.5, 0.25, 2});
     l.patches = {{282, 352, 26, 50, surfaces::ice(), 0.8, 5}, {3340, 3520, -70, 70, surfaces::groomed}};  // combed at the end, where riders turn off to the lift
     // Rollers on the run itself, to pump over.
-    l.rollers = {{2480, 5, 24, 0.2}};
+    l.rollers = {{2480, 5, 24, 0.2}, {1030, 2, 14, 0.22}, {1836, 3, 13, 0.24}, {3166, 3, 15, 0.26}};  // the first between the big trees, the others where the elk cross
 
     l.sections = {{0, "First turns", "Long run, no rush. Find a rhythm and stay in it."},
                   {460, "The bench", "Let each turn finish before you start the next."},
-                  {1000, "Across the valley", "Same turns, other side. Park's on your right."},
+                  {1000, "Across the valley", "Elk have crossed here. Soak up the dips. Park's on your right."},
                   {1540, "The old road", "Road ahead. Stay low and soak it up."},
                   {1760, "Three ways down", "Trees left, creek right, or keep cruising."},
                   {2380, "Big trees", "Stay loose over the rollers. The woods on the left are open."},
                   {2890, "The step", "It drops off here. Set an edge and ride it out.", "It drops off here. Turn across it to keep your speed down."},
-                  {3130, "Home stretch", "Wide open. Big, easy turns to the bottom."}};
+                  {3130, "Through the herd", "Wide open, elk on both sides. Big, easy turns to the bottom."}};
     // The land falls away to the left between the side trails, and further down a railway crosses overhead.
     l.brinks = {{1000, 1050, 1320, 1425, -1, 5, 40, 8, true}};
     l.sights = {{Sight::Glider, 1200, -66, -0.5, 1.3, 58}, {Sight::Trestle, 2358, 0, 0}};
+    // The herd: alone, by threes, and then all of them, on both sides of the run. Most graze across the hill, and one in four looks up.
+    const auto herd = [&](double x0, double x1, int many, int sides, double deep) {
+        for (int i = 0; i < many; ++i) {
+            const double at = x0 + (x1 - x0) * (i + 0.5 * std::sin(i * 5.3)) / std::max(1, many - 1);
+            const int side = sides ? sides : i % 2 ? 1 : -1;
+            l.sights.push_back({Sight::Elk, at, side * (l.half(at) + 6 + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
+        }
+    };
+    herd(236, 236, 1, -1, 0);
+    herd(1022, 1052, 3, -1, 5);
+    herd(1822, 1880, 5, -1, 7);
+    herd(3150, 3270, 26, 0, 9);
     l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
     l.tunnel(722, -8);
     l.tunnel(2722, 8);
@@ -113,7 +126,7 @@ inline Layout longWay() {
     l.arch(Sight::Arch, 1960, 0, 0.85);
     l.arch(Sight::Bent, 2105, 0, 1.3);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
-    l.breakUp(50, l.length - 45, 66, 4, {});
+    l.breakUp(50, l.length - 75, 66, 8, {});
     return l;
 }
 

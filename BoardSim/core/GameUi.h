@@ -2289,7 +2289,7 @@ private:
         c_.paragraph(Body, note, 42, y, 16, 222, ink);
         y += 6 + 22 * double(Canvas::wrap(Body, note, 16, 222).size());
         char t[48];
-        std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : mark == Unfinished ? "Not finished yet" : "No time yet", best);
+        std::snprintf(t, sizeof t, best > 0 ? "Best %.1f s" : mark == Unfinished ? "Not finished yet" : mark == Changed ? "No new time yet" : "No time yet", best);
         if (chosen < board::levelCount || (own && own->good())) far += std::string(", ") + t;
         if (own) trails = !own->good() ? "" : own->verdict.empty() ? "Test riders are out on it now" : own->verdict;
         if (mark == Changed) { c_.text(Body, "Changed since you finished it", 42, y, 16, rust); y += 22; }
