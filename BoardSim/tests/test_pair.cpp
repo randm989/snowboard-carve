@@ -1,6 +1,8 @@
 // Two riders on one computer: the memory between the halves, who gets which controls, and whole machines that ride
 // together through it, alone and with friends far off. Run from the repository root.
 #include "../core/Pair.h"
+#include "../core/LevelFile.h"
+#include "LoopPiece.h"
 #include "Machine.h"
 #include <atomic>
 #include <cstdio>
@@ -124,6 +126,39 @@ static void alone(int hill) {
     CHECK(b.with.stage() == Together::Alone, "when the first stops, the second knows at once");
 }
 
+// A level that a player made goes by its name, as the other copy of the game may count it differently.
+static void own() {
+    std::printf("Two halves on a level with a piece from a 3D model:\n");
+    const std::string model = looped::model();
+    LevelFile::giveModel("loop-tunnel.obj", &model);
+    LevelFile::give("another", "{}");
+    const int hill = int(LevelFile::give("test-piece", looped::level)) + 1;
+    CHECK(standing(CourseId(hill - 1)), "it can be ridden");
+    Two two(nullptr);
+    Machine &a = two.first, &b = two.second;
+    double now = 1000;
+    const auto run = [&](double seconds) { for (int k = 0; k < int(seconds * 120); ++k, now += dt) { a.step(now); b.step(now); if (k % 2 == 0) { a.frame(now); b.frame(now); } } };
+    a.go(bunny);
+    a.with.host(two.junction, "Player 1", bunny, *a.course, now);
+    b.with.join(two.right, Pair::partner, "Player 2", now);
+    run(0.5);
+    a.go(hill);
+    a.with.choose(hill, *a.course);
+    run(0.5);
+    CHECK(b.with.ownRun() == "own-test-piece" && b.with.course() == hill && b.number == hill && !b.with.wrongHill(), "the second goes there too, and has the same hill");
+    const unsigned before = b.with.turn();
+    a.with.choose(hill, *a.course);
+    run(0.5);
+    CHECK(b.with.turn() != before, "and hears when the file has changed");
+    run(20);
+    CHECK(b.with.together() && a.with.people().size() == 2, "they stay together there");
+    LevelFile::takeAway("test-piece");
+    a.go(bunny);
+    a.with.choose(bunny, *a.course);
+    run(0.5);
+    CHECK(b.with.ownRun().empty() && b.number == bunny, "and go back to one of the game's own");
+}
+
 // The first half opens the hill to a friend far off, or is that friend's guest, with a partner of their own there too.
 static void far(bool guest, const Weather& w) {
     std::printf("A split screen %s, over the %s connection:\n", guest ? "as guests of another split screen" : "with a friend far off as guest", w.name);
@@ -184,6 +219,7 @@ int main() {
     shares();
     alone(bunny);
     alone(mountain);
+    own();
     far(false, weathers[1]);
     far(true, weathers[1]);
     std::printf(failed ? "%d FAILED\n" : "all passed\n", failed);

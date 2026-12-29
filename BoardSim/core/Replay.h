@@ -165,7 +165,7 @@ struct Moment {
     // Puts a riding board on the ground as it is here and now, in case the snow has changed since. `tracks`
     // says that the track it rode in is there as well.
     void settle(const Course& course, bool tracks) {
-        if (leaving || s.airborne || s.fall != Fall::None) return;
+        if (leaving || s.airborne || s.fall != Fall::None || (!course.models.empty() && course.under(s.pos).apart)) return;
         const double z = course.height(s.pos.x, s.pos.y);
         if (std::fabs(z - (s.pos.z - s.rut)) < 0.25) s.pos.z = z + (tracks ? s.rut : 0);
     }

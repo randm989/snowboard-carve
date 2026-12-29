@@ -266,7 +266,7 @@ void ARiderPawn::TendLevels(double DeltaSeconds)
 	}
 	for (const int32 Number : OwnLevels->Watch(DeltaSeconds))
 	{
-		if (Number != CourseNumber || IsTogether() || Lessons.current() >= 0 || Missions->chosen())
+		if (Number != CourseNumber || (IsTogether() && !Together->IsHomely()) || Lessons.current() >= 0 || Missions->chosen())
 		{
 			continue;
 		}
@@ -514,6 +514,13 @@ void ARiderPawn::MeetFriends()
 	if (GetHalf() == 2 && !Cover && FramesDrawn >= 300)
 	{
 		Together->Split.SetReady();
+	}
+	if (GetHalf() == 2 && Session.stage() == board::Together::Joined && !Session.ownRun().empty() && Session.turn() != HillTurn)
+	{
+		if (OwnLevels->Read().Contains(CourseNumber))
+		{
+			CourseNumber = 0; // the file has changed, so it is built again
+		}
 	}
 	if (Session.stage() == board::Together::Joined && Session.course() > 0 && Session.turn() != HillTurn)
 	{
@@ -1237,13 +1244,21 @@ void ARiderPawn::Tick(float DeltaSeconds)
 		}
 		// Behind the film and the title stands the shortest hill. The one to be ridden is built once it is picked, behind its painting.
 		const auto Asks = [](const TCHAR* Word) { return FCString::Stristr(FCommandLine::Get(), Word) != nullptr; };
-		const bool bPicked = Asks(TEXT("-course=")) || Asks(TEXT("-lesson=")) || Asks(TEXT("-mission=")) || Asks(TEXT("-level=")) || FParse::Param(FCommandLine::Get(), TEXT("ride"));
+		const bool bPicked = Asks(TEXT("-course=")) || Asks(TEXT("-lesson=")) || Asks(TEXT("-mission=")) || Asks(TEXT("-level=")) || Asks(TEXT("-levelkey=")) || FParse::Param(FCommandLine::Get(), TEXT("ride"));
 		int32 First = bPicked ? Ui.course() : static_cast<int32>(board::CourseId::BunnyHill) + 1;
 		FParse::Value(FCommandLine::Get(), TEXT("course="), First);
 		FString Level; // -level=sawmill is Levels/sawmill.json
-		if (FParse::Value(FCommandLine::Get(), TEXT("level="), Level))
+		std::string Key;
+		if (FParse::Value(FCommandLine::Get(), TEXT("levelkey="), Level)) // from the first half of a split screen
 		{
-			const std::string Key = board::LevelFile::keyOf(TCHAR_TO_UTF8(*FPaths::GetBaseFilename(Level)));
+			Key = TCHAR_TO_UTF8(*Level);
+		}
+		else if (FParse::Value(FCommandLine::Get(), TEXT("level="), Level))
+		{
+			Key = board::LevelFile::keyOf(TCHAR_TO_UTF8(*FPaths::GetBaseFilename(Level)));
+		}
+		if (!Key.empty())
+		{
 			for (const std::shared_ptr<board::OwnLevel>& Own : board::ownLevels())
 			{
 				if (Own->key == Key)
@@ -1252,7 +1267,7 @@ void ARiderPawn::Tick(float DeltaSeconds)
 				}
 			}
 		}
-		const bool bShared = Together->HostsAtOnce() || Together->JoinsAtOnce() || GetHalf() != 0; // the others don't have the files
+		const bool bShared = Together->HostsAtOnce() || Together->JoinsAtOnce(); // the others don't have the files
 		ChooseCourse(board::standing(static_cast<board::CourseId>(First - 1)) && !(bShared && board::isOwn(static_cast<board::CourseId>(First - 1))) ? First : 1);
 		int32 Lesson = 0; // counted from 1 here, like the courses
 		const bool bLesson = FParse::Value(FCommandLine::Get(), TEXT("lesson="), Lesson);

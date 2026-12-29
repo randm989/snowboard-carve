@@ -3,6 +3,7 @@
 #pragma once
 #include "BoardSim.h"
 #include "Bits.h"
+#include "Meshes.h"
 #include "River.h"
 #include "TreeRun.h"
 #include <algorithm>
@@ -512,6 +513,7 @@ struct Layout {
     double overhead = 0;          // the lift starts up beside the finish as ever, but its top lies this far to the right of the start, m, so that it passes over the run. 0 is beside it. Its towers stand where nobody's line goes
 
     std::vector<Trace> traces;    // tracks from before anybody came down today
+    std::vector<PlacedModel> models;   // pieces from 3D model files
 
     // One side of the run comes up from x0 to x1, and the ground leans by `degrees`, down to the right if that is above 0. It takes `ease_` m
     // at each end to do so. `ahead` is how far before it the rider sets it off.

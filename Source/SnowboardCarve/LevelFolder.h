@@ -36,8 +36,11 @@ private:
 	static FString Folder();
 	static FString ReportOf(const FString& Name);
 	void TryNext();
+	/** The 3D models that lie beside the levels. Levels that use one that changed are read again. */
+	void ReadModels();
 
 	TArray<FFile> Files;
+	TArray<FFile> Models; // with .obj
 	double Since = 0.0;
 	std::atomic<bool> bStop{false};
 	std::shared_ptr<board::OwnLevel> Tried; // the one the scripted riders are on

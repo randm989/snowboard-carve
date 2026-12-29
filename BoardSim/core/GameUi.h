@@ -770,7 +770,7 @@ private:
         levels(true);
         // Nobody else has the files of these, so in company they stay away. One that can't be read is listed too, to say why.
         const auto& own = board::ownLevels();
-        if (alone()) for (size_t i = 0; i < own.size(); ++i) if (!own[i]->gone) all.push_back({ownItem + int(i), own[i]->title, own[i]->level.rating});
+        if (alone() || friends_.homely) for (size_t i = 0; i < own.size(); ++i) if (!own[i]->gone) all.push_back({ownItem + int(i), own[i]->title, own[i]->level.rating});
         return all;
     }
     // What markOf calls it.
@@ -1017,7 +1017,7 @@ private:
             if (c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) mission_ = -1;
             if (c.act == Commands::Host || c.act == Commands::Split) lesson_ = -1;  // nobody has lessons in company
             if (c.act == Commands::Split) { ready(); if (solo_ < 0) solo_ = settings.level; split_ = false; apart_ = 0; askLevel(); }  // there is time while the other half loads
-            if ((c.act == Commands::Host || c.act == Commands::Join || c.act == Commands::Split) && board::isOwn(board::CourseId(course_ - 1))) out.course = course_ = int(board::levels[0].id) + 1;  // nobody else has the file
+            if ((c.act == Commands::Host || c.act == Commands::Join) && board::isOwn(board::CourseId(course_ - 1))) out.course = course_ = int(board::levels[0].id) + 1;  // nobody else has the file
             if (c.act == Commands::Stack) { settings.stacked = !settings.stacked; out.settingsChanged = true; row_ = company()[size_t(at)].words; }
             break;
         }

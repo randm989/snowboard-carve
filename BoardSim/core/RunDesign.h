@@ -53,6 +53,7 @@ inline auto parts(const Way& it) { const auto& [a, b, c, d, e, f, g, h, i, j, k,
 inline auto parts(const Layout::Arrow& it) { const auto& [a, b, c, d] = it; return std::tie(a, b, c, d); }
 inline auto parts(const Layout::Hut& it) { const auto& [a, b, c] = it; return std::tie(a, b, c); }
 inline auto parts(const Trace& it) { const auto& [a, b, c, d] = it; return std::tie(a, b, c, d); }
+inline auto parts(const PlacedModel& it) { const auto& [a, b, c, d, e, f, g, h, i] = it; return std::tie(a, b, c, d, e, f, g, h, i); }
 inline auto parts(const Piece& it) { const auto& [a, b, c] = it; return std::tie(a, b, c); }
 }  // namespace design
 
@@ -87,6 +88,11 @@ private:
     template <class T> std::enable_if_t<std::is_integral_v<T> || std::is_enum_v<T>> add(T v) { whole(int64_t(v)); }
     void add(const char*) {}  // words
     void add(const Section&) {}
+    void add(const std::string&) {}
+    void add(const std::shared_ptr<const ModelFile>& s) {
+        if (!s) return;
+        for (const auto* all : {&s->skin, &s->cut}) { whole(int64_t(all->size())); for (const ModelFile::Tri& t : *all) { add(t.a); add(t.b); add(t.c); whole(t.matter); } }
+    }
     void add(const Vec3& v) { add(v.x); add(v.y); add(v.z); }
     void add(const Curve& c) {
         whole(int64_t(c.keys().size()) * 2 + c.flows());
@@ -124,19 +130,19 @@ private:
             "beside", "marked", "snow", "rollers", "patches", "mounds", "moguls", "ribs", "pillows", "ledges", "tables", "jumps", "pipes",
             "quarters", "rivers", "features", "sections", "paths", "charges", "cavern", "folds", "heaves", "heaveHalf", "seaFrom", "seaTo", "snaps",
             "poles", "brinks", "notches", "sights", "wild", "islands", "bits", "ways", "arrows", "cuts", "cabin", "remote",
-            "treeless", "overhead", "traces"};
+            "treeless", "overhead", "traces", "models"};
         static const Layout fresh;
         const auto all = [](const Layout& it) {
             const auto& [length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_] = it;
+                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_] = it;
             return std::tie(length_, side_, startY_, pitch_, line_, half_, flat_, bankLeft_, bankRight_, wall_, shoulder_, heaped_, tilt_,
                 route_, cut_, chop_, woods_, glades_, rocks_, carved_, kicker_, pieces_, seed_, besides_, beside_, marked_,
                 snow_, rollers_, patches_, mounds_, moguls_, ribs_, pillows_, ledges_, tables_, jumps_, pipes_, quarters_, rivers_,
                 features_, sections_, paths_, charges_, cavern_, folds_, heaves_, heaveHalf_, seaFrom_, seaTo_, snaps_, poles_, brinks_, notches_,
-                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_);
+                sights_, wild_, islands_, bits_, ways_, arrows_, cuts_, cabin_, remote_, treeless_, overhead_, traces_, models_);
         };
         using Parts = decltype(all(l));
         static_assert(std::tuple_size_v<Parts> == std::size(names), "a name for each part of Layout, in its order");

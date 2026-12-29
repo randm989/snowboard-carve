@@ -46,6 +46,8 @@ public:
 	void EndSplit();
 	/** The screen is split and there is no hill for the two to share yet, so HostSplit has to be called. */
 	bool NeedsHost() const { return Split.GetHalf() == 1 && Session.stage() == board::Together::Alone && !bEntering; }
+	/** Only the two at this screen ride together. They have the same files, so a level that a player made will do. */
+	bool IsHomely() const { return bHomely; }
 	void HostSplit(int32 CourseNumber, const board::Course& Course);
 	/** Once, when both halves can be seen. */
 	bool TakeShown() { return std::exchange(bShown, false); }

@@ -112,6 +112,10 @@ public:
         if (!course.paths.empty()) { frameOnPath(s, s.pos, course); return; }
         frame(s, s.pos, course);
         if (!course.fold.empty()) overhead = course.fold.up(s.pos.x, s.pos.y);
+        wild_ = tangled(s, s.pos, course) ? 1 : 0;
+        lately_ = 0;
+        near_ = 1;
+        if (!course.models.empty()) amongModels(s, s.pos, course, 0);
     }
 
     // Once a picture. `pos` is the board as drawn, which may lie between two steps of the ride, and
@@ -140,6 +144,7 @@ public:
         frame(s, pos, course);
         thinOut(s, pos, body, course, dt);
         if (!course.fold.empty()) overhead = course.fold.up(pos.x, pos.y);  // the sky stays level, and the hill leans in it
+        if (!course.models.empty()) amongModels(s, pos, course, dt);
     }
 
     // Once a picture instead of `update`, while the rider falls out of the picture (Lost.h): the eye stays at the edge and looks a little way after them.
@@ -232,7 +237,7 @@ private:
     void judge(const State& s, const Course& course, double dt) {
         if (s.fall != Fall::None) return;
         // Under the hill, nothing that stands on it matters.
-        under_ = !course.paths.empty() && course.bare(s.pos.x, s.pos.y) > s.pos.z + 2;
+        under_ = course.spatial() && course.bare(s.pos.x, s.pos.y) > s.pos.z + 2;
         if (under_) { crowd = hidden = exposed = woods_.wanted = woods_.coming = over_way_.wanted = over_way_.coming = 0; return; }
         const double v = std::hypot(s.vel.x, s.vel.y), reach = std::max(14.0, std::min(28.0 * ridePace, v * 2));
         const double c = std::cos(yaw_.at), n = std::sin(yaw_.at), wide = 6;
@@ -349,12 +354,13 @@ private:
                 const Path& on = course.paths.at(size_t(spot.path));
                 if (on.left(spot.along) > 150 && on.right(spot.along) > 150 && spot.high <= on.radius(spot.along)) return spot.high > 0.35;
             }
-            const bool dug = course.dug(p.x, p.y);
-            const bool over = p.z > course.bare(p.x, p.y) + 0.35;
+            const bool dug = !course.paths.empty() && course.dug(p.x, p.y);
+            const bool over = p.z > course.bare(p.x, p.y) + 0.35 || course.undug(p);
             return spot.path < 0 ? over : (dug || over) && spot.high > 0.35;
         };
         double clear = 1;
         for (int i = 1; i <= 12; ++i) if (!open(head + (at - head) * (i / 12.0))) { clear = std::max(0.25, (i - 1) / 12.0); break; }
+        if (!course.models.empty()) clear = std::min(clear, free(head, at, course));
         near_ += (clear - near_) * (clear < near_ ? 0.5 : 0.06);
         at = head + (at - head) * near_;
         eye = at;
@@ -367,6 +373,52 @@ private:
         thin = 0;
         tell();
     }
+    // ---------- round pieces from 3D models ----------
+    double wild_ = 0, lately_ = 1e9;  // how much of the view above it has now, and how long nothing has asked for it
+    // How much of the way from the rider's head to the eye has no model in it, less a little, as the lens is wide.
+    static double free(const Vec3& head, const Vec3& at, const Course& course) {
+        const double all = course.models.clear(head, at + (at - head) * (0.3 / std::max(0.3, length(at - head))));
+        return all >= 1 ? 1 : std::max(0.2, all - 0.35 / std::max(0.5, length(at - head)));
+    }
+    // Whether the snow stands on end under the rider, or something is overhead, now or in a moment. On a ramp the usual view is the better one.
+    static bool tangled(const State& s, const Vec3& pos, const Course& course) {
+        if (!course.models.about(pos, 30)) return false;
+        if (!s.airborne && s.fall == Fall::None && s.up.z < 0.72 && course.under(pos).apart) return true;
+        for (double t : {0.0, 0.3, 0.6}) {
+            const Vec3 at = pos + s.vel * t + Vec3{0, 0, 1};
+            if (course.undug(at) || course.models.clear(at, at + Vec3{0, 0, 14}) < 1) return true;
+        }
+        return false;
+    }
+    void amongModels(const State& s, const Vec3& pos, const Course& course, double dt) {
+        followPath(s, course, dt);
+        lately_ = tangled(s, pos, course) ? 0 : lately_ + dt;
+        const double want = lately_ < 0.5 ? 1 : 0, by = dt / (want > wild_ ? 0.45 : 0.9);
+        wild_ += std::max(-by, std::min(by, want - wild_));
+        const double part = ease(wild_);
+        if (part > 0) {
+            const Vec3 wasAt = eye, wasTo = unit(target - eye), wasOver = overhead;
+            const double lens = fov, leant = roll, thinned = thin;
+            frameOnPath(s, pos, course);
+            if (part < 1) {
+                const Vec3 to = unit(target - eye);
+                eye = wasAt * (1 - part) + eye * part;
+                target = eye + unit(wasTo * (1 - part) + to * part) * 8;
+                overhead = unit(wasOver * (1 - part) + overhead * part);
+                fov = mix(lens, fov, part);
+                roll = leant * (1 - part);
+                thin = thinned * (1 - part);
+            }
+        }
+        if (part < 1 && course.models.about(pos, 25)) {  // nothing between them in the usual view either
+            const Vec3 head = pos + aside_ + Vec3{0, 0, 1.1}, way = target - eye;
+            const double clear = free(head, eye, course);
+            beside_ += (clear - beside_) * (clear < beside_ ? 0.5 : 0.06);
+            eye = head + (eye - head) * beside_;
+            target = eye + way;
+        } else beside_ = 1;
+    }
+    double beside_ = 1;
     void tell() { closed = woods_.at.at; raised = over_way_.at.at; }
     bool under_ = false;
     Spring aloft_;     // 0 on the snow to 1 well into a jump

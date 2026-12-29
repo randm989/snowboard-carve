@@ -24,7 +24,7 @@ public:
             One& o = *all_[i];
             RideLog::Now n = o.log.at(time - o.late);
             const double off = course.height(n.s.pos.x, n.s.pos.y) - n.ground;
-            if (course.paths.empty() && !n.s.airborne && std::fabs(off) < 0.3) n.s.pos.z += off;
+            if (!course.spatial() && !n.s.airborne && std::fabs(off) < 0.3) n.s.pos.z += off;
             const auto bytes = o.voice.step(n.s, n.in, o.log.start.goofy != 0, time);
             if (!bytes.empty()) company.receive(int(i), bytes.data(), bytes.size(), time, true);
         }

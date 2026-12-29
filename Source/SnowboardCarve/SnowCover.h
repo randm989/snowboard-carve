@@ -29,6 +29,8 @@ public:
 
 	/** For the course's own snow. */
 	UMaterialInterface* GetBroadMaterial() const;
+	/** The same snow without tracks, for what doesn't lie on the hill: they are kept by x and y, and would show on a loop overhead. */
+	UMaterialInterface* GetPlainMaterial() const;
 
 	/** Sun points at the sun and is as long as the light it gives a white surface facing it. Shade is the sky's share. */
 	void SetLight(const FVector& Sun, float Shade);
@@ -88,4 +90,6 @@ private:
 	UPROPERTY() TObjectPtr<UTexture2D> Track;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Broad;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Fine;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Plain;
+	UPROPERTY() TObjectPtr<UTexture2D> NoTrack;
 };

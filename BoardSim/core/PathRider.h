@@ -19,9 +19,10 @@ public:
     double along = 0;   // how far along it, m
     double wall = 0;    // how far up a wall they are now, degrees
 
-    Input ride(const State& now, const Tuning& tune, const Course& course, double dt) {
+    Input ride(const State& now, const Tuning& tune, const Course& course, double dt) { return ride(now, tune, course, course.paths, dt); }
+    // Along other ways than the course's own paths: Guide.h has some.
+    template <class All> Input ride(const State& now, const Tuning& tune, const Course& course, const All& all, double dt) {
         const State s = unhurried(now, tune.pace);
-        const Paths& all = course.paths;
         const Paths::Spot on = all.nearest(s.pos);
         if (on.path >= 0 && on.path >= path && on.high < 6) { path = on.path; along = on.along; }
         const double speed = length(s.vel);
@@ -30,7 +31,7 @@ public:
         const Vec3 right = cross(s.up, way);
         wall = 0;
         if (on.path == path && on.high < 6 && on.path >= 0) {
-            const Path& p = all.at(size_t(path));
+            const auto& p = all.at(size_t(path));
             Vec3 at, ahead, side, up;
             all.frameAt(size_t(path), along, at, ahead, side, up);
             // The way the path goes, laid on the surface where the rider is.
@@ -91,7 +92,7 @@ private:
     static double rad(double degrees) { return degrees / 57.29578; }
     static Vec3 unit(const Vec3& v) { return v * (1 / std::max(1e-9, length(v))); }
     // How sharply the path turns to the right across its own floor, 1/m.
-    double bendAt(const Paths& all, double s) const {
+    template <class All> double bendAt(const All& all, double s) const {
         Vec3 at, a, b, side, up, none;
         const double e = std::min(1.0, std::min(s, all.lengthOf(size_t(path)) - s));
         if (e < 0.05) return 0;

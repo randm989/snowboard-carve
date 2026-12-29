@@ -134,11 +134,17 @@ struct OwnLevel {
     Level level{};
     int light = -1, people = -1;      // of `daylights`, and how many others are on the hill. Below 0 is as the game likes
     std::string verdict;              // what the scripted riders made of it, once they are down
+    std::vector<std::string> uses;    // the 3D models it asks for, by the names of their files
     bool gone = false;                // its file is
     bool good() const { return wrong.empty() && !gone; }
 };
 inline std::vector<std::shared_ptr<OwnLevel>>& ownLevels() {
     static std::vector<std::shared_ptr<OwnLevel>> all;
+    return all;
+}
+// The 3D models that lie beside them, by the name of the file in small letters. The same thread fills it.
+inline std::map<std::string, std::shared_ptr<const ModelFile>>& modelFiles() {
+    static std::map<std::string, std::shared_ptr<const ModelFile>> all;
     return all;
 }
 inline bool isOwn(CourseId id) { return int(id) >= firstOwn; }
@@ -209,6 +215,7 @@ public:
     std::vector<Pole> poles;
     Mountain* mountain = nullptr;     // set for the open mountain, which then gives all the ground
     Paths paths;                      // snow that is not part of the hill
+    Meshes models;                    // and pieces from 3D model files
     Folding fold;                     // land that bends as it is ridden
 
     explicit Course(CourseId which, double steepness = 1) : Course(which, levelOf(standing(which) ? which : levels[0].id).layout(), steepness) {}
@@ -242,6 +249,15 @@ public:
                 return f.kind == Feature::Trunk && std::fabs(y - (halfWidth - 3 - (liftTop() - halfWidth + 3) * (x - length - 46) / (length + 58))) < 5;
             }), features.end());
         for (Path p : l_.paths) { p.from.z += bare(p.from.x, p.from.y); paths.add(p); }
+        for (const PlacedModel& p : l_.models) if (p.shape) models.add(p, bare(p.x, p.y));
+        models.done();
+        if (!models.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
+            const Vec3 foot{(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, bare((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2)};
+            if ((f.kind != Feature::Trunk && f.kind != Feature::Boulder) || !models.about(foot, 14)) return false;
+            if (models.cutAt(foot)) return true;
+            for (double up : {1.0, 4.0, 7.0}) if (models.closest(foot + Vec3{0, 0, up}, 3.5).tri >= 0) return true;
+            return false;
+        }), features.end());
         // No tree stands up through one.
         if (!paths.empty()) features.erase(std::remove_if(features.begin(), features.end(), [&](const Feature& f) {
             if (f.kind != Feature::Trunk) return false;
@@ -320,6 +336,7 @@ public:
     bool overlaps() const { return watching_ && !paths.empty(); }
     // The ground under something anywhere in space. Without paths it is `sample`, to the last bit.
     Ground under(const Vec3& at) const {
+        if (!models.empty() && models.about(at, 3)) return byModel(at);
         if (paths.empty()) return onRoof(at) ? roof(at.x, at.y) : sample(at.x, at.y);
         const Ground on = sample(at.x, at.y);
         const Paths::Spot spot = paths.nearest(at);
@@ -361,19 +378,45 @@ public:
     }
     // The same for the ride itself, which everything else here is then seen from.
     Ground beneath(const Vec3& at) const {
+        if (!models.empty() && models.about(at, 4)) return along(at, {0, 0, 1});
         if (paths.empty()) return under(at);
         watch(at);
         const Ground g = under(at);
         paths.follow(paths.nearest(at));
         return g;
     }
+    // Whether snow may lie overhead or on end here: a height by x and y doesn't say then what somebody is on, and `under` does.
+    bool spatial() const { return !paths.empty() || !models.empty(); }
+    // The ground that somebody finds who looks for it along `up`, on models or the hill, whichever is higher.
+    Ground along(const Vec3& at, const Vec3& up) const {
+        const Meshes::Hit h = models.ray(at + up * Meshes::reach, up * -1.0, 60);
+        const double model = h.tri < 0 ? -1e9 : h.front ? Meshes::reach - h.away : Meshes::reach;  // inside one it is a wall
+        const Ground hill = onRoof(at) ? roof(at.x, at.y) : sample(at.x, at.y);
+        const double square = dot(up, hill.normal), snow = square > 0.2 && !undug(at + up * 0.5) ? dot(hill.point - at, hill.normal) / square : -1e9;
+        if (h.tri < 0 || (snow > model && snow > -1e8)) {
+            if (snow > -1e8) return hill;
+            // Nothing at all: a hole that somebody forgot to put a floor in.
+            Ground none = hill;
+            none.normal = up; none.point = at - up * 50.0; none.apart = true;
+            return none;
+        }
+        return onModel(h.tri, at + up * model, h.front ? h.n : up, hill);
+    }
+    // Whether the hill was taken away for a model there: what is under its snow, or above a spot where that is gone.
+    bool undug(const Vec3& at) const { return models.digsAbout(at.x, at.y, 0) && (models.cutAt(at) || models.cutAt({at.x, at.y, bare(at.x, at.y)})); }
     bool keepsTracks(const Vec3& at) const {
+        if (!models.empty() && models.about(at, 1) && under(at).apart) return false;
         if (paths.empty()) return sample(at.x, at.y).surface.loose > 0;  // nothing stays on a steep wall
         const Paths::Spot on = paths.nearest(at);
         return on.path < 0 || on.high > 1 || paths.keepsTracks(on);
     }
     // How far the snow at a spot stands out over it, along the way `n` that the snow faces nearby.
     double rise(const Vec3& at, const Vec3& n) const {
+        if (!models.empty() && models.about(at, 3)) {
+            const Ground there = along(at, n);
+            const Meshes::Hit roof = models.ray(there.point + n * 0.25, n, Meshes::headRoom - 0.25);  // too low to get in under, even crouching
+            return roof.tri >= 0 && roof.front && dot(roof.n, n) < -0.3 ? Meshes::reach : dot(there.point - at, n);
+        }
         if (paths.empty()) return height(at.x, at.y) - at.z;
         const Ground there = under(at);
         const double gap = dot(at - there.point, there.normal);
@@ -382,7 +425,7 @@ public:
     // Where the hill was dug away to let a path through.
     bool dug(double x, double y) const {
         for (size_t i = 0; i < l_.charges.size(); ++i) if (!blown_[i] && l_.charges[i].through > 0 && l_.charges[i].covers(x, y)) return false;
-        return !paths.empty() && paths.open({x, y, bare(x, y)});
+        return (!paths.empty() && paths.open({x, y, bare(x, y)})) || (models.digsAbout(x, y, 0) && models.cutAt({x, y, bare(x, y)}));
     }
 
     // Dynamite, and what it has done so far. Only Blasts.h sets it off, so that the ground changes in one place.
@@ -543,6 +586,8 @@ public:
         double gone = 0;
         for (const Brink& b : l_.brinks) if (b.lost) gone += b.deep * drops(b, x, y);
         for (const Notch& n : l_.notches) gone += n.deep * cuts(n, x, y);
+        // Or through a hole that was made in the hill and given no floor.
+        if (gone < 1 && models.digsAbout(x, y, 0) && z < bare(x, y) - 5 && models.ray({x, y, z + 1}, {0, 0, -1}, 60).tri < 0 && undug({x, y, z})) return bare(x, y) - z;
         return gone < 1 ? 0 : std::max(0.0, bare(x, y) + gone - z);
     }
     const std::vector<Sight>& sights() const { return l_.sights; }
@@ -751,11 +796,13 @@ public:
         return g;
     }
     Ground start() const { return sample(0, startY); }
-    Ground beneath(const State& s) const { return resting(beneath(s.pos), s); }
+    Ground beneath(const State& s) const { return resting(!models.empty() && models.about(s.pos, 4) ? along(s.pos, looksAlong(s)) : beneath(s.pos), s); }
     // What the whole board rests on, where `g` is under its middle. Snow gives way under the ends, and metal doesn't: a box or
     // a rail carries the board for as long as any of the base lies over it. With the bar between the feet it lies level. Past
     // them it tips, more the further out the bar is, and slides off. Only from above: beside a rail there is just the snow.
     Ground resting(const Ground& g, const State& s) const {
+        if (!models.empty() && s.fall == Fall::None && models.about(s.pos, 1)) if (Ground held; onBar(g, s, held)) return held;
+        if (g.apart) return g;
         const double x = s.pos.x, y = s.pos.y;
         if (mountain || overlaps() || s.fall != Fall::None || x < 0 || bin(x) >= bins_.size()) return g;
         const double across = std::fabs(s.heading.y), base = Feature::baseHalf * std::fabs(s.heading.x) + Feature::baseReach * across, feet = Feature::feetReach * across;
@@ -782,6 +829,63 @@ public:
 
 private:
     static constexpr double pi = 3.14159265358979;
+    // ---------- models ----------
+    Ground onModel(int tri, const Vec3& at, const Vec3& n, const Ground& hill) const {
+        Ground g;
+        g.normal = n;
+        g.point = at;
+        g.surface = surfaces::lying(models.surface(tri), std::fabs(n.z));
+        g.bends = g.apart = true;
+        g.down = hill.down; g.turns = hill.turns; g.curls = hill.curls;
+        return g;
+    }
+    // For parts of a body, loose snow and others who have no board to say which way is up: the nearest there is.
+    Ground byModel(const Vec3& at) const {
+        const Ground hill = onRoof(at) ? roof(at.x, at.y) : sample(at.x, at.y);
+        const Meshes::Near by = models.closest(at, 3);
+        const bool there = !undug(at);
+        const double snow = dot(at - hill.point, hill.normal);
+        if (by.tri >= 0) {
+            const double over = dot(at - by.on, by.n);
+            if (over > -Meshes::behind && !(there && snow > -Meshes::behind && snow <= over)) return onModel(by.tri, at - by.n * over, by.n, hill);
+        }
+        return there ? hill : along(at, {0, 0, 1});
+    }
+    // Somebody on the snow looks along their own body, and in the air for what they are about to land on.
+    Vec3 looksAlong(const State& s) const {
+        if (!s.airborne) return s.up;
+        const Meshes::Near by = models.closest(s.pos, 1);
+        if (by.tri >= 0 && dot(s.pos - by.on, by.n) > -0.3 && dot(s.vel, by.n) < 0) {
+            const Ground hill = sample(s.pos.x, s.pos.y);
+            if (undug(s.pos) || dot(s.pos - hill.point, hill.normal) > by.away) return by.n;
+        }
+        return {0, 0, 1};
+    }
+    // As `resting` does for the boxes and rails of the hill: hard and narrow things carry the board wherever its base lies over them.
+    bool onBar(const Ground& g, const State& s, Ground& held) const {
+        const Meshes::Near by = models.closest(s.pos, 0.75);
+        if (by.tri < 0 || models.surface(by.tri).hold > 0) return false;
+        const Vec3 up = g.normal, flat = onPlane(s.heading, up);
+        if (board::length(flat) < 0.05) return false;
+        const Vec3 fore = flat * (1 / board::length(flat)), aside = cross(up, fore);
+        double best = dot(g.point - s.pos, up) + 0.02;
+        bool any = false;
+        const auto probe = [&](const Vec3& way, double off) {
+            const Meshes::Hit h = models.ray(s.pos + way * off + up * 0.25, up * -1.0, 0.6);
+            if (h.tri < 0 || !h.front || models.surface(h.tri).hold > 0 || dot(h.n, up) < 0.8) return;
+            const double past = std::max(0.0, std::fabs(off) - Feature::feetReach), z = 0.25 - h.away - 0.5 * past * past;
+            if (z <= best || z > 0.13) return;
+            best = z;
+            const Vec3 tips = h.n - way * (off > 0 ? past : -past);  // off the end that hangs out
+            held = onModel(h.tri, s.pos + up * z, tips * (1 / board::length(tips)), g);
+            held.bends = false;
+            any = true;
+        };
+        for (int i = -10; i <= 10; ++i) probe(fore, 0.07 * i);
+        for (double off : {-0.13, -0.065, 0.065, 0.13}) probe(aside, off);
+        return any;
+    }
+
     // nx by ny squares of the hill, without those whose middle is left out and without what was dug away.
     template <class Without, class Height> Paths::Sheet piece(double x0, double wx, int nx, double y0, double wy, int ny, double step, const Without& without, const Height& high) const {
         Paths::Sheet to;

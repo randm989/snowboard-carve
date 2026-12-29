@@ -98,7 +98,7 @@ private:
     static void stick(double& snowed, const Vec3& at, const Vec3& out, double speed, const board::Course& course, double dt) {
         const double top = course.height(at.x, at.y), hill = course.hill(at.x, at.y);
         board::Ground g;
-        if (!course.paths.empty()) g = course.under(at);
+        if (course.spatial()) g = course.under(at);
         else { g = course.sample(at.x, at.y); g.point = {at.x, at.y, top > hill + 2 ? hill : top}; }  // a tree is not snow
         const double gap = dot(at - g.point, g.normal), facing = -dot(out, g.normal);
         const double loose = g.surface.loose, close = 0.05 + g.surface.depth;  // deep snow comes up round the body

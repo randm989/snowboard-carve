@@ -152,7 +152,7 @@ public:
         const Setting k = settingAt(cut, clip);
         Vec3 eye = eyeOf(cut, k, t);
         // Over snow that is in the way, in good time and without a jolt: what is needed soon counts already.
-        if (course_->paths.empty()) {
+        if (!course_->spatial()) {
             double lift = 0;
             for (int i = -10; i <= 10; ++i) {
                 const double on = clip + i * 0.06;
@@ -188,7 +188,7 @@ public:
     // The rider, moved onto the snow as it lies now.
     RideLog::Now rideAt(double t) const {
         RideLog::Now n = log_->at(t);
-        if (course_->paths.empty()) {
+        if (!course_->spatial()) {
             const double off = course_->height(n.s.pos.x, n.s.pos.y) - n.ground;
             if (!n.s.airborne && std::fabs(off) < 0.3) n.s.pos.z += off;
         }
@@ -389,7 +389,7 @@ private:
         for (int i = 1; i <= 12; ++i) sum = sum + rideAt(t - i * 0.35).s.vel * (0.02 / i);
         const double flat = std::hypot(sum.x, sum.y);
         if (flat < 1e-3) return unit(log_->at(t).s.heading);
-        if (course_->paths.empty()) sum.z = std::max(-0.7 * flat, std::min(0.5 * flat, sum.z));
+        if (!course_->spatial()) sum.z = std::max(-0.7 * flat, std::min(0.5 * flat, sum.z));
         return unit(sum);
     }
     Vec3 overhead(const Setting& k, double t) const {

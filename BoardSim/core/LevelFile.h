@@ -61,11 +61,14 @@ public:
         else { static std::vector<std::shared_ptr<OwnLevel>> before; before.push_back(all[at]); all[at] = own; }
         return id;
     }
+    // A 3D model beside the levels, by the name of its file. The levels that use it have to be given again after that. No text, and it is gone.
+    static void giveModel(const std::string& name, const std::string* text) { if (text) modelFiles()[lower(name)] = ModelFile::read(*text); else modelFiles().erase(lower(name)); }
     static void takeAway(const std::string& stem) { for (auto& own : ownLevels()) if (own->key == keyOf(stem)) own->gone = true; }
 
 private:
     static constexpr double none = -1e300;  // stands for a number that has to be given
     static double tangent(double degrees) { return std::tan(degrees / 57.29577951308232); }
+    static std::string lower(std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c = char(c + 32); return s; }
     static std::string slug(const std::string& name) {
         std::string s;
         for (char c : name) { if (c >= 'A' && c <= 'Z') c = char(c + 32); if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) s += c; else if (!s.empty() && s.back() != '-') s += '-'; }
@@ -490,6 +493,33 @@ private:
             const double x = p.x(), off = p.off("off", none), turn = p.number("turn", 0, -360, 360) / 57.29577951308232;
             const bool arch = kind == Sight::Arch || kind == Sight::Bent;
             l_.sights.push_back({Sight::Kind(kind < Sight::OldTree ? kind : kind + 1), x, off, arch ? heads(x) + turn : turn, p.number("size", 1, 0.4, 3), p.number("up", 0, 0, 120)});
+        });
+        // Pieces shaped in a modelling program. Not in the guide until all that a rider can meet works on them; see README, "Pieces from 3D models".
+        size_t faces = 0;
+        every(all, "models", 40, [&](Part& p) {
+            PlacedModel m;
+            m.file = lower(p.words("file", 60, nullptr));
+            m.x = p.x();
+            m.y = mid(m.x) + p.off();
+            m.up = p.number("up", 0, -60, 120);
+            m.turn = heads(m.x) + p.number("turn", 0, -360, 360) / 57.29577951308232;
+            m.tilt = p.number("tilt", 0, -90, 90) / 57.29577951308232;
+            m.size = p.number("size", 1, 0.001, 1000);
+            m.zUp = p.pick("axes", {"y up", "z up"}, 0) == 1;
+            if (m.file.empty()) return;
+            own_.uses.push_back(m.file);
+            const auto found = modelFiles().find(m.file);
+            if (found == modelFiles().end()) { fail(p.j.line, p.name + ": there is no \"" + m.file + "\" beside the level. It has to be an .obj file in the same folder"); return; }
+            m.shape = found->second;
+            for (const std::string& w : m.shape->wrong) fail(p.j.line, p.name + ": " + m.file + " " + w);
+            if (!m.shape->wrong.empty()) return;
+            if ((faces += m.shape->skin.size() + m.shape->cut.size()) > ModelFile::most) { fail(p.j.line, p.name + ": all models of a level together may have " + std::to_string(ModelFile::most) + " triangles, and this one goes past that"); return; }
+            Meshes here;
+            here.add(m, 0);
+            double out = 0;
+            for (const Meshes::Tri& t : here.skin()) for (const Vec3* v : {&t.a, &t.b, &t.c}) out = std::max({out, -60 - v->x, v->x - l_.length - 100, std::fabs(v->y) - most_ - 40, std::fabs(v->z) - 300});
+            if (out > 0) { fail(p.j.line, p.name + ": it reaches " + say(std::ceil(out)) + " m past the end of the hill. Is its \"size\" right? One of its units is a metre"); return; }
+            l_.models.push_back(std::move(m));
         });
         every(all, "tunnels", 12, [&](Part& p) { const double x = p.x(); if (x < 40) fail(p.j.line, p.name + " needs 40 m of hill above it"); else l_.tunnel(x, p.off()); });
         if (const Json* v = all.get("pitchOvers", Json::List)) for (const Json& g : v->list) {

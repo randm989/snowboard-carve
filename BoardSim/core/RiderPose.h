@@ -1316,7 +1316,7 @@ private:
     }
     static double snowAt(const board::State& s, const board::Course* course, const Vec3& p) {
         if (!course) return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z);
-        if (!course->paths.empty()) { const board::Ground g = course->under(p); return p.z - dot(p - g.point, g.normal) / std::max(0.2, g.normal.z); }
+        if (course->spatial()) { const board::Ground g = course->under(p); return p.z - dot(p - g.point, g.normal) / std::max(0.2, g.normal.z); }
         const double z = course->height(p.x, p.y), hill = course->hill(p.x, p.y);  // under a tree there is snow like anywhere else
         return z > hill + 2 ? hill : z;
     }
@@ -1718,7 +1718,7 @@ private:
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
-            if (!course->paths.empty()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
+            if (course->spatial()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
             // Under a tree there is snow like anywhere else.
             const auto top = [&](double x, double y) { const double z = course->height(x, y), hill = course->hill(x, y); return z > hill + 2 ? hill : z; };
             const double e = 0.08, z = top(p.x, p.y), snow = course->hill(p.x, p.y);
@@ -2445,7 +2445,7 @@ private:
                 facing[i] = tipped ? Vec3{0, 0, 1} : up;
                 floor[i] = tipped ? -1e3 : sunk;
                 if (!course) continue;
-                if (!course->paths.empty()) {  // the snow there may face another way than the snow under the board
+                if (course->spatial()) {  // the snow there may face another way than the snow under the board
                     const board::Ground g = course->under(p[i]);
                     facing[i] = g.normal;
                     floor[i] = dot(g.point - s.pos, g.normal) + sunk;

@@ -300,7 +300,7 @@ public:
     // and has to stay where it is until they are up. If true, set State::helped along with State::rising.
     bool help(const State& s, rider::Animator& body) {
         if (up_) endHelp();
-        if (s.fall == Fall::None || s.airborne || !body.limp || !course.paths.empty() || length(s.vel) > 4) return false;
+        if (s.fall == Fall::None || s.airborne || !body.limp || course.under(s.pos).bends || length(s.vel) > 4) return false;
         std::vector<std::pair<double, Person*>> near;
         for (auto& p : people_) {
             const double off = flat(p->sim.s.pos - s.pos);

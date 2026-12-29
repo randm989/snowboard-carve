@@ -1,5 +1,6 @@
 #include "SplitScreen.h"
 
+#include "Courses.h"
 #include "Engine/GameEngine.h"
 #include "GenericPlatform/GenericWindow.h"
 #include "HAL/PlatformProcess.h"
@@ -91,7 +92,9 @@ void FSplitScreen::Start(int32 CourseNumber)
 	bShown = bSwapped = bCounted = false;
 	Swaps = 0;
 
-	FString Line = FString::Printf(TEXT("-pair=%u -saveddirsuffix=Two -ride -course=%d -nofilm -nosplash -windowed -resx=%d -resy=%d -winx=%d -winy=%d"), Process, CourseNumber, Wide / 2, Tall, X, Y);
+	const board::OwnLevel* Own = board::ownLevel(static_cast<board::CourseId>(CourseNumber - 1)); // by name, for it may have another number there
+	const FString Run = Own ? FString::Printf(TEXT("-levelkey=%s"), UTF8_TO_TCHAR(Own->key.c_str())) : FString::Printf(TEXT("-course=%d"), CourseNumber);
+	FString Line = FString::Printf(TEXT("-pair=%u -saveddirsuffix=Two -ride %s -nofilm -nosplash -windowed -resx=%d -resy=%d -winx=%d -winy=%d"), Process, *Run, Wide / 2, Tall, X, Y);
 	if (FPaths::IsProjectFilePathSet() && !FPlatformProperties::RequiresCookedData())
 	{
 		Line = FString::Printf(TEXT("\"%s\" -game %s"), *FPaths::ConvertRelativePathToFull(FPaths::GetProjectFilePath()), *Line);

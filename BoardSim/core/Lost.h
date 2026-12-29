@@ -24,7 +24,7 @@ public:
 
     bool step(const State& s, const Course& course, double dt) {
         after_ = std::max(0.0, after_ - dt);
-        if (course.mountain || (course.notches().empty() && course.brinks().empty())) return false;
+        if (course.mountain || (course.notches().empty() && course.brinks().empty() && !course.models.digs())) return false;
         const double x = s.pos.x;
         if (from_ < 0) from_ = x;
         if (!on_) {

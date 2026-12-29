@@ -26,9 +26,72 @@ FString FLevelFolder::ReportFor(int32 Number) const
 	return Found ? TEXT("Levels/") + Found->Name + TEXT(".report.md") : FString(TEXT("the Levels folder"));
 }
 
+void FLevelFolder::ReadModels()
+{
+	TArray<FString> Found;
+	IFileManager::Get().FindFiles(Found, *(Folder() / TEXT("*.obj")), true, false);
+	const auto Again = [this](const FString& Name)
+	{
+		for (const std::shared_ptr<board::OwnLevel>& Level : board::ownLevels())
+		{
+			if (std::find(Level->uses.begin(), Level->uses.end(), std::string(TCHAR_TO_UTF8(*Name.ToLower()))) == Level->uses.end())
+			{
+				continue;
+			}
+			if (FFile* Known = Files.FindByPredicate([&](const FFile& One) { return board::LevelFile::keyOf(TCHAR_TO_UTF8(*One.Name)) == Level->key; }))
+			{
+				Known->Size = -1;
+			}
+		}
+	};
+	for (int32 Index = Models.Num() - 1; Index >= 0; --Index)
+	{
+		if (!Found.Contains(Models[Index].Name))
+		{
+			board::LevelFile::giveModel(TCHAR_TO_UTF8(*Models[Index].Name), nullptr);
+			Again(Models[Index].Name);
+			Models.RemoveAt(Index);
+		}
+	}
+	for (const FString& Name : Found)
+	{
+		const FString Path = Folder() / Name;
+		const FFileStatData Now = IFileManager::Get().GetStatData(*Path);
+		FFile* Known = Models.FindByPredicate([&](const FFile& One) { return One.Name == Name; });
+		if (Known && Known->Saved == Now.ModificationTime && Known->Size == Now.FileSize)
+		{
+			continue;
+		}
+		std::string Text;
+		if (Now.FileSize > static_cast<int64>(board::ModelFile::biggest))
+		{
+			Text.assign(board::ModelFile::biggest + 1, ' '); // the reader says what is wrong with that
+		}
+		else
+		{
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *Path, FILEREAD_AllowWrite | FILEREAD_Silent))
+			{
+				continue; // it is still being saved
+			}
+			Text.assign(reinterpret_cast<const char*>(Bytes.GetData()), static_cast<size_t>(Bytes.Num()));
+		}
+		if (!Known)
+		{
+			Known = &Models.AddDefaulted_GetRef();
+			Known->Name = Name;
+		}
+		Known->Saved = Now.ModificationTime;
+		Known->Size = Now.FileSize;
+		board::LevelFile::giveModel(TCHAR_TO_UTF8(*Name), &Text);
+		Again(Name);
+	}
+}
+
 TArray<int32> FLevelFolder::Read()
 {
 	TArray<int32> Changed;
+	ReadModels();
 	TArray<FString> Found;
 	IFileManager::Get().FindFiles(Found, *(Folder() / TEXT("*.json")), true, false);
 	Found.Sort();
@@ -75,7 +138,15 @@ TArray<int32> FLevelFolder::Read()
 		}
 		// A report from an earlier start still holds. Its verdict is the third line.
 		TArray<FString> Report;
-		if (Level.good() && IFileManager::Get().GetTimeStamp(*ReportOf(Name)) > Now.ModificationTime && FFileHelper::LoadFileToStringArray(Report, *ReportOf(Name))
+		FDateTime Newest = Now.ModificationTime;
+		for (const FFile& Model : Models)
+		{
+			if (Model.Saved > Newest && std::find(Level.uses.begin(), Level.uses.end(), std::string(TCHAR_TO_UTF8(*Model.Name.ToLower()))) != Level.uses.end())
+			{
+				Newest = Model.Saved;
+			}
+		}
+		if (Level.good() && IFileManager::Get().GetTimeStamp(*ReportOf(Name)) > Newest && FFileHelper::LoadFileToStringArray(Report, *ReportOf(Name))
 			&& Report.Num() > 2 && Report[2].EndsWith(TEXT(".")) && !Report[2].StartsWith(TEXT("The game")))
 		{
 			Level.verdict = TCHAR_TO_UTF8(*Report[2].LeftChop(1));

@@ -3,6 +3,8 @@
 // It takes about a second and touches nothing but its own copy, so a host can run it away from the main thread.
 // The riders know lines, banks, jumps and trees. How a level feels, they don't know. Standard C++17, no engine dependency.
 #pragma once
+#include "Guide.h"
+#include "PathRider.h"
 #include "Pilot.h"
 #include <map>
 
@@ -32,7 +34,7 @@ private:
     static constexpr double dt = 1.0 / 120;
     static constexpr int rides = 12;
     struct Passed { double x, y; bool up; };  // ten times a second
-    struct Run { bool done = false, stuck = false; Fall fall = Fall::None; double t = 0, x = 0, off = 0, speed = 0, top = 0, air = 0, longest = 0; std::string hit; std::vector<Passed> way; };
+    struct Run { std::vector<char> took; bool done = false, stuck = false; Fall fall = Fall::None; double t = 0, x = 0, off = 0, speed = 0, top = 0, air = 0, longest = 0; std::string hit; std::vector<Passed> way; };
     struct Who { const char* name; Skill skill; bool handsOff; int down = 0; std::vector<Run> runs; };
 
     static const char* fell(Fall f) {
@@ -49,7 +51,7 @@ private:
     static std::string whole(double v) { return std::to_string(int(std::lround(v))); }
     static std::string tenth(double v) { char t[32]; std::snprintf(t, sizeof t, "%.1f", v); return t; }
 
-    static Run once(const Course& c, const Who& who, unsigned seed) {
+    static Run once(const Course& c, const Guide& guide, const Who& who, unsigned seed) {
         auto luck = [n = seed * 2654435761u + 5u]() mutable { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; };
         luck();
         const Ground at = c.sample(0, c.startY + luck() * std::min(2.0, c.trackHalf(0) * 0.3));
@@ -62,9 +64,30 @@ private:
         Run r;
         const State& s = b.s;
         double still = 0, up = 0, before = 0;
+        // Along the line that a 3D model says it is ridden by, somebody else steers, who doesn't mind which way is up.
+        PathRider climber;
+        climber.habits.aside = 0.8 * luck();
+        size_t next = 0;
+        r.took.assign(guide.count(), 0);
+        const auto hands = [&]() -> Input {
+            const Input usual = pilot(s, dt);
+            for (; !who.handsOff && next < guide.count(); ++next) {
+                const Vec3 in = guide.pointAt(next, 0, 0), out = guide.pointAt(next, guide.lengthOf(next), 0);
+                const Paths::Spot on = guide.nearest(s.pos, next);
+                const bool there = on.path == int(next) && on.high < 3;
+                if (!r.took[next]) {
+                    if (s.pos.x < in.x - 45 || std::fabs(in.y - c.trackCentre(in.x)) > c.trackHalf(in.x)) return usual;
+                    if (!there && s.pos.x > in.x + 4) continue;  // missed it
+                    if (there && on.along > 3) r.took[next] = 1;
+                } else if ((there && on.along > guide.lengthOf(next) - 2) || (!there && !s.airborne && length(s.pos - out) < 25 && s.pos.x > out.x)) { r.took[next] = 2; continue; }
+                if (size_t(climber.path) != next) { climber.path = int(next); climber.along = 0; }
+                return climber.ride(s, b.tune, c, guide, dt);
+            }
+            return usual;
+        };
         for (; r.t < std::max(240.0, c.length / 4) && s.pos.x < c.length && s.fall == Fall::None && still < 12; r.t += dt) {
             before = length(s.vel);
-            b.step(pilot(s, dt), c.sample(s.pos.x, s.pos.y), c, dt);
+            { const Input in = hands(); b.step(in, c.beneath(s), c, dt); }
             r.top = std::max(r.top, length(s.vel));
             still = length(s.vel) < 0.4 ? still + dt : 0;
             up = s.airborne ? up + dt : 0;
@@ -127,9 +150,10 @@ private:
 
     void ride(const OwnLevel& own, const Course& c, const std::function<bool()>& stop) {
         std::vector<Who> all = {{"beginner", skills::beginner, false, 0, {}}, {"middling rider", skills::intermediate, false, 0, {}}, {"expert", skills::expert, false, 0, {}}, {"rider who does nothing", skills::expert, true, 0, {}}};
+        const Guide guide(c);
         for (Who& w : all) for (int i = 0; i < rides; ++i) {
             if (stop && stop()) return;
-            w.runs.push_back(once(c, w, unsigned(i + 1)));
+            w.runs.push_back(once(c, guide, w, unsigned(i + 1)));
             w.down += w.runs.back().done;
         }
         double drop = c.bare(0, c.trackCentre(0)) - c.bare(c.length, c.trackCentre(c.length)), steepest = -90, where = 0;
@@ -177,6 +201,8 @@ private:
 
         if (const std::string what = used(c, all); !what.empty()) report += "\n## Who used what\n\nThe riders follow the middle of the run and don't go looking for things, so a low number only means that it lies off their way.\n\n" + what;
 
+        if (!own.layout.models.empty()) report += "\n## Pieces from 3D models\n\n" + pieces(own, c, guide, all);
+
         std::vector<std::string> notes;
         const auto note = [&](const std::string& s) { notes.push_back(s); };
         if (idle.down > rides / 3 && own.level.rating != Rating::Green && own.level.rating != Rating::Park) note("A rider who touches nothing gets down " + std::to_string(idle.down) + " of " + std::to_string(rides) + " times. Give them a reason to turn: bends with \"line\" or \"winding\", trees, or a \"tilt\".");
@@ -198,6 +224,33 @@ private:
         report += "\n## Worth a look\n\n";
         if (notes.empty()) report += "Nothing else stood out.\n";
         for (const std::string& n : notes) report += "- " + n + "\n";
+    }
+
+    // What to know about the pieces, and who rode the lines in them.
+    static std::string pieces(const OwnLevel& own, const Course& c, const Guide& guide, const std::vector<Who>& all) {
+        std::string s;
+        std::map<std::string, bool> said;
+        for (const PlacedModel& m : own.layout.models) if (!said[m.file]) {
+            said[m.file] = true;
+            s += "- " + m.file + ": " + std::to_string(m.shape->skin.size()) + " triangles" + (m.shape->closed ? "" : ". It has open edges, so its faces can only be ridden from the side they face") + ".\n";
+            for (const std::string& n : m.shape->notes) s += "- " + m.file + ": " + n + ".\n";
+        }
+        if (guide.count() == 0) s += "- None of them has a line in it, so the riders steer as if they weren't there. Draw the way through as a line of edges in the model, and they follow it.\n";
+        for (size_t i = 0; i < guide.count(); ++i) {
+            const Vec3 from = guide.pointAt(i, 0, 0);
+            int came = 0, over = 0;
+            for (const Who& w : all) for (const Run& r : w.runs) if (r.took[i]) { ++came; over += r.took[i] == 2; }
+            s += "- The line that starts at x " + whole(from.x) + ", " + whole(guide.lengthOf(i)) + " m long: " + std::to_string(over) + " of the " + std::to_string(came) + " who took it got to its end.\n";
+            if (guide.loose(i) >= 0) s += "- That line hangs in the air from " + whole(guide.loose(i)) + " m on. It has to lie on what is ridden.\n";
+            for (double at = 0; at < guide.lengthOf(i); at += 0.5) {
+                Vec3 on, along, right, up;
+                guide.frameAt(i, at, on, along, right, up);
+                const Meshes::Hit roof = c.models.ray(on + up * 0.3, up, 1.5);
+                if (roof.tri >= 0 && roof.front) { s += "- " + whole(at) + " m along it there is only " + tenth(roof.away + 0.3) + " m of room over the snow. A rider needs 1.8 to stand up in.\n"; break; }
+                if (c.bare(on.x, on.y) > on.z + 1.5 && !c.undug(on + Vec3{0, 0, 0.5})) { s += "- " + whole(at) + " m along it the line goes under the hill, where nothing was taken out. It needs a closed body named \"cut\" around that part.\n"; break; }
+            }
+        }
+        return s;
     }
 
     static double bend(const Course& c, double x) { return (c.trackCentre(x + 8) - 2 * c.trackCentre(x) + c.trackCentre(x - 8)) / 64; }

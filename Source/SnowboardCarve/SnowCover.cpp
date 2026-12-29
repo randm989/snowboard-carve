@@ -69,6 +69,16 @@ void ASnowCover::BeginPlay()
 	Track->NeverStream = true;
 	Track->UpdateResource();
 
+	NoTrack = UTexture2D::CreateTransient(1, 1, PF_G32R32F);
+	NoTrack->SRGB = false;
+	NoTrack->Filter = TF_Bilinear;
+	NoTrack->AddressX = NoTrack->AddressY = TA_Wrap;
+	NoTrack->NeverStream = true;
+	FTexture2DMipMap& Only = NoTrack->GetPlatformData()->Mips[0];
+	FMemory::Memzero(Only.BulkData.Lock(LOCK_READ_WRITE), Only.BulkData.GetBulkDataSize());
+	Only.BulkData.Unlock();
+	NoTrack->UpdateResource();
+
 	const URideLook* Look = GetDefault<URideLook>();
 	if (UMaterialInterface* Base = Look->Snow.LoadSynchronous())
 	{
@@ -77,6 +87,8 @@ void ASnowCover::BeginPlay()
 		Broad->SetTextureParameterValue(TEXT("Track"), Track);
 		Fine->SetTextureParameterValue(TEXT("Track"), Track);
 		Fine->SetScalarParameterValue(TEXT("Fine"), 1.0f);
+		Plain = UMaterialInstanceDynamic::Create(Base, this);
+		Plain->SetTextureParameterValue(TEXT("Track"), NoTrack);
 	}
 	Spray->SetMaterial(0, Look->Spray.LoadSynchronous());
 }
@@ -86,9 +98,14 @@ UMaterialInterface* ASnowCover::GetBroadMaterial() const
 	return Broad;
 }
 
+UMaterialInterface* ASnowCover::GetPlainMaterial() const
+{
+	return Plain;
+}
+
 void ASnowCover::SetLight(const FVector& Sun, float Shade)
 {
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		if (Material)
 		{
@@ -105,7 +122,7 @@ void ASnowCover::SetSteps(int32 Count)
 		return;
 	}
 	Steps = Count;
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		if (Material)
 		{
@@ -116,7 +133,7 @@ void ASnowCover::SetSteps(int32 Count)
 
 void ASnowCover::ShowOldTracks(bool bShow)
 {
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		if (Material)
 		{
@@ -127,7 +144,7 @@ void ASnowCover::ShowOldTracks(bool bShow)
 
 void ASnowCover::SetHigh(bool bHigh)
 {
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		if (Material)
 		{
@@ -138,7 +155,7 @@ void ASnowCover::SetHigh(bool bHigh)
 
 void ASnowCover::SetShade(UTexture2D* Map, const FVector2D& From, const FVector2D& Scale)
 {
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		if (Material)
 		{
@@ -158,7 +175,7 @@ void ASnowCover::SetGroomer(const board::Groomer* Groomer, const FVector& Eye)
 	const auto Lamps = Groomer->lamps({Eye.X / 100.0, Eye.Y / 100.0, Eye.Z / 100.0});
 	const FName Names[] = {TEXT("Lamp0"), TEXT("Lamp1"), TEXT("Lamp2")};
 	static_assert(UE_ARRAY_COUNT(Names) == board::Groomer::lampCount);
-	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get()})
+	for (UMaterialInstanceDynamic* Material : {Broad.Get(), Fine.Get(), Plain.Get()})
 	{
 		Material->SetVectorParameterValue(TEXT("Evening"), FLinearColor(static_cast<float>(Groomer->done()), static_cast<float>(Groomer->fresh()), 0.0f));
 		for (int32 Index = 0; Index < board::Groomer::lampCount; ++Index)
@@ -231,15 +248,22 @@ void ASnowCover::Draw(const board::State& State, const board::Course& Course, co
 		const FLinearColor Centre(static_cast<float>(State.pos.x), static_cast<float>(State.pos.y), 0.0f);
 		Broad->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Centre"), Centre);
+		Plain->SetVectorParameterValue(TEXT("Centre"), Centre);
 		Fine->SetVectorParameterValue(TEXT("Middle"), FLinearColor(static_cast<float>(Middle.X), static_cast<float>(Middle.Y), 0.0f));
 		// Which way the board points, shorter as it leaves the snow. It shades what is under it.
-		const double Clear = FMath::Max(0.0, State.pos.z - Course.height(State.pos.x, State.pos.y));
+		double Clear = FMath::Max(0.0, State.pos.z - Course.height(State.pos.x, State.pos.y));
+		if (!Course.models.empty())
+		{
+			const board::Ground Under = Course.under(State.pos);
+			Clear = FMath::Max(0.0, board::dot(State.pos - Under.point, Under.normal));
+		}
 		const double Touching = State.fall == board::Fall::None ? FMath::Max(0.0, 1.0 - Clear / 0.25) : 0.0;
 		// It is placed as seen from above, so on steep snow it would stretch into a bar.
 		const double Level = FMath::Clamp((State.up.z - 0.6) / 0.2, 0.0, 1.0);
 		const FVector Pointing = FVector(State.heading.x, State.heading.y, 0.0).GetSafeNormal() * Touching * Level;
 		Broad->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		Fine->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
+		Plain->SetVectorParameterValue(TEXT("Board"), FLinearColor(Pointing));
 		// A little smaller than the patch, so the two overlap instead of leaving a crack.
 		Broad->SetVectorParameterValue(TEXT("Hole"), FLinearColor(PatchAt.X, PatchAt.Y, bPatched ? static_cast<float>(PatchSize / 2.0 - 0.1) : -1.0f));
 	}
@@ -352,6 +376,7 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 		Beds.SetNum(PatchSide * PatchSide);
 		board::groomedRuns(); // made here if it wasn't yet, not by all threads at once
 	}
+	const bool bDug = Course.models.digsAbout(PatchAt.X, PatchAt.Y, PatchSize);
 	ParallelFor(PatchSide, [&](int32 I)
 	{
 		const double X = PatchAt.X - PatchSize / 2.0 + I * PatchCell;
@@ -372,7 +397,9 @@ void ASnowCover::LayPatch(const board::Course& Course, const FIntPoint& Was)
 			}
 			const double Y = PatchAt.Y - PatchSize / 2.0 + J * PatchCell;
 			const double Heaved = Course.swell.high != 0.0 ? Course.swell.at(X, Y) : 0.0;
-			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved) * 100.0;
+			// Where the hill was taken out for a model it hangs far down, behind what the model puts there.
+			const double Gone = bDug && Course.dug(X, Y) ? 40.0 : 0.0;
+			Points[Point] = FVector(X, Y, Course.snowTop(X, Y) - Heaved - Gone) * 100.0;
 			// Blue is packed snow, as on the mountain's own tiles, and alpha is how firm it is.
 			Colors[Point] = FColor(static_cast<uint8>(255.0 * Course.iceAt(X, Y)), 0, static_cast<uint8>(255.0 * Course.wornAt(X, Y)), static_cast<uint8>(255.0 * Course.firmAt(X, Y)));
 			if (Course.mountain)

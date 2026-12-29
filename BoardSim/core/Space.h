@@ -89,6 +89,11 @@ private:
     // How far a path has closed over the rider, looking some way ahead and back, so that the mouth is heard coming.
     static double roofed(const Course& c, const Vec3& at) {
         if (c.cavern().any()) return c.inside(at);
+        if (!c.models.empty() && c.models.about(at, 8)) {  // of the ways up and to the sides, how many end at a model
+            int shut = 0;
+            for (int i = 0; i < 9; ++i) { const double a = i * 0.7854, out = i < 8 ? 0.8 : 0; shut += c.models.ray(at + Vec3{0, 0, 1}, Vec3{out * std::cos(a), out * std::sin(a), 1}, 8).tri >= 0; }
+            return rise(shut / 9.0, 0.4, 0.9);
+        }
         if (c.paths.empty()) return 0;
         const Paths::Spot on = c.paths.nearest(at);
         if (on.path < 0) return 0;

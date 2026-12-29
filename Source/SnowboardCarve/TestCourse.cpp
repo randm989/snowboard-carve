@@ -279,12 +279,23 @@ void ATestCourse::BuildHill()
 	// Folded land may be seen from much nearer than it lies, and then all of it is fine.
 	const bool bRough = Course->fold.keepsAway();
 	BuildCharges();
+	BuildModels();
+	// Where a model took something out of the hill the core cuts the squares finely along the edge of that.
+	TArray<bool> Dug;
+	for (int32 Number = 0; Number < Strips; ++Number)
+	{
+		Dug.Add(Course->models.digsAlong(-Behind + Number * Strip, -Behind + (Number + 1) * Strip));
+	}
 	TArray<FSheet> Fine, Rough;
 	Fine.SetNum(Strips);
 	Rough.SetNum(bRough ? Strips : 0);
 	ParallelFor(Strips, [&](int32 Number)
 	{
 		const double Start = -Behind + Number * Strip;
+		if (Dug[Number])
+		{
+			return;
+		}
 		Lay(Fine[Number], Start, Start + Strip, 1, 1, 0.0);
 		if (bRough)
 		{
@@ -293,6 +304,11 @@ void ATestCourse::BuildHill()
 	});
 	for (int32 Number = 0; Number < Strips; ++Number)
 	{
+		if (Dug[Number])
+		{
+			LayPiece(Course->hillPiece(-Behind + Number * Strip, -Behind + (Number + 1) * Strip, -Side, Side, 1.0), true);
+			continue;
+		}
 		UProceduralMeshComponent* Mesh = AddSurface(false); // its shadows are in the shade map
 		Mesh->ComponentTags.Add(TEXT("ground"));
 		Fine[Number].Commit(Mesh, Snow->GetBroadMaterial());
@@ -371,6 +387,51 @@ void ATestCourse::BuildCharges()
 		UProceduralMeshComponent* Broken = LayPiece(Course->chargePiece(Index, true, -Behind, -Side, 1.0), true);
 		Broken->SetVisibility(false);
 		Charged.Emplace(Whole, Broken);
+	}
+}
+
+/** Pieces from 3D models, in lengths of 40 m so that those out of view are skipped. */
+void ATestCourse::BuildModels()
+{
+	if (Course->models.empty())
+	{
+		return;
+	}
+	using EKind = board::ModelFile::Kind;
+	TMap<TPair<int32, int32>, FSheet> Sheets; // by what they are made of, and how far down the hill. -1 are the backs
+	for (const board::Meshes::Tri& Tri : Course->models.skin())
+	{
+		const board::ModelFile::Matter& Matter = Course->models.matters()[static_cast<size_t>(Tri.matter)];
+		const int32 Part = FMath::FloorToInt32((Tri.a.x + Tri.b.x + Tri.c.x) / 3.0 / Strip);
+		const bool bSnow = Matter.kind == EKind::Snow || Matter.kind == EKind::Ice;
+		// Green keeps it from being left out where the fine snow lies. The others show their red as grey.
+		const FColor Color = bSnow ? FColor(Matter.kind == EKind::Ice ? 205 : 0, 255, 0, static_cast<uint8>(255.0 * board::surfaces::firmness(Matter.surface))) : FColor(Matter.kind == EKind::Wood ? 90 : 120, 255, 0);
+		FSheet& Sheet = Sheets.FindOrAdd({bSnow ? static_cast<int32>(EKind::Snow) : static_cast<int32>(Matter.kind), Part});
+		int32 First = 0;
+		for (int32 Corner = 0; Corner < 3; ++Corner)
+		{
+			const board::Vec3& At = Corner == 0 ? Tri.a : Corner == 1 ? Tri.b : Tri.c;
+			const board::Vec3& Up = Corner == 0 ? Tri.na : Corner == 1 ? Tri.nb : Tri.nc;
+			const int32 Point = Sheet.Add(ToWorld(At.x, At.y, At.z), FVector(Up.x, Up.y, Up.z).GetSafeNormal(), Color);
+			First = Corner == 0 ? Point : First;
+		}
+		Sheet.Triangles.Append({First, First + 1, First + 2});
+		if (bSnow) // it would shade itself, so its far side casts the shadows
+		{
+			FSheet& Back = Sheets.FindOrAdd({-1, Part});
+			const auto Inward = [&](const board::Vec3& At) { return ToWorld(At.x - 0.03 * Tri.n.x, At.y - 0.03 * Tri.n.y, At.z - 0.03 * Tri.n.z); };
+			Back.FlatTriangle(Inward(Tri.a), Inward(Tri.c), Inward(Tri.b), 45);
+		}
+	}
+	UMaterialInterface* Grey = GetDefault<URideLook>()->Prop.LoadSynchronous();
+	for (TPair<TPair<int32, int32>, FSheet>& Each : Sheets)
+	{
+		const int32 Kind = Each.Key.Key;
+		const bool bSnow = Kind == static_cast<int32>(EKind::Snow);
+		UMaterialInterface* Material = bSnow ? Snow->GetPlainMaterial() : Kind == static_cast<int32>(EKind::Metal) ? URideLook::Material(ELook::Metal, this) : Grey;
+		UProceduralMeshComponent* Mesh = AddSurface(!bSnow);
+		Mesh->ComponentTags.Add(TEXT("ground"));
+		Each.Value.Commit(Mesh, Material ? Material : Snow->GetPlainMaterial());
 	}
 }
 

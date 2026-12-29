@@ -23,7 +23,7 @@ namespace board {
 class Together {
 public:
     enum Stage { Alone, Hosting, Joining, Joined };
-    static constexpr int version = 115;     // machines with different ones do not meet. Raise it when the messages or the riding change.
+    static constexpr int version = 116;     // machines with different ones do not meet. Raise it when the messages or the riding change.
     static constexpr int seats = 8;       // with the host
     static constexpr double patience = 25; // s of silence before somebody is taken to have gone; building a hill can take a few
     static constexpr double waits = 15;    // s of the same before the guests look for another host
@@ -43,7 +43,10 @@ public:
     bool guest() const { return stage_ == Joining || stage_ == Joined; }
     int me() const { return me_; }
     const std::vector<Person>& people() const { return people_; }  // everybody, the host first and the player too
-    int course() const { return course_; }        // the hill that the host has chosen, from 1; 0 for none yet
+    // The hill that the host has chosen, from 1; 0 for none yet. A level that a player made goes by name, as its number differs from one
+    // machine to the next, and it is 0 while there is no such file here.
+    int course() const { return own_.empty() ? course_ : ownNumber(own_); }
+    const std::string& ownRun() const { return own_; }  // the key of such a level, or empty
     int errand() const { return errand_; }        // and the mission there, by its place in missions(); -1 for none
     // A few bytes about how somebody is getting on in it, for the others. They go out when they change, and always arrive.
     void share(const Bytes& b) {
@@ -77,7 +80,9 @@ public:
     // For the host: everybody goes to this hill, which must be standing here already.
     void choose(int number, const Course& standing, int errand = -1) {
         if (stage_ != Hosting) return;
-        course_ = number;
+        const OwnLevel* own = ownLevel(CourseId(number - 1));
+        own_ = own ? own->key : std::string();
+        course_ = own ? 0 : number;
         errand_ = errand;
         print_ = Ghosts::fingerprint(standing);
         withdraw();
@@ -96,7 +101,7 @@ public:
     bool asks() const { for (const auto& p : peers_) if (stage_ == Hosting && p.second.in && p.first != close) return true; return false; }
     // For the host: asks everybody. False when there is nobody to ask, and then choose() can come at once.
     bool propose(int number, int errand = -1) {
-        if (!asks() || (number == course_ && errand < 0 && errand_ < 0)) { withdraw(); return false; }
+        if (!asks() || (number == course() && errand < 0 && errand_ < 0)) { withdraw(); return false; }
         plan_ = {number, errand, 0, 0, true, now_};
         ++serial_;
         yes_.clear();
@@ -137,6 +142,7 @@ public:
         near_.clear();
         snow_.reset();
         course_ = 0;
+        own_.clear();
         errand_ = -1;
         mine_.clear(); theirs_.clear();
         me_ = 0;
@@ -302,6 +308,8 @@ private:
     Voice voice_, quick_{Voice::often};
     std::string name_;
     int me_ = 0, next_ = 1, course_ = 0, errand_ = -1;
+    std::string own_;
+    static int ownNumber(const std::string& key) { for (const auto& o : ownLevels()) if (o->key == key && o->good()) return int(o->level.id) + 1; return 0; }
     Bytes mine_, theirs_;             // what share() last sent, and what came
     unsigned turn_ = 0;
     uint32_t visits_ = 0, print_ = 0, self_ = 0;  // self_: of the session, the same for all in it whoever hosts
@@ -452,6 +460,7 @@ private:
     Bytes hill() const {
         Bytes b = {Hill, round_, uint8_t(course_), uint8_t(errand_ + 1), uint8_t(snow_ != nullptr)};
         wire::put(b, print_, 4);
+        write(b, own_);
         return b;
     }
     Bytes shared(const Bytes& what) const { Bytes b = {Shared, round_}; b.insert(b.end(), what.begin(), what.end()); return b; }
@@ -659,10 +668,12 @@ private:
             const int number = int(r.get(1)), errand = int(r.get(1)) - 1;
             const bool mountain = r.get(1) != 0;
             const uint32_t print = uint32_t(r.get(4));
-            if (!r.good || number < 1 || number > courseCount) return false;
-            if (round == round_ && number == course_ && errand == errand_ && turn_) return true;  // from a new host, and nothing has changed
+            const std::string own = read(r);
+            if (!r.good || number > courseCount || (number < 1) == own.empty()) return false;
+            if (round == round_ && number == course_ && own == own_ && errand == errand_ && turn_) return true;  // from a new host, and nothing has changed
             plan_ = {};
             course_ = number;
+            own_ = own;
             errand_ = errand;
             print_ = print;
             wrongHill_ = false;

@@ -108,6 +108,7 @@ struct Ground {
     Vec3 down{0, 0, -1};
     Vec3 turns{0, 0, 0};  // how fast the land turns under someone going down the hill, rad/m about each axis
     double curls = 0;     // and how fast it tips up to the right for someone going that way, rad/m
+    bool apart = false;   // not the hill, so the tracks that are kept by x and y don't lie on it
 };
 
 // Starting values, most of them chosen for feel, not measured from a real board.
