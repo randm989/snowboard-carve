@@ -39,6 +39,11 @@ inline Layout keyhole() {
     // The split: a crack from wall to wall. Only somebody who lets the board run gets over it.
     l.flowJump(748, 0, 20, {10.5, 1.8, 0.5, 0.5, 3});
     l.notches = {{748, 4.5, 14, 60}};
+    // Its lip hides it from above. So it breaks out of the snow as rock on both sides, and poles lead to the open middle.
+    for (int side : {-1, 1}) {
+        for (int i = 0; i < 4; ++i) l.boulder(745.5 + 0.8 * std::sin(i * 2.3 + side), side * (13.5 + 4.2 * i), 2.6 + 0.6 * std::sin(i * 1.9 + side));
+        for (int i = 0; i < 3; ++i) l.poles.push_back({712.0 + 11 * i, side * 10.7});
+    }
     l.mounds = {{380, 6, 12, 7, 0.8}, {418, -4, 12, 7, 0.9}};
     l.sections = {{0, "Top of the face", "Look before you drop. The way down is through that gap."},
                   {52, "Rock bands", "Cliff right, then cliff left. Cut between them."},

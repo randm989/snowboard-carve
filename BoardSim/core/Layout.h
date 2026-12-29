@@ -313,6 +313,8 @@ struct Heave {
     double from, to;
     Curve up{0.0};                // m, across the whole run
     Curve lean{0.0};              // degrees, positive falls away to the right. The low side stays where it was and the other comes up
+    // How far down the hill it comes from, m. Until it is still it is seen that much further down, rolling up toward the rider. At 0 it rises in place.
+    double comes = 0;
     static constexpr double side = 14;  // m
 };
 
@@ -372,13 +374,13 @@ struct Trace {
 
 // Something to look at on the way down, beside the run, over it or far out in the air. Scenery.h has their shapes.
 struct Sight {
-    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, OldTree, Lot, Gun, KindCount } kind;  // Bent is two birches bowed over the way by snow, OldTree one that people have hung things on, Lot a plowed lot full of cars beside the road
+    enum Kind { Balloon, Glider, Icefall, Gondola, Mine, Trestle, Arch, Elk, Wheel, Bent, OldTree, Lot, Gun, Buoy, Lighthouse, KindCount } kind;  // Bent is two birches bowed over the way by snow, OldTree one that people have hung things on, Lot a plowed lot full of cars beside the road
     double x, off;                    // where it stands, and how far to the right of the line, m
     double yaw = 0, scale = 1;        // as shapes are drawn it looks down the hill. rad, toward the right
     double up = 0;                    // over the snow, for what flies
     double tilt = 0;
     double room() const {             // kept free of trees around it, m
-        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 6, 25, 3};
+        constexpr double all[] = {0, 0, 9, 3.5, 9, 7, 9, 3.5, 7, 4.5, 6, 25, 3, 1.5, 7};
         return all[kind] * scale;
     }
 };
@@ -443,6 +445,7 @@ struct Layout {
     Cavern cavern;                // `wander` leaves it where it is: it goes where the run goes
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
     std::vector<Heave> heaves;
+    double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
     std::vector<Snap> snaps;      // trees that fold in front of the rider
     std::vector<Pole> poles;      // extra ones, to mark a lip or an apex; nothing solid
@@ -481,6 +484,19 @@ struct Layout {
         h.up = keys;
         heaves.push_back(h);
     }
+    // The same as waves, but with sharper crests, and they roll up the hill from further down, as a sea does. Far off they are seen at it, a
+    // good deal taller than they will be to ride. Each is `tip` degrees lower on one side and the next on the other, so that no two crests run alike.
+    void swell(double x0, int count, double long_, double high, double tip = 0) {
+        std::vector<Curve::Key> up, lean;
+        for (int i = 0; i <= 16 * count; ++i) {  // round at the foot and steeper toward the crest
+            const double tall = i % 16 ? std::pow(0.5 - 0.5 * std::cos(i * 3.14159265 / 8), 1.6) : 0, at = tip * tall * (i / 16 % 2 ? -1 : 1);
+            up.push_back({x0 + i * long_ / 16, high * tall - std::fabs(std::tan(at / 57.29578)) * heaveHalf});  // its middle stays as high
+            lean.push_back({x0 + i * long_ / 16, at});
+        }
+        swells(x0, Curve::through(up), Curve::through(lean), 2.5 * long_);
+    }
+    // One that is given by its height and its lean, both 0 at x0 and before it.
+    void swells(double x0, const Curve& up, const Curve& lean, double comes = 150) { heaves.push_back({x0 - 420, x0 - 45, up, lean, comes}); }
     // The world rolls right over about the way the rider goes, `turns` times, and down stays toward the snow all along.
     // It begins far enough ahead to be seen coming.
     void corkscrew(double x0, double x1, double turns = 1, double ahead = 330) {

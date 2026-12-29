@@ -53,3 +53,10 @@ float3 Folded(float3 p, float3 n, float way, float half_)
 
 // Land that hangs over the rider lies in its own shade. `up` is how far it still faces the sky, 1 to -1.
 float FoldShade(float up) { return lerp(0.84, 1.0, smoothstep(-0.5, 0.8, up)); }
+
+// How much of a wave's near side this spot is, 0 to 1, on a hill that turns into a sea from `from` to `to` metres down it (Layout::seaFrom).
+// `n` is the way the snow faces as it is drawn. The hill there falls about 14 degrees, so what is flatter than that stands up to the rider.
+float FoldSea(float x, float3 n, float from, float to)
+{
+    return smoothstep(0.235, 0.05, n.x) * smoothstep(from, from + 50.0, x) * (1.0 - smoothstep(to - 40.0, to, x));
+}

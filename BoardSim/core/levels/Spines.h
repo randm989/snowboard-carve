@@ -70,9 +70,10 @@ inline Layout spines() {
     // The crack: the run gets less steep before it and steeper past it, so that whoever is over it lands on a slope like their flight.
     l.flowJump(1008, 0, 26, {10.5, 1.8, 0.5, 0.5, 3});
     l.notches = {{1008, 5, 14, 60}};
-    // Straight on from the ledge, 20 m outside the run, a row of rock stands out of the snow. Without it the safest way down was to go
-    // straight and miss the wall altogether. The rocks touch: test riders went through any gap.
-    for (int i = 0; i < 18; ++i) l.boulder(462 + 0.8 * std::sin(i * 2.1), 42 + 3.0 * i, 2.1 + 0.3 * std::sin(i * 1.7));
+    // Straight on from the ledge, 20 m outside the run, a wall of rock stands out of the snow. Without it the safest way down was to go
+    // straight and miss the ridges altogether. The rocks touch, as test riders went through any gap, and are tall enough to be seen from
+    // the ledge in time to turn.
+    for (int i = 0; i < 10; ++i) l.boulder(463 + 0.8 * std::sin(i * 2.1), 43 + 5.6 * i, 4.0 + 0.6 * std::sin(i * 1.7));
     l.sections = {{0, "The ridge", "Nothing up here but snow. Sit back a little and drop in."},
                   {62, "First spines", "Up one side, turn on top, drop down the other."},
                   {350, "The ledge", "Breathe, and follow it left. The big ones are next."},

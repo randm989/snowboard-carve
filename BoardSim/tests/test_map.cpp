@@ -103,7 +103,7 @@ int main() {
         do { listed.push_back(title.choosing()); tap(title, ui::Down); } while (title.choosing() != first && listed.size() < 200);
     }
     std::vector<std::string> ways;
-    for (const Level& l : levels) if (!l.story) ways.push_back(l.name);
+    for (const Level& l : levels) if (!l.story && !isZany(l.id)) ways.push_back(l.name);
     for (size_t i = 1; i < m.drops().size(); ++i) ways.push_back(m.drops()[i].name);
     std::sort(listed.begin(), listed.end()); std::sort(ways.begin(), ways.end());
     CHECK(listed == ways, "all %zu levels and starts are on it, each once", ways.size());
