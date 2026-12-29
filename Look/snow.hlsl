@@ -283,7 +283,7 @@ float LowSun(TEX, float2 xy, float3 up, float2 centre, float3 toSun, float steps
 float Footed(float value, float2 light)
 {
 	float hid = 1.0 - light.y;
-	return max(min(value, 0.40), value - 0.54 * hid * lerp(0.6, 1.0, light.x));
+	return max(min(value, 0.40), value - 0.44 * hid * lerp(0.6, 1.0, light.x));
 }
 
 // What SnowValue gives, for snow in a standing shadow. The shade already takes it halfway to solid ink, so

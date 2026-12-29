@@ -258,7 +258,10 @@ public:
         for (const Placement& p : placements[Tower]) all.push_back({p.x, p.y, 0.4});
         for (const Placement& p : placements[WhiteTree]) all.push_back({p.x, p.y, 0.3 * p.scale});
         for (int k : {int(RockLow), int(RockTall), int(RockSplit), int(PlainRock), PlainRock + 1, PlainRock + 2})
-            for (const Placement& p : placements[k]) if (p.scale > 0.4) all.push_back({p.x, p.y, 1.0 * p.scale});
+            for (const Placement& p : placements[k]) {  // the deeper one lies in the snow, the less of it there is to hide the sky
+                const double sunk = std::max(0.0, (land(p.x, p.y) - p.z) / p.scale - 0.2), radius = p.scale * (1 - 1.2 * sunk);
+                if (radius > 0.35) all.push_back({p.x, p.y, radius});
+            }
         return all;
     }
 

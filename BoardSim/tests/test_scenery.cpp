@@ -63,7 +63,7 @@ int main() {
     farSights();
     signs();
     {
-        const Course groomed{CourseId::Sidewinder}, soft{CourseId::Bottomless};
+        const Course groomed{CourseId::Sidewinder}, soft{CourseId::DeepWoods};
         check(groomed.firmAt(250, groomed.trackCentre(250)) == 1 && soft.firmAt(250, soft.trackCentre(250)) == 0, int(CourseId::Sidewinder), "groomed snow is not drawn rough, or powder is");
         const Scenery s(groomed);
         const ShadeMap map = s.shadows(daylights[0]);

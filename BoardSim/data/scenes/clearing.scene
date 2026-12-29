@@ -14,7 +14,7 @@ title Losing Walt
 wait 4.2
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt (happy): Hey, you two. We've got time for one good one, so we're doing the trees.
-Walt: There's a packed track in there. One board wide. Stay in it and it does half the work.
+Walt: There's a packed track in there. It's narrow. Stay in it and it does half the work.
 shot on=Pip around=-20 up=2 away=3.6 y=0.05
 Pip (worried): Who does the other half?
 shot on=Walt around=20 up=2 away=3.6 y=0.05

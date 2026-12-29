@@ -104,7 +104,7 @@ private:
 
     // Darkest under the thing itself, and gone a little way outside it.
     void hide(const Foot& f) {
-        const double out = 1.45 * f.radius + 0.6, in = 0.55 * f.radius;
+        const double out = f.radius + 0.9, in = 0.7 * f.radius;
         const int i0 = std::max(0, int(std::ceil((f.x - out - x0) / cell))), i1 = std::min(columns - 1, int((f.x + out - x0) / cell));
         const int j0 = std::max(0, int(std::ceil((f.y - out - y0) / cell))), j1 = std::min(rows - 1, int((f.y + out - y0) / cell));
         for (int j = j0; j <= j1; ++j)
