@@ -47,7 +47,7 @@ inline Layout topToBottom() {
     whale(1150, -11, 2.0, 13, 7, -1);
     whale(1194, 11.5, 2.1, 13, 7, 1);
     whale(1238, -11, 2.2, 14, 7, 0);
-    launch(1296, 2.05, 1);
+    launch(1296, 2.2, 1);
     launch(1345, 2.2, -1);
     launch(1394, 2.3, 1);
     stand(1058, 1);

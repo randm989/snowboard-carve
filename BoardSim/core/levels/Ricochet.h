@@ -55,11 +55,11 @@ inline Layout ricochet() {
     for (const double at : {182.0, 368.0, 752.0, 1628.0}) l.patches.push_back({x(at - 13), x(at + 7), -60, 60, surfaces::ice(), 0.38, 5});
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
     l.wander(road.line, 0.8, 1, 1);
-    l.tunnel(x(575), 8.5);
+    l.tunnel(x(575), 11);
     // Nothing stands in the Horseshoe.
     const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
-    l.breakUp(25, x(872), 36, 3, of);
-    l.breakUp(x(1030), l.length - 30, 36, 3, of);
+    l.breakUp(25, x(872), 42, 3, of);
+    l.breakUp(x(1030), l.length - 30, 42, 3, of);
     // Planks along the top of each wall, and a gap here and there where they have gone.
     int piece = 0;
     for (const double at : bends) for (double s = at - 24; s < at + 26; s += 5) {
@@ -69,7 +69,7 @@ inline Layout ricochet() {
         l.sights.push_back({Sight::Boards, x(s), side * (l.half(x(s)) + 2.6), road.heads(s) + (side < 0 ? 3.14159265358979 : 0), 1, 0, side * -0.2});
     }
     l.sights.push_back({Sight::Trestle, x(1240), 0, road.heads(1240)});
-    l.sights.push_back({Sight::Sled, x(1168), l.half(x(1168)) + 2.8, 0.5, 1.3, -0.15, -0.2});
+    l.sights.push_back({Sight::Sled, x(1168), l.half(x(1168)) + 3.4, road.heads(1168) + 1.4, 1.9, 0.25, 0.12});
     return l;
 }
 

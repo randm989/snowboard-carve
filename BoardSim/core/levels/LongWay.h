@@ -111,7 +111,8 @@ inline Layout longWay() {
         for (int i = 0; i < many; ++i) {
             const double at = x0 + (x1 - x0) * (i + 0.5 * std::sin(i * 5.3)) / std::max(1, many - 1);
             const int side = sides ? sides : i % 2 ? 1 : -1;
-            l.sights.push_back({Sight::Elk, at, side * (l.half(at) + 6 + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
+            const double back = side > 0 && at > 3165 && at < 3210 ? 14 : 0;  // the run comes straight at these before it bends away
+            l.sights.push_back({Sight::Elk, at, side * (l.half(at) + 6 + back + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
         }
     };
     herd(236, 236, 1, -1, 0);
