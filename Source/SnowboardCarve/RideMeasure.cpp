@@ -9,6 +9,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
@@ -262,6 +263,28 @@ void FRideMeasure::AddParts()
 			}
 		}
 	}, LongSkip});
+	// Two things in the snow's paint, each by itself, so that they are weighed in the same run as the whole of it.
+	const auto AddPaint = [this](const TCHAR* Name, FName Parameter)
+	{
+		Parts.Add({Name, [this, Parameter](bool bOut)
+		{
+			for (const TCHAR* Tag : {TEXT("ground"), TEXT("rough"), TEXT("land"), TEXT("patch")})
+			{
+				for (UPrimitiveComponent* Piece : Find(Tag))
+				{
+					for (int32 Slot = 0; Slot < Piece->GetNumMaterials(); ++Slot)
+					{
+						if (UMaterialInstanceDynamic* Paint = Cast<UMaterialInstanceDynamic>(Piece->GetMaterial(Slot)))
+						{
+							Paint->SetScalarParameterValue(Parameter, bOut ? 0.0f : 1.0f);
+						}
+					}
+				}
+			}
+		}});
+	};
+	AddPaint(TEXT("grain of packed snow"), TEXT("Grain"));
+	AddPaint(TEXT("shade at the feet"), TEXT("Feet"));
 	AddSetting(TEXT("ride.Clips"), TEXT("0"));
 	AddSetting(TEXT("r.ScreenPercentage"), TEXT("50"));
 	FString Asked; // -measuresettings=r.One=0,r.Two=1 tries more of the engine's own
