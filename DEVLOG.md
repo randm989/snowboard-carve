@@ -749,6 +749,18 @@ The first try in the real game found another one. A rider who slipped off a rail
 - The banked turns after the last jump put half the riders into the trees, because they arrived too fast. The same turns 135 m further down were fine.
 - Scripted riders cut the corner of a line, so they seemed to climb the quarter pipes when they only reached 0.8 m of 3.4. Aimed past the lip they ride right up to it.
 
+## Straight runs out, winding runs in (28 December, night)
+
+**What.** The designer likes groomed runs best when they are narrow, turn a lot and are full of small obstacles, and asked to cull the straightest ones. Three went: Falling Leaf, Long Carve and Cat Track. Two came. The Mine Road is a green run laid out like a mountain road, shallow, with eight hairpins and little kickers all along its uphill side. Ricochet is a narrow blue run that never keeps one direction for more than about 180 metres. Both borrow their steepness and shape from real runs, measured from open maps and elevation data. Two wide old runs got narrower, and the straightest groomed run on the big mountain now swings back and forth.
+
+**How it was chosen.** For every run we measured the longest straight line that never leaves it, as a share of the run. The old ones came to 93, 43 and 38%, the new ones to 11 and 13%.
+
+**What went wrong**
+
+- The first hairpins threw most scripted riders into the trees. Real mountain roads ease off before a hairpin, so ours do now, with a wider bend and a wall of snow on the outside.
+- Deleting the straight run on the big mountain looked easy, until a test said that four hidden places were then up to 770 metres from any run. It had to stay and learn to wind instead.
+- The first winding version of it crossed the hillside so flat that riders stopped, 11 times in one ride. The path finder now pays a lot more for flat stretches.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
