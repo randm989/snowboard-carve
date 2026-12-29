@@ -291,7 +291,7 @@ SNOW = """
 #define BARE(u) noiseT.SampleLevel(noiseS, u, 0)
 #define TRACK(u) trackT.SampleLevel(trackS, u, 0).rg
 #define SHADE(u) shadeT.Sample(shadeS, u).rg
-#define GRIT(u, x, y) noiseT.SampleGrad(noiseS, u, x, y).b
+#define GRIT(u, l) noiseT.SampleLevel(noiseS, u, l).b
 #define BRISTLES(u, x, y) brushT.SampleGrad(brushS, u, x, y).r
 struct FSnow
 {

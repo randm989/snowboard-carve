@@ -1,5 +1,5 @@
 // How the snow is drawn, before Ink sees it. Shared like ink.hlsl; the caller defines TEX,
-// WASH(uv) (the noise texture, filtered), GRIT(uv, across, up) (its blue grain, with how uv changes from pixel to pixel), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear),
+// WASH(uv) (the noise texture, filtered), GRIT(uv, level) (its blue grain, from the given one of its smaller sizes), BARE(uv) (the same at full size, for use inside a loop), TRACK(uv) (the heights from Snow.h: metres, wear),
 // BRISTLES(uv, across, up) (dry brush strokes along u, evenly spread over 0 to 1, with how uv changes from pixel to pixel) and BRANCH
 // (skip what an if leaves out; reading the heights is a good part of the snow's cost).
 
@@ -33,11 +33,13 @@ float Crumbs(float2 xy, float2 sunward)
 }
 
 // The rough skin of packed snow: crumbs and scrapes a few centimetres wide. Returns how it leans, above 0 toward the sun.
-// It is taken from two looks at the same noise, a little apart on the way to the sun, so it turns with the light.
+// It is taken from two looks at the same noise, a little apart on the way to the sun, so it turns with the light. Both name the
+// size of the noise to read, by how much snow a pixel covers: the usual careful filtering reads it many times over on a slant.
 float Crust(TEX, float2 xy, float2 sunward, float2 dx, float2 dy)
 {
 	const float size = 0.19, apart = 0.022; // so that the grain is about 3 cm, and comes round again only after 5 m
-	return (GRIT(xy * size, dx * size, dy * size) - GRIT((xy + sunward * apart) * size, dx * size, dy * size)) * 2.0;
+	float level = max(0.0, 0.25 * log2(max(dot(dx, dx), dot(dy, dy)) * min(dot(dx, dx), dot(dy, dy)) + 1e-20) + log2(size * 512.0));
+	return (GRIT(xy * size, level) - GRIT((xy + sunward * apart) * size, level)) * 2.0;
 }
 
 // How much ink Ink lays on snow of this value, near enough.
@@ -107,7 +109,8 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float firm,
 	float shaded = steep * (1.0 - sunlit); // a bank turned from the sun: big, and near the rider for a long time
 
 	// Long dry strokes down the hill. They are the snow's texture and what shows the speed.
-	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * WASH(xy * 0.041).r);
+	float broad = WASH(xy * 0.041).r;
+	float stroke = WASH(float2(xy.y * 0.21, xy.x * 0.035)).g * (0.62 + 0.38 * broad);
 	value -= 0.22 * quiet * smoothstep(0.68, 0.88, stroke);
 	// Short wind ripples across the hill, in drifts. They go by under the board, so they show how fast it is.
 	float ripple = WASH(float2(xy.x * 0.42 + 0.5 * sin(xy.y * 0.5), xy.y * 0.075)).g * (0.45 + 0.55 * WASH(xy * 0.027 + 0.3).r);
@@ -123,11 +126,10 @@ float SnowValue(TEX, float2 xy, float3 up, float2 centre, float ice, float firm,
 	if (away < 30.0) { value -= 0.34 * Crumbs(xy, normalize(toSun.xy)) * fresh * smoothstep(30.0, 14.0, away) * (1.0 - ice); }
 	// The grain of packed snow, in patches: each crumb has a side in the light and a side that is not. It lies under the strokes,
 	// so it is faint, and it is gone before it is too small to draw.
-	float rough = firm * (1.0 - ice) * fresh * smoothstep(26.0, 7.0, away);
-	float patch_ = 0.5 * (blot + WASH(xy * 0.057 + 0.1).r);
+	float rough = firm * (1.0 - ice) * fresh * smoothstep(20.0, 7.0, away);
 	BRANCH if (rough > 0.01)
 	{
-		float leaning = Crust(TEXARGS, xy, normalize(toSun.xy), dx, dy) * lerp(0.45, 1.0, smoothstep(0.35, 0.70, patch_));
+		float leaning = Crust(TEXARGS, xy, normalize(toSun.xy), dx, dy) * lerp(0.45, 1.0, smoothstep(0.35, 0.70, 0.5 * (blot + broad)));
 		value += rough * (0.11 * smoothstep(0.12, 0.50, leaning) - 0.17 * smoothstep(0.14, 0.55, -leaning));
 	}
 	// Loose snow blowing low across the hill in thin veils, slower than a rider.

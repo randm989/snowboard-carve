@@ -870,9 +870,9 @@ The moguls under the chairlift also turned out to lift the camera to a different
 
 ## Snow you can see the grain of (29 December)
 
-**What.** Packed snow now has a fine grain, a few centimetres wide, with a lit side and a shaded side that turn with the sun. Powder stays smooth, so you can tell the two apart by eye. Trees and rocks have a soft shade where they meet the snow, and a rider's shadow is sharp at the feet and soft at the head. None of it changes the ride.
+**What.** Packed snow now has a fine grain, a few centimetres wide, with a lit side and a shaded side that turn with the sun. Powder stays smooth, so you can tell the two apart by eye. Trees and rocks have a soft shade where they meet the snow. None of it changes the ride.
 
-**What went wrong.** The first grain was twice the size and twice as strong, and a groomed run looked like orange peel. The usual way to get shade in corners, ambient occlusion, was tried next to our own: it also darkened the rider and left specks under the board. So the shade is painted into the snow instead, from a map that was already there.
+**What went wrong.** The first grain was twice the size and twice as strong, and a groomed run looked like orange peel. The usual way to get shade in corners, ambient occlusion, was tried next to our own: it also darkened the rider and left specks under the board. So the shade is painted into the snow instead, from a map that was already there. Shadows that go soft with distance looked good in the browser version, but in Unreal they took half a millisecond a picture for a difference nobody could see, so they are off.
 
 ## Where a frame's time goes
 

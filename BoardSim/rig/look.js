@@ -147,7 +147,7 @@ export class Look {
       s.fragmentShader = `varying float vIce, vWorn, vFirm; varying vec4 vBed; varying vec2 vXY; varying vec3 vUp; uniform sampler2D track, noise, shade, bristles; uniform vec2 centre, hole, board; uniform vec3 toSun; uniform vec4 shadeFrame; uniform float seconds, oldTracks, high, steps; uniform vec2 evening; uniform vec4 lamps[3]; ${HLSL}
         #define SHADE(u) texture2D(shade, u).rg
         #define WASH(u) texture2D(noise, u)
-        #define GRIT(u, x, y) textureGrad(noise, u, x, y).b
+        #define GRIT(u, l) textureLod(noise, u, l).b
         #define BARE(u) textureLod(noise, u, 0.0)
         #define TRACK(u) textureLod(track, u, 0.0).rg
         #define BRISTLES(u, x, y) textureGrad(bristles, u, x, y).r
