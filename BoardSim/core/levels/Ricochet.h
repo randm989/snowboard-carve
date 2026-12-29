@@ -1,27 +1,37 @@
 // Narrow, and never the same way for long: every bend has a wall of snow that throws you across to the next, with something in
-// the way each time. Shaped after Switchback at Stowe, a blue: 13 degrees along the run and 9 to 16 from place to place, ours 10, and every
-// 60 to 180 m it turns from 30 to 55 degrees off one way to as much the other.
+// the way each time. Shaped after Switchback at Stowe, a blue: 13 degrees along the run and 9 to 16 from place to place, ours 11.5 and up
+// to 14, and every 60 to 180 m it turns from 25 to 45 degrees off one way to as much the other.
 #pragma once
 #include "../Layout.h"
 
 namespace board::levels_ {
 
 inline Layout ricochet() {
-    const Road road({{0, 0}, {45, 44, 50}, {130, -40, 50}, {235, 30, 48}, {300, -46, 50}, {430, 44, 50}, {520, 0, 56}, {690, -50, 56}, {805, 54, 58}, {945, -34, 56}, {1015, 40, 50}, {1105, -54, 56}, {1265, 0, 62},
-                     {1385, 48, 56}, {1485, -40, 50}, {1565, 50, 54}, {1685, -45, 56}, {1805, 34, 56}, {1885, 0, 60}}, 1975);
+    const Road road({{0, 0}, {45, 35.2, 64}, {130, -32, 64}, {235, 24, 62}, {300, -36.8, 64}, {430, 35.2, 64}, {520, 0, 70}, {690, -40, 70}, {805, 43.2, 72}, {945, -27.2, 70}, {1015, 32, 64}, {1105, -43.2, 70}, {1265, 0, 76},
+                     {1385, 38.4, 70}, {1485, -32, 64}, {1565, 40, 68}, {1685, -36, 70}, {1805, 27.2, 70}, {1885, 0, 74}}, 1975);
     Layout l;
     l.length = std::floor(road.drop());
     l.wild = {7, 0.2, 0.3, 4.7, false};
     l.side = 40;
     const auto x = [&](double along) { return road.x(along); };
-    l.pitch = {{0, 8}, {x(60), 9.5}, {x(230), 9}, {x(290), 8.5}, {x(370), 11}, {x(440), 8.5}, {x(520), 9}, {x(600), 10}, {x(690), 8}, {x(745), 11}, {x(800), 8.5}, {x(945), 9}, {x(1065), 11}, {x(1125), 8.5}, {x(1255), 9}, {x(1385), 9.5}, {x(1525), 12}, {x(1665), 9}, {x(1765), 10.5}, {l.length, 7}};
+    // Steep between the bends, and eased off into each.
+    const double bends[] = {45, 130, 235, 300, 430, 690, 805, 945, 1015, 1105, 1385, 1485, 1565, 1685, 1805};
+    std::vector<Curve::Key> pitch;
+    for (double s = 0; s <= road.length(); s += 6) {
+        if (!pitch.empty() && x(s) < pitch.back().x + 0.5) continue;
+        double calm = 0;
+        for (const double at : bends) { const double t = std::max(0.0, 1 - std::fabs(s - at + 15) / 45); calm = std::max(calm, t * t * (3 - 2 * t)); }
+        const double ends = std::min(1.0, std::min(s / 70, (road.length() - s) / 90));
+        pitch.push_back({x(s), 8 + ends * (5 - 4 * calm)});
+    }
+    l.pitch = pitch;
     // A wall outside each bend: on the right where the run turns from right to left.
     std::vector<Curve::Key> half, left, right;
     for (double s = 0; s <= road.length(); s += 6) {
         if (!half.empty() && x(s) < half.back().x + 0.5) continue;
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
         const auto near = [&](double at) { const double t = std::max(0.0, 1 - std::fabs(s - at) / 60); return t * t * (3 - 2 * t); };
-        half.push_back({x(s), 6.8 + 2.5 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
+        half.push_back({x(s), 7.8 + 3 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
         left.push_back({x(s), 0.12 + (turns > 0 ? 0.55 * bend : 0)});
         right.push_back({x(s), 0.12 + (turns < 0 ? 0.55 * bend : 0)});
     }
@@ -41,9 +51,7 @@ inline Layout ricochet() {
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
     l.wander(road.line, 0.8, 1, 1);
     l.tunnel(x(575), 8.5);
-    l.arch(Sight::Arch, x(890), 0, 0.8);
-    l.arch(Sight::Bent, x(300), 0, 1);
-    l.breakUp(25, l.length - 30, 25, 10, {1, 1.2, 2.4, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4});
+    l.breakUp(25, l.length - 30, 25, 8, {1, 1.2, 2.4, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4});
     return l;
 }
 
