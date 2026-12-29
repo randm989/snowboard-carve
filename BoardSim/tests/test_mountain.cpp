@@ -52,7 +52,7 @@ static void places(const Course& c, Mountain& m) {
     size_t lines = 0;
     for (const Place& p : m.places) lines += p.trail >= 0;
     CHECK(m.places.size() - lines == 72 && lines == 19, "%zu places to find, and %zu lines", m.places.size() - lines, lines);
-    size_t inGame = m.trails.size() - 3;  // the mountain counts as its runs, Sidewinder belongs to the story, and Restless Ground is only there to try its moves
+    size_t inGame = m.trails.size() - 3;  // the mountain counts as its runs, Sidewinder belongs to the story, and Lopsided has the place of a run that was only there to try its moves
     for (const Level& l : levels) inGame += !l.story;
     CHECK(inGame <= 50, "%zu runs in the game, and no more than fifty", inGame);
     double far = 0;

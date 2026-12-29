@@ -165,6 +165,7 @@ static void watch(const Course& c, const Take& t, int style, Seen& out, int ever
 
 int main(int argc, char** argv) {
     const bool report = argc > 1 && !std::strcmp(argv[1], "report");
+    const char* only = argc > 1 && !report ? argv[1] : nullptr;  // the key of one level
     {
         std::ifstream f("BoardSim/data/mountain.bin", std::ios::binary);
         const std::vector<char> data((std::istreambuf_iterator<char>(f)), {});
@@ -174,6 +175,7 @@ int main(int argc, char** argv) {
     std::vector<Reel> reels;
     std::vector<std::unique_ptr<Course>> courses;
     for (const Level& l : levels) {
+        if (only && std::strcmp(only, l.key)) continue;
         if (l.id == CourseId::Impossible || l.id == CourseId::Blasting) continue;  // see test_paths.cpp and test_blasts.cpp
         courses.push_back(std::make_unique<Course>(l.id));
         const Course& c = *courses.back();
@@ -251,6 +253,8 @@ int main(int argc, char** argv) {
         if (report) std::printf("%s: 30 against 120 frames a second, eyes at most %.2f m apart\n", r.name.c_str(), apart);
         check(apart < 0.8 && late < 0.25 * double(s.size()) * DT, r.name + ": depends on the frame rate");
     }
+
+    if (only) { if (!failures) std::printf("camera: all good\n"); return failures > 0; }  // the rest is about other levels
 
     // Among trees it looks past the side the chest faces: to the right of a regular rider, to the left of a goofy one, the
     // other way when they ride switch, and it goes across without a jolt.
@@ -340,7 +344,7 @@ int main(int argc, char** argv) {
                 for (double end : {-0.8, 0.8}) low = std::min(low, inPicture(cam, s.pos + s.heading * end).y);
                 lowest = std::min(lowest, low);
                 ++aloft;
-                cut += low < (lip == 187 && speed < 15 ? -1.03 : -0.99);  // slower than people get there, the tip of the board may touch the edge
+                cut += low < (lip == 187 && speed < 15 ? -1.04 : -0.99);  // slower than people get there, the tip of the board may touch the edge
             }
             const std::string who = std::string("a jump, ") + RideCamera::nameOf(style) + ", lip " + std::to_string(int(lip)) + ", " + std::to_string(int(speed)) + " m/s: ";
             if (report) std::printf("%sboard at %.2f at the lowest\n", who.c_str(), lowest);

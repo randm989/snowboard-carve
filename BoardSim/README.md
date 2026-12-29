@@ -130,6 +130,8 @@ Ours leaned 1.6 to 3.4 degrees before and lean 1.7 to 3.5 now, still less than h
 
 **Under the chairlift.** `Layout::overhead` puts the top of the lift that far to the right of the start instead of beside the run, so that the lift passes over it; the bottom stays beside the finish, where people get on. Its towers stand on the run but off the line, solid, and its chairs hang higher. Knuckles is built round it: the curve given to `wander` keeps the run under the cable through both fields of moguls. When you move either, look at where the towers land, since one 6 m off the line held up riders who slid into it.
 
+**Goats that show the way.** On Goat Path a `Sight::Goat` stands by every cliff, on the rock at the end where the way round is, so keep one there when you move a cliff. A goat put where a boulder is stands on top of it (`Scenery::climb`), and nobody can bump into it. Where the run goes along under its two walls of rock, `wander` must cut it only a little into the hill (`dig` 0.3): cut in more, riders shoot across it into the wall.
+
 **Something to look at.** The green and blue runs each have something of their own to come across (Josh, 2026-12-27); the black ones are left to their difficulty. `Layout::sights` places them, with `off` as metres to the right of the line; the shapes are in `Scenery::sightShapes()`, and `Course::show()` clears the trees round them and makes solid what a rider could hit. Three things learned by looking:
 
 - The haze takes most of the ink beyond about 200 m, so even a balloon has to hang closer than that.
@@ -622,11 +624,11 @@ Missions can have people talking before, during and after, in text boxes with th
 
 ## Ground that won't lie still
 
-Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`) has each of them, to try and to copy from. "Groundswell" (`core/levels/Groundswell.h`) is a whole run made of one of them. It is a run for after the story (`isZany` in `Courses.h`): the trail map leaves it out until the last mission is done, or until Settings > Riding > "Zany runs" says "Open now". The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
+Pieces that any level can place in its `Layout`. "Restless Ground" (`core/levels/Restless.h`, now in the `resting` list) has each of them, to copy from. "Groundswell" (`core/levels/Groundswell.h`) is a whole run made of one of them, and "Lopsided" (`core/levels/Lopsided.h`) of two, the leans and the corkscrew. Both are runs for after the story (`isZany` in `Courses.h`): the trail map leaves them out until the last mission is done, or until Settings > Riding > "Zany runs" says "Open now". The rule behind all of them: the hill under a rider never changes. What is ridden is the ground as it will be once a move is over, and until then it is only drawn differently, by where the rider is and nothing else. So other riders, tracks, the camera and scripted riders need to know nothing about it, and a move is always over before anybody gets there.
 
 | Call | What it does |
 |---|---|
-| `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty |
+| `leans(x0, x1, degrees)` | One side of the run comes up, and the ground leans down to the right, or to the left below 0. 9 to 11 degrees is plenty. The middle comes up too, so a steep one is a climb at first: `tips` in `Lopsided.h` leans about the middle instead |
 | `waves(x0, count, long, high)` | Waves rise across the run ahead. 38 m long and 2.7 m high throws a fast rider and lets a slow one soak it up. It takes a slope of 15 degrees, or a rider who stops in a trough stays there |
 | `corkscrew(x0, x1, turns)` | The land rolls right over about the way the rider goes. Down stays toward the snow. 300 m for one turn |
 | `charges`, with `hangs` | A burst with no dynamite to see: the snow jumps, then flies up in jets that slow and stop in the air until the rider has gone through. `ramp` builds a wave in front of the hole, to fly over it |

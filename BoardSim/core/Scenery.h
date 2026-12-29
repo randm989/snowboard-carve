@@ -1050,6 +1050,37 @@ public:
         }
         ball(gun, {0.2, 0, -0.1}, 1.5, 0.45, 0.92, 8);  // snow drifted up round the sled
 
+        // A piece of the plank wall that stands on the outside of a bend of an old bobsled track. Nobody has mended it: a plank has gone,
+        // one hangs, and one has split. Its `tilt` takes it down with the hill.
+        Shape& planks = of(Sight::Boards);
+        for (double x : {-2.3, 0.0, 2.3}) {
+            bar(planks, {x, 0.16, -1.2}, {x, 0.16, 1.75 + 0.1 * chance(int(x * 10), 2610)}, 0.11, 0.10, 0.14, 4);
+            bar(planks, {x, 0.16, 1.1}, {x, 1.35, -0.6}, 0.07, 0.07, 0.12, 4);  // held up from behind
+        }
+        for (int k = 0; k < 6; ++k) for (int half = 0; half < 2; ++half) {
+            if (k == 4 && half == 1) continue;
+            const double x0 = half ? 0.02 : -2.5, x1 = half ? (k == 2 ? 1.5 : 2.5) : -0.02, z = -0.35 + 0.33 * k, sag = k == 5 && half == 0 ? 0.45 : 0.0, tone = 0.17 + 0.10 * chance(k * 2 + half, 2620);
+            const auto at = [&](double x, double y, double up) { return Vec3{x, y, z + up - sag * (x - x0) / (x1 - x0)}; };
+            quad(planks, at(x0, 0, 0), at(x1, 0, 0), at(x1, 0, 0.29), at(x0, 0, 0.29), {0, -1, 0}, tone);
+            quad(planks, at(x0, 0.06, 0), at(x1, 0.06, 0), at(x1, 0.06, 0.29), at(x0, 0.06, 0.29), {0, 1, 0}, tone * 0.8);
+            quad(planks, at(x0, 0, 0.29), at(x1, 0, 0.29), at(x1, 0.06, 0.29), at(x0, 0.06, 0.29), {0, 0, 1}, k == 5 || (k == 3 && half) ? 0.88 : tone);
+            quad(planks, at(x1, 0, 0), at(x1, 0.06, 0), at(x1, 0.06, 0.29), at(x1, 0, 0.29), {1, 0, 0}, tone * 0.7);
+        }
+
+        // A sled for two that never got to the bottom: a round nose, open behind, on four runners, with snow lying in it.
+        Shape& sled = of(Sight::Sled);
+        const auto shell = [](double x, double t) { const double r = x > 0.6 ? std::sqrt(std::max(0.02, 1 - (x - 0.6) * (x - 0.6) / 0.85)) : 1; return Vec3{x, 0.36 * r * std::cos(t), 0.30 + 0.42 * r * std::max(0.0, std::sin(t))}; };
+        for (int i = 0; i < 8; ++i) for (int k = 0; k < 8; ++k) {
+            const double x0 = -1.3 + 0.35 * i, x1 = x0 + 0.35, a = pi * k / 8, b = pi * (k + 1) / 8;
+            if (x1 < 0.3 && k > 1 && k < 6) continue;  // open where they sat
+            quad(sled, shell(x0, a), shell(x1, a), shell(x1, b), shell(x0, b), {0, std::cos((a + b) / 2), std::sin((a + b) / 2)}, k == 1 || k == 6 ? 0.55 : 0.22);
+        }
+        box(sled, {-1.3, -0.34, 0.16}, {1.2, 0.34, 0.32}, 0.18, 0.9);
+        for (double y : {-0.33, 0.33}) for (double x : {-0.85, 0.75}) bar(sled, {x - 0.45, y, 0.05}, {x + 0.45, y, 0.05}, 0.035, 0.035, 0.08, 4);
+        for (double y : {-0.36, 0.36}) bar(sled, {-1.3, y, 0.32}, {-1.75, y, 0.62}, 0.03, 0.03, 0.08, 4);  // to push it by
+        ball(sled, {-0.6, 0, 0.42}, 0.36, 0.5, 0.92, 7);
+        ball(sled, {0.7, 0.45, -0.05}, 0.5, 0.4, 0.92, 7);
+
         // A channel buoy, as it floats: a drum, a cage on it, and a lamp. Its foot is under the snow.
         Shape& buoy = of(Sight::Buoy);
         bar(buoy, {0, 0, -0.5}, {0, 0, 0.75}, 0.85, 0.95, 0.10, 10);

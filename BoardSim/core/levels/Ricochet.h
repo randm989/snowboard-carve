@@ -1,13 +1,14 @@
-// Narrow, and never the same way for long: every bend has a wall of snow that throws you across to the next, with something in
-// the way each time. Shaped after Switchback at Stowe, a blue: 13 degrees along the run and 9 to 16 from place to place, ours 11.5 and up
-// to 14, and every 60 to 180 m it turns from 25 to 45 degrees off one way to as much the other.
+// An old bobsled track that nobody has looked after. Every bend has a high wall outside, with what is left of its planks along the top,
+// and it throws you across to the next. The straights between are where the sleds ran: glazed, so stay flat on them and turn on the walls.
+// Tracks built from snow each winter, as in St. Moritz, name their bends, and so does this one. It winds after Switchback at Stowe, a
+// blue: 13 degrees along the run and 9 to 16 from place to place. Real tracks are much gentler, 5 or 6 on average, for a sled needs less.
 #pragma once
 #include "../Layout.h"
 
 namespace board::levels_ {
 
 inline Layout ricochet() {
-    const Road road({{0, 0}, {45, 35.2, 64}, {130, -32, 64}, {235, 24, 62}, {300, -36.8, 64}, {430, 35.2, 64}, {520, 0, 70}, {690, -40, 70}, {805, 43.2, 72}, {945, -27.2, 70}, {1015, 32, 64}, {1105, -43.2, 70}, {1265, 0, 76},
+    const Road road({{0, 0}, {45, 35.2, 64}, {130, -32, 64}, {235, 24, 62}, {300, -36.8, 64}, {430, 35.2, 64}, {520, 0, 70}, {690, -40, 70}, {805, 52, 84}, {945, -52, 104}, {1015, 32, 64}, {1105, -43.2, 70}, {1265, 0, 76},
                      {1385, 38.4, 70}, {1485, -32, 64}, {1565, 40, 68}, {1685, -36, 70}, {1805, 27.2, 70}, {1885, 0, 74}}, 1975);
     Layout l;
     l.length = std::floor(road.drop());
@@ -32,26 +33,43 @@ inline Layout ricochet() {
         const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20, bend = std::min(1.0, std::fabs(turns) / 0.035);
         const auto near = [&](double at) { const double t = std::max(0.0, 1 - std::fabs(s - at) / 60); return t * t * (3 - 2 * t); };
         half.push_back({x(s), 7.8 + 3 * bend + 6 * std::max(0.0, 1 - s / 60) + 6 * std::max(0.0, 1 - (road.length() - s) / 90) + 9 * near(600) + 5 * near(1330)});
-        left.push_back({x(s), 0.12 + (turns > 0 ? 0.55 * bend : 0)});
-        right.push_back({x(s), 0.12 + (turns < 0 ? 0.55 * bend : 0)});
+        left.push_back({x(s), 0.12 + (turns > 0 ? 0.72 * bend : 0)});
+        right.push_back({x(s), 0.12 + (turns < 0 ? 0.72 * bend : 0)});
     }
     l.half = half; l.bankLeft = left; l.bankRight = right;
     l.flat = 3;
-    l.shoulder = 3;
+    l.shoulder = 4;
     l.woods = {{0, 0.5}, {x(100), 0.9}, {x(1880), 0.9}, {l.length, 0.35}};
     l.besides = 1;
     l.beside = surfaces::medium;
-    l.sections = {{0, "Ricochet", "Narrow and quick. Let each wall throw you to the next one."},
-                  {x(200), "Off the walls", "Ride up the outside, turn high, and come off it early."},
+    l.sections = {{0, "The start", "An old bobsled track. Let each wall throw you to the next one."},
+                  {x(150), "The first straight", "It's glazed where the sleds ran. Flat board, then turn on the wall."},
+                  {x(270), "The Snake", "Ride up the outside, turn high, and come off it early."},
                   {x(530), "Over or under", "Through the hill, or around it."},
-                  {x(715), "Tighter", "Look past what's in front of you. The next bend is already coming."},
-                  {x(1275), "The step", "Straight off the lip. The far side drops away."},
-                  {x(1420), "Last bounces", "Quick feet. Don't let it straighten you out."},
-                  {x(1880), "Out of the trees", "Let it run."}};
+                  {x(880), "The Horseshoe", "One long wall, all the way around. Stay on it."},
+                  {x(1185), "Under the bridge", "The railway goes over. Set up early for what's behind it."},
+                  {x(1285), "The Leap", "Straight off the lip. The far side drops away."},
+                  {x(1420), "Last bends", "Quick feet. Don't let it straighten you out."},
+                  {x(1880), "The run-out", "Let it run."}};
+    // Where the sleds ran straight.
+    for (const double at : {182.0, 368.0, 752.0, 1628.0}) l.patches.push_back({x(at - 13), x(at + 7), -60, 60, surfaces::ice(), 0.38, 5});
     l.flowJump(x(1330), -3, 7, {12, 1.7, 1.4, 0.5, 2});
     l.wander(road.line, 0.8, 1, 1);
     l.tunnel(x(575), 8.5);
-    l.breakUp(25, l.length - 30, 25, 8, {1, 1.2, 2.4, 0, 1, 0.7, 0.6, 0.4, 0.8, 0.9, 0.7, 0.4, 0.5, 0.4});
+    // Nothing stands in the Horseshoe.
+    const BitMix of{0.5, 0.3, 2.6, 0, 1.3, 0.9, 1, 0, 0.8, 0.9, 1, 0.5, 0.2, 0.2};
+    l.breakUp(25, x(872), 36, 3, of);
+    l.breakUp(x(1030), l.length - 30, 36, 3, of);
+    // Planks along the top of each wall, and a gap here and there where they have gone.
+    int piece = 0;
+    for (const double at : bends) for (double s = at - 24; s < at + 26; s += 5) {
+        const double turns = (road.heads(s + 10) - road.heads(s - 10)) / 20;
+        if (std::fabs(turns) < 0.012 || ++piece % 6 == 0) continue;
+        const int side = turns > 0 ? -1 : 1;
+        l.sights.push_back({Sight::Boards, x(s), side * (l.half(x(s)) + 2.6), road.heads(s) + (side < 0 ? 3.14159265358979 : 0), 1, 0, side * -0.2});
+    }
+    l.sights.push_back({Sight::Trestle, x(1240), 0, road.heads(1240)});
+    l.sights.push_back({Sight::Sled, x(1168), l.half(x(1168)) + 2.8, 0.5, 1.3, -0.15, -0.2});
     return l;
 }
 

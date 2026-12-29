@@ -218,11 +218,14 @@ private:
             if (t->y > y0 && t->y < y1) use(*t);
     }
 
-    // Ground the camera may not go into: the snow and what stands on it, but not the trees.
+    // Ground the camera may not go into: the snow and what stands on it, but not the trees and posts.
     static double ground(const Course& c, double x, double y) {
         if (c.mountain) { const double h = c.mountain->hill(x, y); const Solid* s = c.mountain->solidAt(x, y); return s ? std::max(h, s->at(x, y)) : h; }
         const int f = c.featureAt(x, y);
-        return f < 0 || c.features[size_t(f)].kind == Feature::Trunk || c.features[size_t(f)].kind == Feature::Fallen ? c.hill(x, y) : c.height(x, y);
+        if (f < 0) return c.hill(x, y);
+        const Feature& on = c.features[size_t(f)];
+        const bool post = on.kind == Feature::Boulder && !on.drawn && on.x1 - on.x0 < 1;  // a lift tower: as thin as a tree, so it hides nothing either
+        return on.kind == Feature::Trunk || on.kind == Feature::Fallen || post ? c.hill(x, y) : c.height(x, y);
     }
 
     // ---------- open or tight ----------
@@ -258,8 +261,9 @@ private:
                 lowest[k] = std::max(lowest[k], angle);
             }
         }
-        // It has to stay hidden for a moment. A lip that shows for one frame would lift the view for many seconds.
-        hidden += (std::max(0.0, seen[1] - seen[0]) / all - hidden) * (1 - std::exp(-dt / 0.03));
+        // It has to stay hidden for a moment. A lip or a mogul that shows for one frame would lift the view for many seconds, and how far would
+        // depend on the frame rate.
+        hidden += (std::max(0.0, seen[1] - seen[0]) / all - hidden) * (1 - std::exp(-dt / 0.06));
         // Beside a drop that nobody comes back from, the edge and the run along it must stay in sight.
         exposed = 0;
         for (const Brink& b : course.brinks()) if (b.lost) exposed = std::max(exposed, b.share(s.pos.x) * ease((24 - std::fabs(b.side * (s.pos.y - course.trackCentre(s.pos.x)) - course.trackHalf(s.pos.x) - b.off)) / 6));
