@@ -40,7 +40,7 @@ inline Layout parkAvenue() {
     // Ravines, and the jumps over them. `s` is where the hill falls away.
     struct Over { double s, run, high, deck, landing, width, ahead, gap; };
     const Over overs[] = {{1950, 15, 3.1, 11, 32, 11, 9.1, 5}, {2200, 15, 3.4, 14, 34, 11, 6, 6}, {2450, 15, 4.2, 16, 42, 12, 5, 7}};
-    std::vector<Curve::Key> pitch = {{0, 14}, {60, 13}, {110, 11}, {230, 11}, {300, 8.5}, {770, 8.5}, {800, 6}, {850, 6.5}, {880, 9}, {890, 17}, {925, 17}, {942, 9}, {1210, 9}, {1240, 8.5}, {1810, 8.5}};
+    std::vector<Curve::Key> pitch = {{0, 24}, {26, 24}, {60, 13}, {110, 11}, {230, 11}, {300, 8.5}, {770, 8.5}, {800, 6}, {850, 6.5}, {880, 9}, {890, 17}, {925, 17}, {942, 9}, {1210, 9}, {1240, 8.5}, {1810, 8.5}};
     for (const Over& o : overs) {
         const double s = o.s;
         for (const Curve::Key& k : {Curve::Key{s - 125, 7}, {s - 105, 14.5}, {s - 30, 14.5}, {s - 16, 11}, {s, 8.1}, {s + 16.4, 34.5}, {s + o.landing + 14, 35}, {s + o.landing + 36, 5}}) pitch.push_back(k);
@@ -52,12 +52,12 @@ inline Layout parkAvenue() {
     l.pitch = pitch;
 
     // First three jumps in a row, each landing at the foot of the next.
-    for (double x : {105.0, 158.0, 211.0}) l.flowJump(x, 0, 10, {12, 1.7, 0.4, slope(24), 3});
-    l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(22), 3});
+    for (double x : {105.0, 158.0, 211.0}) l.flowJump(x, 0, 10, {12, 1.7, 0.4, slope(12), 7});
+    l.flowJump(330, 0, 9, {11, 1.6, 0.4, slope(15), 8});
 
     // On the left a tunnel that ends in a lip (below, after `wander`), on the right a kicker in the open. Then three walls to fly over, from
     // one side to the other, each wider on top than the last.
-    l.flowJump(902, 4, 10, {11, 1.7, 0.4, slope(24), 3});
+    l.flowJump(902, 4, 10, {11, 1.7, 0.4, slope(12), 5});
     for (auto [x, y, deck] : {std::array{968.0, -4.0, 0.6}, {1050.0, 4.0, 1.3}, {1132.0, -4.0, 2.0}}) l.quarters.push_back({x, x + 76, y, 0, 1.8, 38 / 57.29577951308232, deck, 9, 0, 14, 18});
 
     // Metal: a long rail on the left, boxes to hop between on the right, and then the other way round.
@@ -65,7 +65,7 @@ inline Layout parkAvenue() {
     l.jumpToBox(2990, 8, 7.2, 0.4, 1.5, 10, 3, 0.3);
     l.jumpToBox(3013, 8, 7.6, 0.5, 2.5, 10, 2.6, 0.4);
     l.jumpToBox(3036, 8, 8, 0.6, 3.5, 12, 2.4, 0.5);
-    l.flowJump(3100, 0, 14, {11, 1.6, 0.4, slope(22), 3});
+    l.flowJump(3100, 0, 14, {11, 1.6, 0.4, slope(15), 8});
     l.rail(3170, 8, 30, 0.4, 0.6, 1.5);
     l.jumpToBox(3170, -8, 7.6, 0.5, 2, 24, 2.4, 0.4);
 
@@ -80,14 +80,14 @@ inline Layout parkAvenue() {
         t.right = 6;
         for (double x : {t.lip, t.knuckle}) for (double s : {-1.0, 1.0}) l.poles.push_back({x, t.y + s * (t.half + 0.5)});
     }
-    l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1890, 26}, {2540, 26}, {2615, 10}, {2670, 0}}, {{1835, 7}, {1910, 10}, {2600, 10}, {2670, 8}}});
-    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3905, 28}, {4090, 28}, {4230, 6}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
+    l.ways.push_back({"round-the-ravines", "Round the Ravines", "No gaps this way.", 1835, 2670, {{1835, 0}, {1888, 22}, {1948, 31}, {2066, 0}, {2196, -31}, {2320, 0}, {2448, 29}, {2540, 27}, {2610, 14}, {2670, 0}}, {{1835, 7}, {1910, 9}, {1965, 10}, {2010, 14}, {2110, 14}, {2170, 10}, {2230, 10}, {2275, 14}, {2365, 14}, {2420, 10}, {2600, 10}, {2670, 8}}});
+    l.ways.push_back({"last-way-round", "The Last Way Round", "No gap this way.", 3860, 4230, {{3860, 0}, {3912, 32}, {3950, 27}, {3990, 29}, {4030, 38}, {4085, 27}, {4150, 36}, {4230, 0}}, {{3860, 7}, {3930, 11}, {4030, 11}, {4070, 16}, {4170, 16}, {4230, 9}}});  // room to slow down below the steep part
     l.sections = {{0, "Three in a row", "Let it run. Each jump lands you at the next one."},
                   {395, "Crossing left", "Street left, alley straight on. Small jumps on the street's uphill side."},
                   {790, "The underpass", "Through the tunnel and off the kicker, or past it on the right."},
                   {930, "Transfers", "Ride up one side, clear the top, land on the other. They get wider."},
                   {1225, "Crossing right", "Block by block across the hill. Turn early into the alleys, or late with the street."},
-                  {1815, "Three crossings", "Every light means a gap. Stay straight and don't slow down, or go round them on the right."},
+                  {1815, "Three crossings", "Every light means a gap. Stay straight and don't slow down, or go round them."},
                   {2585, "Crossing left again", "Quick feet. It goes left, down, and left again."},
                   {2935, "Rails and boxes", "Long rail on the left, boxes to hop between on the right."},
                   {3265, "One more crossing", "Off to the right. Line up a pipe on the way out."},
@@ -106,7 +106,7 @@ inline Layout parkAvenue() {
     for (double x = 3600; x < 3785; x += 14) for (double y : {-19.5, 0.0, 19.5}) l.poles.push_back({x, y});
     l.wander(way, 0.8, 1);
     // Where the street crosses the hill it takes a block at a time, and an alley cuts the corners: straight on where the street turns, and back over it at the next one.
-    l.crossing("first-alley", "The Alley", "Straight on where the street turns. Narrow, then a hard left.", 418, 750, {{470, 85}, {535, 60}, {610, 13}, {680, -40}}, 5.5);
+    l.crossing("first-alley", "The Alley", "Straight on where the street turns. Over the street and down its other side.", 418, 750, {{462, 97}, {520, 68}, {585, 0}, {640, -62}, {690, -97}}, 6.5);
     l.mouth();
     l.crossing("back-alleys", "The Back Alleys", "Cuts every corner. Look uphill where it crosses the street.", 1275, 1835, {{1330, -58}, {1390, -32}, {1480, -22}, {1520, 14}, {1570, 38}, {1650, 46}, {1690, 78}, {1740, 98}}, 5);
     l.mouth();
@@ -136,11 +136,13 @@ inline Layout parkAvenue() {
             if (clear) l.sights.push_back({Sight::Lamp, x, y - l.line(x), std::atan((l.line(x + 2) - l.line(x - 2)) / 4) + (hand < 0 ? 3.14159265358979 : 0)});
         }
     }
-    // The street. Whatever stands on the right keeps clear of the lanes round the ravines.
+    // The street. Whatever stands beside it keeps clear of the lanes round the ravines.
     const auto heads = [&](double x) { return std::atan((l.line(x + 2) - l.line(x - 2)) / 4); };
     const double pi = 3.14159265358979;
     const auto kerb = [&](Sight::Kind kind, double x, int side, double out, double turn = 0) {
-        const bool lane = side > 0 && ((x > 1825 && x < 2680) || (x > 3850 && x < 4220));
+        bool lane = false;
+        const double y = l.line(x) + side * (l.half(x) + out);
+        for (const Way& w : l.ways) lane = lane || (x > w.x0 - 14 && x < w.x1 + 14 && std::fabs(y - w.line(x)) < w.half(x) + (kind == Sight::House ? 9 : 4));
         if (lane) return;
         l.sights.push_back({kind, x, side * (l.half(x) + out), heads(x) + (side < 0 ? pi : 0) + turn});
     };
@@ -157,6 +159,11 @@ inline Layout parkAvenue() {
     l.breakUp(1260, 1800, 42, 11);
     l.breakUp(2630, 2910, 42, 12);
     l.breakUp(3320, 3480, 42, 8);
+    l.strew(424, 750, 32, 6, {}, 3.2);
+    l.strew(1250, 1815, 32, 6, {}, 3.2);
+    l.strew(2620, 2930, 32, 6, {}, 3.2);
+    l.strew(3300, 3500, 32, 6, {}, 3.2);
+    for (size_t i = 1; i < l.ways.size(); ++i) l.strew(l.ways[i], 34, 5);  // not round the ravines, where the hill is steepest
     return l;
 }
 
