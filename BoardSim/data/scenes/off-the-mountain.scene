@@ -11,10 +11,10 @@ shot on=Rook ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Off the Mountain
 wait 4
-shot on=Bram around=15 up=2 away=3.6 y=0.05
+shot on=Bram around=165 up=2 away=3.6 y=0.05
 pose Bram is=huddles look=self
 Bram (worried): My legs won't stop. Can we... sorry. One second.
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
+shot on=Isa around=135 up=2 away=3.6 y=0.05
 pose Isa is=points look=self
 Isa: No sitting. Look. That's the lot.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
@@ -24,10 +24,11 @@ shot on=Joey around=15 up=2 away=3.6 y=0.05
 pose Joey is=cheers look=self
 Joey (happy): There's people! Hey! Up here!
 wait 2.6
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=stands look=self
 Joey: They didn't wave.
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
-pose Isa is=explains look=rider
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=explains look=self
 Isa: Listen. I go first. You two, Bram, Joey, then Rook.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
@@ -133,7 +134,7 @@ pose Isa is=stands look=Rook
 pose Partner is=stands look=spot
 move over=6 away=16.5
 wait 3
-shot on=Isa around=-165 up=2 away=3.4 y=0.05
+shot on=Isa around=140 up=2 away=3.4 y=0.05
 Isa: Rook. Say something.
 shot on=Rook around=172 up=2 away=3.4 y=0.05
 pose Rook is=hand look=self

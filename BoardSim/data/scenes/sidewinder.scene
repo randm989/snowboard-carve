@@ -14,19 +14,19 @@ wait 4.2
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 pose Walt look=rider
 Walt (happy): Morning, you two. This is Rook. That's Isa. They're with us today.
-shot on=Isa around=-65 up=2 away=3.6 y=0.05
+shot on=Isa around=125 up=2 away=3.6 y=0.05
 pose Isa is=points look=Bram
 Isa: I swapped the order. Joey behind Walt, then Bram. You two in the middle.
 shot on=Bram around=165 up=2 away=3.6 y=0.05
 pose Bram is=clasps look=Isa
 Bram (worried): Did I do something wrong yesterday?
-shot on=Isa around=-65 up=2 away=3.6 y=0.05
+shot on=Isa around=125 up=2 away=3.6 y=0.05
 pose Isa is=hips look=Bram
 Isa: I don't know. I wasn't here yesterday. I want everybody where I can see them.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 pose Rook is=offers look=Isa
 Rook (grin): Are we putting a clock on this? Small stakes. Friendly.
-shot on=Isa around=-65 up=2 away=3.6 y=0.05
+shot on=Isa around=125 up=2 away=3.6 y=0.05
 Isa (happy): I'd beat you anyway.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 pose Walt is=holds-back look=Rook

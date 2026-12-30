@@ -117,7 +117,7 @@ shot on=spot around=160 up=26 away=22 fov=48 aim=0.5 y=0
 move over=8 up=22 away=19
 Joey (worried): Isa!
 wait 2.4
-shot on=Rook around=215 up=4 away=3.6 y=0.05
+shot on=Rook around=215 up=8 away=3.6 aim=0.7 y=0.05
 Rook: Isa! Come on! Tell me I'm doing it wrong!
 wait 1.6
 shot on=Joey around=205 up=4 away=3.6 aim=1.0 y=0.05
@@ -136,7 +136,7 @@ act found
 shot on=spot around=170 up=30 away=2.2 fov=40 aim=0.05 y=0
 move over=4 away=1.7
 wait 3
-shot on=Joey around=210 up=6 away=3.4 aim=0.9 y=0.05
+shot on=Joey around=210 up=6 away=3 aim=0.7 y=0.05
 Joey (worried): That's hers.
 act dig
 shot on=spot around=165 up=24 away=4.6 fov=46 aim=0.5 y=0
@@ -146,9 +146,11 @@ wait 2
 act bare
 shot on=spot around=172 up=16 away=3.2 fov=42 aim=0.5 y=0
 wait 3
+shot on=Isa around=180 up=5 away=2.5 aim=0.5 y=0.1
+pose Isa look=Bram
 Isa: Did everybody make the turn?
 act pull
-shot on=spot around=120 up=6 away=4.4 fov=44 aim=0.9 y=0
+shot on=spot around=-60 up=6 away=4.4 fov=44 aim=0.9 y=0
 wait 1.6
 Bram (worried): Everybody's here.
 act free

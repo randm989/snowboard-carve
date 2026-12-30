@@ -30,13 +30,13 @@ shot on=Rook ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Easy Money
 wait 4
-shot on=Joey around=15 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=whoops look=self
 Joey (happy): Nobody! There's nobody!
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
-pose Isa is=points look=Joey
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=points look=self
 Isa: Joey in front, then Bram. You two in the middle. I'll go last.
-shot on=Bram around=15 up=2 away=3.6 y=0.05
+shot on=Bram around=165 up=2 away=3.6 y=0.05
 pose Bram is=clasps look=self
 Bram: It's getting dark pretty fast.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
