@@ -87,6 +87,7 @@ inline Layout sidewinder() {
     // everything there comes in to the middle, and the one kicker that did it is gone, and so are rocks.
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
     l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return (b.kind == Bit::Lip && b.x > 1660 && b.x < 1680) || (b.kind == Bit::Rock && b.x > 1410 && b.x < 2060); }), l.bits.end());
+    l.mounds.push_back({1982, l.line(1982), 11, 6, 0.35});  // low enough that nobody stops at it
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }

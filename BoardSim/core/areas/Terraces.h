@@ -19,10 +19,20 @@ struct Terraces : Plain {
     // How much further down the farms lie than the rest of the lower mountain, m. It falls away right at the edge of the shelf, so that every way
     // in is a drop, and then stays steeper all the way to the foot. The last runs of the gorge look down on it from the top of a long slope between them.
     static double deeper(double x, double y) {
-        const double from = 3004, brow = 14, drop = 62, steep = 0.18, on = 0.082, past = x - from, side = grow::ease((y - 1180) / 740);
+        const double from = 3004, brow = 14, drop = 62, steep = 0.18, on = 0.075, past = x - from, side = grow::ease((y - 1180) / 740);
         if (past <= 0 || side <= 0) return 0;
         const auto ramp = [](double d, double over) { return d <= 0 ? 0.0 : d < over ? d * d / (2 * over) : d - over / 2; };  // begins gently, then grows by 1 for each metre
-        return side * (steep * (ramp(past, brow) - ramp(past - drop, 40)) + on * (ramp(past - drop, 40) - ramp(x - 5850, 40)));
+        // Two banks right above a bend begin a little sooner, so that there is time to slow down, and one line has a rise taken off that riders stopped at.
+        double eased = 0;
+        for (const auto& e : {std::array{4070.0, 2714.0, 1.4, 17.0}, {4316.0, 2659.0, 1.4, 17.0}, {3913.0, 2626.0, 0.9, 9.0}}) eased += e[2] * std::exp(-((x - e[0]) * (x - e[0]) + (y - e[1]) * (y - e[1])) / (e[3] * e[3]));
+        return eased + side * (steep * (ramp(past, brow) - ramp(past - drop, 40)) + on * (ramp(past - drop, 40) - ramp(x - 5850, 40)));
+    }
+    // Where everybody brakes for those two bends the snow is cut up, which slows a board.
+    static double braked(double x, double y) {
+        if (x < 4000 || x > 4380 || y < 2590 || y > 2780) return 0;
+        double most = 0;
+        for (const auto& e : {std::array{4058.0, 2706.0}, {4088.0, 2727.0}, {4300.0, 2675.0}, {4327.0, 2650.0}}) most = std::max(most, std::exp(-((x - e[0]) * (x - e[0]) + (y - e[1]) * (y - e[1])) / 700));
+        return std::min(1.0, 1.5 * most) * 1.0;
     }
     double shape(double x, double y) const {
         const double t = stepsDown(x, y), in = t - std::floor(t);
