@@ -82,14 +82,14 @@ inline Mission oldLine() {
 inline Mission firstDay() {
     Mission m;
     m.key = "first-day"; m.title = "First Day"; m.kind = "Lead a beginner"; m.rating = Rating::Green;
-    m.who = "Pip, first day on a board";
+    m.who = "Joey, first day on a board";
     m.before = "I'll just copy you. Can we go slow? And make big turns? I can do big turns, I think.";
-    m.goal = "Lead Pip down. Stay close enough for Pip to follow.";
+    m.goal = "Lead Joey down. Stay close enough for Joey to follow.";
     m.after = "I did it! Did you see? Let's take another lap!";
-    m.lost = "Pip lost sight of you and sat down in the snow.";
+    m.lost = "Joey lost sight of you and sat down in the snow.";
     m.course = CourseId::BunnyHill;
     m.from = {12};
-    m.cast = {{"Pip", Cast::Follows, {4}, 0.55, 5, 0, 6, false, Manner::Learner, 1}};
+    m.cast = {{"Joey", Cast::Follows, {4}, 0.55, 5, 0, 6, false, Manner::Learner, 1}};
     m.to = {330};
     m.tie = {0, 26, 0, 6};
     return m;
@@ -131,7 +131,7 @@ inline Mission welcome() {
     m.lift = 60;
     m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.95, 9, 1, 3, false, Manner::Mellow, 0},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.75, 8.5, 1.5, 5, true, Manner::Keen, 1},
-              {"Pip", Cast::Joins, {10.5, 4.6}, 0.55, 4.6, 2, 6, false, Manner::Learner, 1},
+              {"Joey", Cast::Joins, {10.5, 4.6}, 0.55, 4.6, 2, 6, false, Manner::Learner, 1},
               {"Bram", Cast::Joins, {8.5, 6.4}, 0.6, 5.2, 3, 4, false, Manner::Worrier, 0}};
     return m;
 }
@@ -155,7 +155,7 @@ inline Mission sidewinderDay() {
     m.teaches = {{"crouch", 345, 520}, {"hop", 345, 560}, {"hop-again", 345, 560}, {"front", 575, 740}, {"flick", 575, 800}, {"flick-back", 575, 800}, {"back", 1375, 2740}, {"float", 1375, 2760}};
     m.cast = {{"Walt", Cast::Teaches, {13, 2.6}, 0.97, 17, 2, 3, false, Manner::Mellow, 0, 17},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.9, 17, 1.5, 5, true, Manner::Keen, 1},
-              {"Pip", Cast::Joins, {10.5, 4.6}, 0.85, 16, 2, 6, false, Manner::Learner, 1, 7},
+              {"Joey", Cast::Joins, {10.5, 4.6}, 0.85, 16, 2, 6, false, Manner::Learner, 1, 7},
               {"Bram", Cast::Joins, {8.5, 6.6}, 0.85, 16, 3, 4, false, Manner::Worrier, 0, 11},
               {"Rook", Cast::Joins, {14.5, -4.4}, 0.97, 18, 4, 1, false, Manner::Keen, 0, 21},
               {"Isa", Cast::Joins, {11.5, -5.6}, 0.95, 17, 4, 3, false, Manner::Showy, 1, 14}};
@@ -169,7 +169,7 @@ inline Mission lostWalt() {
     m.who = "Walt, instructor";
     m.before = "There's a packed track in the trees, one board wide. Stay in it and keep me in sight.";
     m.goal = "Follow the packed track through the trees.";
-    m.after = "There you are. I counted you twice just now. Don't do that to me again.";
+    m.after = "Stay where I can see you.";
     m.lost = "No rush. We'll go again.";
     m.course = CourseId::LostLine;
     m.from = {6};
@@ -180,7 +180,7 @@ inline Mission lostWalt() {
     m.cues = {"dark", "falls"};
     m.cast = {{"Walt", Cast::Teaches, {19, 1.6}, 0.99, 15, 0, 3, false, Manner::Mellow, 0, 25},
               {"Partner", Cast::Learns, {5.5, -2.6}, 0.99, 14, 0, 5, true, Manner::Keen, 1},
-              {"Pip", Cast::Joins, {10.5, 3.2}, 0.99, 14, 0, 6, false, Manner::Learner, 1, 8},
+              {"Joey", Cast::Joins, {10.5, 3.2}, 0.99, 14, 0, 6, false, Manner::Learner, 1, 8},
               {"Bram", Cast::Joins, {12.5, -3.4}, 0.99, 14, 0, 4, false, Manner::Worrier, 0, 12},
               {"Rook", Cast::Joins, {17, -2.4}, 0.99, 15, 0, 1, false, Manner::Keen, 0, 21},
               {"Isa", Cast::Joins, {14.8, 2.8}, 0.99, 15, 0, 3, false, Manner::Showy, 1, 16.5}};
@@ -205,14 +205,14 @@ inline Mission easyMoney() {
     m.ones = 1;
     m.grabs = true;
     m.omens.trips = {{500, 0}, {630, 2}, {760, 3}, {770, 4}};
-    m.odd = {"rook", "isa", "bram", "pip", "light", "trees", "waves", "under", "out"};
+    m.odd = {"rook", "isa", "bram", "joey", "light", "trees", "waves", "under", "out"};
     m.acts = {"glow"};
     m.cues = {"in", "lit"};
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.97, 18, 1, 1, false, Manner::Keen, 0, 22},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1},
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.96, 17, 1.5, 3, false, Manner::Showy, 1, 18},
               {"Bram", Cast::Joins, {10.5, 5.6}, 0.92, 17, 0, 4, false, Manner::Worrier, 0, 14},
-              {"Pip", Cast::Joins, {10.0, -6.2}, 0.92, 17, 0, 6, false, Manner::Learner, 1, 9}};
+              {"Joey", Cast::Joins, {10.0, -6.2}, 0.92, 17, 0, 6, false, Manner::Learner, 1, 9}};
     return m;
 }
 
@@ -267,7 +267,7 @@ inline Mission somebody() {
               {"Partner", Cast::Learns, {5.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1, -7},
               {"Isa", Cast::Joins, {12.0, -3.6}, 0.98, 18, 0.5, 3, false, Manner::Showy, 1, -19},
               {"Bram", Cast::Joins, {8.5, 5.8}, 0.95, 17, 0, 4, false, Manner::Worrier, 0, -25},
-              {"Pip", Cast::Joins, {8.5, -6.0}, 0.95, 17, 0, 6, false, Manner::Learner, 1, -31}};
+              {"Joey", Cast::Joins, {8.5, -6.0}, 0.95, 17, 0, 6, false, Manner::Learner, 1, -31}};
     return m;
 }
 
@@ -278,7 +278,7 @@ inline Mission offTheMountain() {
     m.who = "Rook, at the top";
     m.before = "The guy's parked where the road starts. One black run, straight down, and we're done with this.";
     m.goal = "Get down to the valley road. Clear every hole and stay on the wall.";
-    m.after = "Can we go? Can we just go?";
+    m.after = "Those are ours.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::ValleyRoad;
     m.from = {6};
@@ -294,7 +294,7 @@ inline Mission offTheMountain() {
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
               {"Bram", Cast::Joins, {10.5, 5.6}, 0.96, 17, 0, 4, false, Manner::Worrier, 0, 34},
-              {"Pip", Cast::Joins, {10.0, -6.2}, 0.96, 17, 0, 6, false, Manner::Learner, 1, 29}};
+              {"Joey", Cast::Joins, {10.0, -6.2}, 0.96, 17, 0, 6, false, Manner::Learner, 1, 29}};
     return m;
 }
 
@@ -305,22 +305,23 @@ inline Mission goodRiddance() {
     m.who = "Rook, at the edge of the trees";
     m.before = "I'm done with this thing. I throw it, we ride, and nobody ever talks about it again.";
     m.goal = "Stay ahead of the avalanche.";
-    m.after = "We made it. Everybody's here. Everybody made it.";
+    m.after = "Everybody's here.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::Runout;
     m.from = {192};
     m.speed = 0;
     m.ones = 1;
     m.story = true;
-    m.acts = {"hold", "throw", "break", "run", "glow", "take", "show"};
+    m.acts = {"hold", "throw", "break", "run", "found", "dig", "bare", "pull", "free", "glow", "take", "show"};
     m.cues = {"landed", "loose", "in", "lit", "out"};
     m.avalanche.head = 46; m.avalanche.pace = 12.6; m.avalanche.middling = 0.97; m.avalanche.soft = 0.58; m.avalanche.close = 32;
     m.avalanche.breaks = 14; m.avalanche.thrower = 0; m.avalanche.into = {5, 40, 5};
+    m.avalanche.lost = 2; m.avalanche.loses = 1300; m.avalanche.finder = 4; m.avalanche.helper = 3;
     m.cast = {{"Rook", Cast::Joins, {197, 4.6}, 0.97, 17, 0, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {192.5, -2.6}, 0.95, 17, 0, 5, true, Manner::Keen, 1, 7},
               {"Isa", Cast::Joins, {198.5, -4.8}, 0.96, 17, 0, 3, false, Manner::Showy, 1, 30},
               {"Bram", Cast::Joins, {195, 7}, 0.88, 17, 0, 4, false, Manner::Worrier, 0, 17},
-              {"Pip", Cast::Joins, {194.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
+              {"Joey", Cast::Joins, {194.5, -7}, 0.88, 17, 0, 6, false, Manner::Learner, 1, 12}};
     return m;
 }
 

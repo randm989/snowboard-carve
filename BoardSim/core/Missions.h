@@ -11,6 +11,7 @@
 // To try again, put the rider at the start and call begin again.
 #pragma once
 #include "AtCabin.h"
+#include "Search.h"
 #include "Blasts.h"
 #include "Following.h"
 #include "Lessons.h"
@@ -37,7 +38,7 @@ struct MissionView {
     int stars = 0;         // 1..3 once passed
     double time = 0;       // s since the start
     double whole = 1;      // what is left of something fragile, 0..1
-    struct Person { std::string name; int scarf; Vec3 head; bool shown; Vec3 pos, vel; };
+    struct Person { std::string name; int scarf; Vec3 head; bool shown; Vec3 pos, vel; Vec3 faces{}; };  // faces: the way their chest looks, where shots of them go by that
     std::vector<Person> people;  // the cast, then whoever a scene brought
     // A class.
     std::string lesson;    // what the talk is about now: the key of a move in School.h, or "chair", "again", "learned"
@@ -105,16 +106,16 @@ public:
         reaches_ = tune.handHolds > 0;
         tune.handTime = Tuning{}.handTime * floats_;  // hands as quick as ever
         if (floats_ < 0.9 && s.fall == Fall::None) s.grace = 1;
-        if (stage_ == Found && view_.active) {  // on their feet, wherever the scene has them
+        if (afoot()) {  // on their feet, wherever the scene has them
             const double load = s.load;
             s = {};
-            s.pos = cabin_.at; s.load = load;
-            s.heading = Riders::standing(cabin_.faces, school.goofy);
+            s.pos = searching() ? search_.at : cabin_.at; s.load = load;
+            s.heading = Riders::standing(searching() ? search_.faces : cabin_.faces, school.goofy);
         }
         if (pushes_ && s.fall == Fall::None) s.vel = s.vel + s.heading * (0.04 * (s.heading.x < 0 ? -1 : 1));
         if (trips_ && s.fall == Fall::None) { s.fall = Fall::OverNose; s.vel = s.vel * 0.7; }
         if (push_ > length(s.vel)) s.vel = s.heading * (push_ * s.travel);
-        if (gathers() && plays() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
+        if (gathers() && plays() && !searching() && s.pos.x > foot() - 7) {  // comes to a stop, and stays right there: a slope would have them creep on
             if (length(s.vel) >= 0.35 && !rests_) s.vel = s.vel * std::exp(-Riders::drawnUp / 120);
             else { if (!rests_) rest_ = s.pos; rests_ = true; s.pos = rest_; s.vel = {}; }
         } else rests_ = false;
@@ -122,7 +123,7 @@ public:
     // The end of an outing rides the player as well: the host asks play() for their hands instead of the player's, each step.
     bool plays() const { return view_.active && ((((mission_.outing && !mission_.finds) || chased()) && stage_ == Foot) || stage_ == Found); }
     Input play(const State& s, const Course& course, double dt) {
-        if (stage_ == Found) return {};
+        if (afoot()) return {};
         if (!hands_) {
             PilotOptions o;
             const double aside = s.pos.y - course.trackCentre(s.pos.x);
@@ -138,14 +139,16 @@ public:
     // There is nothing for the player to do but watch, until it says otherwise.
     bool idle() const { return running() && (stage_ == Chair || view_.welcome || plays()); }
     // On their feet there: the board stays outside, and this is how they hold themselves, for the player's Animator.
-    bool afoot() const { return stage_ == Found && view_.active; }
-    rider::Figure manner() const { if (afoot()) return cabin_.manner;
+    bool afoot() const { return (stage_ == Found || searching()) && view_.active; }
+    // So they do at the end, when one of them is under the snow.
+    bool searching() const { return mission_.avalanche.lost >= 0 && stage_ == Foot; }
+    rider::Figure manner() const { if (afoot() && !searching()) return cabin_.manner;
         rider::Figure f = rider::Animator::nothing();
         if (seat != 1 && took_ >= 0 && stage_ == Foot) { f.headForward = 0.30 * offer_.share; f.chestForward = 0.08 * offer_.share * (1 - offer_.out); }  // eyes on their own hand
         return f;
     }
     // The player takes something out of their jacket.
-    rider::Animator::Offer offer() const { return afoot() ? cabin_.offer : seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
+    rider::Animator::Offer offer() const { return afoot() && !searching() ? cabin_.offer : seat == 1 || stage_ != Foot || !view_.active ? rider::Animator::Offer{} : offer_; }
     // Once a frame, before anybody is drawn: in a scene they hold their poses, `me` being the player's body. Snow, light and whatever
     // the mission moves go on. Before they have found what is in the cabin nothing of them moves at all. After it their
     // scarves blow about, on ones, but not for whoever it has not touched. `ones`: the player has everybody on ones.
@@ -162,7 +165,8 @@ public:
             if (!posed || (live && length(at.vel) > (at.fall == Fall::None ? 0.8 : 0.1))) { still.on = false; return; }  // they are riding
             const ScenePlayer::Held h = scene->poseOf(name);
             const bool silent = name == "rider" || name == "Partner";
-            const rider::Pose* p = h.pose.empty() ? nullptr : rider::poseCalled(h.pose);
+            const char* own = h.pose.empty() && searching() ? search_.poseOf(name) : nullptr;
+            const rider::Pose* p = own ? rider::poseCalled(own) : h.pose.empty() ? nullptr : rider::poseCalled(h.pose);
             rider::strike(still, p ? *p : rider::poseFor(name, h.mood, h.speaks && !silent, h.speaks ? h.times : h.times + h.change % 1000 / 4), h.turn * 3.14159265358979 / 180);
             still.on = true;
             still.flutters = flutters;
@@ -174,7 +178,7 @@ public:
         };
         stand(scene, me, s);
         const bool flutters = view_.ones ? view_.ones == 1 : ones;
-        pose("rider", me.panel, s, flutters, afoot() ? &cabin_.eyes : nullptr);
+        pose("rider", me.panel, s, flutters, afoot() ? searching() ? &search_.eyes : &cabin_.eyes : nullptr);
         const auto other = [&](int id, const std::string& name) {
             Part* p = riders.partOf(id);
             const Riders::Person* who = riders.person(id);
@@ -242,6 +246,7 @@ public:
         if (staged() && next() == Foot) {
             const Layout l = levelOf(from.course).layout();
             const bool comes = ((mission_.outing && !mission_.finds) || chased()) && !loops();
+            if (mission_.avalanche.lost >= 0) { const Vec3 at = Search::from(l.length); from.x = at.x; from.y = l.line(at.x) + at.y; from.speed = 0; return from; }
             if (loops()) { from.x = foot() - 4; from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0); from.speed = 0; from.heading = Riders::standing({1, 0, 0}, duo && school.goofy); return from; }  // see stand()
             from.x = foot() - (comes ? inFrom : 0); from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0);
             if (comes) from.speed = inPace * ridePace;
@@ -272,7 +277,7 @@ public:
             const int to = next();
             if (view_.passed) fresh();
             top_ = stage_ != Hill;
-            if (Stage(to) == Hill || stage_ != to) { cabin_.begin(); told_scene_ = false; asked_ = 0; }
+            if (Stage(to) == Hill || stage_ != to) { cabin_.begin(); search_.begin(); told_scene_ = false; asked_ = 0; }
             stage_ = Stage(to);
             going_ = -1;
         }
@@ -291,6 +296,7 @@ public:
         course.swell = {};
         course.gem = {};
         course.slide = {};
+        course.burial = {};
         course.ahead = -1e9;
         trip_ = 0; due_ = 0; glow_ = 0; tripped_.assign(mission_.omens.trips.size(), 0); lights_.clear();
         view_.odd.assign(mission_.odd.size(), -1.0);
@@ -350,7 +356,7 @@ public:
         remember(s, riders);
         tell(s, riders);
         if (staged() && stage_ == Foot) finish(s, riders);
-        if (chased()) ready(s, course);
+        if (chased()) ready(s, riders, course);
         if (stage_ == Found) cabin_.update({}, ids_, mission_.cast, seat, school.goofy, riders, course, 0);
         move(riders);
     }
@@ -366,6 +372,7 @@ public:
             if (view_.people.size() <= i) continue;
             view_.people[i].head = p->sim.s.pos + p->sim.s.up * (p->doing == Riders::Doing::Sit || p->doing == Riders::Doing::Fallen ? 1.3 : 1.9);
             view_.people[i].pos = p->sim.s.pos; view_.people[i].vel = p->sim.s.vel;
+            if (searching()) view_.people[i].faces = squarely(p->sim.s, p->animator.goofy);
         }
         if (chased()) { chase(s, riders, course, dt); return; }
         if (stage_ == Found) { discover(riders, course, dt); return; }
@@ -441,6 +448,7 @@ private:
     // What they find on the way, for one that does.
     static constexpr double onFrom = 21;   // m past the cabin, where the ride goes on
     AtCabin cabin_;
+    Search search_;                        // and how they look for whoever the snow took
     Cabin hut_;                            // where it is
     double hush_ = 0, asked_ = 0;          // how still the snow hangs round it, and s that its scene has been asked for
     bool told_scene_ = false;              // it has begun
@@ -887,12 +895,14 @@ private:
         const double x = by.at + a.into.x, y = course.trackCentre(by.at) + by.aside + a.into.y;
         return {x, y, course.height(x, y) + a.into.z};
     }
-    void ready(const State& s, const Course& course) {
+    void ready(const State& s, Riders& riders, const Course& course) {
         view_.spot = gemTo(course);
+        if (searching()) search_.update(0, ids_, mission_, seat, riders, course);
         if (stage_ == Foot) {
             Slide& it = course.slide;
             it.loose(course.length - 74);
             it.speed = 9; it.power = 1; it.clock = 60; it.arms = 8; it.watched = true;
+            if (searching()) { it.loose(course.length - Search::back - 14); it.speed = 0.8; it.power = 0.6; it.clock = 60; it.arms = 4; it.watched = true; }
         }
     }
     // The ride begins, with the snow where it has to be by now.
@@ -926,7 +936,7 @@ private:
         if (s.pos.x > course.length) over_ = true;
         if (missed(s, course)) { view_.status.clear(); fail(Setback::Gap); return; }
         follow(s, course, dt);
-        flee(s, riders, course);
+        flee(s, riders, course, dt);
         if (!over_ && s.pos.x < course.slide.at(s.pos.y - course.trackCentre(s.pos.x), course.trackHalf(s.pos.x)) - 3) {
             ++caught_;
             trips_ = !fell;
@@ -979,7 +989,7 @@ private:
             const double y = course.trackCentre(std::max(0.0, it.front));
             for (int id : ids_) if (Part* p = riders.partOf(id); p && p->waits) { p->turned = 1; p->gazes = true; p->eyes = {it.front, y, course.height(it.front, y) + 4}; }
         }
-        if (asks("run")) { setOff(riders); flee(s, riders, course); }
+        if (asks("run")) { setOff(riders); flee(s, riders, course, dt); }
         if ((told_ -= dt) <= 0) { told_ = 0.1; tell(s, riders); }
     }
     void setOff(Riders& riders) const {
@@ -1001,7 +1011,7 @@ private:
         it.arms += (reach - it.arms) * (1 - std::exp(-dt / 0.9));
     }
     // Everybody a little ahead, each by as much as they like, and on their own side.
-    void flee(const State& s, Riders& riders, const Course& course) {
+    void flee(const State& s, Riders& riders, const Course& course, double dt) {
         const double theirs = length(s.vel) / ridePace;
         for (size_t i = 0; i < ids_.size(); ++i) {
             Part* p = riders.partOf(ids_[i]);
@@ -1009,6 +1019,14 @@ private:
             if (!p || !who) continue;
             const Cast& c = mission_.cast[i];
             const double x = who->sim.s.pos.x, gap = x - s.pos.x;
+            // One is lost: goes down in front of the player, and once they are out of sight behind the snow has them.
+            if (const double from = mission_.from.at + mission_.avalanche.loses; let_ && int(i) == mission_.avalanche.lost && std::max(x, s.pos.x) > from) {
+                if (x > from) riders.trip(ids_[i]);
+                if (who->sim.s.fall != Fall::None) riders.slowDown(ids_[i], 0.9, dt);
+                p->lies = p->halt = true;
+                if (gap < -12) { riders.dismiss(ids_[i]); ids_[i] = -1; }
+                continue;
+            }
             // Nobody is lost to it: whoever fell or dropped back is on their way again close behind the player, out of sight.
             if (let_ && gap < -26 && theirs > 4 && !down_) { riders.catchUp(ids_[i], s.pos.x - 13 - 2 * double(i), length(s.vel) + 1.5); continue; }
             p->pace = gap > -5 ? 1 + 0.12 * part((c.lead - gap) / 12) : 1.4;
@@ -1024,18 +1042,24 @@ private:
         const Riders::Person* mate = nullptr;
         for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) {
             mate = riders.person(ids_[i]);
-            if (Part* p = riders.partOf(ids_[i]); p && mate && mate->sim.s.pos.x > foot() - 7) { p->halt = true; riders.drawUp(ids_[i], dt); }
+            if (Part* p = riders.partOf(ids_[i]); p && mate && !searching() && mate->sim.s.pos.x > foot() - 7) { p->halt = true; riders.drawUp(ids_[i], dt); }
+        }
+        if (searching()) {
+            int asked = 0;
+            for (int i = 0; i < Search::Free; ++i) if (asks(Search::acts[i])) asked = i + 1;
+            if (!act.empty()) told_scene_ = true; else if (told_scene_) asked = Search::Free;  // skipped: they have got them out all the same
+            search_.update(asked, ids_, mission_, seat, riders, course);
         }
         const Vec3 mates = mate ? mate->sim.s.pos : Vec3{s.pos.x, s.pos.y + (seat == 1 ? beside : -beside), s.pos.z};
         mate_at_ = mates + Vec3{0, 0, 1.2};
         const Vec3 chest = (seat == 1 ? mates : s.pos) + s.up * 1.12;
-        view_.spot = chest;
+        view_.spot = searching() && lit_ < 0 ? search_.there + Vec3{0, 0, 0.1} : chest;
         const Riders::Person* one = seat == 1 ? mate : nullptr;
         const State& holder = one ? one->sim.s : s;
         view_.holder = seat == 1 ? mates : s.pos;
         const bool goofy = one ? one->animator.goofy : school.goofy && !regular_;
         const Vec3 toes = cross(holder.up, holder.heading) * (goofy ? -1 : 1);
-        view_.faces = chestWay(holder, goofy);
+        view_.faces = searching() ? squarely(holder, goofy) : chestWay(holder, goofy);
         if (view_.cue < In && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = In;
         if (lit_ < 0 && asks("glow")) lit_ = 0;
         if (lit_ < 0) return;
@@ -1069,6 +1093,8 @@ private:
     int first() const { return mission_.lift > 0 ? Chair : Hill; }
     // Which way somebody's chest looks, a little toward the nose. They may have stopped with their back to the valley.
     static Vec3 chestWay(const State& s, bool goofy) { return cross(s.up, s.heading) * (goofy ? -0.97 : 0.97) + s.heading * 0.26; }
+    // On foot there is no board to stand across, so it is straight ahead of them.
+    static Vec3 squarely(const State& s, bool goofy) { return cross(s.up, s.heading) * (goofy ? -1.0 : 1.0); }
     bool loops() const { return mission_.loops > 0; }
     double foot() const { return loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
     void fresh() { stage_ = Stage(first()); going_ = -1; cover_ = 0; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }

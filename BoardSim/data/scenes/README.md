@@ -45,7 +45,7 @@ A `before` scene hands over to the ride by itself, at its end or when it is skip
 | `somebody`, after | `in`: everybody has stopped. `on=spot` is what they stopped at | |
 | `off-the-mountain`, after | `in`: everybody stands there. `on=spot` is where the tracks stop | |
 | `good-riddance`, before | `landed`: what Rook threw is in the trees. `loose`: the avalanche comes | `throw`: Rook throws it. `break`: the snow above them breaks loose. `run`: everybody but the player sets off |
-| `good-riddance`, after | `in`: the two have stopped with the others. `lit`: the light is on | `glow`: it comes on in player 1's jacket |
+| `good-riddance`, after | `in`: at once. `lit`: the light is on. `out`: the gem is out of the jacket | everybody is on foot. Before the first `act` they search, and one of them digs in the wrong place. `found`: Joey kneels at the end of a scarf in the snow. `dig`: all of them dig round it. `bare`: her head and shoulders are out. `pull`: Bram has her by both hands. `free`: she sits in the snow and he still holds her hands. `glow`: the light comes on in player 1's jacket. `take`: the hand is in the pocket. `show`: the gem is on the open palm |
 
 ## What a scene is made of
 
@@ -71,7 +71,9 @@ Whatever is strange, the player sees it first. Show it, hold the picture a few s
 | `look` | who they look at, `rider` included. `self` is straight ahead of them, `spot` the place a live scene is about |
 | `turn` | degrees the whole body is turned |
 
-The poses are in `core/Poses.h`: `stands`, `waits`, `hips`, `crossed`, `huddles`, `clasps`, `explains`, `offers`, `shrugs`, `points`, `thumbs`, `counts`, `cheers`, `whoops`, `fist`, `laughs`, `thinks`, `scratches`, `holds-back`, `despairs`, `scolds`, `peers`, `shades`, `hand`, `reaches`, `carries`, `flings`.
+The poses are in `core/Poses.h`: `stands`, `waits`, `hips`, `crossed`, `huddles`, `clasps`, `explains`, `offers`, `shrugs`, `points`, `thumbs`, `counts`, `cheers`, `whoops`, `fist`, `laughs`, `thinks`, `scratches`, `holds-back`, `despairs`, `scolds`, `peers`, `shades`, `hand`, `reaches`, `carries`, `flings`, `calls` (hands round the mouth). For people out of their boards there are `kneels`, `digs`, `scoops`, `comforts` (kneels and holds on to somebody), `sits`, `pulls`, and for whoever is in the snow `buried` and `pulled`.
+
+In `good-riddance`, after, everybody already has the pose that goes with the last `act`, also while they talk, so only the exceptions need a line (`core/Search.h`).
 
 `people move` lets everybody move as in a ride, and `people held` goes back to poses. In a live scene, whoever is really riding moves anyway. In parts of the story where people move on ones, scarves go on blowing about while somebody holds a pose, and nothing else of them moves.
 
@@ -81,7 +83,7 @@ Look at every line in a picture. A pose that reads well from the front can be a 
 
 | Word | Means | Usually |
 | --- | --- | --- |
-| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about, or `holder`, whoever has the gem on them. For the holder, `around` goes by how they stand, so 180 is their face however they stopped, and it goes round a little further if somebody is in the way | `rider` |
+| `on` | who it looks at: `rider`, somebody in the scene, or `spot`, the place in the snow that a live scene is about, or `holder`, whoever has the gem on them. For the holder, `around` goes by how they stand, so 180 is their face however they stopped, and it goes round a little further if somebody is in the way. In `good-riddance`, after, that is so for everybody but `rider` | `rider` |
 | `around` | degrees round from behind them. 180 looks them in the face | 0 |
 | `up` | degrees above them | 12 |
 | `away` | metres | 5 |

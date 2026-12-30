@@ -130,6 +130,9 @@ struct Mission {
         double breaks = 0;          // where the snow comes loose, m down the run, in a scene that shows it
         int thrower = -1;           // who of the cast throws the gem there, with `act throw`
         Vec3 into;                  // and where it goes: m down the run from them, to the right, and up
+        int lost = -1;              // who of the cast it takes, near the end. The others look for them on foot when it lies still (Search.h)
+        double loses = 0;           // m down the run, where they go down
+        int finder = -1, helper = -1;  // who finds them, and who pulls them out
     } avalanche;
 
     // What it takes. Whatever is set has to be done, or not to happen.

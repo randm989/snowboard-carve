@@ -16,7 +16,7 @@ FILES = {
     "menus": ["GameUi.h", "Coach.h", "SavedSpot.h", "RideCamera.h", "Trials.h", "Together.h", "../../Source/SnowboardCarve/RideTogether.cpp"],
 }
 # Never changed: they are looked up, saved with the player's stars and times, or painted into pictures.
-KEYS = set("Up Down Left Right Enter SpaceBar Escape BackSpace Tab LeftMouseButton RightMouseButton One Two Three Four Five Six Seven Eight Nine Zero LeftShift RightShift LeftControl RightControl Comma Period Semicolon Slash Apostrophe LeftBracket RightBracket Space Esc Backspace Shift Ctrl Cross Square Triangle Circle Options Heelside Goofy Regular Lessons Levels Missions Friends Settings Map star. key. time. mission. Juno Pip Sam Rook Isa Bram".split()) | {"Right shift", "Right ctrl", "left stick", "right stick", "[left stick]", "[right stick]", "D-pad up"}
+KEYS = set("Up Down Left Right Enter SpaceBar Escape BackSpace Tab LeftMouseButton RightMouseButton One Two Three Four Five Six Seven Eight Nine Zero LeftShift RightShift LeftControl RightControl Comma Period Semicolon Slash Apostrophe LeftBracket RightBracket Space Esc Backspace Shift Ctrl Cross Square Triangle Circle Options Heelside Goofy Regular Lessons Levels Missions Friends Settings Map star. key. time. mission. Juno Pip Sam Rook Isa Bram Joey".split()) | {"Right shift", "Right ctrl", "left stick", "right stick", "[left stick]", "[right stick]", "D-pad up"}
 
 
 def strings(path):

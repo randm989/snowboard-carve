@@ -14,7 +14,7 @@ title Somebody Was Here
 pose Rook is=stands look=self
 pose Isa is=hips look=self
 pose Bram is=clasps look=self
-pose Pip is=huddles look=self
+pose Joey is=huddles look=self
 wait 4.4
 shot on=Isa around=15 up=2 away=3.6 y=0.05
 pose Isa is=crossed look=rider
@@ -22,10 +22,10 @@ Isa (annoyed): We were on the first chair.
 shot on=Rook around=-15 up=2 away=3.6 y=0.05
 pose Rook is=scratches look=self
 Rook: We were. I got up at five for this.
-shot on=Pip around=15 up=2 away=3.6 y=0.05
-Pip: Maybe it's Walt?
+shot on=Joey around=15 up=2 away=3.6 y=0.05
+Joey: Maybe it's Walt?
 shot on=Isa around=15 up=2 away=3.6 y=0.05
-pose Isa is=shrugs look=Pip
+pose Isa is=shrugs look=Joey
 Isa: Walt's still in line for coffee. I waved at him.
 shot on=rider around=112 up=5 away=4 fov=42 aim=1 y=0
 pose rider is=stands look=self
@@ -47,8 +47,8 @@ Isa (happy): Look at this snow!
 Rook (grin): Look at that line! Who is that?
 
 scene during at=235
-Pip: How do they fit through there?
-Bram: One board at a time, Pip.
+Joey: How do they fit through there?
+Bram: One board at a time, Joey.
 
 scene during at=352
 Rook: Okay, who still has skis that long?
@@ -66,7 +66,7 @@ Isa: They went straight off the edge up here!
 Bram (worried): There's a way around! On the right! I'm just saying!
 
 scene during at=1150
-Pip (happy): There was snow down there!
+Joey (happy): There was snow down there!
 Rook: Of course there was! I totally knew that!
 
 scene during at=1262
@@ -77,7 +77,7 @@ scene during at=1565
 Isa: Last steep bit! Look between the trees!
 
 scene during at=1840
-Pip (happy): I can see all of them now!
+Joey (happy): I can see all of them now!
 
 # The light, and what comes after it.
 scene during odd=trees
@@ -95,7 +95,7 @@ scene during odd=strayed-again
 Rook: Other way! Get back to the tracks!
 
 scene during odd=back
-Pip (happy): There you are!
+Joey (happy): There you are!
 
 # When the player goes down.
 scene during fell=1
@@ -114,7 +114,7 @@ shot on=spot around=14 up=5 away=11 fov=50 aim=1.2 y=0
 pose Rook is=stands look=spot
 pose Isa is=stands look=spot
 pose Bram is=clasps look=spot
-pose Pip is=peers look=spot
+pose Joey is=peers look=spot
 wait in
 shot on=spot around=-6 up=3 away=8 fov=46 aim=0.8 y=0
 move over=9 away=4 aim=0.5
@@ -131,20 +131,20 @@ Rook: It's a lost and found. I'm finding.
 shot on=Isa around=-48 up=2 away=3.4 y=0.05
 pose Isa is=hips look=Rook
 Isa: It's for luck. You hang something up, you get down okay.
-shot on=Pip around=8 up=2 away=3.4 y=0.05
-pose Pip is=peers look=spot
-Pip: This ticket's from 1956. It was two dollars.
+shot on=Joey around=8 up=2 away=3.4 y=0.05
+pose Joey is=peers look=spot
+Joey: This ticket's from 1956. It was two dollars.
 shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=despairs look=self
 Rook (annoyed): Two dollars!
-shot on=Pip around=8 up=2 away=3.4 y=0.05
-pose Pip is=points look=spot
-Pip: And somebody wrote on this one. Walt and Nell.
+shot on=Joey around=8 up=2 away=3.4 y=0.05
+pose Joey is=points look=spot
+Joey: And somebody wrote on this one. Walt and Nell.
 shot on=spot around=4 up=2 away=2.8 fov=36 aim=0.4 y=0
 pose Rook is=stands look=spot
 pose Isa is=stands look=spot
 pose Bram is=clasps look=spot
-pose Pip is=stands look=spot
+pose Joey is=stands look=spot
 wait 3
 shot on=Isa around=-48 up=2 away=3.4 y=0.05
 Isa: Huh.
@@ -159,7 +159,7 @@ shot on=Rook around=8 up=2 away=3.4 y=0.05
 pose Rook is=shrugs look=Bram
 Rook: Home? For breakfast?
 shot on=Isa around=-48 up=2 away=3.4 y=0.05
-pose Isa is=thumbs look=Pip
+pose Isa is=thumbs look=Joey
 Isa (happy): Best idea he's had all week.
 shot on=Bram around=38 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Rook

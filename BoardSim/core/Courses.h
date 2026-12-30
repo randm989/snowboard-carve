@@ -85,7 +85,7 @@ inline constexpr Level levels[] = {
     {CourseId::Ricochet, "ricochet", "Ricochet", "Turning on time", "An old bobsled track. High walls on every bend, ice on the straights, and one long horseshoe.", levels_::ricochet, Rating::Blue, false, 1},
     {CourseId::FrozenRiver, "frozen-river", "Cold Feet", "Flat on ice, straight off lips", "A frozen river snakes back and forth across the run. Ride over the ice, or send it off a kicker.", levels_::frozenRiver, Rating::Blue, false, 1},
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
-    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 1},
+    {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 2},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
     {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
@@ -102,7 +102,7 @@ inline constexpr Level levels[] = {
     {CourseId::Impossible, "impossible", "The Impossible", "Where the physics breaks", "Snow that hangs in the air, dives under the hill, stands on end and folds over itself.", levels_::impossible, Rating::Open},
     {CourseId::Blasting, "blasting", "Fire in the Hole", "Riding fresh craters", "Dynamite goes off right in front of you. Ride the craters, then the hole it blows in the wall.", levels_::blasting, Rating::Blue, false, 1},
     {CourseId::Folding, "folding", "The Fold", "Trusting the snow", "The mountain stands up and folds over on itself. Then you ride the ceiling.", levels_::folding, Rating::Open},
-    {CourseId::Lopsided, "lopsided", "Lopsided", "Holding an edge across the hill", "Nothing's quite level up here, and it gets worse as you go.", levels_::lopsided, Rating::Open},
+    {CourseId::Lopsided, "lopsided", "Lopsided", "Turning on walls of snow", "Nothing's quite level up here, and it gets worse as you go.", levels_::lopsided, Rating::Open},
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
@@ -520,10 +520,7 @@ public:
         if (!rolls_.empty()) z += rolled(x, y);
         const double chop = l_.chop(x);
         if (chop != 0) z += chop * std::sin(x * 0.55 + 1.3 * std::sin(y * 0.21)) * std::cos(y * 0.33);
-        for (const Rollers& r : l_.rollers) {
-            const double u = x - r.x0;
-            if (u > 0 && u < r.count * r.spacing) z += r.height * (1 - std::cos(u * 2 * pi / r.spacing)) / 2;
-        }
+        for (const Rollers& r : l_.rollers) z += r.at(x, y);
         for (const Mound& m : l_.mounds) {
             if (std::fabs(x - m.x) >= m.length) continue;
             const double u = (x - m.x) / m.length, v = (y - m.y) / m.width, away = u * u + v * v;
@@ -635,6 +632,8 @@ public:
     };
     mutable Swell swell;
     mutable Slide slide;  // an avalanche on its way down, while a mission has one. Like the swell, only that mission moves it
+    struct Burial { bool on = false; Vec3 at; double open = 0; };  // somebody lies under what an avalanche left, and how far they have been dug out, 0 to 1
+    mutable Burial burial;
     mutable Gem gem;  // the same goes for this: only a mission sets it
     mutable Cabin cabin;
     mutable double ahead = -1e9;  // how far down whoever is first of a party has come, for what has to be out of their way too. A mission sets it
@@ -1113,10 +1112,10 @@ private:
         return t.height * along * (1 - ease((std::fabs(y - t.y) - t.half) / (y > t.y && t.right > 0 ? t.right : t.side)));
     }
     static double stands(const FlowJump& j, double x, double y) {
-        const double past = x - j.lip;
+        const double past = j.past(x, y);
         if (past <= -j.shape.run || past >= j.shape.back()) return 0;
         const double wide = j.half + (past > 0 ? 1.5 * ease(past / 3) : 0);
-        return j.shape.at(past) * (1 - ease((std::fabs(y - j.y) - wide) / j.side));
+        return j.shape.at(past) * (1 - ease((std::fabs(j.off(x, y)) - wide) / j.side));
     }
     static double stands(const Moguls& m, double x, double y) {
         const double in = std::min({(x - m.x0) / 8, (m.x1 - x) / 8, (y - m.y0) / 2.5, (m.y1 - y) / 2.5});

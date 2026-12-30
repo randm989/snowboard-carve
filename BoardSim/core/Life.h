@@ -162,6 +162,7 @@ public:
         }
         if (blasts) drawBlasts();
         drawSlide();
+        drawBurial();
         drawPassengers(liftSeconds);
         drawSmoke();
         drawMadeSnow();
@@ -1681,6 +1682,27 @@ private:
             const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 5 * std::sin(pi * age)};
             const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
             limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
+        }
+    }
+
+    // What it left behind, where somebody lies under it: lumps all over, and the snow that has been dug out round them.
+    void drawBurial() {
+        const auto& d = course.burial;
+        if (!d.on) return;
+        const auto lump = [&](double x, double y, double r, int id, double up) {
+            const double turn = 6.28 * chance(id, 1, 91), roll = 1.2 * chance(id, 2, 91);
+            const Vec3 f{std::cos(turn), std::sin(turn), 0}, u{-f.y * std::sin(roll), f.x * std::sin(roll), std::cos(roll)}, at{x, y, ground(x, y) + up * r};
+            const size_t from = mesh.vertices.size();
+            blob(at, f, u, {r, r * 0.85, r * 0.75}, 0.93, 0.93, 1 + id % 90, 2);
+            dim(from, at);
+        };
+        for (int i = 0; i < 110; ++i) {
+            const double x = d.at.x - 13 + 25 * chance(i, 3, 92), y = d.at.y + 30 * (chance(i, 4, 92) - 0.5), off = std::hypot(x - d.at.x, y - d.at.y);
+            if (off > 2.8) lump(x, y, (0.07 + 0.34 * std::pow(chance(i, 5, 92), 3)) * std::min(1.0, off / 6), i, 0.25);
+        }
+        for (int i = 0; i < 30 && d.open > 0; ++i) {  // round the hole, lowest down the hill, and more of it the further they have got
+            const double a = 6.2832 * chance(i, 6, 93), down = 0.5 + 0.5 * std::cos(a), far = chance(i, 7, 93), out = 0.46 + 0.10 * d.open + 0.55 * far * far;
+            lump(d.at.x + out * std::cos(a), d.at.y + out * std::sin(a), (0.07 + 0.20 * chance(i, 8, 93) * (1 - far)) * (0.5 + 0.5 * d.open) * (1 - 0.35 * down), 200 + i, -0.1);
         }
     }
 
