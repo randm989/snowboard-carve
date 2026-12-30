@@ -16,6 +16,14 @@ struct Terraces : Plain {
     static double stepsDown(double x, double y) { return (x + 85 * grow::noise(x / 640, y / 420, 131) + 26 * grow::noise(x / 210, y / 160, 132)) / bench; }
     static double across(double x, double y) { return (y + 38 * grow::noise(x / 310, y / 330, 137)) / plot; }
 
+    // How much further down the farms lie than the rest of the lower mountain, m. It falls away right at the edge of the shelf, so that every way
+    // in is a drop, and then stays steeper all the way to the foot. The last runs of the gorge look down on it from the top of a long slope between them.
+    static double deeper(double x, double y) {
+        const double from = 3004, brow = 14, drop = 62, steep = 0.18, on = 0.082, past = x - from, side = grow::ease((y - 1180) / 740);
+        if (past <= 0 || side <= 0) return 0;
+        const auto ramp = [](double d, double over) { return d <= 0 ? 0.0 : d < over ? d * d / (2 * over) : d - over / 2; };  // begins gently, then grows by 1 for each metre
+        return side * (steep * (ramp(past, brow) - ramp(past - drop, 40)) + on * (ramp(past - drop, 40) - ramp(x - 5850, 40)));
+    }
     double shape(double x, double y) const {
         const double t = stepsDown(x, y), in = t - std::floor(t);
         double z = 11 * grow::noise(x / 760, y / 270, 134) + 4 * grow::noise(x / 310, y / 145, 135) + 0.8 * grow::noise(x / 95, y / 75, 123) + 0.10 * grow::noise(x / 21, y / 21, 25);

@@ -15,7 +15,7 @@ inline Layout spines() {
     l.length = 1280;
     l.side = 50;
     l.treeless = true;
-    l.pitch = {{0, 9}, {25, 14}, {70, 33}, {310, 34}, {365, 17}, {430, 15}, {480, 35}, {880, 36}, {925, 24}, {955, 18}, {1002, 18}, {1010, 33}, {1017, 33}, {1050, 33},
+    l.pitch = {{0, 18}, {12, 29}, {45, 27}, {70, 33}, {310, 34}, {365, 17}, {430, 15}, {480, 35}, {880, 36}, {925, 24}, {955, 18}, {1002, 18}, {1010, 33}, {1017, 33}, {1050, 33},
                {1116, 24}, {1160, 16}, {1230, 12}, {1280, 8}};
     l.half = {{0, 12}, {70, 19}, {1280, 19}};
     // Wind has packed the ridge. Below the wall lies all that has slid off it.
@@ -91,13 +91,15 @@ inline Layout spines() {
                   {915, "The big crack", "Straight at it, let it run. Or slow down for the snow bridge on the left."},
                   {1140, "Runout", "Big open turns. Stay back and let it float."}};
     l.wander({{0, 0}, {315, 0}, {490, -66}, {1280, -66}}, 0, 0);
-    // The chute, as it lies on the hill: dead straight, while the run has gone off to the left.
+    // The chute, as it lies on the hill: one long bend between its walls, while the run has gone off to the left. Then it comes back over the
+    // ridges, crosses the run and meets it from the far side.
     const Curve& route = l.route;
     const double chute = 3.5;
+    const auto bent = [](double x) { return 3.5 + 4 * std::sin(std::min(1.0, std::max(0.0, (x - 462) / 104)) * 3.1416); };
     l.ribs.erase(std::remove_if(l.ribs.begin(), l.ribs.end(), [&](const Rib& r) { return r.x1 > 455 && r.x0 < 650 && std::fabs(r.crest(std::max(r.x0, 455.0)) + route(550) - chute) < 15; }), l.ribs.end());
-    l.features.erase(std::remove_if(l.features.begin(), l.features.end(), [&](const Feature& f) { return f.x0 > 468 && f.x0 < 660 && std::fabs((f.y0 + f.y1) / 2 - chute) < 12; }), l.features.end());
-    for (int i = 0; i < 11; ++i) for (int s : {-1, 1}) l.boulder(471 + 7.2 * i + 1.5 * std::sin(2.7 * i + s), chute + s * (12 + 0.7 * std::sin(1.3 * i + s)), 2.6 + 0.7 * std::sin(1.9 * i + 2 * s));
-    l.ways.push_back({"couloir", "The Slot", "Straight down between the rocks. No room to change your mind.", 372, 985, Curve{{372, l.line(372)}, {385, -14}, {435, chute}, {560, chute}, {640, chute - 6}, {900, -57}, {985, -66}}, Curve{{550, 5}, {600, 12}}, surfaces::medium});
+    l.features.erase(std::remove_if(l.features.begin(), l.features.end(), [&](const Feature& f) { return f.x0 > 468 && f.x0 < 660 && std::fabs((f.y0 + f.y1) / 2 - bent(f.x0)) < 12; }), l.features.end());
+    for (int i = 0; i < 11; ++i) for (int s : {-1, 1}) l.boulder(471 + 7.2 * i + 1.5 * std::sin(2.7 * i + s), bent(471 + 7.2 * i) + s * (12 + 0.7 * std::sin(1.3 * i + s)), 2.6 + 0.7 * std::sin(1.9 * i + 2 * s));
+    l.ways.push_back({"couloir", "The Slot", "One long bend between the rocks. No room to change your mind.", 372, 985, Curve{{372, l.line(372)}, {385, -14}, {435, chute}, {462, chute}, {488, 6.3}, {514, 7.5}, {540, 6.3}, {566, chute}, {640, chute - 6}, {860, -55}, {915, -76}, {950, -78}, {985, -66}}, Curve{{550, 5}, {600, 12}}, surfaces::medium});
     return l;
 }
 

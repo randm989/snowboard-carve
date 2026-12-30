@@ -815,10 +815,10 @@ public:
     // How far down between moguls a spot is, 0..1. Everybody turns there, so it is scraped.
     double troughAt(double x, double y) const {
         const double v = y - l_.route(x);
-        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, v); k > 0.5) return k;
+        for (const Moguls& m : l_.moguls) if (const double k = scraped(m, x, v); k > 0.5) return 0.7 * k;
         for (const Moguls& m : l_.moguls) if (const double up = stands(m, x, v); up > 0) {
             const double in = within(m, x, v);
-            return in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
+            return (m.powder > 0 ? 0.7 : 1) * in * (1 - ease((up / (m.height * in) - 0.1) / 0.5));
         }
         return 0;
     }
