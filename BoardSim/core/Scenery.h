@@ -1195,6 +1195,47 @@ public:
         for (double x : {1.75, 3.25}) { bar(house, {x, -1.4, 0.1}, {x, -1.4, 1.15}, 0.035, 0.035, 0.05, 4); bar(house, {x, -1.4, 1.15}, {x, -0.05, 1.95}, 0.035, 0.035, 0.05, 4); }
         box(house, {-3.0, 4.0, 9.5}, {-1.9, 5.0, 11.3}, 0.28, 0.95);  // a chimney
 
+        // A small wooden house with deep snow on its roof, seen from its garden: that side is along x and looks along -y. Light in the windows, a porch and a stack of wood.
+        Shape& cottage = of(Sight::Cottage);
+        box(cottage, {-3.6, 0, -3.0}, {3.6, 5.6, 2.9}, 0.26, 0.9);
+        for (int k = 0; k < 6; ++k) bar(cottage, {-3.62, -0.03, 0.25 + 0.45 * k}, {3.62, -0.03, 0.25 + 0.45 * k}, 0.03, 0.03, 0.10, 3);  // the boards of its wall
+        for (double end : {-1.0, 1.0}) face(cottage, {3.6 * end, 0, 2.9}, {3.6 * end, 5.6, 2.9}, {3.6 * end, 2.8, 5.3}, {end, 0, 0}, 0.22);
+        for (double hand : {-1.0, 1.0}) {  // each half of the roof: a thick white lid with a dark edge under it
+            const auto at = [&](double x, double t, double up) { return Vec3{x, 2.8 + hand * 3.5 * t, 5.35 - 3.0 * t + up}; };
+            quad(cottage, at(-4.1, 0, 0.45), at(4.1, 0, 0.45), at(4.1, 1, 0.40), at(-4.1, 1, 0.40), {0, 0.6 * hand, 0.8}, 0.97);
+            quad(cottage, at(-4.1, 1, 0.08), at(4.1, 1, 0.08), at(4.1, 1, 0.40), at(-4.1, 1, 0.40), {0, hand, 0}, 0.82);
+            quad(cottage, at(-4.1, 1, -0.10), at(4.1, 1, -0.10), at(4.1, 1, 0.08), at(-4.1, 1, 0.08), {0, hand, 0}, 0.08);
+            for (double end : {-1.0, 1.0}) {
+                quad(cottage, at(4.1 * end, 0, 0.08), at(4.1 * end, 1, 0.08), at(4.1 * end, 1, 0.40), at(4.1 * end, 0, 0.45), {end, 0, 0}, 0.82);
+                quad(cottage, at(4.1 * end, 0, -0.12), at(4.1 * end, 1, -0.12), at(4.1 * end, 1, 0.08), at(4.1 * end, 0, 0.08), {end, 0, 0}, 0.08);
+            }
+        }
+        box(cottage, {1.6, 2.0, 3.8}, {2.4, 2.8, 6.7}, 0.30, 0.97);
+        box(cottage, {-0.5, -0.06, 0.1}, {0.5, 0.02, 2.15}, 0.07, 0.07);  // the back door
+        for (double x : {-2.2, 2.2}) {
+            box(cottage, {x - 0.72, -0.07, 0.85}, {x + 0.72, 0.02, 2.05}, 0.08, 0.9);
+            box(cottage, {x - 0.6, -0.10, 0.97}, {x + 0.6, -0.05, 1.93}, 0.88, 0.88);
+            bar(cottage, {x, -0.12, 0.97}, {x, -0.12, 1.93}, 0.035, 0.035, 0.08, 3);
+            bar(cottage, {x - 0.6, -0.12, 1.45}, {x + 0.6, -0.12, 1.45}, 0.035, 0.035, 0.08, 3);
+        }
+        box(cottage, {-1.6, -1.7, -1.5}, {1.6, 0, 0.1}, 0.16, 0.95);
+        for (double x : {-1.5, 1.5}) bar(cottage, {x, -1.6, 0.1}, {x, -1.6, 2.5}, 0.06, 0.06, 0.08, 4);
+        box(cottage, {-1.8, -1.9, 2.4}, {1.8, 0, 2.55}, 0.10, 0.97);
+        box(cottage, {-3.5, -0.75, -1.0}, {-2.9, -0.05, 0.8}, 0.30, 0.95);
+
+        // Somebody's snowman, half as tall again as a rider, with a dark hat and a scarf.
+        Shape& snowy = of(Sight::Snowman);
+        ball(snowy, {0, 0, 0.55}, 0.85, 0.8, 0.90, 10);
+        ball(snowy, {0, 0, 1.6}, 0.58, 0.55, 0.92, 9);
+        ball(snowy, {0, 0, 2.4}, 0.40, 0.40, 0.94, 8);
+        bar(snowy, {0, 0, 2.68}, {0, 0, 2.75}, 0.52, 0.52, 0.06, 10);
+        bar(snowy, {0, 0, 2.75}, {0, 0, 3.2}, 0.32, 0.34, 0.06, 9);
+        bar(snowy, {0, 0, 2.03}, {0, 0, 2.17}, 0.42, 0.38, 0.18, 9);
+        for (double hand : {-1.0, 1.0}) { bar(snowy, {0.5 * hand, 0, 1.7}, {1.35 * hand, -0.1, 2.25}, 0.05, 0.03, 0.10, 4); bar(snowy, {1.05 * hand, -0.06, 2.05}, {1.2 * hand, -0.1, 2.5}, 0.03, 0.02, 0.10, 3); }
+        for (double hand : {-1.0, 1.0}) ball(snowy, {0.15 * hand, -0.36, 2.5}, 0.055, 0.055, 0.03, 5);
+        bar(snowy, {0, -0.36, 2.38}, {0, -0.72, 2.34}, 0.06, 0.01, 0.30, 4);
+        for (double z : {1.4, 1.65, 1.9}) ball(snowy, {0, -0.55, z}, 0.06, 0.06, 0.04, 5);
+
         // Where the wind has swept a creek: clear ice, black from the water under it, with white cracks. It lies on the ice and `tilt` takes it down with the hill.
         Shape& clear = of(Sight::BlackIce);
         const auto shore = [](int i, double k) { const double t = i * 2 * pi / 12, r = k * (1 + 0.16 * std::sin(3 * t + 1) + 0.09 * std::sin(5 * t)); return Vec3{1.75 * r * std::cos(t), 1.0 * r * std::sin(t), 0.02}; };
