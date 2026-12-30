@@ -456,10 +456,11 @@ struct Notch {
     double x, gap, deep = 14, past = 22;
     double less = 0;    // m that the gap is shorter by at one side of the run, so that there is a side to choose. `gap` is its longest
     int side = -1;      // -1 left, 1 right
+    double mid = 0;     // the middle of the run there, which the sides are counted from
     static constexpr double wall = 0.5;  // m that each side of it takes
     // Neither side is quite straight.
     double from(double y) const { return x + 0.35 + 0.12 * std::sin(1.1 * y + x); }
-    double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * y / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
+    double to(double y) const { return x + 0.35 + gap - (less > 0 ? less * std::max(0.0, std::min(1.0, 0.5 + side * (y - mid) / 12)) : 0) + 0.22 * std::sin(0.8 * y + 2 * x) + 0.1 * std::sin(2.3 * y); }
 };
 
 // A track in the snow from before anybody came down today. It keeps `off` metres to the right of the middle of the run, whose bends it
@@ -762,6 +763,7 @@ struct Layout {
         cut = dig;
         route = way;
         startY += way(0);
+        for (Notch& n : notches) n.mid = moved(n.x, n.mid);
         const auto shift = [&](double x, double& y0, double& y1) { const double by = moved(x, (y0 + y1) / 2) - (y0 + y1) / 2; y0 += by; y1 += by; };
         for (Way& w : ways) {
             std::vector<Curve::Key> keys;

@@ -479,7 +479,13 @@ public:
             }
             return;
         }
-        const Ground g = hill.resting(middle, s);
+        Ground g = hill.resting(middle, s);
+        // In the air over the wall of a gap, that wall drawn on upward is something to run into, though the board is over its top already.
+        // So what counts is the snow where this step ends, as long as the board is over that all through the step.
+        if (s.airborne && s.fall == Fall::None && std::fabs(g.normal.z) < 0.3) {
+            const Vec3 next = s.pos + s.vel * dt;
+            if (const Ground there = hill.beneath(next); dot(next - there.point, there.normal) > 0 && dot(s.pos - there.point, there.normal) > 0) g = there;
+        }
         if (pushAlong(in, g, [&](const Vec3& at) { return hill.beneath(at); }, [&](const Vec3& way) { return roomAhead(hill, g, way, tune.pushRoom) >= tune.pushRoom; }, dt)) {
             if (s.airborne || length(s.vel) <= 0) return;
             if (const double room = roomAhead(hill, g, s.heading, tune.noseReach); room < tune.noseReach) {  // up to a trunk and no further

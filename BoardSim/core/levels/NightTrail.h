@@ -37,8 +37,8 @@ inline Layout nightTrail() {
         for (int side : {-1, 1}) l.brinks.push_back({from, from + 26, to - 26, to + 8, side, 1.5, 100, 5, true});
         for (size_t i = 0; i < lips.size(); ++i) {
             const double lip = lips[i], gap = gaps[i], side = i % 2 ? -1 : 1;
-            l.flowJump(lip, 0, 11, {10.5, 1.3 + 0.08 * gap, 0.5, 0.5, 3}, false);
-            l.notches.push_back({lip, gap, 14, 14, std::fabs(less[i]), less[i] < 0 ? -1 : 1});
+            l.flowJump(lip, 0, 18, {10.5, 1.3 + 0.08 * gap, 0.5, 0.5, 3}, false);
+            l.notches.push_back({lip, gap, 14, 14, std::fabs(less[i]), less[i] < 0 ? -1 : 1, l.line(lip)});
             const double a = lip + 0.35, b = a + gap, c = i + 1 < lips.size() ? lips[i + 1] + 0.35 : to + 30, d = i + 1 < lips.size() ? c + gaps[i + 1] : to + 90;
             const double up = high * (1 + 0.35 * std::sin(2.1 * double(i) + 0.6));
             // The one that moves is the other upside down, key by key, so that the two leave nothing behind.
@@ -59,7 +59,7 @@ inline Layout nightTrail() {
     l.corkscrew(1056, 1346);
 
     // The same three once more, closer together and on pieces that tilt.
-    apart({1452, 1522, 1592, 1656}, {6.0, 7.0, 8.0, 9.0}, {4.0, -5.0, 5.8, -6.4}, 1396, 1702, 70, 26);
+    apart({1452, 1522, 1592, 1656}, {5.2, 7.0, 8.0, 8.4}, {3.4, -5.0, 5.8, -6.2}, 1396, 1702, 70, 26);
     tree(1770, 1, 0.7, 0.25);
 
     // And then the sides close (Fold::zips).
@@ -80,7 +80,7 @@ inline Layout nightTrail() {
     other(226, 372, Curve::through({{226, 0}, {245, 3}, {270, 6.8}, {305, 6.8}, {330, 3}, {372, -2.2}}));                // right of the trees and straight at the one that folds, or round them on the left
     other(566, 762, Curve::through({{566, 0}, {604, -3}, {622, -3.3}, {644, -3.3}, {696, 3}, {710, 3.3}, {726, 3.3}, {762, 0}}));   // over the short side of each gap, beside the drop, or straight on over the long part
     other(858, 966, Curve::through({{858, 0}, {880, 7.5}, {898, 10}, {918, 10}, {938, 7}, {966, 0}}));               // up on the wall, or low under the tree
-    other(1400, 1704, Curve::through({{1400, 0}, {1436, 3.4}, {1462, 3.6}, {1508, -3.4}, {1530, -3.6}, {1578, 3.4}, {1600, 3.6}, {1642, -3.4}, {1664, -3.6}, {1704, 0}}));  // the same as before, with less room to cross
+    other(1400, 1704, Curve::through({{1400, 0}, {1440, 2}, {1460, 2.1}, {1512, -2}, {1530, -2.1}, {1582, 2}, {1600, 2.1}, {1646, -2}, {1664, -2.1}, {1704, 0}}));  // the same as before, with less room to cross
     for (Trace& t : l.traces) t.glows = true;
 
     l.patches = {{2205, 2420, -9, 9, mix(surfaces::groomed, surfaces::medium, 0.35), 1, 6}};

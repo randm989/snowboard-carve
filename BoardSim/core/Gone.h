@@ -57,19 +57,20 @@ public:
 
     LessonStart back(const Course& course) const {
         LessonStart to;
+        to.speed = 7 * ridePace;
         to.x = at.x - above;
         if (kind == Pit) {
             to.x = hole_ - runUp;
+            for (const Notch& n : course.notches()) if (hole_ >= n.x && hole_ <= n.x + n.gap) { standAbove(to, course, n, runUp); break; }
             // Not into the hole before it.
             for (int i = 0; i < 4; ++i) {
                 for (const Charge& c : course.charges()) if (c.across > 1 && to.x > c.x - 30 && to.x < c.x + c.radius + 14) to.x = c.x - runUp;
-                for (const Notch& n : course.notches()) if (to.x > n.x - 30 && to.x < n.x + n.gap + 14) to.x = n.x - runUp;
+                for (const Notch& n : course.notches()) if (to.x > n.x - 30 && to.x < n.x + n.gap + 13.9) to.x = n.x - runUp;
             }
         }
         to.x = std::max(2.0, to.x);
         to.y = course.trackCentre(to.x);
         to.heading = {1, course.trackCentre(to.x + 1) - to.y, 0};
-        to.speed = 7 * ridePace;
         return to;
     }
 

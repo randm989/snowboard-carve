@@ -866,7 +866,7 @@ private:
     // False once it has them.
     double closes_ = 0;                    // m/s
     bool shuts_ = false;                   // it has begun
-    static constexpr double shutPace = 17, shutClose = 30, shutFrom = 70;  // m/s in the ride's own time, m behind them that it keeps, and that it begins
+    static constexpr double shutPace = 20, shutClose = 30, shutFrom = 70;  // m/s in the ride's own time, m behind them that it keeps, and that it begins
     bool zip(const State& s, const Course& course, double dt) {
         for (const Fold& f : course.folds()) if (f.zips) {
             const double from = f.curl.first(), to = f.curl.last();
