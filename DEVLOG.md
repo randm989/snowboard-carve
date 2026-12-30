@@ -932,6 +932,7 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Black ink now creeps in from the edges of the picture about three seconds before such a place, and closes over it if you fall there. The first one is free, so the lesson costs nothing.
 - The first version of the hole looked like a dent. It was 18 m deep, but pale snow lit from above has no depth. Black walls with a small island of snow at the bottom fixed it.
 - Falling off land that hangs upside down should drop you into the sky, and there was no sky: the folded valley filled the view. So clouds close in. The first ones looked like boulders. Flat washes of paper with an ink outline look like clouds.
+- The ink worked so well that it now stands for every way to fail. It creeps in as the avalanche gains on you, as the clock runs out, as you lose sight of whoever you follow. The failure cards are gone.
 
 ## Being worked on
 

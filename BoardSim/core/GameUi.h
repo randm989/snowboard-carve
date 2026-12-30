@@ -1494,8 +1494,8 @@ private:
         if (l && ended_ > 0 && (l->passed || !down || (fallen_ > 0.7 && !ride.state->rising))) drawLessonEnd(*l, ride);
         else if (m && ended_ > 0 && due_) {}  // its last scene comes first
         else if (m && m->gone) {}  // the ink has it, see drawBlack
-        else if (m && ended_ > 0 && !m->failed) drawMissionEnd(*m, ride);
-        else if (!l && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
+        else if (m && ended_ > 0 && m->passed) drawMissionEnd(*m);
+        else if (!l && !m && ended_ > 0) drawFinish(ride);  // also after a fall past the line, where the ride is over
         else if (!l && fallen_ > 0.7 && !ride.state->rising && !(m && (m->gone || m->failed)) && !slides) drawFall(ride);
 
         duet.mine.foot = 700 / 4;
@@ -1708,7 +1708,7 @@ private:
         const bool soon = alone() && (m.gone || byItself(m));
         const std::string next = m.spared ? "This one's free. You get another go at it." : "Back to the top.";
         if (!soon && !m.gone && !spoken_ && *m.mission->lost) c_.text(Body, m.mission->lost, x, 290, 22, fade(paper, 0.8 * show), Align::Centre);
-        c_.text(Body, soon || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
+        rich(layout(soon || m.spared ? next : key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", 24, c_.width), x, 400, 24, fade(paper, 0.8 * show), Align::Centre);
     }
 
     // The body over the board, seen from behind, inside the fan of leans that would hold.
@@ -1899,13 +1899,13 @@ private:
         c_.line(StrokeThin, {w / 2 - 120, 112}, {w / 2 + 120, 112}, 10, fade(ink, 0.3));
         c_.line(StrokeFull, {w / 2 - 120, 112}, {w / 2 - 120 + 240 * m.progress, 112}, 12, rust, 0, 0.75);
     }
-    void drawMissionEnd(const board::MissionView& m, const RideView& ride) {
+    // Only for a mission that is passed. A failed one ends in drawBlack.
+    void drawMissionEnd(const board::MissionView& m) {
         const board::Mission& it = *m.mission;
-        const std::string said = spoken_ ? "" : m.passed ? it.after : it.lost, again = key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu";
-        const bool down = m.failed && ride.state->fall != board::Fall::None;
-        const std::string words = (said.empty() ? "" : m.passed ? "\"" + said + "\"  " : said + "  ") + m.result;
-        const double top = card(m.passed ? it.outing || it.avalanche.head > 0 ? "That's the run" : "Nailed it" : "Not quite", words, (m.passed && alone() && onto() >= 0 ? key("triangle", "Enter") + leadsOn() + "    " : down ? getUpKey() + " get up    " : "") + again, m.passed ? ended_ : ended_ - 0.4, m.passed ? rust : ink);
-        if (m.passed) for (int i = 0; i < 3; ++i) {
+        const std::string said = spoken_ ? "" : it.after;
+        const double top = card(it.outing || it.avalanche.head > 0 ? "That's the run" : "Nailed it", (said.empty() ? "" : "\"" + said + "\"  ") + m.result,
+            (alone() && onto() >= 0 ? key("triangle", "Enter") + leadsOn() + "    " : "") + key("cross", "SpaceBar") + " again    " + key("options", "Escape") + " menu", ended_, rust);
+        for (int i = 0; i < 3; ++i) {
             const double show = rise(ended_, 0.3 + 0.2 * i, 0.5 + 0.2 * i);
             c_.turned(i < m.stars ? Blot : Ring, {c_.width / 2 + 130 + i * 40, top + 38}, 34 * (1.5 - 0.5 * show), 34 * (1.5 - 0.5 * show), i * 1.3, fade(i < m.stars ? rust : wash, show));
         }

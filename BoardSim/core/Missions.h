@@ -1541,7 +1541,7 @@ private:
         // Any other way to fail comes on more slowly, and the ink with it.
         if (const double risk = running() && !gone.on() && !over_ ? nearing(s, riders, course) : 0; risk > want) { want = risk; how = Gone::Nothing; }
         if (want > 0) view_.ends = how;
-        if (!view_.gone) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
+        if (!view_.gone && !view_.failed) view_.deadly += (want - view_.deadly) * (1 - std::exp(-dt / (want > view_.deadly ? 0.45 : 0.3)));
         else view_.deadly += (1 - view_.deadly) * (1 - std::exp(-dt / 0.2));
     }
     void fail(Setback why) {
