@@ -1028,14 +1028,13 @@ private:
     void setOff(Riders& riders) const {
         for (int id : ids_) if (Part* p = riders.partOf(id); p && p->waits) { p->waits = p->stands = p->gazes = false; p->turned = 0; }
     }
-    // It keeps close to whoever it is after: easier on somebody slow, never far behind somebody quick, and it eases off for as
-    // long as they are down, so that one fall is not the end. Many are.
+    // It comes at one pace, that of somebody who takes it a little slow, and waits for nobody (Josh, 2026-12-29). So a fall costs what
+    // it takes to get up, and only whoever has ridden well has that much to spend.
     void follow(const State& s, const Course& course, double dt) {
         const Mission::Avalanche& a = mission_.avalanche;
         Slide& it = course.slide;
         const double pace = a.pace * ridePace * (school.level == Helper::Beginner ? a.soft : school.level == Helper::Medium ? a.middling : 1);
-        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? std::min(1.0, 0.3 + 0.2 * std::max(0, falls_ - 2)) : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
-        double want = pace * band * up * (1 + 0.15 * std::max(0, falls_ - 5));
+        double want = pace;
         if (over_) want = std::min(want, std::max(0.0, course.length - 40 - it.front));  // it runs out of hill
         it.speed += (want - it.speed) * (1 - std::exp(-dt / 0.7));
         it.watched = down_;
@@ -1144,6 +1143,7 @@ private:
         off_ = 0;
         bare_ = 0.5;
         mate_.left = 0; mate_.pace = 1; mate_.wait = 5;
+        if (stage_ == Hill && chased()) falls_ = 0;  // every try is its own
         if (stage_ == Hill) { ++runs_; if (runs_ > 1 && mission_.school) view_.lesson = "again"; }
         if (stage_ == Chair) view_.lesson = "chair";
         view_.cover = cover_;
