@@ -825,6 +825,18 @@ struct Layout {
         }
     }
 
+    // A wall of tall old firs between a way and the run, wherever from x0 to x1 there are `least` metres for it. After a place where they cross, that
+    // shows as lanes going out of open snow. They keep `clear` m off the way, because riders come out of a turn later than its line does.
+    void part(const Way& w, double x0, double x1, double least = 3, double clear = 4.5) {
+        int row = 0;
+        for (double x = x0; x < x1; x += 3.6, ++row) {
+            const double side_ = w.line(x) > line(x) ? 1 : -1, near_ = line(x) + side_ * (half(x) + 2.2), far_ = w.line(x) - side_ * (w.half(x) + clear), room = side_ * (far_ - near_);
+            if (room < least) continue;
+            const int n = std::min(4, 1 + int(room / 3.2));
+            for (int i = 0; i < n; ++i) { tree(x + 0.8 * std::sin(2.3 * row + i), n == 1 ? (near_ + far_) / 2 : near_ + (far_ - near_) * i / (n - 1)); features.back().grown = true; }
+        }
+    }
+
     // How a tree run winds, see `treeRun` and `treeWay`.
     struct Weave {
         Curve every{14.0};        // m from one bend to the next, by x
