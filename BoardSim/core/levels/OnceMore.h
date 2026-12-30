@@ -39,7 +39,8 @@ inline Layout onceMore() {
         const double at = (from + to) / 2, side = out > 0 ? 1 : -1;
         way.insert(way.end(), {{from - 14, 0}, {at - 8, out}, {at + 8, out}, {to, 0}});
         half.insert(half.end(), {{from - 8, 15}, {at - 10, 6.3}, {at + 10, 6.3}, {to, 15}});
-        for (int i = 0; i < 6; ++i) l.tree(at - 5 + 3.4 * i, side * (i % 2 ? 0.2 : -0.8));
+        // Old firs close together, the tallest things on the run, in a stretch with hardly any other trees (see woods). So they stand out from far off.
+        for (int i = 0; i < 6; ++i) { l.tree(at - 5 + 3.4 * i, side * (i % 2 ? 0.2 : -0.8)); l.features.back().grown = true; }
         l.ways.push_back({key, name, "Narrow and quick. There's a roll in it.", from, to, Curve{{from, 0}, {at - 4, -7.5 * side}, {at + 4, -7.5 * side}, {to, 0}}, Curve{6.5}, surfaces::groomed});
         l.mounds.push_back({at + 2, -7.5 * side, 14, 8, 0.5});
     };
@@ -51,13 +52,14 @@ inline Layout onceMore() {
     l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
     l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {1770, 0.06}, {1860, 0}};
     l.shoulder = 5;
-    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
+    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {890, 0.8}, {915, 0.08}, {1245, 0.08}, {1290, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
     l.besides = 1;
     l.seaFrom = 215; l.seaTo = 1800; l.seaWash = 0.4;  // what comes up gets a wash on its near side, or it would be white on white
     for (const Jump& j : jumps) l.carries(j.lip, j.high, j.run, j.gap, j.hole, j.lands, j.back, j.wide);
     l.sections = {{0, "The top", "Nobody's built a thing up here."},
                   {270, "Something's coming up", "Ride straight at it."},
                   {620, "The first hole", "Keep your speed, and go straight."},
+                  {940, "Trees in the middle", "Wide on one side, quick on the other. Pick early."},
                   {1140, "Two at once", "Land, look up, and go again."},
                   {1410, "Three", "Don't brake now."},
                   {1800, "The bottom", "Let it run out."}};
