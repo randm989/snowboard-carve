@@ -98,6 +98,19 @@ int main(int argc, char**) {
     const bool ok = down >= riders / 2 && c.ways().size() == known.size() && known[0] == riders && known[1] >= down;
     failed += !ok;
     std::printf("%s  on the ground, past the ribbon and the tunnel: %d of %d get down, noticed on the ways %d and %d times\n", ok ? "pass" : "FAIL", down, riders, known[0], known[1]);
+    // Whoever takes neither the wall nor the tunnel and goes straight on between them, with no hands on it, gets through as far as the loop.
+    int through = 0, tried = 0;
+    for (double y = -2; y < 2.6; y += 0.5) for (double speed : {8.0, 12.0, 16.0}) {
+        BoardSim sim;
+        Ground g = c.sample(296, y);
+        sim.reset(g.point, onPlane({1, 0, 0}, g.normal), speed);
+        for (int i = 0; i < 120 * 40 && sim.s.fall == Fall::None && sim.s.pos.x < 440; ++i) { g = c.beneath(sim.s.pos); sim.step(Input{}, g, c, 1 / 120.0); }
+        const bool by = sim.s.fall == Fall::None && sim.s.pos.x >= 440;
+        ++tried, through += by;
+        if (!by) std::printf("   straight on from y %.1f at %.0f m/s: x %.0f y %.1f\n", y, speed, sim.s.pos.x, sim.s.pos.y);
+    }
+    failed += through != tried;
+    std::printf("%s  straight on between the wall and the tunnel: %d of %d get through\n", through == tried ? "pass" : "FAIL", through, tried);
     std::printf(failed ? "%d failed\n" : "all good\n", failed);
     return failed != 0;
 }

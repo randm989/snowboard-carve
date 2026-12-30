@@ -50,11 +50,11 @@ inline Layout impossible() {
 
     // Down through the hill in a tunnel, and up out of it into the air.
     Path tunnel;
-    tunnel.from = {316, 8, 0.02};
+    tunnel.from = {316, 10.5, 0.02};
     tunnel.length = 130;
     tunnel.pitch = {{0, 8}, {12, 8}, {32, 30}, {69, 30}, {94, -3}, {114, -12}, {130, -19}};
-    tunnel.turn = {{0, 0}, {30, 0}, {65, -28}, {105, 0}};
-    tunnel.roll = {{0, 0}, {35, 0}, {48, -14}, {65, 0}};
+    tunnel.turn = {{0, 0}, {42, 0}, {77, -32.6}, {117, 0}};
+    tunnel.roll = {{0, 0}, {47, 0}, {60, -14}, {77, 0}};
     tunnel.flat = {{0, 5}, {25, 2}};
     tunnel.radius = 4;
     tunnel.left = tunnel.right = {{0, 0}, {10, 30}, {30, 90}, {42, 180}, {104, 180}, {116, 85}, {130, 20}};
