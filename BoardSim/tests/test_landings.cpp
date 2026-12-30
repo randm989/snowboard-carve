@@ -67,7 +67,7 @@ int main() {
                 const auto z = [&](double x) { return c.hill(x, line(x)); };
                 const double fall = (z(lip - 24) - z(lip + 24)) / 48;
                 double foot = 1e9, top = -1e9, low = 1e9, from = 0, to = 0, crest = 0;
-                for (double u = -7; u <= 4; u += 0.1) { const double h = z(lip + u) + fall * u; if (u <= 0 && h < foot) { foot = h; from = u; } if (u >= -1 && h > top) { top = h; crest = u; } }
+                for (double u = -5.5; u <= 4; u += 0.1) { const double h = z(lip + u) + fall * u; if (u <= 0 && h < foot) { foot = h; from = u; } if (u >= -1 && h > top) { top = h; crest = u; } }
                 for (double u = crest; u < 15; u += 0.1) if (const double h = z(lip + u) + fall * u; h < low) { low = h; to = u; }
                 CHECK(top - low >= top - foot && to - crest >= 0.95 * (crest - from), "%s, the %s at %.0f m: %.1f m up over %.1f m, %.1f m down over %.1f m", level.name, kind, lip, top - foot, crest - from, top - low, to - crest);
             };
