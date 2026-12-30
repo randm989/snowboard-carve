@@ -37,9 +37,12 @@ inline Layout blasting() {
     for (Charge& c : l.charges) if (c.x == 716 || c.x == 806) { c.ramp = 1.3; c.across = 10.5 / c.radius; c.pit = 6; }
 
     // Two ways wind around the row in the middle and around each other, and all three meet once halfway. Then the detour winds around the road.
-    l.ways.push_back({"fuse", "The Fuse", "Tight, with blasts on both sides. Keep weaving.", 335, 625, {{335, -5}, {375, -19}, {417, -23}, {445, -19}, {482, 0}, {518, 18}, {545, 21}, {580, 18}, {625, 5}}, {{335, 8}, {385, 7}, {445, 7}, {468, 11}, {496, 11}, {520, 7}, {580, 7}, {625, 8}}});
-    l.ways.push_back({"patrol-road", "Patrol Road", "They don't blast their own road. It's the long way.", 335, 625, {{335, 5}, {375, 23}, {412, 30}, {440, 24}, {482, 0}, {524, -24}, {552, -28}, {588, -20}, {625, -5}}, {{335, 8}, {375, 10}, {440, 9}, {466, 12}, {498, 12}, {524, 9}, {588, 9}, {625, 8}}});
-    l.ways.push_back({"detour", "Detour", "Road's out. Go around, then under the lights to the other side.", 615, 868, {{615, 3}, {650, 15}, {685, 23}, {714, 22}, {761, 0}, {808, -21}, {832, -19}, {868, -5}}, {{615, 8}, {685, 8}, {728, 7}, {748, 11}, {776, 11}, {796, 7}, {835, 9}, {868, 9}}});
+    l.ways.push_back({"fuse", "The Fuse", "Tight, with blasts on both sides. Keep weaving.", 335, 625, {{335, -5}, {375, -19}, {417, -23}, {445, -19}, {480, 0}, {518, 20}, {545, 23}, {580, 19}, {625, 5}}, {{335, 8}, {385, 7}, {445, 7}, {468, 11}, {496, 11}, {520, 7}, {580, 7}, {625, 8}}});
+    l.ways.push_back({"patrol-road", "Patrol Road", "They don't blast their own road. It's the long way.", 335, 625, {{335, 5}, {375, 23}, {412, 30}, {440, 24}, {480, 0}, {522, -26}, {552, -34}, {588, -21}, {625, -5}}, {{335, 8}, {375, 10}, {440, 9}, {466, 12}, {498, 12}, {524, 10}, {588, 11}, {625, 8}}});
+    l.ways.push_back({"detour", "Detour", "Road's out. Go around, then under the lights to the other side.", 615, 868, {{615, 3}, {650, 15}, {685, 23}, {714, 22}, {757, 0}, {803, -23.5}, {826, -21}, {868, -3}}, {{615, 8}, {685, 8}, {728, 7}, {748, 11}, {776, 11}, {796, 8}, {835, 11}, {868, 12}}});
+    // Past each crossing a wall of firs stands between the lanes, so that from the open snow in the middle you see where each goes on.
+    for (int k : {0, 1}) l.part(Way(l.ways[size_t(k)]), 528, 584, 0.8, 4);
+    l.part(Way(l.ways[2]), 816, 846, 0.2, 3.5);
 
     // Patrol Road has a line of rollers on its left side, each bigger than the last, and the detour a lip where it comes back.
     const auto on = [&](const Way& w, Bit::Kind kind, double x, double off, double high, double half) { l.bits.push_back({kind, x, w.line(x) + off, high, half, std::atan((w.line(x + 2) - w.line(x - 2)) / 4)}); };
@@ -48,9 +51,9 @@ inline Layout blasting() {
 
     // It's patrol's road: their hut and sleds at the top, lights over the road where it is about to go, and boards wherever it is closed.
     l.sights.push_back({Sight::Cottage, 50, 24, 1.1, 1, 1.8});
-    for (auto [x, off, yaw] : {std::array{44.0, 20.2, 0.5}, {48.0, 22.0, 0.2}, {318.0, 17.5, 1.3}, {612.0, -20.5, -1.1}, {858.0, 22.0, 0.8}}) l.sights.push_back({Sight::Sled, x, off, yaw, 1.7, 0.2});
+    for (auto [x, off, yaw] : {std::array{44.0, 20.2, 0.5}, {48.0, 22.0, 0.2}, {318.0, 17.5, 1.3}, {614.0, -27.0, -1.1}, {858.0, 22.0, 0.8}}) l.sights.push_back({Sight::Sled, x, off, yaw, 1.7, 0.2});
     for (double x : {702.0, 792.0}) l.sights.push_back({Sight::Signal, x, 0});
-    for (double off : {11.0, 13.0}) l.sights.push_back({Sight::Boards, 697 + 5 * (off - 11), off, 1.45});
+    for (double off : {9.6, 10.8}) l.sights.push_back({Sight::Boards, 703 + 5 * (off - 9.6), off, 1.45});
     for (int side : {-1, 1}) for (double x : {873.0, 879.0}) l.sights.push_back({Sight::Boards, x, side * (l.half(x) + 2.5), side * 0.5 + (side < 0 ? 3.14159265358979 : 0), 1.1});
 
     Path tunnel;
