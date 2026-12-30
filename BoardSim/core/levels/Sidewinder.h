@@ -55,6 +55,10 @@ inline Layout sidewinder() {
     for (auto [tx, ty] : {std::pair{2340.0, -22.0}, {2346, -24.5}, {2367, -36}, {2413, -30}, {2434, -12}, {2456, -20}, {2460, -22}, {2482, -28}, {2505, -13}, {2523, -28}, {2549, -23}, {2573, -26}, {2578, -11}, {2600, -29}, {2625, -9}, {2650, -33}}) l.tree(tx, ty);
     l.rockBed(2466, 2469, -17, -14);
     l.rockBed(2560, 2563, -20, -16);
+    // And on the combed side three kickers in a row, each a little bigger, beside the open middle of it.
+    l.flowJump(2446, 17, 6, {9, 1.1, 2, 0.5, 2});
+    l.flowJump(2520, 17, 6, {9, 1.25, 2, 0.5, 2});
+    l.flowJump(2610, 17, 7, {10, 1.6, 3, 0.5, 2});
     // Where the two halves meet.
     for (double x = 2295; x < 2740; x += 27) l.poles.push_back({x, -2.5});
 

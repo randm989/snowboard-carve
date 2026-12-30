@@ -48,6 +48,16 @@ struct LessonStart {
     double speed = 0;          // m/s
 };
 
+// So far above the lip of a gap to start again. Where another gap lies in that stretch they stand below that one, and what is missing
+// of the run-up they get as speed: put above it, they would have to clear that one first, and put into it they would only fall again.
+inline void standAbove(LessonStart& to, const Course& course, const Notch& gap, double runUp) {
+    to.x = gap.x - runUp;
+    double below = to.x;
+    for (const Notch& n : course.notches()) if (n.x < gap.x) below = std::max(below, n.x + n.gap + 14);
+    to.speed = std::sqrt(to.speed * to.speed + 2 * 1.5 * (below - to.x));
+    to.x = below;
+}
+
 // Something to draw on the snow, in metres.
 struct LessonMark {
     enum Kind { StopBox, Gate, Line } kind;  // a line is painted across the hill

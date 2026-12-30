@@ -1468,6 +1468,9 @@ private:
                 const board::Credit& one = board::Credits::all()[size_t(now.card)];
                 if (*one.what) c_.text(Body, one.what, w / 2, 168, 24, fade(ink, 0.8 * now.clear), Align::Centre);
                 c_.text(ui::Title, one.who, w / 2, *one.what ? 226 : 210, *one.what ? 54 : 74, fade(ink, now.clear), Align::Centre);
+                // The names of the others go round it.
+                const double wide = std::max(Canvas::textWidth(ui::Title, one.who, *one.what ? 54 : 74), Canvas::textWidth(Body, one.what, 24)) + 40;
+                written_.push_back({w / 2 - wide / 2, 136, wide, 116});
             }
         }
         if (!m && (!down || l) && ended_ <= 0 && !ride.lifted) {  // a lesson can go on talking to somebody who lies in the snow

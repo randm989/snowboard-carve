@@ -2,6 +2,7 @@
 // cabin, and a shorter one from there down to where a groomed trail ends.
 #pragma once
 #include "../Layout.h"
+#include <array>
 
 namespace board::levels_ {
 
@@ -26,6 +27,10 @@ inline Layout lostLine() {
     l.woods = {{0, 0.5}, {34, 0.5}, {52, 0.85}, {1064, 0.85}, {1092, 0.4}, {1130, 0.2}};
     l.patches = {{-60, 14, -60, 60, surfaces::groomed}, {664, 800, -7, 7, mix(surfaces::groomed, surfaces::medium, 0.35), 1, 6}, {1064, 1300, -60, 60, surfaces::groomed}};
     for (auto [x, y] : {std::pair{822.0, -6.0}, {838, 0}, {846, -8}, {862, 10}, {872, 0}, {886, -1}, {893, 7}, {912, 1}, {926, -11}, {930, 3}, {944, -4}, {958, 0}, {972, 11}, {985, -1}, {998, 5}, {1012, -10}, {1022, 3}, {1040, -5}}) l.tree(x, y);
+    // It has its own lie of the land: a natural lip to drop off on the left, rolls through the middle, and another lip further down on the right.
+    l.ledges.push_back({868, -15, -6, 0.7, 8});
+    l.ledges.push_back({950, 4, 14, 0.8, 8});
+    for (auto [x, y, high] : {std::array{835.0, 5.0, 0.35}, {900, -3, 0.4}, {978, 5, 0.35}, {1005, -5, 0.4}}) l.mounds.push_back({x, y, 18, 9, high});
     l.cabin = {745, 11.5, 3.1416};
     l.sections = {{0, "Into the trees", "Find the packed track. It's narrow."},
                   {220, "Deeper in", "Look two trees ahead, not at your board."},

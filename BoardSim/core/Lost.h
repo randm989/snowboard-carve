@@ -46,10 +46,10 @@ public:
     LessonStart back(const Course& course) const {
         LessonStart to;
         to.x = std::max(2.0, from_ - above);
-        for (const Notch& n : course.notches()) if (to.x > n.x - runUp && to.x < n.x + n.gap + 4) to.x = n.x - runUp;
+        to.speed = 7 * ridePace;
+        for (const Notch& n : course.notches()) if (to.x > n.x - runUp && to.x < n.x + n.gap + 4) { standAbove(to, course, n, runUp); break; }
         to.y = course.trackCentre(to.x);
         to.heading = {1, course.trackCentre(to.x + 1) - to.y, 0};
-        to.speed = 7 * ridePace;
         return to;
     }
 

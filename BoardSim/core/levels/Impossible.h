@@ -9,20 +9,44 @@ inline Layout impossible() {
     Layout l;
     l.length = 850;
     l.pitch = {{0, 8}, {16, 8}, {40, 24}, {70, 24}, {110, 12}, {200, 12}, {250, 7}, {300, 8}, {316, 13}, {432, 13}, {446, 34}, {453, 41}, {500, 43}, {512, 30}, {521, 10}, {535, 5}, {558, 10}, {850, 10}};
-    l.half = 30;
-    l.woods = 0.35;
+    l.side = 62;
+    l.half = {{0, 12}, {90, 13}, {270, 13}, {298, 34}, {345, 44}, {408, 44}, {436, 14}, {548, 14}, {580, 30}};
+    l.woods = 0.45;
 
-    // Ribbons, a spiral that passes under itself, then two bends round walls that stand on end.
+    // Nobody has to leave the ground: under the ribbon through the woods, and beside the loop.
+    l.ways.push_back({"solid-ground", "Solid Ground", "Snow with a hill under it. Boring, but it won't let go of you.", 20, 312, {{20, -8}, {45, -14}, {100, -22}, {150, -16}, {200, -26}, {250, -17}, {312, -8}}, {{20, 5}, {45, 7}, {290, 6}, {312, 8}}});
+    l.ways.push_back({"right-side-up", "Right Side Up", "Past the loop. Still steep, still walls, no ceiling.", 405, 850, {{405, -13}, {440, -21}, {470, -23}, {552, -23}, {575, -25.4}, {597, -34.7}, {609, -37.3}, {631, -31.7}, {653, -22.8}, {665, -22.9}, {687, -31.6}, {710, -35.4}, {741, -31.5}, {850, -31}}, {{405, 7}, {850, 7}}});
+    for (double x : {452.0, 466.0, 480.0, 494.0, 508.0, 522.0}) for (double side : {-6.5, 6.5}) l.poles.push_back({x, -23 + side});  // or nobody sees the way past the loop
+    for (double lip : {128.0, 224.0}) l.flowJump(lip, lip < 200 ? -18.6 : -21.5, 7, {5, 0.7, 0.3, 0.3, 2});
+
+    // A ribbon and a spiral that passes under itself. It breaks off, and beyond the gap there are two to land on.
     Path air;
     air.from = {14, 0, 0.02};
-    air.length = 504;
-    air.pitch = {{0, 8}, {60, 9}, {120, 9}, {140, 5.4}, {320, 5.4}, {340, 9}, {504, 9}};
-    air.turn = Curve::through({{0, 0}, {20, 0}, {50, 35}, {95, -35}, {125, 0}, {140, 7.5}, {155, 30}, {180, 80}, {230, 180}, {280, 280}, {305, 330}, {320, 352.5}, {335, 360}, {355, 360}, {395, 435}, {455, 295}, {490, 360}});
+    air.length = 371;
+    air.pitch = {{0, 8}, {60, 9}, {120, 9}, {140, 5.4}, {320, 5.4}, {330, 13}, {348, 12}, {364, 7}, {371, 7}};
+    air.turn = Curve::through({{0, 0}, {20, 0}, {50, 35}, {95, -35}, {125, 0}, {140, 7.5}, {155, 30}, {180, 80}, {230, 180}, {280, 280}, {305, 330}, {320, 352.5}, {335, 360}, {371, 360}});
     air.roll = {{0, 0}, {125, 0}, {155, 8}, {305, 8}, {335, 0}};
-    air.flat = {{0, 4}, {30, 3}, {120, 3}, {140, 4}, {355, 4}, {375, 2.5}, {470, 2.5}, {495, 5}};
-    air.radius = {{0, 6}, {120, 6}, {355, 5}, {375, 5}, {470, 5}, {495, 4}};
-    air.left = {{0, 0}, {20, 0}, {40, 40}, {120, 40}, {140, 75}, {320, 75}, {350, 30}, {370, 90}, {415, 90}, {435, 25}, {470, 25}, {495, 0}};
-    air.right = {{0, 0}, {20, 0}, {40, 40}, {350, 40}, {400, 25}, {415, 25}, {435, 90}, {465, 90}, {490, 0}};
+    air.flat = {{0, 4}, {30, 3}, {120, 3}, {140, 4}, {335, 4}, {360, 5.5}, {371, 5.5}};
+    air.radius = {{0, 6}, {120, 6}, {371, 5}};
+    air.left = {{0, 0}, {20, 0}, {40, 40}, {120, 40}, {140, 75}, {320, 75}, {338, 25}, {362, 8}, {371, 0}};
+    air.right = {{0, 0}, {20, 0}, {40, 40}, {330, 40}, {360, 15}, {371, 0}};
+    // Two bends round walls that stand on end. Whoever goes straight on comes down here.
+    Path bends;
+    bends.from = {198, 4.6, 4.4};
+    bends.length = 144;
+    bends.pitch = {{0, 10}, {10, 7.9}, {144, 7.7}};
+    bends.turn = Curve::through({{0, 0}, {8, 0}, {48, 75}, {108, -70}, {140, 0}, {144, 0}});
+    bends.flat = {{0, 3}, {10, 3}, {26, 2.5}, {120, 2.5}, {142, 5}};
+    bends.radius = {{0, 5}, {122, 5}, {146, 4}};
+    bends.left = {{0, 0}, {13, 0}, {27, 90}, {67, 90}, {87, 25}, {122, 25}, {144, 0}};
+    bends.right = {{0, 0}, {8, 10}, {52, 25}, {67, 25}, {87, 90}, {117, 90}, {142, 0}};
+    // Or a beam, straight there in half the time, with nothing at the sides.
+    Path beam;
+    beam.from = {198, -1.6, 4.4};
+    beam.length = 92;
+    beam.pitch = {{0, 10}, {12, 9}, {50, 10}, {70, 12}, {92, 12}};
+    beam.turn = Curve::through({{0, 0}, {12, 0}, {32, -13}, {62, 11}, {82, 0}, {92, 0}});
+    beam.flat = {{0, 3.1}, {8, 2.8}, {19, 1.2}, {78, 1.2}, {91, 3}};
 
     // Down through the hill in a tunnel, and up out of it into the air.
     Path tunnel;
@@ -34,6 +58,28 @@ inline Layout impossible() {
     tunnel.flat = {{0, 5}, {25, 2}};
     tunnel.radius = 4;
     tunnel.left = tunnel.right = {{0, 0}, {10, 30}, {30, 90}, {42, 180}, {104, 180}, {116, 85}, {130, 20}};
+
+    // Or past the tunnel on the left, out over the hill and round two walls.
+    Path wall;
+    wall.from = {318, -4.5, 0.02};
+    wall.length = 100;
+    wall.pitch = {{0, 11}, {100, 11}};
+    wall.turn = Curve::through({{0, 0}, {10, 0}, {36, -48}, {70, 28}, {92, 0}, {100, 0}});
+    wall.flat = {{0, 4.5}, {15, 2.5}, {85, 2.5}, {100, 5}};
+    wall.radius = 5;
+    wall.right = {{0, 0}, {8, 0}, {20, 90}, {44, 90}, {60, 20}, {80, 20}, {95, 0}};
+    wall.left = {{0, 0}, {8, 15}, {44, 20}, {58, 90}, {76, 90}, {95, 0}};
+
+    // Past the loop, for whoever would rather stay right side up: as fast, from wall to wall.
+    Path swing;
+    swing.from = {540, -23, 0.02};
+    swing.length = 212;
+    swing.pitch = {{0, 6}, {15, 9}, {212, 9.6}};
+    swing.turn = Curve::through({{0, 0}, {15, 0}, {50, -26}, {100, 28}, {150, -26}, {190, 12}, {212, 0}});
+    swing.flat = {{0, 6}, {20, 4}, {190, 4}, {210, 6}};
+    swing.radius = 5;
+    swing.right = {{0, 0}, {12, 0}, {28, 85}, {58, 85}, {75, 20}, {125, 20}, {138, 85}, {165, 85}, {185, 20}, {205, 0}};
+    swing.left = {{0, 0}, {12, 20}, {60, 20}, {76, 85}, {118, 85}, {135, 20}, {165, 20}, {180, 60}, {205, 0}};
 
     // A landing, a loop, a pipe with a roof, one without, and a road that sways.
     Path loop;
@@ -50,12 +96,13 @@ inline Layout impossible() {
     loop.flat = {{0, 6}, {82, 4}, {161.9, 4}, {179.9, 1}, {229.9, 1}, {244.9, 3}, {289.9, 4}};
     loop.radius = {{0, 2.5}, {159.9, 2.5}, {174.9, 4}, {284.9, 4}};
     loop.left = loop.right = {{0, 0}, {25, 30}, {82, 30}, {98, 0}, {165.9, 0}, {181.9, 180}, {214.9, 180}, {229.9, 88}, {269.9, 88}, {289.9, 35}, {419.9, 35}, {434.9, 0}};
-    l.paths = {air, tunnel, loop};
+    l.paths = {air, bends, tunnel, loop, beam, wall, swing};  // the first four are one way down, which PathRider takes
 
-    l.sections = {{0, "Into the air", "Nothing here makes sense. See what holds."},
-                  {318, "Under the hill", "Stay low and let it carry you up and out."},
-                  {446, "Over yourself", "Point it straight, let it run, and stay off your edges.", "Point it straight and let it run."},
-                  {602, "The pipe", "Ride up the wall. There's no top."}};
+    l.sections = {{0, "Into the air", "Take the ribbon and see what holds. Or stay on the hill, on the left."},
+                  {150, "It ends", "It breaks off up ahead. Land right for the big walls, left for the beam."},
+                  {300, "Under or around", "The tunnel on the right leads to the loop. The walls on the left go around it."},
+                  {440, "Over yourself", "Point it straight, let it run, and stay off your edges. Or keep left, past the loop.", "Point it straight and let it run. Or keep left, past the loop."},
+                  {602, "Up the walls", "Ride up the side. There's no top."}};
     return l;
 }
 

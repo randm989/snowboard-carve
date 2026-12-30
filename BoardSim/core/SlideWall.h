@@ -36,11 +36,11 @@ public:
             const Point p = spot(aside);
             gone += std::hypot(p.x - last.x, p.aside - last.aside);
             last = p;
-            if (gone < std::max(0.65, std::min(2.4, 0.020 * std::hypot(p.x - eye.x, p.aside - eyeAside)))) continue;
+            if (gone < std::max(0.75, std::min(2.8, 0.024 * std::hypot(p.x - eye.x, p.aside - eyeAside)))) continue;
             gone = 0;
             line_.push_back(p);
         }
-        const int n = int(line_.size());
+        const int n = int(line_.size()), seen = a.watched ? rows : 23;  // whoever is below it never sees its back
         if (n < 3) return;
         points_.resize(size_t(n * rows));
         within_.assign(size_t(n), 0);
@@ -55,7 +55,8 @@ public:
             if (std::max({p.x, q.x, r.x}) < from) { within_[size_t(i)] = 1; continue; }  // behind whoever doesn't look back
             const Vec3 foot = place(p.x, p.aside);
             within_[size_t(i)] = (eye.x - p.x) * inX + (eyeAside - p.aside) * inY > -4;  // it has gone over whoever looks, and a shell has nothing to show from inside
-            for (int k = 0; k < rows; ++k) {
+            if (within_[size_t(i)]) continue;
+            for (int k = 0; k < seen; ++k) {
                 const double *s = shape[k], *before = shape[std::max(0, k - 1)], *after = shape[std::min(rows - 1, k + 1)];
                 const double up = (after[1] - before[1]), in = (after[0] - before[0]), m = std::max(1e-6, std::hypot(up, in));
                 // The folds roll up the front and back over the crest, and go down the hill with it.
@@ -70,8 +71,8 @@ public:
                 c.tone = (0.12 + 0.88 * ease(fold1 / 0.30)) * (0.42 + 0.36 * rests + (0.58 - 0.36 * rests) * ease((s[1] + 0.45 * (b1 - 0.5)) / 0.62)) * (0.62 + 0.38 * ease(fold2 / 0.28));
             }
         }
-        for (int i = 0; i < n; ++i) for (int k = 0; k < rows && !within_[size_t(i)]; ++k) {
-            const Vec3 side = at(i + 1 < n && !within_[size_t(i + 1)] ? i + 1 : i, k).at - at(i > 0 && !within_[size_t(i - 1)] ? i - 1 : i, k).at, up = at(i, std::min(rows - 1, k + 1)).at - at(i, std::max(0, k - 1)).at;
+        for (int i = 0; i < n; ++i) for (int k = 0; k < seen && !within_[size_t(i)]; ++k) {
+            const Vec3 side = at(i + 1 < n && !within_[size_t(i + 1)] ? i + 1 : i, k).at - at(i > 0 && !within_[size_t(i - 1)] ? i - 1 : i, k).at, up = at(i, std::min(seen - 1, k + 1)).at - at(i, std::max(0, k - 1)).at;
             const Vec3 out = cross(side, up);
             at(i, k).out = out * (1 / std::max(1e-9, length(out)));
         }
@@ -82,7 +83,7 @@ public:
         for (int i = 0; i + 1 < n; ++i) {
             if (std::max(line_[size_t(i)].x, line_[size_t(i + 1)].x) < from) continue;
             if (within_[size_t(i)] || within_[size_t(i + 1)]) continue;
-            for (int k = 0; k + 1 < rows; ++k) {
+            for (int k = 0; k + 1 < seen; ++k) {
                 const Corner &p = at(i, k), &q = at(i + 1, k), &r = at(i, k + 1), &s = at(i + 1, k + 1);
                 const Vec3 to = p.at - eye;
                 if (dot(p.out, to) > 0.35 * length(to) && dot(s.out, s.at - eye) > 0.35 * length(to)) continue;  // looks away
@@ -93,8 +94,8 @@ public:
 
     // The heavy snow under the cloud, for whoever it has reached: it comes from behind them, rolls over them and on down the hill.
     template <class Place, class Emit> void flood(const Slide& a, double half, double x0, double aside0, Place place, Emit emit) {
-        constexpr int long_ = 48, across = 44;
-        constexpr double cell = 0.62;
+        constexpr int long_ = 41, across = 38;
+        constexpr double cell = 0.72;
         const double now = std::floor(a.clock * 12) / 12;
         points_.resize(size_t((long_ + 1) * (across + 1)));
         const auto at = [&](int i, int k) -> Corner& { return points_[size_t(i * (across + 1) + k)]; };
