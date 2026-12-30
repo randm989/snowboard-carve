@@ -3,6 +3,7 @@
 //   BoardSim/check.sh push [list]
 #include "../core/Courses.h"
 #include "../core/Helper.h"
+#include "../core/Lost.h"
 #include "../core/Mountain.h"
 #include "../core/Replay.h"
 #include "../core/RideLog.h"
@@ -191,7 +192,7 @@ int main(int argc, char**) {
         const char* name = "?";
         for (const Level& l : levels) if (int(l.id) == id) name = l.name;
         if (c.mountain || !c.paths.empty()) continue;
-        int stuck = 0, out = 0, fell = 0, soon = 0;
+        int stuck = 0, out = 0, fell = 0, soon = 0, again = 0;
         double longest = 0;
         std::string where;
         for (double x = 20; x < c.length - 30; x += 5)
@@ -211,8 +212,9 @@ int main(int argc, char**) {
                 StickLean stick;
                 stick.reset({1, 0, 0});
                 double t = 0, best = x, since = 0, side = 0, rode = 0;
-                bool walked = false;
-                for (; t < 60 && sim.s.pos.x < x + 25 && sim.s.fall == Fall::None && !(sim.s.pos.x > x + 2 && !sim.s.walks() && length(sim.s.vel) > 3); t += DT) {
+                bool walked = false, taken = false;
+                Lost lost;  // whoever pushes on into a gap is taken out of it and starts again above, as in the game
+                for (; t < 60 && !taken && sim.s.pos.x < x + 25 && sim.s.fall == Fall::None && !(sim.s.pos.x > x + 2 && !sim.s.walks() && length(sim.s.vel) > 3); t += DT) {
                     // Toward the middle of the run a little further on, and round whatever they come up against.
                     const double ahead = sim.s.pos.x + 8;
                     const Vec3 to{8, c.trackCentre(ahead) - sim.s.pos.y, 0};
@@ -224,16 +226,18 @@ int main(int argc, char**) {
                     if (length(in.toward) > 0) { const Vec3 w = side == 0 ? to : Vec3{0.2, side, 0}; in.toward = w * (1 / length(w)); }
                     if (!sim.s.walks()) in.lean = in.fore = 0;
                     sim.step(in, c.beneath(sim.s.pos), c, DT);
+                    taken = lost.step(sim.s, c, DT);
                     walked = walked || sim.s.walks();
                     rode = sim.s.walks() ? 0 : rode + DT;
                 }
                 fell += sim.s.fall != Fall::None; soon += walked && sim.s.fall != Fall::None && rode < 1;
                 const bool free = sim.s.fall == Fall::None && t < 60;
                 out += free;
+                again += taken;
                 longest = std::max(longest, free ? t : 0);
                 if (!free && where.size() < 160) { char b[60]; std::snprintf(b, sizeof b, " (%.0f, %.0f: %s)", x, y, sim.s.fall != Fall::None ? sim.s.fall == Fall::Collided ? "hit" : "fell" : "stuck"); where += b; }
             }
-        if (stuck) CHECK(out + fell == stuck && soon == 0 && out >= 0.85 * stuck, "%s: %d places hold a board, from %d of them they get going, %.0f s at most, %d ride into something with no hands on it, %d within a second of clipping in%s", name, stuck, out, longest, fell, soon, where.c_str());
+        if (stuck) CHECK(out + fell == stuck && soon == 0 && out >= 0.85 * stuck, "%s: %d places hold a board, from %d of them they get going, %.0f s at most, %d ride into something with no hands on it, %d within a second of clipping in, %d go into a gap and start again%s", name, stuck, out, longest, fell, soon, again, where.c_str());
     }
     // ---------- a bump ----------
     for (double speed : {2.0, 3.0, 5.0, 8.0}) for (int way : {1, -1}) {
