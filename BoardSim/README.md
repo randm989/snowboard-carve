@@ -441,7 +441,7 @@ They ride with `core/Pilot.h`, the rider `test_levels` uses, plus a learner's mi
 
 `compare.sh` says what a change did to the ride: the same riders go down every level before and after it, over the tracks of two earlier riders, and whatever moved by more than luck is named. It needs about a minute for each side.
 
-    BoardSim/compare.sh origin/claude/next    # that against the files as they are now
+    BoardSim/compare.sh origin/claude/next-clean    # that against the files as they are now
     BoardSim/compare.sh --switch weight       # a new change switched off against on
 
 ## Filming

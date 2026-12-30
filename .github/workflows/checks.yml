@@ -1,4 +1,4 @@
-# Tests every branch as it would be once merged into claude/next, so that the one PC that builds the game only
+# Tests every branch as it would be once merged into claude/next-clean, so that the one PC that builds the game only
 # gets versions that already pass.
 name: Checks
 on:
@@ -22,12 +22,12 @@ jobs:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
       - &merge
-        name: Merge with claude/next
+        name: Merge with claude/next-clean
         shell: bash
         run: |
           git config user.name checks && git config user.email checks@localhost
-          if ! git merge --no-edit origin/claude/next; then
-            echo "::error::Does not merge with claude/next: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+          if ! git merge --no-edit origin/claude/next-clean; then
+            echo "::error::Does not merge with claude/next-clean: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
             exit 1
           fi
       - run: bash .github/public-scan.sh

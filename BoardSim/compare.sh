@@ -2,7 +2,7 @@
 # Sends the same scripted riders down every level before and after a change, and says what moved: falls,
 # clean runs and speed. The tracks of two earlier riders lie in the snow. From anywhere:
 #   BoardSim/compare.sh                       the last commit against the files as they are now
-#   BoardSim/compare.sh origin/claude/next    any commit or branch against the files as they are now
+#   BoardSim/compare.sh origin/claude/next-clean    any commit or branch against the files as they are now
 #   BoardSim/compare.sh main my-branch        two commits
 #   BoardSim/compare.sh --switch weight       with a new change switched off, against with it on (core/Trials.h)
 #   RIDES=80 BoardSim/compare.sh ...          more riders for each level and skill, for less luck; 24 otherwise
