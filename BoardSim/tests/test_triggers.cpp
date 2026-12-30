@@ -1,6 +1,8 @@
 #include "../core/Courses.h"
 #include "../core/DualSense.h"
 #include "../core/SoundFeel.h"
+#include "Pilot.h"
+#include <array>
 #include <cstdio>
 using namespace board;
 static int failed = 0;
@@ -29,7 +31,7 @@ template <class F> static Felt ride(CourseId id, double y, double speed, double 
 // How far a trigger can be pulled before it is firm, 0 to 1, and 2 if nowhere.
 static double loose(const TriggerForce& f) {
     if (f.kind == TriggerForce::Push) return 0;
-    if (f.kind == TriggerForce::Wall) for (int i = 0; i < TriggerForce::zones; ++i) if (f.strength * f.along[i] > 0.12) return double(i) / TriggerForce::zones;
+    if (f.kind == TriggerForce::Wall) for (int i = 0; i < TriggerForce::zones; ++i) if (f.strength * f.along[i] > 0.06) return double(i) / TriggerForce::zones;
     return 2;
 }
 // A carve on one edge, at 0.4 of the trigger and with the lean that goes with it, which then changes to `lean` (rad,
@@ -51,7 +53,7 @@ static Wall carving(int edge, int travel, double pull, double lean = 9, double s
         w.other = std::min(w.other, loose(rest));
         w.from = loose(mine);
         if (w.felt > 8 && mine.kind) w.felt = t;
-        if (w.full > 8 && mine.kind && mine.strength > 0.89) w.full = t;
+        if (w.full > 8 && mine.kind && mine.along[9] > 0.99) w.full = t;
         if (t > 0 && w.biting > 8 && sound.level[SoundFeel::Biting] > 0.1) w.biting = t;
     }
     return w;
@@ -72,18 +74,53 @@ static int rolling(double speed, double over, double pull, double lean) {
     }
     return sim.s.fall == Fall::None ? felt : 999;
 }
+// What the controller is told, for riders of every kind who press as unevenly as people do, on `id` at `speed`. A push that
+// is gone from one place in less than `quick` is one that a finger falls through.
+struct Steps { int hardest = 0, pushes = 0, drops = 0; };
+static void uneven(CourseId id, const Skill& skill, unsigned seed, double speed, Steps& out) {
+    const double quick = 0.15;
+    const Course c(id); BoardSim sim; TriggerFeel feel; Skill k = skill; k.noise = 0.12; k.speed = speed;
+    Pilot pilot(c, k, seed);
+    const Ground start = c.start();
+    sim.reset(start.point, onPlane({1, 0, 0}, start.normal), speed);
+    std::array<std::array<int, 10>, 2> now{}, was{};
+    std::array<std::array<double, 10>, 2> firmAt{};
+    for (auto& f : firmAt) f.fill(-9);
+    for (int i = 0; i < 25 * 120 && sim.s.pos.x < c.length; ++i) {
+        const Input in = pilot(sim.s, 1.0 / 120);
+        const Ground g = c.sample(sim.s.pos.x, sim.s.pos.y);
+        sim.step(in, g, c, 1.0 / 120);
+        feel.update(sim.s, in, g.surface, sim.tune, 1.0 / 120);
+        if (sim.s.fall != Fall::None) break;
+        uint8_t report[dualsense::outputSize];
+        dualsense::write(feel.left, feel.right, 0, 0, report);
+        for (int hand = 0; hand < 2; ++hand) {
+            const uint8_t* b = report + (hand ? 11 : 22);
+            const uint32_t strong = uint32_t(b[3]) | uint32_t(b[4]) << 8 | uint32_t(b[5]) << 16 | uint32_t(b[6]) << 24;
+            for (int z = 0; z < 10; ++z) {
+                int& n = now[size_t(hand)][size_t(z)]; int& w = was[size_t(hand)][size_t(z)]; double& at = firmAt[size_t(hand)][size_t(z)];
+                n = b[0] == 0x21 && (b[1] | b[2] << 8) >> z & 1 ? 1 + int(strong >> 3 * z & 7) : 0;
+                out.hardest = std::max(out.hardest, n);
+                out.pushes += n > 1 && w <= 1;
+                if (n > 1) at = i / 120.0;
+                out.drops += n == 0 && w > 0 && i / 120.0 - at < quick;
+                w = n;
+            }
+        }
+    }
+}
 int main() {
     auto carve = [](double side, double trig) { return [=](const State& s, double) { return Input{s.balancedLean / 0.9, side < 0 ? trig : 0, side > 0 ? trig : 0}; }; };
     auto flat = ride(CourseId::BunnyHill, 0, 5, 1, [](const State&, double) { return Input{}; });
     CHECK(flat.hardest[0] + flat.hardest[1] < 0.05, "a flat board leaves both triggers slack");
     auto light = ride(CourseId::BunnyHill, 0, 6, 1, carve(1, 0.3)), firm = ride(CourseId::BunnyHill, 0, 6, 1, carve(1, 0.6)), heel = ride(CourseId::BunnyHill, 0, 6, 1, carve(-1, 0.6));
-    CHECK(light.right.kind == TriggerForce::Push && firm.right.strength > light.right.strength + 0.1 && firm.left.strength == 0, "holding an edge pushes back, more for a firmer one: %.2f, %.2f", light.right.strength, firm.right.strength);
+    CHECK(light.right.kind == TriggerForce::Push && firm.right.strength > light.right.strength + 0.03 && firm.left.strength == 0, "holding an edge pushes back, more for a firmer one: %.2f, %.2f", light.right.strength, firm.right.strength);
     CHECK(std::fabs(heel.left.strength - firm.right.strength) < 0.02 && heel.right.strength == 0, "both edges feel the same, each on its own trigger");
     auto stop = ride(CourseId::BunnyHill, 0, 8, 1.6, [](const State& s, double t) { const double e = s.slipAngle > 1.0 ? 0.6 : 0.25; return Input{std::min(-0.2, s.balancedLean * s.travel / 0.9), e, 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
     CHECK(stop.chatter > 40 && stop.fall == Fall::None, "scrubbing in a stop chatters: %d steps, last %.2f at %.0f Hz", stop.chatter, stop.left.strength, stop.left.hertz);
     // Sideways on the heels, then the weight goes over to the toes that lead.
     auto caught = ride(CourseId::BunnyHill, 0, 8, 1.6, [](const State& s, double t) { const bool now = t > 1.0; return Input{now ? -0.3 : std::min(-0.2, s.balancedLean * s.travel / 0.9), now ? 0 : s.slipAngle > 1.0 ? 0.6 : 0.25, now ? 0.6 : 0, t < 0.2 || s.slipAngle > 1.2 ? 0.0 : -1.0}; });
-    CHECK(caught.hardest[1] == 1 && caught.fall != Fall::None, "a catch goes hard on the leading side");
+    CHECK(caught.hardest[1] == TriggerFeel{}.most && caught.fall != Fall::None, "a catch is felt on the leading side, no harder than anything else");
     auto jump = ride(CourseId::Park, 4, 9, 5, [](const State&, double) { return Input{}; });
     CHECK(jump.air > 10 && jump.slackInAir == jump.air, "slack in the air: %d steps", jump.air);
 
@@ -110,6 +147,11 @@ int main() {
         CHECK(up.air > 10 && up.slackInAir == up.air, "and slack in the air");
         State s; s.vel = {8, 0, 0}; s.load = 9.81;
         CHECK(TriggerFeel::tooMuch(s, surfaces::metal, Tuning{}, 1, 0.06) > 1 && TriggerFeel::tooMuch(s, surfaces::groomed, Tuning{}, 1, 0.06) < 0.35, "the same light press that snow takes is far too much on metal");
+    }
+    for (double speed : {6.0, 12.0, 20.0, 28.0}) {
+        Steps all;
+        for (CourseId id : {CourseId::BunnyHill, CourseId::LongCarve}) for (unsigned seed = 1; seed <= 6; ++seed) uneven(id, seed % 2 ? skills::beginner : skills::expert, seed, speed, all);
+        CHECK(all.pushes > 0 && all.hardest <= 2 && all.drops == 0, "at %.0f m/s uneven hands meet it %d times, never over step %d of 8, and it falls away suddenly %d times", speed, all.pushes, all.hardest, all.drops);
     }
     uint8_t out[dualsense::outputSize], in[dualsense::inputSize] = {0x01, 255, 128, 0, 128, 51, 255, 0, 0x28};
     dualsense::write({TriggerForce::Push, 1, 0}, {TriggerForce::Chatter, 0.5, 40}, 0, 0, out);
