@@ -216,6 +216,34 @@ inline Mission easyMoney() {
     return m;
 }
 
+// A plain, wide run at dawn, with nothing built on it. The mountain puts up a kicker and what to land on wherever they are about to need
+// one, and before long there are holes that nobody would get over without. Whoever doesn't make it starts over.
+inline Mission oneMore() {
+    Mission m;
+    m.key = "one-more"; m.title = "One More Run"; m.kind = "Ride with the group"; m.rating = Rating::Black;
+    m.who = "Isa, at the top";
+    m.before = "Nobody's built a thing on this one. Wide, plain, straight down.";
+    m.goal = "Get down to the lift. Keep your speed and ride straight at whatever comes up.";
+    m.after = "That's the bottom. That's the lift.";
+    m.lost = "Once more, from the top.";
+    m.course = CourseId::OnceMore;
+    m.from = {6};
+    m.speed = 2;
+    m.outing = m.story = m.deadly = true;
+    m.ones = 1;
+    m.omens.glows = true;
+    m.odd = {"light", "rises", "hole", "joey", "tests", "last", "end"};
+    m.omens.marks = {372, 770, 945, 1150, 1445, 1815};
+    m.cues = {"in"};
+    m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
+              {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
+              {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
+              {"Bram", Cast::Joins, {10.5, 5.6}, 0.96, 17, 0, 4, false, Manner::Worrier, 0, 34},
+              {"Joey", Cast::Joins, {10.0, -6.2}, 0.96, 17, 0, 6, false, Manner::Learner, 1, 29}};
+    return m;
+}
+
+// Set aside: oneMore() rides in its place. To bring it back, put it in missions() below, and its level from resting[] into levels[] in Courses.h.
 // First chair the next morning, after a night of snow. Nobody has been down yet, and there is a track. They follow it, and the ones
 // that come to join it, down a run that is steeper and tighter than anything before, to where all of them end.
 inline Mission somebody() {
@@ -300,7 +328,7 @@ inline Mission goodRiddance() {
 
 inline const std::vector<Mission>& missions() {
     using namespace missions_;
-    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), somebody(), offTheMountain(), goodRiddance()};
+    static const std::vector<Mission> all = {firstDay(), lastChair(), hotSoup(), wrongBoard(), loserBuys(), oldLine(), lastSweep(), welcome(), sidewinderDay(), lostWalt(), easyMoney(), oneMore(), offTheMountain(), goodRiddance()};
     return all;
 }
 

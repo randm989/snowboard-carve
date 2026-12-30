@@ -91,6 +91,7 @@ struct Mission {
         struct Trip { double at; int who; };  // m down the run, and which of the cast
         std::vector<Trip> trips;
         bool glows = false;   // the light in the jacket before everything in the level that changes: see lightUp in Missions.h. With trips it always does
+        std::vector<double> marks;  // m down the run where the words of `odd` after the light happen, in order, in place of the trees, waves and the rest
         bool any() const { return glows || !trips.empty(); }
     } omens;
     // An outing with old tracks to go by: Layout::traces of its course. Whoever is away from all of them for too long has lost them, and

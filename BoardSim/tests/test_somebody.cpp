@@ -26,10 +26,11 @@ struct Told {
     std::string log;
 };
 
-static Told ride(const Plan& way, int at) {
+static const Mission old = missions_::somebody();  // set aside, and not in missions()
+static Told ride(const Plan& way) {
     Told told;
     Missions m;
-    m.choose(at);
+    m.play(old);
     Course c(m.mission().course);
     Riders riders(c);
     BoardSim me;
@@ -109,12 +110,8 @@ static Told ride(const Plan& way, int at) {
 }
 
 int main(int argc, char**) {
-    int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].follow.any()) at = i;
-    CHECK(at >= 0, "there is a mission with old tracks to follow");
-    if (at < 0) return 1;
     {
-        const Course c(missions()[size_t(at)].course);
+        const Course c(old.course);
         double tree = 0;
         for (const Sight& s : c.sights()) if (s.kind == Sight::OldTree) tree = s.x;
         double least = 1e9, most = 0, past = -1e9;
@@ -129,7 +126,7 @@ int main(int argc, char**) {
                                    {"middle", 9, false, 0, 0, 0, -1, 11}, {"strays a bit", 8, true, 0, 0, 0, 1, 12}, {"rides off", 9, true, 240, 1900, 20, -1, 13}};
     std::vector<Told> all(ways.size());
     std::vector<std::thread> riding;
-    for (size_t i = 0; i < ways.size(); ++i) riding.emplace_back([&, i] { all[i] = ride(ways[i], at); });
+    for (size_t i = 0; i < ways.size(); ++i) riding.emplace_back([&, i] { all[i] = ride(ways[i]); });
     for (auto& one : riding) one.join();
     for (size_t i = 0; i < ways.size(); ++i) {
         const Told& t = all[i];

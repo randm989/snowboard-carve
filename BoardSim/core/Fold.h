@@ -34,7 +34,12 @@ public:
     static constexpr double step = 14;              // m between them
     static constexpr double wide = 124;             // of the land that a curl rolls up. Past that it goes straight on
 
-    static constexpr int numbers = 24, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
+    static constexpr int numbers = 28, lifts = 4;   // of a row in the table that `rows` gives, and how often in a row heaves are given
+
+    // What has an edge and has yet to come up (Heave::sharp), by its own height at `points` even steps. The nearest `strips` of them stand in the
+    // last texel of the rows, `count / strips` each: where it begins and its step first, then four heights in each. What is further off is drawn like other heaves.
+    static constexpr int strips = 8, points = (count / strips - 1) * 4;
+    struct Strip { double x0 = 0, step = 0; std::array<double, size_t(points)> up{}; };
 
     // `half`: how far to each side of the line the heaves go, see Layout.
     void set(std::vector<Fold> folds, double length, std::function<Vec3(double)> line, std::vector<Heave> heaves = {}, double half = 16) {
@@ -66,6 +71,7 @@ public:
     bool bent(double x0, double x1) const {
         if (rows_.empty()) return false;
         const auto place = [&](double x) { return std::max(0, std::min(count - 1, int(std::floor((x - rows_[0].rest.x) / step)))); };
+        for (const Strip& s : strips_) if (s.step > 0 && s.x0 < x1 && s.x0 + s.step * points > x0) return true;
         for (int i = place(x0), last = std::min(count - 1, place(x1) + 1); i <= last; ++i) {
             const Row& r = rows_[size_t(i)];
             if (length(r.seen - r.rest) > 0.05 || length(r.turned.v) > 1e-4 || std::fabs(r.curl) > 1e-6 || std::fabs(r.roll) > 1e-4) return true;
@@ -135,7 +141,7 @@ public:
     Row row(int i) const { return rows_[size_t(i)]; }
 
     // The rows for someone at x and y, who finds the snow under them where the hill at rest has it. `numbers` each,
-    // for a texture `count` high and six texels wide: seen and curl, the rotation, rest and roll, four heights, four slopes and four walls. All
+    // for a texture `count` high and seven texels wide: seen and curl, the rotation, rest and roll, four heights, four slopes, four walls and the strips. All
     // on the simulation's axes.
     const float* rows(double x, double y) const {
         rows_.assign(size_t(count), {});
@@ -166,6 +172,7 @@ public:
                 to.curl = curl(at, x);
             }
         }
+        cut(x);
         if (!heaves_.empty()) for (int i = 0; i < count; ++i) for (int k = 0; k < lifts; ++k) rows_[size_t(i)].missing[size_t(k)] = missing(x + (i - behind + double(k) / lifts) * step, x);
         sent_.clear();
         for (const Row& r : rows_) {
@@ -173,6 +180,9 @@ public:
             for (const Lift& l : r.missing) sent_.push_back(float(l.up));
             for (const Lift& l : r.missing) sent_.push_back(float(l.lean));
             for (const Lift& l : r.missing) sent_.push_back(float(l.wall));
+            const size_t at = size_t(&r - rows_.data()), each = size_t(count / strips), in = at % each;
+            const Strip& strip = strips_[at / each];
+            for (size_t k = 0; k < 4; ++k) sent_.push_back(float(in ? strip.up[(in - 1) * 4 + k] : k == 0 ? strip.x0 : k == 1 ? strip.step : 0));
         }
         return sent_.data();
     }
@@ -186,7 +196,7 @@ public:
         const int part = std::min(lifts - 1, int(at));
         const Lift &l = one.missing[size_t(part)], &m = part + 1 < lifts ? one.missing[size_t(part) + 1] : two.missing[0];
         const Lift low{l.up + (m.up - l.up) * (at - part), l.lean + (m.lean - l.lean) * (at - part), l.wall + (m.wall - l.wall) * (at - part)};
-        const Vec3 mid = one.rest + (two.rest - one.rest) * t, off = p - mid - Vec3{0, 0, low.at(p.y - mid.y, half_)};
+        const Vec3 mid = one.rest + (two.rest - one.rest) * t, off = p - mid - Vec3{0, 0, low.at(p.y - mid.y, half_) + Lift{edged(p.x)}.at(p.y - mid.y, half_)};
         const Turned over = Turned::by({one.roll + (two.roll - one.roll) * in, 0, 0});
         const auto from = [&](const Row& r) { return r.seen + r.turned(mid - r.rest + over(curled(off, r.curl))); };
         const Vec3 a = from(one), b = from(two);
@@ -203,6 +213,8 @@ private:
     std::vector<Felt> felt_;    // for the middle of the hill, every metre
     mutable std::vector<Row> rows_;  // the last ones asked for
     mutable std::vector<float> sent_;
+    mutable std::array<Strip, size_t(strips)> strips_{};
+    mutable std::vector<char> cut_;  // which heaves those are
 
     static double smooth(double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); }
     static Turned mixed(const Turned& a, const Turned& b, double t) {
@@ -237,10 +249,29 @@ private:
         for (const Fold& f : folds_) if (const double k = done(f, rider); k > 0 && (f.heavy || !heavy)) bank += f.comes > 0 ? f.bank(x - (1 - k) * f.comes) : k * f.bank(x);
         return -bank * deg;
     }
-    // How much of what heaves will make of the snow at x is still to come.
+    void cut(double rider) const {
+        strips_ = {};
+        cut_.assign(heaves_.size(), 0);
+        size_t n = 0;
+        for (size_t i = 0; i < heaves_.size() && n < strips_.size(); ++i) {
+            const Heave& h = heaves_[i];
+            const double k = h.sharp ? 1 - done(h, rider) : 0;
+            if (k <= 0) continue;
+            Strip& s = strips_[n++];
+            cut_[i] = 1;
+            s.x0 = h.up.first(); s.step = (h.up.last() - s.x0) / (points - 1);
+            for (int j = 0; j < points; ++j) s.up[size_t(j)] = k * h.up(s.x0 + j * s.step);
+        }
+    }
+    double edged(double x) const {
+        double all = 0;
+        for (const Strip& s : strips_) if (const double at = s.step > 0 ? (x - s.x0) / s.step : -1; at >= 0 && at < points - 1) { const size_t j = size_t(at); all += s.up[j] + (s.up[j + 1] - s.up[j]) * (at - double(j)); }
+        return all;
+    }
+    // How much of what heaves will make of the snow at x is still to come, but for what the strips have.
     Lift missing(double x, double rider) const {
         Lift all;
-        for (const Heave& h : heaves_) if (h.comes > 0) {  // it is seen where it has got to, and at first taller than it will be
+        for (size_t i = 0; i < heaves_.size(); ++i) if (const Heave& h = heaves_[i]; i < cut_.size() && cut_[i]) continue; else if (h.comes > 0) {  // it is seen where it has got to, and at first taller than it will be
             const double k = done(h, rider), from = x - (1 - k) * h.comes, tall = std::min(1.0, 3 * k) * (1 + 1.8 * (1 - k));
             if (k >= 1) continue;
             all.up += h.up(x) - tall * h.up(from);

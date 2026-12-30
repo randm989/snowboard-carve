@@ -27,6 +27,7 @@
 #include "levels/LostLine.h"
 #include "levels/MineRoad.h"
 #include "levels/OldTracks.h"
+#include "levels/OnceMore.h"
 #include "levels/OpenMountain.h"
 #include "levels/Park.h"
 #include "levels/BigPark.h"
@@ -54,7 +55,7 @@
 namespace board {
 
 // Numbers other files rely on: add new ones at the end.
-enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38 };
+enum class CourseId { BunnyHill, Park, TreeRun, BoarderCross, FallingLeaf, LongCarve, CatTrack, Gully, Frost, Wall, TopToBottom, Mountain, Powder, BigPark, Impossible, Blasting = 15, Folding = 16, LongWay = 17, Sidewinder = 18, GoatPath = 19, Knuckles = 20, Keyhole = 21, LostLine = 22, Runout = 23, Restless = 25, FrozenRiver = 26, Spines = 27, HighWire = 28, BigParkTwo = 29, ParkAvenue = 30, MineRoad = 31, Ricochet = 32, EasyStreet = 33, OldTracks = 34, ValleyRoad = 35, DeepWoods = 36, Groundswell = 37, Lopsided = 38, OnceMore = 39 };
 
 // How hard a level or a lesson is, by the signs of a resort. The first four are TrailMap::Grade; steepness says little
 // about the last two.
@@ -105,7 +106,7 @@ inline constexpr Level levels[] = {
     {CourseId::Groundswell, "groundswell", "Groundswell", "Reading what's coming", "A quiet run through the woods, until the snow starts rolling like the sea.", levels_::groundswell, Rating::Open},
     {CourseId::EasyStreet, "easy-street", "Easy Street", "Nothing to it", "A long blue that winds down the big mountain, with something in the way at every bend.", levels_::easyStreet, Rating::Blue, true},
     {CourseId::Runout, "runout", "The Runout", "Not looking back", "Bowl, gully, trees and one last face, with no reason to stop.", levels_::runout, Rating::Black, true},
-    {CourseId::OldTracks, "old-tracks", "First Chair", "Reading the snow", "Steep, tight and untouched, but for one track.", levels_::oldTracks, Rating::Black, true},
+    {CourseId::OnceMore, "once-more", "One More", "Letting it run", "A wide, plain run that nobody has built anything on.", levels_::onceMore, Rating::Black, true},
     {CourseId::ValleyRoad, "valley-road", "The Valley Road", "Committing", "The long way off the mountain.", levels_::valleyRoad, Rating::Black, true},
 };
 // Runs that made way for others: no menu shows them and nobody comes across them, but they can still be built by number, and tests
@@ -117,6 +118,7 @@ inline constexpr Level resting[] = {
     {CourseId::Powder, "powder", "Soft Landings", "Soft landings, sitting back", "Drops into soft snow, then pow deep enough to bury the nose.", levels_::powder, Rating::Blue},
     {CourseId::Restless, "restless", "Restless Ground", "Staying loose when it moves", "The run leans, swells and bursts ahead of you, and then it rolls right over.", levels_::restless, Rating::Open},
     {CourseId::BigPark, "big-park", "Big Park", "Air, and landing it", "Three jumps with sloped landings, two jumps onto a box, and a pipe to finish.", levels_::bigPark, Rating::Park, false, 2},
+    {CourseId::OldTracks, "old-tracks", "First Chair", "Reading the snow", "Steep, tight and untouched, but for one track.", levels_::oldTracks, Rating::Black, true},
 };
 // The runs on which the impossible happens for its own sake. They use what the story keeps for itself, so no menu names them before that is
 // over, or before Settings says so.

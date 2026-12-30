@@ -32,6 +32,23 @@ float FoldShort(float up, float slope, float wall, float out_, float half_)
     return side + (up + abs(slope) * half_ - slope * clamp(out_, -half_, half_)) * (1.0 - smoothstep(0.0, 14.0, abs(out_) - half_)); // Heave::side
 }
 float FoldPick(float4 of, int k) { return k == 0 ? of.x : k == 1 ? of.y : k == 2 ? of.z : of.w; }
+// What has an edge and has yet to rise: how much lower the snow is drawn there, and how fast that changes down the hill. Folding::Strip.
+float2 FoldEdge(float x)
+{
+    float2 all = float2(0.0, 0.0);
+    for (int s = 0; s < 8; s++) // Folding::strips
+    {
+        float4 head = FOLD(s * 16, 6);
+        float at = head.y > 0.0 ? (x - head.x) / head.y : -1.0;
+        if (at >= 0.0 && at < 59.0) // Folding::points - 1
+        {
+            int j = int(at), k = j + 1;
+            float a = FoldPick(FOLD(s * 16 + 1 + j / 4, 6), j - (j / 4) * 4), b = FoldPick(FOLD(s * 16 + 1 + k / 4, 6), k - (k / 4) * 4);
+            all += float2(lerp(a, b, at - float(j)), (b - a) / head.y);
+        }
+    }
+    return all;
+}
 float3 Folded(float3 p, float3 n, float way, float half_)
 {
     const float last = 127.0; // Folding::count - 1
@@ -55,6 +72,12 @@ float3 Folded(float3 p, float3 n, float way, float half_)
             n = normalize(n + float3(along, across, 0.0) * n.z);
         }
         off.z -= here;
+    }
+    float2 edge = FoldEdge(p.x);
+    if (abs(edge.x) + abs(edge.y) > 0.00001)
+    {
+        if (way > 0.5) { n = normalize(n + float3(FoldShort(edge.y, 0.0, 0.0, off.y, half_), FoldShort(edge.x, 0.0, 0.0, off.y + 0.5, half_) - FoldShort(edge.x, 0.0, 0.0, off.y - 0.5, half_), 0.0) * n.z); }
+        off.z -= FoldShort(edge.x, 0.0, 0.0, off.y, half_);
     }
     float turned = lerp(FOLD(r, 2).w, FOLD(r + 1, 2).w, in_);
     float2 over_ = float2(sin(turned), cos(turned));

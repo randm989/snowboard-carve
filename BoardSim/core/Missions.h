@@ -599,6 +599,9 @@ private:
         const double want = lightAt(s.pos.x, length(s.vel), first_);
         if (want > 0) happens(after);
         glow(s, course, want, dt);
+        const auto& marks = mission_.omens.marks;
+        for (size_t i = 0; i < marks.size(); ++i) if (s.pos.x > marks[i]) happens(after + 1 + i);
+        if (!marks.empty()) return;
         if (!course.snaps().empty() && s.pos.x > course.snaps()[0].x) happens(after + 1);
         if (!course.heaves().empty() && s.pos.x > course.heaves()[0].from + 130) happens(after + 2);
         if (course.cavern().any()) {

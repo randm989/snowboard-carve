@@ -1,0 +1,54 @@
+// The campaign's fifth mission rides this one: a wide, plain, groomed run that nobody has built anything on. On the way down kickers and
+// what to land on come up out of the snow in front of the rider (Layout::carries), and later there are holes right across the run that
+// nobody gets round, which they carry whoever keeps riding over. The holes are there from the start, in plain view; the rest isn't.
+// One new thing at a time: a rise with nothing to miss, two in a row, a small hole on its own, then wider ones, then two at once with an island
+// between them, and the widest last. Each stands at the foot of a steeper pitch, for speed, and after each is room to get hold of it again.
+#pragma once
+#include "../Layout.h"
+#include <array>
+
+namespace board::levels_ {
+
+inline Layout onceMore() {
+    Layout l;
+    l.length = 1960;
+    l.side = 56;
+    l.wild = {5, 0, 0, 2.7, false};
+    // Kickers: where the lip is, how high, how long the way up, how far to the landing, whether there is a hole, how high the landing begins and how long it is.
+    struct Jump { double lip, high, run, gap; bool hole; double lands, back; };
+    const Jump jumps[] = {
+        {330, 2.4, 13, 9.0, false, 0.9, 34},
+        {470, 2.6, 13, 9.5, false, 0.9, 34}, {550, 2.6, 13, 9.5, false, 0.9, 34},
+        {715, 3.0, 14, 6.0, true, 1.4, 40},
+        {885, 3.3, 15, 8.0, true, 1.4, 42},
+        {1060, 3.6, 16, 9.5, true, 1.5, 44},
+        {1240, 3.3, 15, 8.0, true, 1.4, 38}, {1330, 3.3, 15, 8.0, true, 1.4, 38},
+        {1510, 3.4, 15, 8.5, true, 1.4, 38}, {1602, 3.6, 16, 9.5, true, 1.5, 38}, {1702, 4.2, 17, 12.0, true, 1.8, 48},
+    };
+    // Plain at first. Then a pitch to pick up speed on before each, which goes on under the landing.
+    std::vector<Curve::Key> pitch{{0, 7}, {30, 11}, {250, 12}};
+    const auto down = [&](double from, double to, double steep, double rest) { pitch.push_back({from, rest}); pitch.push_back({from + 18, steep}); pitch.push_back({to, steep}); pitch.push_back({to + 22, rest}); };
+    down(262, 372, 15, 12); down(404, 592, 15, 12); down(640, 766, 16, 12); down(808, 938, 17, 12); down(982, 1116, 17, 12);
+    down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);
+    pitch.insert(pitch.end(), {{1840, 8}, {1890, 5}, {1960, 5}});
+    l.pitch = pitch;
+    l.line = {{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}, {940, 0}, {1130, 0}, {1400, 0}, {1790, 0}, {1960, 0}};
+    l.half = {{0, 20}, {60, 17}, {560, 16}, {660, 14}, {1100, 12.5}, {1420, 11.5}, {1760, 11.5}, {1840, 16}, {1960, 20}};
+    l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
+    l.bankLeft = l.bankRight = {{0, 0}, {60, 0.06}, {1770, 0.06}, {1860, 0}};
+    l.shoulder = 5;
+    l.woods = {{0, 0.2}, {120, 0.6}, {600, 0.8}, {1770, 0.9}, {1860, 0.4}, {1960, 0.3}};
+    l.besides = 1;
+    l.heaveHalf = 15;
+    for (const Jump& j : jumps) l.carries(j.lip, j.high, j.run, j.gap, j.hole, j.lands, j.back);
+    l.sections = {{0, "The top", "Nobody's built a thing up here."},
+                  {270, "Something's coming up", "Ride straight at it."},
+                  {620, "The first hole", "Keep your speed, and go straight."},
+                  {1140, "Two at once", "Land, look up, and go again."},
+                  {1410, "Three", "Don't brake now."},
+                  {1800, "The bottom", "Let it run out."}};
+    l.wander({{0, 0}, {200, 0}, {300, 6}, {560, 6}, {650, 0}, {760, 0}, {840, -14}, {920, -14}, {985, -4}, {1130, -4}, {1200, 10}, {1390, 10}, {1470, 2}, {1780, 2}, {1960, 14}});
+    return l;
+}
+
+}  // namespace board::levels_
