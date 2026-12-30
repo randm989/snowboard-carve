@@ -1,5 +1,5 @@
 // Rides the mission that ends where it began: a hole that isn't cleared or a fall off the wall starts it over, a plain fall doesn't,
-// two of the others ride on the land overhead, and at the end everybody stands at the top above tracks that stop.
+// two of the others ride on the land overhead, and at the end everybody stands at the bottom. test_once_more.cpp has the cut after that.
 //   test_valley        all of it
 //   test_valley talk   and what happens when
 #include "../core/Blasts.h"
@@ -16,7 +16,7 @@ static int failed = 0;
 #define CHECK(c, ...) do { bool ok_ = (c); if (!ok_) ++failed; std::printf("%s  ", ok_ ? "pass" : "FAIL"); std::printf(__VA_ARGS__); std::printf("\n"); } while (0)
 static const double DT = 1.0 / 120;
 
-struct Told { bool ended = false, high = true, empty = true; int runs = 1, falls = 0, shorts = 0, drops = 0, freed = 0, lit = 0, others = 0; double time = 0, over = 1e9, dark = 1e9, tracks = 0, stands = 0; double down = 0, sky = 0, seen = 0, inked = 1e9, stood = 0; std::string log; };
+struct Told { bool ended = false, high = true; int runs = 1, falls = 0, shorts = 0, drops = 0, freed = 0, lit = 0, others = 0; double time = 0, over = 1e9, dark = 1e9, stands = 0; double down = 0, sky = 0, seen = 0, inked = 1e9, stood = 0; std::string log; };
 
 static Told ride(double speed, unsigned seed, int at, bool brakes) {
     Told told;
@@ -100,10 +100,9 @@ static Told ride(double speed, unsigned seed, int at, bool brakes) {
         } else if (last && v.cue == 1) {
             told.ended = v.passed; after += DT;
             told.stands = std::max(told.stands, me.s.pos.x);
-            told.high = told.high && me.s.pos.x < 40 && length(me.s.vel) < 0.5;
+            told.high = told.high && me.s.pos.x > c.length && length(me.s.vel) < 0.5;
             told.others = 0;
-            for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) { told.others += p->sim.s.pos.x < 40 && length(p->sim.s.vel) < 0.5; told.empty = told.empty && p->sim.s.pos.x < 40; }
-            told.tracks = m.view().spot.x;
+            for (size_t i = 0; i < m.mission().cast.size(); ++i) if (const auto* p = riders.person(m.idOf(int(i)))) { told.others += p->sim.s.pos.x > c.length - 6 && length(p->sim.s.vel) < 0.5; }
         }
     }
     return told;
@@ -111,8 +110,8 @@ static Told ride(double speed, unsigned seed, int at, bool brakes) {
 
 int main(int argc, char**) {
     int at = -1;
-    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].loops > 0) at = i;
-    CHECK(at >= 0, "there is a mission that ends where it began");
+    for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].overAt > 0) at = i;
+    CHECK(at >= 0, "there is a mission with the land overhead");
     if (at < 0) return 1;
     std::vector<Told> all(4);
     std::vector<std::thread> riding;
@@ -129,8 +128,7 @@ int main(int argc, char**) {
         if (!t.ended) continue;
         CHECK(t.lit >= 4 && t.dark > 1.5, "%.0f m/s: the light is on %d times, and for %.1f s before each hole", speeds[i], t.lit, t.dark);
         CHECK(t.over < 75, "%.0f m/s: somebody rides overhead, %.0f m up", speeds[i], t.over);
-        CHECK(t.high && t.others == 5 && t.empty, "%.0f m/s: all six stand still at the top, the player %.0f m down (%d others)", speeds[i], t.stands, t.others);
-        CHECK(t.tracks > 80, "%.0f m/s: the tracks stop %.0f m down", speeds[i], t.tracks);
+        CHECK(t.high && t.others == 5, "%.0f m/s: all six stand still at the bottom, the player %.0f m down (%d others)", speeds[i], t.stands, t.others);
     }
     CHECK(all[3].freed == 1, "the first one is free, and only that (%d)", all[3].freed);
     CHECK(all[3].down > 8, "it goes %.0f m down", all[3].down);
