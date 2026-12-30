@@ -19,7 +19,7 @@ shot on=Walt ahead=-3 side=1 around=165 up=10 away=9.5 fov=42 y=-0.05
 move over=7 around=145 away=7.5
 title Welcome to Heelside
 wait 3.4
-shot on=Joey around=-20 up=6 away=3.6 aim=0.8 y=0.05
+shot on=Joey around=165 up=6 away=3.6 aim=0.8 y=0.05
 Joey (happy): My board went sideways.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 pose Walt is=offers look=Joey
@@ -37,7 +37,8 @@ pose Bram is=counts look=self
 Bram: Three clicks on the left, four on the right. Is that too tight?
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt: Can you feel your toes?
-shot on=Joey around=-20 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=huddles look=self
 Joey: I can feel mine. They're really cold.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
@@ -91,7 +92,7 @@ fade in over=0.8
 shot on=Walt ahead=-3 side=0 around=160 up=12 away=9 y=0
 move over=6 around=140 away=7
 wait 2
-shot on=Joey around=-20 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=whoops look=Walt
 Joey (happy): I stopped! I used my knees, and I stopped!
 shot on=Walt around=20 up=2 away=3.6 y=0.05
@@ -102,7 +103,7 @@ Bram: I think I did thirteen turns. Fourteen. Sorry, does the last one count?
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 pose Walt is=points look=rider
 Walt: One, two, three, four. That's everybody.
-shot on=Joey around=-20 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=points look=Walt
 Joey: Can we go in the trees now?
 shot on=Walt around=20 up=2 away=3.6 y=0.05

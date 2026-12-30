@@ -12,7 +12,7 @@ shot on=Walt ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Losing Walt
 wait 4.2
-shot on=Joey around=-20 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=peers look=self
 Joey (happy): It smells like cold dirt in here!
 shot on=Walt around=20 up=2 away=3.6 y=0.05
@@ -22,7 +22,7 @@ pose Bram is=counts look=self
 Bram (worried): I counted twenty trees. That's only the first row.
 shot on=Walt around=20 up=2 away=3.6 y=0.05
 Walt: Keep me in sight. That's the only rule in here.
-shot on=Joey around=-20 up=2 away=3.6 y=0.05
+shot on=Joey around=165 up=2 away=3.6 y=0.05
 pose Joey is=stands look=Walt
 Joey: What if we lose you?
 shot on=Walt around=20 up=2 away=3.6 y=0.05
@@ -93,7 +93,9 @@ wait 1.8
 shot on=spot around=-20 up=5 away=10.5 fov=42 aim=0.6 y=0.1
 move over=8 away=9
 wait 4
+shot on=Bram around=170 up=1 away=3.1 aim=1.45 y=0.05
 Bram (worried): He said if we lose him, we stop.
+shot on=Isa around=190 up=1 away=3.1 aim=1.45 y=0.05
 Isa: We stopped. Now I want to see who lives here.
 fade out over=0.5
 wait 0.6
@@ -115,7 +117,7 @@ wait 7
 shot on=Bram around=140 up=2 away=1.7 fov=42 aim=1.5 y=0.08
 pose Bram is=holds-back look=Isa
 Bram (worried): This is somebody's. We should go.
-shot on=Joey around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.08
+shot on=Joey around=165 up=2 away=1.8 fov=42 aim=1.45 y=0.3
 pose Joey is=peers look=spot
 Joey: Whose?
 shot on=Isa around=215 up=2 away=1.7 fov=42 aim=1.5 y=0.08
@@ -127,9 +129,9 @@ pose rider is=reaches look=spot
 pose Bram is=despairs
 pose Joey is=peers
 pose Isa is=stands look=rider
-shot on=spot around=158 up=14 away=1.4 fov=50 aim=0.12 y=0.16
+shot on=spot around=158 up=14 away=1.7 fov=50 aim=0.12 y=0.1
 wait 1.2
-move over=6 away=1.2
+move over=6 away=1.5
 Bram (worried): Isa.
 Isa: It's a rock. Go on.
 act lift
