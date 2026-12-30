@@ -344,11 +344,17 @@ struct Fold {
     double comes = 0;
     Curve curl{0.0};              // rolls the land up from its sides, degrees. 360 closes it to a tube
     Curve view{0.0};              // how many degrees higher the picture reaches for a rider at x, to take in what hangs overhead
-    bool rights = false;          // once this has settled the painted sky stands upright again. Only where land hides all of it
+    // Once this has settled, the painted sky turns so that the land stands upright in it where the last fold leaves it. Only where land hides all of it.
+    bool rights = false;
     // Whether down is still toward the ground far below. If not, it is toward the snow, as if the whole world had turned: then
     // a slope that stands on end or hangs upside down rides like any other. Curls are always felt.
     bool heavy = false;
 };
+
+// Land that folds back over itself can't stay as it is: the run would sooner or later meet the land it came from. So once the rider is at `from`,
+// all of it above `before` goes straight on up behind them, as if it had never bent. It happens at once, so only where none of it is in sight:
+// inside a fold, for what lies before the fold, or after half a turn of `bank`, which puts the old land under the rider's own.
+struct Straight { double from, before; };
 
 // Snow that rises ahead of the rider and stays: one side of the run, so that it leans, or a wave to be pumped or flown off. It begins as the
 // rider passes `from` and is still by `to`, before anybody is on it. What is ridden is the hill as it ends up, and until then it is drawn
@@ -506,6 +512,7 @@ struct Layout {
     std::vector<Charge> charges;  // no two may reach the same spot
     Cavern cavern;                // `wander` leaves it where it is: it goes where the run goes
     std::vector<Fold> folds;      // with any, the land goes on without an edge and bends. One after another
+    std::vector<Straight> straight;  // in the order they are ridden
     std::vector<Heave> heaves;
     double seaFrom = 0, seaTo = 0;  // between them the near side of every wave is drawn with a wash, as a sea is painted, m down the hill
     double heaveHalf = 16;        // how far to each side of the line heaves reach, m. From there they come down to nothing over Heave::side
