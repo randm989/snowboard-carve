@@ -69,7 +69,7 @@ public:
     double half() const { return half_; }
     // How far down the hill what `Fold::zips` has shut, and how far ahead of that it still stands as far open as it can.
     mutable double shut = -1e9;
-    static constexpr double shuts = 12, opens = 95, openest = 0.42;
+    static constexpr double shuts = 12, opens = 130, openest = 0.62;
     double zipped(double x) const { return 1 - (1 - openest) * smooth((x - shut - shuts) / (opens - shuts)); }
     double seaFrom = 0, seaTo = 0, seaWash = 1;  // as in Layout, for FoldSea in Look/fold.hlsl
     // Whether far land stays as far as it lies at rest, so that a host can draw it plainer. Rolling about the line keeps every
