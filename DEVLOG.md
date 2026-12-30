@@ -956,6 +956,12 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - Pieces of land that hang in the air were first 13 m up, and nobody could see it: the hill falls away, so they were still below the eye. At 56 m they tower. Two heaves that cancel each other, one of them long done, let land sink into place and leave the hill exactly as it was.
 - They must be the same curve upside down, key by key. Sampling one of them every metre left a hidden step of a metre, and every rider fell on it.
 
+## Looking from the board
+
+- Five long-finished runs were ridden again from the rider's eyes, by taking pictures 50 to 70 m above every fork and crossing. A run about a frozen river hardly ever showed its river, and most forks of the longest run lay behind an edge of the hill. Test riders had never complained: they know the numbers and don't look.
+- The fix was nearly the same everywhere: steep above, flat at the spot itself. One then looks down on it. With tall firs in the forks, average test riders got down the long run 95% of the time instead of 75.
+- A log lay exactly where people landed from a jump. It took an hour of reshaping the landing before anybody listed what stood there.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
