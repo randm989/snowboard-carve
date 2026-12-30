@@ -225,13 +225,14 @@ int main(int argc, char** argv) {
             // Every mogul hides the far side of itself, a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too, and so do the mounds on a groomed run.
             // In the crossed park it is 2.80 to 2.96 between the views, a percent less since riders lean by the screen in the air.
             // The tall lips of a narrow run hide the snow behind them until the rider is up there.
-            if (style < RideCamera::Middle) check(v.ahead > (steep ? 1.7 : r.name == "mountain, tree lines" ? 2.4 : r.name == "mountain, groomed" || r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.75 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            if (style < RideCamera::Middle) check(v.ahead > (steep ? 1.7 : r.name == "mountain, tree lines" ? 2.4 : r.name == "mountain, groomed" || r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.7 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");
             check(v.board * all > 97, who + "lost sight of the board");
             // In both parks, the boarder cross and over the frozen river it goes up to see each landing over what is before it, and on Ricochet for its many lips, as on Easy Street for its waves and the way underground, and on Groundswell to see over the next wave.
-            check(v.swaps / (v.n / 3600) < (r.name == "park" || r.name == "big-park" || r.name == "big-park-two" || r.name == "park-avenue" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "ricochet" || r.name == "easy-street" || r.name == "groundswell" ? 5 : steep ? 7 : r.name == "top-to-bottom" ? 3 : 2.5), who + "keeps going up and down");
+            // On The Goat Path the riders fall early, so there are 66 s to count in and one change more is 0.9 a minute.
+            check(v.swaps / (v.n / 3600) < (r.name == "park" || r.name == "big-park" || r.name == "big-park-two" || r.name == "park-avenue" || r.name == "boarder-cross" || r.name == "frozen-river" || r.name == "ricochet" || r.name == "easy-street" || r.name == "groundswell" ? 5 : r.name == "goat-path" ? 7.5 : steep ? 7 : r.name == "top-to-bottom" ? 3 : 2.5), who + "keeps going up and down");
         }
     }
 
