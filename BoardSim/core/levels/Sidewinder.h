@@ -60,6 +60,7 @@ inline Layout sidewinder() {
 
     l.sections = {{0, "The top", "Easy turns. Stay off the edge."},
                   {150, "The ledges", "Look at the snow, not at the drop."},
+                  {845, "The second cliff", "Along the edge with the group, or straight on through the woods."},
                   {1340, "The junction", "Trees left, pow right, or stay in the coils."},
                   {1410, "The sidewinder", "Quick turns. Let each bank send you to the next one."},
                   {2100, "The rollers", "Loosen up. The face is next."},
@@ -70,6 +71,7 @@ inline Layout sidewinder() {
     l.wander({{0, 0}, {60, 0}, {210, 45}, {380, -25}, {560, 45}, {740, -30}, {900, 35}, {1060, -45}, {1210, 40}, {1350, 0}, {2680, 0}, {2860, 55}});
     // The first choice of ways: out along the second cliff with the run, or straight on through the woods over a few rolls, and out ahead of it.
     l.crossing("deer-cut", "Deer Cut", "Straight through the woods while the run goes out to the cliff. Three rolls to pump or hop.", 896, 1172, {{935, 38}, {975, 35}, {1030, 27}, {1085, 27}, {1130, 32}}, 5).snow = mix(surfaces::groomed, surfaces::medium, 0.4);
+    l.mouth();
     for (auto [ex, out] : {std::pair{948.0, 13.0}, {957, 16}, {1128, -12}}) l.sights.push_back({Sight::Elk, ex, l.ways.back().line(ex) + out - l.line(ex), 0.4 * out, 1});  // whose cut it is
     for (double at : {985.0, 1030.0, 1075.0}) l.mounds.push_back({at, l.ways.back().line(at), 13, 9, 0.7});
     l.tunnel(1205, 9);
