@@ -61,7 +61,9 @@ int main() {
             const bool hits = truth[k].fall == Fall::None && truth[k + 12].fall == Fall::Collided;
             if (!hits || d > 0.6) most = std::max(most, d);
             if (truth[k].fall == Fall::None) { lean = std::max(lean, std::fabs(s.lean - truth[k].lean)); turn = std::max(turn, degrees(s.heading, truth[k].heading)); }
-            if (k) jump = std::max(jump, length(s.pos - last) - length(truth[k].pos - truth[k - 1].pos));
+            // Off a steep edge at a walk the board stands clear of the snow before it is in the air. How far, `most` sees to.
+            const bool leaves = k && truth[k].airborne && !truth[k - 1].airborne;
+            if (k && !hits && !leaves) jump = std::max(jump, length(s.pos - last) - length(truth[k].pos - truth[k - 1].pos));
             last = s.pos;
         }
         std::sort(off.begin(), off.end());
