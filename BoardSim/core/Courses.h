@@ -612,7 +612,8 @@ public:
     double cuts(const Notch& n, double x, double y) const {
         if (x < n.x - 1 || x > n.x + n.gap + 2) return 0;
         const double in = ease((x - n.from(y)) / Notch::wall) * ease((n.to(y) - x) / Notch::wall);
-        return in <= 0 ? 0 : in * (1 - ease((std::fabs(y - l_.line(x)) - l_.half(x) - 3) / n.past));
+        const double off = y - l_.line(x), open = n.broad > 0 ? ease((std::fabs(off - n.bridge) - n.broad) / Notch::wall) : 1;
+        return in <= 0 ? 0 : in * open * (1 - ease((std::fabs(off) - l_.half(x) - 3) / n.past));
     }
     bool inNotch(double x, double y) const {  // or hanging on its far edge
         return std::any_of(l_.notches.begin(), l_.notches.end(), [&](const Notch& n) { return x > n.from(y) && x < n.to(y) + 0.6 && cuts(n, (n.from(y) + n.to(y)) / 2, y) > 0.1; });
