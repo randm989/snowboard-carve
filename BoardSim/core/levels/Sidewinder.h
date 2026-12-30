@@ -79,8 +79,10 @@ inline Layout sidewinder() {
     l.arch(Sight::Arch, 1645, 0, 0.8);
     for (double at : {420.0, 1080.0, 1880.0, 2480.0}) l.pitchOver(at);
     l.breakUp(50, 2262, 66, 7, {});  // none in the deep snow at the top of the face: leaning back is taught there
-    // In the coils none lies up against a bank: it makes a pocket there that slow riders stop in and can't get out of. They come in to the middle.
+    // In the coils a bump up against a bank, or a kicker with a hollow before it, makes a pocket that slow riders stop in and can't get out of. So
+    // everything there comes in to the middle, and the one kicker that did it is gone.
     for (Bit& b : l.bits) if (const double out = b.y - l.line(b.x); b.x > 1410 && b.x < 2060 && std::fabs(out) > 3) b.y = l.line(b.x) + (out > 0 ? 2.2 : -2.2);
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.kind == Bit::Lip && b.x > 1660 && b.x < 1680; }), l.bits.end());
     l.breakUp(2460, l.length - 45, 66, 7, {});
     return l;
 }

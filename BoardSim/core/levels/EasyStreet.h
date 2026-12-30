@@ -71,6 +71,8 @@ inline Layout easyStreet() {
     l.breakUp(x(1120), x(1455), 34, 8, of);
     l.breakUp(x(1645), x(1790), 30, 5, of);
     l.breakUp(x(2260), l.length - 40, 28, 11, of);
+    // Nothing to hit where the ways part: people look further down there.
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return b.x > 2070 && b.x < 2100; }), l.bits.end());
     return l;
 }
 
