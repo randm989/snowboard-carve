@@ -70,6 +70,22 @@ int main() {
                 if (s.s.pos.x >= n.x + flies && s.s.fall == Fall::None) { least = std::min(least, lip); most = std::max(most, lip); }
             }
             CHECK(least < (round ? 15.5 : 10.5) && most > (round ? 20 : 24), "%s: the gap at %.0f m is cleared from %.1f to %.1f m/s", level.name, n.x, least, most);
+            // Flat out, and with a hop let go anywhere near the lip, legs have to hold as well.
+            if (level.rating == Rating::DoubleBlack) {
+                double hardest = 0, quick = 0;
+                int up = 0, all = 0;
+                for (double v : {28.0, 33.0, 38.0}) for (double early = 0; early <= 10; ++early, ++all) {
+                    BoardSim s = put(c, onLine(c, n.x - 25, v));
+                    for (double t = 0; t < 8 && s.s.fall == Fall::None && s.s.pos.x < n.x + 100; t += dt) {
+                        Input in;
+                        in.jump = s.s.pos.x > n.x - 14 && s.s.pos.x < n.x - early;
+                        s.step(in, c.sample(s.s.pos.x, s.s.pos.y), c, dt);
+                        if (s.s.pos.x < n.x) quick = std::max(quick, length(s.s.vel)); else hardest = std::max(hardest, s.s.load / 9.81);
+                    }
+                    up += s.s.fall == Fall::None;
+                }
+                CHECK(up >= all - 1 && quick > 35, "%s: the gap at %.0f m with a hop, up to %.0f m/s at the lip: %d of %d stay up, %.1f g at most", level.name, n.x, quick, up, all, hardest);
+            }
             // Starting again above it, whoever missed it has the speed.
             Lost lost;
             BoardSim over = put(c, onLine(c, n.x - 5, 1));
