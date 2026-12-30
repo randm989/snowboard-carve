@@ -39,19 +39,19 @@ scene during at=70
 Rook: Ten minutes! Ten minutes and it's his problem!
 Bram: It's always ten minutes with you!
 
-scene during at=210
-Isa: Edges! The whole slope's leaning!
-Pip (worried): I'm leaning! I'm leaning!
-
-scene during at=345
+scene during at=280
 Bram (worried): Trees!
 Isa: Go around! Keep your speed!
+
+scene during at=345
+Isa: Edges! The whole slope's leaning!
+Pip (worried): I'm leaning! I'm leaning!
 
 scene during at=590
 Rook (annoyed): Oh, come on. There's a hole. There's a hole in the run!
 Isa: Don't brake! Ride up the wave and go!
 
-scene during at=765
+scene during at=785
 Pip (worried): Another one!
 Isa: Same thing! Straight at it!
 
