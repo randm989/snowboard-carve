@@ -1,5 +1,6 @@
 // The map of the open mountain and starting from it. Run from the repository root.
 #include "../core/GameUi.h"
+#include "../core/LevelFile.h"
 #include <cstdio>
 using namespace board;
 
@@ -112,6 +113,21 @@ int main() {
     tap(title, ui::Down);
     ui::Commands c = tap(title, ui::Cross);
     CHECK(c.course == number && title.drop() && title.drop()->name == m.drops()[runs].name, "a start picked there begins a ride on the mountain, at %s", title.drop() ? title.drop()->name.c_str() : "none");
+
+    // Runs that are only their structure so far have a part of the list for themselves, beside the player's own.
+    LevelFile::give("plain", "{\"format\": 1, \"name\": \"Plain\", \"length\": 400, \"whitebox\": true}");
+    LevelFile::give("mine", "{\"format\": 1, \"name\": \"Mine\", \"length\": 400}");
+    ui::GameUi both;
+    both.load("met=1\n");
+    for (int i = 0; i < 60; ++i) tap(both, 0);
+    for (int i = 0; i < 9 && both.choosing() != "Trail map"; ++i) tap(both, ui::Down);
+    tap(both, ui::Cross); tap(both, ui::Left);
+    CHECK(both.choosing() == "Mine", "the player's own are the last part: %s", both.choosing().c_str());
+    tap(both, ui::Left);
+    CHECK(both.choosing() == "Plain", "and the whiteboxes come before them: %s", both.choosing().c_str());
+    tap(both, ui::Cross);
+    CHECK(both.loading() == firstOwn + 1, "one can be ridden from there");  // its painting goes up first
+    ownLevels().clear();
 
     ui::GameUi old;
     old.load("met=1\ncourse=25\n");  // no level has that number
