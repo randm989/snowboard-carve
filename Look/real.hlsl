@@ -287,7 +287,8 @@ float3 GemMotes(float3 result, float3 view, float3 across, float4 gem, float3 ey
 		float2 cell = floor(at);
 		float4 luck = GemLuck(cell);
 		float2 from = at - cell - 0.5 - 0.6 * (luck.xy - 0.5);
-		float size = 0.05 + 0.07 * luck.z, d = length(from) / size, beat = 0.55 + 0.45 * sin(seconds * (3.0 + 5.0 * luck.z) + luck.w * 6.2831853);
+		float size = (0.05 + 0.07 * luck.z) * saturate(0.25 + away * 0.2), // no big blobs in front of a close camera
+			d = length(from) / size, beat = 0.55 + 0.45 * sin(seconds * (3.0 + 5.0 * luck.z) + luck.w * 6.2831853);
 		float there = step(0.62, luck.w) * saturate(strength * 1.6) * beat;
 		result = lerp(result, float3(0.16, 0.50, 1.0), there * 0.75 * exp(-d * d * 0.55));
 		result = lerp(result, float3(0.85, 0.98, 1.0), there * smoothstep(0.75, 0.3, d));
