@@ -13,10 +13,10 @@ inline Layout longWay() {
     l.length = 3400;
     l.wild = {14, 0.8, 0.7, 15.8, true, 0.9};
     l.side = 65;
-    // Never one slope for long: it leans in, lets go, and leans in again. The steepest parts are where jumps land.
-    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {545, 13}, {590, 13}, {690, 11}, {790, 14}, {900, 10}, {1000, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
-               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1440, 9}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
-               {2220, 6.5}, {2330, 10.5}, {2440, 11}, {2540, 11.5}, {2650, 9.5}, {2760, 11}, {2870, 7.5}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 9.5}, {3290, 8}, {3400, 5}};
+    // Never one slope for long: it leans in, lets go, and leans in again. It is steep above each place where a way parts and not at it, so that a rider looks down on both. The steepest parts are where jumps land.
+    l.pitch = {{0, 6}, {70, 8.5}, {170, 6.5}, {290, 7.5}, {380, 7.5}, {460, 10}, {545, 13}, {590, 13}, {690, 11}, {790, 14}, {900, 9}, {950, 12}, {978, 12}, {1005, 7}, {1110, 8.5}, {1160, 10.5}, {1176, 10.5}, {1183, 17}, {1190, 17}, {1210, 7},
+               {1268, 7}, {1278, 10.5}, {1291, 10.5}, {1298, 17}, {1305, 17}, {1324, 7}, {1370, 8}, {1392, 14}, {1420, 14}, {1448, 7}, {1540, 7.5}, {1602, 12.9}, {1626.8, 12.9}, {1627.6, 4.5}, {1630.2, 4.5}, {1633, 25}, {1645, 25}, {1690, 8}, {1702, 11}, {1722, 11}, {1748, 6}, {1800, 6.5}, {1900, 7.5}, {2000, 6.5}, {2110, 7.5},
+               {2220, 6.5}, {2295, 7}, {2325, 15}, {2352, 15}, {2382, 7.5}, {2440, 11}, {2540, 11.5}, {2650, 9.5}, {2760, 9}, {2790, 15}, {2820, 15}, {2850, 7.5}, {2870, 7.5}, {2985, 10.5}, {3001, 10.5}, {3008, 20}, {3030, 20}, {3054, 7}, {3180, 9.5}, {3290, 8}, {3400, 5}};
     // Where the run lies in the valley, and the turns on top of that. Each is a little longer or shorter than the last.
     const Curve valley{{0, 0}, {200, 2}, {430, 32}, {900, 32}, {1060, -26}, {1430, -26}, {1580, 12}, {1700, 12}, {1830, -4}, {2280, -4}, {2440, 26}, {2820, 26}, {2960, 16}, {3090, 14}, {3230, 0}, {3400, 0}};
     std::vector<Curve::Key> turns{{0, 0}};
@@ -115,19 +115,25 @@ inline Layout longWay() {
             l.sights.push_back({Sight::Elk, at, side * (l.half(at) + 6 + back + deep * (0.5 + 0.5 * std::sin(i * 2.4 + 1))), i % 4 ? 1.57 * side + 1.1 * std::sin(i * 3.1) : 3.14, 0.82 + 0.18 * std::fabs(std::sin(i * 1.7))});
         }
     };
+    // Cars on the old road, where it goes on past the run, and something at the mouth of the ways that would not be noticed.
+    for (auto [y, turn] : {std::pair{36.0, 1.5}, {47, 1.62}, {-44, -1.55}}) l.sights.push_back({Sight::Cab, 1629.5, y - l.line(1629.5), turn});
+    l.sights.push_back({Sight::Bent, 1872, l.ways[4].line(1872) - l.line(1872), 0.3, 1.9});
+    for (double s : {-1.0, 1.0}) l.sights.push_back({Sight::Lamp, 1058, l.ways[2].line(1058) + s * 10 - l.line(1058), s > 0 ? 0 : 3.14});
     herd(236, 236, 1, -1, 0);
     herd(1022, 1052, 3, -1, 5);
     herd(1822, 1880, 5, -1, 7);
     herd(3150, 3270, 26, 0, 9);
     l.wander({{0, 0}, {60, 0}, {190, 30}, {400, 30}, {470, -20}, {545, 40}, {800, 40}, {940, 0}, {1080, 50}, {1405, 50}, {1570, -30}, {1715, -30}, {1865, 30}, {2285, 30}, {2410, -35}, {2545, 20}, {2695, 20}, {2830, -40}, {2975, 10}, {3075, 10}, {3230, -40}, {3400, 42}});
+    for (const Way& w : std::vector<Way>(l.ways)) if (w.sign && !w.carved && w.x0 != 300) l.mouth(w);  // big firs where each one parts. The deep snow leaves too slowly for that
     l.tunnel(722, -8);
     l.tunnel(2722, 8);
     l.tunnel(3222, -8);
-    l.arch(Sight::Bent, 900, 0, 1.35);
-    l.arch(Sight::Arch, 1960, 0, 0.85);
-    l.arch(Sight::Bent, 2105, 0, 1.3);
+    l.arch(Sight::Bent, 900, 0, 2.2);
+    l.arch(Sight::Arch, 1960, 0, 1.15);
+    l.arch(Sight::Bent, 2105, 0, 2.1);
     for (double at : {480.0, 1240.0, 2300.0, 2980.0}) l.pitchOver(at);
     l.breakUp(50, l.length - 75, 66, 8, {});
+    l.bits.erase(std::remove_if(l.bits.begin(), l.bits.end(), [](const Bit& b) { return std::fabs(b.x - 1900) < 2 || std::fabs(b.x - 928) < 2; }), l.bits.end());  // one held whoever had nearly stopped, the other lay just where the run bends
     for (Bit& b : l.bits) if (b.kind == Bit::Beam && std::fabs(b.x - 1882) < 1) b.y -= 1.5;  // whoever stopped just above it slid straight into its end
     return l;
 }
