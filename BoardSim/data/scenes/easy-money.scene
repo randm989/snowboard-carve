@@ -1,30 +1,28 @@
-# The way home, the same day as Losing Walt. Every line is a placeholder until there is a script.
+# The way home, the same day as Losing Walt. The script of 2026-12-29.
 # The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
 # They are happy about it until the hill starts. Whatever is strange the player sees first, and `odd=` leaves it a moment of quiet.
-# While they ride nobody says a word about the light. They only work it out at the bottom, and decide nothing.
+# While they ride nobody says a word about the light. They put it together at the bottom, or begin to, when the talk stops.
 
 # Only written while the story still changes. Take the next line out and the recordings are heard again.
 voices off
 
 # On the way up, over the ride.
 scene during lesson=chair
-Rook (grin): So I made a call. We've got a buyer.
-Isa: You called somebody? From the lift line?
-Rook: I said I've got something blue. The guy says, how blue. I said, sir.
-Isa (happy): And? How much?
-Rook (grin): He got really quiet. That's how you know.
-Isa (happy): I'm getting a truck. Red. Heated seats.
-Rook: New boards for everybody. I said it, and I meant it.
-Pip (happy): Mine's a rental! I'd get to keep one?
-Bram: I could use a helmet that fits.
-Isa: Dream bigger, Bram.
-Bram (happy): Two helmets.
-Pip: Isn't Walt coming?
-Rook: Patrol grabbed him to help close up.
-Rook (grin): Got the whole front to ourselves.
-Bram (worried): So when do we tell him?
-Rook (grin): When he's sitting in my truck.
-Isa (annoyed): My truck.
+Rook (grin): He's in the lot already. White van. He sounded like a man with cash.
+Joey: Did you tell him it's pretty?
+Rook: I told him it's rare. Pretty costs extra.
+Isa: Bar down, Joey.
+Joey: It is down.
+Isa: Further.
+Bram: Did Walt say to wait for him? Or did he say... sorry, what did he say?
+Isa: He's helping them close. We've got one run.
+Rook (grin): One run, and we're rich. Bram! What are you getting?
+Bram: Boots. There's a hole in mine. I put a sock in it.
+Joey (happy): A trampoline.
+Isa (happy): My own lift. So nobody can shut it.
+Rook: What about you two? They're thinking. It's going to be expensive.
+Bram (worried): Somebody's going to miss it, though. Aren't they?
+Joey (happy): There's nobody under us. Look. It's all ours.
 
 scene before
 fade in over=0.8
@@ -32,148 +30,112 @@ shot on=Rook ahead=-3 side=0 around=160 up=12 away=11 fov=44 y=-0.05
 move over=7 around=140 away=8.5
 title Easy Money
 wait 4
+shot on=Joey around=165 up=2 away=3.6 y=0.05
+pose Joey is=whoops look=self
+Joey (happy): Nobody! There's nobody!
+shot on=Isa around=135 up=2 away=3.6 y=0.05
+pose Isa is=points look=self
+Isa: Joey in front, then Bram. You two in the middle. I'll go last.
+shot on=Bram around=165 up=2 away=3.6 y=0.05
+pose Bram is=clasps look=self
+Bram: It's getting dark pretty fast.
 shot on=Rook around=15 up=2 away=3.6 y=0.05
 pose Rook is=points look=rider
-Rook (grin): One long blue, all the way to the parking lot. Then we get paid.
-shot on=Isa around=-15 up=2 away=3.6 y=0.05
-pose Isa is=stands look=rider
-Isa (happy): Last one down rides in the back of the truck.
-shot on=Bram around=15 up=2 away=3.6 y=0.05
-pose Bram is=crossed look=Isa
-Bram: There isn't a truck yet.
-shot on=Rook around=15 up=2 away=3.6 y=0.05
-pose Rook is=points look=rider
-Rook: You two still have it? Good. Zip up. And nobody fall on it.
+Rook (grin): So let's not stand here. You two still have it? Zip up. Nobody fall on it.
 shot around=150 up=7 away=5 y=0.1
 move over=5 around=135 away=4.4
 pose Rook is=thumbs look=rider
-Rook (grin): Let's go get rich.
+Isa: Go.
 
 # On the way, by how far down they are.
 scene during at=80
-Isa (happy): Easy Street! Best name on the mountain!
-Rook (grin): It's a sign!
-Bram: It's literally a sign.
+Rook (grin): Smell that? That's money.
+Joey: It smells like snow.
 
 scene during at=205
-Pip: Is a truck a lot more than a snowboard?
-Isa: A little more, Pip.
+Isa: Bram, you can go faster than that.
+Bram: I know I can. I've decided not to.
 
 scene during at=430
-Rook: New boots, too. New everything.
-Bram: What about rent?
-Rook (grin): New rent.
+Joey: Rook, do you know what it is?
+Rook (grin): I know what it isn't. It isn't cheap.
 
 # The snow comes up under one of them, and lies flat again before anybody gets there.
 scene during odd=rook
-Isa (happy): Smooth, Rook!
-Rook (annoyed): The snow came up! It came up at me!
-Isa: That's called falling.
+Rook (annoyed): What the-
+Bram (worried): He didn't hit anything. There's nothing there.
 
 scene during odd=isa
-Rook (grin): That's called falling, Isa!
-Isa (annoyed): No. Nope. That was flat, and then it wasn't.
+Isa (annoyed): Hey!
+Rook: Okay, so it's not just me!
 
-scene during odd=pip
-Pip (worried): Something pushed me! From underneath!
-Bram (worried): Snow doesn't do that. That's not a thing snow does.
-Rook: Okay, so that's not normal.
-Isa (annoyed): None of that was normal. Everybody stay close.
+scene during odd=joey
+Joey (worried): It pushed me!
+Isa: Get up. Joey, get up.
 
 # The light comes on for the first time after this. Nobody says anything about it.
 scene during odd=trees
-Pip (worried): Trees can bend, right?
-Bram (worried): Not like that, Pip!
+Bram (worried): No. Trees don't. They don't.
+Isa: Eyes on the track!
 
 scene during odd=waves
-Rook (annoyed): This part's flat! It's always been flat!
-Isa: Bend your knees and keep going!
+Isa: Keep your speed! Ride over it!
+Joey (worried): I want to get off!
 
 scene during odd=under
-Pip (worried): Are we inside the hill?
-Isa: Don't stop! Find some daylight and ride at it!
-Bram (worried): I would like to be outside the hill!
+Rook: Is everybody here? Say something!
+Joey (worried): Something!
 
 scene during odd=out
-Rook: Is everybody out? Count!
-Bram (worried): Six! I've got six!
-Isa: Straight down. Nobody stops till the bottom.
+Isa: Keep going. Don't stop. Don't stop.
 
 # When the player goes down.
 scene during fell=1
-Isa: You okay? Is it okay?
+Isa: Up. You're fine. Up.
 
 scene during fell=3
-Rook (annoyed): Careful! That's a truck you're landing on!
+Rook (annoyed): Not on the jacket! Fall on the other side!
 
 scene during fell=5
-Pip: You can have my helmet. After Bram gets his two.
+Joey: Do you want to hold on to me?
 
 # Each time they've pulled over because the two are far behind.
 scene during waiting=1
-Isa: Hold up. Let them catch up.
+Isa: Everybody stop. Where are they?
 
 scene during waiting=2
-Rook: They've got the goods. We wait.
+Bram (worried): I don't like it when we're not all here.
 
-# Down, and all in one piece. They put it together a bit at a time, and then it comes on again.
+# Down, and all in one piece. They nearly have it when Joey stops listening.
 scene after live=yes
 fade in over=0.7
 shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
 pose Isa is=shades look=self
-pose Rook is=scratches look=self
+pose Rook is=laughs look=rider
 pose Bram is=clasps look=self
-pose Pip is=huddles look=self
+pose Joey is=huddles look=self
 wait in
 wait 2.2
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+Rook (grin): Everybody got everything? Arms? Legs?
 shot on=Isa around=8 up=2 away=3.4 y=0.05
 pose Isa is=shades look=self
-Isa: I've ridden this run since I was five. There's no cave under it.
-shot on=Rook around=8 up=2 away=3.4 y=0.05
-pose Rook is=shrugs look=Isa
-Rook: Old mine. This place is full of old mines.
-shot on=Isa around=8 up=2 away=3.4 y=0.05
-pose Isa is=crossed look=Rook
-Isa (annoyed): And the trees?
-shot on=Rook around=8 up=2 away=3.4 y=0.05
-pose Rook is=scratches look=self
-Rook: Wind.
-shot on=Pip around=-10 up=2 away=3.4 y=0.05
-pose Pip is=clasps look=rider
-Pip (worried): Your jacket lit up. Before the trees.
-shot on=rider around=112 up=5 away=4 fov=42 aim=1 y=0
-pose rider is=stands look=self
-wait 2
+Isa: He said right by the lift. Where's the van?
 shot on=Bram around=8 up=2 away=3.4 y=0.05
 pose Bram is=counts look=rider
-Bram: And before the bumps. And then it went dark again.
+Bram: Did anybody else see it light up? Before the bumps?
 shot on=Isa around=8 up=2 away=3.4 y=0.05
-pose Isa is=stands look=rider
-Isa: And before the hole.
+pose Isa is=stands look=Bram
+Isa: And before I went down. Right before.
 shot on=Rook around=8 up=2 away=3.4 y=0.05
-pose Rook is=holds-back look=Isa
-Rook (annoyed): So it lights up. Lots of things light up.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
-pose Bram is=holds-back look=Rook
-Bram (worried): Every time, Rook. It lights up, and then something happens. Every single time.
-# Nobody says a word for a moment.
-pose Pip is=peers look=rider
-pose Isa is=stands look=rider
-pose Bram is=holds-back look=rider
-pose Rook is=stands look=rider
-shot on=rider around=112 up=5 away=5 fov=42 aim=1 y=0
-move over=7 away=3 around=104
-wait 1.8
-act glow
-wait lit
-wait 2.4
-shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
-move over=6 away=7
-wait 1.6
-shot on=Pip around=-10 up=2 away=3.4 y=0.05
-Pip (worried): Nobody move.
-shot on=rider around=112 up=14 away=2.6 fov=40 aim=1.15 y=0
-move over=7 away=2 around=102
-wait 2.6
-fade black over=2.4
-wait 3
+pose Rook is=explains look=Bram
+Rook: Yeah, before mine too, it went blue, and then the whole-
+# The talk dies on Joey's face. It looks past all of them.
+shot on=Joey around=-10 up=2 away=3.4 y=0.05
+pose Joey is=stands look=self
+move over=6 away=2.4
+wait 5
+# To come, once a scene can move them (`act moved`): the cut back. No lift, dawn, the top of the next run. Five seconds, and then
+# Bram: That's the wrong side. The sun's on the wrong side. Isa: We were at the bottom. Joey: Hello? Hello! Where is everybody?
+fade black over=1.2
+wait 1.5
