@@ -920,7 +920,7 @@ private:
         Ground g;
         g.normal = n;
         g.point = at;
-        g.surface = surfaces::lying(models.surface(tri), std::fabs(n.z));
+        g.surface = surfaces::pressed(surfaces::lying(models.surface(tri), std::fabs(n.z)));
         g.bends = g.apart = true;
         g.down = hill.down; g.turns = hill.turns; g.curls = hill.curls;
         return g;

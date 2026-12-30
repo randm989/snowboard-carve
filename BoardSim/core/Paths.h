@@ -104,7 +104,7 @@ public:
     Surface surface(const Spot& on) const {
         const Path& p = lines_[size_t(on.path)].p;
         const double ice = p.ice(on.along);
-        return ice > 0 ? mix(p.snow, surfaces::metal, ice) : p.snow;
+        return surfaces::pressed(ice > 0 ? mix(p.snow, surfaces::metal, ice) : p.snow);
     }
     // Whether snow of the hill at this spot would stand in the open part of a path, and so was dug away.
     bool open(const Vec3& pos) const {
