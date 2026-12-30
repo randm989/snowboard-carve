@@ -236,7 +236,7 @@ inline Mission oneMore() {
     m.key = "one-more"; m.title = "Perfect Transitions"; m.kind = "Ride with the group"; m.rating = Rating::Black;
     m.who = "Isa, at the top";
     m.before = "Nobody's built a thing on this one. Wide, plain, straight down.";
-    m.goal = "Get down to the lift. Keep your speed and ride straight at whatever comes up.";
+    m.goal = "Get down to the lift. Keep your speed, ride up whatever rises, and go around the trees.";
     m.after = "That's the bottom. That's the lift.";
     m.lost = "Once more, from the top.";
     m.course = CourseId::OnceMore;
