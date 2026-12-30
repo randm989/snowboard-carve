@@ -2548,6 +2548,8 @@ private:
             const bool simple = control() == board::Helper::Beginner;
             rich(layout("To ride switch, " + (pad_ ? "hold " + twistKeys() + " to the side until you're sliding sideways, then roll it around to the bottom" : std::string("hold ") + (simple ? "[D]" : "[E]") + " until you're sliding sideways, add " + (simple ? "[S]" : "[K]") + ", then let go of " + (simple ? "[D]" : "[E]")), 19, w), c_.width / 2, 662, 19, ink, Align::Centre);
         }
+        if (control() != board::Helper::Beginner && trials().on[board::Trials::Whips])
+            rich(layout("To scrub speed in quick turns, " + (pad_ ? "roll " + twistKeys() + " over the top from side to side, and swap edges while the tail's up" : std::string("hold [I] and go back and forth between [Q] and [E], swapping edges while the tail's up")), 19, w), c_.width / 2, 696, 19, ink, Align::Centre);
         rich(layout("Your hands [" + handKey(false) + "] [" + handKey(true) + "]    Drag the low one in a carve, or grab the board in the air", 19, w), c_.width / 2, 628, 19, ink, Align::Centre);
     }
 

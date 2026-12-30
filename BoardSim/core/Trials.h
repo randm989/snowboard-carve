@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -37,12 +37,13 @@ struct Trials {
             {"push", "Push when you're stuck", "Out of speed on the flat? Push the left stick up, or hold W, and you skate along on your back foot.", "You stay put until you restart."},
             {"holds", "Roll into switch", "Right stick to the side holds a stop. Roll it on around to the bottom and the board follows into switch.", "On Expert, holding the right stick keeps the board spinning. Rolling it does nothing."},
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
+            {"whips", "Lift your back foot in quick turns", "Weight on your front foot, then roll the right stick over the top. Your back foot lifts and sets the tail down on the other side.", "The tail swings as hard as you flick the stick, and never leaves the snow."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,

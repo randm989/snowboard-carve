@@ -899,6 +899,16 @@ The moguls under the chairlift also turned out to lift the camera to a different
 - The far trees first stood in groups that changed over together. Unreal counts a group's distance from its edge, so cones and real trees were drawn on top of each other for hundreds of metres. Now each tree changes by itself.
 - The tool reported 9 frames a second on the big mountain. It had counted its own jumps from spot to spot as riding. The logs of real rides showed nothing of the kind.
 
+## Quick turns on the front foot (30 December)
+
+**What.** Braking with quick s-turns: weight on the front foot, lift the back one and set it down on the other side. Rolling the stick over the top now does that.
+
+**Why.** The tail had always swung faster with weight on the front foot, but the stick set how hard, so a flick threw the board all the way round.
+
+- Scripted hands doing that roll fell on the second turn nearly every time, whatever the timing. The new edge caught while the board was still coming through.
+- Now the stick only picks the side. The leg carries the tail there at its own speed, and an edge can't catch while its half of the board is in the air. No timer: the tail takes a moment to come down, and that is the time there is for changing edges.
+- The first version lost all its grip in the air and hardly braked. The front foot is still on the snow, so half the grip stays.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
