@@ -89,7 +89,7 @@ inline constexpr Level levels[] = {
     {CourseId::Gully, "gully", "The Gully", "Riding the banks", "A ravine with a half-frozen creek in it. Swing from bank to bank, and cross where the snow does.", levels_::gully, Rating::Blue, false, 1},
     {CourseId::BoarderCross, "boarder-cross", "Boarder Cross", "Timing", "A full boardercross track: rollers, big banked turns and jumps.", levels_::boarderCross, Rating::Blue, false, 2},
     {CourseId::HighWire, "high-wire", "High Wire", "Holding a line", "Easy turns along the top of a ridge. A cliff on the left, open mountain on the right, and two gaps to jump.", levels_::highWire, Rating::Blue},
-    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue},
+    {CourseId::TreeRun, "tree-run", "Tree Run", "Looking ahead", "A carved track, one board wide, weaving through the trees to a small kicker.", levels_::treeRun, Rating::Blue, false, 1},
     {CourseId::DeepWoods, "bottomless", "Bottomless", "Steep trees in deep snow", "A steep face, bottomless snow and tight trees. Rocks, a cliff band and pillows, and none of it groomed.", levels_::deepWoods, Rating::Black},
     {CourseId::Park, "park", "The Backyards", "Flat bases and landings", "Down through the neighbors' backyards. Boxes on the left, jumps on the right, and a wall to ride on each side below.", levels_::park, Rating::Park, false, 3},
     {CourseId::BigParkTwo, "big-park-two", "Big Park, Crossed", "Carving from jump to jump", "Contest day, crowd and all. Jumps to carve between, quarter pipes, spine jumps, rails, a hip and a pipe. The easy lane is on the left.", levels_::bigParkTwo, Rating::Park},
@@ -1123,9 +1123,9 @@ private:
         const double a = r.line(x - e), c = r.line(x + e), way = (c - a) / (2 * e), flat = 1 / std::sqrt(1 + way * way);
         const double off = (y - b) * flat, sharp = (c - 2 * b + a) / (e * e) * flat * flat * flat, left = r.kicker > 0 ? (r.kicker - x) / flat : 1e4;  // sharp is positive for a bend to the right
         const double slope = dig_.bank(sharp, 8) * (1 - dig_.kick(left)), out = sharp > 0 ? -off : off;
-        double floor = dig_.floorAt(left);
+        double floor = dig_.floorAt(left, r.kicker > 0 ? fallAt(r.kicker) : 0);
         double wide = dig_.widens(left);
-        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 19) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
+        for (const Piece& p : r.pieces) if (std::fabs(p.at - x) < 31) { floor += dig_.pieceAt(p, (p.at - x) / flat, fallAt(p.at)); wide += dig_.widens(p, (p.at - x) / flat); }
         d.height = dig_.across(out, slope, floor, wide);
         d.hold = share * dig_.hold(out);
         d.near = std::max(0.0, 1 - std::fabs(off) / dig_.reach);

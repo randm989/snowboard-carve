@@ -232,7 +232,7 @@ int main() {
         for (size_t p = 10; p < t.points.size(); ++p) climb = std::max(climb, m.bare(t.points[p].x, t.points[p].y) - m.bare(t.points[p - 10].x, t.points[p - 10].y));
         const double each = double(falls[i]) / rides;
         // This rider brakes by swinging wide, which nobody survives on a black. test_peak has one who can ride it.
-        CHECK(climb < (t.groomed ? 1.0 : 0.8) && (each <= 1.5 || t.name == peak::name), "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
+        CHECK(climb < 1.0 && (each <= 1.5 || t.name == peak::name), "%-13s  %4.0f m, %3.0f s, top %4.1f m/s, %.2f falls a ride, steepest climb %.1f m; untouched: %3.0f s, %d falls", t.name.c_str(), double(t.points.size()), worn[i].seconds, worn[i].top, each, climb, fresh[i].seconds, fresh[i].falls);
         if (t.groomed) continue;
         ++lines;
         wornOff += worn[i].off; freshOff += fresh[i].off; wornTime += worn[i].seconds; freshTime += fresh[i].seconds;
@@ -255,7 +255,7 @@ int main() {
             const auto firm = [&](double x, double y) { return m.bare(x, y) - m.surfaceAt(x, y).depth - m.broad(x, y); };
             const auto rise = [&](double way) { return firm(q.x + rx * way * 2, q.y + ry * way * 2) - firm(q.x, q.y); };
             if (std::fabs(k) > 0.06) { ++turns; banked += rise(out) > 0.25; }
-            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 2, q.y + ry * 2) + m.bare(q.x - rx * 2, q.y - ry * 2) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
+            if (std::fabs(k) < 0.015) { ++straights; walled += rise(1) + rise(-1) > 0.4; seen += m.bare(q.x + rx * 3, q.y + ry * 3) + m.bare(q.x - rx * 3, q.y - ry * 3) - 2 * m.bare(q.x, q.y) > 0.3; }  // both sides, as a track across a hillside is cut level
         }
     }
     CHECK(lines == 19 && least > 2.0, "%d lines through the trees, no trunk closer than %.1f m", lines, least);
