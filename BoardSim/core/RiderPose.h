@@ -2193,12 +2193,14 @@ private:
             const Quat round = about({0, 0, 1}, -toed[i]);  // the hips have turned with a foot that pushes, and not with those of a held pose
             knees[i] = step_.out > 0 ? round * (boardTurn * Vec3{which * 0.35, 1, 0.25}) + hipsTurn * Vec3{0, 0.6, 0} : round * knees[i];
         }
-        const auto boot = [&](Bone foot) {
+        // On one's knees the boot lies back further than an ankle in it would go, and the leg takes no notice of that.
+        static constexpr double boots = 1.35;
+        const auto boot = [&](Bone foot, double most) {
             const size_t at = foot == FootR;
-            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : heeled[at] != 0 ? about({1, 0, 0}, -heeled[at]) : Quat{};
+            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : heeled[at] != 0 ? about({1, 0, 0}, -std::min(heeled[at], most)) : Quat{};
             return BonePose{ankle(foot), about({0, 0, 1}, -toed[at]) * boardTurn * seat(foot, f.flex, face).turn * up};
         };
-        const std::array<BonePose, 2> feet = {{boot(FootL), boot(FootR)}};
+        std::array<BonePose, 2> feet = {{boot(FootL, boots), boot(FootR, boots)}};
         // Starting from most of the last frame's answer keeps it from changing its mind between two ways out.
         const Vec3 asked = f.hips;
         const Quat askedTurn = hipsTurn;
@@ -2220,6 +2222,7 @@ private:
             }
         }
         eased_ = {f.hips - asked, hipsTurn * askedTurn.inverse()};
+        feet = {{boot(FootL, pi), boot(FootR, pi)}};
 
         put(Root, {}, {});
         put(Board, f.board + boardTurn * bones[Board].rest, boardTurn);
