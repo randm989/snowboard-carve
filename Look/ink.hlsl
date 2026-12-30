@@ -155,13 +155,6 @@ float3 Ink(TEX, float2 uv, float2 pixel, float seconds, float3 dir, float3 toSun
 	result = lerp(result, lerp(worn, black, outline * 0.6), dyed);
 	result = lerp(result, lerp(rust, black, outline * 0.6), red);
 
-	// Blue ice (Glaze in snow.hlsl) is the one pale, cold colour in the picture: a glass green blue, far from the stone's.
-	float cold = smoothstep(0.17, 0.30, 1.0 - c.r / max(c.b, 0.001)) * smoothstep(0.52, 0.42, 1.0 - c.r / max(c.b, 0.001)) * smoothstep(0.84, 0.90, c.g / max(c.b, 0.001)) * smoothstep(0.02, 0.06, c.b);
-	float deep_ = smoothstep(0.85, 0.20, light + 0.12 * (blot - 0.5));
-	float3 glass = lerp(lerp(float3(0.93, 0.97, 0.95), float3(0.55, 0.77, 0.79), smoothstep(0.0, 0.45, deep_)), float3(0.14, 0.36, 0.43), smoothstep(0.45, 1.0, deep_));
-	glass *= lerp(float3(1.0, 1.0, 1.0), float3(0.57, 0.60, 0.67), night);
-	result = lerp(result, lerp(glass, black, 0.8 * outline), cold * (sky ? 0.0 : lerp(0.35, 1.0, haze)));
-
 	// Christmas lights (bulbs.hlsl) are brighter than any cloth or paint, so they stay clear and light, with no ink over them.
 	float bulb = smoothstep(0.76, 0.88, strong) * smoothstep(0.62, 0.74, 1.0 - weak / max(strong, 0.01));
 	return lerp(result, lerp(sqrt(max(c, 0.0) / max(strong, 0.01)), float3(1.0, 0.95, 0.85), 0.24), bulb);

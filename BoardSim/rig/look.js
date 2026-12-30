@@ -171,7 +171,6 @@ export class Look {
           float tone = InShade(value, open, high) * min(1.0, lit), lamp = max(Lamplight(vXY, lamps[0]), max(Lamplight(vXY, lamps[1]), Lamplight(vXY, lamps[2])));
           tone *= 1.0 - WornInk(0.0, vWorn, vXY, tone);
           outgoingLight = (tone + max(0.0, value * 1.18 - tone) * lamp) * LampTint(lamp);
-          if (iceLook > 1.5 && iceLook < 2.5) outgoingLight *= mix(vec3(1.0), vec3(0.64, 0.93, 1.0), Glazed);
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'snow' + fine;

@@ -79,7 +79,7 @@ float Dragged(TEX, float2 xy, float2 across, float cover, float2 dx, float2 dy)
 	return paint;
 }
 
-// How ice is drawn: 0 a grey sheen, 1 black ice, 2 blue ice, 3 a mirror. Eye: from the ground here to the camera, in metres, x down the
+// How ice is drawn: 0 a grey sheen, 1 black ice, 2 black ice that shines, 3 a mirror. Eye: from the ground here to the camera, in metres, x down the
 // hill. Both are set before SnowValue is called. Glazed: how much of what it returned is bare ice, 0 to 1.
 float IceLook, Glazed;
 float3 Eye;
@@ -121,6 +121,9 @@ float Glaze(TEX, float value, float2 xy, float3 up, float ice, float3 toSun, flo
 	crack = max(crack, 0.7 * broken * smoothstep(0.008 + pixel, 0.002, small) * smoothstep(16.0, 7.0, away));
 	float dust = smoothstep(0.62, 0.80, WASH(float2(xy.y * 0.25, xy.x * 0.06)).g); // snow the wind has left in streaks
 	float sheet = value;
+	// Ice outdoors is not glass: it is bumpy, scuffed and cloudy. The bumps lie on the ground and push what is mirrored about, and where it is cloudy little is.
+	float bumps = (WASH(xy * 0.55).r - 0.5) + 0.7 * (WASH(xy * float2(1.1, 1.7) + 0.3).r - 0.5), scuffs = WASH(xy * 2.3).b - 0.5;
+	float cloudy = smoothstep(0.42, 0.66, 0.7 * WASH(xy * 0.16 + 0.55).r + 0.3 * WASH(float2(xy.y * 0.5, xy.x * 0.11)).g);
 	if (IceLook < 1.5)
 	{
 		// Clear ice over dark water.
@@ -131,22 +134,33 @@ float Glaze(TEX, float value, float2 xy, float3 up, float ice, float3 toSun, flo
 	}
 	else if (IceLook < 2.5)
 	{
-		// Old ice, blue all through: Ink gives it its colour. Deep in the middle of a plate, pale at the cracks and the edge.
-		sheet = 0.60 - 0.22 * smoothstep(0.0, 0.8, plates) * smoothstep(0.35, 0.65, blot);
-		sheet = lerp(sheet, 0.80, 0.35 * dust);
-		sheet = lerp(sheet, 0.97, max(crack, 0.0));
-		sheet = lerp(sheet, 0.12, smoothstep(0.55, 1.0, rim) * 0.8);
+		// Black ice that shines: clear and dark, with the bright sky standing in it as tall white streaks. They hang straight up and down in the
+		// picture, which neither rock nor bare ground does.
+		float3 seen = normalize(-Eye), back = seen - 2.0 * dot(seen, up) * up;
+		float turn = atan2(back.y, back.x);
+		float streak = WASH(float2((turn + 0.05 * bumps) * 1.3, 0.31)).r;
+		// Snow is as pale as the shine, so among snow, and far off, there is less of it: there the dark is what says ice.
+		float less = max(smoothstep(0.70, 0.40, ice), smoothstep(12.0, 30.0, away));
+		float gleam = smoothstep(0.50, 0.64, streak - 0.07 * less + 0.07 * bumps + 0.07 * scuffs);
+		gleam = max(gleam, 0.8 * smoothstep(0.93, 1.0, dot(normalize(back.xy), normalize(toSun.xy)) + 0.02 * bumps));
+		gleam *= (0.92 - 0.35 * cloudy) * (1.0 - 0.45 * less);
+		sheet = 0.06 + 0.07 * smoothstep(0.45, 0.7, blot);
+		sheet = lerp(sheet, 0.95, 0.8 * crack);
+		sheet = lerp(sheet, 0.95, gleam);
+		sheet = lerp(sheet, 0.50 + 0.25 * scuffs, 0.15 * cloudy * (1.0 - gleam));
+		sheet = lerp(sheet, 0.98, smoothstep(0.35, 0.85, rim) * 0.85);
 	}
 	else
 	{
 		// A polished sheet. What it mirrors hangs down in it toward the eye, straight up and down in the picture, while everything on snow runs along the hill.
 		float3 seen = normalize(-Eye), back = seen - 2.0 * dot(seen, up) * up;
-		float turn = atan2(back.y, back.x), high_ = back.z / max(length(back.xy), 0.001);
-		float woods = 0.10 + 0.34 * smoothstep(0.35, 0.70, WASH(float2(turn * 1.1, 0.31)).r) + 0.35 * (WASH(float2(turn * 6.0, 0.77)).r - 0.5);
-		float mirrored = smoothstep(woods + 0.10, woods - 0.10, high_ + 0.10 * (WASH(float2(turn * 9.0, high_ * 0.4)).b - 0.5));
-		sheet = lerp(1.0, 0.13, mirrored * (0.75 + 0.25 * blot));
+		float turn = atan2(back.y, back.x) + 0.05 * bumps, high_ = back.z / max(length(back.xy), 0.001) + 0.10 * bumps + 0.05 * scuffs;
+		float woods = 0.16 + 0.44 * smoothstep(0.35, 0.70, WASH(float2(turn * 1.1, 0.31)).r);
+		float mirrored = smoothstep(woods + 0.20, woods - 0.06, high_);
+		sheet = lerp(0.93 + 0.10 * scuffs, 0.13, mirrored * (1.0 - 0.30 * cloudy));
+		sheet = lerp(sheet, 0.70 + 0.20 * scuffs, 0.25 * cloudy);
 		float2 sun = normalize(toSun.xy);
-		float glare = smoothstep(0.90, 0.995, dot(normalize(back.xy), sun));
+		float glare = 0.7 * smoothstep(0.93, 1.0, dot(normalize(back.xy), sun) + 0.02 * bumps);
 		sheet = lerp(sheet, 1.0, glare);
 		sheet = lerp(sheet, sheet > 0.6 ? 0.55 : 0.75, crack * 0.4);
 		sheet = lerp(sheet, 0.10, smoothstep(0.55, 1.0, rim)); // a pen line round it
