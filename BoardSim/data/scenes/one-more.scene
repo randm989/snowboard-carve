@@ -1,0 +1,124 @@
+# Straight on from Easy Money, at dawn. The script of 2026-12-29.
+# The two riders have no names and never talk. For the camera the second one is Partner, and that word is never shown.
+# The snow helps them for the first time. Joey likes it, Isa tries it out, and Bram can't stand that she does.
+
+# Only written while the story still changes. Take the next line out and the recordings are heard again.
+voices off
+
+scene before
+fade in over=0.8
+shot on=rider ahead=16 side=0 around=0 up=16 away=15 fov=46 y=-0.05
+move over=8 away=11 up=13
+title Perfect Transitions
+pose Rook is=hand look=self
+pose Isa is=shades look=self
+pose Bram is=clasps look=self
+pose Joey is=huddles look=self
+wait 4.4
+shot on=Joey around=15 up=2 away=3.6 y=0.05
+Joey (worried): I'm scared. Is anybody else scared?
+shot on=Rook around=-15 up=2 away=3.6 y=0.05
+Rook: He'll wait. For this he'll wait. I'd wait.
+shot on=Isa around=15 up=2 away=3.6 y=0.05
+pose Isa is=points look=Rook
+Isa: Phone away. There's one way down, so we take it.
+pose Isa is=counts look=rider
+Isa: Joey first, then Bram. You two, Rook, me. Count off.
+shot on=Bram around=15 up=2 away=3.6 y=0.05
+pose Bram is=counts look=self
+Bram (worried): Six. Six of us. Sorry. I'll stop.
+shot around=150 up=7 away=5 y=0.1
+move over=5 around=135 away=4.4
+pose Joey is=peers look=self
+Joey: Why aren't there any tracks? Doesn't anybody ride here?
+
+# On the way. The words are what the hill has just done.
+scene during at=70
+Bram (worried): Is that a hole? That's... all the way across.
+Isa: I see it. Keep going.
+
+scene during odd=light
+Joey (worried): It's on again.
+Isa: Knees bent. Everybody. Here it comes.
+
+scene during odd=rises
+Isa: Ride up it!
+Bram (worried): Who built that?
+
+scene during odd=hole
+Bram (worried): That wasn't there! That was not there!
+Rook: Don't complain!
+
+scene during odd=joey
+Joey (happy): Did you see? I landed it! Me!
+
+scene during odd=tests
+Isa: I want to see something.
+Rook (annoyed): Isa, that's the hole. Isa!
+Bram (worried): You aimed for it!
+Isa (happy): And it came up!
+
+scene during odd=last
+Rook: That was late. That was way too late.
+
+scene during odd=end
+Joey (happy): Can I say that was fun?
+Rook: No.
+
+# When the player goes down.
+scene during fell=1
+Isa: Up. More speed.
+
+scene during fell=3
+Bram (worried): It'll come up. It came up before. Sorry. Go.
+
+scene during waiting=1
+Isa: Two missing. Everybody stop.
+
+# Down, and they are laughing. It stops with Bram's hand in the air.
+scene after live=yes
+fade in over=0.7
+shot on=rider around=168 up=8 away=8 fov=48 side=1.5 y=-0.05
+pose Joey is=whoops look=Isa
+pose Isa is=laughs look=Joey
+pose Rook is=laughs look=Bram
+pose Bram is=laughs look=Rook
+wait in
+wait 2
+shot on=Joey around=-10 up=2 away=3.4 y=0.05
+Joey (happy): Again! No. Not again. But again!
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=explains look=Rook
+Bram (happy): And the last one, it came up so late, I really thought we were-
+pose Bram is=hand look=self
+wait 1.4
+# A hard cut. Noon, the top of the narrow road, and the hill they just rode isn't there.
+act moved
+pose Rook is=despairs look=self
+pose Isa is=stands look=self
+pose Joey is=huddles look=self
+pose Bram is=clasps look=self
+shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
+wait 3
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+Rook (annoyed): No. No! We did it! We got down!
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=stands look=Rook
+Isa: Rook.
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+pose Rook is=points look=self
+Rook: So we go faster. That's all. He's down there. We go faster.
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+pose Bram is=holds-back look=Isa
+Bram (worried): Why did it catch us?
+shot on=Rook around=8 up=2 away=3.4 y=0.05
+Rook (annoyed): Who cares? It caught us!
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+Isa (happy): I went for the worst one there was, and it still came.
+shot on=Bram around=8 up=2 away=3.4 y=0.05
+Bram (worried): You're smiling.
+shot on=Isa around=8 up=2 away=3.4 y=0.05
+pose Isa is=stands look=self
+wait 3
+fade black over=1.6
+wait 1.6

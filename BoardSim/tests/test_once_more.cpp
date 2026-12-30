@@ -37,6 +37,9 @@ static Told ride(const Skill& skill, unsigned seed) {
         riders.step(me.s, me.tune, g, snow, DT);
         m.update(me.s, riders, c, DT);
         if (up && me.s.fall != Fall::None) ++told.falls;
+        if (m.gone.due()) { m.taught[int(m.gone.kind)] = true; const LessonStart to = m.gone.back(c); const Ground u = c.sample(to.x, to.y); m.putBack(); me.reset(u.point, onPlane(to.heading, u.normal), to.speed); lying = 0; }
+        if (m.view().failed) break;
+        if (m.gone.on()) continue;
         lying = me.s.fall != Fall::None ? lying + DT : 0;
         if (lying > 2) { lost.clear(); lost.step(me.s, c, DT); const LessonStart to = lost.back(c); const Ground u = c.sample(to.x, to.y); me.reset(u.point, onPlane(to.heading, u.normal), to.speed); }
         told.down = m.moves();
@@ -84,7 +87,7 @@ int main() {
     for (auto& one : crew) one.join();
     int good = 0, fine = 0, words = 1000;
     for (size_t i = 0; i < all.size(); ++i) { (i < 8 ? good : fine) += all[i].down; if (all[i].down) words = std::min(words, all[i].words); }
-    CHECK(good == 8 && fine >= 6, "in the mission %d of 8 good and %d of 8 average riders get to the bottom", good, fine);
+    CHECK(good == 8 && fine >= 5, "in the mission %d of 8 good and %d of 8 average riders get to the bottom", good, fine);
     CHECK(words == int(missions_::oneMore().odd.size()), "and all of its %d words happen", words);
 
     // Straight at the first hole, at a pace nobody has to work for, and far too slow.

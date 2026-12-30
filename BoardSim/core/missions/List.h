@@ -220,7 +220,7 @@ inline Mission easyMoney() {
 // one, and before long there are holes that nobody would get over without. Whoever doesn't make it starts over.
 inline Mission oneMore() {
     Mission m;
-    m.key = "one-more"; m.title = "One More Run"; m.kind = "Ride with the group"; m.rating = Rating::Black;
+    m.key = "one-more"; m.title = "Perfect Transitions"; m.kind = "Ride with the group"; m.rating = Rating::Black;
     m.who = "Isa, at the top";
     m.before = "Nobody's built a thing on this one. Wide, plain, straight down.";
     m.goal = "Get down to the lift. Keep your speed and ride straight at whatever comes up.";
@@ -234,7 +234,7 @@ inline Mission oneMore() {
     m.omens.glows = true;
     m.odd = {"light", "rises", "hole", "joey", "tests", "last", "end"};
     m.omens.marks = {372, 770, 945, 1150, 1445, 1815};
-    m.cues = {"in"};
+    m.acts = {"moved"}; m.cues = {"in"};
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},
