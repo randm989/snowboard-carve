@@ -15,7 +15,7 @@ inline Layout impossible() {
 
     // Nobody has to leave the ground: under the ribbon through the woods, and beside the loop.
     l.ways.push_back({"solid-ground", "Solid Ground", "Snow with a hill under it. Boring, but it won't let go of you.", 20, 312, {{20, -8}, {45, -14}, {100, -22}, {150, -16}, {200, -26}, {250, -17}, {312, -8}}, {{20, 5}, {45, 7}, {290, 6}, {312, 8}}});
-    l.ways.push_back({"right-side-up", "Right Side Up", "Past the loop. Still steep, still walls, no ceiling.", 405, 850, {{405, -13}, {440, -21}, {470, -23}, {552, -23}, {575, -25.4}, {597, -34.7}, {609, -37.3}, {631, -31.7}, {653, -22.8}, {665, -22.9}, {687, -31.6}, {710, -35.4}, {741, -31.5}, {850, -31}}, {{405, 7}, {850, 7}}});
+    l.ways.push_back({"right-side-up", "Right Side Up", "Past the loop. Still steep, still walls, no ceiling.", 405, 850, {{405, -22}, {440, -26}, {470, -23}, {552, -23}, {575, -25.4}, {597, -34.7}, {609, -37.3}, {631, -31.7}, {653, -22.8}, {665, -22.9}, {687, -31.6}, {710, -35.4}, {741, -31.5}, {850, -31}}, {{405, 16}, {440, 13}, {475, 8}, {850, 7}}});  // wide where people come in from the open snow, or they meet the trees beside it
     for (double x : {452.0, 466.0, 480.0, 494.0, 508.0, 522.0}) for (double side : {-6.5, 6.5}) l.poles.push_back({x, -23 + side});  // or nobody sees the way past the loop
     for (double lip : {128.0, 224.0}) l.flowJump(lip, lip < 200 ? -18.6 : -21.5, 7, {5, 0.7, 0.3, 0.3, 2});
 
@@ -88,7 +88,7 @@ inline Layout impossible() {
     // A long plunge for speed, then a loop worked out for someone at its foot at 135 km/h: it presses hard where they are
     // fast and about half as hard over the top, which leaves the snow there room for the length of a board. A circle would
     // drop them.
-    loop.pitch = Curve::through({{0, 34}, {8, 41}, {22, 42}, {82, 42}, {84, 41.6}, {86, 40.8}, {88.1, 39.2}, {90.1, 36.8}, {92.2, 33.5}, {94.2, 29.3}, {96.2, 24.5}, {98.2, 19.3}, {100.2, 14}, {102.2, 8.7}, {104.2, 3.3}, {106.2, -2.3}, {108.2, -8}, {110.2, -14}, {112.2, -20.2}, {114.2, -26.6}, {116.2, -33.7}, {118.3, -41.1}, {120.3, -49.2}, {122.3, -58}, {124.4, -67.7}, {126.4, -78.5}, {128.5, -90.9}, {130.5, -105.3}, {132.6, -122.3}, {134.6, -142.5}, {136.7, -166.1}, {138.7, -192}, {140.8, -217.9}, {142.8, -241.8}, {144.9, -262.9}, {146.9, -281.6}, {149, -298.3}, {151, -311.7}, {153.1, -322}, {155.1, -330}, {157.2, -336.1}, {159.2, -340.6}, {161.3, -344}, {163.3, -346.4}, {165.4, -348.1}, {167.4, -349.1}, {169.9, -350}, {216.9, -350}, {246.9, -350.8}, {414.9, -350}, {434.9, -349}});
+    loop.pitch = Curve::through({{0, 34}, {8, 41}, {22, 42}, {82, 42}, {84, 41.6}, {86, 40.8}, {88.1, 39.2}, {90.1, 36.8}, {92.2, 33.5}, {94.2, 29.3}, {96.2, 24.5}, {98.2, 19.3}, {100.2, 14}, {102.2, 8.7}, {104.2, 3.3}, {106.2, -2.3}, {108.2, -8}, {110.2, -14}, {112.2, -20.2}, {114.2, -26.6}, {116.2, -33.7}, {118.3, -41.1}, {120.3, -49.2}, {122.3, -58}, {124.4, -67.7}, {126.4, -78.5}, {128.5, -90.9}, {130.5, -105.3}, {132.6, -122.3}, {134.6, -142.5}, {136.7, -166.1}, {138.7, -192}, {140.8, -217.9}, {142.8, -241.8}, {144.9, -262.9}, {146.9, -281.6}, {149, -298.3}, {151, -311.7}, {153.1, -322}, {155.1, -330}, {157.2, -336.1}, {159.2, -340.6}, {161.3, -344}, {163.3, -346.4}, {165.4, -348.1}, {167.4, -349.1}, {169.9, -350}, {216.9, -350}, {246.9, -350.8}, {288, -350}, {300, -344.5}, {313, -355.5}, {326, -344.5}, {339, -355.5}, {352, -344.5}, {365, -355.5}, {378, -344.5}, {392, -352}, {404, -350}, {414.9, -350}, {434.9, -349}});
     loop.turn = Curve::through({{0, 0}, {179.9, 0}, {204.9, 30}, {244.9, -30}, {274.9, 0}, {289.9, 0}, {297.9, 0.6}, {305.9, 3.7}, {313.9, 9.7}, {321.9, 16.1}, {329.9, 19.7}, {337.9, 18.9}, {345.9, 14.1}, {353.9, 7.4}, {361.9, 2.5}, {369.9, 1.5}, {377.9, 5}, {385.9, 11.4}, {393.9, 17.4}, {401.9, 20.7}, {409.9, 21.3}, {409.9, 21.3}});
     loop.loopFrom = 100.4; loop.loopTo = 177.4;
     loop.gateIn = 120.4; loop.gateOut = 157.4;
@@ -98,11 +98,17 @@ inline Layout impossible() {
     loop.left = loop.right = {{0, 0}, {25, 30}, {82, 30}, {98, 0}, {165.9, 0}, {181.9, 180}, {214.9, 180}, {229.9, 88}, {269.9, 88}, {289.9, 35}, {419.9, 35}, {434.9, 0}};
     l.paths = {air, bends, tunnel, loop, beam, wall, swing};  // the first four are one way down, which PathRider takes
 
+    // Things that forgot to fall. All beside the ways, or far enough over them.
+    l.sights = {{Sight::Cottage, 146, 30, 0.7, 1, 11, 0.12}, {Sight::Snowman, 64, -9, 0.4, 1, 9, 0.3}, {Sight::Sled, 98, -12, 1.9, 2, 12, 0.5}, {Sight::Snowman, 152, -14, -0.8, 1.2, 8, -0.4}, {Sight::Cab, 232, 24, 0.9, 1, 7, 0.35},
+                {Sight::Snowman, 246, -17, -0.5, 1, 6, 0.5}, {Sight::Lamp, 262, -11, 0, 1, 5, -0.35}, {Sight::Cab, 346, 27, -0.6, 1, 6, -0.5}, {Sight::Cottage, 392, 30, 1.9, 1, 8, -0.25}, {Sight::Cab, 548, 7, 0.5, 1, 17, 2.7},
+                {Sight::House, 628, 26, 1.7, 1, 12, 0.2}, {Sight::Snowman, 676, 11, 1.2, 1.2, 7, 2.9}, {Sight::Sled, 712, -16, 0.3, 2, 6, 0.6}, {Sight::Lamp, 742, 18, 0.5, 1, 6, 0.5}, {Sight::Cottage, 790, -24, -1.6, 1, 9, 0.3}};
+
     l.sections = {{0, "Into the air", "Take the ribbon and see what holds. Or stay on the hill, on the left."},
                   {150, "It ends", "It breaks off up ahead. Land right for the big walls, left for the beam."},
                   {300, "Under or around", "The tunnel on the right leads to the loop. The walls on the left go around it."},
                   {440, "Over yourself", "Point it straight, let it run, and stay off your edges. Or keep left, past the loop.", "Point it straight and let it run. Or keep left, past the loop."},
-                  {602, "Up the walls", "Ride up the side. There's no top."}};
+                  {602, "Up the walls", "Ride up the side. There's no top."},
+                  {672, "Unrolled", "It's rolling now. Push off the back of each one."}};
     return l;
 }
 

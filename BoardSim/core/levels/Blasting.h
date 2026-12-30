@@ -2,6 +2,7 @@
 // three ways through it, then the road itself is blown out in front of the rider, twice, and there is a detour. The last charge blows a hole in a wall of snow. Behind it a tunnel goes down under the hill and comes out of a cliff, up into the open air.
 #pragma once
 #include "../Layout.h"
+#include <array>
 
 namespace board::levels_ {
 
@@ -28,7 +29,9 @@ inline Layout blasting() {
                  {414, -34, 3.6, 0.6}, {441, -23, 3.6, 0.6}, {468, -34, 3.6, 0.6}, {495, -23, 3.6, 0.6}, {522, -34, 3.6, 0.6},
                  // The road, from edge to edge.
                  {726, 0, 4.1, 2.4}, {787, 0, 4.5, 2.4},
-                 {wall + 1, 0, 6.5, 0, wall + 5.9}};
+                 {wall + 1, 0, 6.5, 0, wall + 5.9},
+                 // What patrol had left over, to the left and the right of whoever rides out.
+                 {1066, 9.5, 4.5, 0.5}, {1084, -9.5, 4.5, 0.5}, {1102, 9.5, 4.5, 0.55}, {1120, -9.5, 4.5, 0.55}};
 
     for (Charge& c : l.charges) if (c.x == 726 || c.x == 787) { c.ramp = 1.3; c.across = 13.6 / c.radius; c.pit = 6; }
 
@@ -36,8 +39,17 @@ inline Layout blasting() {
     l.ways.push_back({"patrol-road", "Patrol Road", "They don't blast their own road. It's the long way.", 335, 610, {{335, 5}, {385, 26}, {440, 40}, {500, 34}, {555, 24}, {610, 6}}, {{335, 8}, {385, 11}, {430, 10}, {555, 9}, {610, 8}}});
     l.ways.push_back({"detour", "Detour", "Road's out. This way around.", 615, 850, {{615, 3}, {650, 15}, {685, 27}, {725, 33}, {765, 26}, {805, 22}, {850, 5}}, {{615, 8}, {690, 10.5}, {745, 6.5}, {810, 6.5}, {850, 8}}});
 
-    // Boards across the snow between the road and the way around it, as patrol closes one.
+    // Patrol Road has a line of rollers on its left side, each bigger than the last, and the detour a lip where it comes back.
+    const auto on = [&](const Way& w, Bit::Kind kind, double x, double off, double high, double half) { l.bits.push_back({kind, x, w.line(x) + off, high, half, std::atan((w.line(x + 2) - w.line(x - 2)) / 4)}); };
+    for (int k = 0; k < 3; ++k) on(l.ways[1], Bit::Lip, 432.0 + 26 * k, -4, 0.5 + 0.17 * k, 2.4);
+    on(l.ways[2], Bit::Lip, 792, 2, 0.7, 2.2);
+
+    // It's patrol's road: their hut and sleds at the top, lights over the road where it is about to go, and boards wherever it is closed.
+    l.sights.push_back({Sight::Cottage, 50, 20, 1.1, 1, 1.8});
+    for (auto [x, off, yaw] : {std::array{44.0, 16.5, 0.5}, {48.0, 18.5, 0.2}, {318.0, 17.5, 1.3}, {606.0, -18.5, -1.1}, {858.0, 22.0, 0.8}}) l.sights.push_back({Sight::Sled, x, off, yaw, 1.7, 0.2});
+    for (double x : {712.0, 773.0}) l.sights.push_back({Sight::Signal, x, 0});
     for (double off : {12.5, 14.5}) l.sights.push_back({Sight::Boards, 700 + 5 * (off - 12.5), off, 1.45});
+    for (int side : {-1, 1}) for (double x : {866.0, 873.0}) l.sights.push_back({Sight::Boards, x, side * (l.half(x) + 2.5), side * 0.5 + (side < 0 ? 3.14159265358979 : 0), 1.1});
 
     Path tunnel;
     tunnel.from = {wall + 5, 0, 0.02};
@@ -56,7 +68,8 @@ inline Layout blasting() {
                   {290, "The crater field", "Pump the row in the middle, weave through on the left, or take the road on the right."},
                   {612, "Road work", "The road's about to go. Jump the holes, or take the detour on the right."},
                   {838, "Dead end", "Yep, that's a wall. Keep your speed, it won't be there long."},
-                  {cliff, "Daylight", "Flat base, eyes on the landing."}};
+                  {cliff, "Daylight", "Flat base, eyes on the landing."},
+                  {1045, "Leftovers", "They had a few left. Stay in the middle."}};
     l.wander({{0, -30}, {30, -30}, {118, 30}, {208, -28}, {300, 0}, {cliff + 78.5, 0}, {l.length, -40}});
     return l;
 }

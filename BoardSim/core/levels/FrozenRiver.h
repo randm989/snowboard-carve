@@ -54,7 +54,7 @@ inline Layout frozenRiver() {
     l.flowJump(928, 8, 8, over);
     for (auto [x, a, b] : {std::array{113.0, -13.0, 12.0}, {252, 3, 15}, {378, -8, 12}, {684, -14, -3}, {810, -4, 17}, {927, -15, -4}}) for (double y : {a, b}) l.poles.push_back({x, y});
 
-    l.sections = {{0, "Down to the river", "That dark band is ice. The poles mark the ramps."},
+    l.sections = {{0, "Down to the fishing huts", "That dark band is ice. The poles mark the ramps."},
                   {80, "First crossing", "Finish your turn on snow. Then flat base across the ice.", "Finish your turn on snow. Then point it straight across."},
                   {185, "Kicker or ramp", "Kicker on the left goes over the river. Ramp on the right."},
                   {335, "Ice or bank", "Right is down on the river, flat and fast. Left stays on the snow."},
@@ -70,6 +70,12 @@ inline Layout frozenRiver() {
         l.sights.push_back({Sight::BlackIce, a.x, y - l.line(a.x), 0, 1.3 + 0.35 * u, 0.05, -l.pitch(a.x) / 57.29578 * (1 - RiverBed::level * std::sin(way) * std::sin(way))});
     }
     l.arch(Sight::Bent, 192, 0, 1.75);
+    // People fish through the ice where the river bends away from the run: small huts out on it, a lamp at each group, a sled that brought the catch.
+    // They stand where a crossing comes into view, so the ice shows from above as a place, and not only as a dark band.
+    for (const auto& [x, y, turn, big] : {std::array{98.0, 42.0, 0.5, 0.6}, {109, 33, -0.5, 0.55}, {113, 25, 0.8, 0.5}, {150, -27, -0.4, 0.55}, {372, 30, 0.4, 0.55}, {802, -31, 0.4, 0.55}, {792, -38, -0.6, 0.6}, {843, 24, 0.3, 0.55}, {852, 33, -0.7, 0.6}, {860, 40, 0.6, 0.5}, {946, -18, 0.5, 0.5}})
+        l.sights.push_back({Sight::Cottage, x, y - l.line(x), turn, big});
+    for (const auto& [x, y] : {std::pair{104.0, 30.0}, {142, -25}, {806, -26}, {847, 29}}) l.sights.push_back({Sight::Lamp, x, y - l.line(x)});
+    for (const auto& [x, y] : {std::pair{105.0, 37.0}, {798, -34}, {849, 27}}) l.sights.push_back({Sight::Sled, x, y - l.line(x), 1.1, 1.4});
     l.breakUp(40, l.length - 40, 52, 23, {1, 0.8, 1.2, 0, 1.2, 0.7, 0.6, 0});
     return l;
 }
