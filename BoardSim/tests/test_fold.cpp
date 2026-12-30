@@ -44,7 +44,8 @@ int main() {
         for (int i = 0; i < 4; ++i) {
             const Vec3 now = fold.seen(on(x + ahead[i], 0));
             const double by = apart(off(x + 1, ahead[i]) + rode, before[size_t(i)]);
-            if (ahead[i] < 50) CHECK(by < 0.35, "at %.0f m the land %.0f m ahead moves %.2f m for each one ridden", x, ahead[i], by);
+            const bool jump = std::any_of(c.jumps().begin(), c.jumps().end(), [&](const FlowJump& j) { return x + ahead[i] > j.lip - 12 && x + ahead[i] < j.lip + 14; });  // it is a different spot of it each time
+            if (ahead[i] < 50 && !jump) CHECK(by < 0.35, "at %.0f m the land %.0f m ahead moves %.2f m for each one ridden", x, ahead[i], by);
             fastest = std::max(fastest, by);
             highest = std::max(highest, now.z - c.hill(x, 0));
         }

@@ -962,7 +962,7 @@ private:
             Slide& it = course.slide;
             it.loose(course.length - 74);
             it.speed = 9; it.power = 1; it.clock = 60; it.arms = 8; it.watched = true;
-            if (searching()) { it.loose(course.length - Search::back - 14); it.speed = 0.8; it.power = 0.6; it.clock = 60; it.arms = 4; it.watched = true; }
+            if (searching()) { it.loose(course.length - Search::back - 14); it.speed = 0.8; it.lies = 0.8; it.power = 0.6; it.clock = 60; it.arms = 4; it.watched = true; }
         }
     }
     // The ride begins, with the snow where it has to be by now.
@@ -970,9 +970,9 @@ private:
         let_ = true;
         course.gem = {};
         Slide& it = course.slide;
-        const double clock_ = it.clock;
+        const double clock_ = it.clock, rolled = it.rolled;
         it.loose(s.pos.x - mission_.avalanche.head);
-        it.clock = clock_; it.power = 1; it.speed = 8;
+        it.clock = clock_; it.rolled = rolled; it.power = 1; it.speed = 8;
         view_.cue = Loose;
         push_ = std::max(length(s.vel), 5.5 * ridePace);
     }
@@ -1060,14 +1060,13 @@ private:
     void setOff(Riders& riders) const {
         for (int id : ids_) if (Part* p = riders.partOf(id); p && p->waits) { p->waits = p->stands = p->gazes = false; p->turned = 0; }
     }
-    // It keeps close to whoever it is after: easier on somebody slow, never far behind somebody quick, and it eases off for as
-    // long as they are down, so that one fall is not the end. Many are.
+    // It comes at one pace, that of somebody who takes it a little slow, and waits for nobody (Josh, 2026-12-29). So a fall costs what
+    // it takes to get up, and only whoever has ridden well has that much to spend.
     void follow(const State& s, const Course& course, double dt) {
         const Mission::Avalanche& a = mission_.avalanche;
         Slide& it = course.slide;
         const double pace = a.pace * ridePace * (school.level == Helper::Beginner ? a.soft : school.level == Helper::Medium ? a.middling : 1);
-        const double band = std::max(0.72, std::min(1.7, 1 + (gap_ - a.close) / 55)), up = down_ ? std::min(1.0, 0.3 + 0.2 * std::max(0, falls_ - 2)) : 0.4 + 0.6 * part(length(s.vel) / (0.6 * pace));
-        double want = pace * band * up * (1 + 0.15 * std::max(0, falls_ - 5));
+        double want = pace;
         if (over_) want = std::min(want, std::max(0.0, course.length - 40 - it.front));  // it runs out of hill
         it.speed += (want - it.speed) * (1 - std::exp(-dt / 0.7));
         it.watched = down_;
@@ -1103,6 +1102,7 @@ private:
     // Down, and it lies still. Then the light, in the jacket of whoever is player 1.
     void comeIn(const State& s, Riders& riders, const Course& course, double dt) {
         course.slide.speed *= std::exp(-dt / 2.2);
+        course.slide.lies += (1 - course.slide.lies) * (1 - std::exp(-dt / 2.2));
         course.slide.arms += (3 - course.slide.arms) * (1 - std::exp(-dt / 3));
         const Riders::Person* mate = nullptr;
         for (size_t i = 0; i < ids_.size(); ++i) if (mission_.cast[i].does == Cast::Learns) {
@@ -1176,6 +1176,7 @@ private:
         off_ = 0;
         bare_ = 0.5;
         mate_.left = 0; mate_.pace = 1; mate_.wait = 5;
+        if (stage_ == Hill && chased()) falls_ = 0;  // every try is its own
         if (stage_ == Hill) { ++runs_; if (runs_ > 1 && mission_.school) view_.lesson = "again"; }
         if (stage_ == Chair) view_.lesson = "chair";
         view_.cover = cover_;
