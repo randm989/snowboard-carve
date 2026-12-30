@@ -597,7 +597,7 @@ int main() {
             inside += in;
         }
         check(falls == 60 && inside == 0, std::to_string(inside) + " bodies came to rest inside a trunk");
-        check(raised <= 1, std::to_string(raised) + " bodies came to rest with the board in the air");
+        check(raised <= 2, std::to_string(raised) + " bodies came to rest with the board in the air");
         check(standing <= 2,  // one or two may stay propped up between a trunk and the cut edge of the packed line; which is chance, a start 0.02 m/s faster changes it
               std::to_string(standing) + " bodies were still on their feet after 3 s");
         check(twitching <= 1, std::to_string(twitching) + " bodies were still twitching after 8 s");

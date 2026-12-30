@@ -964,6 +964,13 @@ Most falls cost nothing here: get up and ride on. A few places in the missions s
 - A second look at nine runs found the other half of it: white on white. Piles of snow, a frozen river and glazed straights were all there and nobody could see them. Bamboo along the piles, dark ice, and huts or arches where something begins did more than any change of the hill.
 - Two lanes side by side in the race course, a tall jump beside a low one, looked good on paper and threw most test riders off the step between them. Taken out again.
 
+## Landings between the trees (30 December)
+
+- The tree runs had kickers and nothing to come down on. A rider's note: a landing should be as big as the kicker, or bigger. Measured, every jump on Tree Run landed as hard as a drop of 0.65 to 0.9 m, and there were only three in 400 m.
+- Now the track falls away behind every lip, further than the kicker rose, and comes back up over about 20 m. Jumps give 0.25 to 0.5 s in the air and most land like a drop of 0.1 to 0.35 m.
+- The first landings were steeper and looked right, and half the test riders went over the nose. A short hop leaves no time to tip the board down to a steep slope. 21 degrees works, 27 doesn't.
+- The second ones were deep enough but only one board wide, a slot. Riders came down on its walls. Widening the floor softened everything at once.
+
 ## Being worked on
 
 - Trying riding together between two real computers.
