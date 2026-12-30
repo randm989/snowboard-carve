@@ -135,7 +135,20 @@ shot on=Joey around=-10 up=2 away=3.4 y=0.05
 pose Joey is=stands look=self
 move over=6 away=2.4
 wait 5
-# To come, once a scene can move them (`act moved`): the cut back. No lift, dawn, the top of the next run. Five seconds, and then
-# Bram: That's the wrong side. The sun's on the wrong side. Isa: We were at the bottom. Joey: Hello? Hello! Where is everybody?
+# A hard cut. Dawn, the top of a run they haven't seen, and no lift.
+act moved
+pose Rook is=stands look=self
+pose Isa is=shades look=self
+pose Bram is=clasps look=self
+pose Joey is=huddles look=self
+shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
+wait 5
+shot on=Bram around=172 up=2 away=3.4 y=0.05
+Bram (worried): That's the wrong side. The sun's on the wrong side.
+shot on=Isa around=172 up=2 away=3.4 y=0.05
+Isa: We were at the bottom.
+shot on=Joey around=172 up=2 away=3.4 y=0.05
+pose Joey is=peers look=self
+Joey (worried): Hello? Hello! Where is everybody?
 fade black over=1.2
 wait 1.5

@@ -98,26 +98,26 @@ pose Rook is=despairs look=self
 pose Isa is=stands look=self
 pose Joey is=huddles look=self
 pose Bram is=clasps look=self
-shot on=rider around=174 up=9 away=18 fov=46 side=1 y=0.05
+shot on=rider around=174 up=4 away=17 fov=50 side=1 y=0.05
 wait 3
-shot on=Rook around=8 up=2 away=3.4 y=0.05
+shot on=Rook around=172 up=2 away=3.4 y=0.05
 Rook (annoyed): No. No! We did it! We got down!
-shot on=Isa around=8 up=2 away=3.4 y=0.05
+shot on=Isa around=172 up=2 away=3.4 y=0.05
 pose Isa is=stands look=Rook
 Isa: Rook.
-shot on=Rook around=8 up=2 away=3.4 y=0.05
+shot on=Rook around=172 up=2 away=3.4 y=0.05
 pose Rook is=points look=self
 Rook: So we go faster. That's all. He's down there. We go faster.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=172 up=2 away=3.4 y=0.05
 pose Bram is=holds-back look=Isa
 Bram (worried): Why did it catch us?
-shot on=Rook around=8 up=2 away=3.4 y=0.05
+shot on=Rook around=172 up=2 away=3.4 y=0.05
 Rook (annoyed): Who cares? It caught us!
-shot on=Isa around=8 up=2 away=3.4 y=0.05
+shot on=Isa around=172 up=2 away=3.4 y=0.05
 Isa (happy): I went for the worst one there was, and it still came.
-shot on=Bram around=8 up=2 away=3.4 y=0.05
+shot on=Bram around=172 up=2 away=3.4 y=0.05
 Bram (worried): You're smiling.
-shot on=Isa around=8 up=2 away=3.4 y=0.05
+shot on=Isa around=172 up=2 away=3.4 y=0.05
 pose Isa is=stands look=self
 wait 3
 fade black over=1.6

@@ -206,7 +206,7 @@ inline Mission easyMoney() {
     m.grabs = true;
     m.omens.trips = {{500, 0}, {630, 2}, {760, 3}, {770, 4}};
     m.odd = {"rook", "isa", "bram", "joey", "light", "trees", "waves", "under", "out"};
-    m.acts = {"glow"};
+    m.acts = {"glow", "moved"}; m.top = "one-more";
     m.cues = {"in", "lit"};
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.97, 18, 1, 1, false, Manner::Keen, 0, 22},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.95, 17, 0.5, 5, true, Manner::Keen, 1},
@@ -235,6 +235,7 @@ inline Mission oneMore() {
     m.odd = {"light", "rises", "hole", "joey", "tests", "last", "end"};
     m.omens.marks = {372, 770, 945, 1150, 1445, 1815};
     m.acts = {"moved"}; m.cues = {"in"};
+    m.top = "off-the-mountain";
     m.cast = {{"Rook", Cast::Joins, {13, 3.0}, 0.99, 18, 0.5, 1, false, Manner::Keen, 0, 24},
               {"Partner", Cast::Learns, {6.5, -2.6}, 0.97, 17, 0.5, 5, true, Manner::Keen, 1},
               {"Isa", Cast::Joins, {14.5, -4.4}, 0.98, 17, 0.5, 3, false, Manner::Showy, 1, 18},

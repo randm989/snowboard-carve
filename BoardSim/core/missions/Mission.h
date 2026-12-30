@@ -111,6 +111,10 @@ struct Mission {
     // An outing that ends where it began: everybody stands at the top again in fresh snow, and the tracks they made when they set off
     // go down from there and stop here, m down the run. 0 is an ordinary end at the bottom.
     double loops = 0;
+    // `act moved` in its last scene, which has to be live: from one frame to the next everybody stands at the start of the mission of this key, on its
+    // hill and at its time of day. "moved" has to be the last of `acts`. Best while the picture is on a face, as a big hill takes a moment to load.
+    const char* top = "";
+    double topHours = 0;  // the time of day there, as in DayClock.h, where it isn't that mission's own
     // What happens there, in order, for `scene during odd=<word>`: a word for each trip, then the first light, the trees, the waves, the way down, and out again.
     // On an outing that follows tracks the last three are the first two times that they stray, and the first time they are back.
     std::vector<const char*> odd;

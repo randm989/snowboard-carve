@@ -7,6 +7,7 @@
 #include "../core/Missions.h"
 #include "../core/Pilot.h"
 #include <cstdio>
+#include <memory>
 #include <thread>
 #include <vector>
 using namespace board;
@@ -99,6 +100,36 @@ int main() {
         bool in = false;
         for (double t = 0; t < 8 && me.s.pos.x < holes[0].x + 30; t += DT) { me.step({}, c.beneath(me.s.pos), c, DT); in = in || c.under(me.s.pos.x, me.s.pos.y, me.s.pos.z) > lost.deep; }
         CHECK(v > 5 ? !in && me.s.fall == Fall::None && me.s.pos.x > holes[0].x + 29 : me.s.pos.x < holes[0].x + 9, "at %.0f m/s, %s (%.0f m from the lip)", v, v > 5 ? "hands off, the first hole is cleared" : "it isn't", me.s.pos.x - holes[0].x);
+    }
+    // The cut in the last scene: from one step to the next they all stand at the top of the next mission's run.
+    for (const Mission& m0 : missions()) if (*m0.top) {
+        Missions m; m.play(m0); m.stand(Scene::After);
+        std::unique_ptr<Course> hill; std::unique_ptr<Riders> riders;
+        BoardSim me; Snow snow;
+        const auto put = [&] {  // as the hosts do
+            const LessonStart from = m.start();
+            if (!hill || hill->id != from.course) { riders.reset(); hill = std::make_unique<Course>(from.course); riders = std::make_unique<Riders>(*hill); }
+            const Ground g = hill->sample(from.x, from.y);
+            me.reset(g.point, onPlane(from.heading, g.normal), from.speed);
+            riders->reset(me.s, true); snow.reset(me.s.pos); m.begin(*riders, *hill, me.s);
+        };
+        const auto run = [&](double seconds) { for (double t = 0; t < seconds; t += DT) { const Ground g = hill->beneath(me.s.pos); me.step(m.plays() ? m.play(me.s, *hill, DT) : Input{}, g, *hill, DT); riders->step(me.s, me.tune, g, snow, DT); m.update(me.s, *riders, *hill, DT); if (m.moves()) put(); } };
+        put(); m.act = "on"; run(8);
+        const CourseId was = hill->id;
+        const bool down = me.s.pos.x > hill->length && m.view().passed;
+        m.act = "moved"; run(DT * 2);
+        int near_ = 0; double apart = 1e9, fastest = length(me.s.vel);
+        const CourseId is = hill->id;
+        const bool sharp = m.view().cover < 0.01;
+        run(4);
+        std::vector<Vec3> all{me.s.pos};
+        for (const auto& p : m.view().people) all.push_back(p.pos);
+        for (size_t i = 0; i < all.size(); ++i) { near_ += std::fabs(all[i].x - 14) < 16; for (size_t k = 0; k < i; ++k) apart = std::min(apart, length(all[i] - all[k])); }
+        for (const auto& p : m.view().people) fastest = std::max(fastest, length(p.vel));
+        CHECK(down && was == m0.course && is != was && sharp && m.view().passed, "%s: from the bottom of %s to the top of %s in one cut", m0.key, levelOf(was).key, levelOf(is).key);
+        CHECK(near_ == 6 && int(all.size()) == 6 && apart > 1 && fastest < 0.4, "%d of 6 stand there, %.1f m apart, and nobody slides (%.2f m/s)", near_, apart, fastest);
+        m.stand(Scene::Before); put();
+        CHECK(hill->id == m0.course && me.s.pos.x < 30, "and the ride again is on its own hill");
     }
     std::printf("%s\n", failed ? "FAILED" : "All good");
     return failed != 0;
