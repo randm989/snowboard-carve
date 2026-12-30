@@ -22,6 +22,7 @@ template <class Hill> struct Slipper {
     static constexpr double step = 1.0 / 120, degree = 57.29578;
     static double clamp(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
 
+    double middle(double x) const { if constexpr (requires { c.easiest(x); }) return c.easiest(x); else return c.trackCentre(x); }
     double random() { n = n * 1664525u + 1013904223u; return double(n >> 8) / 8388608.0 - 1; }
 
     static void thumb(double& at, double want, double perSecond) { at += clamp(want - at, -perSecond * step, perSecond * step); }
@@ -37,8 +38,8 @@ template <class Hill> struct Slipper {
 
         // Where to be: the middle of the open snow a little further down.
         const double x = s.pos.x, down = s.vel.x, along = dot(s.vel, s.heading);
-        const double off = c.trackCentre(x + 8) - s.pos.y;
-        const double bends = (c.trackCentre(x + 9) - c.trackCentre(x + 1)) / 8;  // m to the side for each one down
+        const double off = middle(x + 8) - s.pos.y;
+        const double bends = (middle(x + 9) - middle(x + 1)) / 8;  // m to the side for each one down
         const bool shelf = c.pitchAt(x + 1) < mellow;
 
         // Aim for a sideways speed, and point an end of the board downhill as far as it takes. Always

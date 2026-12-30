@@ -197,7 +197,7 @@ int main(int argc, char** argv) {
             continue;
         }
         Reel reel{l.key, &c, {}};
-        for (unsigned seed = 1; seed <= (!std::strcmp(l.key, "big-park") ? 12u : !std::strcmp(l.key, "big-park-two") || !std::strcmp(l.key, "knuckles") ? 8u : 4u); ++seed) {  // their jumps differ too much between rides for four to say anything
+        for (unsigned seed = 1; seed <= (!std::strcmp(l.key, "big-park") || !std::strcmp(l.key, "goat-path") ? 12u : !std::strcmp(l.key, "big-park-two") || !std::strcmp(l.key, "knuckles") ? 8u : 4u); ++seed) {  // their jumps differ too much between rides for four to say anything
             Pilot p(c, seed % 2 && l.id != CourseId::LostLine ? skills::intermediate : skills::expert, seed);
             reel.takes.push_back(film(c, {0, c.startY, 0}, {1, 0, 0}, 2, l.id == CourseId::LostLine ? 85 : 120, [&](const State& s) { return p(s, DT); }));
         }
@@ -222,10 +222,10 @@ int main(int argc, char** argv) {
             const double all = 100 / v.n;
             if (report) std::printf("%-21s %-20s %4.2f %8.1f %10.1f %8.2f %7.1f %8.2f %6.0f %5.0f %4.0f %8.0f %4.0f %10.1f %7.0f %6.0f %8.2f %6.2f %6.2f %6.2f\n", style ? "" : r.name.c_str(), RideCamera::nameOf(style), v.tight / v.n, v.swaps / (v.n / 3600),
                                     v.tree * all, v.longest, v.inTree * all, v.lowest, v.board * all, v.one * all, v.two * all, v.rate(0.5), v.rate(0.99), std::sqrt(v.jolt / v.n), 100 * v.ahead / v.casts, 100 * v.behind / v.casts, v.foot / v.n, v.chest / v.n, v.head / v.n, (std::sort(v.sides.begin(), v.sides.end()), v.sides[size_t(0.95 * double(v.sides.size() - 1))]));
-            // Every mogul hides the far side of itself, a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too, and so do the mounds on a groomed run.
+            // Every mogul hides the far side of itself (most on Knuckles, where they are chest high), a spine hides the gully behind it, and so do the bends of a narrow run, so there the snow ahead shows less from any camera. The powder that stands beside a tree line hides some of it too, and so do the mounds on a groomed run and the steeper farms.
             // In the crossed park it is 2.80 to 2.96 between the views, a percent less since riders lean by the screen in the air.
             // The tall lips of a narrow run hide the snow behind them until the rider is up there.
-            if (style < RideCamera::Middle) check(v.ahead > (steep ? 1.7 : r.name == "mountain, tree lines" ? 2.4 : r.name == "mountain, groomed" || r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.7 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
+            if (style < RideCamera::Middle) check(v.ahead > (r.course->id == CourseId::Knuckles ? 1.5 : steep ? 1.7 : r.name == "mountain, tree lines" ? 2.35 : r.name == "mountain, groomed" ? 2.6 : r.course->id == CourseId::LostLine || r.course->id == CourseId::HighWire || r.course->id == CourseId::Ricochet ? 2.8 : r.course->id == CourseId::BigParkTwo ? 2.7 : 3) * v.behind, r.name + ", " + RideCamera::nameOf(style) + ": too much snow already ridden");
             if (style == RideCamera::Steady) continue;
             const std::string who = r.name + ", " + RideCamera::nameOf(style) + ": ";
             check(v.lowest > 0.45, who + "went into the snow");

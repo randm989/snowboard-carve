@@ -79,9 +79,9 @@ inline Mission oldLine() {
     m.lost = "You lost Juno in the trees.";
     m.course = CourseId::Mountain;
     m.feel = Mission::Feel::Calm;
-    m.from = {30, 0, "Old Growth"};
+    m.from = {84, 0, "Old Growth"};
     m.speed = 4;
-    m.cast = {{"Juno", Cast::Leads, {64, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
+    m.cast = {{"Juno", Cast::Leads, {118, 0, "Old Growth"}, 0.95, 7.5, 0, 5, false, Manner::Mellow, 1}};
     m.to = {640, 0, "Old Growth"};
     m.tie = {0, 45, 4, 8};
     return m;
