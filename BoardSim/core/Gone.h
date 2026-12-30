@@ -75,9 +75,12 @@ public:
 
     // Once a picture, in place of RideCamera::update. `body` is the middle of the rider.
     void film(RideCamera& camera, const Vec3& body, const Course& course, double dt) {
-        if (!started_) { started_ = true; eye_ = camera.eye - body; look_ = camera.target; over_ = camera.overhead; fov_ = camera.fov; side_ = dot(camera.eye - at, cross(up_, way_)) < 0 ? -1 : 1; }
+        if (!started_) { started_ = true; eye_ = camera.eye - body; look_ = camera.target; over_ = camera.overhead; fov_ = camera.fov;
+            // Round from where it is now, and not from behind the way they go, which may be back at it after they ran into somebody.
+            if (const Vec3 on = body - camera.eye, level = on - up_ * dot(on, up_); length(level) > 0.5) way_ = unit(level);
+            side_ = dot(camera.eye - at, cross(up_, way_)) < 0 ? -1 : 1; }
         filmed_ += dt;
-        const double in = ease(filmed_ / 0.55), round = 2.4 * ease(filmed_ / 2.2) * side_;
+        const double in = ease(filmed_ / 0.55), sees = ease(filmed_ / 0.25), round = 2.4 * ease(filmed_ / 2.2) * side_;
         const Vec3 up = kind == Pit ? Vec3{0, 0, 1} : up_, along = unit(way_ - up * dot(way_, up)), aside = cross(up, along);
         const Vec3 out = along * -std::cos(round) + aside * std::sin(round);  // from behind them round to the front
         // A hole is narrow, so the eye goes round close over it. Off the land it stays by the snow and looks after them.
@@ -86,12 +89,15 @@ public:
             const Vec3 middle{hole_, body.y, 0};
             eye = middle + Vec3{out.x * 1.6, out.y * 3.2, 0};
             eye.z = std::max(at.z, course.bare(hole_ - 5, body.y)) + 2.6;
-        } else eye = at + out * 4.5 + up * 0.8;
+        } else {
+            eye = at + out * 4.5 + up * 1.2;
+            eye.z = std::max(eye.z, course.height(eye.x, eye.y) + 1.1);  // over any bank there
+        }
         const Vec3 from = body + eye_;
         camera.eye = from * (1 - in) + eye * in;
         const Vec3 to = body - camera.eye;
         const double far = std::max(0.5, length(to));
-        camera.target = camera.eye + unit(unit(look_ - from) * (1 - in) + to * (in / far)) * 8;
+        camera.target = camera.eye + unit(unit(look_ - from) * (1 - sees) + to * (sees / far)) * 8;
         // Straight up or down there is no level to go by, so the way that the eye faces takes its place.
         const double steep = dot(to, up) / far;
         camera.overhead = unit(over_ * (1 - in) + (up * std::max(0.05, 1 - std::fabs(steep)) - (out * -1.0) * steep) * in);
