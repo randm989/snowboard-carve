@@ -201,6 +201,7 @@ struct Tuning {
     // An edge can turn the board no harder than the snow holds it. Past the speed where a carve asks for all of that, the
     // same edge draws a wider turn with the same push, so riding gets no harder from there on.
     double steady = 1;            // 0 turns as tight as the sidecut at any speed, and tears the edge loose
+    double pushesOut = 1.5;       // how much of that a full twist into the turn takes away again
     double steadyRoom = 1.0;      // that speed, as a share of what the grip works out to
     double slideFriction = 0.45;  // after a fall
     double halfWidth = 0.13;      // board centre to edge, m
@@ -427,8 +428,10 @@ public:
     }
 
     // Radius of the turn that an edge draws, m, for each tan of its tilt: the sidecut's, until the grip is used up.
-    static double radius(const Tuning& tune, double speed) {
-        const double most = tune.steadyRoom * tune.steadyRoom * tune.edgeGrip * tune.gravity * tune.sidecut;
+    // Pressed harder the edge holds more, and across a slope the hill pulls as well. Both bend the path, and a board that
+    // came round slower than its path would end up on the wrong edge. `load` and `pull` are in m/s^2.
+    static double radius(const Tuning& tune, double speed, double load = 0, double pull = 0) {
+        const double most = tune.steadyRoom * tune.steadyRoom * (tune.edgeGrip * std::max(tune.gravity, load) + std::fabs(pull)) * tune.sidecut;
         return tune.sidecut * (1 + tune.steady * std::max(0.0, speed * speed / most - 1));
     }
     // How much of what only fast riders feel there is at this speed: 0 up to fastFrom, 1 at fastTo, and 4 twice as far on.
@@ -805,7 +808,10 @@ private:
         // Steering: sidecut on a cutting edge, drifting toward travel and the fall line when
         // flat. All of it needs a surface that the board can press into.
         const double cut = std::min(1.0, under.hold);
-        double steer = vLong * std::tan(s.edge) / radius(tune, speed) * (1 - s.skid);
+        // A twist into the turn pushes the tail out all the same, and tears the edge loose on purpose. That is how to brake.
+        const double pushed = clamp(tune.pushesOut * s.twist * sign(s.edge), 0, 1);
+        const double drawn = 1 / (pushed / tune.sidecut + (1 - pushed) / radius(tune, speed, load, dot(downhill, right)));
+        double steer = vLong * std::tan(s.edge) / drawn * (1 - s.skid);
         const double drift = (1 - engaged) * (1 - s.skid);  // a board scraping sideways has no front to follow
         if (speed > 0.05) steer += drift * tune.alignRate * vLat * vLong / (speed * speed) * std::min(1.0, speed);
         // Pressed hard, feet have more to push against and a flat board holds its way.
