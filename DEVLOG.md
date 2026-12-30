@@ -189,6 +189,8 @@ There are places to find on the mountain. **Please don't show or list them in a 
 
 **The boarder cross wasn't one.** It was a 400 m wiggle with small bumps, tuned until it taught an edge, and nobody had compared it with a real course. Race courses are about 1,000 m long, fall 8 to 12 degrees, take about a minute and hold some twenty features. The new one is 960 m: a straight start over rollers of mixed size, eight turns against walls of snow, and three jumps, the last one square to the finish. Two mistakes on the way. The walls first stood beside the riding line, so good riders carved round on the flat and never touched them; now the line climbs them. And the rollers were steeper than the hill, so anyone who stopped between two was stuck there; the hill is steeper under them now.
 
+**And it still wasn't one.** The designer rode it and called it terrible: the flow, the angle of the turns, jumps without landings for the speed. All three could be measured. The turns were an S that never went straight, while the ski federation asks for turns of about 100 degrees and long straights, and a builders' manual says that every corner should be a whole arc, not a slight bend. And each landing ended after about ten metres, so a rider at normal speed flew past it and came down as from 1 to 1.8 m. The course is now laid out like a road across the hill and back: five whole turns, with rollers and jumps on the straights between them, and landings longer than anybody flies, at 0.3 to 0.9 m. The first shape was so round at the lip that nobody left the snow at all.
+
 ## 12. Riding together
 
 **What.** One player hosts and others join. Everybody ends up with exactly the same tracks in the snow, because finished rides are pressed in the same order on every computer.
@@ -340,6 +342,9 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 - The experiment in it: the mountain folds so far that it hangs 18 metres over your head, with other riders on it, upside down to you and perfectly fine with it. Then you ride up round the fold and look up at the slope you just came from.
 - How to make the join was the open question: a bend, or a break and a strange merge? Both turned up by themselves. The bend is smooth enough to ride, and to the sides the trees of the two mountains grow into each other like the teeth of a zipper.
 - What went wrong: at first nobody could be seen up there. They were there, but 1.8 metres of person at 90 metres is a speck. The ceiling came down in three steps, from 87 to 35 to 27 to 18 metres, the picture reaches higher under it, and everybody up there trails a cloud of snow. They also needed to be invited: people used to appear only close to you along the run, and the ceiling is 800 metres further down it.
+
+- **The way out of a fold.** Ride a ceiling back over the slope you came from for long enough and you go straight through the mountain: the designer clipped through it. The fix was theirs too, half a corkscrew after the flip. It puts the old slope under your own snow, and there it is quietly laid out flat behind you where nobody can see it.
+- What went wrong: the roll alone wasn't enough. A ceiling runs parallel to the ground below it, but once it is right side up its own downhill points into that ground, so it has to bend away as it rolls. And a slope that ends right side up needs its sky the right way up, so the sky turns while the two slopes hide it.
 
 ## 26. Teaching the game to talk
 
@@ -852,6 +857,7 @@ A new run starts as a quiet blue through the woods. Below the trees the snow sta
 - The leans were climbs at first. One side of the run rose, the middle came up with it, and whoever was slow stopped there. Now the run tips about its middle, one side down as far as the other goes up.
 - The steeper leans come where the run bends, so the high side is a bank to turn on.
 - With all of that fixed, every scripted rider who used their edges got down, beginners too. So the second half got steeper and leans more.
+- Then the designer said about other runs that ground rising on one side barely shows, and the pictures agreed: from the board, the first leans looked like any other slope. Leaning harder wasn't the way out. At 13 degrees nearly everybody got down, at 18 only one good rider in four. So each side now curls up into a wall like a quarter pipe, lower at first, with a floor that stays flat. It's far easier to see, and no harder to ride.
 
 ## Moguls under the chairlift (29 December)
 
