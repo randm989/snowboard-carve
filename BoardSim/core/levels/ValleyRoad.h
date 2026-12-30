@@ -91,6 +91,8 @@ inline Layout valleyRoad() {
                   {b, "Over the top", "Keep going. You'll stick."},
                   {b + 140, "Right side up", "It rolls over. Go straight and let it carry you."}};
     l.wander(road.line, 0.8, 1, 1);
+    // On the long breather the run splits: around with the bend, or straight down a slot between the trees, as fast as the pitch above it left them.
+    l.crossing("the-slot", "The Slot", "Straight and narrow. Come in slow or come in brave.", 1216, 1384, {{1250, 13}, {1300, 13}, {1345, 21}}, 4);
     return l;
 }
 

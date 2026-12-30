@@ -32,16 +32,19 @@ inline Layout onceMore() {
     down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);
     pitch.insert(pitch.end(), {{1840, 8}, {1890, 5}, {1960, 5}});
     l.pitch = pitch;
-    // In two of the gaps between the jumps a point of trees reaches in past the middle, once from each side, and the run bends round it. Speed has its
-    // price there. Nothing rises, and it's straight again before the next jump.
+    // In two of the gaps between the jumps a stand of trees splits the run. The wide way bends round it. The narrow one is nearly straight and keeps
+    // more speed for the next jump, over a roll that throws whoever doesn't soak it up. It is on the left first and then on the right.
     std::vector<Curve::Key> way{{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}}, half{{0, 20}, {60, 17}, {560, 17}, {770, 16}};
-    const auto point = [&](double from, double to, double out, double room) {
+    const auto split = [&](double from, double to, double out, const char* key, const char* name) {
         const double at = (from + to) / 2, side = out > 0 ? 1 : -1;
-        way.insert(way.end(), {{from, 0}, {at, out}, {to, 0}});
-        half.insert(half.end(), {{from - 8, 15}, {at, 11}, {to, 15}});
-        for (int i = 0; i < 5; ++i) l.tree(at + (i % 2 ? 3.0 : -2.0) + 0.5 * i, side * (std::fabs(out) - room - 2.6 * i));
+        way.insert(way.end(), {{from - 14, 0}, {at - 8, out}, {at + 8, out}, {to, 0}});
+        half.insert(half.end(), {{from - 8, 15}, {at - 10, 6.3}, {at + 10, 6.3}, {to, 15}});
+        for (int i = 0; i < 6; ++i) l.tree(at - 5 + 3.4 * i, side * (i % 2 ? 0.2 : -0.8));
+        l.ways.push_back({key, name, "Narrow and quick. There's a roll in it.", from, to, Curve{{from, 0}, {at - 4, -7.5 * side}, {at + 4, -7.5 * side}, {to, 0}}, Curve{6.5}, surfaces::groomed});
+        l.mounds.push_back({at + 2, -7.5 * side, 14, 8, 0.5});
     };
-    point(938, 1034, 9, 8); point(1116, 1215, -9, 7.5);
+    split(936, 1038, 9.5, "quick-side", "The Quick Side");
+    split(1113, 1217, -9.5, "other-side", "The Other Side");
     way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1420, 15}, {1760, 15}, {1840, 17}, {1960, 20}});
     l.line = way;
     l.half = half;
