@@ -166,7 +166,7 @@ int main(int argc, char**) {
     for (int i = 0; i < Missions::count(); ++i) if (missions()[size_t(i)].outing && !missions()[size_t(i)].finds && !missions()[size_t(i)].omens.any()) at = i;
     CHECK(at >= 0, "there is a run that is taken together");
     if (at < 0) return 1;
-    const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1500, 40, 8},
+    const std::vector<Pace> ways = {{"steady", 9, 0, 0, 5}, {"fast", 14, 0, 0, 6}, {"slow", 6, 0, 0, 7}, {"stops for 40 s", 9, 1420, 40, 8},
         {"beginner", 8, 0, 0, 9, Helper::Beginner}, {"medium", 8, 0, 0, 10, Helper::Medium}, {"expert", 8, 0, 0, 11, Helper::Expert},
         {"beginner goofy", 10, 0, 0, 12, Helper::Beginner, true}, {"medium goofy", 10, 0, 0, 13, Helper::Medium, true}, {"expert goofy", 10, 0, 0, 14, Helper::Expert, true}};
     std::vector<Told> all(ways.size());

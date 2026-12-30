@@ -804,6 +804,19 @@ struct Layout {
         return ways.back();
     }
 
+    // Makes the last way show from up the run: poles on both sides of its mouth, and tall old firs that split it from the run and stand across from there.
+    void mouth() {
+        const Way& w = ways.back();
+        for (double x = w.x0; x < w.x1; x += 1) {
+            const double apart = w.line(x) - line(x), hand = apart > 0 ? 1 : -1, wide = w.half(x);
+            if (std::fabs(apart) < half(x) + wide + 2.4) continue;
+            for (int i = 0; i < 3; ++i) { tree(x + 5.0 * i, w.line(x + 5.0 * i) - hand * (w.half(x + 5.0 * i) + 1.6)); features.back().grown = true; }
+            for (int i = 0; i < 2; ++i) { tree(x - 3 + 6.0 * i, w.line(x - 3 + 6.0 * i) + hand * (wide + 2.2)); features.back().grown = true; }
+            for (double back : {4.0, 14.0}) for (double side_ : {-1.0, 1.0}) if (std::fabs(w.line(x - back) + side_ * (wide + 0.4) - line(x - back)) > half(x - back) - 1.5) poles.push_back({x - back, w.line(x - back) + side_ * (wide + 0.4)});
+            return;
+        }
+    }
+
     // How a tree run winds, see `treeRun` and `treeWay`.
     struct Weave {
         Curve every{14.0};        // m from one bend to the next, by x
