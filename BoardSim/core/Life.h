@@ -35,6 +35,8 @@ public:
     LifeTuning tune;
     Gusts gusts;
     Blasts* blasts = nullptr;  // the host's, on a hill with dynamite: drawn and heard from here
+    // Clouds that come together in the way of somebody who falls off the land (Gone.h), so that they fall into the sky: from where, which way, and for how many s.
+    void bank(const Vec3& from, const Vec3& way, double age) { bankFrom_ = from; bankWay_ = way; bankAge_ = age; }
     double rattled = 0;  // how loud the trees near the rider are in one, 0 to 1
     // What the gusts blow at the rider, m/s. For the scarf and the sound: nothing pushes the ride.
     Vec3 wind() const { return gusts.wind(rider_.x, rider_.y); }
@@ -162,6 +164,8 @@ public:
         }
         if (blasts) drawBlasts();
         drawSlide();
+        drawBank();
+        drawBurial();
         drawPassengers(liftSeconds);
         drawSmoke();
         drawMadeSnow();
@@ -276,6 +280,8 @@ private:
     std::vector<Left> left_;
     std::vector<Print> playPrints_;
     Fir lastBrushed_;
+    Vec3 bankFrom_, bankWay_;
+    double bankAge_ = 0;
     Vec3 rider_, way_{1, 0, 0}, toSun_{0, 0, 1}, mouth_, facing_;
     const ShadeMap* shade_ = nullptr;
     double sun_ = 0, speed_ = 0, clock_ = 0, banged_ = 0;
@@ -1596,12 +1602,54 @@ private:
 
     // Somebody on every third chair or so going up, with a board on. They ride in at the bottom, are taken by their chair,
     // and ride away at the top.
+    void drawBank() {
+        if (bankAge_ <= 0) return;
+        const Vec3 a = unit(cross(bankWay_, std::fabs(bankWay_.x) < 0.8 ? Vec3{1, 0, 0} : Vec3{0, 1, 0})), b = cross(bankWay_, a);
+        // Flat round washes of paper, each a little nearer than the last, as clouds are painted. Everything drawn here is
+        // folded with the land, so each is put where it has to lie to be seen where it should.
+        constexpr int count = 110, round = 16;
+        for (int i = 0; i < count; ++i) {
+            const double out = 27 * std::sqrt((i + 0.5) / count), turn = 2.399963 * i, luck = chance(i, 1, 97), grown = clamp((bankAge_ - 0.15 - 0.4 * luck) / 0.45, 0, 1);
+            if (grown <= 0) continue;
+            const double r = (2.6 + 3.2 * chance(i, 2, 97)) * grown * (2 - grown);
+            const Vec3 at = bankFrom_ + bankWay_ * (19 - 4 * chance(i, 3, 97) - 0.12 * out) + a * (out * std::cos(turn)) + b * (out * std::sin(turn));
+            const auto rim = [&](int k) { const double t = 6.283185307 * k / round; return at + (a * std::cos(t) + b * std::sin(t)) * (r * (1 + 0.05 * std::sin(3 * t + i))); };
+            Vec3 mid, edge[round];
+            bool fits = course.fold.found(at, mid);
+            for (int k = 0; k < round && fits; ++k) { edge[k] = k ? edge[k - 1] : mid; fits = course.fold.lying(rim(k), edge[k]); }
+            if (!fits) continue;
+            for (int k = 0; k < round; ++k) face(mid, edge[k], edge[(k + 1) % round], cross(edge[(k + 1) % round] - mid, edge[k] - mid), 0.97);
+        }
+    }
+
+    // The walls of a hole that nobody climbs out of: black from just under the lip, so that the snow at the bottom lies alone in the dark.
+    void drawPit(const Charge& c) {
+        constexpr int round = 72, deep = 6;
+        static const double rings[deep] = {0.60, 0.565, 0.53, 0.49, 0.46, 0.41};
+        static const double tones[deep] = {0, 0.10, 0.02, 0.02, 0.02, 0.02};
+        Vec3 was[deep], now[deep];
+        for (int k = 0; k <= round; ++k) {
+            const double turn = 6.283185307 * (k % round) / round, u = std::cos(turn), v = std::sin(turn);
+            for (int j = 0; j < deep; ++j) {
+                const double d = rings[j] * c.radius * Course::ragged(c, u, v), x = c.x + u * d, y = c.y + v * d * c.across;
+                now[j] = {x - u * 0.12, y - v * 0.12, course.bare(x, y) + 0.12};
+            }
+            for (int j = 1; j < deep && k > 0; ++j) {
+                const Vec3 in{-u, -v, 0.3};
+                face(was[j - 1], now[j - 1], was[j], in, tones[j]);
+                face(now[j - 1], now[j], was[j], in, tones[j]);
+            }
+            std::copy(now, now + deep, was);
+        }
+    }
+
     // Canes crossed over each charge that is still to go off, its cord burning down, and what one that went off threw up.
     void drawBlasts() {
         for (size_t i = 0; i < course.charges().size(); ++i) {
             const Charge& c = course.charges()[i];
             if (away(c.x, c.y, rider_) > 150) continue;
             if (course.blown(i)) {
+                if (c.pit > 0) drawPit(c);
                 for (const Blasts::Lump& l : blasts->litter(i)) {
                     const int fine = std::min(1, fineness(l.pos, l.radius));
                     if (fine < 0) continue;
@@ -1681,6 +1729,27 @@ private:
             const Vec3 along{0.5 * std::cos(spin), 0.8 * std::sin(3 * chance(i, again, 64)), std::sin(spin)}, at{x, y, ground(x, y) + 1 + 5 * std::sin(pi * age)};
             const double long_ = (1.4 + 2.2 * chance(i, again, 65)) / length(along);
             limb(at - along * long_, at + along * long_, 0.13 + 0.1 * chance(i, again, 66), 0.07);
+        }
+    }
+
+    // What it left behind, where somebody lies under it: lumps all over, and the snow that has been dug out round them.
+    void drawBurial() {
+        const auto& d = course.burial;
+        if (!d.on) return;
+        const auto lump = [&](double x, double y, double r, int id, double up) {
+            const double turn = 6.28 * chance(id, 1, 91), roll = 1.2 * chance(id, 2, 91);
+            const Vec3 f{std::cos(turn), std::sin(turn), 0}, u{-f.y * std::sin(roll), f.x * std::sin(roll), std::cos(roll)}, at{x, y, ground(x, y) + up * r};
+            const size_t from = mesh.vertices.size();
+            blob(at, f, u, {r, r * 0.85, r * 0.75}, 0.93, 0.93, 1 + id % 90, 2);
+            dim(from, at);
+        };
+        for (int i = 0; i < 110; ++i) {
+            const double x = d.at.x - 13 + 25 * chance(i, 3, 92), y = d.at.y + 30 * (chance(i, 4, 92) - 0.5), off = std::hypot(x - d.at.x, y - d.at.y);
+            if (off > 2.8) lump(x, y, (0.07 + 0.34 * std::pow(chance(i, 5, 92), 3)) * std::min(1.0, off / 6), i, 0.25);
+        }
+        for (int i = 0; i < 30 && d.open > 0; ++i) {  // round the hole, lowest down the hill, and more of it the further they have got
+            const double a = 6.2832 * chance(i, 6, 93), down = 0.5 + 0.5 * std::cos(a), far = chance(i, 7, 93), out = 0.46 + 0.10 * d.open + 0.55 * far * far;
+            lump(d.at.x + out * std::cos(a), d.at.y + out * std::sin(a), (0.07 + 0.20 * chance(i, 8, 93) * (1 - far)) * (0.5 + 0.5 * d.open) * (1 - 0.35 * down), 200 + i, -0.1);
         }
     }
 

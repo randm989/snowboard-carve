@@ -80,6 +80,7 @@ int main() {
         if (bits >> Trials::Calm & 1 && bits != 1 << Trials::Calm) continue;  // the same ride with less to spare
         if (bits >> Trials::Hands & 1 && bits != 1 << Trials::Hands) continue;  // nobody here puts one down, tested in test_hands
         if (bits >> Trials::Push & 1 && bits != 1 << Trials::Push) continue;  // nobody here stops, tested in test_push
+        if (bits >> Trials::Fast & 1 && bits != 1 << Trials::Fast) continue;  // nobody here gets that fast
         const Trials t = mixed(bits);
         int up = 0, tries = 0;
         bool sound = true;

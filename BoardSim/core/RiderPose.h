@@ -96,6 +96,7 @@ public:
         Figure figure = nothing();
         std::array<Vec3, 2> feet{};         // from where the board has them, left and right
         std::array<double, 2> toes{};       // and turned toward the left, rad
+        std::array<double, 2> heels{};      // and with the heel up, rad
         Vec3 look;                          // a place in the world, if `looks`
     } panel;
     int drawings() const { return drawings_; }  // counts the poses that were drawn
@@ -309,6 +310,7 @@ private:
         const bool stands = s.fall == board::Fall::None && !rising && !s.seated;
         const bool same = keeps_ && kept_.change == panel.change && kept_.stands == stands && kept_.glances == glances && kept_.afoot == afoot && kept_.goofy == goofy && length(kept_.at - s.pos) < 0.05
             && kept_.offer.share == offer.share && kept_.offer.out == offer.out && kept_.offer.up == offer.up && kept_.offer.takes == offer.takes
+            && kept_.grip.share == grip.share && length(kept_.grip.at[0] - grip.at[0]) < 0.01
             && !(panel.looks && kept_.time > 0.5 && length(panel.look - struck_.look) > 1);  // and eyes that follow something go after it in jumps
         kept_.time += dt;
         if (same) {
@@ -321,7 +323,7 @@ private:
         }
         const double face = goofy ? -1 : 1;
         keeps_ = true;
-        kept_ = {panel.change, stands, glances, afoot, goofy, s.pos, offer, 0};
+        kept_ = {panel.change, stands, glances, afoot, goofy, s.pos, offer, grip, 0};
         struck_ = panel;
         const double rate = posesPerSecond;
         posesPerSecond = 0;
@@ -366,6 +368,7 @@ private:
         fresh_ = true;
         ++drawings_;
         if (offer.takes > 0) taken_ = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (offer.from - s.pos)) + Vec3{0, 0, sunk};
+        for (size_t i = 0; i < 2; ++i) if (grip.share > 0) holds_[i] = about({0, 0, 1}, face < 0 ? pi : 0) * (facing(s).inverse() * (grip.at[i] - s.pos)) + Vec3{0, 0, sunk};
         solve(f, face);
         if (scarf) {  // it hangs as it would after a while, and only then holds still
             board::State at = s;
@@ -376,7 +379,7 @@ private:
         bindings();
         if (afoot) for (Bone b : {Board, BoardNose, BoardTail, BindingL, BindingR}) pose[size_t(b)].pos.z -= 6;
     }
-    struct Kept { int change = 0; bool stands = false, glances = false, afoot = false, goofy = false; Vec3 at; Offer offer; double time = 0; } kept_;
+    struct Kept { int change = 0; bool stands = false, glances = false, afoot = false, goofy = false; Vec3 at; Offer offer; Grip grip; double time = 0; } kept_;
     Still struck_;  // as it was when they jumped into it
     bool keeps_ = false, settling_ = false;
     int drawings_ = 0;
@@ -1716,7 +1719,15 @@ private:
             return found;
         };
         const auto flat = [&](const Vec3& p) { return p.z - dot(p - s.pos, s.up) / std::max(0.2, s.up.z); };
+        const bool loose = dot(s.loose, s.loose) > 0;
+        if (s.taken) {  // however fast it came, it goes down there too
+            const Vec3 off = s.pos - doll_.middle(), miss = s.vel + off * 4 - doll_.speed();
+            doll_.push(Vec3{miss.x, miss.y, std::min(0.0, miss.z)} * (1 - std::exp(-dt / 0.12)));
+        }
+        doll_.falls = loose ? s.loose : Vec3{0, 0, -9.81};
         const auto ground = [&](const Vec3& p) -> Ragdoll::Plane {
+            if (s.taken && course) { const double z = course->hill(s.pos.x, s.pos.y); return {{p.x, p.y, z}, {0, 0, 1}}; }  // a narrow hole has no room for walls
+            if (loose) return Ragdoll::nothing();  // not on any land any more
             if (!course) return {{p.x, p.y, flat(p)}, s.up};
             if (course->spatial()) { const board::Ground g = course->under(p); return {g.point, g.normal}; }  // which may be a wall or a roof
             // Under a tree there is snow like anywhere else.
@@ -2149,8 +2160,8 @@ private:
         f.board = f.board - boardTurn * Vec3{0, 0, clamp(f.flex, 0, boardCamber)};
         // Boots that are free stand elsewhere: both in a held pose, or the one that pushes.
         std::array<Vec3, 2> stepped{};
-        std::array<double, 2> toed{};
-        if (keeps_ && afoot) stepped = struck_.feet, toed = struck_.toes;
+        std::array<double, 2> toed{}, heeled{};
+        if (keeps_ && afoot) stepped = struck_.feet, toed = struck_.toes, heeled = struck_.heels;
         else if (step_.out > 0) stepped[step_.foot] = step_.off, toed[step_.foot] = step_.toes;
         const auto ankle = [&](Bone foot) { return f.board + boardTurn * seat(foot, f.flex, face).pos + stepped[foot == FootR]; };
         const auto hip = [&](Bone leg) { return f.hips + hipsTurn * (bones[leg].rest - bones[Pelvis].rest); };
@@ -2184,7 +2195,7 @@ private:
         }
         const auto boot = [&](Bone foot) {
             const size_t at = foot == FootR;
-            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : Quat{};
+            const Quat up = step_.out > 0 && at == step_.foot ? about({1, 0, 0}, -step_.heel) : heeled[at] != 0 ? about({1, 0, 0}, -heeled[at]) : Quat{};
             return BonePose{ankle(foot), about({0, 0, 1}, -toed[at]) * boardTurn * seat(foot, f.flex, face).turn * up};
         };
         const std::array<BonePose, 2> feet = {{boot(FootL), boot(FootR)}};

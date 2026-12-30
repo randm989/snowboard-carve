@@ -97,7 +97,7 @@ public:
         const double grip = under.scrape + under.hold * BoardSim::edgeHolds(tune, tilt, s.skid, length(s.vel));
         const Vec3 right = cross(s.up, s.heading);
         const double uphill = tune.gravity * dot(onPlane({0, 0, 1}, s.up), right) * way;
-        const double turn = along * along * std::tan(tilt) / tune.sidecut * (1 - s.skid) + uphill;
+        const double turn = along * along * std::tan(tilt) / BoardSim::radius(tune, length(s.vel) / tune.pace) * (1 - s.skid) + uphill;
         const double now = slip * way < 0 ? grip * load * hold : 0;
         const double push = std::max(now, std::min(grip * load, turn));
         const double footing = std::min(1.0, std::max(0.0, 1 - tilt / (tune.hardTilt + tune.softTilt * cut)) + grip / tune.balance);

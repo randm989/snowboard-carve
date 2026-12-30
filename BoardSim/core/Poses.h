@@ -19,6 +19,7 @@ struct Pose {
     double turn = 0;              // of the shoulders to their left
     Vec3 stepL, stepR;            // of the boots, when they are out of their bindings
     double toesL = 0, toesR = 0;
+    double heelL = 0, heelR = 0;  // of the boots, up from the snow, rad: 1.4 is on the tips of the toes, as on one's knees
 };
 
 inline const std::vector<Pose>& poses() {
@@ -58,6 +59,17 @@ inline const std::vector<Pose>& poses() {
         { Pose& o = add("reaches", {0.23, 0.18, -0.34}, {-0.12, 0.46, -0.12}); o.bend = 0.34; o.hips = 0.14; o.nod = 0.05; o.shift = {0, 0.02, -0.03}; o.stepR = {0.05, -0.14, 0}; o.stepL = {-0.05, 0.12, 0}; }
         { Pose& o = add("carries", {0.18, 0.30, -0.20}, {-0.12, 0.42, -0.10}); o.bend = 0.10; o.nod = 0.22; }
         { Pose& o = add("flings", {0.42, 0.26, -0.02}, {-0.30, 0.34, 0.36}); o.bend = 0.18; o.lean = 0.12; o.turn = 0.55; o.shift = {0.05, 0.05, -0.03}; o.stepL = {0, 0.24, 0}; o.stepR = {0, -0.16, 0}; }
+        // Down in the snow, for people out of their boards. The knees are under the hips and the boots behind them.
+        const auto kneel = [](Pose& o) { o.shift = {0, 0.02, -0.46}; o.stepL = {-0.12, -0.42, 0.02}; o.stepR = {0.12, -0.42, 0.02}; o.toesL = o.toesR = 0; o.heelL = o.heelR = 1.35; };
+        { Pose& o = add("kneels", {0.16, 0.28, -0.36}, {-0.16, 0.28, -0.36}); kneel(o); o.bend = 0.22; o.nod = 0.15; }
+        { Pose& o = add("digs", {0.13, 0.42, -0.42}, {-0.15, 0.30, -0.46}); kneel(o); o.hips = 0.45; o.bend = 0.45; o.nod = 0.35; o.shift.y = -0.10; }
+        { Pose& o = add("scoops", {0.05, 0.30, -0.44}, {-0.34, 0.34, -0.20}); kneel(o); o.hips = 0.40; o.bend = 0.35; o.turn = -0.35; o.nod = 0.35; o.shift.y = -0.08; }  // throws it aside
+        { Pose& o = add("comforts", {0.10, 0.44, -0.24}, {-0.10, 0.44, -0.24}); kneel(o); o.hips = 0.10; o.bend = 0.20; o.nod = 0.12; }
+        { Pose& o = add("sits", {0.24, 0.26, -0.34}, {-0.24, 0.26, -0.34}); o.shift = {0, -0.12, -0.74}; o.stepL = {-0.02, 0.44, 0}; o.stepR = {0.03, 0.52, 0}; o.heelL = -0.25; o.heelR = -0.35; o.hips = -0.12; o.bend = 0.42; o.nod = 0.18; }
+        { Pose& o = add("buried", {0.34, 0.26, -0.14}, {-0.30, 0.34, -0.10}); o.bend = 0.14; o.tilt = 0.14; o.nod = 0.06; }  // for somebody in the snow up to the chest
+        { Pose& o = add("pulled", {0.10, 0.50, 0.05}, {-0.10, 0.50, 0.05}); o.bend = 0.30; o.hips = 0.15; o.nod = 0.05; }
+        { Pose& o = add("pulls", {0.10, 0.50, -0.10}, {-0.10, 0.50, -0.10}); o.hips = 0.10; o.bend = 0.10; o.shift = {0, -0.16, -0.14}; o.nod = 0.15; o.stepL = {-0.06, 0.16, 0}; o.stepR = {0.06, -0.14, 0}; }
+        { Pose& o = add("calls", {0.09, 0.17, 0.17}, {-0.09, 0.17, 0.17}); o.bend = -0.05; o.nod = -0.12; o.shift = {0.02, 0, 0}; }  // hands round the mouth
         return p;
     }();
     return all;
@@ -91,6 +103,7 @@ inline void strike(Animator::Still& s, const Pose& p, double round = 0) {
     s.figure = f;
     s.feet = {p.stepL, p.stepR};
     s.toes = {p.toesL, p.toesR};
+    s.heels = {p.heelL, p.heelR};
 }
 
 }  // namespace rider

@@ -924,6 +924,13 @@ The moguls under the chairlift also turned out to lift the camera to a different
 
 - Longer jumps landed softly at once, and then more than half the test riders fell on the lane. The mounds had steep sides, and whoever drifted off one was thrown at the trees. Wide, gentle sides mended it, and on Ricochet more riders get down than before.
 - Three jumps stood just after a steep pitch, on snow too level to help. Two moved to where the hill falls away again. The third has a lower lip.
+## A fall that ends the run has to look like one
+
+Most falls cost nothing here: get up and ride on. A few places in the missions send you back to the top, and the game never said so. A note from a playtest: teach it, and give it one look that means nothing else.
+
+- Black ink now creeps in from the edges of the picture about three seconds before such a place, and closes over it if you fall there. The first one is free, so the lesson costs nothing.
+- The first version of the hole looked like a dent. It was 18 m deep, but pale snow lit from above has no depth. Black walls with a small island of snow at the bottom fixed it.
+- Falling off land that hangs upside down should drop you into the sky, and there was no sky: the folded valley filled the view. So clouds close in. The first ones looked like boulders. Flat washes of paper with an ink outline look like clouds.
 
 ## Being worked on
 

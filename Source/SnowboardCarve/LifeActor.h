@@ -32,6 +32,8 @@ public:
 
 	/** The chair that somebody else draws the riders of, or -1, and those that the rest of the party sit in. See board::Life::emptyChair. */
 	void SetEmptyChair(int32 Chair, TArray<int32>&& Taken) { EmptyChair = Chair; TakenChairs = MoveTemp(Taken); }
+	/** Clouds in the way of somebody who falls off the land. See board::Life::bank. */
+	void SetBank(const board::Vec3& From, const board::Vec3& Way, double Age);
 	/** Once a frame, after posing the rider and before drawing the snow. It is drawn once the lift has moved. */
 	void Update(const rider::Animator& Animator, const board::State& State, board::Snow& Snow, double DeltaSeconds, float Volume);
 
