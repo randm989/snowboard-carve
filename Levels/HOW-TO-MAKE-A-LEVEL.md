@@ -204,7 +204,7 @@ A `lip` needs a `height` of 1.05 to 1.25 for 0.6 to 0.8 s of air at the usual 10
 | Name | What it is |
 |---|---|
 | `dynamite` | Goes off as you get near and leaves a crater: `[{"x": 300, "off": 0, "radius": 5.5, "depth": 0.6}]` |
-| `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]` |
+| `bursts` | The same, but the snow hangs in the air: `[{"x": 300, "off": 0, "radius": 5.5, "wave": 0.6}]`. `wave` (0 to 2) is how high the snow stands up in front of it, to ride off. `hole` (0 to 10 m) makes it a hole nobody rides out of, and `width` (4 to 40 m) makes it that wide from side to side. Then it needs a `wave` to fly it from or room to go past, and `markers` beside it, because it isn't there until the rider is about 40 m away |
 | `fallingTrees` | A tree that comes down across the run: `[{"x": 300, "off": 14, "shake": 0.9, "falls": 0.35}]` (seconds) |
 | `leans` | The whole hill leans over: `[{"from": 200, "to": 320, "degrees": 8}]` (-14 to 14, from 140 m on) |
 | `walls` | One side of the run rises ahead of you like a quarter pipe, into a steep wall: `[{"from": 200, "to": 300, "side": "left"}]` (from 140 m on, at least 60 m long). Its lip is 16 m from the middle, so keep the run at least 9 m wide to each side |

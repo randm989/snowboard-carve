@@ -413,6 +413,8 @@ What went wrong: an unfinished crouch carried through the air pushed off again b
 
 **Too true to life.** The designer liked the new arms and chest but missed the old legs. The better a rider is, the straighter they stand, and in a game that looks like nothing is happening. So the legs now go only half way to the real ones: the knees bend about 12 degrees more in fast turns, and the rest of the body is as it was filmed.
 
+**Everything at once.** A later film showed a big carve in slow motion, and there it was plain that a body doesn't turn all at once. The chest goes in, the legs follow, and the arms come last and are still up when the turn is over. Our rider moved every part in step with the lean, which is part of what makes a figure look like a machine. Now the chest is a little early and the arms a little late, and the back hand swings up on a big toe turn.
+
 No motion from the films is in the game, only what they taught us.
 
 ## 32. People who talk
