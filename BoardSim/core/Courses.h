@@ -508,8 +508,9 @@ public:
     bool inHole(size_t i, const Vec3& p) const {
         const Charge& c = l_.charges[i];
         if (!blown(i) || std::fabs(p.x - c.x) > 0.7 * c.radius || !c.covers(p.x, p.y)) return false;
-        const double middle = bare(c.x, p.y) + c.depth + c.pit, far = bare(c.x + 1.6 * c.radius, p.y);
-        return p.z < middle + (far - middle) * (p.x - c.x) / (1.6 * c.radius) - 0.6 * c.depth;
+        // The hill as it was, from above the wave to below the hole. The middle won't do, since toward the sides it isn't as deep.
+        const double above = c.radius + Charge::runUp + 1, below = 1.6 * c.radius, from = bare(c.x - above, p.y), to = bare(c.x + below, p.y);
+        return p.z < from + (to - from) * (p.x - c.x + above) / (above + below) - 0.6 * c.depth;
     }
 
     // The hill alone, whatever crosses it.

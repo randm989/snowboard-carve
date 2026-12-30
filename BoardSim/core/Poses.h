@@ -19,7 +19,7 @@ struct Pose {
     double turn = 0;              // of the shoulders to their left
     Vec3 stepL, stepR;            // of the boots, when they are out of their bindings
     double toesL = 0, toesR = 0;
-    double heelL = 0, heelR = 0;  // of the boots, up from the snow, rad: 1.4 is on the tips of the toes, as on one's knees
+    double heelL = 0, heelR = 0;  // of the boots, up from the snow, rad: 1.4 is on the tips of the toes, 2.7 lies back with the sole up, as on one's knees
 };
 
 inline const std::vector<Pose>& poses() {
@@ -60,7 +60,7 @@ inline const std::vector<Pose>& poses() {
         { Pose& o = add("carries", {0.18, 0.30, -0.20}, {-0.12, 0.42, -0.10}); o.bend = 0.10; o.nod = 0.22; }
         { Pose& o = add("flings", {0.42, 0.26, -0.02}, {-0.30, 0.34, 0.36}); o.bend = 0.18; o.lean = 0.12; o.turn = 0.55; o.shift = {0.05, 0.05, -0.03}; o.stepL = {0, 0.24, 0}; o.stepR = {0, -0.16, 0}; }
         // Down in the snow, for people out of their boards. The knees are under the hips and the boots behind them.
-        const auto kneel = [](Pose& o) { o.shift = {0, 0.02, -0.46}; o.stepL = {-0.12, -0.42, 0.02}; o.stepR = {0.12, -0.42, 0.02}; o.toesL = o.toesR = 0; o.heelL = o.heelR = 1.35; };
+        const auto kneel = [](Pose& o) { o.shift = {0, 0.02, -0.46}; o.stepL = {-0.12, -0.42, -0.07}; o.stepR = {0.12, -0.42, -0.07}; o.toesL = o.toesR = 0; o.heelL = o.heelR = 2.8; };
         { Pose& o = add("kneels", {0.16, 0.28, -0.36}, {-0.16, 0.28, -0.36}); kneel(o); o.bend = 0.22; o.nod = 0.15; }
         { Pose& o = add("digs", {0.13, 0.42, -0.42}, {-0.15, 0.30, -0.46}); kneel(o); o.hips = 0.45; o.bend = 0.45; o.nod = 0.35; o.shift.y = -0.10; }
         { Pose& o = add("scoops", {0.05, 0.30, -0.44}, {-0.34, 0.34, -0.20}); kneel(o); o.hips = 0.40; o.bend = 0.35; o.turn = -0.35; o.nod = 0.35; o.shift.y = -0.08; }  // throws it aside

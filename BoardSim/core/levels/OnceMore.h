@@ -32,15 +32,17 @@ inline Layout onceMore() {
     down(1164, 1384, 17, 12); down(1436, 1766, 17, 12);
     pitch.insert(pitch.end(), {{1840, 8}, {1890, 5}, {1960, 5}});
     l.pitch = pitch;
-    // Between the later jumps it swings one way and back, narrower, so that speed has a price. Nothing rises there, and it's straight again before the next.
+    // In two of the gaps between the jumps a point of trees reaches in past the middle, once from each side, and the run bends round it. Speed has its
+    // price there. Nothing rises, and it's straight again before the next jump.
     std::vector<Curve::Key> way{{0, 0}, {60, 0}, {120, 4}, {190, -4}, {255, 0}, {380, 0}, {600, 0}, {770, 0}}, half{{0, 20}, {60, 17}, {560, 17}, {770, 16}};
-    const auto swing = [&](double from, double to, double out) {
-        const double q = (to - from) / 4;
-        way.insert(way.end(), {{from, 0}, {from + q, out}, {to - q, -out}, {to, 0}});
-        half.insert(half.end(), {{from - 8, 15}, {from + q, 11}, {to - q, 11}, {to, 15}});
+    const auto point = [&](double from, double to, double out, double room) {
+        const double at = (from + to) / 2, side = out > 0 ? 1 : -1;
+        way.insert(way.end(), {{from, 0}, {at, out}, {to, 0}});
+        half.insert(half.end(), {{from - 8, 15}, {at, 11}, {to, 15}});
+        for (int i = 0; i < 5; ++i) l.tree(at + (i % 2 ? 3.0 : -2.0) + 0.5 * i, side * (std::fabs(out) - room - 2.6 * i));
     };
-    swing(938, 1034, 8.5); swing(1116, 1215, -8.5); swing(1386, 1485, 8.5);
-    way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1760, 15}, {1840, 17}, {1960, 20}});
+    point(938, 1034, 9, 8); point(1116, 1215, -9, 7.5);
+    way.insert(way.end(), {{1790, 0}, {1960, 0}}); half.insert(half.end(), {{1420, 15}, {1760, 15}, {1840, 17}, {1960, 20}});
     l.line = way;
     l.half = half;
     l.flat = {{0, 14}, {60, 10}, {1770, 7}, {1960, 14}};
