@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Compiles and runs every test in BoardSim/tests, from the repository root. A test that fails is run once more
 # on its own, because a few of them measure time and a busy machine can spoil that.
+# Given two numbers, as in `core-tests.sh 2 3`, it runs only the second third of them, for machines that share the work.
 # The first time has more minutes, as the longest one shares the machine with three others and would else be stopped and start over.
 set -u
+part=${1:-1} parts=${2:-1}
 out=$(mktemp -d)
 export out
 one() {
@@ -20,7 +22,7 @@ one() {
 export -f one
 # The slowest go first, so that none of them is left running alone at the end.
 slow='test_(together|handover|camera|joints|friends|pose|riders)'
-{ ls BoardSim/tests/test_*.cpp | grep -E "$slow"; ls BoardSim/tests/test_*.cpp | grep -vE "$slow"; } | xargs -P"$(nproc)" -I{} bash -c 'one {}'
+{ ls BoardSim/tests/test_*.cpp | grep -E "$slow"; ls BoardSim/tests/test_*.cpp | grep -vE "$slow"; } | awk -v part="$part" -v parts="$parts" 'NR % parts == part % parts' | xargs -P"$(nproc)" -I{} bash -c 'one {}'
 for again in "$out"/*.again; do
 	[ -e "$again" ] || continue
 	name=$(basename "$again" .again)

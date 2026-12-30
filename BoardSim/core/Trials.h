@@ -15,7 +15,7 @@
 namespace board {
 
 struct Trials {
-    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Count };
+    enum Which { Weight, Falls, Tracks, Stance, Speed, Spin, Triggers, Feet, Legs, Air, Carves, Follow, Calm, Slopes, Hands, Push, Holds, Flips, Whips, Fast, Count };
     struct About { const char* key; const char* name; const char* on; const char* off; };
     static const About& about(int i) {
         static const About list[] = {
@@ -27,7 +27,7 @@ struct Trials {
             {"spin", "Wind up your spins", "Hold jump and push the left stick one way, then let go and you spin the other way.", "You just spin the way you twist."},
             {"triggers", "Triggers warn of too much edge", "PS5 triggers stay loose until you press more edge than your lean can hold, then they push back a little.", "They push back harder the harder an edge holds, and chatter when you skid."},
             {"feet", "Feet on their own stick", "Right stick up presses your front foot and lifts the back one, down does the reverse. Left stick just leans.", "Left stick moves your body and feet together. Right stick up and down does nothing."},
-            {"legs", "Stronger legs", "Your legs soak up a third more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},
+            {"legs", "Stronger legs", "Your legs soak up over half more on heavy landings, and popping near the lip of a halfpipe drops you back onto the wall.", "The weaker legs from before, and popping in a pipe shoots you out to the flat bottom."},
             {"air", "Move in the air", "In the air, the right stick turns the board under you and presses either foot, and a lean slowly tips you that way.", "Once you're in the air, the board stays the way it left the snow."},
             {"carves", "Carve like real riders", "Hips drop into toe turns, you stand tall between edges, and your arms swing with each turn.", "The lower, stiffer body from before. It rides the same."},
             {"follow", "Body with some weight", "Your lean and twist chase the stick with a top speed and some momentum, on snow and in the air.", "Your body snaps to wherever the stick is."},
@@ -38,12 +38,13 @@ struct Trials {
             {"holds", "Roll into switch", "Right stick to the side holds a stop. Roll it on around to the bottom and the board follows into switch.", "On Expert, holding the right stick keeps the board spinning. Rolling it does nothing."},
             {"flips", "Wind up your flips", "Hold jump and push the left stick all the way up for a backflip, or down for a front flip.", "Up is a front flip and down is a backflip."},
             {"whips", "Lift your back foot in quick turns", "Weight on your front foot, then roll the right stick over the top. Your back foot lifts and sets the tail down on the other side.", "The tail swings as hard as you flick the stick, and never leaves the snow."},
+            {"fast", "Steady at speed", "Wind and snow top out your speed on any slope, and past about 55 km/h it stops getting harder to stay up.", "You keep picking up speed, and the edges get twitchier the faster you go."},
         };
         return list[i];
     }
     static int find(const char* key) { for (int i = 0; i < Count; ++i) { const char *a = about(i).key, *b = key; while (*a && *a == *b) ++a, ++b; if (*a == *b) return i; } return -1; }
 
-    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+    bool on[Count] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
     int off() const { int n = 0; for (bool b : on) n += !b; return n; }
 
     // Before each step of the player's ride. Only touches what these changes brought. Triggers is not part of the ride,
@@ -95,6 +96,9 @@ struct Trials {
         t.grace = on[Slopes] ? now.grace : 0;
         t.handHolds = on[Hands] ? now.handHolds : 0;  // which leaves them where they are
         t.pushes = on[Push] ? now.pushes : 0;
+        t.fastWind = on[Fast] ? now.fastWind : 0;
+        t.fastSnow = on[Fast] ? now.fastSnow : 0;
+        t.steady = on[Fast] ? now.steady : 0;
         t.windBack = on[Spin] ? now.windBack : -now.windBack;
         t.flipBack = on[Flips] ? now.flipBack : -now.flipBack;
     }
