@@ -365,8 +365,17 @@ public:
     double letterRate = 44;  // letters a second
     double gaps = 0.13;      // s at a comma, and three times that at the end of a sentence
 
+    // Shots are set up for somebody who rides regular, so a goofy player stands regular in them (Missions::hold). The last shot
+    // before a ride, or of a scene that stopped them on the move, has them in their own stance already, and the camera on their other side: nobody turns round while it swings in behind.
+    bool goofy = false;
+    // `speed`: how fast they are, as somebody who stands there at the end just stays.
+    bool leaves(double speed) const { return leaves_ && (scene_->when == Scene::Before || speed > 0.8); }
+    int cuts() const { return cuts_; }  // how often the picture has gone elsewhere at once
+
     void start(const Scene& scene) {
         stop();
+        leaves_ = false;
+        cuts_ = 0;
         scene_ = &scene;
         act_.clear();
         poses_.clear();
@@ -377,7 +386,7 @@ public:
         leaving_ = 0;
         go();
     }
-    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; gone_ = 0; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; black_ = false; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; hush(); }
+    void stop() { if (scene_ && (seen_ || scene_->when == Scene::Before)) { rides_ = scene_->when == Scene::Before; leaving_ = span_ = rides_ ? handFor : leaveFor; back_ = false; turns_round_ = goofy && rides_ && !leaves_ && seen_; if (goofy && scene_->when == Scene::After && !scene_->live && !leaves_) seen_ = false;  gone_ = 0; } scene_ = nullptr; at_ = 0; clock_ = titleFor_ = letters_ = rest_ = 0; shot_ = false; cover_ = coverTo_ = 0; black_ = false; title_.clear(); who_.clear(); side_.clear(); blip_ = 0; hush(); }
     // The picture is the game's at once: the ride it was going back to is gone.
     void forget() { leaving_ = 0; rides_ = false; seen_ = false; }
     bool on() const { return scene_ != nullptr; }
@@ -473,7 +482,12 @@ public:
             return between(was_, game, ease(1 - leaving_ / span_));
         }
         const double k = moving_ > 0 ? ease(moveAge_ / moving_) : 1;
-        was_ = k >= 1 ? look(to_, stage) : between(look(from_, stage), look(to_, stage), k);
+        const bool other = goofy && leaves(length(stage.figures[0].vel));
+        const auto seen = [&](Scene::Camera c) {
+            if (other && c.on == "rider") c.around = -(90 + c.around / 2);  // nearer to straight on, or whoever is beside them fills the picture
+            return look(c, stage);
+        };
+        was_ = k >= 1 ? seen(to_) : between(seen(from_), seen(to_), k);
         const double low = stage.course->height(was_.eye.x, was_.eye.y) + 0.35;
         if (stage.course->paths.empty() && was_.eye.z < low) was_.eye.z = low;
         seen_ = true;
@@ -485,6 +499,8 @@ private:
     static constexpr double leaveFor = 0.9, handFor = 2.0;
     const Scene* scene_ = nullptr;
     bool held_ = true, shot_ = false, seen_ = false, back_ = false, rides_ = false;
+    bool leaves_ = false, turns_round_ = false;  // it is the last shot before they ride (on), and it was skipped before that one
+    int cuts_ = 0;
     double span_ = leaveFor, gone_ = 0;  // how long the way back takes, and s since it began
     struct Round { double turn = 0, wide = 0, high = 0; };  // from the rider: the direction, how far off, how high
     Round start_;
@@ -535,7 +551,12 @@ private:
             else if (b.what == Scene::Beat::People) posed_ = b.held;
             else if (b.what == Scene::Beat::Pose) { Held& h = poses_[b.who]; h.pose = b.words; h.look = b.look; h.turn = b.turn; ++h.change; }
             else if (b.what == Scene::Beat::Fade) { coverTo_ = b.to; coverOver_ = b.seconds; if (b.to > 0.5) black_ = b.black; if (at_ == 0 && b.to < 0.5) cover_ = 1; }
-            else { from_ = to_; to_ = b.camera; moving_ = b.what == Scene::Beat::Move ? b.seconds : 0; moveAge_ = 0; shot_ = true; }
+            else { from_ = to_; to_ = b.camera; moving_ = b.what == Scene::Beat::Move ? b.seconds : 0; moveAge_ = 0; shot_ = true;
+                if (b.what == Scene::Beat::Shot) {
+                    ++cuts_;
+                    leaves_ = (scene_->when == Scene::Before || (scene_->when == Scene::After && !scene_->live)) && std::none_of(scene_->beats.begin() + long(at_) + 1, scene_->beats.end(), [](const Scene::Beat& later) { return later.what == Scene::Beat::Shot; });
+                }
+            }
         }
         if (at_ >= scene_->beats.size()) { stop(); return; }
         clock_ = letters_ = rest_ = done_ = 0;
@@ -584,10 +605,10 @@ private:
                 }
                 return false;
             };
-            // From too far off, or with no clear way, it cuts to the rider's face and comes round from there.
+            // From too far off, with no clear way, or when they stand the other way round from now on, it cuts to the rider's face and comes round from there.
             Scene::Camera face;
-            face.around = 150; face.up = 8;
-            if (length(was_.eye - rider) > 25 || !plan(was_)) {
+            face.around = goofy ? -165 : 150; face.up = 8;
+            if (turns_round_ || length(was_.eye - rider) > 25 || !plan(was_)) {
                 was_ = look(face, stage);
                 if (!plan(was_)) { seen_ = false; return game; }
             }

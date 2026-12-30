@@ -279,6 +279,7 @@ public:
         board::ScenePlayer::Stage s = stageOf(ride);
         if (rider && !s.figures.empty()) s.figures[0].pos = *rider;
         const board::MissionView* m = mission(ride);
+        tale_.goofy = settings.goofy;
         if (m && ride.state && ride.course && screen_ != Telling) return tale_.through(board::School::closeUp(game, *ride.state, s.figures[0].pos, *ride.course, m->look, m->side, m->close), s);
         if (opening_.on() && coming_ <= 0 && screen_ != Telling && ride.state && ride.course) {
             const bool drops = drop() != nullptr;
@@ -614,7 +615,7 @@ private:
     int missionStars(int i) const { return int(record("mission.", board::missions()[size_t(i)].key)); }
     // The mission's first scene, or without one a sheet with its words.
     void openMission() { night_ = false; heard_.clear(); taught_.clear(); radio_.stop(); wants_ = due_ = nullptr; if (missionNow().lift > 0) { ready(); riding_ = 4.5; } else if (const board::Scene* s = board::scenes().find(missionNow().key, board::Scene::Before)) tellNow(*s); else show(Brief); }
-    void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); wants_ = nullptr; follows_ = 0; joined_ = false; waited_ = skipping_ = 0; duet.mine = {}; tale_.start(s); night_ = s.dark(); show(Telling); }
+    void tellNow(const board::Scene& s) { bared_ = true; heard_.push_back(&s); radio_.stop(); wants_ = nullptr; follows_ = 0; joined_ = false; waited_ = skipping_ = 0; duet.mine = {}; tale_.goofy = settings.goofy; tale_.start(s); night_ = s.dark(); show(Telling); }
     bool heard(const board::Scene& s) const { return std::find(heard_.begin(), heard_.end(), &s) != heard_.end(); }
     // Its words come first, over the hill, and the ride waits for them.
     // With friends to ask first, whoever hosts rides on where they are, and arrive() comes when all are ready.

@@ -96,7 +96,7 @@ static void tell(const Scene& scene, bool aloud) {
 
 // Skips a scene at each of its lines and lets the ride begin, hands off, to see how the camera gets back behind the rider.
 // With `two` another player stands in the partner's place and sets off as well.
-static void hand(const Scene& scene, bool aloud, bool two = false) {
+static void hand(const Scene& scene, bool aloud, bool two = false, bool goofy = false) {
     int lines = 0;
     for (const Scene::Beat& b : scene.beats) lines += b.what == Scene::Beat::Say;
     for (int at = 1; at <= lines + 1; ++at) {  // one past the last is reading all of it
@@ -109,6 +109,7 @@ static void hand(const Scene& scene, bool aloud, bool two = false) {
         RideCamera watch;
         watch.restart(set.me.s, set.me.s.heading, *set.course);
         ScenePlayer p;
+        p.goofy = watch.goofy = goofy;
         p.start(scene);
         const auto look = [&] { return p.through({watch.eye, watch.target, watch.overhead, watch.fov, watch.roll}, ui::GameUi::stageOf(placed())); };
         ScenePlayer::View v = look();
@@ -121,7 +122,7 @@ static void hand(const Scene& scene, bool aloud, bool two = false) {
             if (said == at && p.here() > 0.5) p.stop();
             else if (p.saying() && p.written() && p.since() > 1) p.press();
         }
-        const std::string name = scene.mission + (at > lines ? " read to its end" : " skipped at line " + std::to_string(at));
+        const std::string name = scene.mission + (goofy ? ", goofy," : "") + (at > lines ? " read to its end" : " skipped at line " + std::to_string(at));
         CHECK(p.reins() < 0.01, "%s: the rider sets off alone", name.c_str());
         double close = 99, jump = 0, time = 0, tree = 0, owed = 0;
         for (; p.settling() && time < 5; time += 1.0 / 60) {
@@ -151,6 +152,65 @@ static void hand(const Scene& scene, bool aloud, bool two = false) {
     }
 }
 
+// The same scene with a regular and with a goofy player, who has to show as much of their face. And nobody sees them turn round:
+// they change only where the picture goes elsewhere at once. `skip`: the line it is skipped at, or 0.
+static void stands(const Scene& scene, int skip = 0) {
+    std::vector<double> shows[2];  // how far they look at the camera in each picture of them, -1 to 1
+    int turns = 0, seenTurns = 0, own = 0;
+    for (const bool goofy : {false, true}) {
+        Set set(scene.mission, scene.when);
+        set.missions.school.goofy = goofy;
+        Snow snow;
+        snow.reset(set.me.s.pos);
+        ScenePlayer p;
+        p.goofy = goofy;
+        p.start(scene);
+        rider::Animator me;
+        Vec3 eye;
+        bool was = goofy;
+        int cut = 0, said = 0;
+        const Scene::Beat* now = nullptr;
+        for (int i = 0; i < 60 * 200 && (p.on() || p.settling()); ++i) {
+            set.missions.act = p.on() ? p.act() : "";
+            p.cue = set.missions.view().cue;
+            if (!p.on() || scene.live) for (int k = 0; k < 2; ++k) {
+                const Ground g = set.course->sample(set.me.s.pos.x, set.me.s.pos.y);
+                set.missions.prepare(set.me.tune, set.me.s);
+                set.me.step(set.missions.plays() ? set.missions.play(set.me.s, *set.course, 1.0 / 120) : Input{}, g, *set.course, set.missions.slow() / 120);
+                set.riders->step(set.me.s, set.me.tune, g, snow, 1.0 / 120);
+                set.missions.update(set.me.s, *set.riders, *set.course, 1.0 / 120);
+            }
+            p.update(1.0 / 60);
+            if (p.saying() != now) { now = p.saying(); said += now != nullptr; }
+            if (skip && said == skip && p.on()) p.stop();
+            else if (p.saying() && p.written()) p.press();
+            me.goofy = goofy;
+            set.missions.hold(p.on() ? &p : nullptr, *set.riders, me, set.me.s, false);
+            const Vec3 before = eye;
+            const ScenePlayer::View v = p.through({set.me.s.pos + Vec3{-5, 0, 3}, set.me.s.pos + Vec3{0, 0, 1}}, ui::GameUi::stageOf(set.view()));
+            eye = v.eye;
+            if (i > 0 && me.goofy != was) { ++turns; seenTurns += length(eye - before) < 0.5; }
+            was = me.goofy;
+            if (!p.on()) { own += me.goofy != goofy && scene.when == Scene::Before; continue; }
+            if (p.cuts() == cut) continue;
+            cut = p.cuts();
+            const Vec3 chest = cross(set.me.s.up, set.me.s.heading) * (me.goofy ? -1 : 1), way = eye - set.me.s.pos;
+            const bool there = length(v.target - set.me.s.pos) < 2.5 && me.panel.on && set.me.s.fall == Fall::None && !set.missions.afoot();
+            shows[goofy].push_back(there ? dot(chest, way) / std::hypot(way.x, way.y) : 9);
+        }
+        set.me.s.vel = set.me.s.heading * 3;
+        me.goofy = goofy;
+        set.missions.hold(nullptr, *set.riders, me, set.me.s, false);
+        own += me.goofy != goofy;
+    }
+    const std::string name = scene.mission + (scene.when == Scene::Before ? " before" : " after") + (skip ? " skipped" : "");
+    int pictures = 0;
+    double worst = 9;
+    for (size_t i = 0; i < std::min(shows[0].size(), shows[1].size()); ++i) if (shows[0][i] < 2 && shows[1][i] < 2) { ++pictures; worst = std::min(worst, shows[1][i] - shows[0][i]); }
+    CHECK(worst > -0.3, "%s: a goofy player shows their face as a regular one does, in %d pictures (%.2f)", name.c_str(), pictures, pictures ? worst : 0.0);
+    CHECK(seenTurns == 0 && own == 0, "%s: and is never seen turning round (%d changes), goofy again in the ride", name.c_str(), turns);
+}
+
 static std::string mistake(const std::string& text) { SceneBook b; b.readCast("Rook moods=grin\nIsa"); return b.read("loser-buys", text); }
 
 int main(int argc, char** argv) {
@@ -164,7 +224,7 @@ int main(int argc, char** argv) {
         wrong = scenes().read(f.path().stem().string(), textOf(f.path()));
         CHECK(wrong.empty(), "%s can be read %s", f.path().filename().string().c_str(), wrong.c_str());
     }
-    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) { tell(s, argc > 1); if (s.when == Scene::Before) { hand(s, true); hand(s, true, true); } }
+    for (const Scene& s : scenes().all) if (argc < 2 || s.mission == argv[1]) { tell(s, argc > 1); if (s.when == Scene::Before) { hand(s, true); hand(s, true, true); hand(s, false, false, true); stands(s, 2); } if (s.when == Scene::Before || s.when == Scene::After) stands(s); if (s.when == Scene::After) stands(s, 2); }
     if (argc > 1) return failed != 0;
 
     CHECK(mistake("scene before\nRook (grin): Hi.").empty(), "a short scene is fine");

@@ -172,6 +172,7 @@ public:
             const std::string& to = name == talks ? scene->answered() : talks;  // whoever they answer, or whoever speaks
             still.look = !h.look.empty() ? eyesOf(h.look) : eyes ? *eyes : eyesOf(shows(to) ? to : name == "rider" ? "Partner" : "rider");
         };
+        stand(scene, me, s);
         const bool flutters = view_.ones ? view_.ones == 1 : ones;
         pose("rider", me.panel, s, flutters, afoot() ? &cabin_.eyes : nullptr);
         const auto other = [&](int id, const std::string& name) {
@@ -181,6 +182,26 @@ public:
         };
         for (size_t i = 0; i < ids_.size(); ++i) other(ids_[i], mission_.cast[i].name);
         for (const Extra& e : extras_) other(e.id, e.name);
+    }
+    // Shots are set up for somebody who rides regular, and show a goofy player from behind. So a player who only stands there is drawn
+    // regular, whatever they ride, and in their own stance again when they ride. Not at the cabin: AtCabin turns them to face the right way.
+    // Whoever rides into the picture changes with the next cut, where nobody sees it. `me.goofy` is what they ride.
+    void stand(const ScenePlayer* scene, rider::Animator& me, const State& s) {
+        const bool own = me.goofy;
+        if (!scene || !scene->posed() || !view_.active) {
+            // After the last scene the picture glides back to the ride, so they stay like that for as long as they stand there.
+            regular_ = regular_ && own && after_ && s.fall == Fall::None && length(s.vel) < 0.8 && length(s.pos - stood_) < 2;
+            rode_ = false;
+            if (regular_) me.goofy = false;
+            return;
+        }
+        after_ = scene->scene()->when == Scene::After;
+        stood_ = s.pos;
+        if (scene->scene()->live && length(s.vel) > (s.fall == Fall::None ? 0.8 : 0.1)) { rode_ = true; rodeAt_ = scene->cuts(); }
+        regular_ = own && !afoot() && s.fall == Fall::None && !scene->leaves(length(s.vel)) && !(duo && loops()) && (!rode_ || scene->cuts() != rodeAt_);
+        if (!regular_) return;
+        me.goofy = false;
+        if (seat != 1 && stage_ == Foot) view_.faces = chestWay(s, false);  // the camera looks before the next step
     }
     // Where the snow rises, for Stillness::Place. The host sets it before each step of the snow.
     // With `rises` 0 it hangs in the air there instead, as it did at first.
@@ -221,7 +242,7 @@ public:
         if (staged() && next() == Foot) {
             const Layout l = levelOf(from.course).layout();
             const bool comes = ((mission_.outing && !mission_.finds) || chased()) && !loops();
-            if (loops()) { from.x = foot() - 4; from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0); from.speed = 0; from.heading = Riders::standing({1, 0, 0}, school.goofy); return from; }
+            if (loops()) { from.x = foot() - 4; from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0); from.speed = 0; from.heading = Riders::standing({1, 0, 0}, duo && school.goofy); return from; }  // see stand()
             from.x = foot() - (comes ? inFrom : 0); from.y = l.line(from.x) - (duo && seat == 1 ? beside : 0);
             if (comes) from.speed = inPace * ridePace;
             return from;
@@ -275,7 +296,7 @@ public:
         view_.odd.assign(mission_.odd.size(), -1.0);
         floats_ = 1; hovers_ = held_ = 0; grabbed_ = false;
         if (omens()) { snaps_ = int(course.snaps().size()); lightUp(course); }
-        push_ = gap_ = 0; rests_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
+        push_ = gap_ = 0; rests_ = regular_ = rode_ = false; flown_ = lit_ = took_ = shown_ = -1; offer_ = {}; let_ = false;
         course.cabin.inside = course.cabin.boards = false; course.cabin.real = 0;
         hut_ = course.cabin;
         hands_.reset(); trips_ = false; heaved_ = -1; stop_ = 0; far_ = int(s.pos.x);
@@ -802,6 +823,10 @@ private:
     static constexpr double flight = 1.7;  // s that the gem is in the air
     Vec3 rest_;                            // where they came to a stop, and whether they have
     bool rests_ = false;
+    bool regular_ = false, rode_ = false;  // they are drawn regular though they ride goofy, and they came riding into this scene
+    bool after_ = false;                   // the last scene was the one at the end
+    int rodeAt_ = 0;                       // the picture they last rode in
+    Vec3 stood_;                           // where they were in it
     double push_ = 0;                      // m/s they set off with, for one step
     bool let_ = false;                     // they are on their way
     double flown_ = -1, lit_ = -1, took_ = -1, shown_ = -1;  // s since the throw, since the light came on, since the hand went for it and since it is out, or -1
@@ -1004,9 +1029,10 @@ private:
         view_.spot = chest;
         const Riders::Person* one = seat == 1 ? mate : nullptr;
         const State& holder = one ? one->sim.s : s;
-        const Vec3 toes = cross(holder.up, holder.heading) * ((one ? one->animator.goofy : school.goofy) ? -1 : 1);
         view_.holder = seat == 1 ? mates : s.pos;
-        view_.faces = toes * 0.97 + holder.heading * 0.26;  // a little toward the nose. They may have stopped with their back to the valley
+        const bool goofy = one ? one->animator.goofy : school.goofy && !regular_;
+        const Vec3 toes = cross(holder.up, holder.heading) * (goofy ? -1 : 1);
+        view_.faces = chestWay(holder, goofy);
         if (view_.cue < In && length(s.vel) < 0.4 && (!mate || length(mate->sim.s.vel) < 0.5)) view_.cue = In;
         if (lit_ < 0 && asks("glow")) lit_ = 0;
         if (lit_ < 0) return;
@@ -1038,6 +1064,8 @@ private:
 
     int next() const { return view_.passed || going_ < 0 ? (view_.passed ? first() : int(stage_)) : going_; }
     int first() const { return mission_.lift > 0 ? Chair : Hill; }
+    // Which way somebody's chest looks, a little toward the nose. They may have stopped with their back to the valley.
+    static Vec3 chestWay(const State& s, bool goofy) { return cross(s.up, s.heading) * (goofy ? -0.97 : 0.97) + s.heading * 0.26; }
     bool loops() const { return mission_.loops > 0; }
     double foot() const { return loops() ? mission_.from.at + 14 : levelOf(mission_.course).layout().length + 14; }  // past the line, where it gets flatter
     void fresh() { stage_ = Stage(first()); going_ = -1; cover_ = 0; runs_ = falls_ = caught_ = 0; mate_ = {}; school.follow(mission_.teaches); theirs_ = {}; top_ = true; }
