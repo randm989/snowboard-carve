@@ -87,5 +87,10 @@ int main() {
     CHECK(stop.ms / 2.5 < 60, "cost: %.1f ms per second of a hard stop, %.1f of a carve", stop.ms / 2.5, fast.ms);
     auto trees = ride(CourseId::TreeRun, 0, 8, 3, [](const State&, double t) { return Input{std::sin(t * 3) * 0.3, 0.3 * std::max(0.0, -std::sin(t * 3)), 0.3 * std::max(0.0, std::sin(t * 3))}; });
     CHECK(trees.ms / 3 < 60, "cost among the trees: %.1f ms per second", trees.ms / 3);
+    { double worst = 0; // over a track 3 cm deep, on snow that leans ever further until it hangs overhead, as round a loop
+      for (int lean = 0; lean <= 180; lean += 5) { const double a = lean / 57.29578 + 1e-3; const Vec3 n{-std::sin(a), 0, std::cos(a)}, way{std::cos(a), 0, std::sin(a)};
+        Snow s; s.reset({}); for (Snow::Cell& e : s.cells) e.height = -0.03f; BoardSim b; b.reset({}, way, 15); b.s.up = n; b.s.airborne = false; b.s.load = 20;
+        for (int i = 0; i < 40; ++i) { Ground g; g.point = b.s.pos; g.normal = n; g.surface = surfaces::groomed; const Ground u = s.under(g, b.s, b.tune, 1.0 / 120); worst = std::max(worst, length(u.point - g.point)); b.s.pos = b.s.pos + way * 0.125; } }
+      CHECK(worst > 0.01 && worst < 0.07, "a track in snow that stands upright is no deeper than on the flat: %.3f m at most", worst); }
     std::printf("%d failed\n", failed); return failed != 0;
 }
